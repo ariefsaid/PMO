@@ -101,9 +101,11 @@ const StageNamesCard: React.FC = () => {
     setDrafts((d) => ({ ...d, [status]: { ...(d[status] ?? saved(row)), [lang]: value } }));
 
   return (
-    <section id="stage-names" tabIndex={-1} className="@container scroll-mt-4" aria-labelledby="stage-names-heading">
+    <section id="stage-names" tabIndex={-1} className="@container grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="stage-names-heading">
+      <div>
       <h3 id="stage-names-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.stageNames.title', 'Sales and project stages')}</h3>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('admin.stageNames.helper', 'Rename a stage to match your own process. A blank name keeps the shipped name. Records, filters and reports keep working.')}</p>
+      </div><div className="min-w-0">
       {query.isError && !query.data ? (
         <ListState variant="error" title={t('admin.stageNames.loadError', "Couldn't load the stages")} onRetry={() => void query.refetch()} />
       ) : !query.data ? (
@@ -150,6 +152,7 @@ const StageNamesCard: React.FC = () => {
           </div>
         </>
       )}
+      </div>
     </section>
   );
 };

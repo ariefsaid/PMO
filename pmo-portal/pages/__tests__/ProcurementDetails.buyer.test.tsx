@@ -94,19 +94,19 @@ beforeEach(() => {
 });
 
 describe('a Buyer (job role at Engineer access level) on an approved purchase it did not raise', () => {
-  it('reads no saved rental checks while the purchase is loading (they are found through its supplier invoices)', () => {
+  it('starts Finance saved rental checks while the purchase is loading', () => {
     h.realRole = 'Finance'; h.effectiveRole = 'Finance';
     h.detail.data = undefined; h.detail.isPending = true;
     h.savedChecks.mockClear();
     renderAt('/procurement/proc-001/overview');
-    expect(h.savedChecks).not.toHaveBeenCalled();
+    expect(h.savedChecks).toHaveBeenCalledWith(undefined, 'proc-001');
   });
-  it('reads Finance saved rental checks only for a purchase that has a supplier invoice', () => {
+  it('starts Finance saved rental checks before knowing whether the purchase has an invoice', () => {
     h.realRole = 'Finance'; h.effectiveRole = 'Finance';
     h.savedChecks.mockClear();
     h.detail.data = { ...procurement, invoices: [] };
     renderAt('/procurement/proc-001/overview');
-    expect(h.savedChecks).not.toHaveBeenCalled();
+    expect(h.savedChecks).toHaveBeenCalledWith(undefined, 'proc-001');
     cleanup();
     h.detail.data = { ...procurement, invoices: [{ id: 'bill-1', vi_number: 'VI-1' }] };
     renderAt('/procurement/proc-001/overview');

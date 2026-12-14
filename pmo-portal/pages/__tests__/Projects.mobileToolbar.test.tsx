@@ -18,7 +18,14 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { addBuilderFilter, removeBuilderFilter } from './projectFilterBuilder.helpers';
 
+const statusSelect = () => screen.getByRole('combobox', { name: /status filter/i });
+// A phone shows the status views as one select in the toolbar; an option reads "All" or "All 1" once it has a count.
+const statusOption = (label: string) => within(statusSelect()).getByRole('option', { name: new RegExp(`^${label}( \\d+)?$`, 'i') });
+const chooseStatus = (user: ReturnType<typeof userEvent.setup>, label: string) => user.selectOptions(statusSelect(), statusOption(label));
+const expectStatus = (label: string) => expect(statusOption(label)).toHaveProperty('selected', true);
+
 const chipCount = () => document.querySelectorAll('[data-slot=filters] [data-rule-id]').length;
+const exportModule = vi.hoisted(() => ({ loads: 0 }));
 
 // list-working-set-return (#682): `client`/`pm` are URL-owned referenced-ID filters — the codec's
 // `referenceValue` accepts only a syntactically valid UUID (or a named sentinel), falling back to
@@ -48,7 +55,10 @@ const { projectsState, clientsState, managersState, roleBox } = vi.hoisted(() =>
   roleBox: { value: 'Project Manager' as string },
 }));
 
-vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
+vi.mock('../projects/projectExportData', () => {
+  exportModule.loads++;
+  return { readProjectExportData: async () => ({ money: {}, delivery: {} }) };
+});
 // This suite tests the mobile toolbar disclosure lifecycle (close + focus restore on Export),
 // not exceljs workbook serialization — mocking useExport avoids a ~930KB dynamic exceljs cold import in jsdom.
 vi.mock('@/src/components/export', async (importOriginal) => {
@@ -177,7 +187,17 @@ const renderPage = (role = 'Project Manager') => {
   );
 };
 
+beforeEach(() => sessionStorage.clear());
+
 describe('AC-PRJUX-001 — loaded mobile composition', () => {
+  it('loads the export data code only when export is requested', async () => {
+    renderPage();
+    expect(exportModule.loads).toBe(0);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Options$/i }));
+    await user.click(await screen.findByRole('button', { name: /^Export$/i }));
+    await waitFor(() => expect(exportModule.loads).toBe(1));
+  });
   beforeEach(() => {
     mockMobileViewport();
     projectsState.data = resets.data;
@@ -199,8 +219,8 @@ describe('AC-PRJUX-001 — loaded mobile composition', () => {
 
     // status scroller (bounded) with status tabs
     expect(screen.getByTestId('status-filter-scroll')).toBeInTheDocument();
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    expect(within(statusTabs).getByRole('tab', { name: /^All$/i })).toBeInTheDocument();
+    expect(statusSelect()).toBeInTheDocument();
+    expect(statusOption('All')).toBeInTheDocument();
 
     // search
     expect(screen.getByRole('searchbox', { name: /search projects/i })).toBeInTheDocument();
@@ -231,21 +251,21 @@ describe('AC-PRJUX-001 — loaded mobile composition', () => {
     renderPage('Admin');
 
     expect(screen.getByTestId('projects-mobile-toolbar')).toBeInTheDocument();
-    expect(screen.getByTestId('projects-mobile-count')).toHaveTextContent('Showing 1 of 1');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: /new project/i })).toBeInTheDocument();
 
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    const completed = within(statusTabs).getByRole('tab', { name: /^Completed$/i });
-    await user.click(completed);
-    expect(completed).toHaveAttribute('aria-selected', 'true');
-    await user.click(within(statusTabs).getByRole('tab', { name: /^All$/i }));
+    await chooseStatus(user, 'Completed');
+    expectStatus('Completed');
+    await chooseStatus(user, 'All');
 
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     const addFilter = screen.getByRole('button', { name: /^Add filter$/i });
     await user.click(addFilter);
     expect(screen.getByPlaceholderText(/search filters/i)).toBeVisible();
     await user.keyboard('{Escape}');
-    await user.keyboard('{Escape}');
     await waitFor(() => expect(addFilter).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: /^Options/i })).toHaveFocus();
 
     const search = screen.getByRole('searchbox', { name: /search projects/i });
     await user.type(search, 'Innovate');
@@ -256,25 +276,23 @@ describe('AC-PRJUX-001 — loaded mobile composition', () => {
     const viewTabs = screen.getByRole('tablist', { name: /projects view/i });
     const board = within(viewTabs).getByRole('tab', { name: /^Board$/i });
     await user.click(board);
-    expect(screen.getByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import$/i })).toBeInTheDocument();
   });
 
   it('AC-1242: selects the trailing At risk filter and Board view from the phone toolbar', async () => {
     renderPage();
     const user = userEvent.setup();
-    const statusTabs = screen.getByRole('tablist', { name: /status filter/i });
-    const atRiskTab = within(statusTabs).getByRole('tab', { name: /^At risk$/i });
-    await user.click(atRiskTab);
-    expect(atRiskTab).toHaveAttribute('aria-selected', 'true');
+    await chooseStatus(user, 'At risk');
+    expectStatus('At risk');
 
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
     const boardTab = within(screen.getByRole('tablist', { name: /projects view/i })).getByRole('tab', { name: /^Board$/i });
     await user.click(boardTab);
-    expect(screen.getByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
 
     // Leave the persisted view at its default so later tests start from the same state.
     await user.click(screen.getByRole('button', { name: /^Options$/i }));
@@ -310,16 +328,17 @@ describe('AC-PRJUX-002 — Filters count, chips, remove, Clear all', () => {
 
     // remove the customer chip: the manager chip stays
     await removeBuilderFilter(user, 'Customer');
-    expect(chipCount()).toBe(1);
+    await waitFor(() => expect(chipCount()).toBe(1));
     expect(within(screen.getByRole('toolbar', { name: /active filters/i })).queryByText('Innovate Corp')).not.toBeInTheDocument();
     expect(within(screen.getByRole('toolbar', { name: /active filters/i })).getByText('Alice Manager')).toBeInTheDocument();
 
     // AC-TAG-002: filter clearing uses the readable text token in both themes.
     expect(screen.getByRole('button', { name: /Clear all/i })).toHaveClass('text-primary-text');
     // Clear all clears chips and returns to role-default status (All for PM)
+    if (!screen.queryByRole('button', { name: /Clear all/i })) await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /Clear all/i }));
     expect(chipCount()).toBe(0);
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expectStatus('All');
   });
 
   it('AC-PRJUX-002: Clear all for an Engineer restores My Projects', async () => {
@@ -327,17 +346,19 @@ describe('AC-PRJUX-002 — Filters count, chips, remove, Clear all', () => {
     renderPage('Engineer');
     // Search clearing keeps the Engineer's assigned-work default.
     await user.type(screen.getByRole('searchbox', { name: /search projects/i }), 'zzz');
+    if (!screen.queryByRole('button', { name: /Clear all/i })) await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /Clear all/i }));
     expect(screen.getByRole('searchbox', { name: /search projects/i })).toHaveValue('');
-    expect(screen.getByRole('tab', { name: /My Projects/i })).toHaveAttribute('aria-selected', 'true');
+    expectStatus('My Projects');
   });
 
   it('AC-PRJUX-002: status-only changes expose Clear all and restore the default', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getByRole('tab', { name: /ongoing/i }));
+    await chooseStatus(user, 'Ongoing');
+    if (!screen.queryByRole('button', { name: /Clear all/i })) await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /Clear all/i }));
-    expect(screen.getByRole('tab', { name: /^All$/i })).toHaveAttribute('aria-selected', 'true');
+    expectStatus('All');
   });
 });
 
@@ -353,6 +374,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
   it('AC-PRJUX-003: the Add filter popover closes on Escape and focus returns to its trigger', async () => {
     const user = userEvent.setup();
     renderPage();
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     const add = screen.getByRole('button', { name: /^Add filter$/i });
     await user.click(add);
     expect(add).toHaveAttribute('aria-expanded', 'true');
@@ -366,7 +388,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     renderPage();
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     await user.click(moreBtn);
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Import budgets$/i })).toBeInTheDocument();
 
@@ -380,7 +402,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     renderPage();
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     await user.click(moreBtn);
-    await user.click(screen.getByRole('button', { name: /^Export$/i }));
+    await user.click(await screen.findByRole('button', { name: /^Export$/i }));
     // The export reads its full set first (on demand), then closes the menu.
     await waitFor(() => expect(moreBtn).toHaveAttribute('aria-expanded', 'false'));
     expect(moreBtn).toHaveFocus();
@@ -389,13 +411,14 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
   it("AC-PRJUX-003: an Engineer's filter builder holds classification only, and More actions is permission-gated (Export only)", async () => {
     const user = userEvent.setup();
     renderPage('Engineer');
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     expect(await screen.findByRole('option', { name: 'Service line' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Customer' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
-    await user.click(moreBtn);
-    expect(screen.getByRole('button', { name: /^Export$/i })).toBeInTheDocument();
+    if (moreBtn.getAttribute('aria-expanded') !== 'true') await user.click(moreBtn);
+    expect(await screen.findByRole('button', { name: /^Export$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Import$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Import budgets$/i })).not.toBeInTheDocument();
   });
@@ -403,6 +426,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
   it('AC-PRJUX-003: opening Add filter moves focus into the field search', async () => {
     const user = userEvent.setup();
     renderPage();
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     expect(await screen.findByPlaceholderText('Search filters…')).toHaveFocus();
   });
@@ -414,7 +438,7 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
       { ...seed[0], id: 'p2', name: 'Advisory engagement', service_line: 'Advisory' },
     ];
     renderPage('Engineer');
-    await user.click(screen.getByRole('tab', { name: /^All$/i }));
+    await chooseStatus(user, 'All');
     expect(screen.getByText('Advisory engagement')).toBeVisible();
 
     await addBuilderFilter(user, 'Service line', { value: 'Engineering' });
@@ -422,8 +446,9 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeVisible();
     expect(screen.queryByText('Advisory engagement')).not.toBeInTheDocument();
 
+    if (!screen.queryByRole('button', { name: /Clear all/i })) await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /Clear all/i }));
-    expect(screen.getByRole('tab', { name: /My Projects/i })).toHaveAttribute('aria-selected', 'true');
+    expectStatus('My Projects');
     expect(chipCount()).toBe(0);
   });
 });
@@ -442,6 +467,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     clientsState.isPending = true;
     clientsState.isSuccess = false;
     renderPage();
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'Customer' }));
     expect(screen.queryByText(/Loading options/)).not.toBeInTheDocument();
@@ -455,6 +481,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     clientsState.isError = true;
     clientsState.isSuccess = false;
     renderPage();
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     expect(screen.getByText(/couldn't load options/i)).toBeInTheDocument();
     expect(clientsState.refetch).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /Retry/i }));
@@ -468,6 +495,7 @@ describe('AC-PRJUX-002/005 — option loading/error/empty + no-match keep All an
     clientsState.isError = false;
     clientsState.isSuccess = true;
     renderPage();
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'Customer' }));
     await user.click(await screen.findByRole('option', { name: 'is' }));

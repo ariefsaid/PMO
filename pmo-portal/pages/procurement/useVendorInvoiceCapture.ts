@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMoneyInputMask } from '@/src/components/ui';
+import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import { useOrgTaxDefault, useTaxTreatmentPreselect } from '@/src/hooks/useOrgTaxDefault';
 import { usePurchaseTaxTemplates } from '@/src/hooks/usePurchaseTaxTemplates';

@@ -5,7 +5,7 @@
  * figures. One component serves the module list and a project's SPK tab, so both are covered through
  * the same functions.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
@@ -141,6 +141,14 @@ describe('the summary strip', () => {
     expect((workOrderSummaryConfig(incomplete, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: () => undefined }).figures ?? [])).toEqual([]);
     expect(workOrderSummaryConfig(rows, t, { canBilling: false, costShown: false, activeView: ALL_VIEW, onView: () => undefined })
       .exceptions?.map((figure) => figure.key)).toEqual(['late']);
+  });
+});
+
+describe('pending work order exceptions', () => {
+  it('does not present unknown exception counts as zero or permit filtering on them', () => {
+    const summary = workOrderSummaryConfig(rows, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: vi.fn(), exceptionPending: true, costPending: true });
+    expect(summary.exceptions?.map((figure) => figure.value)).toEqual(['…', '…']);
+    expect(summary.exceptions?.every((figure) => figure.onClick === undefined)).toBe(true);
   });
 });
 

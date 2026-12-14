@@ -2,9 +2,81 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { KPITile } from '../KPITile';
+import { KPIRow, KPITile } from '../KPITile';
+import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 
 describe('KPITile', () => {
+
+  it('keeps fewer than four dashboard figures at four-column cell width', () => {
+    const { rerender } = render(<KPIRow dashboardCount={1} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');
+    rerender(<KPIRow dashboardCount={2} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /><KPITile tone="blue" label="Two" value="2" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('min-[900px]:w-1/2', 'sm:grid-cols-2');
+    rerender(<KPIRow dashboardCount={3} aria-label="Figures"><KPITile tone="blue" label="One" value="1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('grid-cols-1', 'min-[640px]:max-[899px]:grid-cols-2', 'min-[900px]:grid-cols-3', 'min-[900px]:w-3/4');
+  });
+
+  it('can place a band caption below the value without losing the value or its action', () => {
+    render(<KPIRow band stackCaptions aria-label="Figures"><KPITile tone="blue" label="Earned" value="$12.4M" caption="This month $0" footerContent={<button>Details</button>} testId="earned" /></KPIRow>);
+    const tile = screen.getByTestId('earned');
+    const valueLine = tile.querySelector('[data-band-value-line]')!;
+    expect(valueLine).toContainElement(within(tile).getByText('$12.4M'));
+    expect(valueLine).not.toContainElement(within(tile).getByText('This month $0'));
+    const action = within(tile).getByRole('button', { name: 'Details' });
+    expect(action).toBeInTheDocument();
+    expect(valueLine).not.toContainElement(action);
+  });
+
+  it('keeps the coloured icon in a joined standalone figure strip', () => {
+    const { container } = render(<KPIRow band framed aria-label="Figures"><KPITile icon="dollar" tone="red" label="Margin" value="$1" /></KPIRow>);
+    expect(screen.getByRole('region', { name: 'Figures' })).toHaveClass('border');
+    expect(container.querySelector('span.grid')).toHaveClass('bg-hl-figure-danger-ink');
+  });
+
+  it('opens the figure explanation without following the tile link', async () => {
+    render(<MemoryRouter><KPITile tone="blue" label="Pipeline" value="$1" to="/projects" help="Weighted opportunities." /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /help: pipeline/i }));
+    expect(await screen.findByText('Weighted opportunities.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/projects');
+  });
+
+  it('shows the sublabel under the label and retains the footer fact', () => {
+    const { container } = render(<KPITile icon="doc" tone="blue" label="Contract on hand" sublabel="excl. tax" value="$1M" caption="225 with a signed contract" />);
+    const label = screen.getByText('Contract on hand');
+    const sublabel = screen.getByText('excl. tax');
+    expect(sublabel.parentElement).toBe(label.parentElement);
+    expect(sublabel).toHaveClass('text-muted-foreground');
+    expect(container.querySelector('[data-kpi-footer]')).toHaveTextContent('225 with a signed contract');
+  });
+
+  it('shows supplied comparison, trend and supporting facts without inventing them', () => {
+    const { container, rerender } = render(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" caption="This month" delta={{ dir: 'up', text: '+5%' }} trend={[2, 4, 3]} facts={[{ label: 'Plan', value: '$90' }, { label: 'Last month', value: '$95' }]} />);
+    expect(screen.getByText('This month')).toBeInTheDocument();
+    expect(screen.getByText('+5%')).toBeInTheDocument();
+    expect(container.querySelector('polyline')).toHaveAttribute('points', '0,18 50,2 100,10');
+    expect(screen.getByText('$90')).toBeInTheDocument();
+    expect(screen.getByText('$95')).toBeInTheDocument();
+    const figureArea = container.querySelector('[data-kpi-figure]');
+    const footer = container.querySelector('[data-kpi-footer]');
+    expect(figureArea).not.toHaveClass('border');
+    expect(footer).toHaveClass('border-t');
+    expect(footer).toContainElement(screen.getByText('This month'));
+    expect(footer).toContainElement(screen.getByText('$90'));
+    expect(footer).toContainElement(screen.getByText('$95'));
+    rerender(<KPITile icon="dollar" tone="green" label="Revenue" value="$100" />);
+    expect(container.querySelector('polyline')).toBeNull();
+    expect(screen.queryByText('$90')).not.toBeInTheDocument();
+  });
+
+  it('puts other currencies and the existing caption together in the footer while preserving exact amounts', () => {
+    const money = moneyTileValue([{ currency: 'USD', amount: 1200000 }, { currency: 'IDR', amount: 273123456 }], 'USD')!;
+    const { container } = render(<KPITile icon="doc" tone="blue" label="Contract" value={money.primaryValue} exactValue={money.primaryExact} facts={money.footerFacts} caption="225 with a signed contract" />);
+    const footer = container.querySelector('[data-kpi-footer]') as HTMLElement;
+    expect(footer).toHaveTextContent('+ IDR 273M');
+    expect(footer).toHaveTextContent('225 with a signed contract');
+    expect(within(footer).getByText('+ IDR 273M').getAttribute('title')).toMatch(/IDR\s+273,123,456/);
+    expect(within(footer).getByText('+ IDR 273,123,456', { selector: '.sr-only' })).toBeInTheDocument();
+  });
 
   it('AC-RD-MONEY-001: shows the short figure; the exact amount is the hover title and the screen-reader text, read once', () => {
     render(<KPITile icon="dollar" tone="blue" label="Pipeline" value="$1.2M" exactValue="$1,200,000" />);
@@ -53,11 +125,11 @@ describe('KPITile', () => {
     expect(el).not.toHaveAttribute('title');
   });
 
-  it('the icon chip takes the figure highlight role of its tone, never a raw colour', () => {
-    const { container } = render(<KPITile icon="dollar" tone="red" label="Margin" value="$1" />);
+  it('shows a solid tone icon square even inside a row', () => {
+    const { container } = render(<KPIRow><KPITile icon="dollar" tone="red" label="Margin" value="$1" /></KPIRow>);
     const chip = container.querySelector('span.grid') as HTMLElement;
-    expect(chip.className).toContain('bg-hl-figure-danger');
-    expect(chip.className).not.toMatch(/\b(?:bg|text)-(?:destructive|primary|success|violet)/);
+    expect(chip).toHaveClass('size-8', 'rounded-md', 'bg-hl-figure-danger-ink', 'text-card');
+    expect(chip.querySelector('svg')).toBeInTheDocument();
   });
 
   it('negative value turns destructive', () => {
@@ -65,14 +137,37 @@ describe('KPITile', () => {
     expect(screen.getByText('-$120K').className).toContain('text-destructive');
   });
 
-  it('one caption: caption wins, and the deprecated vs / delta text fall back to it', () => {
+  it('shows a directional delta beside the figure without hiding the caption', () => {
     const { rerender } = render(<KPITile icon="up" tone="green" label="x" value="1" caption="vs last month" vs="old" delta={{ dir: 'up', text: '+12%' }} />);
     expect(screen.getByText('vs last month')).toBeInTheDocument();
     expect(screen.queryByText('old')).not.toBeInTheDocument();
-    expect(screen.queryByText('+12%')).not.toBeInTheDocument();
-    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'up', text: '+12%' }} />);
-    expect(screen.getByText('+12%')).toBeInTheDocument();
-    expect(screen.queryByTestId('kpi-delta')).not.toBeInTheDocument();
+    expect(screen.getByText('+12%')).toHaveClass('text-success-text');
+    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'down', text: '-12%' }} />);
+    expect(screen.getByText('-12%')).toHaveClass('text-destructive-text');
+    rerender(<KPITile icon="up" tone="green" label="x" value="1" delta={{ dir: 'neutral', text: '0%' }} />);
+    expect(screen.getByText('0%')).toHaveClass('text-muted-foreground');
+  });
+
+  it('uses the tone surface and an accessible progress bar with caption when tinted', () => {
+    render(<KPIRow><KPITile icon="dollar" tone="blue" label="Budget" value="$1M" tint progress={{ value: 40, caption: '40% spent' }} testId="budget" /></KPIRow>);
+    expect(screen.getByTestId('budget')).toHaveClass('bg-hl-figure-info');
+    expect(screen.getByRole('progressbar', { name: '40% spent' })).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.getByText('40% spent')).toBeInTheDocument();
+  });
+
+  it('keeps a normal tile untinted and does not invent a progress bar', () => {
+    render(<KPITile icon="dollar" tone="blue" label="Budget" value="$1M" testId="budget" />);
+    expect(screen.getByTestId('budget')).toHaveClass('bg-card');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('shows comparison and progress on linked tiles and hides them when data is unavailable', () => {
+    const { rerender } = render(<MemoryRouter><KPITile icon="dollar" tone="green" label="Budget" value="$1M" to="/budget" tint delta={{ dir: 'up', text: '+5%' }} progress={{ value: 50, caption: 'Half spent' }} /></MemoryRouter>);
+    expect(screen.getByText('+5%')).toHaveClass('text-success-text');
+    expect(screen.getByRole('progressbar', { name: 'Half spent' })).toHaveAttribute('aria-valuenow', '50');
+    rerender(<MemoryRouter><KPITile icon="dollar" tone="green" label="Budget" value={null} to="/budget" tint delta={{ dir: 'up', text: '+5%' }} progress={{ value: 50, caption: 'Half spent' }} /></MemoryRouter>);
+    expect(screen.queryByText('+5%')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('help is a native keyboard-focusable button with an accessible name', () => {
@@ -142,9 +237,8 @@ describe('KPITile', () => {
       expect(link).toHaveFocus();
       await user.tab();
       expect(help).toHaveFocus();
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Items waiting on your decision');
-
       await user.keyboard('{Enter}');
+      expect(await screen.findByText('Items waiting on your decision')).toBeVisible();
       expect(screen.getByTestId('current-path')).toHaveTextContent('/');
       await user.click(help);
       expect(screen.getByTestId('current-path')).toHaveTextContent('/');

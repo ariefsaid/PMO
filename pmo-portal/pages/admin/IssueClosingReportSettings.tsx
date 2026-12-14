@@ -101,7 +101,7 @@ export const IssueClosingReportSettings: React.FC = () => {
   const settings = settingsQuery.data;
 
   return (
-    <section id="issue-closing-report-settings" tabIndex={-1} className="scroll-mt-4 space-y-4" aria-labelledby="issue-closing-report-heading">
+    <section id="issue-closing-report-settings" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="issue-closing-report-heading">
       <div>
         <h2 id="issue-closing-report-heading" className="text-group font-semibold tracking-[-0.01em]">
           {t('issueClosingReport.title', 'Issue closing-time report')}
@@ -111,7 +111,7 @@ export const IssueClosingReportSettings: React.FC = () => {
         </p>
       </div>
 
-      <div className="max-w-sm">
+      <div className="min-w-0 space-y-4"><div className="max-w-sm">
         {settingsQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void settingsQuery.refetch()} /> : settingsQuery.isPending ? <ListState variant="loading" rows={1} /> : <SelectField
           id="admin-report-grouping-mode"
           label={t('issueClosingReport.groupingMode', 'Default grouping')}
@@ -235,6 +235,7 @@ export const IssueClosingReportSettings: React.FC = () => {
             </Button>
           </form>
         </div>
+      </div>
       </div>
     </section>
   );

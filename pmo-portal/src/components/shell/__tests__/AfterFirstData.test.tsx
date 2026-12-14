@@ -1,5 +1,5 @@
 /**
- * Speed map #3014 + #3043: the Approvals badge's read starts after the opening screen's data settled (or a ceiling), once for rail and
+ * Speed map #3014 + #3043: the Approvals badge's read starts after the opening screen's data settled, once for rail and
  * phone bar alike. Proof of gain without a trace: requests issued by the badge before the first data settles = 0, after = the same count read.
  */
 import React from 'react';
@@ -20,16 +20,22 @@ vi.mock('@/src/hooks/useWaitingForYouCount', () => ({
 
 import { AfterFirstData } from '../AfterFirstData';
 import { ApprovalsNavCount } from '../ApprovalsNavCount';
+import { useAfterFirstData } from '../afterFirstDataContext';
+
+function GateProbe() {
+  return <output data-testid="gate">{useAfterFirstData() ? 'open' : 'closed'}</output>;
+}
 
 const auth = { currentUser: { id: 'user-1', org_id: 'org-1' }, role: 'Admin' } as unknown as AuthContextValue;
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
-function mount(client: QueryClient) {
+function mount(client: QueryClient, content: React.ReactNode = <h1>Opening screen</h1>) {
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={auth}>
         <ImpersonationProvider realRole="Admin" demoEligibility="eligible">
           <AfterFirstData>
+            <main>{content}</main>
             <ApprovalsNavCount />
             <ApprovalsNavCount badge />
           </AfterFirstData>
@@ -43,6 +49,15 @@ describe('Approvals badge starts after the first screen\'s data', () => {
   beforeEach(() => { vi.useFakeTimers(); reads.started = 0; });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+  it('opens when the first home content is ready while the waiting snapshot is pending', async () => {
+    const client = new QueryClient();
+    void client.fetchQuery({ queryKey: ['home-needs'], queryFn: () => new Promise<number>(() => undefined) });
+    render(<QueryClientProvider client={client}><AfterFirstData><main><h1>Dashboard</h1><section data-first-content="ready">Company figures</section><div aria-busy="true">Waits on you: Loading</div></main><GateProbe /></AfterFirstData></QueryClientProvider>);
+    await advance(50);
+    expect(screen.getByText('Company figures')).toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent('open');
+  });
+
   it('0 badge reads while the opening screen is still fetching; both badges start after it settles', async () => {
     const client = new QueryClient();
     let release!: () => void;
@@ -52,7 +67,7 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(0);
     expect(screen.queryByText(/3 pending/)).not.toBeInTheDocument();
     release();
-    await advance(10);
+    await advance(30);
     expect(reads.started).toBe(2); // rail + phone bar mount together: one gate, the shared reads
     expect(screen.getAllByText(/3 pending/).length).toBe(2);
   });
@@ -64,11 +79,52 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
-  it('a screen that never goes quiet gets its badge at the ceiling', async () => {
+  it('holds the gate while a transform-only skeleton is visible', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><div data-slot="skeleton" className="skel" data-testid="placeholder" /></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByTestId('placeholder').remove());
+    await advance(30);
+    expect(reads.started).toBe(2);
+  });
+
+  it('waits for every loading status, even after a preceding status is ready', async () => {
+    mount(new QueryClient(), <><h1>Opening screen</h1><p role="status">Ready</p><p role="status">Items loading</p></>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    act(() => screen.getByText('Items loading').remove());
+    await advance(30);
+    expect(reads.started).toBe(2);
+  });
+
+  it('a screen that never goes quiet keeps the badge read deferred', async () => {
     const client = new QueryClient();
     void client.fetchQuery({ queryKey: ['never'], queryFn: () => new Promise<number>(() => undefined) });
     mount(client);
     await advance(3900);
+    expect(reads.started).toBe(0);
+    await advance(200);
+    expect(reads.started).toBe(0);
+  });
+
+  it('does not open on idle while the first screen is still loading', async () => {
+    vi.stubGlobal('requestIdleCallback', (callback: () => void) => window.setTimeout(callback, 0));
+    vi.stubGlobal('cancelIdleCallback', (id: number) => window.clearTimeout(id));
+    try {
+      mount(new QueryClient(), <><h1>Opening screen</h1><div data-first-content="pending" data-testid="pending">Loading</div></>);
+      await advance(4500);
+      expect(reads.started).toBe(0);
+      act(() => screen.getByTestId('pending').setAttribute('data-first-content', 'ready'));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('opens at the 10 s ceiling when a waiting section keeps its own loading status forever', async () => {
+    mount(new QueryClient(), <><h1>Work order</h1><p role="status">Loading…</p></>);
+    await advance(9900);
     expect(reads.started).toBe(0);
     await advance(200);
     expect(reads.started).toBe(2);

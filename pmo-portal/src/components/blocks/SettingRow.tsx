@@ -15,7 +15,7 @@ export interface SettingRowProps {
 
 /** One setting: label and help on the left, the field on the right. Stacks label over field on a phone. */
 export const SettingRow: React.FC<SettingRowProps> = ({ label, help, required, children, className }) => (
-  <div data-slot="setting-row" className={cn('grid gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-6', className)}>
+  <div data-slot="setting-row" className={cn('grid gap-3 px-4 py-4 has-[>div:last-child:empty]:hidden md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:items-start md:gap-6', className)}>
     <div className="min-w-0">
       <p aria-hidden="true" className="text-control font-medium text-foreground">
         {label}

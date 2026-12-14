@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
+import { Card } from '@/src/components/blocks/Card';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -9,6 +10,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { Toolbar } from '@/src/components/templates/table';
 type Props = {
   weekRangeLabel: string;
+  projectCount?: number;
   isApprover: boolean;
   /** Read-only review doorway for the HR Officer job role (2042 / 1124d-rolescreens). */
   canReview?: boolean;
@@ -23,7 +25,7 @@ type Props = {
   onConfirmDiscard: () => void;
 };
 
-export function TimesheetWeekToolbar({ weekRangeLabel, isApprover, canReview = false, pendingCount, busy, stepWeek, pendingWeekDelta, discardHasInvalid, onCancelDiscard, onConfirmDiscard }: Props) {
+export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover, canReview = false, pendingCount, busy, stepWeek, pendingWeekDelta, discardHasInvalid, onCancelDiscard, onConfirmDiscard }: Props) {
   const { t } = useTranslation(['common', 'timesheets']);
   const showSwitcher = isApprover || canReview;
   // ── Page head + toolbar (shared by both views) ──────────────────────────────
@@ -46,10 +48,12 @@ export function TimesheetWeekToolbar({ weekRangeLabel, isApprover, canReview = f
   );
   return (
     <>
-      <PageHeader title={t('timesheets.title', 'Timesheets')} />
+      <Card className="mb-4">
+      <PageHeader framed countAsLine className="border-b" title={t('timesheets.title', 'Timesheets')}
+        count={projectCount === undefined ? undefined : t('timesheets:weekProjectCount', { count: projectCount, defaultValue: '{{count}} projects' })} />
 
       {showSwitcher ? (
-      <Toolbar standalone>
+      <Toolbar flat className="border-b-0">
         {/* CW-6: the approvals queue has ONE home at /approvals. Approvers get a cross-link
             there (scoped to timesheets) instead of an in-page queue tab — so this page no longer
             competes as a second approvals surface. HR Officers get a read-only Review timesheets doorway. */}
@@ -68,9 +72,13 @@ export function TimesheetWeekToolbar({ weekRangeLabel, isApprover, canReview = f
               to="/approvals?scope=timesheets"
               className="touch-target inline-flex h-8 items-center rounded-md px-2.5 text-control font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              {pendingCount !== null && pendingCount > 0
-                ? t('uxs28.nav.teamReviewAwaiting', 'Team review · {{n}} awaiting', { n: String(pendingCount) })
-                : t('uxs28.nav.teamReview', 'Team review')}
+              {canReview
+                ? pendingCount !== null && pendingCount > 0
+                  ? t('uxs28.nav.teamReviewAwaiting', 'Team review · {{n}} awaiting', { n: String(pendingCount) })
+                  : t('uxs28.nav.teamReview', 'Team review')
+                : pendingCount !== null && pendingCount > 0
+                  ? t('timesheets:approvalQueue.navLinkAwaiting', 'Timesheet approvals · {{n}} awaiting', { n: String(pendingCount) })
+                  : t('timesheets:approvalQueue.navLink', 'Timesheet approvals')}
             </Link>
           ) : (
             <Link
@@ -83,7 +91,8 @@ export function TimesheetWeekToolbar({ weekRangeLabel, isApprover, canReview = f
         </nav>
         {stepper}
       </Toolbar>
-      ) : <div className="mb-3 flex justify-end">{stepper}</div>}
+      ) : <div className="flex justify-end px-3 py-2">{stepper}</div>}
+      </Card>
       {pendingWeekDelta !== null && (
         <ConfirmDialog
           open tone="destructive"

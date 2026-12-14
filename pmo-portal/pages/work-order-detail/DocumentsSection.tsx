@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useViewerOnDemand } from '@/src/components/documents/viewerContext';
 import { storageTarget } from '@/src/components/documents/targets/storage';
@@ -15,7 +16,7 @@ import { formatDay } from '@/src/lib/format';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { WorkOrderDocumentActions, type WorkOrderDocumentSlot } from './WorkOrderDocumentActions';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 interface Props {
   workOrderId?: string;
   projectId?: string;

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { NO_DISCIPLINE, type CostMoney, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
@@ -51,6 +52,17 @@ const oneName = (reference: string | null): string | null => {
   return parts.length === 2 && parts[0].trim() === parts[1].trim() ? parts[0].trim() : reference;
 };
 
+/** One row of the cost table: a source's heading, a note, a machine's total, a discipline's subtotal or one record. */
+interface CostRow {
+  key: string;
+  /** The row's `data-testid`; empty for a note row, which no selector names. */
+  testId: string;
+  record: React.ReactNode;
+  date: React.ReactNode;
+  quantity: React.ReactNode;
+  amount: React.ReactNode;
+}
+
 /** Costs (FR-WORP-021/022): lines grouped by source then discipline; a total only where the money is readable. */
 export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, groups, disciplines, isPending, isError, onRetry, moneyPending }) => {
   const { t } = useTranslation(['workOrders', 'workOrderPva']);
@@ -71,7 +83,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
   }
   const nameOf = (id: string) => (id === NO_DISCIPLINE ? t('costs.noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('costs.unknownDiscipline', 'Discipline'));
   const money = (m: CostMoney) => formatTableMoney(m.amount, m.currency) ?? '—';
-  // One table for every cost: a source row carries its total on the amount column, a discipline row its subtotal,
+  // One row for every cost: a source row carries its total on the amount column, a discipline row its subtotal,
   // and each record is one row (what, when, how much of it, what it cost). A note that replaces a total sits on its own row.
   const groupNote = (g: SourceGroup) => {
     if (g.totals.length > 0) return null;
@@ -81,71 +93,82 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
     if (!HOURS_ONLY.includes(g.source)) return <span>{t('costs.unavailable', 'Amount unavailable')}</span>;
     return null;
   };
-  const cell = 'py-2.5 pr-4 align-baseline';
-  const num = 'py-2.5 text-right align-baseline tabular-nums';
+  const rows: CostRow[] = groups.flatMap((g) => {
+    const groupRows: CostRow[] = [{
+      key: `group-${g.source}`,
+      testId: `cost-group-${g.source}`,
+      record: <span className="font-medium">{t(`costs.source.${g.source}`, g.source)}</span>,
+      date: null,
+      quantity: null,
+      amount: g.totals.length > 0 ? <span className="font-medium" data-testid={`cost-total-${g.source}`}>{g.totals.map(money).join(' · ')}</span> : null,
+    }];
+    const note = groupNote(g);
+    if (note) groupRows.push({ key: `note-${g.source}`, testId: '', record: <span className="block text-muted-foreground">{note}</span>, date: null, quantity: null, amount: null });
+    for (const m of machineTotals(g)) {
+      groupRows.push({
+        key: `machine-${g.source}-${m.key}`,
+        testId: `cost-machine-total-${m.machine ?? 'none'}-${m.unit ?? ''}`,
+        record: <span className="pl-4 text-muted-foreground">{t('costs.machineTotal', '{{machine}}: total', { machine: m.machine ?? t('costs.machineUnnamed', 'Equipment') })}</span>,
+        date: null,
+        quantity: <span className="text-muted-foreground">{formatQuantityUnit(Math.round(m.quantity * 100) / 100, m.unit)}</span>,
+        amount: null,
+      });
+    }
+    for (const d of g.disciplines) {
+      groupRows.push({
+        key: `discipline-${g.source}-${d.disciplineId}`,
+        testId: `cost-discipline-${g.source}-${d.disciplineId}`,
+        record: <span className="pl-4 text-muted-foreground">{nameOf(d.disciplineId)}</span>,
+        date: null,
+        quantity: null,
+        amount: d.totals.length > 0 ? <span className="text-muted-foreground">{d.totals.map(money).join(' · ')}</span> : null,
+      });
+      for (const l of d.lines) {
+        const href = links[`${l.source}:${l.recordId}`];
+        const sheet = labels[l.recordId];
+        const label = l.source === 'timesheet_entry'
+          ? sheet ? t('costs.timesheetLabel', '{{person}}, week of {{week}}', { person: sheet.person, week: formatDay(sheet.weekStart) }) : t('costs.timesheetFallback', 'Timesheet')
+          : l.source === 'attendance_day' ? t('costs.attendanceLabel', 'Attendance')
+          : oneName(l.reference) ?? l.recordId.slice(0, 8);
+        const lineMoney = g.moneyByRecord?.[l.recordId];
+        const notShown = !lineMoney && (l.source === 'timesheet_entry' || l.source === 'attendance_day' || l.source === 'stock_document'
+          || (l.source === 'equipment_usage' && !g.restricted));
+        const state = l.source === 'stock_document' ? stockState(l.recordId) : null;
+        groupRows.push({
+          key: `line-${g.source}-${l.recordId}`,
+          testId: `cost-line-${l.recordId}`,
+          record: (
+            <span className="block pl-8">
+              {href ? <Link className="underline" to={href}>{label}</Link> : label}
+              {state && <span className="block text-muted-foreground">{state}</span>}
+            </span>
+          ),
+          date: l.occurredOn ? formatDay(l.occurredOn) : '—',
+          quantity: l.quantity != null ? formatQuantityUnit(l.quantity, l.quantityUnit) : '—',
+          amount: lineMoney ? <span>{money(lineMoney)}</span> : notShown ? <span className="text-muted-foreground">{t('costs.amountNotShown', 'Line amount not shown')}</span> : '—',
+        });
+      }
+    }
+    return groupRows;
+  });
+  const columns: Column<CostRow>[] = [
+    { key: 'record', header: t('costs.col.record', 'Record'), cell: (r) => r.record },
+    { key: 'date', header: t('costs.col.date', 'Date'), align: 'num', cell: (r) => r.date },
+    { key: 'quantity', header: t('costs.col.quantity', 'Quantity'), align: 'num', cell: (r) => r.quantity },
+    { key: 'amount', header: t('costs.col.amount', 'Amount'), align: 'num', cell: (r) => r.amount },
+  ];
   return (
-    <RecordSection title={title}>
-      <div>
-        <table className="w-full text-control max-sm:block">
-          <thead className="max-sm:sr-only"><tr className="text-muted-foreground">
-            <th scope="col" className="pb-2 pr-4 text-left font-normal">{t('costs.col.record', 'Record')}</th>
-            <th scope="col" className="pb-2 pr-4 text-right font-normal">{t('costs.col.date', 'Date')}</th>
-            <th scope="col" className="pb-2 pr-4 text-right font-normal">{t('costs.col.quantity', 'Quantity')}</th>
-            <th scope="col" className="pb-2 text-right font-normal">{t('costs.col.amount', 'Amount')}</th>
-          </tr></thead>
-          {groups.map((g) => {
-            const note = groupNote(g);
-            return (
-              <tbody key={g.source} data-testid={`cost-group-${g.source}`} className="max-sm:block">
-                <tr className="border-t border-border max-sm:flex">
-                  <th scope="rowgroup" colSpan={3} className={`${cell} text-left font-medium max-sm:flex-1`}>{t(`costs.source.${g.source}`, g.source)}</th>
-                  <td className={`${num} font-medium`}>{g.totals.length > 0 && <span data-testid={`cost-total-${g.source}`}>{g.totals.map(money).join(' · ')}</span>}</td>
-                </tr>
-                {note && <tr className="max-sm:block"><td colSpan={4} className="pb-2.5 text-muted-foreground max-sm:block">{note}</td></tr>}
-                {machineTotals(g).map((m) => (
-                  <tr key={m.key} className="text-muted-foreground max-sm:flex" data-testid={`cost-machine-total-${m.machine ?? 'none'}-${m.unit ?? ''}`}>
-                    <th scope="row" colSpan={3} className={`${cell} pl-4 text-left font-normal max-sm:flex-1`}>{t('costs.machineTotal', '{{machine}}: total', { machine: m.machine ?? t('costs.machineUnnamed', 'Equipment') })}</th>
-                    <td className={`${num} whitespace-nowrap`}>{formatQuantityUnit(Math.round(m.quantity * 100) / 100, m.unit)}</td>
-                  </tr>
-                ))}
-                {g.disciplines.map((d) => (
-                  <React.Fragment key={d.disciplineId}>
-                    <tr className="text-muted-foreground max-sm:flex" data-testid={`cost-discipline-${g.source}-${d.disciplineId}`}>
-                      <th scope="row" colSpan={3} className={`${cell} pl-4 text-left font-normal max-sm:flex-1`}>{nameOf(d.disciplineId)}</th>
-                      <td className={num}>{d.totals.length > 0 && d.totals.map(money).join(' · ')}</td>
-                    </tr>
-                    {d.lines.map((l) => {
-                      const href = links[`${l.source}:${l.recordId}`];
-                      const sheet = labels[l.recordId];
-                      const label = l.source === 'timesheet_entry'
-                        ? sheet ? t('costs.timesheetLabel', '{{person}}, week of {{week}}', { person: sheet.person, week: formatDay(sheet.weekStart) }) : t('costs.timesheetFallback', 'Timesheet')
-                        : l.source === 'attendance_day' ? t('costs.attendanceLabel', 'Attendance')
-                        : oneName(l.reference) ?? l.recordId.slice(0, 8);
-                      const lineMoney = g.moneyByRecord?.[l.recordId];
-                      const notShown = !lineMoney && (l.source === 'timesheet_entry' || l.source === 'attendance_day' || l.source === 'stock_document'
-                        || (l.source === 'equipment_usage' && !g.restricted));
-                      const state = l.source === 'stock_document' ? stockState(l.recordId) : null;
-                      return (
-                        <tr key={l.recordId} className="border-t border-border-subtle max-sm:flex max-sm:flex-wrap max-sm:py-1.5" data-testid={`cost-line-${l.recordId}`}>
-                          <td className={`${cell} pl-8 max-sm:w-full max-sm:py-0.5`}>
-                            {href ? <Link className="underline" to={href}>{label}</Link> : label}
-                            {state && <div className="text-muted-foreground">{state}</div>}
-                          </td>
-                          <td className={`${num} pr-4 whitespace-nowrap max-sm:py-0.5 max-sm:pl-8 max-sm:text-muted-foreground`}>{l.occurredOn ? formatDay(l.occurredOn) : '—'}</td>
-                          <td className={`${num} pr-4 whitespace-nowrap max-sm:py-0.5 max-sm:text-muted-foreground`}>{l.quantity != null ? formatQuantityUnit(l.quantity, l.quantityUnit) : '—'}</td>
-                          <td className={`${num} whitespace-nowrap max-sm:ml-auto max-sm:py-0.5`}>
-                            {lineMoney ? <span>{money(lineMoney)}</span> : notShown ? <span className="text-muted-foreground">{t('costs.amountNotShown', 'Line amount not shown')}</span> : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
+    <RecordSection title={title} flush>
+      <DataTable<CostRow>
+        embedded
+        sortable={false}
+        rows={rows}
+        columns={columns}
+        rowKey={(r) => r.key}
+        rowTestId={(r) => r.testId}
+        tableId="work-order-costs"
+        accessibleName={title}
+      />
     </RecordSection>
   );
 };

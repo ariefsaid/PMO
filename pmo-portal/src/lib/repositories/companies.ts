@@ -4,6 +4,7 @@ import {
   listClientCompanies,
   listCompanies,
   listCompaniesPage,
+  listCompanyDirectoryDetails,
   countCompanies,
   listCompanyOptions,
   getCompany,
@@ -44,6 +45,7 @@ import {
   deleteActivity,
 } from '@/src/lib/db/crmActivities';
 import { wrap } from './repositoryErrors';
+import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { keyFor, dispatchCreate } from './repositoryDispatch';
 import type { CompanyRepository, ContactRepository } from './contracts/companies';
 
@@ -57,11 +59,17 @@ function erpPartyDocKind(type: CompanyType): 'supplier' | 'customer' | null {
   return null;
 }
 
+export const sessionDirectoryReads = {
+  companies: (client: AppSupabaseClient, input: Parameters<typeof listCompaniesPage>[0]) => wrap(() => listCompaniesPage(input, client)),
+  contacts: (client: AppSupabaseClient, input: Parameters<typeof listContactsPage>[0]) => wrap(() => listContactsPage(input, client)),
+};
+
 export const companyRepository: CompanyRepository = {
   listClients: () => wrap(() => listClientCompanies()),
   list: (params) => wrap(() => listCompanies(params)),
   listAll: (params) => wrap(() => listCompanies(params)),
   listPage: (input) => wrap(() => listCompaniesPage(input)),
+  directoryDetails: (ids) => wrap(() => listCompanyDirectoryDetails(ids)),
   count: () => wrap(() => countCompanies()),
   listOptions: () => wrap(() => listCompanyOptions()),
   get: (id) => wrap(() => getCompany(id)),

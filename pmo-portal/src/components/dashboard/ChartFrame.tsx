@@ -11,6 +11,8 @@ interface ChartFramePropsBase {
   emptyIcon?: import('@/src/components/blocks/Icon').IconName;
   errorTitle?: string;
   errorSub?: string;
+  /** The surrounding card supplies the inset and surface. */
+  embedded?: boolean;
   children: React.ReactNode;
 }
 
@@ -34,17 +36,18 @@ export const ChartFrame: React.FC<ChartFrameProps> = ({
   emptyIcon,
   errorTitle = 'Could not load this chart',
   errorSub,
+  embedded = false,
   onRetry,
   children,
 }) => {
   if (state === 'loading') {
-    return <ListState variant="loading" shape="chart" rows={loadingRows} />;
+    return <ListState variant="loading" shape="chart" rows={loadingRows} className={embedded ? 'p-0' : undefined} />;
   }
   if (state === 'empty') {
-    return <ListState variant="empty" title={emptyTitle} sub={emptySub} icon={emptyIcon} />;
+    return <ListState variant="empty" title={emptyTitle} sub={emptySub} icon={emptyIcon} className={embedded ? 'p-0' : undefined} />;
   }
   if (state === 'error') {
-    return <ListState variant="error" title={errorTitle} sub={errorSub} onRetry={onRetry} />;
+    return <ListState variant="error" title={errorTitle} sub={errorSub} onRetry={onRetry} quiet={embedded} className={embedded ? 'p-0' : undefined} />;
   }
   return <>{children}</>;
 };

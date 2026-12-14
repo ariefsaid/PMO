@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { DateField } from '@/src/components/blocks/fields';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -105,7 +104,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
         onSubmit={submit} submitError={saveError} onClose={onClose} loading={saving}>
         <div role="alert" className="space-y-2">
           <p>{t('form.attachmentsFailed', 'Survey saved, but some documents could not be attached.')}</p>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc pl-5 [overflow-wrap:anywhere]">
             {saved.failures.map(({ documentId, error }) => (
               <li key={documentId}>{documents.find((d) => d.id === documentId)?.title ?? documentId} · {refusal(error).headline}</li>
             ))}

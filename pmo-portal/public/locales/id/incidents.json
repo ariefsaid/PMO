@@ -1,4 +1,18 @@
 {
+  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "reported": "Tanggal insiden" },
+  "recordFrame": {
+    "next": "Langkah berikutnya dan siapa yang dapat menutup masalah ini.",
+    "details": "Status, lokasi, dan penanggung jawab.",
+    "rootCause": "Penyebab masalah yang dicatat.",
+    "photos": "Bukti yang dilampirkan pada masalah ini.",
+    "description": "Hal yang dilaporkan."
+  },
+  "group": {
+    "none": "Kelompokkan menurut: Tidak ada",
+    "status": "Kelompokkan menurut: Status",
+    "severity": "Kelompokkan menurut: Keparahan",
+    "assignee": "Kelompokkan menurut: Penanggung jawab"
+  },
   "title": "Insiden",
   "file": "Laporkan insiden",
   "edit": "Ubah insiden",

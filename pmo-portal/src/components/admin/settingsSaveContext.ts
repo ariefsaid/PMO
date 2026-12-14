@@ -4,6 +4,7 @@ export interface SaveEntry {
   dirty: boolean;
   invalid?: boolean;
   busy?: boolean;
+  reset?: () => void;
   save: () => Promise<unknown>;
 }
 
@@ -13,6 +14,7 @@ export interface SettingsSaveContextValue {
   saving: boolean;
   error: boolean;
   saveAll: () => Promise<void>;
+  resetAll: () => void;
 }
 
 export const SettingsSaveContext = createContext<SettingsSaveContextValue | null>(null);

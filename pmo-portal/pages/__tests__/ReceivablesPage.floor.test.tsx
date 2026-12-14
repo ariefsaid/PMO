@@ -133,7 +133,7 @@ function renderPage(initialEntry = '/finance/receivables') {
         <ImpersonationProvider realRole={h.role}>
           <MemoryRouter initialEntries={[initialEntry]}>
             <ToastProvider>
-              <Routes><Route path="/finance/receivables" element={<ReceivablesPage />} /></Routes>
+              <Routes><Route path="/finance/receivables" element={<ReceivablesPage />} /><Route path="/finance/receivables/:view" element={<ReceivablesPage />} /></Routes>
               <LocationProbe />
             </ToastProvider>
           </MemoryRouter>
@@ -185,7 +185,7 @@ describe('Receivables page — floor', () => {
 
     await user.click(within(screen.getByTestId('receivables-header-receive-payment')).getByRole('button'));
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?view=payments');
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables/payments');
     expect(await screen.findByRole('dialog', { name: /Receive payment/ })).toBeInTheDocument();
   });
 

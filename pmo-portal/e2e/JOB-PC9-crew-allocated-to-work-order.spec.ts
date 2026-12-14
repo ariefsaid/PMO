@@ -90,7 +90,8 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   await page.getByTestId('wo-area-scope').locator('[data-near-viewport]').nth(1).scrollIntoViewIfNeeded();
   await expect(page.getByTestId('wo-crews-today')).toContainText(`${run} crew`, { timeout: 20_000 });
   await openWorkOrderArea(page, 'cost');
-  const equipment = page.getByTestId('cost-group-equipment_usage');
+  // Each cost record is one row: the machine's usage line, not its #3163 total row.
+  const equipment = page.locator('tr', { hasText: run }).filter({ hasNotText: /: total/ });
   await expect(equipment).toContainText(run, { timeout: 20_000 });
   await expect(equipment).toContainText(/8 hours/);
 });

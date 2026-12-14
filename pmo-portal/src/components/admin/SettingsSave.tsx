@@ -39,8 +39,15 @@ export const SettingsSaveProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setSaving(false);
   }, []);
 
-  const value = useMemo(() => ({ entries: entries.current, register, saving, error, saveAll, revision }),
-    [register, saving, error, saveAll, revision]);
+  const resetAll = useCallback(() => {
+    const pending = [...entries.current.values()].filter((entry) => entry.dirty);
+    if (savingRef.current || pending.some((entry) => entry.busy || !entry.reset)) return;
+    pending.forEach((entry) => entry.reset?.());
+    setError(false);
+  }, []);
+
+  const value = useMemo(() => ({ entries: entries.current, register, saving, error, saveAll, resetAll, revision }),
+    [register, saving, error, saveAll, resetAll, revision]);
   return <SettingsSaveContext.Provider value={value}>{children}</SettingsSaveContext.Provider>;
 };
 
@@ -54,6 +61,9 @@ export const SettingsSaveAction: React.FC<{ describedBy?: string }> = ({ describ
       {context.error && <p role="alert" className="text-control text-destructive-text">
         {t('ui:pageSave.failed', 'Some changes were not saved. Try again.')}
       </p>}
+      <Button variant="outline" disabled={context.saving || pending.length === 0 || pending.some((entry) => entry.busy || !entry.reset)} onClick={context.resetAll}>
+        {t('ui:pageSave.reset', 'Reset')}
+      </Button>
       <Button variant="primary" aria-describedby={pending.length === 0 ? describedBy : undefined}
         loading={context.saving}
         disabled={pending.length === 0 || pending.some((entry) => entry.invalid || entry.busy)}

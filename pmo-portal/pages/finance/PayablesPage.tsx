@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { useNavigate } from 'react-router';
@@ -17,7 +18,6 @@ import { useProjects } from '@/src/hooks/useProjects';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { formatTableMoney } from '@/src/lib/format';
-import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
 import { initials } from '@/src/lib/initials';
@@ -28,9 +28,9 @@ import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeW
 import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
+import { QueueClientCell } from './receivables/InvoiceQueueGrid';
 
 import {
-  DataTable,
   cycleSort,
   sortTableRows,
   useColumnVisibility,
@@ -38,7 +38,7 @@ import {
   type SortState,
 } from '@/src/components/templates/table';
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
-const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
+const AGEING_PANEL = 'min-w-0 px-3 py-2';
 
 type PayableRow = FinancePosition['payables'][number];
 
@@ -103,7 +103,7 @@ const PayablesPage: React.FC = () => {
   const query = search.trim().toLocaleLowerCase();
   const supplierFilter = values.supplier;
   const projectFilter = values.project;
-  const groupMode = values.group === 'supplier' || values.group === 'project' ? values.group : 'none';
+  const groupMode = values.group === 'supplier' || values.group === 'project' || values.group === 'none' ? values.group : 'step';
   const searchRows = useMemo(() => payablesPosition.payables.filter(({ procurement }) => {
     if (supplierFilter && (procurement.vendor_id ?? '') !== supplierFilter) return false;
     if (projectFilter && (procurement.project_id ?? '') !== projectFilter) return false;
@@ -138,22 +138,23 @@ const PayablesPage: React.FC = () => {
     {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
-      kind: 'primary',
-      size: 160,
+      kind: 'text',
+      size: 220,
       rowHeader: true,
-      cell: (row) => <span className="truncate font-semibold" title={row.procurement.vendor?.name ?? ''}>{row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')}</span>,
+      cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
     },
     {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 210,
-      cell: (row) => <div className="min-w-0"><div className="min-w-0 whitespace-normal break-words font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
+      size: 180,
+      cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
     {
       key: 'project',
+      defaultHidden: true,
       header: t('financeHub:hub.project', 'Project'),
       kind: 'text',
       size: 210,
@@ -168,7 +169,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 150,
+      size: 125,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -189,7 +190,7 @@ const PayablesPage: React.FC = () => {
       key: 'age',
       header: t('financeHub:hub.invoiceAge', 'Invoice age'),
       kind: 'status',
-      size: 130,
+      size: 110,
       cell: (row) => {
         const isLateAge = row.ageDays !== null && row.ageDays > 90;
         return agePending
@@ -208,12 +209,16 @@ const PayablesPage: React.FC = () => {
       header: t('financeHub:hub.amount', 'Amount'),
       kind: 'money',
       align: 'num',
-      size: 140,
+      size: 120,
       // Unknown is not zero and not a dash: the figure is left out and the table note says why, once.
       cell: (row) => row.amount === null ? null : formatTableMoney(row.amount / 100, row.procurement.currency),
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf]);
+    {
+      key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 120,
+      cell: (row) => <Button variant="outline" size="sm" aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</Button>,
+    },
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
 
   const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
@@ -239,9 +244,11 @@ const PayablesPage: React.FC = () => {
       { key: 'project', label: t('financeHub:hub.project', 'Project'), kind: 'select', options: toOptions(projectsById) },
     ];
   }, [payablesPosition.payables, t]);
-  const groupBy = useMemo(() => groupMode === 'none' ? undefined : (row: PayableRow) => groupMode === 'supplier'
+  const groupBy = useMemo(() => groupMode === 'none' ? undefined : (row: PayableRow) => groupMode === 'step'
+    ? statusOf(row) === 'scheduled' ? t('finance:receivables.stepWaiting', 'Waiting') : t('finance:receivables.stepNeedsYou', 'Needs you')
+    : groupMode === 'supplier'
     ? row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')
-    : row.procurement.project ? projectDisplayName(row.procurement.project) : '—', [groupMode, t]);
+    : row.procurement.project ? projectDisplayName(row.procurement.project) : '—', [groupMode, statusOf, t]);
   const overdueFilterControl = (overdueFilter || (overdueCountAvailable && lateRows.length > 0)) ? <Button
     variant="outline"
     size="sm"
@@ -257,6 +264,10 @@ const PayablesPage: React.FC = () => {
     label: t('financeHub:hub.totalCurrency', 'Total · {{currency}}', { currency }),
     values: { amount: formatTableMoney(amount / 100, currency) ?? '' },
   }));
+  const totalsMatchBand = visibleRows.length === payablesPosition.payables.length
+    && Object.keys(totalValues).length > 0
+    && Object.keys(totalValues).length === Object.keys(payablesPosition.payablesTotals).length
+    && Object.entries(totalValues).every(([currency, amount]) => payablesPosition.payablesTotals[currency] === amount);
   const oldest = payablesPosition.payables.find((row) => row.ageDays !== null);
 
   if (!canView) return <FinanceAccessDenied />;
@@ -271,15 +282,53 @@ const PayablesPage: React.FC = () => {
     ].filter(Boolean).join(' · ')
     : t('financeHub:hub.fix.payables.supplierCount', { defaultValue_one: '{{count}} supplier', defaultValue_other: '{{count}} suppliers', count: supplierCount });
   const noKnownTotal = Object.keys(payablesPosition.payablesTotals).length === 0;
-  const toPay = noKnownTotal && payablesPosition.payables.length > 0 ? null : moneyTileProps(payablesPosition.payables.length === 0 ? { [home]: 0 } : payablesPosition.payablesTotals, home);
+  const toPay = noKnownTotal && payablesPosition.payables.length > 0 ? null : moneyTileProps(payablesPosition.payables.length === 0 ? { [home]: 0 } : payablesPosition.payablesTotals, home, 'band');
+
+  const figures = {
+    tilesLabel: t('financeHub:hub.payablesFigures', 'Payables figures'),
+    figures: [
+      {
+        label: t('financeHub:hub.toPaySuppliers', 'To pay suppliers'),
+        help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.'),
+        sub: isPending || isError ? undefined : supplierCaption,
+        value: isPending ? t('ui.listState.loading', 'Loading…') : isError ? '—' : toPay?.value ?? null,
+        exactValue: toPay?.exactValue,
+        unavailableReason: toPay || isPending || isError ? undefined : t('financeHub:hub.fix.payables.unknownCount', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: payablesPosition.payablesUnknownCount }),
+      },
+      ...((agePending || ageError || oldest) ? [{
+        label: t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age'),
+        sub: t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date'),
+        value: agePending ? t('ui.listState.loading', 'Loading…') : ageError || oldest?.ageDays === null || !oldest ? '—' : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays }),
+      }] : []),
+    ],
+    after: <div className="border-b">
+      {ageingPending && <div className={AGEING_PANEL}><section aria-label={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} className="min-w-0">
+        <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
+        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
+      </section></div>}
+      {ageingError && !isError && !overdueFilter && <ListState variant="error" title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={payablesPosition.retryAge} className="mb-5" />}
+      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip band kind="payables" flush compact payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
+    </div>,
+  };
 
   return (
     <FigureScope>
     <ListPage
       title={t('financeHub:hub.payablesTitle', 'Payables')}
+      summary={figures}
+      summaryFlush
       help={<p>{t('financeHub:hub.payablesHelp', 'Invoice age is counted from the supplier invoice date.')}</p>}
       count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : sortedRows.length}
       total={isPending || isError ? undefined : payablesPosition.payables.length}
+      viewsConfig={{
+        ariaLabel: t('financeHub:hub.payablesTitle', 'Payables'),
+        value: overdueFilter ? 'overdue' : 'all',
+        onChange: (value) => setFilter('overdue', value === 'overdue' ? 'true' : ''),
+        options: [
+          { value: 'all', label: t('financeHub:hub.payablesTitle', 'Payables'), count: payablesPosition.payables.length },
+          { value: 'overdue', label: t('uxs05.overdueOnly', 'Overdue only'), count: overdueCountAvailable ? lateRows.length : undefined },
+        ],
+      }}
       searchConfig={{
         value: search,
         onChange: setSearch,
@@ -289,6 +338,7 @@ const PayablesPage: React.FC = () => {
         module: 'finance',
         resultCount: sortedRows.length,
       }}
+      activeFilterCount={overdueFilter ? 1 : 0}
       filterBuilder={<div className="flex min-w-0 flex-wrap items-center gap-2">
         <ListFilterChips
           defs={filterDefs}
@@ -301,11 +351,12 @@ const PayablesPage: React.FC = () => {
       groupConfig={{
         label: t('financeHub:hub.group.label', 'Group by'),
         value: groupMode,
-        onChange: (next) => setFilter('group', next === 'none' ? '' : next),
+        onChange: (next) => setFilter('group', next === 'step' ? '' : next),
         options: [
-          { value: 'none', label: t('financeHub:hub.group.none', 'Group: None') },
-          { value: 'supplier', label: t('financeHub:hub.group.supplier', 'Group: Supplier') },
-          { value: 'project', label: t('financeHub:hub.group.project', 'Group: Project') },
+          { value: 'step', label: t('financeHub:hub.fix.payables.groupStep', 'Group by: Next step') },
+          { value: 'none', label: t('financeHub:hub.group.none', 'Group by: None') },
+          { value: 'supplier', label: t('financeHub:hub.group.supplier', 'Group by: Supplier') },
+          { value: 'project', label: t('financeHub:hub.group.project', 'Group by: Project') },
         ],
       }}
       columnsConfig={columnVisibility.columnsConfig}
@@ -320,40 +371,14 @@ const PayablesPage: React.FC = () => {
         ),
       }}
     >
-      <div className="mb-3"><FigureHiddenLine /></div>
+      <div className="mb-3 empty:hidden"><FigureHiddenLine /></div>
       <div className="flex min-w-0 flex-col">
-      <div className="order-2 sm:order-1">
-      <KPIRow aria-label={t('financeHub:hub.payablesFigures', 'Payables figures')} className="mb-5 grid-cols-2">
-        <KPITile
-          icon="grid" tone="blue" label={t('financeHub:hub.toPaySuppliers', 'To pay suppliers')}
-          caption={isPending || isError ? undefined : supplierCaption}
-          value={toPay?.value ?? null} exactValue={toPay?.exactValue} loading={isPending} error={isError}
-          unavailableReason={toPay || isPending || isError ? undefined : t('financeHub:hub.fix.payables.unknownCount', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: payablesPosition.payablesUnknownCount })}
-          help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
-        />
-        {(agePending || ageError || oldest) && <KPITile
-          icon="grid" tone="amber" label={t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age')}
-          value={agePending || ageError || oldest?.ageDays === null || !oldest ? null : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays })} loading={agePending} error={ageError}
-        />}
-      </KPIRow>
-      {ageingPending && <div className={AGEING_PANEL}><section aria-label={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} className="min-w-0">
-        <h2 className="mb-2 text-[14px] font-semibold">{t('financeHub:hub.invoiceAge', 'Invoice age')}</h2>
-        <ListState variant="loading" shape="chart" rows={1} className="p-0" loadingLabel={t('ui.listState.loading', 'Loading…')} />
-      </section></div>}
       {isError && <ListState
         variant="error"
         title={t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
         onRetry={payablesPosition.retry}
         className="mb-5"
       />}
-      {ageingError && !isError && !overdueFilter && <ListState
-        variant="error"
-        title={t('financeHub:hub.positionError', "Couldn't load balance ageings")}
-        onRetry={payablesPosition.retryAge}
-        className="mb-5"
-      />}
-      {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
-      </div>
       <div className="order-1 mb-5 min-w-0 sm:order-2 sm:mb-0" data-testid="finance-payables-table-card">
       <DataTable
         rows={sortedRows}
@@ -373,7 +398,7 @@ const PayablesPage: React.FC = () => {
           { label: t('financeHub:hub.openBills', 'Open bills and match'), onClick: () => navigate(`/procurement/${row.procurement.id}/files`, { state: { recordContext: { origin: 'finance-payables' } } }) },
           ...(row.procurement.vendor_id ? [{ label: t('financeHub:hub.openSupplier', 'Open supplier'), onClick: () => navigate(`/companies/${row.procurement.vendor_id}`) }] : []),
         ]}
-        totals={totals}
+        totals={totalsMatchBand ? [] : totals}
         state={tablePending ? 'loading' : tableError ? 'error' : visibleRows.length === 0 ? 'empty' : undefined}
         emptyTitle={overdueFilter && statusFilter ? t('financeHub:hub.fix.payables.noStatusOverdueMatch', 'No supplier invoices over 90 days match this status.')
           : overdueFilter ? t('financeHub:hub.noOverduePayablesMatch', 'No supplier invoices over 90 days match the current filters.')

@@ -65,8 +65,8 @@ describe('/equipment/assets list (S6.4)', () => {
     h.assetPages = { data: { pages: [{ rows: [asset('a1', 'EQU-1', 'Loader 1')], truncated: true }] }, total: 5, isPending: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
     renderPage();
     expect(screen.getAllByText('Showing 1 of 5').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
   });
 

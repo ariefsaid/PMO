@@ -34,7 +34,7 @@ const contracts = [
   { domain: 'issueClosingReport', module: './issueClosingReport', exported: 'issueClosingReportRepository' },
   { domain: 'incidentType', module: './incidentTypes', exported: 'incidentTypeRepository' },
   { domain: 'comment', module: './comments', exported: 'commentRepository' },
-  { domain: 'milestone', module: './workOrders', exported: 'milestoneRepository' },
+  { domain: 'milestone', module: './milestones', exported: 'milestoneRepository' },
   { domain: 'workOrder', module: './workOrders', exported: 'workOrderRepository' },
   { domain: 'progressBilling', module: './workOrders', exported: 'progressBillingRepository' },
   { domain: 'rateCatalogue', module: './rateCatalogue', exported: 'rateCatalogueRepository' },
@@ -165,4 +165,8 @@ it.each(contracts)('$domain forwards every real method, preserves results/errors
   vi.mocked(at(real, paths[0]) as (...args: unknown[]) => unknown).mockRejectedValueOnce(error);
   await expect(first(...args)).rejects.toBe(error);
   expect(loads.get(contract.module)).toBe(1);
+});
+
+it('exposes the company directory details read through the public repository', () => {
+  expect(typeof (repositories.company as Tree).directoryDetails).toBe('function');
 });

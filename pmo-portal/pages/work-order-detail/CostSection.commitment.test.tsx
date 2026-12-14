@@ -30,10 +30,10 @@ describe('#3163 equipment usage totals per machine', () => {
     const lines = [line('a', 'EQ-1 · Loader', 1), line('b', 'EQ-1 · Loader', 1), line('c', 'EQ-2 · Crane', 1), line('d', 'EQ-2 · Crane', 4, 'hours')];
     const g = { source: 'equipment_usage', totals: [], restricted: false, moneyByRecord: {}, lines, disciplines: [{ disciplineId: 'none', totals: [], lines }] } as never;
     render(<MemoryRouter><CostSection links={{}} labels={{}} groups={[g]} disciplines={[]} isPending={false} isError={false} onRetry={vi.fn()} moneyPending={false} /></MemoryRouter>);
-    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days')).toHaveTextContent('EQ-1 · Loader: total');
-    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days')).toHaveTextContent(/2\s*days/);
-    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-days')).toHaveTextContent(/1\s*day/);
-    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-hours')).toHaveTextContent(/4\s*hours/);
+    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days').closest('tr')).toHaveTextContent('EQ-1 · Loader: total');
+    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days').closest('tr')).toHaveTextContent(/2\s*days/);
+    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-days').closest('tr')).toHaveTextContent(/1\s*day/);
+    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-hours').closest('tr')).toHaveTextContent(/4\s*hours/);
   });
   it('a source other than equipment usage gets no machine totals', () => {
     renderIt('goods_receipt');

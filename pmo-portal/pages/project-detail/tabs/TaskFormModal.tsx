@@ -53,6 +53,9 @@ const validate = (v: FormValues, t: TFunction): Partial<Record<keyof FormValues,
   const errors: Partial<Record<keyof FormValues, string>> = {};
   if (!v.name.trim())
     errors.name = t('projectDetail.tasks.form.errors.nameRequired', 'Task name is required.');
+  // #3484: same rule as the database check on tasks (end_date >= start_date when both are set).
+  if (v.start_date && v.end_date && v.end_date < v.start_date)
+    errors.end_date = t('projectDetail.tasks.form.errors.dueBeforeStart', 'Due date must be on or after the start date.');
   return errors;
 };
 
@@ -217,9 +220,10 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     .map((t) => ({ value: t.id, label: t.name }));
   const taskName = (id: string) => allTasks.find((t) => t.id === id)?.name ?? id;
 
-  const errorSummary = form.errors.name
-    ? [{ fieldId: nameField.id, message: form.errors.name }]
-    : undefined;
+  const errorSummary = [
+    form.errors.name ? { fieldId: nameField.id, message: form.errors.name } : null,
+    form.errors.end_date ? { fieldId: endField.id, message: form.errors.end_date } : null,
+  ].filter((e): e is { fieldId: string; message: string } => e !== null);
 
   const depsDirty = useMemo(() => {
     const a = [...deps].sort().join(',');
@@ -310,7 +314,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
       loading={form.isSubmitting}
       dirty={form.isDirty || depsDirty || phaseDirty || draftsDirty || woDirty || taskGroupId !== initialTaskGroupId}
       submitDisabled={!form.isComplete}
-      errorSummary={errorSummary}
+      errorSummary={errorSummary.length ? errorSummary : undefined}
     >
       {/* FR-CUA-070 breadth (review fix #4): the edit-modal save routes externally — surface its
           pending-push state here (pushing while saving, push-failed when the save is rejected and the
@@ -385,6 +389,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             value={endField.value}
             onChange={endField.onChange}
             onBlur={endField.onBlur}
+            error={endField.error}
           />
           </>}
           {milestones.length > 0 && (

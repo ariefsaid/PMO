@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError, FormSection, type SubmitError } from '@/src/components/blocks/form';

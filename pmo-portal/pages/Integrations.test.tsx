@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 
 vi.mock('@/src/components/integrations/M365ConnectionCard', () => ({
   M365ConnectionCard: () => (
@@ -23,7 +24,7 @@ vi.mock('@/src/components/integrations/M365ConnectionCard', () => ({
 
 import IntegrationsPage from './Integrations';
 
-const renderPage = () => render(<IntegrationsPage />);
+const renderPage = () => render(<MemoryRouter><IntegrationsPage /></MemoryRouter>);
 
 afterEach(() => cleanup());
 
@@ -48,7 +49,8 @@ describe('Integrations — the PERSONAL connection route (AC-ADMIA-006)', () => 
 
   it('T2 #3478: renders inside the settings page template with the card in a section', () => {
     const { container } = renderPage();
-    expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    // One section needs no section list, and its content is visible.
+    expect(screen.queryByRole('navigation', { name: 'On this page' })).not.toBeInTheDocument();
     const section = container.querySelector('[data-settings-section]');
     expect(section).not.toBeNull();
     expect(section).toContainElement(screen.getByTestId('personal-m365-card'));

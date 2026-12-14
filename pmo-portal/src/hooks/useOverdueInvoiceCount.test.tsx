@@ -93,6 +93,7 @@ describe('useOverdueInvoiceCount', () => {
     expect(client.getQueryCache().getAll()).toHaveLength(1);
     expect(h.listOverdueInvoiceFacts).toHaveBeenCalledWith();
     const query = client.getQueryCache().find({ queryKey: ['salesInvoices', 'org-1', 'overdue-facts'] });
+    expect(query?.getObserversCount()).toBe(2);
     const options = query?.options as { staleTime?: number; refetchOnWindowFocus?: boolean } | undefined;
     expect(options?.staleTime).toBe(10_000);
     expect(options?.refetchOnWindowFocus).toBe(false);

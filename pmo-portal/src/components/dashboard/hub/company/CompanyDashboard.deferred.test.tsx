@@ -37,7 +37,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/src/lib/db/homeNeeds", async () => {
   const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
-  return { readHomeNeeds: async () => homeNeedsSnapshot({ dashboard: await h.reads.executive() }) };
+  return { readHomeNeeds: async () => homeNeedsSnapshot({ dashboard: h.dash }) };
 });
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({

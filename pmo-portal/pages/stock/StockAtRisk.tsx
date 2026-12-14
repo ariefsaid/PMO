@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useMemo, useState } from 'react';
@@ -9,12 +10,13 @@ import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useStockAtRisk } from '@/src/hooks/useStock';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { formatBandMoney } from '@/src/lib/format';
 import { formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import type { StockAtRiskRow } from '@/src/lib/db/stockReports';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** True only for a figure that actually carries value; decimal strings, no negatives in this report. */
 const isNonZero = (v: string | undefined) => v !== undefined && /[1-9]/.test(v);
 
@@ -55,7 +57,9 @@ const StockAtRisk: React.FC = () => {
 
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;
-  const exposedCount = rows.filter((r) => isNonZero(r.atRisk)).length;
+  const exposedCount = rows.filter((r) => r.coverValue != null && isNonZero(r.atRisk)).length;
+  const noCoverCount = showCost ? rows.filter((r) => r.coverValue == null).length : 0;
+  const hasRecordedCover = showCost && rows.some((r) => r.coverValue != null);
 
   const columns: Column<StockAtRiskRow>[] = useMemo(() => {
     const cols: Column<StockAtRiskRow>[] = [
@@ -91,7 +95,7 @@ const StockAtRisk: React.FC = () => {
         },
         {
           key: 'atRisk', header: t('atRisk.columns.atRisk'), align: 'num',
-          cell: (r) => (isNonZero(r.atRisk)
+          cell: (r) => (r.coverValue == null ? <span className="text-muted-foreground">—</span> : isNonZero(r.atRisk)
             ? <span className="tabular-nums font-semibold text-foreground">{formatStockValue(r.atRisk, currency, loc)}</span>
             : <span className="tabular-nums text-muted-foreground">{formatStockValue(r.atRisk, currency, loc) || '—'}</span>),
           exportValue: (r) => r.atRisk ?? '',
@@ -113,9 +117,10 @@ const StockAtRisk: React.FC = () => {
   ];
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('atRisk.title')}
       count={state === undefined ? rows.length : undefined}
+      countLine={state === undefined ? t('atRisk.count', { count: rows.length }) : undefined}
       viewsConfig={{
         options: [
           { value: 'all', label: t('stock:block.all', 'All') },
@@ -151,32 +156,32 @@ const StockAtRisk: React.FC = () => {
       summary={state === undefined && showCost ? {
         exceptions: [
           {
-            key: 'atRisk', label: t('atRisk.summary.atRisk'), value: formatStockValue(totalAtRisk, currency, loc),
+            key: 'atRisk', label: totalAtRisk === totalHeld ? `${t('atRisk.summary.atRisk')} · ${t('atRisk.summary.held')}` : t('atRisk.summary.atRisk'), value: formatBandMoney(totalAtRisk, currency), exactValue: formatStockValue(totalAtRisk, currency, loc),
             active: values.exposed === '1',
             onClick: () => setFilters({ exposed: values.exposed === '1' ? '' : '1' }),
             ariaLabel: t('stock:block.exposed', 'Exposed only'),
           },
-          { key: 'held', label: t('atRisk.summary.held'), value: formatStockValue(totalHeld, currency, loc) },
+          ...(totalAtRisk === totalHeld ? [] : [{ key: 'held', label: t('atRisk.summary.held'), value: formatBandMoney(totalHeld, currency), exactValue: formatStockValue(totalHeld, currency, loc) }]),
         ],
       } : undefined}
       showing={{ shown: rows.length, total: all.length }}
     >
-      <StockTabs />
       {!maySeePrices && state === undefined && <WithheldPrice />}
-      <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}</p>
+      <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <span> {t('atRisk.noCoverRiskBasis')}</span>}</p>
       {state === undefined && (
         /* The two data findings that sit under the figures: how many locations are above cover, and
            how many the list holds. They read the data, they are not list controls. */
         <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-          <span className="tabular-nums">
+          {hasRecordedCover && <span className="tabular-nums">
             {exposedCount === 1 ? t('atRisk.summary.exposedOne') : t('atRisk.summary.exposed', { count: exposedCount })}
-          </span>
+          </span>}
+          {noCoverCount > 0 && <span className="tabular-nums">{t('atRisk.summary.noCover', { count: noCoverCount })}</span>}
           <span className="tabular-nums">
             {rows.length === 1 ? t('atRisk.countOne') : t('atRisk.count', { count: rows.length })}
           </span>
         </p>
       )}
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={4} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
         <ListState
           variant="error"
@@ -228,7 +233,7 @@ const StockAtRisk: React.FC = () => {
                   <dt className="text-muted-foreground">{t('atRisk.columns.cover')}</dt>
                   <dd className="tabular-nums">{r.coverValue == null ? <span className="text-muted-foreground">{t('atRisk.notRecorded')}</span> : formatStockValue(r.coverValue, currency, loc)}</dd>
                   <dt className="text-muted-foreground">{t('atRisk.columns.atRisk')}</dt>
-                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{formatStockValue(r.atRisk, currency, loc) || '—'}</dd>
+                  <dd className={isNonZero(r.atRisk) ? 'tabular-nums font-semibold' : 'tabular-nums text-muted-foreground'}>{r.coverValue == null ? '—' : formatStockValue(r.atRisk, currency, loc) || '—'}</dd>
                 </>
               )}
             </dl>

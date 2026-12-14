@@ -14,7 +14,7 @@ vi.mock('@/src/hooks/useOdoo', () => ({
   useMasterRecords: (input: unknown) => { h.seen.push(input); return h.records; },
   useMasterSummary: () => h.summary,
 }));
-vi.mock('@/src/lib/format', async (orig) => ({ ...(await orig<typeof import('@/src/lib/format')>()), formatRelativeTime: () => '3 days ago' }));
+vi.mock('@/src/lib/relativeTime', async (orig) => ({ ...(await orig<typeof import('@/src/lib/relativeTime')>()), formatRelativeTime: () => '3 days ago' }));
 
 import { OdooAccountSelect, OdooJournalSelect, OdooTaxPicker } from './OdooDirectoryPickers';
 

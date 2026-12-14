@@ -5,6 +5,11 @@ import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 
+/** A compact empty message inside an existing activity panel. */
+export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
+  <p className={cn('rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground', className)} {...props} />
+);
+
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
 export type ListStateIcon = IconName;
 
@@ -40,6 +45,10 @@ interface ListStateBaseProps {
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
+  /** Put a loading silhouette in the standard card frame. */
+  framed?: boolean;
+  /** Keep an existing test identifier on the loading frame. */
+  frameTestId?: string;
   /** Number of skeleton rows for the loading variant. */
   rows?: number;
   /** Loading silhouette: match the page/section it stands in for (defaults to plain lines). */
@@ -295,6 +304,8 @@ export const ListState: React.FC<ListStateProps> = ({
   loadingLabel,
   loadingRole,
   loadingAriaLabel,
+  framed = false,
+  frameTestId,
   quiet = false,
   minHeight,
   className,
@@ -320,7 +331,7 @@ export const ListState: React.FC<ListStateProps> = ({
   }, []);
 
   if (variant === 'loading') {
-    return (
+    const body = (
       <div
         data-testid={testId ?? 'liststate-loading'}
         role={loadingRole}
@@ -334,6 +345,7 @@ export const ListState: React.FC<ListStateProps> = ({
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
       </div>
     );
+    return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;
   }
 
   if (variant === 'partial') {
@@ -387,7 +399,7 @@ export const ListState: React.FC<ListStateProps> = ({
   // empty
   if (quiet) {
     return (
-      <div className={cn('flex min-w-0 flex-col items-start gap-1 py-2 text-left', className)}>
+      <div data-testid={testId} className={cn('flex min-w-0 flex-col items-start gap-1 py-2 text-left', className)}>
         {title && <div className="text-control text-foreground">{title}</div>}
         {sub && <div className="max-w-[60ch] text-control text-muted-foreground">{sub}</div>}
         {action && (
@@ -401,8 +413,9 @@ export const ListState: React.FC<ListStateProps> = ({
 
   return (
     <div
+      data-testid={testId}
       className={cn(
-        'flex flex-col items-start justify-start gap-3 px-6 py-6 text-left',
+        'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
         className
       )}
     >

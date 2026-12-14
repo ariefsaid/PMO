@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
-import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { formatCompactCurrency, formatCurrency, formatTileMoney } from '@/src/lib/format';
 import { planVsActualRows } from './planVsActual';
 import type { TopProject } from '@/src/lib/db/dashboard';
@@ -76,7 +76,6 @@ const LABEL_STYLE = { fontSize: 14, fontWeight: 600, fill: CONTRACT_LABEL_FILL }
 
 export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, currency, dense = false }) => {
   const { t } = useTranslation('dashboard');
-  const reduced = usePrefersReducedMotion();
   const [chartWidth, setChartWidth] = React.useState(0);
   const compact = chartWidth > 0 && chartWidth < 480;
   const planLabel = t('hub.company.planVsActual.plan', 'Contract');
@@ -144,13 +143,13 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
             <XAxis type="number" domain={[0, domainMax]} tick={false} tickLine={false} stroke={chartTheme.grid} height={2} />
             <YAxis type="category" dataKey="name" tick={<NameTick compact={compact} />} stroke={chartTheme.grid} width={nameColumn} interval={0} tickLine={false} axisLine={false} />
             <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(value, key, item) => [formatCurrency(Number(value), currency) + (key === 'actual' && item?.payload?.used != null ? ` (${t('common:uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent: item.payload.used })})` : ''), key === 'actual' ? actualLabel : key === 'budget' ? budgetLabel : planLabel]} />
-            {!dense && <Bar dataKey="plan" name={planLabel} fill={CONTRACT_BAR_FILL} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={2} barSize={16}>
+            {!dense && <Bar dataKey="plan" name={planLabel} fill={CONTRACT_BAR_FILL} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={2} barSize={16}>
               <LabelList dataKey="labelPlan" content={BAR_LABEL_CONTRACT} />
             </Bar>}
-            <Bar dataKey={dense ? 'budgetBar' : 'budget'} name={budgetShortLabel} fill={chartTheme.series.primary} fillOpacity={0.12} stroke={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={dense ? 0 : 2} barSize={dense ? DENSE_BAR : 16}>
+            <Bar dataKey={dense ? 'budgetBar' : 'budget'} name={budgetShortLabel} fill={chartTheme.series.primary} fillOpacity={0.12} stroke={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={dense ? 0 : 2} barSize={dense ? DENSE_BAR : 16}>
               <LabelList dataKey="labelBudget" content={dense ? DenseBudgetLabel : BAR_LABEL_BUDGET} />
             </Bar>
-            <Bar dataKey="actual" name={actualLabel} fill={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={!reduced} minPointSize={2} barSize={dense ? DENSE_BAR : 16}>
+            <Bar dataKey="actual" name={actualLabel} fill={chartTheme.series.primary} radius={[0, 3, 3, 0]} isAnimationActive={false} minPointSize={2} barSize={dense ? DENSE_BAR : 16}>
               <LabelList dataKey="labelActual" content={BAR_LABEL_SPENT} />
             </Bar>
           </BarChart>
@@ -170,14 +169,14 @@ export const PlanVsActualChart: React.FC<PlanVsActualChartProps> = ({ projects, 
           ].filter(Boolean).join(' · ')}
         </p>
       )}
-      <table aria-label={name} className="sr-only table-fixed">
+      <div className="sr-only"><Table aria-label={name} className="table-fixed">
         <thead><tr><th>{t('hub.company.project', 'Project')}</th><th className="text-right tabular tabular-nums">{planLabel}</th><th className="text-right tabular tabular-nums">{budgetLabel}</th><th className="text-right tabular tabular-nums">{actualLabel}</th><th className="text-right tabular tabular-nums">{t('hub.company.planVsActual.share', 'Spent of contract')}</th></tr></thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}><th scope="row">{row.name}</th><td className="text-right tabular tabular-nums">{formatCurrency(row.plan, currency)}</td><td className="text-right tabular tabular-nums">{row.budget == null ? t('dashboard:executive.noActiveBudget', 'No active budget') : formatCurrency(row.budget, currency)}</td><td className="text-right tabular tabular-nums">{row.actual == null ? '—' : formatCurrency(row.actual, currency)}</td><td className="text-right tabular tabular-nums">{row.percent == null ? '—' : `${row.percent}%`}</td></tr>
           ))}
         </tbody>
-      </table>
+      </Table></div>
     </div>
   );
 };

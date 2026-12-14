@@ -34,7 +34,9 @@ test('JOB-T7 a changed deadline shows its old and new date and who changed it in
   await dialog.getByRole('button', { name: /save task/i }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-  const event = page.getByTestId('history-event').filter({ hasText: 'Task updated' }).first();
+  // The task dialog's own history: with the first-content gate's 10 s ceiling (#3541) the project's Activity
+  // panel behind the dialog can load too and holds the same event, hidden from the accessibility tree.
+  const event = page.getByRole('dialog', { name: `Pour slab ${sfx}` }).getByTestId('history-event').filter({ hasText: 'Task updated' }).first();
   await expect(event).toContainText(managerName, { timeout: 20_000 });
   await event.getByRole('button', { name: /view details/i }).click();
   const details = event.locator('ul');

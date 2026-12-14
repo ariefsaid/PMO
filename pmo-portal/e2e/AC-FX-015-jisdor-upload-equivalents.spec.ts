@@ -170,6 +170,8 @@ test('AC-FX-015 Finance uploads isolated JISDOR rates, sees equivalents, and can
   await page.goto(`/sales-invoices/${owned.invoiceId}`);
   await expect(page.getByText(/FX Client/).first()).toBeVisible();
   await expect(page.getByText(/\$100\b/).first()).toBeVisible();
+  // The paid amount sits in the record header's details; the header opens them on request.
+  await page.getByRole('button', { name: 'Show details', exact: true }).click();
   await expect(page.getByText(/\$25\b/).first()).toBeVisible();
   await expect(
     page.getByText('≈ IDR 1,630,000 (using IDR 16,300 rate)', { exact: true }).first(),

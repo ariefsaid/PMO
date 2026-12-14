@@ -14,6 +14,10 @@ import { currencySymbol } from '@/src/lib/format';
 import { BahasaProvider } from '@/test/bahasa';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { formatDay } from '@/src/lib/format';
+const detailLoads = vi.hoisted(() => ({ status: 0, erp: 0, approvals: 0 }));
+vi.mock('../../../components/ProjectStatusControl', () => { detailLoads.status += 1; return { default: () => <span data-testid="detail-status">Status control</span> }; });
+vi.mock('../ProjectErpLink', () => { detailLoads.erp += 1; return { ProjectErpLink: () => <span data-testid="detail-erp">Accounting link</span> }; });
+vi.mock('../ProjectApprovalPins', () => { detailLoads.approvals += 1; return { ProjectApprovalPins: () => <span data-testid="detail-approvals">Approvals</span> }; });
 
 // The toast library's store replays still-active toasts into the next provider — clear them.
 afterEach(() => {
@@ -158,6 +162,15 @@ beforeEach(() => {
   });
 });
 afterEach(() => resetActiveLocale());
+
+it('loads project detail actions only when the details popover opens', async () => {
+  render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact menuContent={<span>Details</span>} /></ToastProvider></MemoryRouter>);
+  expect(detailLoads).toEqual({ status: 0, erp: 0, approvals: 0 });
+  await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+  expect(await screen.findByTestId('detail-erp')).toBeVisible();
+  expect(await screen.findByTestId('detail-approvals')).toBeVisible();
+  expect(detailLoads).toEqual({ status: 1, erp: 1, approvals: 1 });
+});
 
 describe('ProjectDetailHeader — content', () => {
   it('R2-P1b #14 flags an unfinished project past its end date in organization days', () => {
@@ -1012,7 +1025,7 @@ describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
     renderHeader('Finance');
     const tile = tileFor('Actual');
     const value = tile.children[1];
-    expect(value).toBeEmptyDOMElement();
+    expect(value.textContent).toBe('');
     expect(tile.children[2]).toHaveTextContent(/^Partial$/);
     expect(tile).not.toHaveTextContent(/coverage|Updated/i);
   });

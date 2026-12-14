@@ -196,7 +196,7 @@ const Materials: React.FC = () => {
   const clearAll = () => setFilters({ q: '', category: '', qc: '', archived: '', page: '' }, { replace: true });
 
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
@@ -252,8 +252,7 @@ const Materials: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: rows.length, total }}
     >
-      <StockTabs />
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" shape="table" rows={6} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} onRetry={() => void items.refetch()} />
       )}

@@ -213,13 +213,13 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
   it('AC-EXP-008 / AC-IMP-009: renders live Export and Import affordances in the toolbar', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /^Export and import/ }));
-    const exportBtn = screen.getByRole('button', { name: /^export$/i });
+    const exportBtn = await screen.findByRole('button', { name: /^export$/i });
     expect(exportBtn).toBeInTheDocument();
     expect(exportBtn).not.toBeDisabled();
     // #495: this page now carries TWO importers — projects and budget lines (DD-BIMP-4). Naming
     // each exactly is the point: a /import/i regex matched both and asserted neither.
-    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Import budgets' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import budgets' })).toBeInTheDocument();
   });
 
   it('AC-PK-008: the view toggle offers a Board option; selecting it renders the kanban board', async () => {
@@ -228,7 +228,7 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
     expect(within(toggle).getByRole('tab', { name: /^Board$/i })).toBeInTheDocument();
     await userEvent.click(within(toggle).getByRole('tab', { name: /^Board$/i }));
     // Board root appears — the kanban layout, distinct from the table/cards view.
-    const board = screen.getByTestId('project-kanban-board');
+    const board = await screen.findByTestId('project-kanban-board');
     expect(board).toBeInTheDocument();
     // CW-3b: the board's cards ARE the shared canonical ProjectCardShell (one project-card
     // vocabulary everywhere) — every rendered project-card lives inside the board, not in a
@@ -246,7 +246,7 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
     expect(await screen.findByRole('menuitem', { name: 'Ubah' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Papan' }));
-    expect(screen.getByTestId('project-kanban-board')).toBeInTheDocument();
+    expect(await screen.findByTestId('project-kanban-board')).toBeInTheDocument();
   });
 });
 
@@ -330,7 +330,7 @@ describe('Projects index — IA-3 (real data)', () => {
     // No project-card carriers in Table view
     expect(screen.queryAllByTestId('project-card').length).toBe(0);
     await userEvent.click(within(toggle).getByRole('tab', { name: /Cards/i }));
-    expect(screen.getAllByTestId('project-card').length).toBeGreaterThan(0);
+    expect((await screen.findAllByTestId('project-card')).length).toBeGreaterThan(0);
   });
 
   it('CW-7: a zero/missing-budget project states why usage cannot be shown, never literal NaN% or $NaN', () => {
@@ -494,10 +494,10 @@ describe('Projects secondary reads keep the active view mounted (C22)', () => {
     expect(screen.getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
   });
 
-  it('keeps the calendar view mounted during an at-risk money refresh', () => {
+  it('keeps the calendar view mounted during an at-risk money refresh', async () => {
     const path = '/projects?filter=at-risk&view=calendar';
     const rendered = renderPage('Project Manager', path);
-    const calendarNode = screen.queryByTestId('calendar-month-grid') ?? screen.getByTestId('calendar-agenda');
+    const calendarNode = await screen.findByTestId(/^calendar-(month-grid|agenda)$/);
     calendarNode.scrollTop = 120;
 
     projectMoneyState.isPending = true;

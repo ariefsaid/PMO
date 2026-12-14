@@ -59,8 +59,12 @@ describe('Administration › Validate daily site reports (AC-DRVR-004..006)', ()
     mount();
     // #1126: nothing chosen reads as one line; the checklist opens from "Choose roles".
     expect(await screen.findByText('No role chosen')).toBeInTheDocument();
+    const setting = screen.getByTestId('daily-report-validate-roles');
+    expect(setting.children[0]).toContainElement(screen.getByText('Validate daily site reports'));
+    expect(setting.children[1]).toContainElement(screen.getByText('No role chosen'));
     await user.click(screen.getByRole('button', { name: 'Choose roles' }));
     const box = await screen.findByRole('checkbox', { name: 'Field Superintendent' });
+    expect(box).toBeEnabled();
     expect(box).not.toBeChecked();
     expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     // Field roles cannot validate site reports in the database, so they are never offered.

@@ -1,8 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RecordSection } from './RecordSection';
+import { InsetSection, RecordSection, RecordStack } from './RecordSection';
 
 describe('RecordSection', () => {
+  it('keeps a named inset editor and its controls together', () => {
+    render(<InsetSection aria-label="Files"><button>Upload</button></InsetSection>);
+    expect(screen.getByRole('region', { name: 'Files' })).toContainElement(screen.getByRole('button', { name: 'Upload' }));
+  });
+  it('keeps an optional section badge beside its title without changing the region name', () => {
+    render(<RecordSection title="Lines" badge={<span>4 lines</span>}>body</RecordSection>);
+    const region = screen.getByRole('region', { name: 'Lines' });
+    expect(region).toContainElement(screen.getByText('4 lines'));
+    expect(screen.getByRole('heading', { name: 'Lines' })).not.toHaveTextContent('4 lines');
+  });
   it('shows its title as an h2 heading', () => {
     render(<RecordSection title="Lines">body</RecordSection>);
     expect(screen.getByRole('heading', { level: 2, name: 'Lines' })).toBeInTheDocument();
@@ -14,8 +24,61 @@ describe('RecordSection', () => {
     expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Attach' }));
   });
 
+  it('shows the description beneath the heading as muted supporting text', () => {
+    render(<RecordSection title="Lines" subline="Received counts" actions={<button>Add</button>}>body</RecordSection>);
+    expect(screen.getByText('Received counts')).toHaveClass('text-sm', 'text-muted-foreground');
+    expect(screen.getByTestId('record-section-actions')).toContainElement(screen.getByRole('button', { name: 'Add' }));
+  });
+
   it('renders no action slot when none is given', () => {
     render(<RecordSection title="Plain">x</RecordSection>);
     expect(screen.queryByTestId('record-section-actions')).toBeNull();
+  });
+});
+
+describe('RecordSection spacing', () => {
+  const headingRow = () => screen.getByRole('heading', { level: 2 }).parentElement!;
+
+  it('pads the heading and the body on the card inset', () => {
+    render(<RecordSection title="Lines">body</RecordSection>);
+    expect(headingRow()).toHaveClass('px-[var(--space-content-inset)]', 'pt-[var(--space-content-inset)]');
+    expect(screen.getByText('body')).toHaveClass(
+      'px-[var(--space-content-inset)]',
+      'pb-[var(--space-content-inset)]',
+    );
+  });
+
+  it('leaves the 16px heading gap above the body', () => {
+    render(<RecordSection title="Lines">body</RecordSection>);
+    expect(headingRow()).toHaveClass('pb-[var(--space-group)]');
+  });
+
+  it('pads a heading-only panel on the inset top and bottom', () => {
+    render(<RecordSection title="Plain" />);
+    expect(headingRow()).toHaveClass(
+      'pt-[var(--space-content-inset)]',
+      'pb-[var(--space-content-inset)]',
+    );
+    expect(headingRow()).not.toHaveClass('pb-[var(--space-group)]');
+  });
+});
+
+describe('RecordStack', () => {
+  it('separates its panels by the responsive panel gap', () => {
+    const { container } = render(
+      <RecordStack>
+        <RecordSection title="A" />
+        <RecordSection title="B" />
+      </RecordStack>,
+    );
+    expect(container.firstElementChild).toHaveClass('gap-[var(--space-panel-gap)]');
+    expect(container.firstElementChild).not.toHaveClass('gap-3');
+  });
+});
+
+describe('RecordSection title size', () => {
+  it('sizes the section title from the section-title token (#3490)', () => {
+    render(<RecordSection title="Billing steps" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Billing steps' })).toHaveClass('text-section');
   });
 });

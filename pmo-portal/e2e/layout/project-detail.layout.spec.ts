@@ -97,20 +97,16 @@ async function aboveFold(page: Page, target: Locator) {
   })).toBe(true);
 }
 
-// ux/1110 recomposed the project's area navigation (ProjectSections.tsx): below md the areas are
-// ONE select named "Project sections" (inside [data-testid="mobile-project-area-select"]); the tab
-// strip only exists at md+. Both controls drive the same `setArea`, so the journeys below reach
-// their area through the control the width actually renders. The switch is the app's own md
-// breakpoint, not a visibility probe (right after goto the sections are still mounting).
+// The project's area navigation (ProjectSections.tsx) is the same "Project sections" tab strip at every
+// width: below md it scrolls sideways inside [data-testid="mobile-project-area-select"]. Only the
+// check that the selected label sits wholly inside the strip is limited to md and wider.
 const NARROW_AREA_NAV = 768;
 /** The project and list reads have answered: no request in flight, so the first record is a render away
  *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
 const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
 const narrowAreaNav = (page: Page) => (page.viewportSize()?.width ?? 1440) < NARROW_AREA_NAV;
-const areaPicker = (page: Page) =>
-  page.getByTestId('mobile-project-area-select').getByRole('combobox', { name: 'Project sections' });
 const areaTabs = (page: Page) => page.getByRole('tablist', { name: 'Project sections' });
-const areaNav = async (page: Page) => (narrowAreaNav(page) ? areaPicker(page) : areaTabs(page));
+const areaNav = async (page: Page) => areaTabs(page);
 
 /** Area id per project tab; the old work-orders and billing routes remain Contract aliases. */
 const AREA_BY_TAB: Record<ProjectTab, string> = {
@@ -124,7 +120,7 @@ const AREA_BY_TAB: Record<ProjectTab, string> = {
 };
 const AREA_LABELS: Record<string, string> = {
   overview: 'Overview',
-  orders: 'Customer orders',
+  orders: 'Work order',
   budget: 'Budget',
   procurement: 'Procurement',
   tasks: 'Tasks',
@@ -132,26 +128,18 @@ const AREA_LABELS: Record<string, string> = {
   materials: 'Materials',
   documents: 'Documents',
 };
-const areaTabName = (area: string) => (area === 'tasks' ? /^Tasks(?: \d+)?$/ : new RegExp(`^${AREA_LABELS[area]}$`));
+// A tab's count rides its name ("Procurement 7") once it is read.
+const areaTabName = (area: string) => new RegExp(`^${AREA_LABELS[area]}(?: \\d+)?$`);
 
 /** Switch the project's area the way this width lets a user do it. */
 async function chooseArea(page: Page, area: string) {
-  if (narrowAreaNav(page)) {
-    const picker = areaPicker(page);
-    await expect(picker).toBeVisible();
-    await picker.selectOption({ value: area });
-  } else {
-    await areaTabs(page).getByRole('tab', { name: areaTabName(area) }).click();
-  }
+  await areaTabs(page).getByRole('tab', { name: areaTabName(area) }).click();
 }
 
 /** The arriving area is identifiable: the phone control shows it, or the strip selects its tab. */
 async function expectAreaShown(page: Page, area: string) {
-  if (narrowAreaNav(page)) await expect(areaPicker(page)).toHaveValue(area);
-  else {
-    const tab = areaTabs(page).getByRole('tab', { name: areaTabName(area) });
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-  }
+  const tab = areaTabs(page).getByRole('tab', { name: areaTabName(area) });
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 async function arrivesOnScreen(page: Page, target: Locator) {
@@ -200,9 +188,11 @@ async function checkTabWork(
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
   } else if (tab === 'orders') {
     // Keep the same above-fold geometry oracle on the first actual SPK record as the list replaces
-    // the former per-order selector.
+    // the former per-order selector. On a phone the figure band is always open (no "Summary" fold) and
+    // each record is a labelled card about 275px tall, so the oracle is the card's title (its number,
+    // status and title lines): the record is on screen on arrival, its detail lines scroll.
     work = (page.viewportSize()?.width ?? 1440) < 768
-      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first()
+      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first().locator('.font-semibold').first()
       : panel.getByRole('table', { name: 'Work order', exact: true }).getByRole('row').nth(1);
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
@@ -314,10 +304,10 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     // chrome Playwright cannot drive, so the option itself is chosen through the control's own API —
     // the same selection the user makes in the popup. The tab strip's ArrowRight walk has no phone
     // equivalent.
-    const picker = areaPicker(page);
-    await picker.focus();
-    await expect(picker).toBeFocused();
-    await picker.selectOption({ value: 'overview' });
+    const selected = areaTabs(page).getByRole('tab', { selected: true });
+    await selected.focus();
+    await expect(selected).toBeFocused();
+    await areaTabs(page).getByRole('tab', { name: areaTabName('overview') }).click();
     await expectAreaShown(page, 'overview');
     const moneyPosition = page.getByRole('region', { name: 'Money position', exact: true });
     await expect(moneyPosition.getByRole('heading', { name: 'Money position', exact: true })).toBeVisible();
@@ -375,11 +365,17 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
     await expectAreaShown(page, 'tasks');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (viewport.width === 1440) {
+      const shell = panel.locator('xpath=ancestor::*[@data-testid="record-shell"][1]');
+      const activity = shell.getByTestId('record-shell-side');
+      await expect(activity).toBeVisible();
       const panelBox = await panel.boundingBox();
-      const mainBox = await page.locator('main').boundingBox();
+      const gridBox = await activity.locator('..').boundingBox();
+      const activityBox = await activity.boundingBox();
       expect(panelBox).not.toBeNull();
-      expect(mainBox).not.toBeNull();
-      expect(panelBox!.width).toBeGreaterThan(mainBox!.width * 0.9);
+      expect(gridBox).not.toBeNull();
+      expect(activityBox).not.toBeNull();
+      expect(panelBox!.width).toBeGreaterThan((gridBox!.width - activityBox!.width) * 0.9);
+      expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(activityBox!.x);
     }
   }
 }

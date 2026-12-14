@@ -87,6 +87,7 @@ vi.mock('@/src/lib/analytics', () => ({
   trackFilterApplied: vi.fn(),
   trackSearchUsed: vi.fn(),
 }));
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: () => null }));
 
 import SalesInvoices from './SalesInvoices';
 

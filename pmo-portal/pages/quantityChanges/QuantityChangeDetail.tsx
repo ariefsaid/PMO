@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
@@ -208,16 +209,14 @@ const RequestRecord: React.FC<{ detail: QcrDetail; backLabel: string; onBack: ()
       >
       <RecordStack>
         {status === 'returned' && (
-          <div role="status" className="rounded-lg border border-warning/30 bg-waiting-surface px-3.5 py-3" data-testid="qcr-returned">
-            <div className="font-semibold text-warning-foreground">{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</div>
-            <div className="text-foreground">{request.return_reason}</div>
-          </div>
+          <DecisionNotice tone="returned" data-testid="qcr-returned"
+            title={<>{t('detail.returned', 'Returned')}{request.returned_at ? ` · ${formatDay(request.returned_at)}` : ''}</>}
+            reason={request.return_reason} />
         )}
         {status === 'withdrawn' && (
-          <div role="status" className="rounded-lg border border-border bg-surface px-3.5 py-3" data-testid="qcr-withdrawn">
-            <div className="font-semibold text-foreground">{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</div>
-            <div className="text-foreground">{request.withdraw_reason}</div>
-          </div>
+          <DecisionNotice tone="withdrawn" data-testid="qcr-withdrawn"
+            title={<>{t('detail.withdrawn', 'Withdrawn')}{request.withdrawn_from ? ` · ${t('detail.withdrawnFrom', { defaultValue: 'Withdrawn from {{status}}', status: t(`status:quantityChange.${request.withdrawn_from}`) })}` : ''}</>}
+            reason={request.withdraw_reason} />
         )}
         {status === 'client_declined' && <p className="text-foreground" data-testid="qcr-declined">{t('detail.declinedNote', 'The client declined. No quantity changed.')}</p>}
         {status === 'client_accepted' && <p className="text-foreground" data-testid="qcr-accepted">{t('detail.acceptedNote', 'The client accepted. The contract quantities and allocations below now hold the new figures.')}</p>}

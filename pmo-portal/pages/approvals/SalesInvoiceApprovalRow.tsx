@@ -1,3 +1,4 @@
+import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
@@ -6,7 +7,7 @@ import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { formatCurrency, formatCurrencyCents, formatDay, formatNumberExact } from '@/src/lib/format';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { invoiceGross, invoiceNet, nativeInvoiceSummary, nativeLineName } from '@/src/lib/revenue/nativeInvoice';
@@ -31,7 +32,7 @@ export const SalesInvoiceApprovalPreview: React.FC<{
 }> = ({ inv, showFx = false, hideLines = false, hideProject = false, hideInvoiceDate = false, hideFacts = false }) => {
   const { t } = useTranslation();
   const { data: projects } = useInvoiceProjectOptions();
-  const { data: profiles } = useAssignableProfiles();
+  const { data: profiles } = useProfileNames(!hideFacts && inv.pmo_native === true);
   const projectName = useMemo(() => projects?.find((p) => p.value === inv.project_id)?.contractualName ?? null, [projects, inv.project_id]);
   const authorName = useMemo(() => profiles?.find((p) => p.id === inv.author_user_id)?.full_name ?? null, [profiles, inv.author_user_id]);
   const money = (n: number | null) => (n != null ? formatCurrency(n, inv.currency, { precision: 'minor' }) : '—');
@@ -171,7 +172,7 @@ export const SalesInvoiceApprovalRow: React.FC<{ inv: SalesInvoiceRow; onApprove
         className="border-b-0 px-4"
       />
       {expanded && (
-        <div id={panelId} className="mx-3.5 mb-3 rounded-lg border border-border bg-secondary/20 p-3">
+        <InlinePreviewPanel id={panelId}>
           <SalesInvoiceApprovalPreview inv={inv} />
           <div className="mt-3 flex justify-end">
             <Button variant="primary" size="sm" className="max-sm:min-h-11" onClick={() => onApprove(inv)}>
@@ -179,7 +180,7 @@ export const SalesInvoiceApprovalRow: React.FC<{ inv: SalesInvoiceRow; onApprove
               {t('financeCopy.approve', 'Approve')}
             </Button>
           </div>
-        </div>
+        </InlinePreviewPanel>
       )}
     </>
   );

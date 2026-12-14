@@ -5,7 +5,6 @@ import { chartTheme } from '@/src/components/blocks/figures';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { useFigureReport } from '@/src/components/blocks/figures';
 import { tooltipContentStyle, tooltipCursorFill, tooltipLabelStyle } from '@/src/components/dashboard/chartChrome';
-import { usePrefersReducedMotion } from '@/src/components/dashboard/usePrefersReducedMotion';
 import { peakLabelIndexes } from './chartLabels';
 import { wrapProjectName } from './hub/company/projectName';
 
@@ -72,7 +71,6 @@ export const BarList: React.FC<{
   const nameWidth = fixedNameWidth ?? Math.min(190, Math.max(96, Math.ceil(Math.max(0, ...rows.map((row) => row.name.length)) * 8.4)));
   const nameChars = Math.floor(nameWidth / 8.4);
   const wraps = rows.some((row) => wrapProjectName(row.name, nameChars).length > 1);
-  const reduced = usePrefersReducedMotion();
   const paired = rows.some((row) => row.value2 !== undefined);
   const data = rows.map((row) => ({ ...row, a: row.value, b: row.value2 ?? null }));
   const rowHeight = paired ? 62 : wraps ? Math.max(rowPitch, 44) : rowPitch;
@@ -85,12 +83,12 @@ export const BarList: React.FC<{
             <XAxis type="number" hide domain={[0, max]} />
             <YAxis type="category" dataKey="name" width={nameWidth} tick={<NameTick max={nameChars} />} tickLine={false} axisLine={false} interval={0} />
             <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(_value, key, item) => [(key === 'a' ? item.payload.label : item.payload.label2) ?? '', key === 'a' ? seriesNames?.[0] ?? '' : seriesNames?.[1] ?? '']} />
-            <Bar dataKey="a" radius={[0, 4, 4, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+            <Bar dataKey="a" radius={[0, 4, 4, 0]} isAnimationActive={false} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
               {data.map((row) => <Cell key={row.id} fill={toneFill[row.tone ?? 'neutral']} />)}
               <LabelList dataKey="label" position="right" style={LABEL_STYLE} />
             </Bar>
             {paired && (
-              <Bar dataKey="b" radius={[0, 4, 4, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+              <Bar dataKey="b" radius={[0, 4, 4, 0]} isAnimationActive={false} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
                 {data.map((row) => <Cell key={row.id} fill={toneFill[row.tone2 ?? 'accent']} />)}
                 <LabelList dataKey="label2" position="right" style={LABEL_STYLE} />
               </Bar>
@@ -211,7 +209,6 @@ export const MonthColumns: React.FC<{
   /** Draw a value axis with a few faint horizontal lines (values on the left), and label only the tallest and latest columns. */
   valueAxis?: (value: number) => string;
 }> = ({ points, ariaLabel, seriesNames, labelAll = false, height = 168, pairedLabelsOnBars = false, minWidth, tickInterval = 0, fill = false, valueAxis }) => {
-  const reduced = usePrefersReducedMotion();
   const two = points.some((point) => point.b !== undefined);
   const data = points.map((point) => ({ ...point }));
   const legendItems = two && seriesNames?.[0] && seriesNames[1]
@@ -233,11 +230,11 @@ export const MonthColumns: React.FC<{
                 ? <YAxis width={76} tickCount={4} interval={0} axisLine={false} tickLine={false} domain={[0, 'auto']} tick={<PlainTick anchor="end" dy={4} format={valueAxis} />} />
                 : <YAxis hide domain={[0, 'auto']} />}
               <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(_value, key, item) => [(key === 'a' ? item.payload.labelA : item.payload.labelB) ?? '', key === 'a' ? seriesNames?.[0] ?? '' : seriesNames?.[1] ?? '']} />
-              <Bar dataKey="a" fill={toneFill.accent} radius={[4, 4, 0, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+              <Bar dataKey="a" fill={toneFill.accent} radius={[4, 4, 0, 0]} isAnimationActive={false} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
                 <LabelList dataKey="labelA" content={valueAxis ? peakLabel(data, 'a') : columnLabel(data, 'a', !labelAll, two ? 'end' : 'middle', two, pairedLabelsOnBars && two)} />
               </Bar>
               {two && (
-                <Bar dataKey="b" fill={toneFill.second} radius={[4, 4, 0, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+                <Bar dataKey="b" fill={toneFill.second} radius={[4, 4, 0, 0]} isAnimationActive={false} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
                   <LabelList dataKey="labelB" content={valueAxis ? peakLabel(data, 'b') : columnLabel(data, 'b', !labelAll || points.length > 6, 'start', true, pairedLabelsOnBars)} />
                 </Bar>
               )}
@@ -296,6 +293,8 @@ export const StackedBar: React.FC<{ parts: Part[]; ariaLabel: string }> = ({ par
 export const ChartCard: React.FC<{
   title: string;
   actions?: React.ReactNode;
+  /** Retain the header and its actions even when there is no chart to draw. */
+  keepWhenUnknown?: boolean;
   /** Whether the chart has data to draw. Undefined while loading. */
   known?: boolean;
   hiddenReason?: string;
@@ -310,14 +309,14 @@ export const ChartCard: React.FC<{
   /** The filled body's silhouette, drawn while loading (default: a column chart). */
   skeleton?: SkeletonSpec;
   children: React.ReactNode;
-}> = ({ title, actions, known = true, hiddenReason, pending = false, error, className, testId, embedded = false, pendingHeight, skeleton, children }) => {
+}> = ({ title, actions, keepWhenUnknown = false, known = true, hiddenReason, pending = false, error, className, testId, embedded = false, pendingHeight, skeleton, children }) => {
   const hide = !pending && !error && !known;
   useFigureReport(hide && hiddenReason ? [{ label: title, reason: hiddenReason }] : []);
-  if (hide) return null;
+  if (hide && !keepWhenUnknown) return null;
   const shape: SkeletonSpec = { shape: 'chart', rows: 2, ...skeleton, minHeight: skeleton?.minHeight ?? pendingHeight };
   const loadingBody = <ListState variant="loading" shape={shape.shape} rows={shape.rows} minHeight={shape.minHeight} />;
   const errorBody = error ? <ListState variant="error" title={error.title} onRetry={error.retry} quiet /> : null;
-  const body = pending ? loadingBody : error ? errorBody : children;
+  const body = pending ? loadingBody : error ? errorBody : hide ? null : children;
   if (embedded) {
     return (
       <section className={`${className ?? ''} flex flex-col`} data-testid={testId} aria-label={title}>

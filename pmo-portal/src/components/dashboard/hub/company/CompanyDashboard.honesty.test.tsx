@@ -13,6 +13,7 @@ import idDashboard from '../../../../../public/locales/id/dashboard.json';
 import idFinanceHub from '../../../../../public/locales/id/financeHub.json';
 import { buildManagementPack } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts, PackFactsProject } from '@/src/lib/db/managementPack';
+import { getActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 const base = {
   active_projects: 2,
@@ -113,7 +114,7 @@ const renderExec = () => renderDashboard('Executive');
 
 const figures = () => screen.getByRole('region', { name: /Company figures|Angka perusahaan/ });
 const tile = (label: string) => {
-  const element = within(figures()).getByText(label, { exact: true }).parentElement?.parentElement?.parentElement;
+  const element = within(figures()).getByText(label, { exact: true }).closest('div.flex-col');
   expect(element).toBeTruthy();
   return element as HTMLElement;
 };
@@ -190,20 +191,20 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       ],
     };
     const { unmount } = renderExec();
-    const margin = tile('Known margin on billed work');
+    const margin = tile('Known margin');
     expect(margin).toHaveTextContent('$1M');
     expect(margin.querySelector('[title="$1,000,000"]')).not.toBeNull();
     unmount();
 
     h.dash = { ...base, on_hand_realized_margin: null, on_hand_realized_margin_by_currency: [{ currency: 'USD', known_amount: null, known_billed_revenue: null, unknown_projects: 2 }] };
     renderExec();
-    expect(screen.queryByText('Known margin on billed work')).not.toBeInTheDocument();
+    expect(screen.queryByText('Known margin')).not.toBeInTheDocument();
   });
 
   it('AC-RD-SPEND-001: Contract on hand states the contract total only, never a remaining or "left" figure that could hide missing actuals', () => {
     h.dash = { ...base, on_hand_actual_coverage_count: 1, on_hand_actual_coverage_total: 2 };
     renderExec();
-    const contract = tile('Contract on hand · excl. tax');
+    const contract = tile('Contract on hand');
     expect(contract).toHaveTextContent('$8M');
     expect(contract).not.toHaveTextContent(/left|remaining|partial/i);
   });
@@ -212,7 +213,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.dash = { ...base };
   h.pipeline = { stages: [], projects: [] };
     renderExec();
-    expect(tile('Contract on hand · excl. tax')).toHaveTextContent('2 with a signed contract');
+    expect(tile('Contract on hand')).toHaveTextContent('2 with a signed contract');
     const link = within(figures()).getByRole('link', { name: /Contract on hand · excl\. tax/ });
     expect(link).toHaveAttribute('href', '/projects?filter=on-hand');
     fireEvent.click(link);
@@ -236,7 +237,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       { status: 'Ongoing Project', count: 1 }, { status: 'Close Out', count: 2 }, { status: 'On Hold', count: 1 }, { status: 'Won, Pending KoM', count: 1 }, { status: 'Leads', count: 9 },
     ] };
     renderExec();
-    expect(tile('Contract on hand · excl. tax')).toHaveTextContent('5 with a signed contract');
+    expect(tile('Contract on hand')).toHaveTextContent('5 with a signed contract');
   });
 
   it('AC-UXA-003: labels the Ongoing project count in Bahasa and links to that set', async () => {
@@ -244,8 +245,30 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     await act(async () => { await i18next.changeLanguage('id'); });
     h.dash = { ...base, active_projects: 2 };
     renderExec();
-    expect(tile('Kontrak berjalan · di luar pajak')).toHaveTextContent('2 dengan kontrak ditandatangani');
+    expect(tile('Kontrak berjalan')).toHaveTextContent('di luar pajak');
+    expect(tile('Kontrak berjalan')).toHaveTextContent('2 dengan kontrak ditandatangani');
     expect(within(figures()).getByRole('link', { name: /Kontrak berjalan · di luar pajak/ })).toHaveAttribute('href', '/projects?filter=on-hand');
+  });
+
+  it('AC-FAA-010 keeps a long Indonesian contract figure, its tax basis and exact amount together', async () => {
+    const previous = getActiveLocale();
+    i18next.addResourceBundle('id', 'dashboard', idDashboard, true, true);
+    await act(async () => { await i18next.changeLanguage('id'); });
+    setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
+    try {
+      h.dash = {
+        ...base,
+        on_hand_value: 33_050_000,
+        on_hand_value_by_currency: [{ ...base.on_hand_value_by_currency[0], contract_value: 33_050_000 }],
+      };
+      renderExec();
+      const label = within(figures()).getByText('Kontrak berjalan', { exact: true });
+      const contractTile = label.closest('[data-kpi-tile]');
+      expect(contractTile).not.toBeNull();
+      expect(within(contractTile as HTMLElement).getByText('di luar pajak', { exact: true })).toBeVisible();
+      expect(within(contractTile as HTMLElement).getByRole('link', { name: 'Kontrak berjalan · di luar pajak' })).toHaveAttribute('href', '/projects?filter=on-hand');
+      expect(within(contractTile as HTMLElement).getByTitle('US$33.050.000')).toHaveTextContent('US$33,1 jt');
+    } finally { setActiveLocale(previous); }
   });
 
   it('AC-RD-RISK-001: unbudgeted active projects are named once, in the page\'s Why list with a link, so no off-track project is not read as all clear', async () => {
@@ -366,7 +389,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       ],
     };
     renderExec();
-    const contract = tile('Contract on hand · excl. tax');
+    const contract = tile('Contract on hand');
     expect(contract).toHaveTextContent('IDR 2B');
     expect(contract).toHaveTextContent('$1M');
     expect(contract).not.toHaveTextContent(/USD\s*\$/);
@@ -395,7 +418,8 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     const invoiced = tile('Invoiced');
     const lines = within(invoiced).getAllByText(/115M|11\.8M/).filter((line) => line.children.length === 0);
     expect(lines.map((line) => line.textContent?.replace(/\u00a0/g, ' '))).toEqual(['$11.8M', '+ IDR 115M']);
-    expect(invoiced.querySelector('[title="$11,800,000; IDR\u00a0114,700,000"]')).not.toBeNull();
+    expect(invoiced.querySelector('[title="$11,800,000"]')).not.toBeNull();
+    expect(invoiced.querySelector('[title="IDR\u00a0114,700,000"]')).not.toBeNull();
   });
 
   it('Finances: owed to us is the known total split into not yet due and overdue, with one line of counts; an unknown balance is named there, never added', () => {

@@ -3,11 +3,29 @@
 // 'jest-axe/extend-expect' itself.
 if (typeof window !== 'undefined') await import('@testing-library/jest-dom/vitest');
 import { createElement } from 'react';
-import { afterAll, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 import { assertNodeMajor } from './nodeMajorGuard';
+import { duplicateSectionPage } from './sectionRowGuard';
 
 assertNodeMajor(process.versions.node);
+
+// Every mounted page gets the section-row guard, including pages outside a named sweep.
+let sectionObserver: MutationObserver | undefined;
+let duplicateSectionSeen = false;
+beforeEach(() => {
+  duplicateSectionSeen = false;
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const inspect = () => { if (duplicateSectionPage(document)) duplicateSectionSeen = true; };
+  sectionObserver = new MutationObserver(inspect);
+  sectionObserver.observe(document.body, { childList: true, subtree: true });
+});
+afterEach(() => {
+  if (typeof document !== 'undefined' && duplicateSectionPage(document)) duplicateSectionSeen = true;
+  sectionObserver?.disconnect();
+  sectionObserver = undefined;
+  if (duplicateSectionSeen) throw new Error('A page rendered more than one section navigation row');
+});
 
 // #1128: the app starts with price visibility unresolved (hidden) until the shell's sync hears the server. Suites render
 // screens without that shell, so each test starts as if the server answered "the organisation does not hide prices", the
@@ -327,7 +345,9 @@ if (typeof document !== 'undefined') {
     click: Click;
     setup: (...args: unknown[]) => { click: Click };
   };
-  const { waitFor } = await import('@testing-library/react');
+  const { waitFor, configure } = await import('@testing-library/react');
+  // Lazy route and control chunks are cold-transformed on first use in jsdom; give a find/waitFor longer than 1 s to see them.
+  configure({ asyncUtilTimeout: 10_000 });
   const waitForMenu = (click: Click): Click => async (element, ...rest) => {
     const trigger = element instanceof Element ? element.closest('[aria-haspopup="menu"]') : null;
     const wasClosed = trigger?.getAttribute('aria-expanded') === 'false';

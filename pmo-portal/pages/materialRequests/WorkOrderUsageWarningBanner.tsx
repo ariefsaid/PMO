@@ -6,6 +6,8 @@ import { useInstalledUsageWarnings } from '@/src/hooks/useMaterialRequests';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
+import type { InstalledUsageWarning } from '@/src/lib/db/materialRequests';
 
 /**
  * Items on a work order whose INSTALLED material has reached the usage warning share of plan (usage-warning spec FR-UW-006).
@@ -21,24 +23,47 @@ const Inner: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const rows = query.data ?? [];
   if (rows.length === 0) return null;
   const fmt = (n: number) => formatQuantity(String(n), getNumberLocale());
+  const columns: Column<InstalledUsageWarning>[] = [
+    {
+      key: 'item',
+      header: t('usage.cardItem', 'Item'),
+      rowHeader: true,
+      cell: (r) => r.itemName,
+    },
+    {
+      key: 'installed',
+      header: t('usage.cardInstalled', 'Installed'),
+      align: 'num',
+      cell: (r) => <>{fmt(r.installedQty)} <span className="text-muted-foreground">{r.unit}</span></>,
+    },
+    {
+      key: 'plan',
+      header: t('usage.cardPlan', 'Planned'),
+      align: 'num',
+      cell: (r) => <>{fmt(r.planQty)} <span className="text-muted-foreground">{r.unit}</span></>,
+    },
+    {
+      key: 'threshold',
+      header: t('usage.cardThreshold', 'Warning at'),
+      align: 'num',
+      cell: (r) => `${fmt(r.threshold)}%`,
+    },
+  ];
   return (
     <div role="status" className="mb-2 text-control text-warning-foreground" data-testid="wo-usage-warning">
       <p className="font-semibold">{t('usage.cardTitle', 'Installed material past the usage warning')}</p>
-      <table className="mt-1 w-full max-w-xl text-control" aria-label={t('usage.cardTitle', 'Installed material past the usage warning')}>
-        <thead><tr className="text-left text-muted-foreground">
-          <th scope="col" className="py-1 pr-4 font-normal">{t('usage.cardItem', 'Item')}</th>
-          <th scope="col" className="py-1 pl-4 text-right font-normal">{t('usage.cardInstalled', 'Installed')}</th>
-          <th scope="col" className="py-1 pl-4 text-right font-normal">{t('usage.cardPlan', 'Planned')}</th>
-          <th scope="col" className="py-1 pl-4 text-right font-normal">{t('usage.cardThreshold', 'Warning at')}</th>
-        </tr></thead>
-        <tbody>{rows.map((r) => (
-          <tr key={r.itemId} className="border-t border-warning/30">
-            <th scope="row" className="py-1 pr-4 text-left font-medium">{r.itemName}</th>
-            <td className="py-1 pl-4 text-right tabular-nums whitespace-nowrap">{fmt(r.installedQty)} <span className="text-muted-foreground">{r.unit}</span></td>
-            <td className="py-1 pl-4 text-right tabular-nums whitespace-nowrap">{fmt(r.planQty)} <span className="text-muted-foreground">{r.unit}</span></td>
-            <td className="py-1 pl-4 text-right tabular-nums">{fmt(r.threshold)}%</td>
-          </tr>))}</tbody>
-      </table>
+      <div className="mt-1 max-w-xl">
+        <DataTable<InstalledUsageWarning>
+          embedded
+          sortable={false}
+          compactRows
+          rows={rows}
+          columns={columns}
+          rowKey={(r) => r.itemId}
+          tableId="wo-usage-warning"
+          accessibleName={t('usage.cardTitle', 'Installed material past the usage warning')}
+        />
+      </div>
     </div>
   );
 };

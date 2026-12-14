@@ -43,7 +43,7 @@ import MaterialRequestSettingsPage from './MaterialRequestSettings';
 describe('material request approval settings', () => {
   it('a refused stand-in revoke is shown, not swallowed', async () => {
     h.revoke.mockRejectedValueOnce(new Error('MRQ_STAND_IN: no'));
-    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/?section=stand-ins']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'End' }));
     expect(await screen.findByText(/stand-in is not allowed/)).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe('material request approval settings', () => {
 
   it('AC-MRQ-021 an Admin sees the cut-off control and can save it', () => {
     h.role = 'Admin';
-    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/?section=cutoff']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Daily cut-off' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Time$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('material request approval settings', () => {
 
   it('#3098 an Admin sees the earliest request day; a non-Admin does not', () => {
     h.role = 'Admin';
-    const { unmount } = render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    const { unmount } = render(<MemoryRouter initialEntries={['/?section=earliest-day']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Earliest request day' })).toBeInTheDocument();
     expect(screen.getByLabelText('Days ahead')).toHaveValue(0);
     unmount();
@@ -90,7 +90,7 @@ describe('material request approval settings', () => {
         isError: false,
         refetch: vi.fn(),
       };
-      render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+      render(<MemoryRouter initialEntries={['/?section=delivery-note']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
 
       expect(screen.getByTestId('delivery-note-settings-editor')).toBeInTheDocument();
       expect(screen.queryByRole('checkbox', { name: /Enable printable delivery note/i })).toBeNull();
@@ -120,7 +120,7 @@ describe('material request approval settings', () => {
       { id: 'u3', full_name: 'Tres Gone', status: 'disabled' },
     ];
     h.standIns = [{ id: 's1', delegatorId: 'u1', standInId: 'u3', startsOn: '2026-11-20', endsOn: '2026-11-22', revokedAt: null }];
-    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/?section=stand-ins']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     const row = screen.getByTestId('stand-in-row');
     expect(row).toHaveTextContent('Tres Gone');
     expect(row).toHaveTextContent('Inactive');

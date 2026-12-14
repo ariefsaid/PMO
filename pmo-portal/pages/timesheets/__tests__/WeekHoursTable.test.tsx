@@ -31,7 +31,7 @@ describe('WeekHoursTable: one read-only week in a drawer', () => {
     expect(within(bravo).getByText('P-02')).toBeInTheDocument();
     expect(within(bravo).getByText('WO-7 · Piping')).toBeInTheDocument();
     const totals = screen.getByRole('row', { name: /Daily total/ });
-    expect(within(totals).getAllByRole('cell').map((c) => c.textContent)).toEqual(['8', '', '4', '2.5', '', '', '', '14.5']);
+    expect(within(totals).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Daily total', '8', '', '4', '2.5', '', '', '', '14.5']);
   });
 
   it('on a phone lists only the days that have hours, per project, and the week total', () => {

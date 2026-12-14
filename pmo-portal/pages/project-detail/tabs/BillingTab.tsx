@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Figure as MoneyFigure } from '@/src/components/blocks/figures';
 import { QueryClientContext } from '@tanstack/react-query';
 import { claimBillingTraceQuery, useStagesIncompleteReason } from '@/src/hooks/useBillingStages';
 import { queryClient as fallbackQueryClient } from '@/src/lib/queryClient';
@@ -79,7 +80,7 @@ export interface BillingTabProps {
 const Figure: React.FC<{ testId: string; label: string; value: string; note?: string; source: string }> = ({ testId, label, value, note, source }) => (
   <div>
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="cursor-help tabular text-[15px] font-semibold" data-testid={testId}><Tooltip content={source}><span>{value}</span></Tooltip></dd>
+    <dd className="cursor-help" data-testid={testId}><Tooltip content={source}><MoneyFigure>{value}</MoneyFigure></Tooltip></dd>
     {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
   </div>
 );
@@ -87,7 +88,7 @@ const Figure: React.FC<{ testId: string; label: string; value: string; note?: st
 const SourcedFigure: React.FC<{ label: string; value: string; detail: string }> = ({ label, value, detail }) => (
   <div>
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="cursor-help tabular text-[15px] font-semibold"><Tooltip content={detail}><span>{value}</span></Tooltip></dd>
+    <dd className="cursor-help"><Tooltip content={detail}><MoneyFigure>{value}</MoneyFigure></Tooltip></dd>
   </div>
 );
 
@@ -280,9 +281,20 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
     } catch (err) {
+      const errCode = (err as { code?: string } | null)?.code;
       // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.
-      if ((err as { code?: string } | null)?.code === 'billing-stages-incomplete') {
+      if (errCode === 'billing-stages-incomplete') {
         toast(await stagesIncompleteReason(claim.id), undefined, 'warning');
+        return;
+      }
+      // F5: the server refuses a VAT project with no rate. Say which fact is missing and the
+      // project action that holds it, in the user's language; the English backend detail stays hidden.
+      if (errCode === 'vat-rate-missing') {
+        toast(
+          t('projectDetail.billing.claims.errors.vatRateMissing', 'VAT rate not set'),
+          t('projectDetail.billing.claims.errors.vatRateMissingDetail', 'This project is subject to VAT but has no VAT rate. Set the rate with Change contract value on the project.'),
+          'warning',
+        );
         return;
       }
       // 55000 is the database's own refusal to raise a WITHDRAWN claim's invoice (0250's fence,

@@ -6,6 +6,7 @@ import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { usePermission } from '@/src/auth/usePermission';
@@ -158,30 +159,35 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
 
   const sourceText = (l: CostAmountLine) => t(`source.${l.source}`, l.source);
 
+  const basisColumns: Column<CostAmountLine>[] = [
+    {
+      key: 'record',
+      header: t('col.record', 'Record'),
+      rowHeader: true,
+      cell: (l) => <>{sourceText(l)}{l.reference ? ` ${l.reference}` : ''}</>,
+    },
+    { key: 'discipline', header: t('col.discipline', 'Discipline'), cell: (l) => disciplineName(l.disciplineId) },
+    {
+      key: 'amount',
+      header: t('col.amount', 'Amount'),
+      align: 'num',
+      cell: (l) => l.amount !== null && l.currency ? money(l.amount, l.currency)
+        : l.quantity !== null ? `${formatNumberExact(l.quantity)} ${l.quantityUnit === 'days' ? t('days', 'd') : t('hours', 'h')}` : '',
+    },
+    { key: 'counts', header: t('col.counted', 'How it counts'), cell: (l) => reasonText(l) },
+  ];
   const basisTable = (lines: CostAmountLine[], id: string) => (
-    <div id={id} className="overflow-x-auto py-2">
+    <div id={id} className="py-2">
       {lines.length === 0
         ? <p className="text-sm text-muted-foreground">{t('noLines', 'No cost records yet.')}</p>
-        : <table className="w-full text-sm">
-          <caption className="sr-only">{t('basisCaption', 'Cost records behind these figures')}</caption>
-          <thead><tr className="text-left text-muted-foreground">
-            <th scope="col" className="py-1 pr-4 font-normal">{t('col.record', 'Record')}</th>
-            <th scope="col" className="py-1 pr-4 font-normal">{t('col.discipline', 'Discipline')}</th>
-            <th scope="col" className="py-1 pr-4 text-right font-normal">{t('col.amount', 'Amount')}</th>
-            <th scope="col" className="py-1 font-normal">{t('col.counted', 'How it counts')}</th>
-          </tr></thead>
-          <tbody>{lines.map((l, i) => (
-            <tr key={`${l.source}:${l.recordId ?? `${l.reason}-${i}`}`} className="border-t border-border">
-              <td className="py-1 pr-4">{sourceText(l)}{l.reference ? ` ${l.reference}` : ''}</td>
-              <td className="py-1 pr-4">{disciplineName(l.disciplineId)}</td>
-              <td className="py-1 pr-4 text-right tabular-nums">
-                {l.amount !== null && l.currency ? money(l.amount, l.currency)
-                  : l.quantity !== null ? `${formatNumberExact(l.quantity)} ${l.quantityUnit === 'days' ? t('days', 'd') : t('hours', 'h')}` : ''}
-              </td>
-              <td className="py-1">{reasonText(l)}</td>
-            </tr>
-          ))}</tbody>
-        </table>}
+        : <DataTable<CostAmountLine> tableId="work-order-plan-vs-actual"
+          embedded
+          sortable={false}
+          rows={lines}
+          columns={basisColumns}
+          rowKey={(l) => `${l.source}:${l.recordId ?? `${l.reason}-${lines.indexOf(l)}`}`}
+          accessibleName={t('basisCaption', 'Cost records behind these figures')}
+        />}
     </div>
   );
 
@@ -265,6 +271,10 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
   const totalLabel = (currency: string) => multiCurrency ? `${t('projectTotal', 'Project and contract total')} (${currency})` : t('projectTotal', 'Project and contract total');
   const live = workOrders.filter((w) => figures.has(w.id));
   const zero = (v: string | null) => v === null || /^-?0(\.0+)?$/.test(v);
+  // Both values come from the same exact-cent rollup. When the entire cost is unassigned,
+  // name both facts on that row and show the amount there only once.
+  const allCostUnassigned = (tot: (typeof rollup.totals)[number]) =>
+    tot.total !== null && tot.notAssigned !== null && !zero(tot.notAssigned) && tot.total === tot.notAssigned;
   // Nothing planned and nothing spent: one line and the Plan action, never a wall of zeros.
   const nothingYet = live.length > 0 && rollup.totals.every((tot) => tot.planDirect === null && tot.planIndirect === null && zero(tot.total) && zero(tot.notAssigned) && zero(tot.revenue) && !tot.hasOtherRevenue)
     && live.every((w) => { const f = figures.get(w.id)!; return zero(w.revenue) && zero(f.direct) && zero(f.allocated) && f.plan.direct_budget === null && f.plan.indirect_budget === null && f.plan.equipment_hours === null && f.plan.crew_hours === null && f.equipmentHours === 0 && f.equipmentDays === 0 && f.crewHours === 0 && f.otherCurrency.length === 0; });
@@ -290,7 +300,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
       };
     }),
     ...rollup.totals.flatMap((tot): PvaRow[] => [
-      ...(zero(tot.notAssigned) ? [] : [{ key: `na-${tot.currency}`, testId: `wo-pva-not-assigned-${tot.currency}`, head: t('notAssigned', 'Not assigned'),
+      ...(zero(tot.notAssigned) ? [] : [{ key: `na-${tot.currency}`, testId: `wo-pva-not-assigned-${tot.currency}`, head: <>{t('notAssigned', 'Not assigned')}{allCostUnassigned(tot) && <span className="block text-control font-normal text-muted-foreground">{multiCurrency ? `${t('totalCost', 'Total cost, direct and shared')} (${tot.currency})` : t('totalCost', 'Total cost, direct and shared')}</span>}</>,
         cells: [null, null, null, null, cell(money(tot.notAssigned, tot.currency)), null] }]),
       { key: `tot-${tot.currency}`, testId: `wo-pva-total-${tot.currency}`, head: totalLabel(tot.currency), total: true,
         cells: [planCell(tot.planDirect, tot.currency), cell(money(tot.direct, tot.currency)), diffCell(tot.planDirect, tot.direct, tot.currency),
@@ -371,7 +381,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
           : (workOrders.length > 0 || rollup.totals.length > 0) && <>
               <PvaTable caption={title} firstColumn={t('col.workOrder', 'Work order')} groups={legGroups} columns={[...legColumns('direct'), ...legColumns('shared')]}
                 actionsLabel={t('col.actions', 'Actions')} rows={costRows} />
-              {rollup.totals.filter((tot) => tot.total !== null).map((tot) => (
+              {rollup.totals.filter((tot) => tot.total !== null && !allCostUnassigned(tot)).map((tot) => (
                 <p key={tot.currency} className="mt-3 flex flex-wrap justify-between gap-x-6 border-t border-border pt-3 text-control font-semibold" data-testid={`wo-pva-total-cost-${tot.currency}`}>
                   <span>{multiCurrency ? `${t('totalCost', 'Total cost, direct and shared')} (${tot.currency})` : t('totalCost', 'Total cost, direct and shared')}</span>
                   <span className="tabular-nums">{money(tot.total, tot.currency)}</span>

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { catalogueBase, catalogueHash } from './catalogueVersion';
+import { catalogueBase, catalogueHash, versionedCatalogues } from './catalogueVersion';
 import { catalogueBackend } from '../i18n';
 
 function tmpLocales(files: Record<string, string>): string {
@@ -30,9 +30,42 @@ describe('versioned language catalogues', () => {
     const a = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"satu"}' });
     const same = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"satu"}' });
     const changed = tmpLocales({ 'en/common.json': '{"a":"2"}', 'id/common.json': '{"a":"satu"}' });
+    const changedIndonesian = tmpLocales({ 'en/common.json': '{"a":"1"}', 'id/common.json': '{"a":"dua"}' });
     expect(catalogueBase(a)).toBe(catalogueBase(same));
     expect(catalogueBase(a)).not.toBe(catalogueBase(changed));
+    expect(catalogueBase(a)).not.toBe(catalogueBase(changedIndonesian));
     expect(catalogueBase(a)).toMatch(/^\/catalogues\/[0-9a-f]{12}$/);
+  });
+
+  it('publishes versioned catalogues in the configured build output', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-output-'));
+    try {
+      const locales = path.join(root, 'public/locales');
+      fs.mkdirSync(path.join(locales, 'en'), { recursive: true });
+      fs.writeFileSync(path.join(locales, 'en/common.json'), '{"hello":"Hello"}');
+      const out = path.join(root, 'custom-output');
+      fs.mkdirSync(out);
+      const plugin = versionedCatalogues(root);
+      (plugin.configResolved as (config: unknown) => void)({ root, build: { outDir: out } });
+      (plugin.closeBundle as () => void)();
+      expect(fs.readFileSync(path.join(out, catalogueBase(locales), 'en/common.json'), 'utf8')).toBe('{"hello":"Hello"}');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('serves content-addressed catalogue files as immutable in preview', () => {
+    let handler!: (req: { url: string }, res: { setHeader: (key: string, value: string) => void }, next: () => void) => void;
+    const plugin = versionedCatalogues(process.cwd());
+    (plugin.configurePreviewServer as (server: unknown) => void)({ middlewares: { use: (value: typeof handler) => { handler = value; } } });
+    const setHeader = vi.fn();
+    const next = vi.fn();
+    handler({ url: '/catalogues/abc123def456/id/common.json' }, { setHeader }, next);
+    expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'public, max-age=31536000, immutable');
+    expect(next).toHaveBeenCalledOnce();
+    setHeader.mockClear();
+    handler({ url: '/locales/id/common.json' }, { setHeader }, next);
+    expect(setHeader).not.toHaveBeenCalled();
   });
 
   it('the shipped catalogues hash to a stable non-empty address', () => {

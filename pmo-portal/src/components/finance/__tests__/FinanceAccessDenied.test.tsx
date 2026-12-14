@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { FinanceAccessDenied } from '../FinanceAccessDenied';
 
-const renderDenied = (surface: 'area' | 'reports', onBack?: () => void) => render(
+const renderDenied = (surface: 'area' | 'reports' | 'openingBalances', onBack?: () => void) => render(
   <MemoryRouter>
     <FinanceAccessDenied surface={surface} onBack={onBack} />
   </MemoryRouter>,
@@ -25,5 +25,11 @@ describe('FinanceAccessDenied (#1459: one gate surface, one access-denied copy)'
     expect(screen.getByRole('region', { name: "You don't have access to Reports" })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: "You don't have access to Reports" })).toBeInTheDocument();
     expect(screen.getByText('Finance reports are available to Finance, Executive and Admin roles.')).toBeInTheDocument();
+  });
+
+  it('tells a role outside opening balances that only Finance and Admin may open it', () => {
+    renderDenied('openingBalances');
+    expect(screen.getByText('Opening balances are available to Finance and Admin roles.')).toBeInTheDocument();
+    expect(screen.queryByText(/Executive/)).not.toBeInTheDocument();
   });
 });

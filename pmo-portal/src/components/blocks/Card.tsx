@@ -35,7 +35,13 @@ export const Card: React.FC<CardProps> = ({
 }) => variant === 'bare' ? (
   <div
     data-card-surface="bare"
-    className={cn('space-y-[var(--space-group)] [&>:is(h2,h3,h4,h5,h6)+*]:mt-0', clip && 'overflow-hidden', className)}
+    className={cn(
+      'space-y-[var(--space-group)] [&>:is(h2,h3,h4,h5,h6)+*]:mt-0',
+      // A bare block on a record canvas needs the record's one section frame. Inside an
+      // existing card it stays bare, so the parent keeps the only border and inset.
+      '[[data-testid=record-shell]_&]:space-y-0 [[data-testid=record-shell]_&]:overflow-hidden [[data-testid=record-shell]_&]:rounded-xl [[data-testid=record-shell]_&]:bg-card [[data-testid=record-shell]_&]:ring-1 [[data-testid=record-shell]_&]:ring-foreground/10',
+      '[[data-testid=record-shell]_[data-slot=card]_&]:rounded-none [[data-testid=record-shell]_[data-slot=card]_&]:bg-transparent [[data-testid=record-shell]_[data-slot=card]_&]:ring-0',
+      clip && 'overflow-hidden', className)}
     {...rest}
   >
     {children}
@@ -83,12 +89,12 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
       // The heading sits 16px above its content: this row's own bottom padding is the whole gap, so the
       // next sibling (usually CardPad) drops its top inset instead of stacking 16 + inset (a 40px band).
       // flex-wrap: on a phone the actions take their own row instead of squeezing the title onto two lines.
-      className={cn('flex items-start flex-wrap gap-2 px-4 py-3 [&+*]:pt-0', className)}
+      className={cn('flex items-start flex-wrap gap-2 px-4 py-4 [&+*]:pt-0', className)}
     >
       <div className="min-w-0 flex-1 basis-40">
         <Heading
           ref={ref}
-          className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground"
+          className="flex min-w-0 items-center gap-2 text-section font-semibold text-foreground"
           {...rest}
         >
           {children}

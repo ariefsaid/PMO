@@ -1,3 +1,4 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -62,9 +63,8 @@ export function PushAttentionSection() {
             record: { approved_by: row.approved_by },
           });
           return (
-            <div
+            <AttentionRow
               key={row.timesheet_id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
             >
               <div className="min-w-0">
                 <div className="text-sm font-medium">{row.owner_name}</div>
@@ -115,7 +115,7 @@ export function PushAttentionSection() {
                   );
                 }}
               />
-            </div>
+            </AttentionRow>
           );
         })}
       </div>

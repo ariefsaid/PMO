@@ -7,6 +7,8 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import enEquipment from '../../public/locales/en/equipment.json';
+import idEquipment from '../../public/locales/id/equipment.json';
 
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
@@ -16,11 +18,15 @@ const h = vi.hoisted(() => ({
   proof: vi.fn(),
   refetch: vi.fn(),
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
+  assetRows: [
+    { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null },
+    { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null },
+  ],
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => ({
-    data: { pages: [{ rows: [{ id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null }, { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null }], truncated: false }] },
-    isPending: false, isError: false, refetch: h.refetch, hasNextPage: false, total: 2,
+    data: { pages: [{ rows: h.assetRows, truncated: false }] },
+    isPending: false, isError: false, refetch: h.refetch, hasNextPage: false, total: h.assetRows.length,
   }),
   useCreateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -53,12 +59,38 @@ beforeEach(() => {
 });
 
 describe('Equipment home', () => {
+  it('names the machine figure in both languages without changing the navigation label', () => {
+    expect(enEquipment.home.machineCount).toBe('Machines');
+    expect(idEquipment.home.machineCount).toBe('Mesin');
+    expect(enEquipment.home.machines).toBe("Machines and today's status");
+    expect(idEquipment.home.machines).toBe('Mesin dan status hari ini');
+  });
+  it('keeps the empty equipment action and footer in the list frame', () => {
+    const rows = h.assetRows;
+    h.assetRows = [];
+    try {
+      renderAt();
+      expect(screen.getByText('No machines registered')).toBeInTheDocument();
+      expect(screen.getByText('Rows per page')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(2);
+    } finally { h.assetRows = rows; }
+  });
   it('AC-EQM-001 opens on the machines, each with today\'s status, not on the weekly hours log', () => {
     renderAt();
     expect(screen.getByRole('link', { name: 'EX-1' })).toBeInTheDocument();
     expect(screen.getByTestId('today-status-EX-1')).toHaveTextContent('Ready');
     expect(screen.getByText('Not recorded')).toBeInTheDocument(); // CR-2 has no status today
     expect(screen.queryByText('Hours log page')).not.toBeInTheDocument();
+  });
+
+  it('shows the known machine total in the dashboard figure row', () => {
+    renderAt();
+    expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
+    expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('Machines');
+    expect(screen.getByTestId('equipment-machine-total')).not.toHaveTextContent("Machines and today's status");
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('11 Sep');
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('2 machines');
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
   });
 
   it('AC-EQM-001 the hours log is one tap away, and its own deep links still open it', async () => {

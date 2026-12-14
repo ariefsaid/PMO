@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { WorkOrderListsContext, useWorkOrderListEntries, type WorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 
-const LoadedProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const areaQuery = useWorkOrderListEntries('area');
-  const groupQuery = useWorkOrderListEntries('group');
+const LoadedProvider: React.FC<{ children: React.ReactNode; enabled: boolean }> = ({ children, enabled }) => {
+  const areaQuery = useWorkOrderListEntries('area', enabled);
+  const groupQuery = useWorkOrderListEntries('group', enabled);
   const value = useMemo<WorkOrderLists>(() => {
     const areas = areaQuery.data ?? [];
     const groups = groupQuery.data ?? [];
@@ -18,6 +18,6 @@ const LoadedProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
  * #2668: loads the organisation's lists for everything below it. While the read runs it provides the empty value, so a
  * screen renders exactly as it did before the lists existed.
  */
-export const WorkOrderListsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <LoadedProvider>{children}</LoadedProvider>
+export const WorkOrderListsProvider: React.FC<{ children: React.ReactNode; enabled?: boolean }> = ({ children, enabled = true }) => (
+  <LoadedProvider enabled={enabled}>{children}</LoadedProvider>
 );

@@ -43,9 +43,11 @@ const RevenuePlanSettings: React.FC = () => {
   };
 
   return (
-    <section id="revenue-plan-settings" tabIndex={-1} className="scroll-mt-4" aria-labelledby="revenue-plan-settings-heading">
+    <section id="revenue-plan-settings" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="revenue-plan-settings-heading">
+      <div>
       <h2 id="revenue-plan-settings-heading" className="text-group font-semibold tracking-[-0.01em]">{t('settings.title', 'Revenue plan')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('settings.helper', 'Plan each work order\'s revenue by date and read it against validated daily revenue. Nothing already entered changes.')}</p>
+      </div><div className="min-w-0">
       {q.isError && !q.data ? <ListState variant="error" title={t('settings.loadError', "Couldn't load the setting")} onRetry={() => void q.refetch()} />
         : !current ? <ListState variant="loading" rows={2} />
         : (
@@ -65,7 +67,7 @@ const RevenuePlanSettings: React.FC = () => {
             {error && <p role="alert" className="text-control text-destructive">{error}</p>}
             <Button variant="primary" disabled={!draft || current.weekdays.length === 0} loading={m.isPending} onClick={() => void save()}>{t('settings.save', 'Save')}</Button>
           </div>
-        )}
+        )}</div>
     </section>
   );
 };

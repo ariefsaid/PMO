@@ -94,7 +94,7 @@ async function openTimeline(role: Role) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await userEvent.click(screen.getByRole('tab', { name: /timeline/i }));
+  await userEvent.click(screen.getByRole('button', { name: /timeline/i }));
   await waitFor(() => expect(screen.getByRole('figure')).toBeInTheDocument());
 }
 

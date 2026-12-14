@@ -1,4 +1,7 @@
 {
+  "allSettings": { "readOnly": "View only. Open a setting to see who can change it." },
+  "fxListCountLine": "{{count}} exchange rates",
+  "fxListLoadedCount": "{{count}} exchange rates loaded, more available",
   "integrationsPersonal": {
     "navLabel": "On this page",
     "section": "Microsoft 365"
@@ -755,8 +758,10 @@
       "search": {
         "contains": "contains"
       },
+      "countLine": "{{count}} users",
+      "countLine_one": "{{count}} user",
       "filters": {
-        "button": "Filters",
+        "button": "Add filter",
         "allStatus": "All",
         "clear": "Clear"
       },
@@ -1077,8 +1082,21 @@
     "role": "Role"
   },
   "terminology": {
+    "englishSingular": "English singular",
+    "englishPlural": "English plural",
+    "indonesianSingular": "Indonesian singular",
+    "indonesianPlural": "Indonesian plural",
+    "locations": {
+      "workOrders": "Shown in work order screens.",
+      "projects": "Shown in project screens.",
+      "stock": "Shown in material and stock screens.",
+      "purchasing": "Shown in purchasing and expense screens.",
+      "billing": "Shown in billing screens.",
+      "site": "Shown in site reporting screens.",
+      "people": "Shown in people and assignment screens."
+    },
     "default": "Default",
-    "intro": "Rename these terms to match how your organisation talks. The new wording replaces the default everywhere it is shown, in each language.",
+    "intro": "Rename terms across the portal in English and Indonesian.",
     "plural": "Plural",
     "reset": "Reset",
     "resetDone": "Back to the default wording",
@@ -1136,6 +1154,7 @@
     "hiddenFromShort": "Hidden from"
   },
   "documentTypes": {
+    "countLine": "{{count}} document types",
     "title": "Document types",
     "daysTitle": "Expiry warning days",
     "add": "Add document type",
@@ -1370,7 +1389,6 @@
       "loadError": "Couldn’t load this checklist",
       "notFound": "This person was not found",
       "notFoundSub": "They may have been archived, or you may not have access.",
-      "back": "Back to Clearance",
       "heading": "Cleared-for-site checklist",
       "emptyTitle": "No checklist items yet",
       "emptySub": "An Admin lists what a person needs under Clearance; the items then appear here.",
@@ -1440,6 +1458,10 @@
       "plan": "Plan"
     },
     "settingsGroups": {
+      "numberingDescription": "Set project numbers and lists.",
+      "siteDescription": "Manage daily site report settings.",
+      "workOrdersDescription": "Manage work order settings.",
+      "issuesDescription": "Manage issue types and reporting.",
       "accountingTax": "Tax and fiscal year",
       "accountingApprovals": "Approvals and checks",
       "accountingOrders": "Purchase orders",

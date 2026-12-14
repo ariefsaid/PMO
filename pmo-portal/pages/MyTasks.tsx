@@ -193,12 +193,6 @@ const MyTasks: React.FC = () => {
   }, options);
   const { data: tasks, isPending, isError, refetch } = useMyTasks();
   const { updateStatus } = useMyTaskMutations();
-  // JOB-F17: the issue each task was made from — one read for the page, keyed by the sorted ids.
-  const { data: sourceIssues } = useTaskSourceIssues((tasks ?? []).map((task) => task.id));
-  // #2587: the live status of every followed record on the page, one read for all rows (never one per row).
-  const { data: linkedRecords } = useTaskLinkedRecords(
-    (tasks ?? []).filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null })).map((task) => task.id),
-  );
   const { toast } = useToast();
 
   // Display labels for the DB `task_status` enum. The VALUES stay the raw enum strings (they are
@@ -309,6 +303,13 @@ const MyTasks: React.FC = () => {
   }), [visibleTasks, today]);
   const pageStart = (page - 1) * MY_TASKS_PAGE_SIZE;
   const pageRows = orderedTasks.slice(pageStart, pageStart + MY_TASKS_PAGE_SIZE);
+  // A deep-linked drawer may open a task outside this page; it still needs its source issue.
+  const pageTaskIds = pageRows.map((task) => task.id);
+  const sourceTaskIds = openTaskId && !pageTaskIds.includes(openTaskId) ? [...pageTaskIds, openTaskId] : pageTaskIds;
+  const { data: sourceIssues } = useTaskSourceIssues(sourceTaskIds);
+  const { data: linkedRecords } = useTaskLinkedRecords(
+    pageRows.filter((task) => recordLinkOf({ procurement_id: task.procurement_id ?? null, expense_claim_id: task.expense_claim_id ?? null, material_request_id: task.material_request_id ?? null })).map((task) => task.id),
+  );
 
   const columns = React.useMemo<Column<MyTask>[]>(() => [
     {

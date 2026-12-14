@@ -70,6 +70,7 @@ export function tasksToolbar({
       value: view,
       onChange: onView,
       ariaLabel: t('project:projectDetail.tasks.viewAriaLabel', TASK_LAYOUT_ARIA_LABEL),
+      semantics: 'toggle',
     },
     viewsConfig: {
       options: taskScopeOptions(t),

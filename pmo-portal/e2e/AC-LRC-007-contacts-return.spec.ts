@@ -95,7 +95,7 @@ test(
     expect(mobileScrolledTop).toBeGreaterThan(0);
     await page.getByRole('link', OPEN_JAMES).click();
     await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]+$/i, { timeout: 15_000 });
-    await page.getByRole('button', { name: 'Back to Contacts', exact: true }).click();
+    await page.getByRole('navigation', { name: /breadcrumb/i }).getByRole('link', { name: /^contacts$/i }).click();
     await expect(page).toHaveURL(/[?&]company=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=h(&|$)/);
     await waitReady(page);

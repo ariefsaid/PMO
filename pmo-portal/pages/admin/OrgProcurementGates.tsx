@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
@@ -74,7 +75,7 @@ export default function OrgProcurementGates() {
               ))}
             </ul>
           )}
-        {!canManage && <p className="mt-2 text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</p>}
+        {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         <p role="status" className="mt-1 text-control text-muted-foreground">
           {mutation.isPending ? t('procurement:gates.saving', 'Saving…') : mutation.isSuccess ? t('procurement:gates.saved', 'Saved') : ''}
         </p>

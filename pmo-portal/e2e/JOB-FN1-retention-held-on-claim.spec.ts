@@ -10,6 +10,7 @@ import { requireServiceRoleKey } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { e2eDbContainer, runId, serviceClient } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { openContractWork } from './support/contractWork';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const VITE_ENV = loadEnv('development', process.cwd(), 'VITE_');
@@ -122,7 +123,7 @@ test.afterEach(async () => {
 
 /** The project's "Billed to date" figure in the Contract tab's claims card (a bare number, as the card prints it). */
 async function billedWork(page: Page): Promise<string> {
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   const details = page.getByText(localizedExact('Billing summary details', 'Rincian ringkasan penagihan'));
   await expect(details).toBeVisible({ timeout: 15_000 });
   await details.click();

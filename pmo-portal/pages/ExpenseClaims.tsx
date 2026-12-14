@@ -1,3 +1,5 @@
+import { expensePageFilters } from '@/src/lib/expenses/expensePageFilters';
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -20,7 +22,7 @@ import { Constants } from '@/src/lib/supabase/database.types';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency } from '@/src/lib/format';
 import {
-  type BudgetCategory, type ExpenseClaimFilters, type ExpenseClaimStatus,
+  type ExpenseClaimFilters,
   type ExpenseClaimListRow, type ExpenseKind,
 } from '@/src/lib/db/expenseClaims';
 import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
@@ -56,12 +58,7 @@ const ExpenseClaims: React.FC = () => {
   const page = parsePageParam(values.page);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const filters = useMemo<ExpenseClaimFilters>(
-    () => ({
-      ...(status ? { status: status as ExpenseClaimStatus } : {}),
-      ...(kind ? { kind: kind as ExpenseKind } : {}),
-      ...(category ? { budgetCategory: category as BudgetCategory } : {}),
-      ...(search.trim() ? { search: search.trim() } : {}),
-    }),
+    () => expensePageFilters({ status, kind, category, search }),
     [status, kind, category, search],
   );
   const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);
@@ -75,12 +72,13 @@ const ExpenseClaims: React.FC = () => {
   // Memoised (#2102): the table's row memo keys on this array's identity, so a toast, a menu or
   // any unrelated re-render must not rebuild it. Only a language change can.
   const columns = useMemo<Column<ExpenseClaimListRow>[]>(() => [
+    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
+      lead: () => <RecordHeaderIcon variant="quiet"><Icon name="expenses" /></RecordHeaderIcon>,
+      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-xs font-normal text-muted-foreground">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claim_number', header: t('expenses.columns.number', 'Number'), colClassName: 'hidden xl:table-cell',
       cell: (r) => <span className="whitespace-nowrap">{r.claim_number ?? '—'}</span>,
       exportValue: (r) => r.claim_number ?? '', sortValue: (r) => r.claim_number },
     { key: 'kind', header: t('expenses.columns.kind', 'Type'), colClassName: 'hidden xl:table-cell', cell: (r) => expenseKindLabel(r.kind, t), exportValue: (r) => r.kind, sortValue: (r) => r.kind },
-    { key: 'title', header: t('expenses.columns.title', 'Title'), kind: 'primary',
-      cell: (r) => <span className="block min-w-0 break-words"><span className="block font-semibold" title={r.title}>{r.title}</span><span className="block text-muted-foreground xl:hidden">{[r.claim_number, expenseKindLabel(r.kind, t)].filter(Boolean).join(' · ')}</span></span>, exportValue: (r) => r.title, sortValue: (r) => r.title },
     { key: 'claimant', header: t('expenses.columns.claimant', 'Claimant'),
       cell: (r) => r.claimant?.full_name ?? '—', exportValue: (r) => r.claimant?.full_name ?? '', sortValue: (r) => r.claimant?.full_name },
     { key: 'project', header: t('expenses.columns.project', 'Project'),
@@ -157,7 +155,7 @@ const ExpenseClaims: React.FC = () => {
         label: t('ui:listPage.groupBy', 'Group by'),
         value: groupBy,
         onChange: (value) => setGroupBy(value as typeof groupBy),
-        options: groupOptions,
+        options: groupOptions.map((option) => ({ ...option, label: `${t('ui:listPage.groupBy', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}

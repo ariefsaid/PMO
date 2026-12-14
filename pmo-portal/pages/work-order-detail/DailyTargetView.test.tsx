@@ -36,6 +36,19 @@ const money = (v: string) => formatTableMoney(v, 'IDR');
 beforeEach(() => { setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); state.asked = []; });
 
 describe('DailyTargetView (#2672)', () => {
+  it('keeps daily figures and month navigation available on a phone', async () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      state.query = ok(target({ days: [day({})] }));
+      render(<DailyTargetView workOrderId="w" />);
+      const row = screen.getByTestId('wo-daily-row-2026-12-01');
+      expect(row.tagName).toBe('LI');
+      expect(row.textContent).toContain('Target');
+      expect(row.textContent).toContain(money('80.00'));
+      await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+      expect(state.asked.at(-1)).toEqual(['w', '2026-11-30']);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('keeps a lone late-month target visible as a row instead of a clipped empty chart', () => {
     state.query = ok(target({ days: Array.from({ length: 31 }, (_, i) => day({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, hasTarget: i === 26, target: i === 26 ? '100.00' : '0.00', actual: '0.00', gap: i === 26 ? '-100.00' : '0.00' })) }));
     render(<DailyTargetView workOrderId="w" monthOnly />);

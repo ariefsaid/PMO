@@ -10,4 +10,13 @@ describe('moneyTileProps', () => {
     expect(renderToStaticMarkup(mixed.value)).toContain('5');
     expect(mixed.unknown).toBe(true);
   });
+
+  it('exposes secondary currencies as footer facts with their exact values', () => {
+    const result = moneyTileProps({ USD: 120000000, IDR: 27312345600 }, 'USD');
+    expect(result.primaryValue).toBe('$1.2M');
+    expect(result.footerFacts).toHaveLength(1);
+    const html = renderToStaticMarkup(result.footerFacts[0].value);
+    expect(html).toContain('273M');
+    expect(html).toContain('273,123,456');
+  });
 });

@@ -68,7 +68,15 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
     },
   });
 
-  const { fileInputRef, handleFileSelected, uploadNewFile, fileCell } = useDocumentFiles(
+  // F3: an entry whose file never landed is taken away again, so the panel gains no empty Draft.
+  const discardDoc = useMutation({
+    mutationFn: (id: string) => repositories.document.delete(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['project-documents', currentUser?.org_id, projectId] });
+    },
+  });
+
+  const { fileInputRef, handleFileSelected, createWithFile, resetCreate, fileCell } = useDocumentFiles(
     projectId,
     documents,
     canEditDoc,
@@ -103,9 +111,9 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
     doc.work_order_id === workOrderId && doc.source !== 'onedrive' ? fileCell(doc) : null;
 
   const handleCreate = async (input: ProjectDocumentInput, file?: File) => {
-    const created = await createDoc.mutateAsync(input);
-    // Q2: the dialog stays open with the refusal until the file has landed — a failed attach never reads as done.
-    if (file && !(await uploadNewFile(created.id, file))) return;
+    // Q2 / #3487 / F3: the dialog stays open with the refusal until the file has landed; a failed upload
+    // takes the entry it made away again, and a retry keeps the details the person typed.
+    if (!(await createWithFile(() => createDoc.mutateAsync(input), file, (id) => discardDoc.mutateAsync(id)))) return;
     setShowAdd(false);
   };
 
@@ -135,7 +143,7 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
       {showAdd && (
         <DocumentFormModal
           doc={null}
-          onClose={() => setShowAdd(false)}
+          onClose={() => { resetCreate(); setShowAdd(false); }}
           onCreate={handleCreate}
           onUpdate={async () => undefined}
           onError={handleCreateError}

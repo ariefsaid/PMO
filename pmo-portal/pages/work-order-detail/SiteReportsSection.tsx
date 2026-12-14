@@ -1,3 +1,4 @@
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import { useDailySiteReports } from '@/src/hooks/useDailySiteReports';
 import type { DsrReportListRow } from '@/src/lib/db/dailySiteReports';
 import { formatDay } from '@/src/lib/format';
 
-import { DataTable, useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { useColumnVisibility, type Column } from '@/src/components/templates/table';
 /** The block keeps the columns chooser per person; a page rendered outside a session has no per-person key. */
 const useColumnViewerId = (): string | undefined => React.useContext(AuthContext)?.currentUser?.id;
 
@@ -89,6 +90,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
     <ListPage
       embedded
       title={t('woSection.title', 'Site reports')}
+      description={t('workOrders:recordFrame.reports', 'Daily reports for this work order.')}
       count={rows.length}
       headerSecondaryActions={<Link to="/site-reports" className="text-control text-primary-text hover:underline">{t('woSection.open', 'Open reports')}</Link>}
       searchConfig={{

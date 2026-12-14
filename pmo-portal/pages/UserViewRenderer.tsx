@@ -217,6 +217,15 @@ const UserViewRenderer: React.FC = () => {
   // in case of a React render cycle race.
   if (!compiledPanels) return null;
 
+  const singleTable = compiledPanels.length === 1 && compiledPanels[0].primitive === 'DataTable' ? compiledPanels[0] : null;
+  const singleTableState = singleTable ? panelStates[singleTable.id] ?? PANEL_LOADING : null;
+  if (singleTable && singleTableState && !singleTableState.loading && !singleTableState.error) {
+    return <div className="flex min-w-0 flex-col gap-4">
+      {back}
+      <HydratedPrimitive panel={singleTable} data={singleTableState.data ?? []} listFrame={{ title: view.name, description: view.description ?? undefined, action: viewActions, emptyTitle: singleTable.props?.emptyTitle as string | undefined }} />
+    </div>;
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {back}

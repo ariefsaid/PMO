@@ -23,6 +23,6 @@ describe('/equipment/people/:personId', () => {
     const shell = screen.getByTestId('record-shell');
     expect(within(shell).getByRole('heading', { name: 'Budi Santoso' })).toBeInTheDocument();
     expect(within(shell).getByTestId('docs-card')).toBeInTheDocument();
-    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'People' })).toHaveAttribute('href', '/equipment/people');
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 });

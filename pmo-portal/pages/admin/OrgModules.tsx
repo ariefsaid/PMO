@@ -5,9 +5,10 @@ import { TransferModeSettings } from '@/src/components/stock/TransferModeSetting
 import { DoneNotClaimedReminder } from '@/src/components/finance/DoneNotClaimedReminder';
 import IdleCostScopeField from './IdleCostScopeField';
 import { ApproverInboxSetting } from '../materialRequests/ApproverInboxSetting';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingSlot } from './SettingSlot';
 import type { OrgModuleKey } from '@/src/lib/repositories/orgSwitches';
+import { usePermission } from '@/src/auth/usePermission';
 
 /**
  * Administration › Modules (#2746). Five switches, each a group of features that are on for everyone by default. Off hides the module's
@@ -16,20 +17,19 @@ import type { OrgModuleKey } from '@/src/lib/repositories/orgSwitches';
  */
 export default function OrgModules() {
   const { t } = useTranslation('administration');
+  const canManage = usePermission()('manage', 'orgAccounting');
   const card = (key: OrgModuleKey, id: string, label: string, helper: string, children?: React.ReactNode) => (
     <SettingSlot>
       <section id={id} tabIndex={-1} className="scroll-mt-4" aria-label={label}>
-        <OrgSwitchSetting setting={key} label={label} helper={helper}>{children}</OrgSwitchSetting>
+        <OrgSwitchSetting setting={key} label={label} helper={helper} controlPosition="end" deferSave showReadOnlyNotice={false}>{children}</OrgSwitchSetting>
       </section>
     </SettingSlot>
   );
   return (
     <div className="min-w-0 space-y-4">
-      <p className="max-w-prose text-control text-muted-foreground">
-        {t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}
-      </p>
-      <SettingsSection title={t('admin.modules.title', 'Modules')}>
-      <SettingSlot><OrgSwitchSetting id="management-views" title={t('admin.modules.managementViews.label', 'Management views')} setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} /></SettingSlot>
+      <SettingsSection title={t('admin.modules.title', 'Modules')} hideTitle description={t('admin.modules.intro', 'Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.')}
+        notice={!canManage && <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}>
+      <SettingSlot><section id="management-views" tabIndex={-1} className="scroll-mt-4"><OrgSwitchSetting setting="managementViews" label={t('admin.modules.managementViews.label', 'Management views')} helper={t('admin.modules.managementViews.helper', 'Show the project portfolio and progress not yet accepted by the client.')} controlPosition="end" deferSave showReadOnlyNotice={false} /></section></SettingSlot>
       {card('modulePeopleCrews', 'module-people-crews', t('admin.modules.peopleCrews.label', 'People and crews'),
         t('admin.modules.peopleCrews.helper', 'Built-in roles, the clearance checklist for site access, leave requests and crew loans.'))}
       {card('moduleSiteDay', 'module-site-day', t('admin.modules.siteDay.label', 'Site day'),

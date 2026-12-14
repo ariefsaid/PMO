@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useTasks, useTaskMutations, useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
 import { useMilestones } from '@/src/hooks/useMilestones';
@@ -100,11 +101,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const today = organizationDay ?? orgToday;
   const { toast } = useToast();
   const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
+  const afterFirstData = useAfterFirstData();
+  const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   useEffect(() => {
     if (isPending || isError || data == null) onCountChange?.(null);
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
   }, [data, isError, isPending, onCountChange, workOrderId]);
-  const { data: assignableProfiles } = useAssignableProfiles();
+  const { data: assignableProfiles } = useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
   const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
@@ -191,7 +194,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // defaultMilestoneId / defaultTaskGroupId — pre-populated when clicking "Add task" within a section;
   // addSubtask opens the task's form with one subtask row ready (#2807).
   const [fromTemplate, setFromTemplate] = useState(false);
-  const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   const [moveTarget, setMoveTarget] = useState<TaskWithRefs | null>(null);
   const [newGrouping, setNewGrouping] = useState<'group' | 'phase' | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskWithRefs | null>(null);

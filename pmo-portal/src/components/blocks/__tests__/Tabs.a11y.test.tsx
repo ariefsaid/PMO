@@ -9,6 +9,19 @@ describe('Tabs a11y wiring (G4)', () => {
     { value: 'budget', label: 'Budget' },
   ] as const;
 
+  it('does not ask the tab list to scroll on first mount', () => {
+    const scrollTo = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTo');
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: scrollTo });
+    try {
+      render(<Tabs items={[...items]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="proj" />);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'scrollTo', original);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+    }
+  });
+
   it('reveals an offscreen active tab by scrolling the strip without scrolling the page', () => {
     const { rerender } = render(<Tabs items={[...items]} value="overview" onChange={() => {}} ariaLabel="Sections" idBase="proj" />);
     const list = screen.getByRole('tablist', { name: 'Sections' });

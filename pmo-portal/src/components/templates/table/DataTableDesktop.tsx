@@ -230,6 +230,8 @@ interface DataTableRowProps<Row> {
   modelRow: TableRow<Row>;
   columns: Column<Row>[];
   targetId?: string;
+  /** The row's own `data-testid`, from the table's `rowTestId`. */
+  testId?: string;
   selected: boolean;
   isSelected: boolean;
   accessibleRowLabel: (row: Row) => string | undefined;
@@ -258,6 +260,7 @@ function dataTableRowPropsEqual<Row>(a: Readonly<DataTableRowProps<Row>>, b: Rea
   return a.row === b.row
     && a.rowId === b.rowId
     && a.targetId === b.targetId
+    && a.testId === b.testId
     && a.rowHref === b.rowHref
     && a.selected === b.selected
     && a.isSelected === b.isSelected
@@ -284,6 +287,7 @@ function DataTableRowInner<Row>({
   modelRow,
   columns,
   targetId,
+  testId,
   selected,
   isSelected,
   accessibleRowLabel,
@@ -321,6 +325,7 @@ function DataTableRowInner<Row>({
     <tr
       key={rowId}
       id={targetId}
+      data-testid={testId || undefined}
       tabIndex={targetId ? -1 : undefined}
       onClick={
         onActivate
@@ -371,8 +376,9 @@ function DataTableRowInner<Row>({
               ...(columnMaxSize(col) !== undefined ? { maxWidth: columnMaxSize(col) } : {}),
             }}
             className={cn(
-              'h-[var(--table-row-min-height)] break-words px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] align-middle [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal',
+              'h-[var(--table-row-min-height)] break-words px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] align-middle [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip',
               compactRows ? 'py-0.5' : 'py-2',
+              col.kind === 'date' ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : '[&_.truncate]:whitespace-normal',
               col.stickyLeft && cn('sticky left-0 z-[1]', stickyRowSurface),
               columnAlignmentClass(col),
               numericColumnClass(col),
@@ -414,6 +420,7 @@ interface DataTableTableBodyProps<Row> {
   groupHeader?: (label: string, rows: Row[]) => React.ReactNode;
   groupHeaderSpan: boolean;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   accessibleRowLabel: (row: Row) => string | undefined;
   onActivate?: (row: Row) => void;
@@ -503,6 +510,7 @@ function DataTableTableBodyInner<Row>({
   groupHeader,
   groupHeaderSpan,
   rowTarget,
+  rowTestId,
   selectedKey,
   accessibleRowLabel,
   onActivate,
@@ -531,7 +539,7 @@ function DataTableTableBodyInner<Row>({
       ) : (
         groupedRows.map((entry, entryIndex) => {
           if (entry.type === 'heading') return (
-            <tr key={`group-${entry.label}-${entryIndex}`} className="h-[var(--table-row-min-height)] bg-muted/50">
+            <tr key={`group-${entry.label}-${entryIndex}`} className="h-[41px] bg-muted/50">
               {selection && <td className="px-2" />}
               <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
               {!groupHeaderSpan && columns.slice(1).map((column) => <td key={column.key} className={cn('px-[var(--table-cell-inset)]', columnAlignmentClass(column), numericColumnClass(column))} />)}
@@ -548,6 +556,7 @@ function DataTableTableBodyInner<Row>({
               modelRow={modelRow}
               columns={columns}
               targetId={rowTarget?.(modelRow.original)}
+              testId={rowTestId?.(modelRow.original)}
               selected={modelRow.id === selectedKey}
               isSelected={modelRow.getIsSelected()}
               accessibleRowLabel={accessibleRowLabel}
@@ -588,6 +597,7 @@ export interface DataTableDesktopProps<Row> {
   rowLabel?: (row: Row) => string;
   accessibleRowLabel: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
   onRowMenuOpenChange?: (open: boolean) => void;
@@ -628,6 +638,7 @@ export function DataTableDesktop<Row>({
   rowLabel,
   accessibleRowLabel,
   rowTarget,
+  rowTestId,
   selectedKey,
   rowMenu,
   onRowMenuOpenChange,
@@ -780,7 +791,7 @@ export function DataTableDesktop<Row>({
                     ? { width: columnWidthVar(col.key), minWidth: columnMinSize(col) ?? 120, ...(columnMaxSize(col) !== undefined ? { maxWidth: columnMaxSize(col) } : {}) }
                     : { minWidth: columnMinSize(col) ?? 120 }}
                   className={cn(
-                    'group relative sticky top-0 z-[2] hover:z-[5] focus-within:z-[5] h-[var(--table-head-height)] border-b border-border bg-surface-table-head px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] text-control font-semibold text-foreground break-normal select-none',
+                    'group relative sticky top-0 z-[2] hover:z-[5] focus-within:z-[5] h-[var(--table-head-height)] border-b border-border bg-surface-table-head px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] text-control font-semibold text-foreground break-normal whitespace-nowrap select-none',
                     col.stickyLeft && 'left-0 z-[3]',
                     columnAlignmentClass(col),
                     numericColumnClass(col),
@@ -793,12 +804,12 @@ export function DataTableDesktop<Row>({
                       onClick={() => onSort?.(col.sortKey ?? col.key)}
                       className="inline-flex max-w-full items-center gap-1 text-inherit hover:text-foreground [&_svg]:size-3 [&_svg]:shrink-0"
                     >
-                      <span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-normal [overflow-wrap:normal]">{col.header}</span>
+                      <span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-nowrap [overflow-wrap:normal]">{col.header}</span>
                       {col.caveat && <span aria-hidden="true" className="ml-0.5 shrink-0 text-warning-foreground">*</span>}
                       {currentSort ? <Icon name={currentSort === 'asc' ? 'up' : 'down'} /> : <span data-testid="sort-cue" aria-hidden="true" className="shrink-0 opacity-40 [&_svg]:size-3"><Icon name="sort" /></span>}
                     </button>
                   ) : (
-                    <span className="inline-flex max-w-full items-baseline gap-0.5"><span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-normal [overflow-wrap:normal]">{col.header}</span>{col.caveat && <span aria-hidden="true" className="shrink-0 text-warning-foreground">*</span>}</span>
+                    <span className="inline-flex max-w-full items-baseline gap-0.5"><span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-nowrap [overflow-wrap:normal]">{col.header}</span>{col.caveat && <span aria-hidden="true" className="shrink-0 text-warning-foreground">*</span>}</span>
                   )}
                   {(() => {
                     const min = columnMinSize(col) ?? 20;
@@ -904,6 +915,7 @@ export function DataTableDesktop<Row>({
           groupHeader={groupHeader}
           groupHeaderSpan={groupHeaderSpan}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           accessibleRowLabel={live.accessibleRowLabel}
           onActivate={onActivate ? live.onActivate : undefined}

@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 
+const startup = vi.hoisted(() => ({ pending: false, positionEnabled: [] as boolean[], budgetMounts: 0 }));
+
 const gate = vi.hoisted(() => {
   let resolve!: () => void;
   const promise = new Promise<void>((done) => { resolve = done; });
@@ -42,10 +44,10 @@ vi.mock('@/src/auth/usePermission', () => ({
 }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1' } }) }));
-vi.mock('@/src/components/finance/BudgetDraftReview', () => ({ BudgetDraftReview: () => null }));
+vi.mock('@/src/components/finance/BudgetDraftReview', () => ({ BudgetDraftReview: () => { startup.budgetMounts++; return null; } }));
 vi.mock('@/src/components/integrations/InvoicePairReview', () => ({ InvoicePairReview: () => <section data-testid="invoice-pair-review" /> }));
 vi.mock('@/src/hooks/useFinancePosition', () => ({
-  useFinancePosition: () => ({
+  useFinancePosition: (enabled: boolean) => (startup.positionEnabled.push(enabled), ({
     position: {
       overdue: [], overdueTotals: {}, overdueUnknownCount: 0,
       receivablesCount: 1, receivablesUnknownCount: 0, drafts: { canApprove: [], awaitingOther: [], all: [] },
@@ -66,9 +68,9 @@ vi.mock('@/src/hooks/useFinancePosition', () => ({
     isPending: false,
     isError: false,
     retry: vi.fn(),
-  }),
+  })),
 }));
-vi.mock('@/src/hooks/useFinanceHubFigures', () => ({ useFinanceHubFigures: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useFinanceHubFigures', () => ({ useFinanceHubFigures: () => ({ data: undefined, isPending: startup.pending, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({
   useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }),
@@ -84,12 +86,25 @@ import FinanceHub from './FinanceHub';
 const renderHub = () => render(<MemoryRouter><FinanceHub /></MemoryRouter>);
 
 beforeEach(() => {
-  gate.released = false;
+  gate.released = false; startup.pending = false; startup.positionEnabled = []; startup.budgetMounts = 0;
 });
 
 afterEach(() => { cleanup(); });
 
 describe('Finance hub first read vs the chart chunk (#3392)', () => {
+  it('waits for the first figures to paint before starting secondary finance work', async () => {
+    startup.pending = true;
+    const view = renderHub();
+    expect(startup.positionEnabled.at(-1)).toBe(false);
+    expect(startup.budgetMounts).toBe(0);
+    expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'pending');
+    startup.pending = false;
+    view.rerender(<MemoryRouter><FinanceHub /></MemoryRouter>);
+    expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'ready');
+    await vi.waitFor(() => expect(startup.positionEnabled.at(-1)).toBe(true));
+    expect(startup.budgetMounts).toBeGreaterThan(0);
+  });
+
   it('shows the receivable figure while the chart component is still loading, then the chart', async () => {
     renderHub();
 

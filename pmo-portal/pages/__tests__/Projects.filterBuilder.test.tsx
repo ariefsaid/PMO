@@ -161,7 +161,7 @@ describe('#1983 Projects filter builder', () => {
   it('contract value is not offered to a role that may not see money', async () => {
     roleBox.value = 'Engineer';
     renderAt();
-    await userEvent.click(screen.getByRole('button', { name: /^add filter$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 }));
     expect(await screen.findByRole('option', { name: 'Start date' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Contract value' })).not.toBeInTheDocument();
   });

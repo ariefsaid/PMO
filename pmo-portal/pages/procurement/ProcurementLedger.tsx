@@ -408,6 +408,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   const [efakturTarget, setEfakturTarget] = useState<LedgerRow | null>(null);
   const [voidTarget, setVoidTarget] = useState<LedgerRow | null>(null);
   const focusedInvoiceTarget = useRef<HTMLElement | null>(null);
+  const ledgerTableRef = useRef<HTMLDivElement | null>(null);
   const { t } = useTranslation(['common', 'procurement']);
   const maySeePrices = useMaySeePrices();
   const may = usePermission();
@@ -472,6 +473,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           fileTitle={row.fileTitle}
           fileCount={row.fileCount}
           fileRef={row.fileRef}
+          files={row.files}
           canWrite={canWrite}
           procurementId={procurementId}
           uploadedById={uploadedById}
@@ -534,11 +536,28 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
       return;
     }
     if (!filteredRows.some((row) => row.type === 'Invoice' && row.recordId === targetInvoiceId)) return;
-    const target = document.getElementById(`invoice-${targetInvoiceId}`);
-    if (!target || target === focusedInvoiceTarget.current) return;
-    target.scrollIntoView({ block: 'nearest' });
-    target.focus({ preventScroll: true });
-    focusedInvoiceTarget.current = target;
+    let observer: MutationObserver | undefined;
+    const focusInvoice = () => {
+      const target = document.getElementById(`invoice-${targetInvoiceId}`);
+      if (!target) return false;
+      observer?.disconnect();
+      if (target !== focusedInvoiceTarget.current) {
+        target.scrollIntoView({ block: 'nearest' });
+        target.focus({ preventScroll: true });
+        focusedInvoiceTarget.current = target;
+      }
+      return true;
+    };
+    if (!focusInvoice()) {
+      const pendingCards = ledgerTableRef.current?.querySelector('[data-dt-cards][aria-busy="true"]');
+      if (pendingCards) {
+        observer = new MutationObserver(() => {
+          if (!focusInvoice() && pendingCards.getAttribute('aria-busy') !== 'true') observer?.disconnect();
+        });
+        observer.observe(pendingCards, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
+      }
+    }
+    return () => observer?.disconnect();
   }, [targetInvoiceId, filteredRows]);
 
   // Determine DataTable state
@@ -636,7 +655,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
     >
       {/* DataTable — reuses the shared primitive with md→card mobile reflow. 16px between columns so the
           headers stay on one line at 1440; the first column carries the panel inset (its colClassName). */}
-      <div className="[--table-cell-inset:var(--space-content-inset)]">
+      <div ref={ledgerTableRef} className="[--table-cell-inset:var(--space-content-inset)]">
       <DataTable<LedgerRow>
         embedded
         rows={filteredRows}

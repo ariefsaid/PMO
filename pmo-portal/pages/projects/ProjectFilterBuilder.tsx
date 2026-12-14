@@ -1,3 +1,4 @@
+import { useListFilterCount } from '@/src/components/templates/table/ListFilterCountContext';
 import { useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { Filters } from '@/src/components/reui/filters/filters';
@@ -60,6 +61,7 @@ export function ProjectFilterBuilder({ model, t, canViewMoney }: {
     clientCompaniesResult, companiesResult, projectManagersResult, isEngineer, hasNonDefaultFilter, clearFilters } = model;
   const statusLabel = useProjectStatusLabel();
   const derived = useMemo(() => workingSetToQuery(workingSet, canViewMoney), [workingSet, canViewMoney]);
+  useListFilterCount(derived.rules.length);
   // A chip with no value yet (just added, still being filled) cannot live in the URL. Keep the builder's own
   // query while it agrees with the URL; any other URL change (Back, a shared link, Clear all) wins.
   const [local, setLocal] = useState<FilterQuery<ProjectFilterValue> | null>(null);

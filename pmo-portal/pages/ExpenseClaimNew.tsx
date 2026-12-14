@@ -1,13 +1,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Figure } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { FileInput } from '@/src/components/blocks/FileInput';
@@ -283,7 +284,7 @@ const ExpenseClaimNew: React.FC = () => {
         <div className={isDesktop ? `${LINE_GRID} mt-2 items-center border-t border-border pt-3` : 'mt-3 flex flex-wrap items-center justify-between gap-3'}>
           <Button type="button" variant="outline" className={isDesktop ? 'col-span-2 justify-self-start' : 'touch-target'} onClick={() => setLines((rows) => [...rows, blankLine()])}><Icon name="plus" aria-hidden />{t('expenses.lines.add', 'Add line')}</Button>
           <span className={isDesktop ? 'text-right text-control font-medium' : 'ml-auto text-control font-medium'}>{t('expenseClaims:new.total', 'Total')}</span>
-          <span className="text-right text-lg font-semibold tabular-nums text-foreground">{orgCurrency.isResolved ? formatCurrency(totalCents / 100, currency, { precision: 'minor' }) : unknownCurrency}</span>
+          <Figure className="text-right text-foreground">{orgCurrency.isResolved ? formatCurrency(totalCents / 100, currency, { precision: 'minor' }) : unknownCurrency}</Figure>
           {isDesktop && <span />}
         </div>
       </FormSection>

@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatDay } from '@/src/lib/format';
@@ -46,9 +47,9 @@ import EquipmentUsagePage from './EquipmentUsage';
 const entry = { id: 'e1', asset_id: 'a1', project_id: 'pj1', work_date: '2026-09-08', quantity: 4, unit: 'hours', kind: 'work', status: 'Draft', author_id: 'u-me', fuel_litres: null, trips: null, note: null, archived_at: null, decision_notes: null };
 
 const renderPage = () => render(
-  <MemoryRouter initialEntries={['/equipment?view=hours&week=2026-09-07']}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/equipment?view=hours&week=2026-09-07']}>
     <ToastProvider><EquipmentUsagePage /></ToastProvider>
-  </MemoryRouter>,
+  </MemoryRouter></QueryClientProvider>,
 );
 
 beforeAll(() => { i18next.addResourceBundle('en', 'equipment', equipmentEn, true, true); });

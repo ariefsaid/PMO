@@ -170,6 +170,8 @@
   "toolbox": {
     "addPhoto": "Add attendance photo",
     "attendeeCount": "{{count}} attendees",
+    "attendeeNeeded": "At least one attendee is required to save a toolbox talk.",
+    "attendeeRule": "At least one attendee is required: tick a name on the roster or name a visitor.",
     "attendees": "Attendees from the roster",
     "noRoster": "No one is rostered on this work order for this date",
     "none": "No toolbox talk recorded",

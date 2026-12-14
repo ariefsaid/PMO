@@ -47,6 +47,15 @@ function setData(input: { workOrders: PvaWorkOrder[]; lines: CostAmountLine[]; p
 beforeEach(() => { h.role = 'Finance'; });
 
 describe('WorkOrderPlanVsActual', () => {
+  it('states the total once when all cost is unassigned', () => {
+    setData({ workOrders: [wo('A', 'WO-1', { revenue: null })], lines: [line({ amount: '7200000.00', reason: 'unassigned' })] });
+    render(<WorkOrderPlanVsActual projectId="p1" />, { wrapper: MemoryRouter });
+    const row = screen.getByTestId('wo-pva-not-assigned-IDR');
+    expect(row).toHaveTextContent('Not assigned');
+    expect(row).toHaveTextContent('Total cost, direct and shared');
+    expect(row).toHaveTextContent(/7[,.]200[,.]000/);
+    expect(screen.queryByTestId('wo-pva-total-cost-IDR')).toBeNull();
+  });
   it('AC-WPVA-014 states overspend in words, with direct, shared and both margins', () => {
     setData({
       workOrders: [wo('A', 'WO-1'), wo('B', 'WO-2', { revenue: '500.00' })],
@@ -187,7 +196,7 @@ describe('WorkOrderPlanVsActual', () => {
     render(<WorkOrderPlanVsActual projectId="p1" />, { wrapper: MemoryRouter });
     expect(screen.getByText('No work orders on this project yet.')).toBeTruthy();
     expect(screen.getByTestId('wo-pva-not-assigned-IDR').textContent).toMatch(/25/);
-    expect(screen.getByTestId('wo-pva-total-cost-IDR').textContent).toMatch(/25/);
+    expect(screen.getByTestId('wo-pva-not-assigned-IDR').textContent).toMatch(/Total cost, direct and shared/);
   });
 
   it('names each currency when allocation bases differ', () => {

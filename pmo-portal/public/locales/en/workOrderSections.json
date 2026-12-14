@@ -1,4 +1,7 @@
 {
+  "recordFrame": {
+    "sections": "{{sections}}, readiness and progress for this work order."
+  },
   "add": "Add {{section}}",
   "addTitle": "Add {{section}}",
   "archiveBody": "It stops being offered on new records. Records already on it keep it.",

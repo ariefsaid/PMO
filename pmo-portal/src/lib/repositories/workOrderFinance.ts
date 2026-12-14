@@ -43,19 +43,24 @@ function isRefused(err: unknown): boolean {
 
 async function load(projectId: string, readBilling: () => Promise<WorkOrderBillingRow[]> = () => listWorkOrderBilling(projectId)): Promise<ProjectPlanVsActual> {
   let unavailableProject = false;
-  const [orders, billing, money, projectFinances] = await Promise.all([
+  // The cost read is the access gate for the plan. Once it resolves, the plan does not
+  // need to wait for the unrelated work-order, billing, or project-finance reads.
+  const moneyRead = listProjectCostAmounts(projectId).then((lines): CostAmountLine[] | null => lines, (err) => {
+    if (isRefused(err)) { unavailableProject = (err as { code?: string }).code === 'P0002'; return null; }
+    throw err;
+  });
+  const planReads = moneyRead.then((money) => money === null
+    ? [[], null] as [PlanLine[], SplitPercent[] | null]
+    : Promise.all([listProjectPlanLines(projectId), getSharedSplit(projectId)]));
+  const [orders, billing, money, projectFinances, [plans, split]] = await Promise.all([
     listProjectWorkOrders(projectId),
     // Revenue is the shipped per-work-order billing read; when it cannot be read, revenue is unknown, never zero.
     readBilling().catch((): WorkOrderBillingRow[] | null => null),
     // FR-WPVA-013: canonical database refusals produce the restricted state.
-    listProjectCostAmounts(projectId).then((lines): CostAmountLine[] | null => lines, (err) => {
-      if (isRefused(err)) { unavailableProject = (err as { code?: string }).code === 'P0002'; return null; }
-      throw err;
-    }),
+    moneyRead,
     getProjectFinances(projectId).catch(() => null),
+    planReads,
   ]);
-  const restricted = money === null;
-  const [plans, split] = restricted ? [[], null] : await Promise.all([listProjectPlanLines(projectId), getSharedSplit(projectId)]);
 
   return assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : projectFinances?.invoices ?? null);
 }

@@ -69,7 +69,8 @@ test('JOB-E6 a crane used on two work orders in a day carries 5 hours on one and
   for (const [x, hours] of [[a, 5], [b, 3]] as const) {
     await page.goto(`/work-orders/${x.workOrderId}`);
     await openWorkOrderArea(page, 'cost');
-    const equipment = page.getByTestId('cost-group-equipment_usage');
+    // Each cost record is one row: the machine's usage line, not its #3163 total row.
+    const equipment = page.locator('tr', { hasText: run }).filter({ hasNotText: /: total/ });
     await expect(equipment).toContainText(run, { timeout: 20_000 });
     await expect(equipment).toContainText(new RegExp(`(?:^|\\D)${hours} hours`));
     await expect(equipment).not.toContainText(new RegExp(`(?:^|\\D)${hours === 5 ? 3 : 5} hours`));

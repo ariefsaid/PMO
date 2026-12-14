@@ -1,18 +1,23 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
+import { ListFigureBandFrame, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
-import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { TextHelp as Tooltip } from '@/src/components/blocks/HelpPopover';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { CardHead, CardPad } from '@/src/components/blocks/Card';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { useBoqItems, useProjectBilling } from '@/src/hooks/useProgressBilling';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -53,6 +58,15 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const [searchParams, setSearchParams] = useSearchParams();
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
+  const afterFirstData = useAfterFirstData();
+  // Work-order links may request an action as soon as the tab opens.
+  const openWorkOrder = searchParams.has('wo') || searchParams.has('action') || searchParams.has('invoice') || Boolean(openRecordId && openRecordType?.startsWith('workOrder'));
+  const openBillingRecord = Boolean(openRecordId && openRecordType?.startsWith('billing'));
+  // Consuming a link must not unmount the panel and close its newly opened drawer.
+  const [workOrderStarted, setWorkOrderStarted] = React.useState(openWorkOrder);
+  const [billingStarted, setBillingStarted] = React.useState(openBillingRecord);
+  React.useEffect(() => { if (openWorkOrder) setWorkOrderStarted(true); }, [openWorkOrder]);
+  React.useEffect(() => { if (openBillingRecord) setBillingStarted(true); }, [openBillingRecord]);
   const may = usePermission();
   const { currentUser } = useAuth();
   const boq = useBoqItems(project.id);
@@ -231,33 +245,21 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       )}
       {/* Preserve the tools subtree while the summary siblings are inserted as cascade reads settle. */}
       {(isCascadeError || showSummary || contractTools) && (
-        <section
-          key="contract-summary-tools"
-          aria-labelledby={showSummary ? 'pd-cascade' : undefined}
-          className="panel-card min-w-0"
-        >
-          {/* Always rendered once the section is: the contract tools live in this header and must not remount
-              (losing typed work) as the cascade reads go from pending to settled or failed. */}
-          <CardHead
-            key="contract-summary-heading"
-            id="pd-cascade"
-            // The heading stays plain text (its accessible name is the title alone); the percentage
-            // basis sits behind the card's one help affordance instead of wrapping the title word.
-            // The figures carry the currency, so the heading needs no currency line.
-            actions={<>
+        <section key="contract-summary-tools">
+        <RecordSection
+          headingId="pd-cascade"
+          className="min-w-0"
+          title={t('projectDetail.cascade.title', 'Contract')}
+          actions={<>
               {showSummary && <HelpPopover subject={t('projectDetail.cascade.title', 'Contract')}>
                 {t('projectDetail.cascade.percentOfContractSource', 'Computed as this stage value divided by the contract value.')}
               </HelpPopover>}
-            </>}
-          >
-            {t('projectDetail.cascade.title', 'Contract')}
-          </CardHead>
-          <CardPad key="contract-summary-body" className="pt-0">
+            </>}>
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
           {isCascadeError && <ListState variant="error" title={t('projectDetail.cascade.error', "Couldn't load the contract")} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
-          <ol className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-3" aria-label={t('projectDetail.cascade.title', 'Contract')}>
-            <MoneyStep label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
+          <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
+            <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />
             {hasReadingLayer && hasCustomerOrders && <>
               <MoneyStep label={t('projectDetail.cascade.ordered', 'Ordered')} value={tableMoney(ordered)} percentage={percent(ordered)} detail={t('projectDetail.cascade.source.ordered', 'Source: contract allocation quantities × contract rates.')} />
               <MoneyStep label={t('projectDetail.cascade.delivered', 'Delivered')} value={tableMoney(delivered)} percentage={percent(delivered)} detail={t('projectDetail.cascade.source.delivered', 'Source: quantities accepted on confirmed BASTs × contract rates.')} />
@@ -275,7 +277,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
               caption={invoiceRows.length === 0 || settlement?.gross == null ? undefined : t('projectDetail.cascade.paidOfInvoiced', 'of {{amount}} invoiced, including tax', { amount: tableMoney(settlement.gross), interpolation: { escapeValue: false } })}
               detail={t('projectDetail.cascade.source.paid', 'Source: invoice amount including tax, less the accounting balance outstanding.')}
             />}
-          </ol>
+          </ListFigureBandFrame>
           {canViewMoney && !projectFinances.isPending && settlementReading !== null && settlement === null && <p role="status" data-testid="contract-mixed-currency" className="mt-1 text-sm text-muted-foreground">{contractInvoiceFigure.amount === null ? t('projectDetail.cascade.mixedCurrencyNote', 'Invoiced and paid are left out because the invoices are not all in the project currency') : t('projectDetail.cascade.mixedCurrencyNotePaid', 'Paid is left out because the invoices are not all in the project currency')}</p>}
           {(hasCustomerOrders || (overdue ?? 0) > 0 || overdueUnknown) && <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {hasCustomerOrders && (billableAmountUnavailable ? (
@@ -300,7 +302,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             </Tooltip>}
           </div>}
           {((hasReadingLayer && hasCustomerOrders) || Boolean(billing.data && billing.data.dpBilled > 0)) && <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
-            {hasReadingLayer && hasCustomerOrders && <Tooltip content={t('projectDetail.cascade.source.notOrderedValue', 'Source: unallocated contract quantity multiplied by its contract rate.') }><span className="cursor-help">{t('projectDetail.cascade.notOrdered', 'Not yet ordered')} <strong className="font-semibold text-foreground">{tableMoney(notYetOrdered)}</strong></span></Tooltip>}
+            {hasReadingLayer && hasCustomerOrders && <Tooltip content={t('projectDetail.cascade.source.notOrderedValue', 'Source: unallocated contract quantity multiplied by its contract rate.') }><span className="cursor-help">{t('projectDetail.cascade.notOrdered', 'Not yet ordered')} <Figure className="text-foreground">{tableMoney(notYetOrdered)}</Figure></span></Tooltip>}
             {Boolean(billing.data && billing.data.dpBilled > 0) && <Tooltip content={t('projectDetail.cascade.source.downPayment', 'Source: project billing totals for down payment billed and recovered.') }><span className="cursor-help">· {t('projectDetail.cascade.downPaymentSummary', 'Down payment {{billed}} · recovered {{recovered}}', {
               billed: tableMoney(billing.data!.dpBilled),
               recovered: tableMoney(billing.data!.dpRecovered),
@@ -364,13 +366,15 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             </p>
           )}
           </React.Fragment>}
-          </CardPad>
+        </RecordSection>
         </section>
       )}
 
-      {canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
+      {afterFirstData && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
-      {!isCascadeError && children}
+      {(afterFirstData || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
+        <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+      )}
 
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
         const columns: Column<UnorderedLine>[] = [
@@ -416,7 +420,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {!isCascadeError && timeAndMaterials}
+      {(afterFirstData || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
+        <WhenNearViewport force={openBillingRecord || billingStarted}>{timeAndMaterials}</WhenNearViewport>
+      )}
 
       {!isCascadeError && selectedUnorderedLine && <Drawer open width="lg" title={selectedUnorderedLine.item.description}
         subtitle={`${selectedUnorderedLine.item.item_code} · ${selectedUnorderedLine.item.unit}`}
@@ -449,27 +455,27 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   );
 };
 
-const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string }> = ({ label, value, percentage, caption, detail }) => {
+const MoneyStep: React.FC<{ label: string; value: string; percentage?: number | null; caption?: string; detail: string; lead?: boolean }> = ({ label, value, percentage, caption, detail, lead = false }) => {
   return (
-    <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className="min-w-0">
+    <li aria-label={`${label} ${value}${percentage == null ? '' : ` ${percentage}%`}${caption ? ` ${caption}` : ''}`} className={LIST_BAND_CELL_CLASS}>
       <div className="block">
         <Tooltip content={detail}>
           <span className="block w-fit cursor-help text-sm text-muted-foreground">{label}</span>
         </Tooltip>
       </div>
-      <div className="mt-1 block">
-        <Tooltip content={detail}><span className="block w-fit cursor-help text-metric font-semibold tabular-nums text-foreground">{value}</span></Tooltip>
+      <div className="block">
+        <Tooltip content={detail}><Figure tier={lead ? 'tile' : 'table'} className="block w-fit cursor-help text-foreground">{value}</Figure></Tooltip>
       </div>
-      {percentage != null && percentage >= 0 && <span className="mt-2 block w-full max-w-36">
+      {percentage != null && percentage >= 0 && <span className="block w-full max-w-36">
         <ProgressBar value={percentage} showValue compact aria-label={label} tone={percentage > 100 ? 'destructive' : 'neutral'} />
       </span>}
-      {percentage != null && percentage < 0 && <span className="mt-2 block text-sm tabular-nums text-muted-foreground">{percentage}%</span>}
-      {caption && <span className="mt-3 block text-sm text-muted-foreground">{caption}</span>}
+      {percentage != null && percentage < 0 && <span className="block text-sm tabular-nums text-muted-foreground">{percentage}%</span>}
+      {caption && <span className="block text-sm text-muted-foreground">{caption}</span>}
     </li>
   );
 };
 
 const UnorderedFigure: React.FC<{ label: string; value: string; detail: string }> = ({ label, value, detail }) => (
-  <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 w-fit cursor-help font-semibold tabular-nums"><Tooltip content={detail}><span>{value}</span></Tooltip></dd></div>
+  <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={detail}><Figure>{value}</Figure></Tooltip></dd></div>
 );
 

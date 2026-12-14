@@ -11,6 +11,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useOrgTaxDefaultQuery, ORG_TAX_DEFAULT_KEY } from '@/src/hooks/useOrgTaxDefault';
 import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
+import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 
 /**
  * Administration › Tax treatment default (`OD-TAX-1` / #548, migration 0207).
@@ -43,14 +44,14 @@ const OrgTaxDefault: React.FC = () => {
   // replace a working control, and a read that resolved with no value is a failure, not a skeleton.
   const loadFailed = (isError && current === undefined) || (isSuccess && data === null);
   const taxOptions = useTaxTreatmentOptions();
+  const [draft, setDraft] = React.useState<TaxTreatment | null>(null);
 
   const mutation = useMutation({
     mutationFn: (value: TaxTreatment) => repositories.orgSettings.setTaxDefault(value),
     onSuccess: () => qc.invalidateQueries({ queryKey: [ORG_TAX_DEFAULT_KEY, currentUser?.org_id] }),
   });
 
-  const onChange = async (raw: string) => {
-    if (raw !== 'inclusive' && raw !== 'exclusive') return;
+  const commit = async (raw: TaxTreatment) => {
     try {
       await mutation.mutateAsync(raw);
       toast(
@@ -64,7 +65,19 @@ const OrgTaxDefault: React.FC = () => {
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       toast(headline, detail, 'warning');
+      throw err;
     }
+  };
+  const pageSave = useSettingsSaveEntry(canManage && current !== undefined ? {
+    dirty: draft !== null && draft !== current,
+    busy: mutation.isPending,
+    reset: () => setDraft(null),
+    save: async () => { if (draft !== null) { await commit(draft); setDraft(null); } },
+  } : null);
+  const onChange = (raw: string) => {
+    if (raw !== 'inclusive' && raw !== 'exclusive') return;
+    if (pageSave) setDraft(raw === current ? null : raw);
+    else void commit(raw).catch(() => {});
   };
 
   return (
@@ -88,8 +101,8 @@ const OrgTaxDefault: React.FC = () => {
             id="org-tax-default-select"
             label={t('admin.taxDefault.label', 'Default tax treatment')}
             hideLabel
-            value={current}
-            onChange={(value) => void onChange(value)}
+            value={draft ?? current}
+            onChange={onChange}
             options={taxOptions.options}
             disabled={mutation.isPending}
             data-testid="org-tax-default-select"

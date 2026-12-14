@@ -19,7 +19,6 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
-import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
@@ -140,15 +139,23 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
-  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
-  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
-  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
-  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
+  // The record header is useful on its own. On Checks, let the browser paint it before
+  // starting the panels and the scope reads those panels need.
+  const [paintedChecksId, setPaintedChecksId] = useState<string | null>(null);
+  const checksReady = area !== 'checks' || Boolean(id && paintedChecksId === id);
+  useEffect(() => {
+    if (area !== 'checks' || !id || !wo.data || paintedChecksId === id) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setPaintedChecksId(id)); });
+    return () => { cancelAnimationFrame(first); if (second) cancelAnimationFrame(second); };
+  }, [area, id, wo.data, paintedChecksId]);
+  // The site-day switch starts with the record; Checks waits until the header paints. The location's settings load with its section.
+  // The panels themselves still mount on demand.
+  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents' && checksReady;
   useModuleOn('moduleSiteDay', siteDayModuleNeeded);
-  useDsrStockSettings(dsrStockSettingsNeeded);
-  // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
-  // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
-  const woSteps = useWorkOrderSteps(id, area === 'checks');
+  // Other areas keep their route-ID reads with the record; Checks starts its secondary reads after paint.
+  // Project-scoped reads also need the record's `project_id`.
+  const woSteps = useWorkOrderSteps(id, area === 'checks' && checksReady);
   const roleName = useBuiltInRoleName();
   // A Draft is ASSIGNED to the people 1560 puts on the waiting list for the issue step — never everyone the issue gate
   // would admit. 1560 only assigns a Draft while it carries priced money with a recorded author, so the read is gated
@@ -156,16 +163,16 @@ const WorkOrderDetail: React.FC = () => {
   const issueWaitingApplies = wo.data?.status === 'Draft'
     && Number(wo.data?.order_value ?? 0) > 0
     && Boolean(wo.data?.order_value_set_by);
-  const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies);
+  const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies && checksReady);
   const { label: roleLabel } = useRoleOptions();
   const projectId = wo.data?.project_id ?? '';
   // #3249: the project's own facts (its name, manager and client) ride the record read; there is no second project read.
   const project = wo.data?.project ?? null;
-  const allocations = useWorkOrderAllocations(id);
+  const allocations = useWorkOrderAllocations(checksReady ? id : undefined);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
-  const boq = useWorkOrderBoq(id);
-  const bastList = useWorkOrderAcceptancesFor(projectId, id);
+  const boq = useWorkOrderBoq(checksReady ? id : undefined);
+  const bastList = useWorkOrderAcceptancesFor(checksReady ? projectId : '', checksReady ? id : undefined);
   const bastMutations = useWorkOrderAcceptanceMutations(projectId);
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -284,24 +291,6 @@ const WorkOrderDetail: React.FC = () => {
     return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
   });
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
-  const header = (
-    <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
-        status={<StatusPill record="workOrder" state={row.status} />}
-        meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{row.title}</span>
-            <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
-          {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
-        </span>}
-        primaryAction={decision.primaryAction}
-        menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
-        stats={[
-          { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
-          { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
-          { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
-          // How far it has got, value-weighted over its contract lines (the scope area lists each line).
-          ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
-        ]} />
-  );
   // The record's own lines sit between the header and the section navigation: what the record is
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
   const recordBand = (
@@ -325,47 +314,75 @@ const WorkOrderDetail: React.FC = () => {
         <p data-testid="wo-cancel-reason" className="text-control text-foreground">{t('decision.cancelledBecause', 'Cancelled because: {{reason}}', { reason: row.cancel_reason })}</p>
       )}
       {decision.dialogs}
-      {area !== 'documents' && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
+      {area !== 'documents' && checksReady && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
-      <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
-      {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
+      {checksReady && <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />}
+      {checksReady && row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
     </>
   );
   return (
     <>
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
+        parentInBreadcrumb
         trail={[
           { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
           ...(project ? [{ label: project.name, href: `/projects/${row.project_id}` }] : []),
           { label: row.wo_number ?? row.title },
         ]}
-        header={header}
-        beforeTabs={<React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>}
+        // The page's ONE help control sits at the end of the title row (the record pattern); the
+        // definitions belong to the open area, so it is built here where the provider hands them over.
+        header={
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+            status={<StatusPill record="workOrder" state={row.status} />}
+            meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{row.title}</span>
+              <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
+              {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
+            </span>}
+            actions={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
+            actionsAfterPrimary
+            primaryAction={decision.primaryAction}
+            menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
+            // #3490: no empty band between the title and its key facts. The shared header spaces the rule and the
+            // facts row 12px apart; on this page that read as a hole, so both take the standard 8px step.
+            className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
+            stats={[
+              { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+              { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
+              { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
+              // How far it has got, value-weighted over its contract lines (the scope area lists each line).
+              ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
+            ]} /></div>
+        }
+        beforeTabs={
+          <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+            <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
+          </div>
+        }
         back={{ label: backLabel, onBack: goBack }}
         items={tabItems}
         value={area}
         onChange={setArea}
         ariaLabel={areasLabel}
         idBase="wo"
-        mobileNavigation="select"
         mobileSelectorTestId="wo-area-select"
         tabsTestId="wo-area-tabs"
         tabsInsetFirstTab="panel"
-        tabListClassName="mb-0! pr-8"
         onTabIntent={prefetchFromTab}
       >
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
-        <div className="flex items-start justify-between gap-3">
-          <AreaNotes notes={notes} />
-          <AreaHelpButton subject={areaLabels[area]} entries={help} />
-        </div>
+        <AreaNotes notes={notes} />
         <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
-            <SiteCheckpointFlag workOrderId={row.id} />
+            <React.Suspense fallback={<ListState variant="loading" rows={1} />}>
+              <SiteCheckpointFlag workOrderId={row.id} />
+            </React.Suspense>
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
-            <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
+              <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
+            </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
@@ -407,7 +424,9 @@ const WorkOrderDetail: React.FC = () => {
                 onConfirm: (a) => setConfirmFor({ acceptance: a, error: null }),
               }} />
             {/* #3130: what this work order can still claim, beside what it invoiced. */}
-            {canBilling && <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />}
+            {canBilling && <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
+              <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />
+            </React.Suspense>}
             {confirmFor && (
               <ConfirmDialog
                 open
@@ -432,10 +451,12 @@ const WorkOrderDetail: React.FC = () => {
                 onCancel={() => setConfirmFor(null)}
               />
             )}
-            <BillingStepsSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
-            {may('view', 'surveyRecord') && <SurveySection workOrderId={row.id} projectId={row.project_id} status={row.status}
-              projectManagerId={project?.project_manager_id ?? null} lines={surveyLines} />}
-            {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
+              <BillingStepsSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
+              {may('view', 'surveyRecord') && <SurveySection workOrderId={row.id} projectId={row.project_id} status={row.status}
+                projectManagerId={project?.project_manager_id ?? null} lines={surveyLines} />}
+              {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
+            </React.Suspense>
           </>}
           {area === 'material' && <>
             <WorkOrderUsageWarningBanner workOrderId={row.id} />
@@ -451,7 +472,7 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
             {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
-          {area === 'checks' && <>
+          {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} />
             <CloseoutSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
             <MissingSection actions={<MaterialCompletionLink workOrderId={row.id} />} workOrderId={row.id} projectId={row.project_id} status={row.status} canBilling={canBilling}

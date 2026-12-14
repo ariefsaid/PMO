@@ -28,7 +28,9 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 }));
 const assignable = vi.hoisted(() => ({ profiles: [] as { id: string; full_name: string }[] }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: assignable.profiles }) }));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: assignable.profiles }) }));
 vi.mock('@/src/components/fx/FxEquivalent', () => ({ default: () => null }));
+vi.mock('@/src/components/blocks/RecordActivity', () => ({ RecordActivity: ({ entityType, entityId }: { entityType: string; entityId: string }) => <div data-testid="invoice-activity">{entityType}:{entityId}</div> }));
 
 // The who-next route is the server's answer; this suite mocks the seam at the repository and runs the real
 // (shipped) hook + sentence function, so the rendered names are the returned facts, not a test-side label.
@@ -97,6 +99,8 @@ it('links the project in header facts and keeps Project and Invoice date facts o
   expect(within(main).getAllByText('Project')).toHaveLength(1);
   expect(within(main).getAllByText('Invoice date')).toHaveLength(1);
   expect(screen.getByText('Customer PO')).toBeInTheDocument();
+  expect(screen.getByTestId('record-shell-side')).toContainElement(screen.getByTestId('invoice-activity'));
+  expect(screen.getByTestId('invoice-activity')).toHaveTextContent('sales_invoice:invoice-1');
 });
 
 it('keeps all four invoice lifecycle steps named in the timeline', () => {
@@ -484,6 +488,26 @@ describe('#2442 paid sales invoice wording', () => {
       await waitFor(() => expect(waitingId).toHaveTextContent('Menunggu Finance Three, Keuangan atau Admin Four, Admin'));
     });
 
+    it('keeps the title and gross total visible while a long approval route can be expanded', async () => {
+      routeRead.get.mockResolvedValue({
+        routeKind: 'named',
+        approvers: [
+          { id: 'a', name: 'One', role: 'Finance' },
+          { id: 'b', name: 'Two', role: 'Admin' },
+          { id: 'c', name: 'Three', role: 'Admin' },
+        ],
+      });
+      renderInvoice(nativeDraft);
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByRole('heading', { name: /PMO-2026-0002/ })).toBeVisible();
+      expect(within(header).getByText('Invoice total')).toBeVisible();
+      const waiting = await screen.findByTestId('invoice-waiting-for');
+      const more = await within(waiting).findByRole('button', { name: '+1' });
+      expect(waiting).not.toHaveTextContent('Three');
+      fireEvent.click(more);
+      expect(waiting).toHaveTextContent('Three');
+    });
+
     it('names only the server route and never names the primary author or a co-author', async () => {
       assignable.profiles = [
         { id: 'author-1', full_name: 'Author Admin' },
@@ -584,5 +608,5 @@ it('renders the invoice inside the record template', () => {
   );
   const shell = screen.getByTestId('record-shell');
   expect(shell).toContainElement(screen.getByTestId('record-header'));
-  expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+  expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
 });

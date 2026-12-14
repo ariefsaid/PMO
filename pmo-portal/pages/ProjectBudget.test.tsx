@@ -12,6 +12,16 @@ import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQu
 import { BahasaProvider } from '@/test/bahasa';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { BudgetActivationPrecheckResult } from '@/src/lib/budget/budgetGate';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+const userReadGate = vi.hoisted(() => ({ enabled: true }));
+const optionalLoads = vi.hoisted(() => ({ history: 0, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 }));
+vi.mock('./project-detail/budget/BudgetVersionsDrawer', async (original) => { optionalLoads.history += 1; return original(); });
+vi.mock('./BudgetProjection', async (original) => { optionalLoads.forecast += 1; return original(); });
+vi.mock('./project-budget/BudgetLineItemEditor', async (original) => { optionalLoads.editor += 1; return original(); });
+vi.mock('./project-budget/BudgetPasteRowsDialog', async (original) => { optionalLoads.paste += 1; return original(); });
+vi.mock('./project-budget/BudgetModeSwitchDialog', async (original) => { optionalLoads.mode += 1; return original(); });
+vi.mock('./project-budget/DistributionGrid', async (original) => { optionalLoads.distribution += 1; return original(); });
+vi.mock('./project-detail/budget/BudgetErpNotice', async (original) => { optionalLoads.erpNotice += 1; return original(); });
 
 // ---------------------------------------------------------------------------
 // Mutable mock state (mirrors Procurement.test.tsx pattern)
@@ -117,7 +127,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
+vi.mock('@/src/hooks/useUsers', () => ({ useUsers: (opts?: { enabled?: boolean }) => { userReadGate.enabled = opts?.enabled !== false; return { data: [], isPending: false }; } }));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false }) }));
 vi.mock('@/src/lib/repositories/budgetProjection', () => ({
   fetchActiveBudgetCategoryPhasing: vi.fn().mockResolvedValue({ years: {}, unphased: {} }),
@@ -335,6 +345,25 @@ beforeEach(async () => {
   await financeTestI18n.changeLanguage('en');
 });
 afterEach(() => resetActiveLocale());
+
+it('renders budget lines before loading optional panels, and loads version history when opened', async () => {
+  versionsState.data = [activeVersion];
+  budgetState.data = activeVersion.total;
+  renderPage();
+  expect(screen.getByText('Project budget')).toBeVisible();
+  expect(optionalLoads).toEqual({ history: 0, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 });
+  await userEvent.click(screen.getByRole('button', { name: /manage versions/i }));
+  expect(await screen.findByRole('dialog', { name: /budget versions/i })).toBeVisible();
+  expect(optionalLoads).toEqual({ history: 1, forecast: 0, editor: 0, paste: 0, mode: 0, distribution: 0, erpNotice: 0 });
+});
+
+it('defers budget version author names until the opening screen is ready', () => {
+  const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><FinanceI18nTestProvider><QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ProjectBudget projectId="p-1" project={project} /></ToastProvider></MemoryRouter></QueryClientProvider></FinanceI18nTestProvider></AfterFirstDataContext.Provider>;
+  const view = render(wrap(false));
+  expect(userReadGate.enabled).toBe(false);
+  view.rerender(wrap(true));
+  expect(userReadGate.enabled).toBe(true);
+});
 
 // ---------------------------------------------------------------------------
 // Core states (AC-726, NFR-BV-UI-001)
@@ -2227,6 +2256,7 @@ describe('budget draft mode switching (#1472 B2/B3)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change budget mode' }));
     const dialog = await screen.findByRole('dialog', { name: 'Change budget mode' });
     const review = within(dialog).getByRole('table', { name: 'Budget line review' });
+    expect(within(review).getByRole('columnheader', { name: 'Amount' })).toBeVisible();
     expect(within(review).getByRole('row', { name: /Labor Developers 2026/ })).toHaveTextContent(/200,000\.00/);
     expect(within(review).getByRole('row', { name: /Travel Travel 2027/ })).toHaveTextContent(/1,000\.25/);
     expect(mockSwitchBudgetDraftMode).not.toHaveBeenCalled();
@@ -2391,6 +2421,7 @@ describe('budget paste rows dialog (#1473 C)', () => {
     await paste(dialog, tsv(['Labor', 'Dev work', '1,200.50'], ['Hardware', 'Servers', '300'], ['Materials', 'Bad', '12.345'], ['', 'No category', '5']));
 
     expect(within(dialog).getByTestId('paste-summary')).toHaveTextContent('1 valid, 3 invalid');
+    expect(within(dialog).getByRole('region', { name: 'Preview' })).toHaveAttribute('tabindex', '0');
     expect(within(dialog).getByText(/Unknown category/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Amount is not a valid positive number/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Category is required/)).toBeInTheDocument();

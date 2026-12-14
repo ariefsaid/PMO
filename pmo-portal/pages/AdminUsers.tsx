@@ -440,6 +440,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
       {/* Directory body (CROSS-65): toolbar, states, columns, row menu and manager navigation
           live in admin-users/UserDirectory; this page keeps the gates, mutations and confirms. */}
       <UserDirectory
+        embedded={embedded}
         note={isExecReadOnly ? t('admin.users.execReadOnly', 'View only. An Admin adds, edits or disables users.') : undefined}
         actions={canInvite ? (
           <Button variant="primary" onClick={() => { setInviteError(null); setInviteOpen(true); }}>

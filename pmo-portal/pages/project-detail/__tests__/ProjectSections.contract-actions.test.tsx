@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   role: "Finance",
   preloadOrders: vi.fn(),
   preloadTab: vi.fn(),
+  billingPending: false,
+  billingWait: new Promise<void>(() => {}),
   drawdown: { committed: 500_000, draft: 100_000, ceiling: 900_000, currency: 'USD', basis: 'net' },
 }));
 
@@ -59,10 +61,14 @@ vi.mock('../ProjectActivity', () => ({
   ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
+  ProjectSideActivity: () => null,
 }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
-vi.mock('../tabs/BillingTab', () => ({ default: ({ mode }: { mode: string }) => mode === 'contract-time-materials' ? <h2>Time and materials</h2> : null }));
+vi.mock('../tabs/BillingTab', () => ({ default: ({ mode }: { mode: string }) => {
+  if (state.billingPending) throw state.billingWait;
+  return mode === 'contract-time-materials' ? <h2>Time and materials</h2> : null;
+} }));
 vi.mock('../tabs/WorkOrdersTab', () => ({ default: ({ showOrderList }: { showOrderList?: boolean }) => <button data-testid="contract-order-list" data-visible={showOrderList}>New claim</button> }));
 vi.mock('../tabs/ProcurementTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(4)}>Resolve procurement count</button> }));
 vi.mock('../tabs/TasksTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(5)}>Resolve task count</button> }));
@@ -81,14 +87,32 @@ const project = {
 } as unknown as ProjectWithRefs;
 
 beforeEach(() => {
+  state.billingPending = false;
   state.drawdown = { committed: 500_000, draft: 100_000, ceiling: 900_000, currency: 'USD', basis: 'net' };
 });
 
  afterEach(() => vi.unstubAllGlobals());
- it('keeps contract job actions mounted without scrolling when IntersectionObserver is available', async () => {
- vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+ it('mounts the contract job actions without scrolling when their slot is already near the viewport', async () => {
+ // A slot at the top of the page reports itself near the viewport as soon as it is observed.
+ vi.stubGlobal('IntersectionObserver', class {
+   private cb: (entries: { isIntersecting: boolean }[]) => void;
+   constructor(cb: (entries: { isIntersecting: boolean }[]) => void) { this.cb = cb; }
+   observe() { this.cb([{ isIntersecting: true }]); }
+   disconnect() {}
+ });
  render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
  expect(await screen.findByRole('button', { name: 'New claim' })).toBeVisible();
  expect(screen.getByTestId('contract-order-list')).toHaveAttribute('data-visible', 'false');
  expect(screen.getByRole('heading', { name: 'Time and materials' })).toBeVisible();
  });
+
+it('offers a new claim while the independent contract tools are still loading', async () => {
+  state.billingPending = true;
+  const view = render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
+  try {
+    expect(await screen.findByRole('button', { name: 'New claim' })).toBeVisible();
+  } finally {
+    state.billingPending = false;
+    view.unmount();
+  }
+});

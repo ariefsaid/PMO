@@ -26,6 +26,7 @@ vi.mock('@/src/hooks/useDomainOwnershipMode', async () => await import('@/test/d
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompaniesPage: () => h.page,
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: null, isPending: false, isError: false }),
   useCompaniesExportAll: () => h.mutation,
   useCompanyMutations: () => ({ create: h.mutation, update: h.mutation, setProjectNumberSegment: h.mutation, archive: h.mutation, remove: h.mutation }),

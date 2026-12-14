@@ -1,10 +1,13 @@
 import React from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { SettingsGroups } from '@/src/components/admin/SettingsGroup';
 import { AdminSection, SettingSlot } from '../SettingSlot';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
 import { settingsGroupLabel } from '../settingsGroups';
 import OrgTaxDefault from '../OrgTaxDefault';
@@ -35,9 +38,12 @@ import type { PanelProps } from './types';
 export default function AccountingPanel({ label }: PanelProps) {
   const { t } = useTranslation(['common', 'billingSteps']);
   const may = usePermission();
+  const afterFirstData = useAfterFirstData();
+  const { hash } = useLocation();
   return (
     <div data-testid="administration-panel-accounting" className="min-w-0">
       <SectionName name={label('accounting')} />
+      <AdminReadOnlyScope readOnly={!may('manage', 'orgAccounting')} renderNotice={false}>
       <AccountingStatus />
       <SettingsGroups>
         <AdminSection
@@ -45,38 +51,41 @@ export default function AccountingPanel({ label }: PanelProps) {
           title={settingsGroupLabel(t, 'accounting-tax')}
           note={may('manage', 'orgAccounting') ? undefined : t('administration:admin.taxDefault.adminOnly', 'Only an Admin can change this.')}
         >
-          <SettingSlot><OrgTaxDefault /></SettingSlot>
-          <SettingSlot><OrgFiscalYearStart /></SettingSlot>
-          <SettingSlot><OrgWithholdingAccount /></SettingSlot>
-          <SettingSlot><OrgVendorTaxAccounts /></SettingSlot>
-          <SettingSlot><OrgDownPaymentItem /></SettingSlot>
+          <SettingSlot split><OrgTaxDefault /></SettingSlot>
+          <SettingSlot split><OrgFiscalYearStart /></SettingSlot>
+          <SettingSlot split><OrgWithholdingAccount /></SettingSlot>
+          <SettingSlot split><OrgVendorTaxAccounts /></SettingSlot>
+          <SettingSlot split><OrgDownPaymentItem /></SettingSlot>
         </AdminSection>
+        {(afterFirstData || Boolean(hash)) && <>
         <AdminSection id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
-          <SettingSlot><SpendApprovers /></SettingSlot>
-          <SettingSlot><OrgProcurementGates /></SettingSlot>
-          <SettingSlot><OrgThreeWayMatch /></SettingSlot>
-          <SettingSlot><OrgClaimOverCap /></SettingSlot>
+          <SettingSlot split><SpendApprovers /></SettingSlot>
+          <SettingSlot split><OrgProcurementGates /></SettingSlot>
+          <SettingSlot split><OrgThreeWayMatch /></SettingSlot>
+          <SettingSlot split><OrgClaimOverCap /></SettingSlot>
           <SettingSlot>
             <div id="work-order-checklist" className="scroll-mt-4">
-              <OrgSwitchSetting setting="workOrderChecklist"
+              <OrgSwitchSetting setting="workOrderChecklist" deferSave
                 label={t('billingSteps:settings.workOrderChecklist.label', 'Edit issued work-order checklists')}
                 helper={t('billingSteps:settings.workOrderChecklist.helper', 'When on, billing-step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders.')} />
             </div>
           </SettingSlot>
         </AdminSection>
         <AdminSection id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
-          <SettingSlot><OrgHidePrices /></SettingSlot>
+          <SettingSlot split><OrgHidePrices /></SettingSlot>
           <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrderJobRolesSection /></SettingSlot><SettingSlot><PurchaseOrderSettingsSection /></SettingSlot></ModuleGate>
-          <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrgPaymentChannels /></SettingSlot></ModuleGate>
-          <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrgPurchaseLines /></SettingSlot></ModuleGate>
-          <SettingSlot><OrgOrderNeededBy /></SettingSlot>
+          <ModuleGate module="modulePurchasingExtras"><SettingSlot split><OrgPaymentChannels /></SettingSlot></ModuleGate>
+          <ModuleGate module="modulePurchasingExtras"><SettingSlot split><OrgPurchaseLines /></SettingSlot></ModuleGate>
+          <SettingSlot split><OrgOrderNeededBy /></SettingSlot>
         </AdminSection>
         <AdminSection id="accounting-posting" title={settingsGroupLabel(t, 'accounting-posting')}>
-          <SettingSlot><StockIssueCostSettings /></SettingSlot>
+          <SettingSlot split><StockIssueCostSettings /></SettingSlot>
           <SettingSlot><BudgetAccountMap /></SettingSlot>
           <SettingSlot><ExpenseAccountMap /></SettingSlot>
         </AdminSection>
+        </>}
       </SettingsGroups>
+      </AdminReadOnlyScope>
     </div>
   );
 }

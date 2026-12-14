@@ -92,22 +92,17 @@ describe('breadcrumbForPath (route-derived breadcrumb)', () => {
     expect(lostCrumbs[1]).toEqual({ label: 'Lost Deal' });
   });
 
-  it('AC-NAV-004: a detail route WITHOUT a resolved record name shows a neutral "Loading…" current segment (never a raw id)', () => {
+  it('AC-NAV-004: an unresolved detail keeps the parent without exposing a raw id', () => {
     const crumbs = breadcrumbForPath('/projects/9f3a-uuid');
-    expect(crumbs).toHaveLength(2);
+    expect(crumbs).toHaveLength(1);
     expect(crumbs[0].label).toBe('Projects');
-    expect(crumbs[1].label).toBe('Loading…');
-    // UXS-006: the pending crumb carries the shared shell vocabulary key so an
-    // id-locale session reads the localized pending state.
-    expect(crumbs[1].i18nKey).toBe('shell.breadcrumb.recordLoading');
-    // the raw URL id must never leak into a visible label (fixes M3/M4)
-    expect(crumbs[1].label).not.toContain('9f3a-uuid');
+    expect(crumbs[0].label).not.toContain('9f3a-uuid');
   });
 
-  it('item I: while the backing list is still loading, the crumb stays "Loading…"', () => {
+  it('item I: while the backing list is still loading, the parent remains available', () => {
     // recordResolved=false (default) → cold deep-link still loading.
     const crumbs = breadcrumbForPath('/projects/9f3a-uuid', undefined, undefined, false);
-    expect(crumbs[1].label).toBe('Loading…');
+    expect(crumbs.map((part) => part.label)).toEqual(['Projects']);
   });
 
   it('item I: once the list RESOLVED but the record is absent (not-found), the crumb is "Not found" — never a perpetual "Loading…"', () => {

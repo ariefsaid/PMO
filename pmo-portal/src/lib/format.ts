@@ -2,8 +2,7 @@
 // nearly every test file's module graph, and the `date-fns` root barrel costs
 // ~770 ms/file under Vitest per-file isolation (measured 2026-10-31, #1584).
 import { parseISO } from 'date-fns/parseISO';
-import { formatDistanceToNow } from 'date-fns/formatDistanceToNow';
-import { getActiveLocale, getDateFnsLocale, getDateLocale, getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { getActiveLocale, getDateLocale, getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 /**
  * The app's SINGLE display-formatting seam (#468/#477, FR-L10N-010/011). Every Intl formatter in
@@ -729,6 +728,17 @@ export function formatTileMoney(amount: number | string | null, currency: string
   }).format(value));
 }
 
+/** Compact list-band money never shows fractional units; exact amounts belong in the figure's help text. */
+export function formatBandMoney(amount: number | string | null, currency: string, opts: { code?: boolean } = {}): string | null {
+  const value = amount === null ? null : Number(amount);
+  if (value === null || !Number.isFinite(value)) return null;
+  if (value !== 0 && Math.abs(value) < 1) {
+    const unit = formatTileMoney(1, currency, opts);
+    return unit === null ? null : `${value < 0 ? '−' : ''}<${unit}`;
+  }
+  return formatTileMoney(value, currency, opts);
+}
+
 /** "IDR 1,467,628,320": the full amount in whole units, with currency; under one unit, its exact value. */
 export function formatTableMoney(amount: number | string | null, currency: string, opts: { code?: boolean } = {}): string | null {
   if (amount === null || !/^[A-Z]{3}$/.test(currency)) return null;
@@ -756,7 +766,7 @@ export function formatTableMoney(amount: number | string | null, currency: strin
 export function formatMoneyLines(
   totals: ReadonlyArray<{ currency: string; amount: number | null }>,
   homeCurrency: string,
-  kind: 'tile' | 'table',
+  kind: 'tile' | 'table' | 'band',
   options: { prefixOtherCurrencies?: boolean } = {},
 ): { lines: string[]; unknown: boolean } {
   const byCurrency = new Map<string, number>();
@@ -766,7 +776,7 @@ export function formatMoneyLines(
     byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + amount);
   }
   const ordered = [...byCurrency].sort(([a], [b]) => Number(b === homeCurrency) - Number(a === homeCurrency));
-  const render = kind === 'tile' ? formatTileMoney : formatTableMoney;
+  const render = kind === 'tile' ? formatTileMoney : kind === 'band' ? formatBandMoney : formatTableMoney;
   const lines = ordered.flatMap(([currency, amount]) => {
     const isHome = currency === homeCurrency;
     const text = render(amount, currency, { code: !isHome });
@@ -944,18 +954,6 @@ export function firstInstantOfZonedCalendarDay(
     }
   }
   return null;
-}
-
-/**
- * Human relative timestamp ("5 minutes ago") for the notifications inbox (FR-AAN-035).
- * Non-string / blank / unparseable input → an em-dash `—` (never a raw ISO string or
- * "Invalid Date" — same never-throws contract as `formatDate`).
- */
-export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso || typeof iso !== 'string') return '—';
-  const parsed = parseISO(iso);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return formatDistanceToNow(parsed, { addSuffix: true, locale: getDateFnsLocale() });
 }
 
 /** Compact currency: "$1.5M" / "$200.0K" / "$500" — space-constrained surfaces (FR-L10N-022:

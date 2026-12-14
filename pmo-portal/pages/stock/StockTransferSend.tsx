@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/ui';
+import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -158,7 +158,7 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.details')}>
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
-        <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
+        <MobileActionBar dock="medium">
           <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} />
         </MobileActionBar>
       </form>

@@ -189,6 +189,12 @@ beforeEach(() => {
 });
 
 describe('ContactDetail', () => {
+  it('opens the activity form from the Meetings tab', async () => {
+    renderPage('Admin');
+    await userEvent.click(screen.getByRole('tab', { name: /meetings/i }));
+    await userEvent.click(screen.getByTestId('contact-log-activity'));
+    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+  });
   it('holds contact detail actions when ownership fails', async () => {
     ownershipMock.override = 'error';
     renderPage('Admin');
@@ -309,7 +315,7 @@ describe('ContactDetail', () => {
 
   it('CW-4b: Back returns to the Contacts list', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /back to contacts/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByText('Contacts index')).toBeInTheDocument();
   });
 
@@ -466,7 +472,7 @@ describe('ContactDetail', () => {
 describe('ContactDetail — list-return context (AC-LRC-007)', () => {
   it('AC-LRC-007: a record opened from a narrowed Contacts list returns to that SAME filtered URL', async () => {
     renderPageWithReturnContext();
-    await userEvent.click(screen.getByRole('button', { name: /back to contacts/i }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(screen.getByTestId('Contacts index-probe')).toHaveTextContent(
       'Contacts index?company=22222222-2222-4222-8222-222222222222',
     );

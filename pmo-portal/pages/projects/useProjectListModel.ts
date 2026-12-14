@@ -13,12 +13,12 @@ import { currentMonthToken, parseListWorkingSet } from '@/src/lib/listWorkingSet
 import type { MonthCursor } from '@/src/lib/calendar/monthMatrix';
 import { activeBuilderCount, matchesProjectBuilder } from '@/src/lib/projects/projectFilterQuery';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
-import { makeProjectImportDescriptor, makeBudgetImportDescriptor } from '@/src/lib/import';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectManagerLabel, UNASSIGNED_PROJECT_MANAGER } from '@/src/lib/projects/projectManagerLabel';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectStatus as ProjectStatusEnum } from '../../types';
 
 export type StatusFilter = 'All' | 'My Projects' | 'Ongoing' | 'Completed' | 'at-risk'
@@ -66,11 +66,12 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
     [myTasks],
   );
   const { data, isPending, isError, refetch } = useProjects();
-  const clientCompaniesResult = useClientCompanies();
+  const afterFirstData = useAfterFirstData();
+  const clientCompaniesResult = useClientCompanies({ enabled: afterFirstData });
   // #758: the end-customer filter lists ALL the org's companies (not just Client-type), so it
   // uses the shared narrow company-options cache.
-  const companiesResult = useCompanyOptions();
-  const projectManagersResult = useProjectManagers();
+  const companiesResult = useCompanyOptions({ enabled: afterFirstData });
+  const projectManagersResult = useProjectManagers({ enabled: afterFirstData });
   // Stable array references so the option-list/import useMemos (which list them as deps)
   // don't recompute every render when a query is still resolving to `undefined`.
   const clientCompanies = useMemo(() => clientCompaniesResult.data ?? [], [clientCompaniesResult.data]);
@@ -198,12 +199,14 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
     // AC-IXD-DASH-W5-C2C N18 + #design-1115: worst first — at risk, then over budget, then late
     // (longest late first). Stable: rows with no exception keep their original relative order.
     // Applied to all views so the ordering is consistent regardless of the active segment.
-    const rank = (p: ProjectWithRefs) => [isAtRiskActual(p) ? 0 : 1, isOverBudget(p) ? 0 : 1, -(lateDays(p) ?? 0)];
-    return rows.sort((a, b) => {
-      const ra = rank(a);
-      const rb = rank(b);
-      return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2];
-    });
+    // Compute date and health ranks once per row, not on every sort comparison.
+    return rows.map((project) => ({
+      project,
+      risk: isAtRiskActual(project) ? 0 : 1,
+      over: isOverBudget(project) ? 0 : 1,
+      late: -(lateDays(project) ?? 0),
+    })).sort((a, b) => a.risk - b.risk || a.over - b.over || a.late - b.late)
+      .map(({ project }) => project);
   }, [all, workingSet, filter, search, canViewMoney, currentUser?.id, isEngineer, myProjectIds, isAtRiskActual, isOverBudget, lateDays]);
 
   const filterKey = JSON.stringify([effectiveRole, currentUser?.id, workingSet, search]);
@@ -284,24 +287,12 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
       ...[...associated].map(([id, company]) => ({ value: id, label: companyDisplayName(company) })),
     ];
   }, [all, allCompanies, filterEndCustomer, t]);
-  const importDescriptor = useMemo(
-    () =>
-      makeProjectImportDescriptor(
-        clientCompanies,
-        projectManagers.map((m) => ({ id: m.id, name: m.full_name })),
-      ),
-    [clientCompanies, projectManagers],
-  );
   // #495: budget lines are a SECOND importer on this page. There is no budgets route to hang it on
   // (budget is a project tab, `appRouteConfig`), and the sheet is cross-project by construction —
   // its first column is a project ref (DD-BIMP-4).
   // ⚑ The batch id is minted ONCE per mount, exactly as `useProcurementCycleImport` does. It is
   // provenance, NOT the idempotency key: keying on it is what made 0072's re-run leak (DD-BIMP-3).
   const budgetImportBatchId = useMemo(() => crypto.randomUUID(), []);
-  const budgetImportDescriptor = useMemo(
-    () => makeBudgetImportDescriptor(all.map((p) => ({ id: p.id, name: p.name })), budgetImportBatchId),
-    [all, budgetImportBatchId],
-  );
   // FR-PRJUX-004/005: every PM option carries a nonempty visible label. A blank-name
   // assigned profile renders `Unnamed user · <short ID>` (still filters by its real ID);
   // the genuinely-unassigned filter is a non-ID sentinel, never a profile ID.
@@ -346,7 +337,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   return { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     clientCompaniesResult, companiesResult, projectManagersResult, workingSet, setWorkingSet, search, setSearch,
     filter, filterClient, filterEndCustomer, filterPM, view, onViewChange, calendarCursor, onCalendarCursorChange,
-    all, filtered, pageRows, page: currentPage, pageSize, setPage, availability: healthQuery.data, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, pageRows, page: currentPage, pageSize, setPage, availability: healthQuery.data, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filterLabels, customerFilterOptions,
-    endCustomerFilterOptions, pmFilterOptions, importDescriptor, budgetImportDescriptor, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
+    endCustomerFilterOptions, pmFilterOptions, clientCompanies, projectManagers, budgetImportBatchId, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
 }

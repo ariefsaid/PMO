@@ -326,6 +326,17 @@ describe('UserViewRenderer — data states (AC-VR-006..010)', () => {
     });
     expect(screen.getByText('Acme Corp')).toBeInTheDocument();
     expect(screen.getByText('Globex')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-header')).toHaveTextContent('Companies');
+    expect(screen.getByRole('searchbox', { name: /search/i })).toBeInTheDocument();
+    expect(screen.getByText(/rows per page/i)).toBeInTheDocument();
+    const nameHeader = screen.getByRole('columnheader', { name: 'Name' });
+    await userEvent.click(within(nameHeader).getByRole('button'));
+    await userEvent.click(within(nameHeader).getByRole('button'));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Globex');
+    await userEvent.type(screen.getByRole('searchbox', { name: /search/i }), 'Globex');
+    expect(screen.queryByText('Acme Corp')).not.toBeInTheDocument();
+    expect(screen.getByText('Globex')).toBeInTheDocument();
   });
 
   // ── Remaining primitives wired (category→metric hydration) ──────────────────
@@ -345,6 +356,31 @@ describe('UserViewRenderer — data states (AC-VR-006..010)', () => {
       props,
     }]);
   }
+
+  it('a single-table view keeps the author emptyTitle, and search matches the text the cell shows', async () => {
+    const dtView = {
+      id: 'abc', name: 'Companies', description: null,
+      spec: { version: 1, panels: [{ id: 'p1', primitive: 'DataTable', querySpec: { entity: 'companies', select: ['id', 'name'] } }] },
+      archived_at: null, scope: 'private', org_id: 'org1', user_id: 'u1',
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    };
+    mockUseUserView.mockReturnValue({ data: dtView, isPending: false, isError: false });
+    mockCompile.mockReturnValue([{
+      id: 'p1', primitive: 'DataTable',
+      compiledQuery: { entity: 'companies', resolvedFilters: [], resolvedSelect: ['id', 'name'] },
+      props: { emptyTitle: 'No companies on file' },
+    }]);
+    mockExecute.mockResolvedValue([]);
+    const first = renderRenderer();
+    expect(await screen.findByText('No companies on file')).toBeInTheDocument();
+    first.unmount();
+    mockExecute.mockResolvedValue([{ id: 'c1', name: 1200 }, { id: 'c2', name: 55 }]);
+    renderRenderer();
+    const box = await screen.findByRole('searchbox', { name: /search/i });
+    await userEvent.type(box, '1,200');
+    expect(screen.getByText('1,200')).toBeInTheDocument();
+    expect(screen.queryByText('55')).not.toBeInTheDocument();
+  });
 
   it('AC-VR-011b: StatTiles hydrates one tile per grouped row (label + metric)', async () => {
     setupGrouped('StatTiles');

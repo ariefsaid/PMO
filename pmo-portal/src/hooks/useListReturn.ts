@@ -223,28 +223,46 @@ export function useListReturn({
       ?? focusTargetFor(location.state, list, currentPath, location.key);
     if (scrollTop === undefined && !focusTarget) return;
 
-    // Defer past AppShell's pathname reset and the ready list's commit. Rows now own the actual
-    // scroll range, so clamp an old offset before restoring the original activation control.
-    const timer = window.setTimeout(() => {
+    // A mobile list can mount its cards over several frames. Wait for the full scroll range
+    // and the focused row before restoring, otherwise the browser clamps the saved position.
+    let timer: number | undefined;
+    let observer: MutationObserver | undefined;
+    const scheduleRestore = () => {
       const main = scrollElement();
-      if (main && scrollTop !== undefined) {
-        const maximum = Math.max(0, main.scrollHeight - main.clientHeight);
-        const restoredTop = Math.min(scrollTop, maximum);
-        main.scrollTop = restoredTop;
-        try {
-          main.scrollTo?.({ top: restoredTop });
-        } catch {
-          // Some embedded webviews expose scrollTo but reject it; scrollTop remains the fallback.
+      if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) {
+        if (!observer) {
+          observer = new MutationObserver(scheduleRestore);
+          observer.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
         }
+        return;
       }
-      if (focusTarget) {
-        const target = [...document.querySelectorAll<HTMLElement>('[data-list-return-focus]')]
-          .find((element) => element.dataset.listReturnFocus === focusTarget);
-        (target ?? main)?.focus({ preventScroll: true });
-      }
-      if (scrollTop !== undefined || focusTarget) markScrollConsumed(location.key);
-    }, 0);
-    return () => window.clearTimeout(timer);
+      observer?.disconnect();
+      observer = undefined;
+      if (timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        const main = scrollElement();
+        if (main?.querySelector('[data-dt-cards][aria-busy="true"]')) { scheduleRestore(); return; }
+        if (main && scrollTop !== undefined) {
+          const maximum = Math.max(0, main.scrollHeight - main.clientHeight);
+          const restoredTop = Math.min(scrollTop, maximum);
+          main.scrollTop = restoredTop;
+          try {
+            main.scrollTo?.({ top: restoredTop });
+          } catch {
+            // Some embedded webviews expose scrollTo but reject it; scrollTop remains the fallback.
+          }
+        }
+        if (focusTarget) {
+          const target = [...document.querySelectorAll<HTMLElement>('[data-list-return-focus]')]
+            .find((element) => element.dataset.listReturnFocus === focusTarget);
+          (target ?? main)?.focus({ preventScroll: true });
+        }
+        if (scrollTop !== undefined || focusTarget) markScrollConsumed(location.key);
+      }, 0);
+    };
+    scheduleRestore();
+    return () => { if (timer !== undefined) window.clearTimeout(timer); observer?.disconnect(); };
   }, [contentReady, list, location.key, location.pathname, location.search, location.state]);
 
   return { openRecord, returnToList };

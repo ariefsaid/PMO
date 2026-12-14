@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTable, type ColumnDef, type ExpandedState, type SortingState, type Updater } from '@tanstack/react-table';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-
 import { Button } from '@/src/components/shadcn/button';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { cn } from '@/src/components/shadcn/cn';
+import { useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
 
 /**
  * The receivables invoice grid, built on the library data grid: rows grouped under a header row
@@ -23,6 +24,7 @@ export interface QueueColumn<Row> {
   /** A short note after the header name (the amount column's tax basis). */
   headerNote?: React.ReactNode;
   align?: string;
+  kind?: string;
   size?: number;
   /** The row's main figure reads in bold. */
   strong?: boolean;
@@ -35,6 +37,8 @@ export interface InvoiceQueueGridProps<Row> {
   columns: QueueColumn<Row>[];
   /** One group with an empty label draws no header row (the ungrouped list). */
   groups: QueueGroup<Row>[];
+  /** Full selection scope when only one page of groups is rendered. */
+  selectionRows?: Row[];
   rowId: (row: Row) => string;
   rowName: (row: Row) => string;
   onOpen: (row: Row) => void;
@@ -65,40 +69,39 @@ const SELECT = '__select';
 const STEP = '__next-step';
 const MENU = '__row-menu';
 
-/** The client cell: the client's name, its project, then the project manager, each on its own line. */
+/** The customer and its project context share the compact two-line row. */
 export function QueueClientCell({ name, project, manager }: { name: string; project: string | null; manager: string }) {
   const projectShort = project?.startsWith(`${name} `) ? project.slice(name.length).replace(/^[\s—–-]+/, '') : project;
+  const context = [projectShort, manager].filter(Boolean).join(' · ');
   return (
-    <span className="flex min-w-0 flex-col">
-      <span className="min-w-0 break-words font-medium text-foreground">{name}</span>
-      {projectShort && <span className="min-w-0 break-words text-muted-foreground">{projectShort}</span>}
-      <span className="min-w-0 break-words text-muted-foreground">{manager}</span>
+    <span className="flex min-w-0 max-w-[14rem] flex-col">
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium text-foreground" title={name}>{name}</span>
+      {context && <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-normal text-muted-foreground" title={context}>{context}</span>}
     </span>
   );
 }
 
-/** The status cell of a late invoice: the status badge, then the late days as a short red badge. */
-export function QueueLateStatus({ status, late, lateFull, children }: { status: React.ReactNode; late: string; lateFull: string; children?: React.ReactNode }) {
+/** A short late badge, with its full accessible wording. */
+export function QueueLateBadge({ late, lateFull }: { late: string; lateFull: string }) {
   return (
-    <span className="flex min-w-0 flex-col items-start gap-1">
-      {status}
       <span title={lateFull} className="inline-flex whitespace-nowrap rounded-md bg-destructive/10 px-1.5 text-xs font-medium leading-5 text-destructive-text">
         <span aria-hidden>{late}</span><span className="sr-only">{lateFull}</span>
       </span>
-      {children}
-    </span>
   );
 }
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
 export function InvoiceQueueGrid<Row>({
-  columns, groups, rowId, rowName, onOpen, openLabel, selected, onSelectedChange, selectLabel,
+  columns, groups, selectionRows, rowId, rowName, onOpen, openLabel, selected, onSelectedChange, selectLabel,
   nextStep, nextStepHeader, rowMenu, sort, onSortChange, empty, className,
 }: InvoiceQueueGridProps<Row>) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.align === 'num' || col.kind === 'date' || col.kind === 'money' || col.kind === 'number' || col.kind === 'percent' })), [columns]);
+  const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, groups, t, 1);
   const grouped = groups.some((group) => group.label !== '');
-  const allIds = useMemo(() => groups.flatMap((group) => group.rows.map(rowId)), [groups, rowId]);
+  const allIds = useMemo(() => selectionRows ? selectionRows.map(rowId) : groups.flatMap((group) => group.rows.map(rowId)), [groups, selectionRows, rowId]);
 
   const data = useMemo<Datum<Row>[]>(() => {
     const leaves = (rows: Row[]): Datum<Row>[] => rows.map((row) => ({ kind: 'row', id: rowId(row), row }));
@@ -128,6 +131,7 @@ export function InvoiceQueueGrid<Row>({
       id: SELECT,
       accessorFn: (datum) => datum,
       enableSorting: false,
+      enableResizing: false,
       size: 36, minSize: 36, maxSize: 36,
       meta: { headerTitle: t('table.selectAllRows', 'Select all rows') },
       header: () => (
@@ -156,13 +160,14 @@ export function InvoiceQueueGrid<Row>({
         id: col.key,
         accessorFn: (datum) => datum,
         enableSorting: true,
-        size: col.size ?? 150,
+        enableResizing: false,
+        size: Math.max(col.size ?? 150, contentWidths[col.key] ?? 0),
         minSize: 88,
         meta: {
           headerTitle: title,
           headerMenu: false,
           headerClassName: cn(right && 'text-right [&>div]:justify-end'),
-          cellClassName: cn('whitespace-normal! overflow-visible! align-middle', right && 'text-right', col.strong && '[&_.tabular]:first:font-semibold'),
+          cellClassName: cn('overflow-visible! align-middle', col.kind === 'date' || right ? 'whitespace-nowrap!' : 'whitespace-normal!', right && 'text-right', col.strong && '[&_.tabular]:first:font-semibold'),
           fillWidth: index === 0,
         },
         header: ({ column }) => (col.headerNote
@@ -210,7 +215,8 @@ export function InvoiceQueueGrid<Row>({
       id: STEP,
       accessorFn: (datum) => datum,
       enableSorting: false,
-      size: 136, minSize: 136,
+      enableResizing: false,
+      size: 128, minSize: 128,
       meta: { headerTitle: nextStepHeader, headerMenu: false },
       header: () => <span className="font-normal text-secondary-foreground/80">{nextStepHeader}</span>,
       cell: ({ row }) => {
@@ -227,6 +233,7 @@ export function InvoiceQueueGrid<Row>({
       id: MENU,
       accessorFn: (datum) => datum,
       enableSorting: false,
+      enableResizing: false,
       size: 36, minSize: 36, maxSize: 36,
       meta: { headerTitle: t('projects:table.rowActions', 'Row actions') },
       header: () => <span className="sr-only">{t('projects:table.rowActions', 'Row actions')}</span>,
@@ -237,7 +244,7 @@ export function InvoiceQueueGrid<Row>({
       },
     });
     return defs;
-  }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, nextStep, nextStepHeader, rowMenu, t]);
+  }, [columns, contentWidths, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, nextStep, nextStepHeader, rowMenu, t]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
     features: dataGridFeatures,
@@ -247,7 +254,7 @@ export function InvoiceQueueGrid<Row>({
     getSubRows: (datum) => (datum.kind === 'group' ? datum.subRows : undefined),
     manualSorting: true,
     manualPagination: true,
-    state: { sorting, expanded, columnPinning: { start: [], end: [STEP, MENU] } },
+    state: { sorting, expanded, columnPinning: { start: [], end: [MENU] } },
     onSortingChange: (updater: Updater<SortingState>) => {
       const first = (typeof updater === 'function' ? updater(sorting) : updater)[0];
       if (!first) return onSortChange(undefined);
@@ -259,16 +266,18 @@ export function InvoiceQueueGrid<Row>({
   return (
     <DataGrid
       table={table}
-      recordCount={allIds.length}
+      recordCount={groups.reduce((sum, group) => sum + group.rows.length, 0)}
       emptyMessage={empty}
       onRowClick={(datum: Datum<Row>) => { if (datum.kind === 'row') onOpen(datum.row); }}
-      tableLayout={{ headerSticky: true, headerBackground: true, rowBorder: true, columnsPinnable: true, width: 'fixed' }}
+      tableLayout={{ headerSticky: true, headerBackground: true, rowBorder: true, columnsPinnable: true, columnsResizable: true, width: 'fixed' }}
     >
       <div
+        ref={scrollerRef}
         data-testid="dt-table-branch"
         className={cn(
           'w-full overflow-auto border-t border-border',
           '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
+          '[&_tbody_tr:not(:has([aria-expanded]))>td]:h-[53px] [&_tbody_tr:has([aria-expanded])>td]:h-[41px]',
           // A group header row reads as a band, like the reference.
           '[&_tr:has([aria-expanded])]:bg-muted/50',
           className,

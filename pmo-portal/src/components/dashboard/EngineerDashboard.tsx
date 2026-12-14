@@ -1,5 +1,6 @@
 import { HomeSection } from './HomeSection';
 import React, { useMemo } from 'react';
+import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
@@ -196,8 +197,8 @@ export const EngineerDashboard: React.FC = () => {
     const returned = !claimsError && returnedClaims.length > 0;
     return (
       <FigureScope>
-        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview">
-          <div>{header}<FigureHiddenLine compact /></div>
+        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview" data-first-content={timeLoading || taskLoading ? 'pending' : 'ready'}>
+          <DashboardPage header={<>{header}<FigureHiddenLine compact /></>} figuresLabel={t('hub.engineer.title', 'My dashboard')} tiles={[]}>
           <EngineerWaitingCard />
           {returned && <EngineerReturnedCard claims={returnedClaims} />}
           {/* With no open task at all, the week leads the page and the all-clear sits under it as one line, not a tall empty card. */}
@@ -213,14 +214,15 @@ export const EngineerDashboard: React.FC = () => {
           </div>
           <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
           {recentEl}
+          </DashboardPage>
         </div>
       </FigureScope>
     );
   }
 
   return (
-    <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused">
-      {header}
+    <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused" data-first-content={timeLoading || taskLoading ? 'pending' : 'ready'}>
+      <DashboardPage header={header} figuresLabel={t('hub.engineer.title', 'My dashboard')} tiles={[]}>
       <EngineerWaitingCard />
       {!claimsError && <EngineerReturnedCard claims={returnedClaims} />}
       <div className="grid gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2 min-[900px]:items-start">
@@ -229,6 +231,7 @@ export const EngineerDashboard: React.FC = () => {
       </div>
       <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       {recentEl}
+      </DashboardPage>
     </div>
   );
 };

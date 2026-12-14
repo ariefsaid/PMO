@@ -132,7 +132,7 @@ describe('stock on hand floor controls', () => {
     );
     await screen.findByText('CEM');
     expect(screen.queryByText('CAB')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Show zero balances' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'zero');
     expect(await screen.findByText('CAB')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveAttribute('data-search', '?zero=1');
     await waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ includeZero: true }));

@@ -3,9 +3,11 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/src/components/reui/badge';
+import { timelineTone, type TimelineTone } from './timelineTone';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
-import { FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/blocks/figures';
+import { Figure, FigureHiddenLine, useFigureReport, useFigureScope, type HiddenFigure } from '@/src/components/blocks/figures';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Icon } from '@/src/components/blocks/Icon';
 import { formatCurrency, formatDay } from '@/src/lib/format';
@@ -21,7 +23,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { procurementMoney, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
 import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement/stage';
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
-import { ProcurementFilesSubsection } from '../ProcurementFilesSubsection';
+import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '../ProcurementFilesSubsection';
 import { useProcurementFilesBatch } from '@/src/hooks/useProcurementFilesBatch';
 import { procurementFileParentKey, type ProcurementFileParent } from '@/src/lib/db/procurementFiles';
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
@@ -165,7 +167,7 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{meta}</p>
-                {stageAmount != null && <p className="text-sm text-foreground tabular-nums">{formatCurrency(stageAmount, procurement.currency)}</p>}
+                {stageAmount != null && <p><Figure className="text-foreground">{formatCurrency(stageAmount, procurement.currency)}</Figure></p>}
               </li>
             );
           })}
@@ -298,9 +300,6 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
     reason: t('money.sourceMissing', '{{figure}} amount not recorded', { figure: t(`money.source.${entry.kind}`, moneySources[entry.kind]) }),
   })));
   const visible = shown.filter((entry) => !entry.hidden);
-  // One figure leads at the metric size: what is still owed, else the furthest document's amount (invoiced, ordered,
-  // requested); the rest stay at the group size so a row of five never reads as five equal headlines.
-  const leadKind = (['unpaid', 'invoiced', 'ordered', 'requested'] as const).find((kind) => visible.some((entry) => entry.kind === kind));
   // The record's one hidden-figures line lives here, so any figure hidden on the record keeps this block.
   const anyHidden = shown.some((entry) => entry.hidden) || (figureScope?.hidden.length ?? 0) > 0;
   // No figure, no hidden figure and no budget line: no empty block.
@@ -320,17 +319,19 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   return (
     <section data-testid="procurement-money-summary" aria-labelledby="procurement-money-heading" className="@container">
       <h2 id="procurement-money-heading" className="text-control font-semibold text-foreground">{t('money.title', { defaultValue: 'Money · {{currency}}, before tax', currency: procurement.currency })}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t('recordFrame.money', 'Requests, orders, invoices and payments.')}</p>
       {budgetSignal != null && budgetSignal !== false && <p className="mt-3 text-control font-normal text-muted-foreground">{budgetSignal}</p>}
       {visible.length > 0 && (
           <div className="mt-3 flex flex-col gap-y-4 @md:flex-row @md:flex-wrap @md:items-end @md:gap-x-8 @md:gap-y-4">
             {visible.map(({ kind }) => {
               const figure = money[kind];
-              const lead = kind === leadKind;
               return (
                 <div key={kind}>
                   <p className="mb-1 text-control font-medium text-foreground">{t(`money.${kind}`, moneyLabels[kind])}</p>
-                  <p className={`${lead ? 'text-metric font-semibold' : 'text-group font-medium'} whitespace-nowrap text-foreground tabular-nums`}>
-                    {formatCurrency(figure.amount ?? 0, procurement.currency)}
+                  <p>
+                    <Figure className="whitespace-nowrap text-foreground">
+                      {formatCurrency(figure.amount ?? 0, procurement.currency)}
+                    </Figure>
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
@@ -365,6 +366,8 @@ type TimelineEntry = {
   source: 'raised' | 'status' | 'procurement' | 'accounting-system';
   icon: TimelineIcon;
   approval?: boolean;
+  statusBadge?: string | null;
+  tone?: TimelineTone;
   overdueDays?: number;
   ledger?: LedgerRow;
   erp?: ErpPurchaseRow;
@@ -410,6 +413,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
       actor: procurement.requested_by?.full_name ?? null,
       source: 'raised',
       icon: 'plus',
+      statusBadge: t('recordFrame.note', 'Note'), tone: 'info',
     };
     const statusEntries: TimelineEntry[] = procurement.statusEvents.map((event) => {
       const joined = event as typeof event & { actor?: { full_name?: string | null } | null };
@@ -428,24 +432,24 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
       return {
         id: `status-${event.id}`, date: event.created_at, label: destination, note: event.notes,
         actor: joined.actor?.full_name ?? null, source: 'status', icon,
-        approval: event.to_status === 'Approved',
+        approval: event.to_status === 'Approved', tone: timelineTone(String(event.to_status)),
       };
     });
     const recordEntries: TimelineEntry[] = ledgerRows
       .map((row) => ({
         id: row.id, date: row.date, label: t(`timeline.record.${row.type}`, typeLabel[row.type]), number: row.systemNumber,
-        facts: [recordStatusLabel(t, row.status), row.externalRef, row.groupRef, row.fileCount ? `${row.fileCount} ${t('timeline.files', 'files')}` : null].filter((fact): fact is string => Boolean(fact)),
+        facts: [row.externalRef, row.groupRef, row.fileCount ? `${row.fileCount} ${t('timeline.files', 'files')}` : null].filter((fact): fact is string => Boolean(fact)),
         amount: !maySeePrices || (isEngineer && (row.type === 'Invoice' || row.type === 'Payment')) ? null : row.amount,
-        currency: row.currency, source: 'procurement', ledger: row,
+        currency: row.currency, source: 'procurement', ledger: row, statusBadge: recordStatusLabel(t, row.status), tone: timelineTone(row.status),
         icon: row.type === 'PO' ? 'cart' : row.type === 'GR' ? 'inbox' : row.type === 'Invoice' ? 'invoices' : row.type === 'Payment' ? 'payments' : 'doc',
       }));
     const erpEntries: TimelineEntry[] = linkedDocuments
       .filter((doc) => !(isEngineer && (doc.doctype === 'Purchase Invoice' || doc.doctype === 'Payment Entry')))
       .map((doc) => ({
         id: `erp-${doc.id}`, date: doc.docDate, label: doc.doctype === 'Purchase Invoice' ? t('timeline.supplierInvoice', 'Supplier invoice') : doc.doctype === 'Purchase Receipt' ? t('timeline.receipt', 'Receipt') : doc.doctype === 'Purchase Order' ? t('timeline.order', 'Order') : t('timeline.payment', 'Payment'), number: doc.name,
-        facts: [doc.supplier, /^overdue$/i.test(doc.erpStatus ?? '') ? null : doc.erpStatus, doc.billNo ? `${t('timeline.supplierReference', 'Supplier reference')} ${doc.billNo}` : null].filter((fact): fact is string => Boolean(fact)),
+        facts: [doc.supplier, doc.billNo ? `${t('timeline.supplierReference', 'Supplier reference')} ${doc.billNo}` : null].filter((fact): fact is string => Boolean(fact)),
         amount: isEngineer || !maySeePrices ? null : doc.grandTotal,
-        currency: doc.currency, source: 'accounting-system', erp: doc, overdueDays: (doc.outstanding ?? 0) > 0 ? overdueDays(doc.dueDate) : 0,
+        currency: doc.currency, source: 'accounting-system', erp: doc, statusBadge: /^overdue$/i.test(doc.erpStatus ?? '') ? null : doc.erpStatus, tone: timelineTone(doc.erpStatus), overdueDays: (doc.outstanding ?? 0) > 0 ? overdueDays(doc.dueDate) : 0,
         icon: doc.doctype === 'Purchase Order' ? 'cart' : doc.doctype === 'Purchase Receipt' ? 'inbox' : doc.doctype === 'Purchase Invoice' ? 'invoices' : 'payments',
       }));
     return [raisedEntry, ...statusEntries, ...recordEntries, ...erpEntries]
@@ -453,12 +457,31 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
   }, [procurement.created_at, procurement.id, procurement.requested_by?.full_name, procurement.statusEvents, ledgerRows, linkedDocuments, isEngineer, maySeePrices, t]);
   const visible = entries.filter((entry) => filter === 'all'
     || (filter === 'financial' ? Boolean(entry.ledger?.financial || entry.erp) : (entry.ledger?.fileCount ?? 0) > 0));
-  // #2106: React mounts a closed <details>' children too, so a files read inside every entry fired one request per
-  // ledger record. The files of every record on the timeline are read together, once, up front; each entry's panel
-  // reads from that result, so an opened entry shows its files at once.
+  // The purchase already embeds its records' files. Reuse them in the timeline; only older callers
+  // that supplied records without an embedded list need the fallback batch when an entry opens.
+  const embeddedFiles = useMemo(() => {
+    const result = new Map<string, EmbeddedProcurementFile[]>();
+    const groups = [
+      ['purchase_request', procurement.purchase_requests], ['rfq', procurement.rfqs],
+      ['quotation', procurement.quotations], ['purchase_order', procurement.purchase_orders],
+      ['receipt', procurement.receipts], ['invoice', procurement.invoices], ['payment', procurement.payments],
+    ] as const;
+    for (const [phase, records] of groups) {
+      for (const record of records ?? []) {
+        const withFiles = record as typeof record & { files?: EmbeddedProcurementFile[] };
+        if (withFiles.files) result.set(procurementFileParentKey(phase, record.id), withFiles.files);
+      }
+    }
+    return result;
+  }, [procurement]);
   const fileParents = useMemo(
-    () => entries.flatMap((entry) => (entry.ledger ? [{ phase: phaseByType[entry.ledger.type], parentId: entry.ledger.recordId }] : [])),
-    [entries],
+    () => entries.flatMap((entry) => {
+      if (!entry.ledger) return [];
+      const phase = phaseByType[entry.ledger.type];
+      const parentId = entry.ledger.recordId;
+      return embeddedFiles.has(procurementFileParentKey(phase, parentId)) ? [] : [{ phase, parentId }];
+    }),
+    [entries, embeddedFiles],
   );
   // Closed entries read nothing: the files (and the upload destination their panel resolves) start when an entry first
   // opens — or at once when the page opened on a focused record, whose entry is already open.
@@ -498,14 +521,14 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
           id={entry.ledger ? `cost-${entry.ledger.recordId}` : undefined}
           data-testid="procurement-timeline-row"
           icon={<Icon name={entry.icon} />}
-          tone={entry.source === 'accounting-system' ? 'violet' : entry.approval ? 'success' : 'neutral'}
+          tone={entry.tone ?? 'neutral'}
         >
           <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined} onToggle={(event) => { if (event.currentTarget.open) setFilesWanted(true); }}>
             <summary className="block cursor-pointer list-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
               <span className="flex items-baseline justify-between gap-x-3">
-                <span className="min-w-0 text-sm font-medium">{entry.label}{entry.number ? <span className="ml-1 record-id text-foreground">{entry.number}</span> : null}</span>
+                <span className="min-w-0 text-sm font-medium">{entry.label}{entry.number ? <span className="ml-1 record-id text-foreground">{entry.number}</span> : null}{entry.statusBadge && <Badge className="ml-1.5 font-normal" variant={entry.tone === 'success' ? 'success-light' : entry.tone === 'warning' ? 'warning-light' : entry.tone === 'info' ? 'info-light' : 'secondary'}>{entry.statusBadge}</Badge>}</span>
                 {entry.amount != null && entry.currency && !isEngineer && maySeePrices && (
-                  <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatCurrency(Number(entry.amount), entry.currency)}</span>
+                  <Figure className="whitespace-nowrap">{formatCurrency(Number(entry.amount), entry.currency)}</Figure>
                 )}
               </span>
               <span className="block text-support text-muted-foreground">{showDate(entry.date, t('timeline.dateMissing', 'Date not recorded'))}</span>
@@ -529,7 +552,8 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
                   const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
                   // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
                   if (!filesWanted && !canWrite) return null;
-                  const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
+                  const key = procurementFileParentKey(phase, entry.ledger.recordId);
+                  const files = embeddedFiles.get(key) ?? filesBatch.data?.[key];
                   return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
                 })()}
               </>}
@@ -542,7 +566,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
 
   if (variant === 'panel') {
     return (
-      <ActivityPanel data-testid="procurement-timeline" title={t('timeline.title', 'Timeline')} actions={fullHistory}>
+      <ActivityPanel data-testid="procurement-timeline" title={t('timeline.title', 'Timeline')} description={t('recordFrame.timeline', 'Status changes and recorded documents.')} countLabel={t('recordFrame.eventCount', { count: visible.length, defaultValue: '{{count}} events' })} actions={fullHistory}>
         {filters}
         {rows}
       </ActivityPanel>

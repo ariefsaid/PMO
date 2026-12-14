@@ -8,8 +8,8 @@ export interface AgentRunRepository {
   listEvents(runId: string): Promise<AgentEventRow[]>;
   /** The run's last-progress stamp and status, or null when the run is not readable. */
   getHeartbeat(runId: string): Promise<RunHeartbeat | null>;
-  /** The caller's live threads, each with its latest run id. */
-  listThreads(): Promise<AgentThreadListItem[]>;
+  /** One ordered page of the caller's live threads, each with its latest run id. */
+  listThreads(offset?: number): Promise<AgentThreadListItem[]>;
   /** Record thumbs up/down (+ optional reason) on an event; rejects when the write did not land. */
   rateEvent(eventId: string, rating: 'up' | 'down', reason?: DownvoteReason): Promise<void>;
 }

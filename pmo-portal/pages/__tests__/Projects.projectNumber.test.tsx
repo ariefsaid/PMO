@@ -38,8 +38,8 @@ function renderProjects(path = '/projects?view=cards') {
   return render(<MemoryRouter initialEntries={[path]}><ToastProvider><Projects /></ToastProvider></MemoryRouter>);
 }
 
-function cardFor(name: string) {
-  const card = screen.getByText(name).closest<HTMLElement>('[data-testid="project-card"]');
+async function cardFor(name: string) {
+  const card = (await screen.findByText(name)).closest<HTMLElement>('[data-testid="project-card"]');
   if (!card) throw new Error(`Missing project card for ${name}`);
   return card;
 }
@@ -75,8 +75,8 @@ describe('AC-CODE-003 active Projects identities', () => {
   it('renders both identities and searches by either without hiding a PMO number when Client Project Code is absent', async () => {
     const user = userEvent.setup();
     renderProjects();
-    expect(cardFor('Active site')).toHaveTextContent('PMO Project Number: PMO-26-7711');
-    expect(cardFor('Active site')).toHaveTextContent('Client Project Code: CLIENT-81');
+    expect(await cardFor('Active site')).toHaveTextContent('PMO Project Number: PMO-26-7711');
+    expect(await cardFor('Active site')).toHaveTextContent('Client Project Code: CLIENT-81');
     await user.type(screen.getByPlaceholderText(/Search projects/i), 'PMO-26-7711');
     await waitFor(() => expect(screen.getByText('Active site')).toBeInTheDocument());
     expect(screen.queryByText('Another site')).not.toBeInTheDocument();
@@ -89,8 +89,8 @@ describe('AC-CODE-003 active Projects identities', () => {
     h.projects.data = [{ ...rows[0], code: null }];
     cleanup();
     renderProjects();
-    expect(cardFor('Active site')).toHaveTextContent('PMO Project Number: PMO-26-7711');
-    expect(cardFor('Active site')).not.toHaveTextContent('Client Project Code:');
+    expect(await cardFor('Active site')).toHaveTextContent('PMO Project Number: PMO-26-7711');
+    expect(await cardFor('Active site')).not.toHaveTextContent('Client Project Code:');
   });
 
   it('AC-CODE-003: keeps the identifier line readable on a narrow project row', () => {
@@ -109,6 +109,7 @@ describe('AC-CODE-003 active Projects identities', () => {
     renderProjects('/projects?view=table');
     await user.type(screen.getByPlaceholderText(/Search projects/i), 'PMO-26-7711');
 
+    await user.click(screen.getByRole('button', { name: /^Options/i }));
     const clearAll = await screen.findByRole('button', { name: 'Clear all' });
     expect(clearAll).toHaveClass('text-primary-text');
     expect(clearAll).not.toHaveClass('text-primary');

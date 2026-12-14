@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProcurementTab from '../tabs/ProcurementTab';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 // Same mock set as ProcurementBlock.floor.test.tsx (the shared list harness) — the
 // project-detail composition renders the real ProcurementBlock; its reads are faked.
@@ -76,6 +77,19 @@ beforeEach(() => {
 });
 
 describe('ProcurementTab floor', () => {
+  it('starts the purchase list before the accounting sections on a cold opening', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (ready: boolean) => <QueryClientProvider client={qc}><MemoryRouter><ToastProvider>
+      <AfterFirstDataContext.Provider value={ready}><ProcurementTab projectId="p1" /></AfterFirstDataContext.Provider>
+    </ToastProvider></MemoryRouter></QueryClientProvider>;
+    const view = render(page(false));
+    expect(screen.getByText('Inverters')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'erp purchases' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'erp journal' })).not.toBeInTheDocument();
+    view.rerender(page(true));
+    expect(screen.getByRole('region', { name: 'erp purchases' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'erp journal' })).toBeInTheDocument();
+  });
   it('floor: Search narrows procurement rows to the typed title', async () => {
     renderTab();
     expect(screen.getByText('Cable trays')).toBeInTheDocument();

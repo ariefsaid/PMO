@@ -30,14 +30,16 @@ beforeEach(() => {
 it('shows the pipeline figures and filters the sales table from Needs attention', async () => {
   page('/sales?view=table');
 
-  const summary = within(screen.getByRole('region', { name: 'Pipeline summary' }));
+  expect(screen.getByRole('region', { name: 'Pipeline summary' })).toBeInTheDocument();
   const attention = within(screen.getByRole('region', { name: 'Needs attention' }));
   const deal = state.data.projects[0].name;
 
-  expect(summary.getByText('Weighted forecast')).toBeInTheDocument();
-  expect(summary.getByText('Open value')).toBeInTheDocument();
+  expect(screen.getByText('Weighted forecast')).toBeInTheDocument();
+  expect(screen.getByText('Open value')).toBeInTheDocument();
   expect(screen.getByText(deal)).toBeInTheDocument();
   expect(attention.getByRole('button', { name: 'Lost 0 all time' })).toBeInTheDocument();
+  expect(attention.getByRole('button', { name: 'Lost 0 all time' })).toHaveClass('whitespace-nowrap');
+  expect(attention.getByRole('button', { name: 'Won 0 all time' }).parentElement).toHaveClass('flex-wrap');
 
   await userEvent.click(attention.getByRole('button', { name: 'Won 0 all time' }));
   expect(screen.queryByText(deal)).not.toBeInTheDocument();
@@ -75,13 +77,16 @@ it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope,
   // honoured and no Board/Table switcher or Export is offered; the core scope control stays.
   expect(screen.queryByRole('tablist', { name: 'Pipeline view' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
-  expect(screen.getAllByRole('tablist', { name: 'Project scope' })).toHaveLength(1);
+  // On a phone the scope views are one select in the toolbar.
+  expect(screen.getAllByRole('combobox', { name: 'Project scope' })).toHaveLength(1);
   const stageList = screen.getByTestId('sales-phone-stage-list');
   expect(stageList).toBeInTheDocument();
   expect(stageList.firstElementChild).toBeInTheDocument();
   const summary = screen.getByTestId('sales-phone-summary-details');
   expect(summary).not.toHaveAttribute('open');
   expect(stageList.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await user.click(within(summary).getByText('Pipeline figures'));
+  expect(within(summary).getByRole('region', { name: 'Pipeline figures' })).toHaveClass('grid-cols-1');
   await addBuilderFilter(user, 'Sector', { value: 'Energy' });
   expect(builderChips().getByText('Energy')).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();

@@ -2828,7 +2828,7 @@ function GanttView({
             data-slot="gantt-loading"
             className="bg-background/60 absolute inset-0 z-50 flex items-center justify-center"
           >
-            <span className="text-muted-foreground animate-pulse text-sm">
+            <span className="text-muted-foreground text-sm">
               {settings.i18n.labels.loading}
             </span>
           </div>

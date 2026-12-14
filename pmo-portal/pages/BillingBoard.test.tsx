@@ -50,6 +50,11 @@ describe('BillingBoard', () => {
     expect(screen.getByRole('region', { name: 'Claim steps' })).toHaveAttribute('tabindex', '0');
   });
 
+  it('shows the count of claims even when the board is empty', () => {
+    renderBoard();
+    expect(screen.getByTestId('billing-claim-count')).toHaveTextContent('0');
+  });
+
   it('AC-BBD-011 cards show no amount and link to the claim', () => {
     setRows([
       row({ claimId: 'c1', woNumber: 'WO-7', ownerRole: 'Finance', dueOn: '2026-01-08' }),

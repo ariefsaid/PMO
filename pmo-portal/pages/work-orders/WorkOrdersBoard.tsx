@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
@@ -29,9 +30,6 @@ import { EMPTY_WORK_ORDER_LISTS } from '@/src/hooks/useWorkOrderLists';
 import { bucketWorkOrders } from '@/src/lib/workOrderGrouping';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
-import { WorkOrderProjectPanels } from './WorkOrderProjectPanels';
-import { WorkOrderImport } from '../project-detail/WorkOrderImport';
-import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
@@ -40,7 +38,7 @@ import {
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
-import { ListFilterChips } from '../lists/ListFilterChips';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 
 import {
   DataTable,
@@ -51,12 +49,17 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels').then((m) => ({ default: m.WorkOrderProjectPanels })));
+const ListFilterChips = React.lazy(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
+const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
+const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
 
 export interface WorkOrdersBoardProps {
   projectId?: string;
   projectCurrency?: string;
   projectManagerId?: string | null;
+  sectionNavigation?: React.ReactNode;
 }
 
 /**
@@ -69,7 +72,7 @@ export interface WorkOrdersBoardProps {
  * (workOrdersListView), so the module list and a project's tab cannot drift apart.
  */
 
-const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId }) => {
+const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, projectCurrency, projectManagerId, sectionNavigation }) => {
   const { t } = useTranslation('workOrders');
   const { t: ts } = useTranslation();
   const terms = useTerms();
@@ -97,11 +100,21 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   ) : undefined;
 
   // Cost reads follow the projects in view, so the project filter is applied before the reads are chosen.
-  const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined);
+  const [contentPainted, setContentPainted] = useState(false);
+  const needsDetails = values.status === 'late' || values.status === 'over' || Boolean(values.discipline) || values.groupBy === 'discipline';
+  const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined, Boolean(projectId) || contentPainted || needsDetails);
+  useEffect(() => {
+    if (projectId || contentPainted || all.isPending || all.isError) return undefined;
+    // Two frames let the list commit and paint before secondary reads start on this route.
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(() => setContentPainted(true)); });
+    return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); };
+  }, [projectId, contentPainted, all.isPending, all.isError]);
   const { rows, canBilling, costState, disciplines } = all;
   const lists = all.lists ?? EMPTY_WORK_ORDER_LISTS;
   const [actionsRequested, setActionsRequested] = useState(false);
-  const projectBilling = useWorkOrderBilling(projectId ?? '', Boolean(projectId && canBilling));
+  const afterFirstData = useAfterFirstData();
+  const projectBilling = useWorkOrderBilling(projectId ?? '', Boolean(projectId && canBilling && (afterFirstData || actionsRequested)));
   const projectBillingByOrder = useMemo(() => new Map((projectBilling.data ?? []).map((row) => [row.workOrderId, row] as const)), [projectBilling.data]);
   const projectOrders = useProjectWorkOrders(projectId ?? '', Boolean(projectId));
   const projectLines = useProjectWorkOrderLines(projectId ?? '', actionsRequested);
@@ -127,7 +140,17 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const projects = useMemo(() => workOrderProjects(rows), [rows]);
   const usedDisciplines = useMemo(() => workOrderDisciplines(rows, disciplines), [rows, disciplines]);
 
-  const viewOptions = workOrderViewOptions(t, ts, { costShown: costState === 'shown', projectMode: Boolean(projectId) });
+  const viewOptions = useMemo(
+    () => workOrderViewOptions(t, ts, { costShown: costState === 'shown', projectMode: Boolean(projectId) }),
+    [t, ts, costState, projectId],
+  );
+  // #3488: below the list block's wide toolbar (1280px) the status views are one dropdown with counts,
+  // as on the procurement list, so no view is cut off; the wide row stays as it was.
+  const wideViews = useIsDesktop(1280);
+  const viewMenuOptions = useMemo(() => wideViews ? viewOptions : viewOptions.map((o) => ({
+    ...o, count: (o.value === 'late' && (all.exceptionPending || all.exceptionError)) || (o.value === 'over' && (all.costPending || all.costError))
+      ? undefined : applyWorkOrderListView(rows, { ...EMPTY_WORK_ORDER_LIST_VIEW, status: o.value }).length,
+  })), [wideViews, viewOptions, rows, all.exceptionPending, all.exceptionError, all.costPending, all.costError]);
   const filterDefs = workOrderFilterDefs(t, {
     projects,
     disciplines: usedDisciplines,
@@ -135,6 +158,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     orders: rows.map((row) => [row.id, row.wo_number ?? row.title] as [string, string]),
     showOrder: Boolean(projectId),
   });
+  const filterValues = workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline, wo: values.wo });
   const groupOptions = workOrderGroupOptions(t, {
     showProject: !projectId,
     showDiscipline: usedDisciplines.length > 0,
@@ -148,11 +172,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     if (!billing) return null;
     const milestone = deriveBillingMilestoneStatus(row.status, billing);
     return <Tooltip content={ts('project:projectDetail.billingMilestones.statusSource', "Source: this work order's invoices and drafts (Contract & billing).")}>
-      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0}>
-        <StatusPill record="billingMilestone" state={milestone.status}>
-          {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : undefined}
-        </StatusPill>
-        {milestone.overInvoiced && <StatusPill record="billingMilestone" state="overInvoiced" />}
+      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0} className="text-control text-muted-foreground">
+        {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : statusLabel('billingMilestone', milestone.status, ts)}
+        {milestone.overInvoiced && <> · {statusLabel('billingMilestone', 'overInvoiced', ts)}</>}
       </span>
     </Tooltip>;
   }, [canBilling, projectBillingByOrder, projectId, ts]);
@@ -182,7 +204,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), exportValue: (r) => r.wo_number ?? '' },
     ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
-    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-col items-start gap-1">
+    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
     </div>,
@@ -250,7 +272,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         return r.status === 'Closed' && value !== null && value !== undefined ? value : '';
       }, exportType: 'number' as const }] : []),
     { key: 'missing', header: t('missing.title', 'Still missing'), align: 'num', size: 118,
-      cell: (r) => (r.openSteps === 0 && r.late === 0 ? '—' : (
+      cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
           {r.late > 0 && <span className="block whitespace-nowrap font-medium text-warning-foreground">{t('all.late', '{{count}} late', { count: r.late })}</span>}
@@ -263,7 +285,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -353,9 +375,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const summary = useMemo(() => workOrderSummaryConfig(scoped, t, {
     canBilling,
     costShown: costState === 'shown',
+    exceptionPending: all.exceptionPending,
+    costPending: all.costPending,
+    exceptionError: all.exceptionError,
+    costError: all.costError,
     activeView: values.status,
     onView: (view) => setFilters({ status: view }),
-  }), [scoped, canBilling, costState, values.status, setFilters, t]);
+  }), [scoped, canBilling, costState, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -390,9 +416,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const pagination: PaginationState = { page: currentPage, pageSize, onPageChange: setPage };
 
-  const state = all.isPending ? 'loading' : all.isError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
+  const filterPending = (values.status === 'late' && all.exceptionPending) || (values.status === 'over' && all.costPending) || (Boolean(values.discipline) && all.disciplinePending);
+  const filterError = (values.status === 'late' && all.exceptionError) || (values.status === 'over' && all.costError) || (Boolean(values.discipline) && all.disciplineError);
+  const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
       headingLevel={projectId ? 2 : 1}
@@ -402,16 +431,16 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       summary={rows.length > 0 ? summary : undefined}
       exportImport={{
         content: <>
-          <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" />
-          {importProject && importCurrency && <WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} />}
+          <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" disabled={all.figuresPending || all.exceptionPending} />
+          {importProject && importCurrency && <React.Suspense fallback={null}><WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} /></React.Suspense>}
         </>,
       }}
       viewsConfig={{
-        options: viewOptions,
+        options: viewMenuOptions,
         value: values.status,
         onChange: (view) => setFilters({ status: view }),
         ariaLabel: t('all.filter.status', 'Filter by status'),
-        semantics: 'tabs',
+        semantics: wideViews ? 'tabs' : 'menu',
       }}
       searchConfig={{
         value: values.q,
@@ -423,18 +452,22 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         resultCount: filtered.length,
       }}
       filterBuilder={filterDefs.length === 0 ? undefined : (
+        <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
         <ListFilterChips
           defs={filterDefs}
-          values={workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline, wo: values.wo })}
+          values={filterValues}
           onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '' })}
           testId="work-orders-filter-chips"
         />
+        </React.Suspense>
       )}
+      deferMobileFilterBuilder
+      activeFilterCount={filterDefs.filter(({ key }) => Boolean(filterValues[key])).length}
       groupConfig={{
         label: t('workOrders:projectBoard.groupBy.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next as WorkOrderGroupMode),
-        options: groupOptions,
+        options: groupOptions.map((option) => ({ ...option, label: option.value === 'none' || option.value === 'status' ? option.label : `${t('workOrders:projectBoard.groupBy.label', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: filtered.length, total: rows.length }}
@@ -492,7 +525,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         compactRows
         cardBelow={640}
         state={state}
-        onRetry={() => all.refetch()}
+        onRetry={() => { if (filterError) all.retryFigures(); else all.refetch(); }}
         errorTitle={t('all.error', "Couldn't load your work orders")}
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches your search') : t('all.empty', 'You have no work orders yet')}
@@ -506,10 +539,14 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </p>
       )}
       {creating && projectChoices.data && (
+        <React.Suspense fallback={<span role="status">{ts('ui.listState.loading', 'Loading…')}</span>}>
         <NewWorkOrderModal refreshProjects={async () => { const result = await projectChoices.refetch(); if (result.error) throw result.error; }} projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => setCreating(false)} />
+        </React.Suspense>
       )}
       {(projectId || values.project) && (
+        <React.Suspense fallback={null}>
         <WorkOrderProjectPanels projectId={projectId ?? values.project} projectManagerId={projectManagerId ?? null} />
+        </React.Suspense>
       )}
     </ListPage>
   );

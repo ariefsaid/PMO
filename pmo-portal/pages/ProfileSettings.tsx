@@ -129,8 +129,8 @@ const ProfileSettings: React.FC = () => {
   const selectedTimezone = timezoneOptions.find((option) => option.value === timezoneChoice)
     ?? (timezoneChoice === 'inherit' ? null : { value: timezoneChoice, label: timezoneChoice });
 
-  useSettingsSaveEntry(currentUser ? { dirty, busy: status === 'saving', invalid: timezoneChoice !== 'inherit' && !isValidTimeZone(timezoneChoice), save: () => handleSave() } : null);
-  useSettingsSaveEntry(currentUser ? { dirty: textDraft !== textSize || homeDraft !== homeLayout, save: async () => { setTextSize(textDraft); setHomeLayout(homeDraft); } } : null);
+  useSettingsSaveEntry(currentUser ? { dirty, busy: status === 'saving', invalid: timezoneChoice !== 'inherit' && !isValidTimeZone(timezoneChoice), save: () => handleSave(), reset: () => { setLanguageChoice(savedPreferences.language); setNumberChoice(savedPreferences.number); setTimezoneChoice(savedPreferences.timezone); setErrorMsg(null); setStatus('idle'); } } : null);
+  useSettingsSaveEntry(currentUser ? { dirty: textDraft !== textSize || homeDraft !== homeLayout, reset: () => { setTextDraft(textSize); setHomeDraft(homeLayout); }, save: async () => { setTextSize(textDraft); setHomeLayout(homeDraft); } } : null);
   if (!currentUser) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
@@ -251,6 +251,7 @@ const ProfileSettings: React.FC = () => {
         action={<SettingsSaveAction describedBy={SAVE_NO_CHANGES_ID} />}
       >
         <SettingsSection
+          id="language"
           title={pt('sections.language', 'Language and format')}
           description={pt('sections.languageSub', 'How the app speaks to you and shows numbers and times.')}
           notice={<>
@@ -353,6 +354,7 @@ const ProfileSettings: React.FC = () => {
           </SettingRow>
         </SettingsSection>
         <SettingsSection
+          id="device"
           title={pt('sections.device', 'On this device')}
           description={pt('sections.deviceSub', 'These stay on this device.')}
         >

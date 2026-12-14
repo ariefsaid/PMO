@@ -40,8 +40,12 @@ describe('AC-WAG-009 work-order area and group lists', () => {
     setup();
     const areas = screen.getByRole('region', { name: 'Work order areas' });
     expect(within(areas).getByText('North')).toBeVisible();
+    expect(within(within(areas).getByRole('table')).getByRole('columnheader', { name: 'Name' })).toBeVisible();
     expect(within(areas).queryByText('Retired')).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Work order groups' })).getByText('None yet')).toBeVisible();
+    const groups = screen.getByRole('region', { name: 'Work order groups' });
+    expect(groups.children[0]).toContainElement(within(groups).getByText('Work order groups'));
+    expect(groups.children[1]).toContainElement(within(groups).getByText('None yet'));
   });
 
   it('an Admin adds a group with a trimmed code and name', async () => {

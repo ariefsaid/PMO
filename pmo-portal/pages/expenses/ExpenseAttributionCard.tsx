@@ -47,6 +47,7 @@ export const ExpenseAttributionCard: React.FC<Props> = ({ claim, canEdit }) => {
   return (
     <RecordSection
       title={t('workOrderCost:expenseClaim.title', 'Work order and discipline')}
+      subline={t('expenseClaims:recordFrame.attribution', 'Where this expense is assigned.')}
       actions={canEdit && !editing && (
         <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{t('workOrderCost:expenseClaim.edit', 'Change')}</Button>
       )}

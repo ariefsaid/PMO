@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { TextArea } from '@/src/components/blocks/fields';
+import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { useVariationRoute } from '@/src/hooks/useSubcontract';
 import { useUsers } from '@/src/hooks/useUsers';
 import type { RequestPoVariationInput, SubcontractPoPositionRow } from '@/src/lib/db/subcontracts';

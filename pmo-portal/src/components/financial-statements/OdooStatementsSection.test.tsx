@@ -96,6 +96,7 @@ describe('OdooStatementsSection: populated', () => {
     mount(undefined, 'Finance', '/financial-statements?keep=preserve&periodKind=quarter&periodStart=2026-10-01');
 
     await screen.findByRole('table', { name: 'Trial balance' });
+    expect(screen.getByTestId('odoo-statement-period-count')).toHaveTextContent(String(catalogue.periods.length));
     expect(screen.getByLabelText('Period type')).toHaveValue('quarter');
     expect(screen.getByLabelText('Period')).toHaveValue('2026-10-01');
     expect(h.statement).toHaveBeenCalledWith({ statement: 'trial_balance', periodKind: 'quarter', periodStart: '2026-10-01' });

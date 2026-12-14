@@ -55,6 +55,9 @@ describe('OrgPerformanceIndices', () => {
   it('is read-only for a role that cannot manage it', () => {
     h.canManage = false;
     renderCard();
+    const setting = screen.getByRole('region', { name: 'Cost and schedule performance' });
+    expect(setting.children[0]).toContainElement(screen.getByText('Cost and schedule performance'));
+    expect(setting.children[1]).toContainElement(screen.getByTestId('org-performance-indices-readonly'));
     expect(screen.getByTestId('org-performance-indices-readonly').textContent).toContain('Only an Admin can change this.');
     expect(screen.queryByRole('checkbox')).toBeNull();
   });

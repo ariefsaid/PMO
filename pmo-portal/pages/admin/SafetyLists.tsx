@@ -80,17 +80,19 @@ const SafetyLists: React.FC = () => {
   const may = usePermission();
   if (!may('manage', 'safetyLists')) return null;
   return (
-    <section id="safety-records" tabIndex={-1} className="scroll-mt-4" aria-labelledby="safety-records-heading">
+    <section id="safety-records" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="safety-records-heading">
+      <div>
       <h2 id="safety-records-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.title', 'Safety records')}</h2>
       <p className="mt-3 max-w-prose text-control text-muted-foreground">
         {t('admin.helper', 'Daily safety records per work order. The check types, permit types and checklist items are yours: add what your sites use. Archiving hides an entry from new days; days that already use it keep it.')}
       </p>
-      <div className="mt-6 grid gap-6 md:grid-cols-3">
+      </div><div className="min-w-0"><div className="grid gap-6">
         <ListEditor kind="check_type" title={t('admin.checkTypes', 'Fitness check types')} />
         <ListEditor kind="permit_type" title={t('admin.permitTypes', 'Permit types')} />
         <ListEditor kind="checklist_item" title={t('admin.checklist', 'Pre-work checklist')} />
       </div>
       <SafetyTargets />
+      </div>
     </section>
   );
 };

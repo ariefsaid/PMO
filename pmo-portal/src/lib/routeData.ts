@@ -1,5 +1,5 @@
 import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries/useWorkOrders';
-import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
+import { billingReconciliationPageQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
 import { taskQuery } from './routeQueries/useTasks';
@@ -8,6 +8,12 @@ import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import type { QueryClient } from '@tanstack/react-query';
 import { projectBudgetPositionsQuery, projectOverviewQuery } from './projectRouteQueries';
+import { recordHistoryQuery } from './recordHistoryQuery';
+
+export function preloadProjectActivity(client: QueryClient, orgId: string, projectId: string): void {
+  if (!orgId || !projectId) return;
+  void client.prefetchInfiniteQuery(recordHistoryQuery(orgId, 'project', projectId, true));
+}
 
 /** Navigation uses the hooks' query factories and resolved real-role policy. */
 export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
@@ -43,13 +49,14 @@ export function preloadTask(client: QueryClient, orgId: string, id: string): voi
   });
 }
 
-export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {
-  // #3063: the page's own reads start WITH the navigation, not behind its mounts — the record, its
+export function preloadWorkOrder(client: QueryClient, orgId: string, id: string, options: { primaryOnly?: boolean } = {}): void {
+  // #3063: except on Checks, the page's own reads start WITH the navigation — the record, its
   // allocations with their contract lines in one read; the record names the project, so the BAST list starts
   // the moment it lands (still ahead of the page chunk), not one render behind the mounted page. Mounted
   // queries dedupe onto these cache entries. #3249: the record carries its project and its counts, so there
   // is no project read and no list read to start for them.
   void client.prefetchQuery(workOrderQuery(orgId, id));
+  if (options.primaryOnly) return;
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
   void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
     if (!row) return;
@@ -69,10 +76,9 @@ function preloadProjectAndOrders(client: QueryClient, orgId: string, projectId: 
   if (viewer) void client.prefetchQuery(projectWorkOrdersQuery(viewer, projectId));
 }
 
-/** The contract tab's shared project, work-order list and billing reconciliation reads. */
-export function preloadContractProject(client: QueryClient, orgId: string, projectId: string, canViewBilling: boolean, viewer?: ProjectOrdersViewer): void {
+/** The contract tab's shared project and work-order list reads. */
+export function preloadContractProject(client: QueryClient, orgId: string, projectId: string, _canViewBilling: boolean, viewer?: ProjectOrdersViewer): void {
   preloadProjectAndOrders(client, orgId, projectId, viewer);
-  if (canViewBilling) void client.prefetchQuery(billingReconciliationQuery(orgId, projectId, null));
 }
 
 export function preloadClaimDrawer(client: QueryClient, orgId: string, projectId: string, claimId: string): void {
@@ -83,5 +89,5 @@ export function preloadClaimDrawer(client: QueryClient, orgId: string, projectId
 
 export function preloadOrderReconciliation(client: QueryClient, orgId: string, projectId: string, workOrderId: string, viewer?: ProjectOrdersViewer): void {
   preloadProjectAndOrders(client, orgId, projectId, viewer);
-  void client.prefetchQuery(billingReconciliationQuery(orgId, projectId, workOrderId));
+  void client.prefetchQuery(billingReconciliationPageQuery(orgId, projectId, 0, workOrderId));
 }

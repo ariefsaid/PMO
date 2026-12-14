@@ -12,7 +12,7 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
 vi.mock('@/src/hooks/useDomainOwnershipMode', async () => await import('@/test/domainOwnershipMock'));
 
 vi.mock('@/src/hooks/useProcurementItemEligibility', () => ({ useProcurementItemEligibility: () => itemEligibility }));
-afterEach(() => { clearOwnershipCache(); itemEligibility.data = true; itemEligibility.isPending = false; itemEligibility.isError = false; itemEligibility.isFetching = false; recordPush.status = 'idle'; subcontractPosition.data = []; subcontractPosition.isPending = false; subcontractPosition.isError = false; });
+afterEach(() => { vi.unstubAllGlobals(); clearOwnershipCache(); itemEligibility.data = true; itemEligibility.isPending = false; itemEligibility.isError = false; itemEligibility.isFetching = false; recordPush.status = 'idle'; subcontractPosition.data = []; subcontractPosition.isPending = false; subcontractPosition.isError = false; });
 
 // OD-TAX-1 (#548): the money forms now PRE-SELECT the org's `default_tax_treatment`, which is a
 // live org read (`useOrgTaxDefault` → react-query + AuthContext). Only the READ is stubbed here —
@@ -34,7 +34,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -69,7 +69,7 @@ const detailState = {
   error: null as (Error & { code?: string }) | null,
   refetch: vi.fn(),
 };
-const linkedDocsState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[] }));
+const linkedDocsState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[], isPending: false }));
 const erpState = vi.hoisted(() => ({ data: [] as Record<string, unknown>[] }));
 const purchaseChoices = vi.hoisted(() => ({ data: [{ id: 'pur-1', title: 'Steel procurement', status: 'Ordered', project_id: 'proj-1', currency: 'USD', vendor: { name: 'Apex Supply' } }] as Record<string, unknown>[] }));
 const fileState = vi.hoisted(() => ({ files: [] as Record<string, unknown>[] }));
@@ -211,7 +211,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 
 const mockLinkErpDocuments = vi.fn().mockResolvedValue({ results: [] });
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({
-  useLinkedErpDocuments: () => ({ data: linkedDocsState.data, isError: false, isPending: false }),
+  useLinkedErpDocuments: () => ({ data: linkedDocsState.data, isError: false, isPending: linkedDocsState.isPending }),
   useLinkErpDocuments: () => ({ mutateAsync: mockLinkErpDocuments, isPending: false }),
   useUnlinkErpDocument: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -411,17 +411,26 @@ beforeEach(() => {
   mockDeleteItem.mockReset().mockResolvedValue(undefined);
   mockLinkErpDocuments.mockReset().mockResolvedValue({ results: [] });
   linkedDocsState.data = [];
+  linkedDocsState.isPending = false;
   erpState.data = [];
   fileState.files = [];
   recordPush.status = 'idle';
   sessionStorage.clear();
-  window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: query.includes('min-width'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+});
+
+it.each(['quotes', 'files'])('shows the purchase identity on %s while linked documents are loading', (tab) => {
+  linkedDocsState.isPending = true;
+  renderPage('proc-001', tab);
+  expect(screen.getByRole('heading', { level: 1, name: String(baseProcurement.title) })).toBeInTheDocument();
+  expect(document.querySelector('[data-first-content="ready"]')).not.toBeNull();
+  expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
 });
 
 describe('Procurement record floor controls', () => {
   it('floor: Phone Back to Procurement opens the procurement list', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Back to Procurement' }));
+    fireEvent.click(screen.getByTestId('mobile-back-bar').querySelector('button')!);
     expect(currentRoute()).toHaveTextContent(/^\/procurement$/);
   });
 
@@ -485,7 +494,8 @@ describe('Procurement record floor controls', () => {
     });
     const revokeObjectURL = vi.fn();
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    const NativeURL = URL;
+    vi.stubGlobal('URL', class extends NativeURL { static createObjectURL = createObjectURL; static revokeObjectURL = revokeObjectURL; });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'More procurement actions' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Export' }));
@@ -554,6 +564,13 @@ describe('Procurement record floor controls', () => {
     await userEvent.click(screen.getByRole('tab', { name: new RegExp(label) }));
     expect(screen.getByTestId(`procurement-tabpanel-${tab}`)).toBeInTheDocument();
     expect(currentRoute()).toHaveTextContent(`/procurement/proc-001/${tab}`);
+  });
+
+  it('lists the detail rows on the details tab, as on dev', () => {
+    renderPage('proc-001', 'details');
+    const panel = screen.getByTestId('procurement-tabpanel-details');
+    expect(within(panel).getByTestId('procurement-detail-dl').querySelectorAll('dt').length).toBeGreaterThan(1);
+    expect(within(panel).queryByRole('button', { name: /view overview/i })).not.toBeInTheDocument();
   });
 
   it('floor: Timeline record expansion shows its attached file actions', async () => {

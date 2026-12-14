@@ -1,4 +1,14 @@
 {
+  "recordFrame": {
+    "billing": "Termin penagihan untuk proyek ini.",
+    "attention": "Hal yang memerlukan keputusan atau tindak lanjut.",
+    "performance": "Kinerja proyek yang dicatat.",
+    "activity": "Catatan dan perubahan pada proyek ini.",
+    "tasks": "Tugas proyek yang ditugaskan kepada Anda.",
+    "money": "Posisi kontrak, penagihan, dan pembayaran.",
+    "budget": "Anggaran, komitmen, dan pengeluaran.",
+    "delivery": "Tahap proyek dan kemajuan pelaksanaan."
+  },
   "workOrderEligibility": {
     "checking": "Memeriksa kelayakan penerbitan…",
     "unavailable": "Kelayakan penerbitan tidak dapat diperiksa. Muat ulang halaman ini dan coba lagi."
@@ -251,7 +261,9 @@
           "noClient": "Proyek ini belum punya klien untuk ditagih. Atur klien proyek terlebih dahulu.",
           "claimKind": "Invoice tagihan ini dibuat dari persetujuannya, bukan dari sini.",
           "invoiceTotalInvalid": "Nilai neto tagihan ini nol, jadi tidak ada yang bisa diinvoice. Tarik tagihan ini.",
-          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang."
+          "totalMismatch": "Rincian tagihan ini tidak sesuai dengan totalnya. Tarik tagihan lalu susun ulang.",
+          "vatRateMissing": "Tarif PPN belum diatur",
+          "vatRateMissingDetail": "Proyek ini dikenai PPN tetapi belum memiliki tarif PPN. Atur tarifnya lewat Ubah nilai kontrak di proyek."
         },
         "withdrawn": "Ditarik",
         "kind": {
@@ -563,6 +575,8 @@
         "title": "Rekonsiliasi penagihan",
         "unknown": "Tidak diketahui",
         "loading": "Memuat rekonsiliasi…",
+        "previous": "Sebelumnya",
+        "next": "Berikutnya",
         "error": "Rekonsiliasi tidak dapat dimuat.",
         "empty": "Tidak ada item kontrak untuk direkonsiliasi.",
         "item": "Item",
@@ -1179,7 +1193,9 @@
       "headingFolders": "Folder proyek",
       "form": {
         "partialSave": "Detail dokumen tersimpan. Kategori belum dapat diubah. Coba lagi untuk menyelesaikan pemindahan."
-      }
+      },
+      "savedWithoutFile": "Dokumen tersimpan tanpa berkasnya. Klik Tambah dokumen lagi untuk mengulang unggahan.",
+      "uploadFailedNothingAdded": "Unggahan berkas gagal, jadi tidak ada dokumen yang ditambahkan. Detail dan berkas Anda masih ada di sini: klik Tambah dokumen untuk mencoba lagi."
     },
     "procurement": {
       "erpCard": {
@@ -1196,7 +1212,10 @@
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
         "searchTaskGroups": "Cari grup…",
-        "taskGroupNoun": "grup"
+        "taskGroupNoun": "grup",
+        "errors": {
+          "dueBeforeStart": "Tanggal jatuh tempo harus sama dengan atau setelah tanggal mulai."
+        }
       },
       "addTask": "Tambah tugas",
       "bulk": {
@@ -1526,7 +1545,8 @@
     "workOrderForm": {
       "area": "Wilayah",
       "errors": {
-        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada"
+        "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada",
+        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai."
       },
       "group": "Grup",
       "noArea": "Tanpa wilayah",
@@ -1627,6 +1647,10 @@
     "download": "Unduh berkas"
   },
   "rateCatalogue": {
+    "previousItems": "Item sebelumnya",
+    "nextItems": "Item berikutnya",
+    "previousRates": "Riwayat tarif sebelumnya",
+    "nextRates": "Riwayat tarif berikutnya",
     "title": "Daftar tarif",
     "loading": "Memuat tarif…",
     "loadError": "Tarif tidak dapat dimuat",

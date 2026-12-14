@@ -15,6 +15,7 @@ import { draftTickState, type DraftTickState } from './draftTickState';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { DataTable, type Column } from '@/src/components/templates/table';
 
 /** Readiness reads (an eligibility RPC and a live ERPNext precheck per draft) run for at most this many drafts at a time. */
 const CHECK_CAP = 10;
@@ -109,6 +110,40 @@ export function BudgetDraftReview() {
     'distribution-stale': t('draftReview.distributionStale', "The saved fiscal-year distribution no longer matches this draft. Review it on the project's Budget tab."),
   };
 
+  const draftColumns: Column<(typeof view)[number]>[] = [
+    {
+      key: 'select', header: <span className="sr-only">{t('draftReview.select', 'Select')}</span>, kind: 'actions',
+      cell: ({ row, tick }) => (
+        <Checkbox
+          label={t('draftReview.selectRow', { name: draftLabel(row), defaultValue: 'Select {{name}}' })}
+          checked={ticked.has(row.id) && tick === 'ready'}
+          disabled={tick !== 'ready' || running}
+          onChange={(on) => toggle(row.id, on)}
+        />
+      ),
+    },
+    {
+      key: 'project', header: t('draftReview.project', 'Project'), kind: 'text',
+      cell: ({ row }) => `${row.projectCode ? `${row.projectCode} · ` : ''}${row.projectName}`,
+    },
+    { key: 'draft', header: t('draftReview.budget', 'Draft'), kind: 'text', cell: ({ row }) => `v${row.version} ${row.name}` },
+    { key: 'total', header: t('draftReview.total', 'Total'), kind: 'money', cell: ({ row }) => money(row, row.total) },
+    {
+      key: 'mapped', header: t('draftReview.mapped', 'All categories mapped'), kind: 'text',
+      cell: ({ tick }) => (tick === 'checking' ? '…' : tick === 'check-failed' || tick === 'unchecked' ? '—' : tick === 'unmapped' ? t('draftReview.no', 'No') : t('draftReview.yes', 'Yes')),
+    },
+    {
+      key: 'source', header: t('draftReview.source', 'Source document'), kind: 'text',
+      cell: ({ row }) => (row.documentUrl
+        ? <a href={row.documentUrl} target="_blank" rel="noopener noreferrer" className="text-primary-text underline underline-offset-2">{t('draftReview.open', 'Open')}</a>
+        : <span className="text-muted-foreground">{t('draftReview.noDocument', 'None linked')}</span>),
+    },
+    {
+      key: 'status', header: t('draftReview.status', 'Status'), kind: 'status',
+      cell: ({ tick }) => (tick === 'ready' ? t('draftReview.ready', 'Ready') : tickReasons[tick]),
+    },
+  ];
+
   const activateSelected = async () => {
     setRunning(true);
     const next: RowResult[] = [];
@@ -187,49 +222,14 @@ export function BudgetDraftReview() {
         </div>
       )}
       {open && rows.length > 0 && (
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th scope="col" className="w-8 py-1"><span className="sr-only">{t('draftReview.select', 'Select')}</span></th>
-              <th scope="col" className="py-1">{t('draftReview.project', 'Project')}</th>
-              <th scope="col" className="py-1">{t('draftReview.budget', 'Draft')}</th>
-              <th scope="col" className="py-1 text-right tabular tabular-nums">{t('draftReview.total', 'Total')}</th>
-              <th scope="col" className="py-1">{t('draftReview.mapped', 'All categories mapped')}</th>
-              <th scope="col" className="py-1">{t('draftReview.source', 'Source document')}</th>
-              <th scope="col" className="py-1">{t('draftReview.status', 'Status')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.map(({ row, tick }) => {
-              const label = draftLabel(row);
-              return (
-                <tr key={row.id} className="border-t border-border">
-                  <td className="py-1.5">
-                    <Checkbox
-                      label={t('draftReview.selectRow', { name: label, defaultValue: 'Select {{name}}' })}
-                      checked={ticked.has(row.id) && tick === 'ready'}
-                      disabled={tick !== 'ready' || running}
-                      onChange={(on) => toggle(row.id, on)}
-                    />
-                  </td>
-                  <td className="py-1.5">{row.projectCode ? `${row.projectCode} · ` : ''}{row.projectName}</td>
-                  <td className="py-1.5">v{row.version} {row.name}</td>
-                  <td className="py-1.5 text-right tabular-nums">{money(row, row.total)}</td>
-                  <td className="py-1.5">{tick === 'checking' ? '…' : tick === 'check-failed' || tick === 'unchecked' ? '—' : tick === 'unmapped' ? t('draftReview.no', 'No') : t('draftReview.yes', 'Yes')}</td>
-                  <td className="py-1.5">
-                    {row.documentUrl
-                      ? <a href={row.documentUrl} target="_blank" rel="noopener noreferrer" className="text-primary-text underline underline-offset-2">{t('draftReview.open', 'Open')}</a>
-                      : <span className="text-muted-foreground">{t('draftReview.noDocument', 'None linked')}</span>}
-                  </td>
-                  <td className="py-1.5">
-                    {tick === 'ready' ? t('draftReview.ready', 'Ready') : tickReasons[tick]}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="mt-3">
+        <DataTable tableId="budget-draft-review"
+          embedded
+          rows={view}
+          columns={draftColumns}
+          rowKey={({ row }) => row.id}
+          sortable={false}
+        />
         {rows.length > checkedCount && (
           <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
             {t('draftReview.checkedOf', { checked: checkedCount, total: rows.length, defaultValue: 'Readiness checked for {{checked}} of {{total}} drafts' })}

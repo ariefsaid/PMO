@@ -94,7 +94,8 @@ test('AC-WDT-014 a non-working date is left out of the month spread, and both sc
     await expect(daily).toBeVisible({ timeout: 15_000 });
     const listedRow = daily.getByTestId('wo-daily-row-' + listedDate);
     await expect(listedRow).toContainText('Non-working day: Closure ' + suffix);
-    await expect(listedRow.locator('td').first()).toHaveText('—');
+    // The shared table shows each day as a card in this panel width, so the target is a labelled value, not the first cell.
+    await expect(listedRow.getByText('Target', { exact: true }).locator('xpath=following-sibling::*[1]')).toHaveText('—');
     await shots(page, daily, 'work-order-daily-target');
     const mtdTarget = (await daily.getByTestId('wo-daily-mtd-target').textContent()) ?? '';
     expect(mtdTarget).not.toBe('');

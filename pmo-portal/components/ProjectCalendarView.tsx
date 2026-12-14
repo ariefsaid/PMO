@@ -18,7 +18,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { MilestoneDate } from '@/src/lib/db/milestones';
 import { formatWeekdayMonthDay, formatWeekdayShort } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { getDateFnsLocale } from '@/src/lib/locale/activeLocale';
+import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 
 type CalEventKind = 'start' | 'end' | 'milestone';

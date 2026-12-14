@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -76,35 +77,35 @@ const DisciplineProfit: React.FC<Props> = ({ projectId }) => {
     ? <p role="status" className="text-sm text-muted-foreground">{t('profit.restricted', 'Restricted')}</p>
     : profit.currencies.length === 0 || profit.currencies.every((c) => c.rows.length === 0)
       ? <p role="status" className="text-sm text-muted-foreground">{t('profit.empty', 'No validated revenue or cost per discipline yet.')}</p>
-      : profit.currencies.map((c) => (
-        <div key={c.currency} className="overflow-x-auto" data-testid={`discipline-profit-${c.currency}`}>
-          <table className="w-full text-sm">
-            <caption className="py-1 text-left font-medium">{c.currency}</caption>
-            <thead><tr className="text-right text-muted-foreground">
-              <th scope="col" className="py-1 pr-4 text-left font-normal">{t('profit.col.discipline', 'Discipline')}</th>
-              <th scope="col" className="py-1 pr-4 font-normal">{t('profit.col.revenue', 'Revenue')}</th>
-              <th scope="col" className="py-1 pr-4 font-normal">{t('profit.col.direct', 'Direct cost')}</th>
-              <th scope="col" className="py-1 pr-4 font-normal">{t('profit.col.shared', 'Shared cost')}</th>
-              <th scope="col" className="py-1 pr-4 font-normal">{t('profit.col.after', 'Margin after shared cost')}</th>
-              <th scope="col" className="py-1 font-normal">{t('profit.col.before', 'Margin before shared cost')}</th>
-            </tr></thead>
-            <tbody>
-              {[...c.rows, c.total].map((r: ProfitRow) => (
-                <tr key={r.key} className={r.kind === 'total' ? 'border-t border-border font-semibold' : 'border-t border-border'} data-testid={`discipline-profit-row-${r.kind === 'discipline' ? (r.disciplineId ?? 'none') : r.kind}`}>
-                  <th scope="row" className="py-1 pr-4 text-left font-normal">
-                    {r.kind === 'total' ? t('profit.total', 'Project total') : r.kind === 'unassigned' ? t('profit.notAssigned', 'Not assigned') : nameOf(r.disciplineId)}
-                  </th>
-                  <td className="py-1 pr-4 text-right tabular-nums">{r.kind === 'unassigned' ? '' : money(r.revenue, r.currency)}</td>
-                  <td className="py-1 pr-4 text-right tabular-nums">{r.kind === 'unassigned' ? '' : money(r.direct, r.currency)}</td>
-                  <td className="py-1 pr-4 text-right tabular-nums">{money(r.allocated, r.currency)}</td>
-                  <td className="py-1 pr-4 text-right tabular-nums" data-testid="discipline-profit-after">{r.kind === 'unassigned' ? '' : figureText(r.marginAfter, r.currency)}</td>
-                  <td className="py-1 text-right tabular-nums" data-testid="discipline-profit-before">{r.kind === 'unassigned' ? '' : figureText(r.marginBefore, r.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ));
+      : profit.currencies.map((c) => {
+        const columns: Column<ProfitRow>[] = [
+          {
+            key: 'discipline',
+            header: t('profit.col.discipline', 'Discipline'),
+            rowHeader: true,
+            cell: (r) => <span className={r.kind === 'total' ? 'font-semibold' : undefined}>{r.kind === 'total' ? t('profit.total', 'Project total') : r.kind === 'unassigned' ? t('profit.notAssigned', 'Not assigned') : nameOf(r.disciplineId)}</span>,
+          },
+          { key: 'revenue', header: t('profit.col.revenue', 'Revenue'), kind: 'money', cell: (r) => (r.kind === 'unassigned' ? '' : <span className={r.kind === 'total' ? 'font-semibold' : undefined}>{money(r.revenue, r.currency)}</span>) },
+          { key: 'direct', header: t('profit.col.direct', 'Direct cost'), kind: 'money', cell: (r) => (r.kind === 'unassigned' ? '' : <span className={r.kind === 'total' ? 'font-semibold' : undefined}>{money(r.direct, r.currency)}</span>) },
+          { key: 'shared', header: t('profit.col.shared', 'Shared cost'), kind: 'money', cell: (r) => <span className={r.kind === 'total' ? 'font-semibold' : undefined}>{money(r.allocated, r.currency)}</span> },
+          { key: 'after', header: t('profit.col.after', 'Margin after shared cost'), align: 'num', cell: (r) => <span data-testid="discipline-profit-after" className={r.kind === 'total' ? 'font-semibold' : undefined}>{r.kind === 'unassigned' ? '' : figureText(r.marginAfter, r.currency)}</span> },
+          { key: 'before', header: t('profit.col.before', 'Margin before shared cost'), align: 'num', cell: (r) => <span data-testid="discipline-profit-before" className={r.kind === 'total' ? 'font-semibold' : undefined}>{r.kind === 'unassigned' ? '' : figureText(r.marginBefore, r.currency)}</span> },
+        ];
+        return (
+          <div key={c.currency} data-testid={`discipline-profit-${c.currency}`}>
+            <p className="py-1 text-left font-medium">{c.currency}</p>
+            <DataTable<ProfitRow> tableId="discipline-profit"
+              embedded
+              sortable={false}
+              rows={[...c.rows, c.total]}
+              columns={columns}
+              rowKey={(r) => r.key}
+              rowTestId={(r) => `discipline-profit-row-${r.kind === 'discipline' ? (r.disciplineId ?? 'none') : r.kind}`}
+              accessibleName={c.currency}
+            />
+          </div>
+        );
+      });
 
   return (
     <Card className="min-w-0" data-testid="discipline-profit">

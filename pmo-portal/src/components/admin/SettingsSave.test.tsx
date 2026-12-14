@@ -7,13 +7,24 @@ import { useSettingsSaveEntry } from './settingsSaveContext';
 function Setting({ name, write }: { name: string; write: (value: string) => Promise<void> }) {
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState('');
-  useSettingsSaveEntry({ dirty: value !== saved, invalid: value === 'invalid', save: async () => { await write(value); setSaved(value); } });
+  useSettingsSaveEntry({ dirty: value !== saved, invalid: value === 'invalid', reset: () => setValue(saved), save: async () => { await write(value); setSaved(value); } });
   return <label>{name}<input value={value} onChange={(e) => setValue(e.target.value)} /></label>;
 }
 function mount(first: (value: string) => Promise<void>, second: (value: string) => Promise<void>) {
   render(<SettingsSaveProvider><SettingsSaveAction /><Setting name="First" write={first} /><Setting name="Second" write={second} /></SettingsSaveProvider>);
 }
 describe('One settings-page save', () => {
+  it('resets all changed drafts to their saved values without writing', () => {
+    const first = vi.fn(); const second = vi.fn(); mount(first, second);
+    fireEvent.change(screen.getByLabelText('First'), { target: { value: 'invalid' } });
+    fireEvent.change(screen.getByLabelText('Second'), { target: { value: 'two' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByLabelText('First')).toHaveValue('');
+    expect(screen.getByLabelText('Second')).toHaveValue('');
+    expect(first).not.toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  });
   it('saves every changed setting once, leaving unchanged settings alone', async () => {
     const first = vi.fn().mockResolvedValue(undefined); const second = vi.fn().mockResolvedValue(undefined);
     mount(first, second);

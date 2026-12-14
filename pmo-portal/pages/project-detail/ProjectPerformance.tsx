@@ -10,6 +10,7 @@ import { deriveProjectPerformance } from '@/src/lib/workOrderPerformance';
 import { Link } from 'react-router';
 import { PerformanceFigures } from '../work-order-detail/PerformanceIndices';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 /**
  * The project's cost and schedule indices beside the S-curve (#2597, FR-CSP-010). The project figure is the ratio of
@@ -18,18 +19,18 @@ import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
  */
 export const ProjectPerformance: React.FC<{ projectId: string }> = ({ projectId }) => {
   const inScope = React.useContext(ProjectMoneyScopeContext);
-  if (!inScope) return null;
+  const afterFirstData = useAfterFirstData();
+  if (!inScope || !afterFirstData) return null;
   return <PerformanceGate><ProjectPerformancePanel projectId={projectId} /></PerformanceGate>;
 };
 
 /**
- * Starts the panel's own read (same key, same gate, same scope) as soon as the project is known, instead of after the
- * Overview's summaries have landed: the settings read and the performance read then overlap the Overview read rather
- * than following it. Renders nothing; where the panel makes no request (off, no right, outside the money scope), this makes none.
+ * Starts the lower panel's read after first content. It uses the same key, permission and money scope as the panel.
  */
 export const ProjectPerformancePrefetch: React.FC<{ projectId: string }> = ({ projectId }) => {
   const inScope = React.useContext(ProjectMoneyScopeContext);
-  if (!inScope) return null;
+  const afterFirstData = useAfterFirstData();
+  if (!inScope || !afterFirstData) return null;
   return <PerformanceGate><PerformanceRead projectId={projectId} /></PerformanceGate>;
 };
 
@@ -42,10 +43,10 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
-  if (query.isPending) return <RecordSection title={title} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  if (query.isPending) return <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
   if (query.isError || !query.data) {
     return (
-      <RecordSection title={title} className="mt-[var(--space-section)]" data-testid="project-performance">
+      <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance">
         <ListState variant="error" title={t('performance.loadError', "Couldn't load cost and schedule performance")} retryLabel={t('performance.retry', 'Try again')} onRetry={() => void query.refetch()} />
       </RecordSection>
     );
@@ -57,7 +58,7 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const workOrders = rows.filter((row) => row.status === 'Issued' || row.status === 'Closed');
   return (
     <Card className="mt-[var(--space-section)] min-w-0" data-testid="project-performance">
-      <CardHead level={2}>{title}</CardHead>
+      <CardHead level={2} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')}>{title}</CardHead>
       <CardPad className="space-y-4 pt-0">
         <PerformanceFigures performance={project} currency={currency} bands={bands} idPrefix="project-performance" />
         <div className="text-control text-muted-foreground">

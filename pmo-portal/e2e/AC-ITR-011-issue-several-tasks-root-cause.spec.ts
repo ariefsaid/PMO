@@ -47,7 +47,7 @@ test('AC-ITR-011: several tasks and a root cause survive closing the issue', asy
 
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await page.getByTestId('incident-root-cause-add').click();
-  await page.getByLabel('Root cause').fill('Wrong fixing spec');
+  await page.getByRole('textbox', { name: 'Root cause' }).fill('Wrong fixing spec');
   await page.getByTestId('incident-root-cause-save').click();
   await expect(page.getByTestId('incident-root-cause')).toContainText('Wrong fixing spec', { timeout: 20_000 });
 

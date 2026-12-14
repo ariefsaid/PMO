@@ -123,7 +123,7 @@ describe('AC-PRJUX-004 — blank-name manager profiles get a readable label and 
 
   it('AC-PRJUX-004: the PM option for a blank-name profile has a nonempty, readable label', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^add filter$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 }));
     await userEvent.click(await screen.findByRole('option', { name: 'Project manager' }));
     await userEvent.click(await screen.findByRole('option', { name: 'is' }));
     const blankOption = await screen.findByRole('option', { name: /unnamed user/i });

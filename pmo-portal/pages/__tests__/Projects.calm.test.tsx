@@ -120,9 +120,11 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
   it('classification fields live inside the one filter builder (no second trigger)', async () => {
     renderPage();
     expect(screen.queryByRole('button', { name: /^Classification/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Add filter$/ })).toHaveLength(1);
+    expect(await screen.findAllByRole('button', { name: /^Add filter$/ })).toHaveLength(1);
     expect(screen.queryByLabelText('Filter by service line')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
+    const options = screen.queryByRole('button', { name: /^Options/i });
+    if (options) await userEvent.click(options);
+    await userEvent.click(await screen.findByRole('button', { name: /^Add filter$/ }, { timeout: 5000 }));
     expect(await screen.findByRole('option', { name: 'Service line' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Customer' })).toBeInTheDocument();
   });
@@ -175,7 +177,9 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     })));
     clientsState.data = []; companiesState.data = [];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
+    const options = screen.queryByRole('button', { name: /^Options/i });
+    if (options) await userEvent.click(options);
+    await userEvent.click(await screen.findByRole('button', { name: /^Add filter$/ }, { timeout: 5000 }));
     await userEvent.click(await screen.findByRole('option', { name: 'Customer' }));
     expect(screen.queryByText('No options available')).not.toBeInTheDocument();
     clientsState.isPending = true; companiesState.isPending = true;
@@ -193,6 +197,7 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     })));
     clientsState.isError = true; clientsState.isSuccess = false;
     renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /^Options/i }));
     const panel = screen.getByTestId('project-filter-builder');
     expect(within(panel).getByRole('alert')).toHaveTextContent("Couldn't load options");
     expect(within(panel).getByRole('button', { name: 'Retry' })).toBeInTheDocument();

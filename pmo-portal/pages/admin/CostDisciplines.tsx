@@ -1,4 +1,6 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -67,11 +69,12 @@ export default function CostDisciplines() {
     }
   };
 
-  return <section aria-label={title} className="space-y-4">
-    <div className="flex items-center justify-between gap-3">
+  return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
+    <div>
       <h3 className="text-base font-semibold">{title}</h3>
-      {canCreate && rows.length > 0 && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
     </div>
+    <div className="min-w-0 space-y-3">
+      {canCreate && rows.length > 0 && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
     {query.isError ? (
       <ListState variant="error" title={t('workOrderCost:disciplines.loadError', "Couldn't load the disciplines")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
     ) : !query.data ? (
@@ -82,7 +85,7 @@ export default function CostDisciplines() {
         {canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
       </div>
     ) : (
-      <table className="w-full text-sm">
+      <Table containerClassName="contents" className="w-full text-sm">
         <thead>
           <tr className="text-left text-muted-foreground">
             <th scope="col" className="py-2 pr-4 font-normal">{t('workOrderCost:disciplines.code', 'Code')}</th>
@@ -104,9 +107,10 @@ export default function CostDisciplines() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     )}
-    {!canCreate && <p className="text-sm text-muted-foreground">{t('workOrderCost:disciplines.adminOnly', 'Only an Admin can change the discipline list.')}</p>}
+    {!canCreate && <AdminOnlyNotice className="text-sm text-muted-foreground">{t('workOrderCost:disciplines.adminOnly', 'Only an Admin can change the discipline list.')}</AdminOnlyNotice>}
+    </div>
     {form && <DisciplineForm target={form} pending={save.isPending} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {

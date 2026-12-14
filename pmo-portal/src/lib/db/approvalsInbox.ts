@@ -38,10 +38,10 @@ const rowsOf = (v: Json | undefined): RawRows | undefined => (Array.isArray(v) ?
 const flagOf = (v: Json | undefined): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 
 /** `viewRole` is the role the page narrowed the timesheet manager queue by; the database still decides which rows exist. */
-export async function readApprovalsInbox(viewRole: Role | null): Promise<ApprovalsInboxRaw> {
+export async function readApprovalsInbox(viewRole: Role | null, client: typeof supabase = supabase): Promise<ApprovalsInboxRaw> {
   const { data, error } = viewRole
-    ? await supabase.rpc('approvals_inbox', { p_view_role: viewRole })
-    : await supabase.rpc('approvals_inbox');
+    ? await client.rpc('approvals_inbox', { p_view_role: viewRole })
+    : await client.rpc('approvals_inbox');
   if (error) throw toAppError(error);
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.failed)) {
     throw new AppError('Approvals inbox unavailable', 'PGRST103');

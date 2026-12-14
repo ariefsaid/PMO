@@ -5,8 +5,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 import { chartTheme, tintStatusFill } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
-import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { tooltipContentStyle, tooltipLabelStyle, tooltipCursorFill, axisTickStyle } from './chartChrome';
 
 export interface StatusDatum<S extends string> {
@@ -63,14 +63,13 @@ export function StatusBarChart<S extends string>({
   compactYAxis,
 }: StatusBarChartProps<S>) {
   const { t } = useTranslation();
-  const prefersReducedMotion = usePrefersReducedMotion();
   const isNarrow = useIsNarrow();
   const descriptionId = useId();
 
   const total = useMemo(() => data.reduce((amount, datum) => amount + datum.count, 0), [data]);
   const chartDataDescription = t('dashboard:executive.chartDataTableDescription', 'The chart values are listed in the following data table.');
   const chartDataTable = (
-    <table className="sr-only" aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
+    <div className="sr-only"><Table aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
       <thead>
         <tr>
           <th scope="col">{t('dashboard:executive.chartTableStatus', 'Status')}</th>
@@ -91,7 +90,7 @@ export function StatusBarChart<S extends string>({
           <td className="text-right tabular tabular-nums">{total}</td>
         </tr>
       </tfoot>
-    </table>
+    </Table></div>
   );
 
   return (
@@ -134,7 +133,7 @@ export function StatusBarChart<S extends string>({
             labelStyle={tooltipLabelStyle}
             cursor={tooltipCursorFill}
           />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={!prefersReducedMotion}>
+          <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={false}>
             {data.map((d) => (
               // Tinted status-hue fill (Tinted-Status Rule) — never a saturated
               // categorical fill. The solid hue is reserved for the legend dot.

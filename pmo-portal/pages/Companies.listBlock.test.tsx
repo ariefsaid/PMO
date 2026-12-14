@@ -32,7 +32,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompaniesPage: (input: { type: string; search: string; page: number; pageSize: number }) => {
-    h.lastInput = input;
+    if (input.pageSize !== 1) h.lastInput = input;
     const q = input.search.trim().toLowerCase();
     const matching = h.directory.filter((company) =>
       (input.type === 'All' || company.type === input.type)
@@ -47,6 +47,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
       refetch: h.refetch,
     };
   },
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: null, isPending: false, isError: false }),
   useCompaniesExportAll: () => ({ mutateAsync: h.exportAll, isPending: false }),
   useCompanyMutations: () => ({
@@ -110,6 +111,11 @@ afterEach(() => {
 });
 
 describe('a Procurement Manager runs the companies directory', () => {
+  it('accounts for internal companies alongside clients and suppliers', async () => {
+    mount();
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('3 companies, 1 client, 1 supplier, 1 internal'));
+  });
+
   it('finds a company by name and shows only the suppliers', async () => {
     mount();
     expect(await screen.findByText('Atlas Energy')).toBeInTheDocument();

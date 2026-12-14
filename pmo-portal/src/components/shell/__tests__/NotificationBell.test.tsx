@@ -160,7 +160,8 @@ describe('NotificationBell', () => {
     const bell = await screen.findByRole('button', { name: /notifications/i });
     await userEvent.click(bell);
 
-    const list = await screen.findByRole('list', { name: /notifications/i });
+    expect(await screen.findByText('Newer')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: /notifications/i });
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText('Newer')).toBeInTheDocument();

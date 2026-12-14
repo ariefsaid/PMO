@@ -1,4 +1,11 @@
 {
+  "recordFrame": {
+    "reports": "Laporan harian untuk perintah kerja ini.",
+    "responsible": "Penanggung jawab perintah kerja ini.",
+    "scope": "Baris kontrak yang dialokasikan dan kemajuan yang diterima.",
+    "curve": "Kemajuan yang direncanakan dan diterima dari waktu ke waktu.",
+    "crews": "Orang yang dijadwalkan untuk perintah kerja ini hari ini."
+  },
   "back": "$t(common:terms.clientWorkOrder)",
   "errorTitle": "$t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
   "notFound": "$t(common:terms.clientWorkOrder) tidak ditemukan",
@@ -399,6 +406,10 @@
     "importTakeoff": "Impor take-off"
   },
   "missing": {
+    "exportError": "Tidak dapat mengekspor item yang kurang. Coba lagi.",
+    "pageEmpty": "Tidak ada item yang kurang di halaman ini.",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
     "title": "Masih kurang",
     "export": "Ekspor CSV",
     "fileStem": "Kekurangan",
@@ -509,7 +520,9 @@
       "late": "Terlambat",
       "over": "Melebihi anggaran",
       "lateShow": "Tampilkan $t(common:terms.clientWorkOrder) yang terlambat ({{count}})",
-      "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})"
+      "overShow": "Tampilkan $t(common:terms.clientWorkOrder) yang melebihi anggaran ({{count}})",
+      "ofWorkOrders_one": "dari {{count}} perintah kerja",
+      "ofWorkOrders_other": "dari {{count}} perintah kerja"
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",

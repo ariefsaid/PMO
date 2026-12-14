@@ -1,4 +1,7 @@
 {
+  "receiptActivity": { "description": "Tanggal yang tersedia pada catatan ini.", "date": "Tanggal pembayaran" },
+  "budgetCategoryCount_one": "{{count}} kategori anggaran",
+  "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
     "waiting": {
       "nobody": "Saat ini tidak ada Keuangan atau Admin lain yang dapat menyetujui invoice ini.",
@@ -75,6 +78,9 @@
     "earnedNotInvoiced": "{{amount}} sudah diperoleh, belum ditagih",
     "revenueSummary": "Diperoleh {{earned}} · Ditagih {{invoiced}} · Sisa kontrak {{backlog}} · sampai {{month}} · sebelum pajak",
     "showMonthlyTotals": "Tampilkan total bulanan",
+    "reportView": "Tampilan laporan",
+    "projectsOnly": "Hanya proyek",
+    "projectsAndMonthly": "Proyek dan total bulanan",
     "hideMonthlyTotals": "Sembunyikan total bulanan",
     "monthlyTotalsCount": "{{count}} bulan",
     "export": "Ekspor",
@@ -101,6 +107,9 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "reviewInvoice": "Tinjau invoice",
+    "invoiceCount": "{{count}} tagihan",
+    "paymentCount": "{{count}} pembayaran diterima",
     "panelAmounts": "Jumlah",
     "panelDetails": "Rincian",
     "title": "Piutang",
@@ -230,10 +239,12 @@
     "exportList": "Ekspor",
     "receiptUnknown_one": "{{count}} jumlah penerimaan tidak diketahui",
     "receiptUnknown_other": "{{count}} jumlah penerimaan tidak diketahui",
-    "vsLastMonthWithAmount": "{{delta}} dibanding bulan lalu ({{previous}})",
     "allocation": "Alokasi",
     "unappliedOnly": "Ada kas belum teralokasi",
-    "groupStatus": "Kelompok: Status"
+    "groupStatus": "Kelompok: Status",
+    "overdueContext": "melewati tanggal jatuh tempo",
+    "dueSoonContext": "jatuh tempo dalam 30 hari",
+    "receivedContext": "pembayaran bulan ini"
   },
   "invoices": {
     "clearProject": "Hapus filter proyek"
@@ -249,6 +260,8 @@
     "journalLabel": "Diterima di",
     "figuresNotReported": "Tidak dilaporkan: {{figures}}.",
     "invoicesThisPaymentSettled": "Invoice yang dilunasi pembayaran ini",
+    "allocationsUnavailable": "Rincian alokasi tidak tersedia",
+    "noAllocations": "Belum ada invoice yang dialokasikan",
     "apply": {
       "title": "Terapkan ke invoice",
       "subtitle": "{{amount}} belum diterapkan",
@@ -294,6 +307,8 @@
     "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
+    "availablePeriods": "Periode tersedia",
+    "statementLines": "Baris laporan",
     "amountsIn": "Jumlah dalam",
     "forThePeriod": "Untuk periode",
     "periodShown": "Periode yang ditampilkan",
@@ -1182,6 +1197,7 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",
     "filterProject": "Proyek",
@@ -1207,6 +1223,7 @@
     "columnTotal": "Total {{amount}}"
   },
   "billingPlan": {
+    "countLine": "{{count}} kandidat penagihan",
     "title": "Rencana penagihan",
     "entryLink": "Rencana penagihan",
     "statement": "Hanya kandidat. Tidak ada yang membuat klaim atau invoice dari sini.",
@@ -1277,6 +1294,7 @@
     "attribution": "Atribusi proyek"
   },
   "record": {
+    "activity": "Aktivitas",
     "overview": "Ringkasan",
     "invoiceSections": "Bagian invoice",
     "receiptSections": "Bagian penerimaan"

@@ -1,4 +1,5 @@
 {
+  "loadedCount": "{{count}} certificates loaded, more available",
   "actions": {
     "acceptance": "Prepare acceptance",
     "approve": "Approve",

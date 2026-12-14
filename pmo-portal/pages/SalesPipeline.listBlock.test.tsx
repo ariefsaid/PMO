@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 /**
  * #3286 role-job test — Sales pipeline, job role Project Manager.
@@ -16,6 +17,8 @@ import { renderWithQueryClient } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
   exportXlsx: vi.fn(async () => undefined),
+  wonEnabled: undefined as boolean | undefined,
+  lostEnabled: undefined as boolean | undefined,
 }));
 
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
@@ -53,8 +56,8 @@ const projects = [
 
 vi.mock('@/src/hooks/useDashboard', () => ({
   useSalesPipeline: () => ({ data: { stages, projects }, isPending: false, isError: false, refetch: vi.fn() }),
-  useLostDeals: () => ({ data: [], isPending: false, isError: false }),
-  useWonDeals: () => ({ data: [], isPending: false, isError: false }),
+  useLostDeals: (enabled?: boolean) => { h.lostEnabled = enabled; return { data: enabled === false ? undefined : [], isPending: enabled === false, isError: false }; },
+  useWonDeals: (enabled?: boolean) => { h.wonEnabled = enabled; return { data: enabled === false ? undefined : [], isPending: enabled === false, isError: false }; },
 }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjectMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false } }),
@@ -82,9 +85,36 @@ const url = () => screen.getByTestId('location-probe').getAttribute('data-search
 
 beforeEach(() => {
   h.exportXlsx.mockClear();
+  h.wonEnabled = undefined; h.lostEnabled = undefined;
+});
+
+it('shows open pipeline rows before starting the Won and Lost reads', async () => {
+  const tree = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><MemoryRouter initialEntries={['/sales?view=table']}><SalesPipeline /></MemoryRouter></AfterFirstDataContext.Provider>;
+  const view = renderWithQueryClient(tree(false));
+  expect((await screen.findAllByText('Northwind ERP Rollout')).length).toBeGreaterThan(0);
+  expect(h.wonEnabled).toBe(false);
+  expect(h.lostEnabled).toBe(false);
+  // No count is claimed yet, but the line keeps its height so the header does not grow when the reads land.
+  expect(screen.getByTestId('list-page-count').textContent?.trim()).toBe('');
+  view.rerender(tree(true));
+  expect(h.wonEnabled).toBe(true);
+  expect(h.lostEnabled).toBe(true);
+});
+
+it('starts the requested Won scope even before secondary reads', () => {
+  renderWithQueryClient(<AfterFirstDataContext.Provider value={false}><MemoryRouter initialEntries={['/sales?view=table&scope=Won']}><SalesPipeline /></MemoryRouter></AfterFirstDataContext.Provider>);
+  expect(h.wonEnabled).toBe(true);
+  expect(h.lostEnabled).toBe(false);
 });
 
 describe('a Project Manager runs the sales pipeline list', () => {
+  it('heads the dashboard page above the list card, which holds the table', async () => {
+    mount();
+    const table = await screen.findByRole('table');
+    // The sales pipeline is a dashboard page: its title and figures sit on the page, the list sits in a card.
+    expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
+    expect(table.closest('[data-slot="card"]')).not.toBeNull();
+  });
   it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {
     mount();
     const table = await inTable();

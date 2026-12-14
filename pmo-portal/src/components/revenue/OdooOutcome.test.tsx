@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { axe } from 'jest-axe';
 
-vi.mock('@/src/lib/format', async (orig) => ({ ...(await orig<typeof import('@/src/lib/format')>()), formatRelativeTime: (iso: string | null) => (iso ? '3 minutes ago' : '—') }));
+vi.mock('@/src/lib/relativeTime', async (orig) => ({ ...(await orig<typeof import('@/src/lib/relativeTime')>()), formatRelativeTime: (iso: string | null) => (iso ? '3 minutes ago' : '—') }));
 import { OdooOutcome } from './OdooOutcome';
 
 afterEach(cleanup);

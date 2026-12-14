@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, signIn } from '../helpers';
+import { revealDeferredSlots } from '../support/contractWork';
 import { inDays } from '../support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 import { formatExactMoney } from '../../src/lib/format';
@@ -65,7 +66,7 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   await signIn(page, 'pm@acme.test');
   await page.goto(`/work-orders/${wo.id}`);
   // The sections block sits below the first screen and mounts when it comes near (#3079): scroll to it, as a person would.
-  await page.locator('[data-near-viewport]').first().scrollIntoViewIfNeeded();
+  await revealDeferredSlots(page);
   const block = page.getByTestId('wo-page-sections');
   await expect(block.getByTestId('wo-sections-empty')).toBeVisible();
   for (const [code, name] of [['A', 'North block'], ['B', 'South block']] as const) {
@@ -139,7 +140,7 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   await signIn(page, 'pm@acme.test');
   await page.goto(`/work-orders/${wo.id}`);
   // The sections block sits below the first screen and mounts when it comes near (#3079): scroll to it, as a person would.
-  await page.locator('[data-near-viewport]').first().scrollIntoViewIfNeeded();
+  await revealDeferredSlots(page);
   const roll = page.getByTestId('wo-page-sections');
   await roll.getByRole('combobox', { name: 'Readiness of A' }).selectOption('ready');
   await expect(roll.getByText('1 of 2 ready')).toBeVisible({ timeout: 15_000 });
@@ -170,6 +171,6 @@ test('AC-WOS-020: the engineer reads section progress for live tasks only', asyn
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/work-orders/${wo.id}`);
   // The sections block sits below the first screen and mounts when it comes near (#3079): scroll to it, as a person would.
-  await page.locator('[data-near-viewport]').first().scrollIntoViewIfNeeded();
+  await revealDeferredSlots(page);
   await expect(page.getByTestId('wo-section-P')).toContainText('0 of 1 tasks done');
 });

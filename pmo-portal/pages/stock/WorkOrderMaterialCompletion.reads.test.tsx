@@ -38,7 +38,7 @@ describe('WorkOrderMaterialCompletion reads (#3344)', () => {
     render(
       <AuthContext.Provider value={auth}>
         <QueryClientProvider client={client}>
-          <MemoryRouter initialEntries={['/work-orders/wo1/material-completion']}>
+          <MemoryRouter initialEntries={['/work-orders/00000000-0000-4000-8000-000000000001/material-completion']}>
             <Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes>
           </MemoryRouter>
         </QueryClientProvider>

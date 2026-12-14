@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { QCR_PAGE_SIZE } from '@/src/lib/db/quantityChanges';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -75,13 +77,11 @@ const QuantityChanges: React.FC = () => {
     setParams(next);
   };
 
-  // The read is one page with `hasMore` and no exact total, so "Showing n of N" only speaks when
-  // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
-  const completeOnOnePage = !list.isPending && !list.isError && !!list.data && !list.data.hasMore;
-
   return (
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
+      count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
       exportImport={{
@@ -109,7 +109,6 @@ const QuantityChanges: React.FC = () => {
         options: quantityChangeGroupOptions(t),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={completeOnOnePage && list.data ? { shown: list.data.rows.length, total: list.data.rows.length } : undefined}
       mobileToolbarTestId="qcr-mobile-toolbar"
       desktopToolbarTestId="qcr-toolbar-row"
       mobileCountTestId="qcr-mobile-count"
@@ -125,38 +124,71 @@ const QuantityChanges: React.FC = () => {
         ) : over.data.length === 0 ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.none', 'No contract line is over its contract quantity')}</p>
         ) : (
-          <div className="overflow-x-auto" data-testid="qcr-over-list">
-          <table className="block w-full text-control min-[1200px]:table min-[1200px]:min-w-[760px]">
-            <thead className="sr-only text-muted-foreground min-[1200px]:table-header-group min-[1200px]:not-sr-only">
-              <tr>
-                <th scope="col" className="py-2 pr-4 text-left font-medium">{t('quantityChanges:over.item', 'Contract item')}</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">{t('quantityChanges:over.contract', 'Contract')}</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">{t('quantityChanges:over.measured', 'Progress / forecast')}</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">{t('quantityChanges:over.excess', 'Over by')}</th>
-                <th scope="col" className="py-2 text-left font-medium">{t('quantityChanges:over.actions', 'Actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="block divide-y divide-border min-[1200px]:table-row-group">
-            {over.data.map((r) => {
-              const figure = r.over_progress ? r.progress_quantity : (r.forecast_quantity ?? 0);
-              return (
-                <tr key={r.boq_item_id} className="grid gap-2 py-3 min-[1200px]:table-row" data-testid="qcr-over-row">
-                  <td className="block min-[1200px]:table-cell min-[1200px]:py-2 min-[1200px]:pr-4"><span className="font-medium text-foreground">{r.item_code} · {r.description}</span> <StatusPill variant="warn">{t('quantityChanges:over.flag', 'Over contract')}</StatusPill></td>
-                  <td className="block tabular-nums min-[1200px]:table-cell min-[1200px]:py-2 min-[1200px]:pr-4 min-[1200px]:text-right"><span className="min-[1200px]:sr-only">{t('quantityChanges:over.contract', 'Contract')} </span>{r.contract_quantity} {r.unit}</td>
-                  <td className="block tabular-nums min-[1200px]:table-cell min-[1200px]:py-2 min-[1200px]:pr-4 min-[1200px]:text-right">
-                    {t(`quantityChanges:over.kind.${r.over_progress ? 'progress' : 'forecast'}`)} {figure}
-                    {r.over_progress && r.progress_source ? ` (${t(`quantityChanges:over.source.${r.progress_source}`)})` : ''}
-                  </td>
-                  <td className="block tabular-nums min-[1200px]:table-cell min-[1200px]:py-2 min-[1200px]:pr-4 min-[1200px]:text-right">{t('quantityChanges:over.overBy', { defaultValue: 'Over by {{quantity}} {{unit}}', quantity: Math.round((figure - r.contract_quantity) * 1000) / 1000, unit: r.unit })}</td>
-                  <td className="block min-[1200px]:table-cell min-[1200px]:py-2"><div className="flex flex-wrap items-center gap-2">
-                  {r.open_request_id && <Link to={`/quantity-changes/${r.open_request_id}`} className="text-primary-text hover:underline">{t('quantityChanges:over.openRequest', 'Open request')}</Link>}
-                  {mayForecast && <Button variant="ghost" onClick={() => setForecastFor(r)}>{t('quantityChanges:over.recordForecast', 'Record forecast')}</Button>}
-                  </div></td>
-                </tr>
-              );
-            })}
-            </tbody>
-          </table>
+          <div data-testid="qcr-over-list">
+            <DataTable<OverContractRow>
+              embedded
+              sortable={false}
+              rows={over.data}
+              rowKey={(r) => r.boq_item_id}
+              rowTestId={() => 'qcr-over-row'}
+              tableId="qcr-over-contract"
+              accessibleName={t('quantityChanges:over.title', 'Over contract')}
+              columns={[
+                {
+                  key: 'item',
+                  header: t('quantityChanges:over.item', 'Contract item'),
+                  rowHeader: true,
+                  cell: (r) => (
+                    <>
+                      <span className="font-medium text-foreground">{r.item_code} · {r.description}</span>{' '}
+                      <StatusPill variant="warn">{t('quantityChanges:over.flag', 'Over contract')}</StatusPill>
+                    </>
+                  ),
+                },
+                {
+                  key: 'contract',
+                  header: t('quantityChanges:over.contract', 'Contract'),
+                  align: 'num',
+                  cell: (r) => (
+                    <><span className="sr-only">{t('quantityChanges:over.contract', 'Contract')} </span>{r.contract_quantity} {r.unit}</>
+                  ),
+                },
+                {
+                  key: 'measured',
+                  header: t('quantityChanges:over.measured', 'Progress / forecast'),
+                  align: 'num',
+                  cell: (r) => {
+                    const figure = r.over_progress ? r.progress_quantity : (r.forecast_quantity ?? 0);
+                    return (
+                      <>
+                        {t(`quantityChanges:over.kind.${r.over_progress ? 'progress' : 'forecast'}`)} {figure}
+                        {r.over_progress && r.progress_source ? ` (${t(`quantityChanges:over.source.${r.progress_source}`)})` : ''}
+                      </>
+                    );
+                  },
+                },
+                {
+                  key: 'excess',
+                  header: t('quantityChanges:over.excess', 'Over by'),
+                  align: 'num',
+                  cell: (r) => {
+                    const figure = r.over_progress ? r.progress_quantity : (r.forecast_quantity ?? 0);
+                    return t('quantityChanges:over.overBy', { defaultValue: 'Over by {{quantity}} {{unit}}', quantity: Math.round((figure - r.contract_quantity) * 1000) / 1000, unit: r.unit });
+                  },
+                },
+                {
+                  key: 'actions',
+                  header: t('quantityChanges:over.actions', 'Actions'),
+                  kind: 'actions',
+                  cell: (r) => (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {r.open_request_id && <Link to={`/quantity-changes/${r.open_request_id}`} className="text-primary-text hover:underline">{t('quantityChanges:over.openRequest', 'Open request')}</Link>}
+                      {mayForecast && <Button variant="ghost" onClick={() => setForecastFor(r)}>{t('quantityChanges:over.recordForecast', 'Record forecast')}</Button>}
+                    </div>
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
       </RecordSection>
@@ -184,12 +216,8 @@ const QuantityChanges: React.FC = () => {
                 groupBy={groupMode === 'none' ? undefined : (r) => quantityChangeGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
-            {(page > 0 || list.data.hasMore) && (
-              <nav className="mt-3 flex items-center justify-end gap-2" aria-label={t('quantityChanges:list.pages', 'Pages')}>
-                <Button variant="ghost" disabled={page === 0} onClick={() => setParam('page', String(page - 1))}>{t('quantityChanges:list.previous', 'Previous')}</Button>
-                <Button variant="ghost" disabled={!list.data.hasMore} onClick={() => setParam('page', String(page + 1))}>{t('quantityChanges:list.next', 'Next')}</Button>
-              </nav>
-            )}
+            <WindowPaginationFooter page={page + 1} pageSize={QCR_PAGE_SIZE} shown={list.data.rows.length}
+              hasMore={list.data.hasMore} onPageChange={(next) => setParam('page', String(next - 1))} />
           </>
         )}
       </RecordSection>

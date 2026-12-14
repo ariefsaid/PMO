@@ -4,10 +4,21 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { HydratedPrimitive } from './HydratedPrimitive';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
+import i18next from 'i18next';
+import viewBuilderEn from '@/public/locales/en/viewBuilder.json';
+
+i18next.addResourceBundle('en', 'viewBuilder', viewBuilderEn, true, true);
 
 const panel = (primitive: string) => ({ id: 'metric', primitive, props: {}, compiledQuery: { entity: 'items', resolvedSelect: ['status', 'value'], resolvedGroupBy: 'status' } }) as unknown as CompiledPanel;
 
 describe('hydrated unknown figures', () => {
+  it('uses human column labels for saved view data', () => {
+    const tablePanel = { ...panel('DataTable'), compiledQuery: { entity: 'projects', resolvedSelect: ['code', 'name', 'status'] } } as CompiledPanel;
+    render(<MemoryRouter><HydratedPrimitive panel={tablePanel} data={[{ code: 'P-1', name: 'Project', status: 'Ongoing' }]} /></MemoryRouter>);
+    expect(screen.getByRole('columnheader', { name: 'Code' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Stage' })).toBeInTheDocument();
+  });
   it('F3 omits unknown bars and progress while retaining a known zero', () => {
     const view = render(<MemoryRouter><HydratedPrimitive panel={panel('StatusBarChart')} data={[{ status: 'Unknown', value: null }, { status: 'Known', value: 0 }]} /></MemoryRouter>);
     const table = screen.getByRole('table');

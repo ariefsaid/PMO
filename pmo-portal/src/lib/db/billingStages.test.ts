@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  completeBillingStage, getClaimBillingTrace, getBillingReconciliation, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
+  completeBillingStage, getClaimBillingTrace, getBillingReconciliation, getBillingReconciliationPage, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
 } from './billingStages';
 import { AppError } from '@/src/lib/appError';
 
@@ -71,16 +71,50 @@ describe('billing stages DAL', () => {
     expect(trace.deadline).toEqual({ day: 25, warnDays: 5 });
   });
 
-  it('AC-BST-020 the reconciliation reads every page of the one server derivation', async () => {
+  it('AC-BST-020 the reconciliation reads one bounded page of the one server derivation', async () => {
     h.results.billing_reconciliation = { data: [], error: null };
-    h.rpc.mockReturnValue({ range: (from: number, to: number) => {
+    const page = { order: () => page, range: (from: number, to: number) => {
       h.calls.push({ table: 'billing_reconciliation', op: 'range', args: [from, to] });
       return Promise.resolve({ data: [{ boq_item_id: 'b1', item_code: 'A', status: 'partly_billed', billed_amount: '400000.00' }], error: null });
-    } });
-    const rows = await getBillingReconciliation('p1', 'wo1');
-    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1', p_work_order: 'wo1' });
-    expect(rows).toEqual([expect.objectContaining({ itemCode: 'A', status: 'partly_billed', billedAmount: 400000 })]);
+    } };
+    h.rpc.mockReturnValue(page);
+    const result = await getBillingReconciliationPage('p1', 0);
+    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1' });
+    expect(h.calls).toContainEqual({ table: 'billing_reconciliation', op: 'range', args: [0, 50] });
+    expect(result.rows).toEqual([expect.objectContaining({ itemCode: 'A', status: 'partly_billed', billedAmount: 400000 })]);
+    expect(result.hasMore).toBe(false);
   });
+
+  it('bounds work-order reconciliation and detects shared progress outside the page', async () => {
+    const page = { order: () => page, range: vi.fn(() => Promise.resolve({ data: Array.from({ length: 51 }, (_, i) => ({ boq_item_id: `b${i}`, status: 'unbilled' })), error: null })) };
+    const summary = { select: () => summary, is: vi.fn(() => summary), limit: vi.fn(() => Promise.resolve({ data: [{ boq_item_id: 'later' }], error: null })) };
+    h.rpc.mockReturnValueOnce(page).mockReturnValueOnce(summary);
+    const result = await getBillingReconciliationPage('p1', 0, 'wo1');
+    expect(result.rows).toHaveLength(50);
+    expect(result.hasMore).toBe(true);
+    expect(result.hasSharedProgress).toBe(true);
+    expect(page.range).toHaveBeenCalledWith(0, 50);
+    expect(summary.is).toHaveBeenCalledWith('progress_qty', null);
+    expect(summary.limit).toHaveBeenCalledWith(1);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('omits the shared-progress lookup where the caller does not display that warning', async () => {
+    const page = { order: () => page, range: vi.fn().mockResolvedValue({ data: [], error: null }) };
+    h.rpc.mockReturnValue(page);
+    const result = await getBillingReconciliationPage('p1', 0, 'wo1', false);
+    expect(result.rows).toEqual([]);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(page.range).toHaveBeenCalledWith(0, 50);
+  });
+
+  it('fails rather than hiding the shared-progress warning when its lookup fails', async () => {
+    const page = { order: () => page, range: () => Promise.resolve({ data: [], error: null }) };
+    const summary = { select: () => summary, is: () => summary, limit: () => Promise.resolve({ data: null, error: { message: 'denied', code: '42501' } }) };
+    h.rpc.mockReturnValueOnce(page).mockReturnValueOnce(summary);
+    await expect(getBillingReconciliationPage('p1', 0, 'wo1')).rejects.toMatchObject({ code: '42501' });
+  });
+
 
   it('lists every retention release across multiple pages', async () => {
     h.results.retention_releases = { data: Array.from({ length: 1001 }, (_, i) => ({ id: String(i), amount: 1, due_on: '2026-01-01', note: null, released_on: null, reference_no: null, document_id: null })), error: null };
@@ -131,10 +165,25 @@ describe('billing stage targets and optional stages DAL (#2592)', () => {
   });
 });
 
-it('AC-READ-002 maps every reconciliation page including tied and null keys', async () => {
+it('AC-READ-002 maps bounded reconciliation pages including tied and null keys', async () => {
  const fixture = Array.from({ length: 2002 }, (_, i) => ({ boq_item_id: String(i), item_code: i < 1001 ? 'same' : null, line_no: null, status: 'unbilled' }));
+ const ranges: number[][] = [];
+ const page = { order: vi.fn(() => page), range: (from: number, to: number) => { ranges.push([from, to]); return Promise.resolve({ data: fixture.slice(from, to + 1), error: null }); } };
+ h.rpc.mockReturnValue(page);
+ const first = await getBillingReconciliationPage('p1', 0);
+ expect(first.rows.map(r => r.boqItemId)).toEqual(fixture.slice(0, 50).map(r => r.boq_item_id));
+ expect(first.hasMore).toBe(true);
+ expect(ranges).toEqual([[0, 50]]);
+ expect(page.order.mock.calls).toEqual([['line_no', { ascending: true, nullsFirst: false }], ['item_code', { ascending: true }], ['boq_item_id', { ascending: true }]]);
+ const second = await getBillingReconciliationPage('p1', 1);
+ expect(second.rows.map(r => r.boqItemId)).toEqual(fixture.slice(50, 100).map(r => r.boq_item_id));
+ expect(ranges).toEqual([[0, 50], [50, 100]]);
+});
+
+it('keeps the complete reconciliation for the work-order missing-work derivation', async () => {
+ const fixture = Array.from({ length: 1001 }, (_, i) => ({ boq_item_id: String(i), status: 'unbilled' }));
  h.rpc.mockReturnValue({ range: (from: number, to: number) => Promise.resolve({ data: fixture.slice(from, to + 1), error: null }) });
- const rows = await getBillingReconciliation('p1', null);
- expect(rows.map(r => r.boqItemId)).toEqual(fixture.map(r => r.boq_item_id));
- expect(new Set(rows.map(r => r.boqItemId)).size).toBe(2002);
+ const rows = await getBillingReconciliation('p1', 'wo1');
+ expect(rows).toHaveLength(1001);
+ expect(rows.at(-1)?.boqItemId).toBe('1000');
 });

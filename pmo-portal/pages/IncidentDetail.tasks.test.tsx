@@ -109,7 +109,7 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
     renderPage('Project Manager');
     expect(screen.queryByTestId('incident-root-cause')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('incident-root-cause-add'));
-    await user.type(screen.getByLabelText('Root cause'), 'Wrong fixing spec');
+    await user.type(screen.getByRole('textbox', { name: 'Root cause' }), 'Wrong fixing spec');
     await user.click(screen.getByTestId('incident-root-cause-save'));
     expect(saveRootCause).toHaveBeenCalledWith({ id: 'i1', rootCause: 'Wrong fixing spec' });
   });

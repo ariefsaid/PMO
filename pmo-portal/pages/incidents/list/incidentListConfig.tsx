@@ -1,4 +1,6 @@
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import type { TFunction } from 'i18next';
+import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatDay } from '@/src/lib/format';
 import { severityVariant } from '@/src/lib/status/statusVariants';
@@ -42,17 +44,21 @@ export function incidentColumns(input: {
   return [
     {
       key: 'type',
+      size: 220, minSize: 160,
       header: t('col.incident', 'Incident'),
       sortKey: 'type',
+      lead: () => <RecordHeaderIcon variant="quiet"><Icon name="alert" /></RecordHeaderIcon>,
       cell: (i) => (
-        <span className="truncate font-semibold" title={i.description ?? i.type}>
-          {t(`type.${i.type}`, i.type)}
+        <span className="block min-w-0" title={i.description ?? i.type}>
+          <span className="block truncate font-semibold">{t(`type.${i.type}`, i.type)}</span>
+          {i.description && <span className="block truncate text-xs font-normal text-muted-foreground">{i.description}</span>}
         </span>
       ),
       exportValue: (i) => i.type,
     },
     {
       key: 'severity',
+      size: 120, minSize: 104,
       header: t('col.severity', 'Severity'),
       sortKey: 'severity',
       // Severity order is the workflow's own (Critical worst), not alphabetical.
@@ -62,6 +68,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'status',
+      size: 150, minSize: 120,
       header: t('col.status', 'Status'),
       sortKey: 'status',
       sortValue: (i) => INCIDENT_STATUSES.indexOf(i.status),
@@ -75,6 +82,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'assignee',
+      size: 160, minSize: 120,
       header: t('col.assignee', 'Person in charge'),
       sortKey: 'assignee',
       cell: (i) => <span className="truncate text-muted-foreground">{i.assignee_id ? assigneeName.get(i.assignee_id) ?? '…' : '—'}</span>,
@@ -83,6 +91,7 @@ export function incidentColumns(input: {
     },
     {
       key: 'incident_date',
+      size: 110, minSize: 100,
       header: t('col.date', 'Date'),
       kind: 'date',
       sortKey: 'date',
@@ -93,10 +102,11 @@ export function incidentColumns(input: {
     },
     {
       key: 'location',
+      size: 260, minSize: 160,
       header: t('col.location', 'Location'),
       sortKey: 'location',
       cell: (i) => (
-        <span className="truncate text-muted-foreground" title={i.location ?? ''}>
+        <span className="block min-w-0 break-words whitespace-normal text-muted-foreground" title={i.location ?? ''}>
           {i.location || '—'}
         </span>
       ),
@@ -118,10 +128,10 @@ export function incidentViewOptions(t: TFunction, tStatus: TFunction): Array<{ v
 /** The group options: none, or one of the three facts a section of incidents shares. */
 export function incidentGroupOptions(t: TFunction): Array<{ value: string; label: string }> {
   return [
-    { value: 'none', label: t('group.none', { defaultValue: 'Group: None' }) },
-    { value: 'status', label: `${t('group.status', { defaultValue: 'Group: Status' })}` },
-    { value: 'severity', label: t('group.severity', { defaultValue: 'Group: Severity' }) },
-    { value: 'assignee', label: t('group.assignee', { defaultValue: 'Group: Person in charge' }) },
+    { value: 'none', label: t('group.none', { defaultValue: 'Group by: None' }) },
+    { value: 'status', label: `${t('group.status', { defaultValue: 'Group by: Status' })}` },
+    { value: 'severity', label: t('group.severity', { defaultValue: 'Group by: Severity' }) },
+    { value: 'assignee', label: t('group.assignee', { defaultValue: 'Group by: Person in charge' }) },
   ];
 }
 /** A row's group label for `DataTable.groupBy`; null stays ungrouped. */

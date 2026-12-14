@@ -241,7 +241,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
       </ToastProvider>,
     );
 
-    expect(within(screen.getByTestId('list-page-showing')).getByText('Showing 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
   });
 
   it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
@@ -268,9 +268,11 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.hasNextPage = true;
     listState.total = 250;
     renderPage();
-    expect(screen.getAllByText('Showing 200 of 250')).toHaveLength(1);
+    expect(screen.getAllByText('Showing 1–50 of 250')).toHaveLength(1);
     expect(screen.queryByText('200 loaded, more available')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    for (let page = 1; page <= 4; page += 1) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    }
     expect(listState.fetchNextPage).toHaveBeenCalledOnce();
   });
 
@@ -281,7 +283,8 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.isPartial = true;
     renderPage();
     expect(screen.queryByText(/Showing 25 of 250/)).toBeNull();
-    expect(screen.getByText('25 loaded, more available')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–25 of 25 loaded')).toBeInTheDocument();
+    expect(screen.getByText('More entries are available')).toBeInTheDocument();
   });
 
   // C8 residual: the full-text leg of a search failed, so the rows are a subset of the matches.
@@ -445,6 +448,7 @@ describe('Meetings — states', () => {
     listState.data = [];
     renderPage();
     expect(screen.getByText('No meetings yet')).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   it('error state renders with retry', async () => {
@@ -554,7 +558,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     expect(useMeetingsSpy).toHaveBeenNthCalledWith(useMeetingsSpy.mock.calls.length - 1,
       expect.objectContaining({ projectId: '33333333-3333-4333-8333-333333333333' }),
     );
-    expect(within(screen.getByTestId('list-page-showing')).getByText('Showing 0 of …')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('0 meetings');
   });
 
   it('AC-LRC-001: the project chip reads its choice from ?project= and its Clear all writes the removal', async () => {

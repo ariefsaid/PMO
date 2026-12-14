@@ -49,13 +49,13 @@ async function openTasks(page: Page) {
   await page.goto(`/projects/${PROJECT_ID}`);
   await page.getByRole('tab', { name: /tasks/i }).click();
   const panel = page.getByRole('tabpanel', { name: /tasks/i });
-  await expect(panel.getByRole('tablist', { name: 'Task view', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByRole('group', { name: 'Task view', exact: true })).toBeVisible({ timeout: 20_000 });
   return panel;
 }
 
 async function openTimeline(page: Page) {
   const panel = await openTasks(page);
-  await panel.getByRole('tab', { name: /timeline/i }).click();
+  await panel.getByRole('button', { name: /timeline/i }).click();
   await expect(page.getByRole('figure')).toBeVisible({ timeout: 20_000 });
   await waitForFonts(page);
   await page.getByRole('button', { name: 'Today', exact: true }).click();

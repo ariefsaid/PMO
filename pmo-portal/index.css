@@ -207,17 +207,17 @@
   --hl-figure-info-ink: var(--scale-sky-700);
   --hl-figure-accent: var(--scale-violet-50);
   --hl-figure-accent-ink: var(--scale-violet-700);
-  --hl-badge-neutral: var(--scale-zinc-50);
+  --hl-badge-neutral: var(--scale-zinc-100);
   --hl-badge-neutral-ink: var(--scale-zinc-700);
-  --hl-badge-positive: var(--scale-emerald-50);
+  --hl-badge-positive: var(--scale-emerald-100);
   --hl-badge-positive-ink: var(--scale-emerald-700);
-  --hl-badge-warning: var(--scale-amber-50);
+  --hl-badge-warning: var(--scale-amber-100);
   --hl-badge-warning-ink: var(--scale-amber-700);
-  --hl-badge-danger: var(--scale-red-50);
+  --hl-badge-danger: var(--scale-red-100);
   --hl-badge-danger-ink: var(--scale-red-700);
-  --hl-badge-info: var(--scale-sky-50);
+  --hl-badge-info: var(--scale-sky-100);
   --hl-badge-info-ink: var(--scale-sky-700);
-  --hl-badge-accent: var(--scale-violet-50);
+  --hl-badge-accent: var(--scale-violet-100);
   --hl-badge-accent-ink: var(--scale-violet-700);
   --hl-dot-neutral: var(--scale-zinc-500);
   --hl-dot-positive: var(--scale-emerald-500);
@@ -265,8 +265,8 @@
   --line-page: 1.34;
   --type-metric: 1.875rem;
   --line-metric: 1.2;
-  --type-label: 0.6875rem;
-  --line-label: 1.27;
+  --type-label: 0.75rem;
+  --line-label: 1.34;
   --type-button: 0.8125rem;
   --line-button: 1.23;
 
@@ -475,8 +475,8 @@
   --line-page: 1.34;
   --type-metric: 1.875rem;
   --line-metric: 1.2;
-  --type-label: 0.6875rem;
-  --line-label: 1.27;
+  --type-label: 0.75rem;
+  --line-label: 1.34;
   --type-button: 0.8125rem;
   --line-button: 1.23;
   --radius: 8px;
@@ -814,12 +814,20 @@
 
 /* ---------- Skeleton shimmer ---------- */
 .skel {
-  background: linear-gradient(90deg, hsl(var(--secondary)) 25%, hsl(var(--muted) / 0.5) 50%, hsl(var(--secondary)) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease infinite;
+  position: relative;
+  overflow: hidden;
+  background: hsl(var(--secondary));
   border-radius: 6px;
 }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, hsl(var(--muted) / 0.5), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s ease infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
 .skel-line { height: 12px; margin: 7px 0; }
 
 /* ---------- Kanban scroll surfaces ----------
@@ -1255,20 +1263,12 @@ details[open] > summary:not(.list-none)::before { transform: rotate(45deg); }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 
-/* Assistant working cue: a 3x3 pixel grid with a travelling wavefront, a shimmering label,
-   and a fading caret on streaming text. Reduced motion freezes all three to a quiet static state. */
-@keyframes pixel-on { 0%, 100% { opacity: 0.15; } 18%, 42% { opacity: 1; } 62% { opacity: 0.15; } }
-@keyframes shimmer-text { 0% { background-position: 150%; } 100% { background-position: -50%; } }
+/* Assistant working cue: a 3x3 pixel grid with a travelling wavefront, a label,
+   and a fading caret on streaming text. Reduced motion freezes both animations. */
+@keyframes pixel-on { 0%, 100% { transform: scale(0.4); } 18%, 42% { transform: scale(1); } 62% { transform: scale(0.4); } }
 @keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-.loading-cell { opacity: 0.15; animation: pixel-on 650ms ease-in-out var(--cell-delay, 0ms) infinite; }
-.loading-label {
-  background-image: linear-gradient(90deg, hsl(var(--muted-foreground)) 35%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground)) 65%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer-text 1.4s linear infinite;
-}
+.loading-cell { opacity: 0.75; animation: pixel-on 650ms ease-in-out var(--cell-delay, 0ms) infinite; }
+.loading-label { color: hsl(var(--muted-foreground)); }
 .stream-caret { animation: caret-blink 1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .loading-cell { animation: none; opacity: 0.5; }

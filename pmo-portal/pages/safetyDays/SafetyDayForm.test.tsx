@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
@@ -80,8 +80,32 @@ beforeEach(() => { h.rosterError = false;
   h.query = { data: detail(), isPending: false, isError: false, refetch: vi.fn() };
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset().mockResolvedValue(undefined));
 });
+afterEach(() => vi.unstubAllGlobals());
 
 describe('SafetyDayForm', () => {
+  it('keeps the phone date fields and each section action in shrinkable form columns', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)', media: query,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    view();
+
+    expect(screen.getByLabelText('Valid from')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Valid to')).toHaveAttribute('type', 'date');
+    for (const id of ['safety-fitness-add', 'safety-talk-save', 'safety-permit-add', 'safety-officer-add']) {
+      const form = screen.getByTestId(id).closest('form');
+      expect(form).toHaveClass('grid-cols-1');
+    }
+    expect(screen.getByRole('group', { name: 'Attendees from the roster' })).toHaveClass('min-w-0');
+    expect(screen.getByTestId('safety-submit')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Topic/), 'PPE');
+    await user.type(screen.getByLabelText(/^Presenter/), 'Budi');
+    await user.click(screen.getByRole('checkbox', { name: 'Budi' }));
+    await user.click(screen.getByTestId('safety-talk-save'));
+    await waitFor(() => expect(h.m.saveTalk.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ topic: 'PPE', presenter: 'Budi', attendees: [{ workerId: 'w1' }] })));
+  });
   it('shows the loading skeleton while the day loads', () => {
     h.query = { ...h.query, data: undefined, isPending: true };
     view();
@@ -107,7 +131,7 @@ describe('SafetyDayForm', () => {
     view();
     const shell = screen.getByTestId('record-shell');
     expect(within(shell).getByTestId('safety-day-status')).toBeInTheDocument();
-    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Safety summary' })).toHaveAttribute('href', '/safety');
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
   it('#3093 the work order link names the work order by its number, never the generic label', () => {

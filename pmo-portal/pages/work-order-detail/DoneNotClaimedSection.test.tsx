@@ -8,6 +8,7 @@ import type { PlanCandidate } from '@/src/lib/billingPlan';
 const h = vi.hoisted(() => ({ args: [] as unknown[], state: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useBillingPlan', () => ({ useBillingPlanCandidates: (...args: unknown[]) => { h.args = args; return h.state; } }));
 
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import { DoneNotClaimedSection } from './DoneNotClaimedSection';
 
 const cand = (over: Partial<PlanCandidate>): PlanCandidate => ({
@@ -67,4 +68,11 @@ describe('DoneNotClaimedSection', () => {
     screen.getByRole('button', { name: /retry/i }).click();
     expect(h.state.refetch).toHaveBeenCalled();
   });
+});
+
+it('waits for first data before starting its read', () => {
+  const view = render(<MemoryRouter><AfterFirstDataContext.Provider value={false}><DoneNotClaimedSection projectId="p1" workOrderId="w1" /></AfterFirstDataContext.Provider></MemoryRouter>);
+  expect(h.args).toEqual(['p1', false, 'w1']);
+  view.rerender(<MemoryRouter><AfterFirstDataContext.Provider value={true}><DoneNotClaimedSection projectId="p1" workOrderId="w1" /></AfterFirstDataContext.Provider></MemoryRouter>);
+  expect(h.args).toEqual(['p1', true, 'w1']);
 });

@@ -1,15 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Combobox,
-  FormGrid,
-  FormSection,
   SelectField,
   TextField,
-  useEntityForm,
   type ComboboxOption,
-} from '@/src/components/ui';
+} from '@/src/components/blocks/fields';
+import { FormGrid, FormSection, useEntityForm } from '@/src/components/blocks/form';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -317,9 +316,9 @@ const SpendApprovers: React.FC = () => {
             )}
           </div>
           {!canManage && (
-            <p className="text-control text-muted-foreground">
+            <AdminOnlyNotice className="text-control text-muted-foreground">
               {t('admin.spendApprovers.adminOnly', 'Only an Admin can change this.')}
-            </p>
+            </AdminOnlyNotice>
           )}
         </div>
       )}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 
 /**
@@ -7,15 +7,15 @@ import { SettingRow } from '@/src/components/blocks/SettingRow';
  * The content stretches to the row: a setting that is a size container (`@container`) has no width of its own
  * and would otherwise shrink to nothing, with its controls spilling outside the page's click area.
  */
-export function SettingSlot({ children }: { children: React.ReactNode }) {
-  return <SettingRow label={null} className="md:grid-cols-1 md:gap-0 [&>div:first-child]:hidden [&>div:last-child]:items-stretch">{children}</SettingRow>;
+export function SettingSlot({ children, split = false }: { children: React.ReactNode; split?: boolean }) {
+  return <SettingRow label={null} className={`md:grid-cols-1 md:gap-0 [&>div:first-child]:hidden [&>div:last-child]:items-stretch ${split ? 'md:[&>div:last-child>section]:grid md:[&>div:last-child>section]:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:[&>div:last-child>section]:gap-6 md:[&>div:last-child>section>div]:mt-0' : ''}`}>{children}</SettingRow>;
 }
 
 /** An Administration group on the template: keeps the anchor id the page links to, and the section title and note. */
-export function AdminSection({ id, title, note, children }: { id: string; title: string; note?: string; children: React.ReactNode }) {
+export function AdminSection({ id, title, description, note, children }: { id: string; title: string; description?: string; note?: string; children: React.ReactNode }) {
   return (
     <div id={id} tabIndex={-1} data-settings-group className="scroll-mt-4 min-w-0 focus:outline-none">
-      <SettingsSection title={title} description={note}>{children}</SettingsSection>
+      <SettingsSection title={title} description={description} notice={note && <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice>}>{children}</SettingsSection>
     </div>
   );
 }

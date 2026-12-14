@@ -8,11 +8,15 @@ import { I18nextProvider } from 'react-i18next';
 const analytics = vi.hoisted(() => ({ trackEmptyStateSeen: vi.fn() }));
 vi.mock('@/src/lib/analytics', () => ({ trackEmptyStateSeen: analytics.trackEmptyStateSeen }));
 
-import { ListState, type ListStateProps } from '../ListState';
+import { InlineEmptyState, ListState, type ListStateProps } from '../ListState';
 import enCommon from '../../../../public/locales/en/common.json';
 import idCommon from '../../../../public/locales/id/common.json';
 
 describe('ListState', () => {
+  it('renders an inline empty message without losing its content', () => {
+    render(<InlineEmptyState>No activity logged yet.</InlineEmptyState>);
+    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-dashed', 'text-center');
+  });
   it('partial: announces an incomplete result and keeps its recovery action available', async () => {
     const onLoadMore = vi.fn();
     render(
@@ -66,6 +70,19 @@ describe('ListState', () => {
 
     expect(screen.queryByTestId('i18n-suspended')).not.toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Authenticating…' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('loading: keeps a named frame around the busy announcement', () => {
+    render(<ListState variant="loading" framed frameTestId="stock-header-region" />);
+    const frame = screen.getByTestId('stock-header-region');
+    expect(frame).toContainElement(screen.getByTestId('liststate-loading'));
+    expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('loading: distinguishes the frame identifier from the skeleton identifier', () => {
+    render(<ListState variant="loading" framed frameTestId="outer" testId="inner" />);
+    expect(screen.getByTestId('outer')).toContainElement(screen.getByTestId('inner'));
+    expect(screen.getByTestId('inner')).toHaveAttribute('aria-busy', 'true');
   });
 
   it('loading: testId prop overrides the default liststate-loading testid', () => {

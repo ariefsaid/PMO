@@ -103,7 +103,7 @@ describe('quantity change request record', () => {
     const shell = screen.getByTestId('record-shell');
     expect(shell).toContainElement(screen.getByTestId('qcr-status'));
     expect(shell).toContainElement(screen.getByTestId('qcr-lines'));
-    expect(within(shell).getByRole('navigation', { name: 'Record trail' })).toBeInTheDocument();
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
 
   it('AC-QCR-023 shows the exact value change (1,100 - 1,000 at 50,000 = 5,000,000.00)', () => {
@@ -193,6 +193,13 @@ describe('quantity change request record', () => {
     h.detail = make('withdrawn', { withdrawn_from: 'returned', withdraw_reason: 'No longer needed', withdrawn_at: '2026-03-12T00:00:00Z' });
     renderPage();
     expect(screen.getByTestId('qcr-withdrawn').textContent).toMatch(/No longer needed/);
+  });
+
+  it('announces the reason a request was returned', () => {
+    h.detail = make('returned', { return_reason: 'Please revise the quantities', returned_at: '2026-03-12T00:00:00Z' });
+    renderPage();
+    expect(screen.getByTestId('qcr-returned')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('qcr-returned')).toHaveTextContent('Please revise the quantities');
   });
 
   describe('who-next waiting line (FR-WAIT-006; QCR 1177: Admin, Executive, Finance)', () => {

@@ -77,6 +77,11 @@ describe('T5: the weighted pipeline figure keeps its exact amount', () => {
     // 20,000 + 125,000 + 600,000 + 675,000 = 1,420,000 weighted.
     const weighted = screen.getByTestId('pipeline-weighted-total');
     expect(weighted).toHaveTextContent('$1.42M');
+    // Both money figures sit in their own tiles of the Pipeline figures row.
+    const row = screen.getByRole('region', { name: 'Pipeline figures' });
+    expect(row).toContainElement(weighted.closest('[data-kpi-figure]') as HTMLElement);
+    expect(row).toContainElement(screen.getByTestId('pipeline-open-value-figure').closest('[data-kpi-figure]') as HTMLElement);
+    expect(screen.getByTestId('pipeline-open-value')).toContainElement(screen.getByTestId('pipeline-open-count'));
 
     // Hover: the short figure carries the exact amount as its title.
     const short = weighted.querySelector('[title="$1,420,000"]');

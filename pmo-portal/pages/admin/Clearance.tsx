@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -10,9 +10,13 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
-import { CanWrite } from '@/src/auth/usePermission';
+import { CanWrite, usePermission } from '@/src/auth/usePermission';
+import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeople } from '@/src/hooks/usePeople';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import {
   useClearanceDue, useClearanceItemMutations, useClearanceItems, useClearanceSummary,
 } from '@/src/hooks/useClearance';
@@ -82,6 +86,7 @@ const ItemForm: React.FC<{ item?: ClearanceItemRow; nextOrder: number; onClose: 
 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
+  const canManage = usePermission()('manage', 'clearanceItem');
   const { toast } = useToast();
   const q = useClearanceItems();
   const { update } = useClearanceItemMutations();
@@ -89,23 +94,23 @@ const ItemsSection: React.FC = () => {
   const [archiving, setArchiving] = useState<ClearanceItemRow | null>(null);
   const nextOrder = useMemo(() => (q.data?.reduce((m, i) => Math.max(m, i.sort_order), 0) ?? 0) + 1, [q.data]);
   return (
-    <section aria-labelledby="clearance-items-heading">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="clearance-items-heading" className="text-group font-semibold">{t('clearance.items.heading', 'Checklist items')}</h2>
-        <CanWrite action="manage" entity="clearanceItem">
-          <Button variant="primary" onClick={() => setEditing('new')}>{t('clearance.items.add', 'Add item')}</Button>
-        </CanWrite>
-      </div>
-      <div className="mt-3">
+    <>
+      <RecordSection title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading"
+        actions={(
+          <CanWrite action="manage" entity="clearanceItem">
+            <Button variant="primary" onClick={() => setEditing('new')}>{t('clearance.items.add', 'Add item')}</Button>
+          </CanWrite>
+        )}>
+        {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
         {q.isError ? <ListState variant="error" title={t('clearance.items.loadError', 'Couldn’t load the checklist items')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={3} />
           : q.data.length === 0 ? (
             <ListState variant="empty" title={t('clearance.items.emptyTitle', 'No checklist items yet')}
               sub={t('clearance.items.emptySub', 'List what a person needs before going to site. An Admin adds each item once; every person then gets the same checklist.')} />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            <ul className="divide-y divide-border">
               {q.data.map((item) => (
-                <li key={item.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <li key={item.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2">
                   <span className="min-w-0 break-words font-medium">{item.name}</span>
                   <span className="flex items-center gap-2">
                     {item.target_days !== null && (
@@ -121,7 +126,7 @@ const ItemsSection: React.FC = () => {
               ))}
             </ul>
           )}
-      </div>
+      </RecordSection>
       {editing && <ItemForm item={editing === 'new' ? undefined : editing} nextOrder={nextOrder} onClose={() => setEditing(null)} />}
       {archiving && (
         <ConfirmDialog open title={t('clearance.items.archiveTitle', 'Archive this item?')}
@@ -135,12 +140,14 @@ const ItemsSection: React.FC = () => {
               .finally(() => setArchiving(null));
           }} />
       )}
-    </section>
+    </>
   );
 };
 
 const PeopleSection: React.FC = () => {
   const { t } = useTranslation('administration');
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   const people = usePeople();
   const summary = useClearanceSummary();
   const due = useClearanceDue();
@@ -148,40 +155,49 @@ const PeopleSection: React.FC = () => {
   // One batch read from `person_clearance_due`: the database's own overdue answer per (person, item) (#2800).
   const overdueByPerson = useMemo(() => clearanceOverdueByPerson(due.data ?? []), [due.data]);
   const failed = people.isError || summary.isError || due.isError;
+  const total = people.data?.length ?? 0;
+  const requestedPage = Number(params.get('page'));
+  const page = Math.min(Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(total / 50)));
+  const visiblePeople = (people.data ?? []).slice((page - 1) * 50, page * 50);
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(params);
+    if (nextPage === 1) next.delete('page'); else next.set('page', String(nextPage));
+    setParams(next);
+  };
   return (
-    <section aria-labelledby="clearance-people-heading" className="mt-6 border-t border-border pt-6">
-      <h2 id="clearance-people-heading" className="text-group font-semibold">{t('clearance.people.heading', 'Who is cleared')}</h2>
-      <div className="mt-3">
-        {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'Couldn’t load the people')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
-          : people.isPending || summary.isPending || due.isPending ? <ListState variant="loading" rows={4} />
-          : people.data.length === 0 ? (
-            <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
-          ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {people.data.map((p) => {
-                const s = byPerson.get(p.id);
-                const overdue = overdueByPerson.get(p.id) ?? 0;
-                return (
-                  <li key={p.id}>
-                    <Link to={`/clearance/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                      <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
-                      <span className="flex items-center gap-2 text-control text-muted-foreground">
-                        {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}
-                        {overdue > 0 && (
-                          <span data-testid={`clearance-person-overdue-${p.id}`} className="tabular-nums text-warning-foreground">
-                            {t('clearance.people.overdue', 'Overdue: {{count}}', { count: overdue })}
-                          </span>
-                        )}
-                        <StatusPill variant={s?.cleared ? 'won' : 'warn'}>{s?.cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-      </div>
-    </section>
+    <RecordSection title={t('clearance.people.heading', 'Who is cleared')} headingId="clearance-people-heading">
+      {failed ? <ListState variant="error" title={t('clearance.people.loadError', 'Couldn’t load the people')} onRetry={() => { void people.refetch(); void summary.refetch(); void due.refetch(); }} />
+        : people.isPending || summary.isPending || due.isPending ? <ListState variant="loading" rows={4} />
+        : people.data.length === 0 ? (
+          <ListState variant="empty" title={t('clearance.people.emptyTitle', 'No people in the register')} sub={t('clearance.people.emptySub', 'Add people under People first; then their checklist appears here.')} />
+        ) : (
+          <>
+          <ul className="divide-y divide-border">
+            {visiblePeople.map((p) => {
+              const s = byPerson.get(p.id);
+              const overdue = overdueByPerson.get(p.id) ?? 0;
+              return (
+                <li key={p.id}>
+                  <Link to={`${pathname.startsWith('/administration/') ? '/administration/clearance' : '/clearance'}/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-sm py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                    <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
+                    <span className="flex items-center gap-2 text-control text-muted-foreground">
+                      {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}
+                      {overdue > 0 && (
+                        <span data-testid={`clearance-person-overdue-${p.id}`} className="tabular-nums text-warning-foreground">
+                          {t('clearance.people.overdue', 'Overdue: {{count}}', { count: overdue })}
+                        </span>
+                      )}
+                      <StatusPill variant={s?.cleared ? 'won' : 'warn'}>{s?.cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <PaginationFooter pagination={{ page, pageSize: 50, onPageChange: setPage }} total={total} shown={visiblePeople.length} />
+          </>
+        )}
+    </RecordSection>
   );
 };
 
@@ -189,6 +205,7 @@ const PeopleSection: React.FC = () => {
 export default function Clearance() {
   const { t } = useTranslation('administration');
   const enabled = useOrgSwitch('clearance');
+  const afterFirstData = useAfterFirstData();
   if (enabled.isError) return <ListState variant="error" title={t('clearance.setting.loadError', 'Couldn’t load this setting')} onRetry={() => void enabled.refetch()} />;
   if (enabled.isPending) return <ListState variant="loading" rows={3} />;
   if (!enabled.data) {
@@ -198,9 +215,9 @@ export default function Clearance() {
     );
   }
   return (
-    <div className="min-w-0">
+    <RecordStack className="min-w-0">
       <ItemsSection />
-      <PeopleSection />
-    </div>
+      {afterFirstData && <PeopleSection />}
+    </RecordStack>
   );
 }

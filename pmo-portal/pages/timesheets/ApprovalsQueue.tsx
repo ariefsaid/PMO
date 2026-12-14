@@ -1,3 +1,4 @@
+import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useMemo, useState } from 'react';
@@ -290,9 +291,7 @@ export const ApprovalsQueue: React.FC = () => {
 
   if (isPending) {
     return (
-      <div className="rounded-lg border border-border bg-card" data-testid="approvals-loading">
-        <ListState variant="loading" shape="table" rows={4} />
-      </div>
+      <ListState variant="loading" shape="table" rows={4} framed frameTestId="approvals-loading" />
     );
   }
 
@@ -393,9 +392,9 @@ export const ApprovalsQueue: React.FC = () => {
                 </ApprovalRow>
 
                 {isExpanded && (
-                  <div id={panelId} className="mb-2 rounded-lg border border-border bg-secondary/20 p-2">
+                  <InlinePreviewPanel compact id={panelId}>
                     <TimesheetApprovalPreview sheet={sheet} surface="inline" />
-                  </div>
+                  </InlinePreviewPanel>
                 )}
               </div>
             );

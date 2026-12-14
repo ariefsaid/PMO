@@ -51,10 +51,10 @@ describe('work-order roster for a date (#2528)', () => {
     const crew = screen.getByRole('region', { name: /Crew one/ });
     expect(within(crew).getByText('Ana')).toBeInTheDocument();
     expect(within(crew).getByText('Budi')).toBeInTheDocument();
-    const welder = within(crew).getByRole('row', { name: /Welder/ });
+    const welder = within(crew).getByRole('row', { name: /^Welder/ });
     expect(within(welder).getByText('1 of 3')).toBeInTheDocument();
     expect(within(welder).getByText('2 short')).toBeInTheDocument();
-    expect(within(within(crew).getByRole('row', { name: /Foreman/ })).queryByText(/short/)).toBeNull();
+    expect(within(within(crew).getByRole('row', { name: /^Foreman/ })).queryByText(/short/)).toBeNull();
     expect(within(crew).getByText('2 short in total')).toBeInTheDocument();
   });
 

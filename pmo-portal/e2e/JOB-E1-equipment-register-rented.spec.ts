@@ -125,10 +125,9 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
   await officer.signIn(page);
   await page.goto(`/work-orders/${wo.workOrderId}`);
   await openWorkOrderArea(page, 'cost');
-  const equipment = page.getByTestId('cost-group-equipment_usage');
-  await expect(equipment).toContainText(pmCode, { timeout: 20_000 });
-  // #3163 adds a per-machine total row; the dated usage line is the row that is not the total.
-  const crane = equipment.locator('tr', { hasText: pmCode }).filter({ hasNotText: /: total/ });
+  // Each cost record is one row: the machine's dated usage line, not its #3163 total row.
+  const crane = page.locator('tr', { hasText: pmCode }).filter({ hasNotText: /: total/ });
+  await expect(crane).toContainText(pmCode, { timeout: 20_000 });
   await expect(crane).toContainText(new RegExp(`(?<!\\d)${workDayLabel}( \\d{4})?`));
   await expect(crane).toContainText('8 hours');
 });

@@ -21,4 +21,24 @@ describe('shadcn Input', () => {
     await userEvent.type(input, 'client');
     expect(input).toHaveValue('client');
   });
+
+  it('forwards the input ref so money editors can restore the caret', async () => {
+    const ref = React.createRef<HTMLInputElement>();
+    render(<Input ref={ref} aria-label="Amount" defaultValue="1234" inputMode="decimal" />);
+    const input = screen.getByRole('textbox', { name: 'Amount' });
+    expect(ref.current).toBe(input);
+    ref.current?.focus();
+    ref.current?.setSelectionRange(2, 2);
+    expect(input).toHaveFocus();
+    expect(ref.current?.selectionStart).toBe(2);
+  });
+
+  it('preserves read-only decimal values and descriptions', () => {
+    render(<><span id="tax-source">Calculated from the rate</span><Input aria-label="Tax amount" aria-describedby="tax-source" inputMode="decimal" value="125.50" readOnly /></>);
+    const input = screen.getByRole('textbox', { name: 'Tax amount' });
+    expect(input).toHaveValue('125.50');
+    expect(input).toHaveAttribute('readonly');
+    expect(input).toHaveAccessibleDescription('Calculated from the rate');
+  });
+
 });

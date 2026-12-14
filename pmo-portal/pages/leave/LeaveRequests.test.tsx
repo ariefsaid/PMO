@@ -59,6 +59,22 @@ const page = (bahasa = false) => {
 describe('leave requests page (#2708)', () => {
   beforeEach(() => { h.enabled = true; h.rows = []; h.submit.mockReset(); h.decide.mockReset(); h.role = 'Engineer'; h.viewAs = null; h.types = [{ id: 't1', name: 'Type A', archived_at: null }]; });
 
+  it('offers the request action and no pager in the empty list', () => {
+    page();
+    const empty = screen.getByText('No leave requests yet.').parentElement!;
+    expect(within(empty).getByRole('button', { name: 'Request leave' })).toBeInTheDocument();
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
+  });
+
+  it('pages leave requests without losing access to later rows', async () => {
+    h.rows = Array.from({ length: 51 }, (_, index) => row({ id: `r${index}`, person_name: `Person ${index}` }));
+    page();
+    expect(screen.getByText('Person 0')).toBeInTheDocument();
+    expect(screen.queryByText('Person 50')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Person 50')).toBeInTheDocument();
+  });
+
   it('OFF: says it is turned off, and who turns it on, and offers no request button', () => {
     h.enabled = false;
     page();

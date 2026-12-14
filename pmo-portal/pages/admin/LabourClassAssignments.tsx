@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -45,7 +46,7 @@ export default function LabourClassAssignments({ classes, canManage }: Props) {
     {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
       : !listQ.data ? <ListState variant="loading" rows={2} />
       : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('labourCost.assignments.empty', 'No crew member has a labour class yet. Admin or Finance adds one here; until then their approved hours carry no rate.')}</p>
-      : <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="labour-class-assignments">
+      : <div className="overflow-x-auto"><Table containerClassName="contents" className="w-full text-sm" data-testid="labour-class-assignments">
         <thead><tr className="text-left text-muted-foreground">
           <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.assignments.person', 'Person')}</th>
           <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.class', 'Class')}</th>
@@ -64,7 +65,7 @@ export default function LabourClassAssignments({ classes, canManage }: Props) {
             </span></td>}
           </tr>;
         })}</tbody>
-      </table></div>}
+      </Table></div>}
 
     {adding && <AssignmentFormModal classes={live} onClose={() => setAdding(false)}
       onSave={async (input) => { await m.saveAssignment.mutateAsync(input); toast(t('labourCost.assignments.saved', 'Class assigned'), undefined, 'success'); setAdding(false); }} />}

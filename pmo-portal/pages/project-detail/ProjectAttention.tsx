@@ -28,7 +28,7 @@ export const ProjectAttention: React.FC<{
   const hasPending = Boolean(isPending) && (pendingSources?.length ?? 0) > 0;
   const panel = (children: React.ReactNode, actions?: React.ReactNode, waiting = false) => (
     // Screen rules, Hierarchy: the block that waits on the person sits on the waiting tone's surface, the heaviest block at a glance.
-    <RecordSection data-testid="needs-attention" headingId="pd-attention" title={title} actions={actions} className={cn(className, waiting && 'bg-waiting-surface', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
+    <RecordSection data-testid="needs-attention" headingId="pd-attention" title={title} subline={t('recordFrame.attention', 'Items that need a decision or follow-up.')} actions={actions} className={cn(className, waiting && 'bg-waiting-surface', fillRow && 'flex h-full flex-col')} bodyClassName={fillRow ? 'flex flex-1 flex-col' : undefined}>
       {children}
     </RecordSection>
   );
@@ -80,7 +80,7 @@ export const ProjectAttention: React.FC<{
     </>,
     <Tooltip content={t('projectDetail.attention.countTooltip', 'Count of current project items that need follow-up.')}>
       {hasPending
-        ? <span aria-busy="true" data-testid="project-attention-count-loading" className="inline-block h-4 w-5 animate-pulse rounded bg-muted align-middle" />
+        ? <span aria-busy="true" data-testid="project-attention-count-loading" className="inline-block h-4 w-5 skel rounded bg-muted align-middle" />
         : <span tabIndex={0} data-testid="project-attention-count" className="inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground">{visibleItems.length}</span>}
     </Tooltip>,
     true,

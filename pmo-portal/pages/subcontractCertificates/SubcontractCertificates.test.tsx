@@ -94,7 +94,8 @@ describe('subcontract certificate list', () => {
     h.rows = [row('c1', 'draft', null)];
     h.hasMore = true;
     renderPage();
-    expect(screen.getByRole('button', { name: 'Older' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1–1 · 1 loaded, more available/)).toBeInTheDocument();
   });
   it('AC-SPC-019 empty: says so and offers the preparer a New certificate', () => {
     renderPage();

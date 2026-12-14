@@ -44,9 +44,9 @@ describe('DailyTargetRollup (#2672)', () => {
   });
   it('AC-WDT-010 shows one total per currency, never blended', () => {
     renderIt();
-    expect(screen.getByTestId('daily-target-total-IDR').textContent).toContain(formatTableMoney('200.00', 'IDR') as string);
-    expect(screen.getByTestId('daily-target-total-USD').textContent).toContain(formatTableMoney('50.00', 'USD') as string);
-    expect(screen.getByTestId('daily-target-total-IDR').textContent).toContain('behind target');
+    expect(screen.getByTestId('daily-target-total-IDR').closest('tr')?.textContent).toContain(formatTableMoney('200.00', 'IDR') as string);
+    expect(screen.getByTestId('daily-target-total-USD').closest('tr')?.textContent).toContain(formatTableMoney('50.00', 'USD') as string);
+    expect(screen.getByTestId('daily-target-total-IDR').closest('tr')?.textContent).toContain('behind target');
   });
   it('AC-WDT-008 a work order with no target says so, and a null projection reads "not enough days"', () => {
     renderIt();

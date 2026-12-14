@@ -1,9 +1,10 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   boq: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
@@ -88,6 +89,147 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     h.orgDay = '2026-06-01';
     h.finances = { contract_invoiced: '12345.60', remaining_to_invoice: '487654.40', invoices: [orphanBucket] };
     h.drawdown = { data: { committed: 200_000, draft: 50_000, ceiling: 500_000, currency: 'IDR', basis: 'net' }, isPending: false, isError: false, refetch: vi.fn() };
+  });
+
+  it('places the contract summary and its tools in the shared record section', () => {
+    render(<MemoryRouter><FinanceI18nTestProvider><ContractCascade project={project} contractTools={<span>Contract tools</span>} /></FinanceI18nTestProvider></MemoryRouter>);
+    const section = screen.getByRole('region', { name: 'Contract' });
+    expect(section).toHaveAttribute('data-slot', 'card');
+    expect(within(section).getByText('Contract tools')).toBeInTheDocument();
+  });
+
+  it('loads the contract summary before the lower sections on a cold opening', () => {
+    const page = (ready: boolean) => <MemoryRouter><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={ready}>
+        <ContractCascade project={project} contractTools={<span>Contract tools</span>} timeAndMaterials={<span>Time and materials</span>}>
+          <span>Work order details</span>
+        </ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>;
+    const { rerender } = render(page(false));
+    expect(screen.getByText('Contract tools')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Contract' })).toBeInTheDocument();
+    expect(screen.queryByTestId('project-drawdown')).not.toBeInTheDocument();
+    expect(screen.queryByText('Work order details')).not.toBeInTheDocument();
+    expect(screen.queryByText('Time and materials')).not.toBeInTheDocument();
+    rerender(page(true));
+    expect(screen.getByTestId('project-drawdown')).toBeInTheDocument();
+    expect(screen.getByText('Work order details')).toBeInTheDocument();
+    expect(screen.getByText('Time and materials')).toBeInTheDocument();
+  });
+
+  it('waits to mount time and materials until it nears the viewport', () => {
+    let notify: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    const read = vi.fn();
+    const TimeAndMaterials = () => { React.useEffect(() => { read(); }, []); return <span>Time and materials</span>; };
+    try {
+      render(<MemoryRouter><FinanceI18nTestProvider>
+        <AfterFirstDataContext.Provider value>
+          <ContractCascade project={project} timeAndMaterials={<TimeAndMaterials />} />
+        </AfterFirstDataContext.Provider>
+      </FinanceI18nTestProvider></MemoryRouter>);
+      expect(screen.getByRole('list', { name: 'Contract' })).toBeInTheDocument();
+      expect(read).not.toHaveBeenCalled();
+      act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      expect(screen.getByText('Time and materials')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('opens a linked billing claim without waiting for the viewport', () => {
+    class Observer { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      render(<MemoryRouter initialEntries={['/?open=record-1&openType=billingClaim']}><FinanceI18nTestProvider>
+        <AfterFirstDataContext.Provider value={false}>
+          <ContractCascade project={project} timeAndMaterials={<span>Time and materials</span>} />
+        </AfterFirstDataContext.Provider>
+      </FinanceI18nTestProvider></MemoryRouter>);
+      expect(screen.getByText('Time and materials')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('waits to mount the order details until they approach the viewport', () => {
+    let notify: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    const read = vi.fn();
+    const OrderDetails = () => { React.useEffect(() => { read(); }, []); return <span>Work order details</span>; };
+    try {
+      render(<MemoryRouter><FinanceI18nTestProvider>
+        <AfterFirstDataContext.Provider value>
+          <ContractCascade project={project}><OrderDetails /></ContractCascade>
+        </AfterFirstDataContext.Provider>
+      </FinanceI18nTestProvider></MemoryRouter>);
+      expect(read).not.toHaveBeenCalled();
+      act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      expect(screen.getByText('Work order details')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('opens a linked work order without waiting for the viewport', () => {
+    class Observer { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      render(<MemoryRouter initialEntries={['/?wo=wo-1&action=delivery']}><FinanceI18nTestProvider>
+        <AfterFirstDataContext.Provider value={false}>
+          <ContractCascade project={project}><span>Work order details</span></ContractCascade>
+        </AfterFirstDataContext.Provider>
+      </FinanceI18nTestProvider></MemoryRouter>);
+      expect(screen.getByText('Work order details')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('opens a linked work order immediately while the first-content gate is closed', () => {
+    render(<MemoryRouter initialEntries={['/?wo=wo-1&action=delivery']}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project}><span>Work order details</span></ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    expect(screen.getByText('Work order details')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['workOrder', 'Work order details'],
+    ['billingClaim', 'Time and materials'],
+  ])('opens a linked %s record while the first-content gate is closed', (type, expected) => {
+    render(<MemoryRouter initialEntries={[`/?open=record-1&openType=${type}`]}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project} timeAndMaterials={<span>Time and materials</span>}><span>Work order details</span></ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it.each(['workOrder', 'billingClaim'])('keeps the linked %s section mounted when its link is consumed', async (type) => {
+    const LinkedSection = () => {
+      const [, setSearchParams] = useSearchParams();
+      return <button onClick={() => setSearchParams({})}>Consume record link</button>;
+    };
+    render(<MemoryRouter initialEntries={[`/?open=record-1&openType=${type}`]}><FinanceI18nTestProvider>
+      <AfterFirstDataContext.Provider value={false}>
+        <ContractCascade project={project} timeAndMaterials={type === 'billingClaim' ? <LinkedSection /> : null}>
+          {type === 'workOrder' ? <LinkedSection /> : null}
+        </ContractCascade>
+      </AfterFirstDataContext.Provider>
+    </FinanceI18nTestProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Consume record link' }));
+    expect(screen.getByRole('button', { name: 'Consume record link' })).toBeInTheDocument();
   });
 
   // Payments can land outside the ERP balance (project receipts), so a missing balance is unknown, never "all unpaid".
@@ -251,10 +393,15 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
   it('labels contract value and omits its self-comparison bar', () => {
     renderCascade();
     const cascade = within(screen.getByRole('list', { name: 'Contract' }));
+    expect(screen.getByRole('list', { name: 'Contract' })).toHaveAttribute('data-figure-band-frame');
     const figure = cascade.getByRole('listitem', { name: /Contract value · sum of contract lines IDR\s500,000/ });
 
     expect(within(figure).getByText('Contract value · sum of contract lines')).toBeVisible();
     expect(within(figure).getByText('IDR 500,000')).toBeVisible();
+    expect(within(figure).getByText('IDR 500,000')).toHaveAttribute('data-figure-tier', 'tile');
+    // Each cue is one Tab stop (the help button); nothing inside it is focusable on its own.
+    expect(figure.querySelectorAll('button [tabindex]')).toHaveLength(0);
+    expect(within(figure).getAllByRole('button')).toHaveLength(2);
     expect(within(figure).queryByRole('progressbar', { name: 'Contract' })).not.toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import { accountingSetupCapabilities } from '@/src/lib/adapterSeam/capabilityMap';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { repositories } from '@/src/lib/repositories';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
@@ -214,9 +215,7 @@ const BudgetAccountMap: React.FC = () => {
   // native costing repainted the whole page and flashed a map a native org never uses.
   if (isPending || basisPending) {
     return (
-      <div className="rounded-lg border border-border bg-card">
-        <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" />
-      </div>
+      <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />
     );
   }
 
@@ -354,7 +353,7 @@ const BudgetAccountMap: React.FC = () => {
       <h2 className="text-group font-semibold tracking-[-0.01em]">
         {t('admin.budgetMap.title', 'Budget account map')}
       </h2>
-      {!canManage && <p className="mt-2 text-control text-muted-foreground">{t('administration:admin.accountMap.adminOnly', 'Only an Admin can change this.')}</p>}
+      {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('administration:admin.accountMap.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
 
       {categoriesNeedingPosting.length > 0 && <div className="mt-3 border-b border-border pb-3" role="region" aria-label={t('uxs10.proposalsLabel', 'Suggested posting accounts')}>
         <div className="flex flex-wrap items-start justify-between gap-3">

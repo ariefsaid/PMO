@@ -49,7 +49,7 @@ const renderTree = () => (
 );
 const renderPage = () => render(renderTree());
 // The list opens grouped by project (the block's Group control); a row is found ungrouped, as one row per float.
-const ungroup = () => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'No grouping');
+const ungroup = () => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none');
 
 const users = [
   { id: 'u-pm', full_name: 'Pia Manager', role: 'Project Manager' },

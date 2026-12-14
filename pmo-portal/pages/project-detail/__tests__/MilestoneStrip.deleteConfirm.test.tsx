@@ -77,7 +77,7 @@ describe('MilestoneStrip delete confirm', () => {
     render$();
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Engineering design' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete phase Engineering design' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete phase Engineering design' }));
 
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByText('Delete "Engineering design"?')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('MilestoneStrip delete confirm', () => {
     render$();
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Engineering design' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete phase Engineering design' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete phase Engineering design' }));
 
     const confirmBtn = screen.getByRole('button', { name: 'Delete phase' });
     fireEvent.click(confirmBtn);

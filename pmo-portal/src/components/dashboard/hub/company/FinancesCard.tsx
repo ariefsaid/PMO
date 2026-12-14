@@ -5,7 +5,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { ListState } from '@/src/components/blocks/ListState';
 import { formatTileMoney } from '@/src/lib/format';
 import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
-import { chartTheme } from '@/src/components/blocks/figures';
+import { chartTheme, Figure } from '@/src/components/blocks/figures';
 import { SplitBar, type SplitBarPart } from '@/src/components/finance/SplitBar';
 import type { OwedSplit } from '@/src/components/dashboard/restructure/useCompanyFigures';
 import { CardLink } from './OverviewCards';
@@ -49,7 +49,7 @@ const OwedFigure: React.FC<{
         : error || !split ? <ListState variant="error" title={errorTitle} onRetry={retry} quiet />
           : (
             <>
-              {figure && <div className="text-metric font-semibold tracking-[-0.02em] tabular" title={figure.exact}>{figure.value}</div>}
+              {figure && <Figure className="block" title={figure.exact}>{figure.value}</Figure>}
               <SplitBar
                 label={t('home.owedSplitLabel', '{{title}}, split by due date', { title })}
                 parts={barParts}

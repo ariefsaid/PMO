@@ -1,3 +1,7 @@
+import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
+import { createPortal } from 'react-dom';
+import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
+import { LIST_BAND_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
@@ -37,7 +41,7 @@ import { itemsNetTotal } from '@/src/lib/itemsNet';
 import { DecisionSupportPanel } from './DecisionSupportPanel';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import { formatCurrency, formatDay, formatPercent, formatShortMoney } from '@/src/lib/format';
+import { formatBandMoney, formatCurrency, formatDay, formatPercent } from '@/src/lib/format';
 import { mayDecideRoutedApproval } from '@/src/lib/procurement/approvalRoute';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { ProcurementStatusPill } from './ProcurementStatusPill';
@@ -101,15 +105,17 @@ export interface ProcurementBlockProps {
   onClearFilters?: () => void;
   /** Reports the already-loaded project list count to its host tab. */
   onCountChange?: (count: number | null) => void;
+  /** Extra company-wide figures that share the stage strip. */
+  summaryExtra?: React.ReactNode;
 }
 
-/** Four stage tiles: a 2×2 grid on phones (nothing clipped), one row from `sm` up. */
-export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: string }>> = ({ label, children }) => (
+/** Stage figures and any additional figures share a single scrollable row. */
+export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: string; joined?: boolean }>> = ({ label, children, joined = false }) => (
   // Owner tidy ruling 2026-10-29: one surface level — the stage tiles are segments
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
-  <section aria-label={label} className="panel-card overflow-hidden">
-    <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4 [&>*]:bg-card">{children}</div>
+  <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
+    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border [&>*]:bg-card`}>{children}</div>
   </section>
 );
 
@@ -273,10 +279,24 @@ function ProcurementBudgetLeft({
  * a wizard opening) now skips the whole table, while a change to its own query data or a filter callback
  * still re-renders it — the queries and the store subscriptions trigger it directly.
  */
-/** Amber means waiting on someone: a request left undecided for over a month. A purchase order that has been open a long time is not an exception by itself. */
+/** A request waiting over a month remains highlighted when its age moves beside the requester. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange }) {
+/** The purchase column may add its number and supplier once; the project has its own column. */
+const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): React.ReactNode => {
+  const seen = new Set([row.title, ...(projectShown && row.project ? [projectDisplayName(row.project)] : [])]
+    .map((value) => value.trim().toLocaleLowerCase()));
+  const parts = [row.code || row.pr_number, row.vendor?.name].flatMap((value, index) => {
+    const text = value?.trim();
+    if (!text || seen.has(text.toLocaleLowerCase())) return [];
+    seen.add(text.toLocaleLowerCase());
+    return [{ text, number: index === 0 }];
+  });
+  return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
+};
+
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+  const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
@@ -463,8 +483,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = !projectId && filteredRows.length > COMPANY_LIST_PAGE_SIZE;
-  const pageRows = useMemo(() => (paged ? filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE) : filteredRows), [paged, filteredRows, page]);
+  const paged = filteredRows.length > COMPANY_LIST_PAGE_SIZE;
+  const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));
   const visibleIds = filteredRows.map((row) => row.id);
@@ -685,12 +705,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         // The one flexible column; the others hold their widest value whole at 1440.
         minSize: 180,
         sortKey: 'title',
+        lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
           <TwoLineCell
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={(row.code || row.pr_number || row.vendor?.name) ? (
-              <>{(row.code || row.pr_number) && <span className="record-id">{row.code || row.pr_number}</span>}{(row.code || row.pr_number) && row.vendor?.name && ' · '}{row.vendor?.name}</>
-            ) : undefined}
+            subtitle={purchaseSubtitle(row, !projectId)}
           />
         ),
         exportValue: (row) => row.title,
@@ -733,7 +752,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         size: 184,
         minSize: 124,
         sortKey: 'owner',
-        cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} />,
+        cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
         exportValue: (row: ProcurementWithRefs) => row.requested_by?.full_name ?? '',
       }],
       ...(canSeeMoney ? [valueColumn, exportOnly({
@@ -749,24 +768,18 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       {
         key: 'stage',
         header: t('projectDetail.procurement.table.status', 'Status'),
-        // Where it stands: the status as a chip, then how long it has been there.
+        // Age stays with the requester, or under the status when that column is hidden.
         kind: 'text',
         size: 136,
         minSize: 120,
         sortKey: 'stage',
         cell: (row) => {
-          const days = derivationFor(row).age;
-          const terminal = TERMINAL_STATUSES.includes(row.status);
-          const late = waitingLong(row, days);
           return (
-            <div className="flex min-w-0 flex-col items-start gap-0.5">
-              <Tooltip content={stageDateTooltip(row)}>
-                <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                  <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-                </span>
-              </Tooltip>
-              {!terminal && <span className={`whitespace-nowrap text-label leading-tight tabular-nums ${late ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>{ageText(days)}</span>}
-            </div>
+            <div className="flex flex-col items-start"><Tooltip content={stageDateTooltip(row)}>
+              <span tabIndex={0} className="inline-flex rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
+              </span>
+            </Tooltip>{!TERMINAL_STATUSES.includes(row.status) && <span className={hiddenColumns?.has('owner') ? 'text-label text-muted-foreground' : 'text-label text-muted-foreground xl:hidden'}>{ageText(derivationFor(row).age)}</span>}</div>
           );
         },
         exportValue: (row) => statusName(row.status),
@@ -791,7 +804,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       exportOnly({ key: 'age', header: t('procurement.inStage', 'In stage'), kind: 'number', cell: () => null, exportValue: (row) => derivationFor(row).age }),
     ];
     return tableColumns;
-  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected]);
+  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, navigate, setSelected, hiddenColumns]);
 
   // The columns that do not fit leave first: Raised by, then Project. The width read is the list's own layout width,
   // so it already follows the person's text size.
@@ -923,13 +936,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     'Most recorded amount: paid, invoiced, ordered, then requested. Source: procurement records.',
   );
 
-  return (
-    <div className="space-y-4">
-      {!maySeePrices && data && <WithheldPrice />}
-      {isPending ? (
+  const stageBand = isPending ? (
         <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
       ) : !isError && data && (
-        <ProcurementStageBand label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
+        <ProcurementStageBand joined={Boolean(summaryTarget)} label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
             const stageLabel = stageText(key, t);
             const forYou = key === 'Request' && canApprove
@@ -945,30 +955,36 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`flex w-full min-w-0 flex-col items-start justify-center px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center overflow-x-auto px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
-                    <span className="text-section font-semibold leading-tight tabular-nums text-foreground">{stageRows.length}</span>
+                  <span className="flex w-max min-w-full items-baseline gap-x-2 whitespace-nowrap">
+                    <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
-                      {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? ' + ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
+                      {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}
                       {canSeeMoney && currencyTotals.length > 0 && forYou > 0 && ' · '}
                       {forYou > 0 && <span className="font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
+                      {(!canSeeMoney || currencyTotals.length === 0) && forYou === 0 && t('procurement:stageCountContext', { count: rows.length, defaultValue_one: 'of {{count}} procurement', defaultValue_other: 'of {{count}} procurements' })}
                     </span>
                   </span>
                 </button>
               </Tooltip>
             );
           })}
+          {summaryExtra}
         </ProcurementStageBand>
-      )}
+      );
 
+  return (
+    <div className="space-y-4">
+      {!maySeePrices && data && <WithheldPrice />}
+      {summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand}
       <div ref={listRef} className="min-w-0">
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={paged ? filteredRows.length : undefined}
-        pagination={paged ? { page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage } : undefined}
+        total={filteredRows.length}
+        pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
         columns={columns}
         embedded={false}
         bareEmpty={!hasUnfilteredRows}
@@ -986,7 +1002,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           <TwoLineCell
             titleLines={2}
             title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={[row.code || row.pr_number, row.vendor?.name].filter(Boolean).join(' · ') || undefined}
+            subtitle={purchaseSubtitle(row, false)}
           />
         )}
         mobileCardDetails={(row) => {
@@ -997,12 +1013,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           return (
             <div className="space-y-1.5">
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-                  <span className={`text-label tabular-nums ${waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : 'text-muted-foreground'}`}>
-                    {days === 0 ? ageText(days) : t('procurement.inStageDaysLong', { count: days, defaultValue_one: '{{count}} day in stage', defaultValue_other: '{{count}} days in stage' })}
-                  </span>
-                </span>
+                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
                 {canSeeMoney && rowAmount(row, true)}
               </div>
               {next && (
@@ -1012,7 +1023,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
               )}
               {/* #2434: the owner takes its own line under the action, so a long Bahasa label never cuts the name. */}
               <span className="sr-only">{t('procurement.raisedBy', 'Raised by')}</span>
-              <OwnerCell name={row.requested_by?.full_name} empty={owner} />
+              <OwnerCell name={row.requested_by?.full_name} empty={owner} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(days)} detailClassName={waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : undefined} />
             </div>
           );
         }}

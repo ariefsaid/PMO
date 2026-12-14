@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { MemoryRouter } from 'react-router';
@@ -61,6 +61,7 @@ vi.mock('../ProjectActivity', () => ({
   ActivityFooter: () => null,
   MyOpenTasks: () => null,
   ProjectActivity: () => null,
+  ProjectSideActivity: () => null,
 }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
@@ -137,10 +138,10 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
 it("JOB-BQ5 a permitted claims reader at Engineer level can reach Contract", () => {
   state.role = "Engineer";
   render(<MemoryRouter><ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter>);
-  expect(screen.getByRole("option", { name: "Contract" })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Contract" })).toBeVisible();
 });
 
-it('loads only the orders chunk when the reader points at the tab', () => {
+it('loads only the orders chunk when the reader points at the tab', async () => {
   const client = new QueryClient();
   const viewer = { id: 'u1', org_id: 'org-1', role: 'Finance', manager_id: null };
   const setArea = vi.fn();
@@ -155,7 +156,8 @@ it('loads only the orders chunk when the reader points at the tab', () => {
   );
 
   fireEvent.pointerOver(screen.getByRole('tab', { name: 'Work order' }));
-  expect(state.preloadTab).toHaveBeenCalledWith('orders');
+  // The preload runs after the page's first paint, once the browser is idle.
+  await waitFor(() => expect(state.preloadTab).toHaveBeenCalledWith('orders'));
   expect(state.preloadOrders).not.toHaveBeenCalled();
   expect(setArea).not.toHaveBeenCalled();
 });

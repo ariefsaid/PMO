@@ -6,7 +6,15 @@ vi.mock('@/src/lib/repositories/revenue', () => { loaded.push('revenue'); return
 vi.mock('@/src/lib/repositories/projects', () => { loaded.push('projects'); return {}; });
 vi.mock('@/src/lib/repositories/workOrders', () => { loaded.push('workOrders'); return {}; });
 
-import { preloadForPath } from './routePreload';
+import { preloadForPath, preloadsForPath } from './routePreload';
+import { BudgetTab, OverviewContent } from './pages/project-detail/lazyProjectChunks';
+
+it('preloads the overview only for its own route, while Budget starts its own tab', () => {
+  expect(preloadsForPath('/projects/p1/overview')).toContain(OverviewContent);
+  expect(preloadsForPath('/projects/p1')).toContain(OverviewContent);
+  expect(preloadsForPath('/projects/p1/budget')).toContain(BudgetTab);
+  expect(preloadsForPath('/projects/p1/budget')).not.toContain(OverviewContent);
+});
 
 // Mock factories run once per module, so the "none" case goes first and each repository is asserted once.
 it('#3392 a route with no first-read repository loads none', async () => {

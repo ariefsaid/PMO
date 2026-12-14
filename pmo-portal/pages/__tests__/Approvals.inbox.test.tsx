@@ -46,6 +46,13 @@ const expenseState = { data: [] as unknown[], isPending: false, isError: false, 
 const invoiceState = { rows: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 const reopenableState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 
+// The scope control is a button group in the list toolbar; a queue row can share a name with a scope.
+const scopeButton = (name: RegExp) => within(screen.getByRole('group', { name: 'Approvals scope' })).getByRole('button', { name });
+const queryScopeButton = (name: RegExp) => {
+  const group = screen.queryByRole('group', { name: 'Approvals scope' });
+  return group ? within(group).queryByRole('button', { name }) : null;
+};
+
 function retryForError(message: RegExp) {
   const alert = screen.getAllByRole('alert').find((node) => message.test(node.textContent ?? ''));
   if (!alert) throw new Error(`Expected an error alert matching ${message}`);
@@ -171,7 +178,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(within(queue).getByRole('button', { name: /Anita Rao/i })).toBeInTheDocument();
     expect(within(queue).queryByRole('button', { name: /Steel beams/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('approval-location')).toHaveTextContent('?q=Anita');
-    expect(screen.getByRole('tab', { name: /All pending/i })).toHaveAttribute('aria-selected', 'true');
+    expect(scopeButton(/All pending/i)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('UIP-008: desktop queue reserves two lines for request identity ahead of the metadata; no status pill repeats on every row', async () => {
@@ -245,21 +252,21 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     invoiceState.rows = [{ id: 'si1', created_at: '2026-06-04' }];
     renderAs('Project Manager');
 
-    expect(screen.getByRole('tab', { name: /All pending/i })).toHaveTextContent('3');
+    expect(scopeButton(/All pending/i)).toHaveTextContent('3');
     // The two-row queue contains procurement + timesheets; expenses and invoices render below it.
     // The headline above the queue is the canonical all-kinds total (waiting.count), not the queue's
     // own size — Approvals.waitingKinds.test.tsx pins that — so count the queue's rows here.
     const queue = screen.getByRole('region', { name: /Approvals queue/i });
     expect(within(queue).getAllByRole('button', { name: /Steel beams|Anita Rao/i })).toHaveLength(2);
     expect(within(queue).queryByRole('link', { name: 'EXP-1' })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Procurement cases/i })).toHaveTextContent('1');
-    expect(screen.getByRole('tab', { name: /Timesheets/i })).toHaveTextContent('1');
-    expect(screen.getByRole('tab', { name: /Expense claims/i })).toHaveTextContent('1');
-    expect(screen.queryByRole('tab', { name: /Customer invoices/i })).not.toBeInTheDocument();
+    expect(scopeButton(/Procurement cases/i)).toHaveTextContent('1');
+    expect(scopeButton(/Timesheets/i)).toHaveTextContent('1');
+    expect(scopeButton(/Expense claims/i)).toHaveTextContent('1');
+    expect(queryScopeButton(/Customer invoices/i)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: /Expense claims/i }));
+    await userEvent.click(scopeButton(/Expense claims/i));
     expect(screen.getByRole('link', { name: 'EXP-1' })).toHaveAttribute('href', '/expenses/ex1');
-    expect(screen.getByRole('tab', { name: /Expense claims/i })).toHaveAttribute('aria-selected', 'true');
+    expect(scopeButton(/Expense claims/i)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('Finance All pending includes eligible timesheets in its count and selectable queue', () => {
@@ -267,7 +274,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expenseState.data = [{ claim: { id: 'ex1', created_at: '2026-06-03', status: 'Submitted', claimant_id: 'other', claim_number: 'EXP-1', title: 'Travel', amount: 250, currency: 'USD', claimant: { full_name: 'Colleague' } }, route: { route: 'project', approvers: [{ id: 'me' }] } }];
     renderAs('Finance');
 
-    expect(screen.getByRole('tab', { name: /All pending/i })).toHaveTextContent('2');
+    expect(scopeButton(/All pending/i)).toHaveTextContent('2');
     const queue = screen.getByRole('region', { name: /Approvals queue/i });
     expect(within(queue).getByRole('button', { name: /Anita Rao/i })).toBeInTheDocument();
   });
@@ -285,24 +292,26 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
 
   it('L3-APPROVALS: a PM (sees both modules) gets queue filters for All, Procurement, and Timesheets', () => {
     renderAs('Project Manager');
-    expect(screen.getByRole('tab', { name: /All/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Procurement cases/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Timesheets/i })).toBeInTheDocument();
+    expect(scopeButton(/All/i)).toBeInTheDocument();
+    expect(scopeButton(/Procurement cases/i)).toBeInTheDocument();
+    expect(scopeButton(/Timesheets/i)).toBeInTheDocument();
   });
 
   it('AC-MOBILE-OVERFLOW-001: the scope filter strip lives inside a dedicated horizontal scroller', () => {
     renderAs('Project Manager');
-    const scroll = screen.getByTestId('approvals-scope-scroll');
-    expect(scroll.className).toContain('min-w-0');
-    expect(scroll.className).toContain('overflow-x-auto');
-    expect(scroll.className).toContain('scroll-fade-x');
+    // The toolbar row wraps inside the card; the scope group inside it scrolls on its own.
+    const row = screen.getByTestId('approvals-scope-scroll');
+    expect(row.className).toContain('min-w-0');
+    expect(row.className).toContain('flex-wrap');
+    const group = within(row).getByRole('group', { name: 'Approvals scope' });
+    expect(group.className).toContain('overflow-x-auto');
   });
 
   it('L3-APPROVALS: desktop defaults to the unified triage queue with the first pending item selected', () => {
     renderAs('Project Manager');
     expect(screen.getByRole('region', { name: /Approvals queue/i })).toBeInTheDocument();
     const preview = screen.getByRole('region', { name: /Approval preview/i });
-    expect(screen.getByRole('tab', { name: /All/i })).toHaveAttribute('aria-selected', 'true');
+    expect(scopeButton(/All/i)).toHaveAttribute('aria-pressed', 'true');
     expect(within(preview).getByRole('heading', { name: /Steel beams/i })).toBeInTheDocument();
   });
 
@@ -316,9 +325,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
 
   it('L3-APPROVALS: clicking the Timesheets filter deep-links straight to that queue and preview', async () => {
     renderAs('Project Manager');
-    await userEvent.click(screen.getByRole('tab', { name: /Timesheets/i }));
+    await userEvent.click(scopeButton(/Timesheets/i));
     const preview = screen.getByRole('region', { name: /Approval preview/i });
-    expect(screen.getByRole('tab', { name: /Timesheets/i })).toHaveAttribute('aria-selected', 'true');
+    expect(scopeButton(/Timesheets/i)).toHaveAttribute('aria-pressed', 'true');
     expect(within(preview).getByText(/Anita Rao/i)).toBeInTheDocument();
     expect(screen.queryByText(/Steel beams/i)).not.toBeInTheDocument();
   });
@@ -331,7 +340,8 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     })) as unknown as typeof window.matchMedia;
     try {
       renderAs('Project Manager', '/approvals?scope=procurement');
-      const scope = screen.getByLabelText('Approvals scope');
+      // Four scopes on a phone are one select in the toolbar.
+      const scope = screen.getByRole('combobox', { name: 'Approvals scope' });
       await userEvent.selectOptions(scope, 'expense');
       expect(scope).toHaveValue('expense');
       expect(screen.getByTestId('approval-location')).toHaveTextContent('/approvals?scope=expense');
@@ -395,7 +405,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
   it('L3-APPROVALS: ?scope=timesheets deep-links straight to the timesheets queue with neutral policy guidance', () => {
     renderAs('Project Manager', '/approvals?scope=timesheets');
     const preview = screen.getByRole('region', { name: /Approval preview/i });
-    expect(screen.getByRole('tab', { name: /Timesheets/i })).toHaveAttribute('aria-selected', 'true');
+    expect(scopeButton(/Timesheets/i)).toHaveAttribute('aria-pressed', 'true');
     expect(within(preview).getByText(/Anita Rao/i)).toBeInTheDocument();
     expect(within(preview).queryByText('Policy: a different person approves each timesheet.')).not.toBeInTheDocument();
     expect(screen.queryByText(/Steel beams/i)).not.toBeInTheDocument();
@@ -407,7 +417,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(screen.getAllByText('Steel beams').length).toBeGreaterThan(0);
     expect(screen.queryByText('Crane rental')).not.toBeInTheDocument();
     expect(screen.queryByText('Already approved')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Procurement cases/i })).toHaveTextContent('1');
+    expect(scopeButton(/Procurement cases/i)).toHaveTextContent('1');
   });
 
   it('a queue selection moves the preview pane + keeps approve/reject there — no navigation', async () => {
@@ -425,7 +435,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Finance');
     expect(screen.getByRole('region', { name: /Approvals queue/i })).toBeInTheDocument();
     // A single-module role gets no tab-switcher (nothing to switch to).
-    expect(screen.queryByRole('tab', { name: /Timesheets/i })).not.toBeInTheDocument();
+    expect(queryScopeButton(/Timesheets/i)).not.toBeInTheDocument();
   });
 
   it('Engineer with no eligible timesheets gets the no-access surface', () => {

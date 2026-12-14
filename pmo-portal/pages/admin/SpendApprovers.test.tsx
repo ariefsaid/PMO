@@ -109,6 +109,7 @@ describe('AC-APR-034 Spend approvers admin card', () => {
     // The add picker offers only active approval-rank people, never the one who has left.
     await userEvent.click(screen.getByRole('button', { name: /add overhead approver/i }));
     const person = await screen.findByLabelText('Person');
+    expect(person).toBeEnabled();
     const offered = within(person).getAllByRole('option').map((o) => o.textContent);
     expect(offered).toContain('Eve Exec');
     expect(offered).not.toContain('Gus Gone');

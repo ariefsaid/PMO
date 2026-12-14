@@ -57,6 +57,14 @@ const renderPlan = () => render(<MemoryRouter><BillingPlan /></MemoryRouter>);
 const settings: PlanSettings = { monthlyTarget: 10000, targetCurrency: 'IDR', reminderOn: false, monthTargets: [] };
 
 describe('BillingPlan', () => {
+  it('keeps the three monthly figures together in the shared strip', () => {
+    renderPlan();
+    const strip = within(screen.getByTestId('billing-plan-summary')).getByTestId('list-figure-band');
+    expect(within(strip).getByTestId('billing-plan-target')).toBeInTheDocument();
+    expect(within(strip).getByTestId('billing-plan-picked')).toBeInTheDocument();
+    expect(within(strip).getByTestId('billing-plan-remaining')).toBeInTheDocument();
+  });
+
   it('T8 renders inside the list page template, with the settings action in its header', () => {
     setRows([line({ key: 'a', value: 7000 })]);
     renderPlan();
@@ -86,6 +94,17 @@ describe('BillingPlan', () => {
     expect(screen.getByText('Above target by')).toBeTruthy();
     expect(state.mutate).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /claim|invoice|raise|bill/i })).toBeNull();
+  });
+
+  it('pages accepted candidates without changing project-wide picks', () => {
+    setRows(Array.from({ length: 51 }, (_, index) => line({ key: `line-${index}`, value: 1, description: `Item ${index}` })));
+    renderPlan();
+    expect(screen.getAllByTestId('billing-plan-line')).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: 'Pick all' }));
+    expect(screen.getByTestId('billing-plan-picked')).toHaveTextContent('51');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getAllByTestId('billing-plan-line')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Item 50/ })).toBeChecked();
   });
 
   it('AC-MBP-011 a picked line that would pass the contract quantity warns but is never blocked', () => {

@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 const ORG = 'org-1';
 
 /** PostgREST boundary fake: enforces filters and selected columns (a missing column throws). */
-function serviceClient(project: Row | null, orgCurrency = 'IDR', currencyRowGone = false, extra: Record<string, Row[]> = {}): DispatchServiceClient {
+function serviceClient(project: Row | null, orgCurrency = 'IDR', currencyRowGone = false, extra: Record<string, Row[]> = {}, projectReads?: string[]): DispatchServiceClient {
   const rows: Record<string, Row[]> = {
     external_org_bindings: [{ org_id: ORG, external_tier: 'erpnext', site_url: 'https://erp.example.test', version_major: 15, activated_at: '2026-09-01', config: { company: 'Synthetic Co', project_map: { 'proj-1': 'ERP-PROJ-001' } } }],
     companies: [{ id: 'cust-1', org_id: ORG }],
@@ -24,6 +24,7 @@ function serviceClient(project: Row | null, orgCurrency = 'IDR', currencyRowGone
     from(table: string) {
       return {
         select(columns: string) {
+          if (table === 'projects' && (columns === 'currency' || columns.includes('subject_to_vat'))) projectReads?.push(columns);
           const filters: Record<string, string> = {};
           const matches = () => (rows[table] ?? []).filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value));
           const pick = (row: Row): Row => Object.fromEntries(columns.split(',').map((col) => col.trim()).map((col) => {
@@ -34,7 +35,7 @@ function serviceClient(project: Row | null, orgCurrency = 'IDR', currencyRowGone
             eq(col: string, val: string) { filters[col] = val; return chain; },
             order() { return chain; },
             limit() { return chain; },
-            async maybeSingle() { const row = currencyRowGone && table === 'projects' && columns === 'currency' ? undefined : matches()[0]; return { data: row ? pick(row) : null, error: null }; },
+            async maybeSingle() { const row = currencyRowGone && table === 'projects' && columns.split(',').includes('currency') ? undefined : matches()[0]; return { data: row ? pick(row) : null, error: null }; },
             then(resolve: (value: { data: Row[]; error: null }) => void) { resolve({ data: matches().map(pick), error: null }); },
           };
           return chain;
@@ -93,6 +94,31 @@ async function push(project: Row | null, record: Row = {}, template?: unknown, o
 }
 
 describe('ordinary sales invoice tax rows (#856)', () => {
+  it('#2117 resolves currency and VAT from one project read without changing the invoice', async () => {
+    const reads: string[] = [];
+    const cmd = command();
+    const erp = erpFetch();
+    const adapter = await resolveErpDispatchAdapter({
+      serviceClient: serviceClient(TAXED, 'IDR', false, {}, reads), orgId: ORG, command: cmd,
+      fetchImpl: erp.fetchImpl as typeof fetch, apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+      doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+    });
+    await adapter.commit(cmd);
+    expect(erp.writes[0]).toMatchObject({ currency: 'IDR', taxes: [{ charge_type: 'On Net Total', account_head: 'VAT - SC', description: 'VAT', rate: 12 }] });
+    expect(reads).toHaveLength(1);
+  });
+
+  it('#2117 refuses an unverifiable VAT flag without writing an invoice', async () => {
+    const cmd = command();
+    const erp = erpFetch();
+    await expect(resolveErpDispatchAdapter({
+      serviceClient: serviceClient({ ...TAXED, subject_to_vat: 'true' }), orgId: ORG, command: cmd,
+      fetchImpl: erp.fetchImpl as typeof fetch, apiKey: 'synthetic-key', apiSecret: 'synthetic-secret',
+      doctypeBodies: { 'sales-invoice': { toBody: siToBody, fromDoc: siFromDoc } },
+    })).rejects.toMatchObject({ code: 'config-rejected', message: expect.stringContaining('Project VAT context could not be verified') });
+    expect(erp.writes).toEqual([]);
+  });
+
   it('AC-856-1 an ordinary invoice create carries the default template tax row at its rate', async () => {
     const { body } = await push(TAXED);
     expect(body.taxes).toEqual([{ charge_type: 'On Net Total', account_head: 'VAT - SC', description: 'VAT', rate: 12 }]);

@@ -22,6 +22,17 @@ describe('unrecorded deal figures', () => {
     render(<DealActionsZone d={deal()} />);
     expect(screen.getByText(/Booking/)).toHaveTextContent('—');
   });
+  it('keeps the contract reference error associated and clears it when edited', () => {
+    const setContractRef = vi.fn();
+    const setRefError = vi.fn();
+    render(<DealActionsZone d={{ ...deal(), contractRef: 'old', refError: 'Enter a reference', setContractRef, setRefError } as DealActions} />);
+    const input = screen.getByLabelText('Customer contract reference');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Enter a reference');
+    fireEvent.change(input, { target: { value: 'new' } });
+    expect(setContractRef).toHaveBeenCalledWith('new');
+    expect(setRefError).toHaveBeenCalledWith(null);
+  });
   it('F13 shows an unknown go probability rather than zero', () => {
     render(<DealFigures d={deal()} />);
     expect(figure('% Go').getByText('—')).toBeInTheDocument();

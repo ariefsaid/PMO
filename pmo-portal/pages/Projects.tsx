@@ -1,5 +1,4 @@
 import { projectsToolbar } from './projects/ProjectsToolbar';
-import { ProjectListActions } from './projects/ProjectListActions';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
@@ -24,11 +23,11 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
-import ProjectCard from '../components/ProjectCard';
-import ProjectCalendarView from '../components/ProjectCalendarView';
-import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
-import { readProjectExportData } from './projects/projectExportData';
+import { formatExactCents } from '@/src/lib/exactDecimal';
+import { overBudgetTotals } from './projects/overBudgetTotals';
+import { formatBandMoney, formatExactMoney } from '@/src/lib/format';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 
 import {
   DataTable,
@@ -38,6 +37,10 @@ import {
   type RowMenuItem,
   type SortState,
 } from '@/src/components/templates/table';
+const ProjectCalendarView = React.lazy(() => import('../components/ProjectCalendarView'));
+const ProjectKanbanBoard = React.lazy(() => import('../components/ProjectKanbanBoard'));
+const ProjectCard = React.lazy(() => import('../components/ProjectCard'));
+const ProjectListActions = React.lazy(() => import('./projects/ProjectListActions').then((module) => ({ default: module.ProjectListActions })));
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
@@ -72,7 +75,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, page, pageSize, setPage, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPage, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -129,6 +132,7 @@ const Projects: React.FC = () => {
   const [editTarget, setEditTarget] = useState<ProjectWithRefs | null>(null);
   // null = closed; project = archive confirm open.
   const [archiveTarget, setArchiveTarget] = useState<ProjectWithRefs | null>(null);
+  const [actionsRequested, setActionsRequested] = useState(false);
 
   // Row/card drill captures the current list URL + scroll as validated return context
   // via `openRecord` (AC-LRC-003) — the canonical `/projects/:id` route is unchanged
@@ -146,11 +150,11 @@ const Projects: React.FC = () => {
   const rowMenu = (p: ProjectWithRefs): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
     if (canEdit)
-      items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => setEditTarget(p) });
+      items.push({ label: t('projects.actions.edit', 'Edit'), onClick: () => { setActionsRequested(true); setEditTarget(p); } });
     if (canArchive)
       items.push({
         label: t('projects.actions.archive', 'Archive'),
-        onClick: () => setArchiveTarget(p),
+        onClick: () => { setActionsRequested(true); setArchiveTarget(p); },
       });
     return items;
   };
@@ -169,8 +173,8 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
-    filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
+  const { tableColumns, actualHiddenReason, absenceNote, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+    filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
   const columnVisibility = useColumnVisibility('projects-list', tableColumns, currentUser?.id);
@@ -200,6 +204,7 @@ const Projects: React.FC = () => {
     exportAbortRef.current?.abort();
     const controller = new AbortController();
     exportAbortRef.current = controller;
+    const { readProjectExportData } = await import('./projects/projectExportData');
     const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney, controller.signal);
     const { exportColumns } = projectTableColumns({
       filtered, deliverySummary: delivery, deliveryPending: false, deliveryError,
@@ -222,9 +227,7 @@ const Projects: React.FC = () => {
         title={t('projects.title', 'Projects')}
         primaryAction={primaryAction}
       >
-        <div data-testid="projects-loading" className="rounded-lg border border-border bg-card">
-          <ListState variant="loading" shape="table" columns={6} rows={6} />
-        </div>
+        <ListState variant="loading" shape="table" columns={6} rows={6} framed frameTestId="projects-loading" />
       </ListPage>
     );
   }
@@ -287,6 +290,11 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
+  const overBudgetProjects = canViewMoney ? all.filter(isOverBudget) : [];
+  const amountsOver = !moneyPending && !moneyError ? overBudgetTotals(overBudgetProjects, projectMoney) : null;
+  const overBudgetExact = amountsOver ? [...amountsOver].map(([currency, cents]) => formatExactMoney(formatExactCents(cents), currency, getNumberLocale()) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') : undefined;
+  const overBudgetAmount = amountsOver ? t('projects:health.amountOver', { amount: [...amountsOver].map(([currency, cents]) => formatBandMoney(formatExactCents(cents), currency) ?? `${currency} ${formatExactCents(cents)}`).join(' · ') }) : undefined;
+
   const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
@@ -295,7 +303,8 @@ const Projects: React.FC = () => {
       count={all.length}
       primaryAction={primaryAction}
       toolbarBreakpoint={1280}
-      banner={<ProjectsFinding health={health} filter={filter} t={t}
+      summaryFlush
+      summary={<ProjectsFinding health={health} filter={filter} t={t} overBudgetAmount={overBudgetAmount} overBudgetExact={overBudgetExact}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
       groupConfig={{
         label: t('projects:groupBy.label', 'Group by'),
@@ -303,10 +312,10 @@ const Projects: React.FC = () => {
         onChange: (next) => setGroupByMode(next as ProjectGroupBy),
         hidden: view !== 'table',
         options: [
-          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
-          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
-          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+          { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group by: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group by: Client') },
         ],
       }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
@@ -332,11 +341,9 @@ const Projects: React.FC = () => {
             <FigureScope>
               <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
             </FigureScope>
-            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
             {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           </>
         )}
-        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
         after={<WorkInHandSummary testId="projects-work-in-hand" />}
       >
       {projectScopeRead && tasksError && (
@@ -360,8 +367,9 @@ const Projects: React.FC = () => {
       )}
       {secondaryReadPending && <span role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>}
       {view === 'kanban' ? (
-        <ProjectKanbanBoard projects={displayFiltered} onOpen={(p) => onOpen(p, 'card')} />
+        <React.Suspense fallback={<ListState variant="loading" shape="cards" />}><ProjectKanbanBoard projects={displayFiltered} onOpen={(p) => onOpen(p, 'card')} /></React.Suspense>
       ) : view === 'calendar' ? (
+        <React.Suspense fallback={<ListState variant="loading" shape="chart" />}>
         <ProjectCalendarView
           projects={displayFiltered}
           milestoneDates={milestoneDates}
@@ -376,11 +384,13 @@ const Projects: React.FC = () => {
             openRecord(`/projects/${id}`);
           }}
         />
+        </React.Suspense>
       ) : view === 'table' ? (
           <DataTable<ProjectWithRefs>
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
+            footerNote={absenceNote && displayFiltered.length > 0 ? <span data-testid="projects-absence-note">{absenceNote}</span> : undefined}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
             groupBy={groupByFn}
@@ -411,7 +421,7 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
-        <CardGrid>
+        <React.Suspense fallback={<ListState variant="loading" shape="cards" />}><CardGrid>
           {pageRows.map((p) => (
             <div
               key={p.id}
@@ -425,14 +435,14 @@ const Projects: React.FC = () => {
                 projectMoney={projectMoney?.[p.id]}
                 moneyPending={moneyPending}
                 moneyError={moneyError}
-                onEdit={canEdit ? (proj) => setEditTarget(proj) : undefined}
+                onEdit={canEdit ? (proj) => { setActionsRequested(true); setEditTarget(proj); } : undefined}
               />
             </div>
           ))}
-        </CardGrid>
+        </CardGrid></React.Suspense>
       )}
 
-      <ProjectListActions
+      {actionsRequested && <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><ProjectListActions
         editTarget={editTarget}
         setEditTarget={setEditTarget}
         archiveTarget={archiveTarget}
@@ -448,7 +458,7 @@ const Projects: React.FC = () => {
           const { headline, detail } = classifyMutationError(err);
           toast(headline, detail, 'warning');
         }}
-      />
+      /></React.Suspense>}
       </ListBody>
     </ListPage>
   );

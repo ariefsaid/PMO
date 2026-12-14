@@ -1,6 +1,8 @@
 {
   "nav": "Stok",
   "setup": {
+    "unitsCount": "{{count}} satuan",
+    "warehousesCount": "{{count}} gudang",
     "backToStock": "Kembali ke Stok",
     "odooDirectories": "Direktori Odoo",
     "title": "Pengaturan stok",
@@ -209,6 +211,7 @@
     "materials": "Bahan"
   },
   "onHand": {
+    "countLine": "{{count}} sisa persediaan",
     "atVendor": "Di vendor",
     "atVendorNamed": "Di {{name}}",
     "title": "Stok",
@@ -248,6 +251,7 @@
     "receiveGoods": "Terima barang"
   },
   "documents": {
+    "loadedCount": "{{count}} dokumen dimuat, masih ada lainnya",
     "title": "Dokumen",
     "newDocument": "Dokumen baru",
     "columns": {
@@ -356,6 +360,10 @@
     "workOrder": "$t(common:terms.clientWorkOrder)"
   },
   "ledger": {
+    "countLoaded": "{{count}} entri buku besar dimuat",
+    "countLine": "{{count}} entri buku besar",
+    "showingLoaded": "Menampilkan {{from}}–{{to}} dari {{total}} yang dimuat",
+    "moreAvailable": "Ada entri lainnya",
     "title": "Buku stok",
     "columns": {
       "when": "Diposting",
@@ -769,7 +777,7 @@
     }
   },
   "atRisk": {
-    "title": "Perlindungan nilai stok",
+    "title": "Risiko",
     "count": "{{count}} lokasi",
     "countOne": "1 lokasi",
     "columns": {
@@ -785,8 +793,10 @@
       "held": "Total nilai stok",
       "atRisk": "Nilai berisiko",
       "exposed": "{{count}} di atas perlindungan",
-      "exposedOne": "1 di atas perlindungan"
+      "exposedOne": "1 di atas perlindungan",
+      "noCover": "{{count}} tanpa perlindungan tercatat"
     },
+    "noCoverRiskBasis": "Nilai berisiko mencakup seluruh nilai stok di lokasi yang perlindungannya belum dicatat.",
     "notRecorded": "Belum dicatat",
     "noGuardCover": "Stok tanpa penjagaan",
     "guardCovered": "Jaminan tercatat",
@@ -1231,6 +1241,8 @@
     "workOrder": "Perintah kerja",
     "empty": "Belum ada material yang bergerak pada perintah kerja ini.",
     "notFound": "Perintah kerja tidak ditemukan",
+    "notFoundSub": "Perintah kerja mungkin milik organisasi lain atau sudah tidak ada.",
+    "backToOrders": "Kembali ke perintah kerja",
     "print": "Cetak",
     "back": "Kembali ke perintah kerja",
     "preparedBy": "Disiapkan oleh",

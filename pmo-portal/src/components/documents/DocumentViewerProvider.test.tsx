@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { DocumentViewerProvider } from './DocumentViewerProvider';
-import { target } from './testkit';
+import { deferred, target } from './testkit';
+import { PreviewFailure, type PreviewResult } from './types';
 import { Harness } from './Harness';
 
 function Where() {
@@ -27,6 +28,28 @@ function app() {
 }
 
 describe('document-preview AC-001 the panel never moves the user', () => {
+  it('keeps the same dialog and close control as a loading preview becomes ready', async () => {
+    const read = deferred<PreviewResult>();
+    render(<MemoryRouter><DocumentViewerProvider><Harness targets={[target({ load: () => read.promise })]} /></DocumentViewerProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Plan.png' }));
+    const dialog = screen.getByRole('dialog', { name: 'Plan.png' });
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(screen.getByText(/Loading preview/i)).toBeInTheDocument();
+    await act(async () => read.resolve({ mode: 'image', url: 'https://signed.test/a.png' }));
+    expect(await screen.findByRole('img', { name: 'Plan.png' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Plan.png' })).toBe(dialog);
+    expect(screen.getByRole('button', { name: 'Close' })).toBe(close);
+  });
+  it('shows the original failure and retry controls inside the same loading dialog', async () => {
+    const read = deferred<PreviewResult>();
+    render(<MemoryRouter><DocumentViewerProvider><Harness targets={[target({ load: () => read.promise })]} /></DocumentViewerProvider></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Plan.png' }));
+    const dialog = screen.getByRole('dialog', { name: 'Plan.png' });
+    await act(async () => read.reject(new PreviewFailure('unavailable')));
+    expect(await screen.findByRole('alert')).toHaveTextContent("The preview couldn't be loaded");
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Plan.png' })).toBe(dialog);
+  });
   it('opening and closing leave the route, search and scroll untouched', async () => {
     window.scrollTo = () => {};
     const view = render(app());

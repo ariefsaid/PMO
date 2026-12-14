@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
@@ -60,6 +60,7 @@ vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-27', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useDashboard', () => ({
+  useDashboard: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useSalesPipeline: () => pipelineState,
   useFinanceBudgetReview: () => budgetReviewState,
   useWinRate: () => ({ data: { wins_count: 2, losses_count: 1, wins_value: 500, losses_value: 250, win_rate_count: 2 / 3, win_rate_value: 2 / 3 }, isPending: false, isError: false, refetch: vi.fn() }),
@@ -108,8 +109,10 @@ function LocationProbe() {
   return <output data-testid="location">{location.pathname}{location.search}</output>;
 }
 
-function renderPage(initial = '/') {
-  return render(<MemoryRouter initialEntries={[initial]}><ToastProvider><LocationProbe /><ExecutiveDashboard /></ToastProvider></MemoryRouter>);
+async function renderPage(initial = '/') {
+  const page = render(<MemoryRouter initialEntries={[initial]}><ToastProvider><LocationProbe /><ExecutiveDashboard /></ToastProvider></MemoryRouter>);
+  await waitFor(() => expect(screen.queryByTestId('role-dashboard-loading')).not.toBeInTheDocument(), { timeout: 10000 });
+  return page;
 }
 
 const attention = (n: number, over: Partial<Record<string, unknown>> = {}) => ({
@@ -178,14 +181,14 @@ beforeEach(() => {
     payables: { count: 0, notDue: [], overdue: [], overdueCount: 0, unknownBalances: 0, oldestDays: null },
     receivablesPending: false, receivablesError: false, payablesPending: false, payablesError: false,
     leftToBillByProject: [], collectedPending: false,
-    invoicedTrend: null, trendPending: false, trendError: false, trendInvoicedByMonth: [], collectedByMonth: [],
+    invoicedTrend: null, trendPending: false, trendError: false, trendInvoicedByMonth: [], collectedByMonth: new Map(),
   };
 });
 
 describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the custom From month and To month drive the period figures and the URL', async () => {
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), 'custom');
     fireEvent.change(screen.getByLabelText('From month'), { target: { value: '2026-01' } });
     fireEvent.change(screen.getByLabelText('To month'), { target: { value: '2026-03' } });
@@ -196,7 +199,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
 
   it('floor: Refresh dashboard refetches every dashboard source read', async () => {
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('button', { name: 'Refresh dashboard' }));
     const f = figureState.result as Record<string, ReturnType<typeof vi.fn>>;
     expect(f.todayRetry).toHaveBeenCalledOnce();
@@ -213,7 +216,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the hidden Owed-by-clients figure offers Set up, which opens accounting administration', async () => {
     setToday('owed-clients', { value: null, amounts: null });
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await openHiddenReasons();
     await user.click((await screen.findAllByRole('link', { name: 'Set up' }))[0]);
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/administration\/accounting$/);
@@ -223,7 +226,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     setAttention([attention(1, { overdue_items: 3, overdue_tasks: 3 })]);
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: /off track/ }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects$/);
   });
@@ -232,7 +235,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     needsState.overdueInvoices = { count: 3, knownTotals: [], unknownBalances: 0, oldestDays: 45 };
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: /client invoice/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?overdue=true');
   });
@@ -244,7 +247,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
       { key: 'expense-c2', kind: 'expense', createdAt: '2026-10-21T00:00:00Z', row: { claim: { id: 'c2', title: 'Tools claim', claimant: { full_name: 'Claimant' }, amount: 150000, currency: 'IDR' } } },
     ];
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: /approvals wait on you/ }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/approvals$/);
   });
@@ -256,7 +259,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     ['Left to bill', '/finance/reports'],
   ])('floor: the %s tile opens %s', async (label, href) => {
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(within(figures()).getByRole('link', { name: new RegExp(label) }));
     expect(screen.getByTestId('location')).toHaveTextContent(href);
   });
@@ -271,7 +274,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     ];
     myTasksState.data = [{ id: 'late', status: 'In Progress', end_date: '2026-10-26' }];
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     const waits = within(screen.getByTestId('waits-on-you'));
     await user.click(waits.getByRole('link', { name: /Approvals/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('/approvals');
@@ -292,14 +295,14 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
       { key: 'expense-c2', kind: 'expense', createdAt: '2026-10-21T00:00:00Z', row: { claim: { id: 'c2', title: 'Tools claim', claimant: { full_name: 'Claimant' }, amount: 150000, currency: 'IDR' } } },
     ];
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(within(screen.getByTestId('waits-on-you')).getByRole('link', { name: /All 2 approvals/ }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/approvals$/);
   });
 
   it('floor: the waits card Retry refetches what waits on you', async () => {
     needsState.isError = true;
-    renderPage();
+    await renderPage();
     const waits = within(screen.getByTestId('waits-on-you'));
     const alert = waits.getByText("Couldn't load what waits on you").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -310,7 +313,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     setAttention([attention(1, { overdue_items: 3, overdue_tasks: 3 })]);
     projectsState.data = new Array(4).fill({});
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: 'All 4 projects' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects$/);
   });
@@ -319,7 +322,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     state.role = 'Finance';
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: 'Open receivables' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/finance\/receivables$/);
   });
@@ -328,14 +331,14 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     state.role = 'Finance';
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByRole('link', { name: 'Open payables' }));
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/finance\/payables$/);
   });
 
   it('floor: the Won row opens the period-filtered Won projects', async () => {
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     const sales = screen.getByRole('heading', { name: 'Sales' }).closest('[data-card-surface]') as HTMLElement;
     await user.click(within(sales).getByRole('button', { name: /Won · 2/ }));
     expect(screen.getByTestId('location')).toHaveTextContent('/projects?status=Won');
@@ -345,7 +348,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     overviewLayout();
     state.role = 'Finance';
     financePositionState.isError = true;
-    renderPage();
+    await renderPage();
     const card = screen.getByTestId('chart-receivables-age');
     const alert = within(card).getByText("Couldn't load overdue invoices").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -355,7 +358,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the Client overdue table Retry refetches the finance position', async () => {
     state.role = 'Finance';
     financePositionState.isError = true;
-    renderPage();
+    await renderPage();
     const card = screen.getByRole('heading', { name: 'Client overdue' }).closest('[data-card-surface]') as HTMLElement;
     const alert = within(card).getByText("Couldn't load overdue invoices").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -366,7 +369,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the billing trend Retry refetches the trend read', async () => {
     (figureState.result as Record<string, unknown>).trendError = true;
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByText('Analysis'));
     const alert = screen.getByText("Couldn't load the invoiced trend").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -376,7 +379,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the plan-vs-actual Retry refetches the dashboard read and the projects directory', async () => {
     (figureState.result as Record<string, unknown>).dashboardError = true;
     const user = userEvent.setup();
-    renderPage();
+    await renderPage();
     await user.click(screen.getByText('Analysis'));
     const alert = screen.getByText("Couldn't load delivery projects").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -387,7 +390,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
   it('floor: the sales overview Retry refetches the pipeline read', async () => {
     overviewLayout();
     pipelineState.isError = true;
-    renderPage();
+    await renderPage();
     const alert = screen.getByText("Couldn't load pipeline stages").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(pipelineState.refetch).toHaveBeenCalledOnce();

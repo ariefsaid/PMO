@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -52,6 +52,8 @@ import BillingTab from '../tabs/BillingTab';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
+import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
+import { AppError } from '@/src/lib/appError';
 
 beforeEach(() => {
   h.role = 'Finance';
@@ -65,7 +67,7 @@ beforeEach(() => {
   h.docs = [];
   h.readIds = { claims: [], allocations: [], documents: [] };
   h.mutations = Object.fromEntries(
-    ['createBoq', 'updateBoq', 'deleteBoq', 'recordAssessment', 'createClaim', 'attachEvidence', 'withdrawClaim', 'raiseInvoice']
+    ['createBoq', 'updateBoq', 'deleteBoq', 'recordAssessment', 'createClaim', 'attachEvidence', 'withdrawClaim', 'raiseInvoice', 'raiseNativeInvoice']
       .map((name) => [name, { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false }]),
   );
 });
@@ -203,6 +205,41 @@ describe('AC-S15-001 / M18 project billing start', () => {
     h.routeReady = true;
     renderTab('Finance', null);
     expect(screen.queryByRole('button', { name: 'Raise invoice' })).not.toBeInTheDocument();
+  });
+
+  it('F5: a missing VAT rate is refused in the user’s language and names where to set it', async () => {
+    h.revenueMode = 'native';
+    h.erpConnected = false;
+    h.claims = [{
+      id: 'claim-1', kind: 'progress', created_at: '2026-12-11', withdrawn_at: null, invoice: null,
+      evidence: [{ document_id: 'doc-1' }], gross_amount: '100', dp_recovery_amount: '0', open_stage_count: 0, lines: [],
+    }];
+    h.mutations.raiseNativeInvoice.mutateAsync.mockRejectedValueOnce(
+      new AppError('this project is subject to VAT but has no VAT rate: record it with the contract value before invoicing', 'vat-rate-missing'),
+    );
+    await financeTestI18n.changeLanguage('id');
+    try {
+      const user = userEvent.setup();
+      render(
+        <FinanceI18nTestProvider>
+          <MemoryRouter initialEntries={['/projects/project-synthetic/billing']}>
+            <QueryClientTestProvider><ToastProvider>
+              <BillingTab projectId="project-synthetic" currency="IDR" clientId="client-synthetic" projectManagerId="pm-synthetic" />
+            </ToastProvider></QueryClientTestProvider>
+          </MemoryRouter>
+        </FinanceI18nTestProvider>,
+      );
+
+      await user.click(within(screen.getByTestId('claim-actions-claim-1')).getByRole('button', { name: 'Terbitkan invoice' }));
+      await user.click(await screen.findByRole('button', { name: 'Buat invoice' }));
+
+      const alert = await findToastAnnouncement('alert', /Tarif PPN belum diatur/);
+      expect(alert).toHaveTextContent(/Ubah nilai kontrak/);
+      expect(document.body).not.toHaveTextContent('Update failed');
+      expect(document.body).not.toHaveTextContent(/subject to VAT but has no VAT rate/i);
+    } finally {
+      await financeTestI18n.changeLanguage('en');
+    }
   });
 
   it('AC-L10N-B01 renders the project billing methods in Bahasa', async () => {

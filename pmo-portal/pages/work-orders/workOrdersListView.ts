@@ -19,7 +19,7 @@ import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import type { ExactMoney } from '@/src/lib/projectFinances';
-import { formatTileMoney } from '@/src/lib/format';
+import { formatBandMoney, formatCurrency } from '@/src/lib/format';
 
 /** Per-person, per-list key for the column chooser (and the sort, once saved). */
 export const WORK_ORDERS_LIST_ID = 'work-orders';
@@ -150,8 +150,8 @@ export function workOrderGroupOptions(
   options: { showProject: boolean; showDiscipline: boolean; showArea?: boolean; showGroup?: boolean },
 ): { value: WorkOrderGroupMode; label: string }[] {
   return [
-    { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
-    { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+    { value: 'none', label: t('projects:groupBy.none', 'Group by: None') },
+    { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
     ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
     ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
     ...(options.showArea ? [{ value: 'area' as const, label: t('projectDetail.workOrders.groupBy.area', 'Area') }] : []),
@@ -192,6 +192,10 @@ export function workOrderSummaryConfig(
   options: {
     canBilling: boolean;
     costShown: boolean;
+    exceptionPending?: boolean;
+    costPending?: boolean;
+    exceptionError?: boolean;
+    costError?: boolean;
     /** The view in force, so the figure that is applied reads as pressed. */
     activeView: string;
     onView: (view: string) => void;
@@ -202,11 +206,13 @@ export function workOrderSummaryConfig(
   const sum = (pick: (billing: NonNullable<DashboardRow['billing']>) => number) =>
     billed.reduce((total, billing) => total + pick(billing), 0);
 
+  const context = t('workOrders:all.tile.ofWorkOrders', { count: rows.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
+  const billedContext = t('workOrders:all.tile.ofWorkOrders', { count: billed.length, defaultValue_one: 'of {{count}} work order', defaultValue_other: 'of {{count}} work orders' });
   const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
-      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency) },
-      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency) },
-      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency) },
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatBandMoney(sum((b) => b.orderNet), currency), exactValue: formatCurrency(sum((b) => b.orderNet), currency, { precision: 'minor' }), sub: billedContext },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatBandMoney(sum((b) => b.invoiced), currency), exactValue: formatCurrency(sum((b) => b.invoiced), currency, { precision: 'minor' }), sub: billedContext },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatBandMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency), exactValue: formatCurrency(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency, { precision: 'minor' }), sub: billedContext },
     ]
     : [];
 
@@ -215,17 +221,22 @@ export function workOrderSummaryConfig(
     ...(options.costShown
       ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
       : []),
-  ].map((figure) => ({
-    key: figure.key,
-    label: figure.label,
-    value: figure.value,
-    testId: `work-orders-tile-${figure.key}`,
-    active: options.activeView === figure.view,
-    ariaLabel: figure.key === 'late'
-      ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
-      : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
-    onClick: () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
-  }));
+  ].map((figure) => {
+    const pending = figure.key === 'late' ? options.exceptionPending : options.costPending;
+    const error = figure.key === 'late' ? options.exceptionError : options.costError;
+    return {
+      key: figure.key,
+      label: figure.label,
+      value: pending ? '…' : error ? '—' : figure.value,
+      sub: context,
+      testId: `work-orders-tile-${figure.key}`,
+      active: options.activeView === figure.view,
+      ariaLabel: figure.key === 'late'
+        ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
+        : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
+      onClick: pending || error ? undefined : () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
+    };
+  });
 
   return { exceptions, figures };
 }

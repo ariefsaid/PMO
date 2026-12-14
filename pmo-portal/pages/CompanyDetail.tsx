@@ -26,6 +26,8 @@ import {
 } from './company/CompanyLists';
 import { CompanyCollections } from '@/src/components/companies/CompanyCollections';
 import { usePermission } from '@/src/auth/usePermission';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { useCompany, useCompanyMutations, useCompanyTaxNumber, useProjectsByClient, useProcurementsByVendor } from '@/src/hooks/useCompanies';
 import { useContactsByCompany, useContactMutations } from '@/src/hooks/useContacts';
@@ -54,6 +56,7 @@ import { typeLabels } from './company/companyTypeLabels';
  */
 
 const CompanyDetail: React.FC = () => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const { companyId } = useParams<{ companyId: string }>();
   const location = useLocation();
@@ -231,11 +234,14 @@ const CompanyDetail: React.FC = () => {
 
   return (
     <RecordShell
+      headerCard
+      sidePanel={knownTab === 'overview' ? <div className="pt-4 md:pt-6"><AccountActivityCard companyId={company.id} onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined} /></div> : undefined}
+      parentInBreadcrumb={canOpenBreadcrumbParent('/companies', breadcrumbRole)}
       trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         panelInset
-        meta={<dl><PrimaryContactField companyId={company.id} /></dl>}
+        meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><dl><PrimaryContactField companyId={company.id} /></dl></>}
         stats={[
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
           ...(company.client_number_segment ? [{ label: t('companyDetail.field.clientNumberSegment', 'Client number segment'), value: <span className="record-id text-foreground">{company.client_number_segment}</span> }] : []),
@@ -279,12 +285,6 @@ const CompanyDetail: React.FC = () => {
 
       {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
       {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
-      {/* T17: Account-level activity timeline — aggregated across all company contacts.
-          CD-4: pass the add-contact opener so the cold-start card can surface it. */}
-      <AccountActivityCard
-        companyId={company.id}
-        onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined}
-      />
 
         </>
       )}

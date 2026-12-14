@@ -8,6 +8,7 @@ import {
 import { useAuth } from '@/src/auth/useAuth';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { dashboardQuery } from '@/src/lib/routeQueries/useDashboard';
 
 /** Org-scoped executive dashboard aggregates. queryKey includes org_id so cache is tenant-scoped
  * (FR-QRY-DASH-001). Aggregates are computed in SQL (RPC) and RLS-scoped to the caller's org. */
@@ -25,11 +26,10 @@ export function usePMDashboardProjects(enabled = true) {
 export function useDashboard(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const query = dashboardQuery(orgId);
   return useQuery<ExecutiveDashboard>({
-    queryKey: ['dashboard', orgId],
-    queryFn: () => repositories.dashboard.executive(),
-    enabled: enabled && Boolean(orgId),
-    ...MONEY_QUERY_OPTIONS,
+    ...query,
+    enabled: enabled && query.enabled,
   });
 }
 
@@ -153,7 +153,7 @@ export function useFinanceBudgetReview(enabled = true) {
  * so lost deals are read via the existing `projects` RLS path (listProjects with the status
  * override) — no RPC contract change. A lost deal carries no live win probability (0).
  */
-export function useLostDeals() {
+export function useLostDeals(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<PipelineProject[]>({
@@ -164,7 +164,7 @@ export function useLostDeals() {
       rows.sort((a, b) => (b.last_update ?? '').localeCompare(a.last_update ?? '')); // most recent first
       return rows.map((row) => toPipelineProject(row, 0));
     },
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
     ...MONEY_QUERY_OPTIONS,
   });
 }
@@ -174,7 +174,7 @@ export function useLostDeals() {
  * used for the terminal Lost column. The win-rate RPC supplies aggregate outcomes; this read makes
  * the existing Won pipeline column actionable and links each card to its canonical project page.
  */
-export function useWonDeals() {
+export function useWonDeals(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<PipelineProject[]>({
@@ -186,7 +186,7 @@ export function useWonDeals() {
       rows.sort((a, b) => (b.last_update ?? '').localeCompare(a.last_update ?? ''));
       return rows.map((row) => toPipelineProject(row, 1));
     },
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
     ...MONEY_QUERY_OPTIONS,
   });
 }

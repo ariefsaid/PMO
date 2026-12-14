@@ -12,11 +12,13 @@ const h = vi.hoisted(() => ({
   workOrders: { data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() },
   disciplines: { data: [] as unknown[], isLoading: false, isError: false, refetch: vi.fn() },
   projectArg: [] as string[],
+  workEnabled: true,
+  disciplinesEnabled: true,
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
-  useProjectWorkOrders: (projectId: string) => { h.projectArg.push(projectId); return h.workOrders; },
+  useProjectWorkOrders: (projectId: string, enabled = true) => { h.projectArg.push(projectId); h.workEnabled = enabled; return h.workOrders; },
 }));
-vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => h.disciplines }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: (enabled = true) => { h.disciplinesEnabled = enabled; return h.disciplines; } }));
 vi.unmock('@/src/components/workOrders/CostAttributionFields'); // test/setup.ts stubs it for the page suites
 
 import { CostAttributionFields } from './CostAttributionFields';
@@ -32,6 +34,19 @@ beforeEach(() => {
 });
 
 describe('AC-WCA-014 CostAttributionFields', () => {
+  it('keeps both pickers visible and disabled while their reads are deferred', () => {
+    const onChange = vi.fn();
+    h.workOrders.data = [{ id: 'wo1', status: 'Issued', title: 'One' }];
+    const { rerender } = render(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={onChange} preselectSingle enabled={false} />);
+    expect(h.workEnabled).toBe(false);
+    expect(h.disciplinesEnabled).toBe(false);
+    expect(screen.getByRole('combobox', { name: 'Work order' })).toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={onChange} preselectSingle />);
+    expect(h.workEnabled).toBe(true);
+    expect(h.disciplinesEnabled).toBe(true);
+    expect(onChange).toHaveBeenCalledWith({ workOrderId: 'wo1', disciplineId: null });
+  });
   it('AC-WCA-014 offers the project\'s open work orders, never a cancelled one, and picks one', async () => {
     const onChange = vi.fn();
     render(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={onChange} />);

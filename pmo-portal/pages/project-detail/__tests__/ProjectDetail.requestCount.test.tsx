@@ -279,7 +279,7 @@ const stub = vi.hoisted(() => {
     removeChannel: () => {},
   };
 
-  return { endpoints, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads };
+  return { endpoints, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads, setBudgetRows: (rows: unknown[]) => { RPC_RESULTS.budget_version_read = rows; } };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: stub.client }));
@@ -368,6 +368,7 @@ async function settleRequests(): Promise<void> {
 
 beforeEach(() => {
   stub.endpoints.length = 0;
+  stub.setBudgetRows([]);
   // Fresh observer bookkeeping per test: the static instance array would otherwise hand the
   // intersect test a STALE (disconnected) observer from the previous render.
   stub.IO.instances.length = 0;
@@ -421,6 +422,58 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       ].sort(),
     );
     expect(endpointLabels()).toHaveLength(9);
+    for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
+      expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
+    }
+  });
+
+  it('holds budget actuals, procurement and milestones until the budget lines have painted', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    stub.setBudgetRows([{
+      version_id: 'bv-1', version_no: 1,
+      version_row: { id: 'bv-1', project_id: '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', version: 1, name: 'Version 1', status: 'Active', budget_mode: 'per_year', currency: 'USD', created_at: '2026-01-01T00:00:00Z' },
+      line_items: [{ id: 'line-1', budget_version_id: 'bv-1', category: 'Labor', description: 'Project team', budgeted_amount: 1000 }],
+      editor_ids: [], total: 1000,
+    }]);
+    renderProjectDetail('/budget');
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:budget_version_read'));
+    expect(endpointLabels()).not.toContain('rpc:get_project_finances');
+    expect(endpointLabels()).not.toContain('read:procurements');
+    expect(endpointLabels()).not.toContain('rpc:get_project_milestones');
+    await waitFor(() => expect(screen.queryByTestId('budget-loading')).not.toBeInTheDocument());
+    expect(screen.getAllByText('Labor').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Spending is not linked')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish spending setup' })).not.toBeInTheDocument();
+    expect(endpointLabels()).not.toContain('rpc:get_project_finances');
+    await act(async () => {
+      frames.splice(0).forEach((frame) => frame(0));
+      frames.splice(0).forEach((frame) => frame(16));
+    });
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:get_project_finances'));
+    await waitFor(() => expect(endpointLabels()).toContain('read:procurements'));
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:get_project_milestones'));
+  });
+
+  it('keeps draft return available while deferring activation checks until after the first paint', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    stub.setBudgetRows([{
+      version_id: 'bv-1', version_no: 1,
+      version_row: { id: 'bv-1', project_id: '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', version: 1, name: 'Draft', status: 'Draft', budget_mode: 'per_year', created_by: 'another-user', currency: 'USD', created_at: '2026-01-01T00:00:00Z' },
+      line_items: [{ id: 'line-1', budget_version_id: 'bv-1', category: 'Labor', description: 'Project team', budgeted_amount: 1000 }], editor_ids: [], total: 1000,
+    }]);
+    renderProjectDetail('/budget');
+    await screen.findByRole('button', { name: 'Return to drafter' });
+    expect(endpointLabels()).not.toContain('rpc:budget_activation_mode');
+    await act(async () => {
+      frames.splice(0).forEach((frame) => frame(0));
+      frames.splice(0).forEach((frame) => frame(16));
+    });
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:budget_activation_mode'));
   });
 
   it('starts no statement catalogue or ledger-mode reads on the Engineer delivery overview', async () => {
@@ -444,6 +497,17 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
     stub.releaseFirstReads();
     await settleRequests();
+  });
+
+  it('starts the Tasks tab read while the project record is still loading', async () => {
+    stub.blockFirstReads();
+    const client = renderProjectDetail('/tasks');
+    await waitFor(() => expect(endpointLabels()).toContain('read:projects'));
+    await waitFor(() => expect(client.getQueryState(['tasks', 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', 'tab'])?.fetchStatus).toBe('fetching'));
+    expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'read:projects')).toHaveLength(2);
   });
 
   it('shares one position read when switching from Overview to Budget even after the reading becomes stale', async () => {

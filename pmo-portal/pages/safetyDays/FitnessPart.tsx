@@ -42,7 +42,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   };
 
   return (
-    <RecordSection title={t('fitness.title', 'Fitness check')} data-testid="safety-fitness">
+    <RecordSection bodyClassName="min-w-0 [overflow-wrap:anywhere]" title={t('fitness.title', 'Fitness check')} data-testid="safety-fitness">
       {detail.fitness.length === 0 && <p className="text-muted-foreground">{t('fitness.none', 'No fitness checks recorded')}</p>}
       <ul className="divide-y divide-border">
         {detail.fitness.map((f) => (
@@ -62,7 +62,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
         {seePeople && pickable.length > 0 && (
           <Button type="button" variant="outline" className="mt-4" disabled={m.saveFitness.isPending} onClick={() => void allFit()}>{t('fitness.allFit', 'Mark all crew members fit')}</Button>
         )}
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
           {seePeople && pickable.length > 0 && (
             <SelectField label={t('fitness.pickWorker', 'Worker on the roster')} value={workerId} onChange={setWorkerId}
               options={[{ value: '', label: t('fitness.pickWorkerNone', 'Choose a worker') }, ...pickable.map((w) => ({ value: w.worker_id, label: w.display_name }))]} />

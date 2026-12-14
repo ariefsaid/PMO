@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useStockItems } from "@/src/hooks/useStock";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -464,10 +465,10 @@ export default function ProcurementCreate() {
           <CardHead className="px-[var(--table-cell-inset)]!">{t('details', 'Procurement details')}</CardHead>
           <CardPad className="px-[var(--table-cell-inset)]!">
           {errors.save && (
-            <div role="alert" className="mb-4 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+            <StatusNotice tone="error" subtle role="alert" className="mb-4">
               <p className="font-semibold">{errors.save.headline}</p>
               {errors.save.detail && <p>{errors.save.detail}</p>}
-            </div>
+            </StatusNotice>
           )}
             <fieldset disabled={Boolean(attempt) || saving}>
               <FormGrid>

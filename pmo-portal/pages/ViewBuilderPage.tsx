@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 /**
  * View Builder Page (I4, FR-VB-020..072).
  *
@@ -443,7 +444,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
       )}
 
       {hasCachedViewError && (
-        <div role="alert" className="mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-[13px]">
+        <StatusNotice tone="warning" flow role="alert" className="mb-4">
           <p>{t('viewBuilder:cachedViewLoadError', 'Could not refresh this view. The last loaded version may be out of date; using it could overwrite newer changes.')}</p>
           {useCachedView && (
             <p className="mt-1">{t('viewBuilder:usingCachedView', 'You chose to continue with the last loaded version. Saving may overwrite newer changes.')}</p>
@@ -465,11 +466,11 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
               </Button>
             )}
           </div>
-        </div>
+        </StatusNotice>
       )}
 
       {remoteConflict && (
-        <div role="alert" className="mb-4 rounded-md border border-warning/30 bg-warning/[0.07] px-3.5 py-3 text-[13px]">
+        <StatusNotice tone="warning" flow role="alert" className="mb-4">
           <p>{t('viewBuilder:serverVersionChanged', 'The saved view changed while you were editing.')}</p>
           <p className="mt-1">{t('viewBuilder:serverVersionChangedHelp', 'Reload drops the edits you have not saved; continue keeps them.')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -480,7 +481,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
               {t('viewBuilder:continueEditing', 'Continue editing')}
             </Button>
           </div>
-        </div>
+        </StatusNotice>
       )}
 
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

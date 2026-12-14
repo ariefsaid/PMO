@@ -1,4 +1,10 @@
 {
+  "recordFrame": {
+    "lines": "Tanggal, keterangan, dan jumlah pengeluaran.",
+    "receipts": "Berkas pendukung pengeluaran ini.",
+    "attribution": "Alokasi pengeluaran ini.",
+    "postings": "Pencatatan akuntansi untuk pengeluaran ini."
+  },
   "actions": {
     "cancelClaim": "Batalkan klaim",
     "clearFilters": "Hapus filter",
@@ -63,6 +69,7 @@
       "joiner": " atau ",
       "draft_one": "Belum dikirim · {{count}} rincian"
     },
+    "activity": "Aktivitas",
     "overview": "Ringkasan",
     "sections": "Bagian pengeluaran"
   },

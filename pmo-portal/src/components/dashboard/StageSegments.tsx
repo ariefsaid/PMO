@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { tintStatusFill } from '@/src/components/blocks/figures';
+import { Table } from '@/src/components/shadcn/table';
 import type { StatusDatum } from './StatusBarChart';
 
 export interface StageSegmentsProps<S extends string> {
@@ -38,7 +39,7 @@ export function StageSegments<S extends string>({
     : `${label}, ${total} ${noun}, most in ${topStatus}.`;
   const chartDataDescription = t('dashboard:executive.chartDataTableDescription', 'The chart values are listed in the following data table.');
   const chartDataTable = (
-    <table className="sr-only" aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
+    <div className="sr-only"><Table aria-label={t('dashboard:executive.chartDataTableLabel', 'Data for {{label}}', { label })}>
       <thead>
         <tr>
           <th scope="col">{t('dashboard:executive.chartTableStatus', 'Status')}</th>
@@ -59,7 +60,7 @@ export function StageSegments<S extends string>({
           <td className="text-right tabular tabular-nums">{total}</td>
         </tr>
       </tfoot>
-    </table>
+    </Table></div>
   );
 
   return (
@@ -89,7 +90,7 @@ export function StageSegments<S extends string>({
       <figcaption role="group" aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1.5 text-control text-muted-foreground">
         {data.map((datum) => {
           const name = labelFor?.(datum.status) ?? datum.status;
-          const entry = <><span aria-hidden="true" data-testid="legend-dot" className="size-1.5 shrink-0 rounded-full" style={{ background: toneFor(datum.status) }} />{name}<span className="tabular font-semibold text-foreground">{datum.count}</span></>;
+          const entry = <><span data-stage-badge className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-foreground" style={{ background: tintStatusFill(toneFor(datum.status)) }}><span aria-hidden="true" data-testid="legend-dot" className="size-1.5 shrink-0 rounded-full" style={{ background: toneFor(datum.status) }} />{name}</span><span className="tabular font-medium text-foreground">{datum.count}</span></>;
           return hrefFor ? <Link key={datum.status} to={hrefFor(datum.status)} className="inline-flex items-center gap-1.5 hover:text-primary-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring">{entry}</Link> : <span key={datum.status} className="inline-flex items-center gap-1.5">{entry}</span>;
         })}
       </figcaption>

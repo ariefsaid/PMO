@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   userId: 'u-pm',
   boq: [] as unknown[],
   recordProgress: vi.fn(),
+  modalModuleLoads: 0,
 }));
 // #1457: the invoice-overdue figure is bounded by the org's business day (fixed here per test file).
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
@@ -55,6 +56,10 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: h.recordProgress, isPending: false }),
 }));
 vi.mock('../tabs/BillingReconciliation', () => ({ BillingReconciliation: () => null }));
+vi.mock('@/src/components/reports/RecordProgressModal', async (importOriginal) => {
+  h.modalModuleLoads += 1;
+  return importOriginal<typeof import('@/src/components/reports/RecordProgressModal')>();
+});
 import WorkOrdersTab from '../tabs/WorkOrdersTab';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: WorkOrderListsProvider loads the organisation's lists for real now, so the tab renders
@@ -89,6 +94,14 @@ beforeEach(() => {
 });
 
 describe('SEC-RS-3: Record progress (month-end percent complete) on the Contract & billing tab', () => {
+  it('#3512 loads the dialog code only when a person opens a dialog', async () => {
+    const user = renderTab();
+    expect(h.modalModuleLoads).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Record progress' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(h.modalModuleLoads).toBe(1);
+  });
+
   it('SEC-RS-3: the project\'s own PM records this month\'s percent complete', async () => {
     const user = renderTab();
 

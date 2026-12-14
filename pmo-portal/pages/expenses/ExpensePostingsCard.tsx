@@ -130,7 +130,7 @@ export const ExpensePostingsCard: React.FC<{ claimId: string; noteInHeader?: boo
     && !data.some((r) => r.posting === 'approval');
   return (
     // The same shell as the Receipts card beside it; the title is a real heading for screen-reader navigation.
-    <RecordSection title={t('expenses.postings.title', 'Ledger postings')}>
+    <RecordSection title={t('expenses.postings.title', 'Ledger postings')} subline={t('expenseClaims:recordFrame.postings', 'Accounting entries for this expense.')}>
       <div>
         {recordedBefore && (
           <p data-testid="expense-recorded-before-connection" className="mb-2 text-control text-muted-foreground">

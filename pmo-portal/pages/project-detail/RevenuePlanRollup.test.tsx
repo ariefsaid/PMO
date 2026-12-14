@@ -55,8 +55,8 @@ describe('RevenuePlanRollup (#2671)', () => {
   });
   it('AC-WRP-010 shows one total per currency, never blended', () => {
     renderIt();
-    expect(screen.getByTestId('revenue-plan-total-IDR').textContent).toContain(formatTableMoney('800.00', 'IDR'));
-    expect(screen.getByTestId('revenue-plan-total-USD').textContent).toContain(formatTableMoney('50.00', 'USD'));
+    expect(screen.getByTestId('revenue-plan-total-IDR').closest('tr')?.textContent).toContain(formatTableMoney('800.00', 'IDR'));
+    expect(screen.getByTestId('revenue-plan-total-USD').closest('tr')?.textContent).toContain(formatTableMoney('50.00', 'USD'));
   });
   it('AC-WRP-009 a refused caller sees "restricted"', () => {
     state.query = { data: undefined, isPending: false, isError: true, error: { code: '42501' }, refetch: vi.fn() };

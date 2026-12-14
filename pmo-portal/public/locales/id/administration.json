@@ -1,4 +1,9 @@
 {
+  "allSettings": {
+    "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
+  },
+  "fxListCountLine": "{{count}} kurs",
+  "fxListLoadedCount": "{{count}} kurs dimuat, masih ada lainnya",
   "integrationsPersonal": {
     "navLabel": "Di halaman ini",
     "section": "Microsoft 365"
@@ -755,8 +760,10 @@
       "search": {
         "contains": "berisi"
       },
+      "countLine": "{{count}} pengguna",
+      "countLine_one": "{{count}} pengguna",
       "filters": {
-        "button": "Filter",
+        "button": "Tambah filter",
         "allStatus": "Semua",
         "clear": "Hapus"
       },
@@ -1077,8 +1084,21 @@
     "role": "Peran"
   },
   "terminology": {
+    "englishSingular": "Inggris tunggal",
+    "englishPlural": "Inggris jamak",
+    "indonesianSingular": "Indonesia tunggal",
+    "indonesianPlural": "Indonesia jamak",
+    "locations": {
+      "workOrders": "Ditampilkan di layar perintah kerja.",
+      "projects": "Ditampilkan di layar proyek.",
+      "stock": "Ditampilkan di layar material dan stok.",
+      "purchasing": "Ditampilkan di layar pembelian dan pengeluaran.",
+      "billing": "Ditampilkan di layar penagihan.",
+      "site": "Ditampilkan di layar laporan lapangan.",
+      "people": "Ditampilkan di layar orang dan penugasan."
+    },
     "default": "Bawaan",
-    "intro": "Ganti istilah ini sesuai bahasa organisasi Anda. Kata baru menggantikan kata bawaan di semua tempat, untuk setiap bahasa.",
+    "intro": "Ganti istilah di seluruh portal dalam bahasa Inggris dan Indonesia.",
     "plural": "Jamak",
     "reset": "Atur ulang",
     "resetDone": "Kembali ke kata bawaan",
@@ -1136,6 +1156,7 @@
     "hiddenFromShort": "Disembunyikan dari"
   },
   "documentTypes": {
+    "countLine": "{{count}} jenis dokumen",
     "title": "Jenis dokumen",
     "daysTitle": "Hari peringatan kedaluwarsa",
     "add": "Tambah jenis dokumen",
@@ -1371,7 +1392,6 @@
       "loadError": "Daftar periksa ini tidak dapat dimuat",
       "notFound": "Orang ini tidak ditemukan",
       "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
-      "back": "Kembali ke Izin ke lokasi",
       "heading": "Daftar periksa izin ke lokasi",
       "emptyTitle": "Belum ada butir daftar periksa",
       "emptySub": "Admin mendaftar kebutuhan seseorang di bagian Izin ke lokasi; butirnya lalu muncul di sini.",
@@ -1440,6 +1460,10 @@
       "plan": "Paket"
     },
     "settingsGroups": {
+      "numberingDescription": "Atur nomor dan daftar proyek.",
+      "siteDescription": "Kelola pengaturan laporan harian lapangan.",
+      "workOrdersDescription": "Kelola pengaturan perintah kerja.",
+      "issuesDescription": "Kelola jenis masalah dan pelaporan.",
       "accountingTax": "Pajak dan tahun buku",
       "accountingApprovals": "Persetujuan dan pemeriksaan",
       "accountingOrders": "Pesanan pembelian",

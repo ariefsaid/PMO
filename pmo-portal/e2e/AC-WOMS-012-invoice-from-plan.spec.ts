@@ -70,7 +70,8 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     await page.goto('/projects/' + projectId + '/overview');
     // AC-PERF-003: the Overview count links to the owning Orders list, whose order card carries
     // the derived milestone status and the invoice action.
-    // For a role that sees money, the count sits in the Money position block (no lazy slot to wait for).
+    // The count sits on the Money position foot and mounts when that foot nears the viewport (6552da65b), so scroll to it first.
+    await page.getByTestId('money-position-details').scrollIntoViewIfNeeded();
     const milestonesLink = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
     await milestonesLink.scrollIntoViewIfNeeded();
     await milestonesLink.click();
@@ -99,7 +100,7 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     expect(Number(saved.data.amount)).toBe(amount);
 
     await page.goto('/projects/' + projectId + '/overview');
-    // For a role that sees money, the count sits in the Money position block (no lazy slot to wait for).
+    await page.getByTestId('money-position-details').scrollIntoViewIfNeeded();
     const milestonesLinkAgain = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
     await milestonesLinkAgain.scrollIntoViewIfNeeded();
     await milestonesLinkAgain.click();

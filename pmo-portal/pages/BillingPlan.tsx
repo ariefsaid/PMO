@@ -2,7 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { parsePageParam } from '@/src/hooks/usePageParam';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Figure } from '@/src/components/blocks/figures';
+import { ListFigureBand } from '@/src/components/templates/ListFigureBand';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -54,7 +58,7 @@ const LineRow: React.FC<{ c: PlanCandidate; picked: boolean; onToggle: () => voi
           <StatusPill variant="overdue" data-testid="billing-plan-over-limit">{t('billingPlan.overLimit', { count: limit, defaultValue_one: 'Over the {{count}}-day limit', defaultValue_other: 'Over the {{count}}-day limit' })}</StatusPill>
         )}
       </span>
-      <span className="col-start-2 tabular-nums text-control font-medium sm:col-start-auto sm:text-right">{formatCurrency(c.value, c.currency)}</span>
+      <Figure className="col-start-2 sm:col-start-auto sm:text-right">{formatCurrency(c.value, c.currency)}</Figure>
     </li>
   );
 };
@@ -67,6 +71,7 @@ const BillingPlan: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState(false);
+  const [pageSize, setPageSize] = useState(50);
   const all = useBillingPlanCandidates(null);
   const unacceptedAll = useBillingUnacceptedProgress(null, managementViewsEnabled);
   const settingsQuery = useBillingPlanSettings();
@@ -83,17 +88,34 @@ const BillingPlan: React.FC = () => {
   const query = projectId ? filtered : all;
   const unacceptedQuery = projectId ? unacceptedFiltered : unacceptedAll;
   const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
-  const groups = useMemo(() => groupByProject(rows), [rows]);
+  const allGroups = useMemo(() => groupByProject(rows), [rows]);
+  const ordered = useMemo(() => allGroups.flatMap((group) => group.candidates), [allGroups]);
+  const page = Math.min(parsePageParam(params.get('page') ?? ''), Math.max(1, Math.ceil(ordered.length / pageSize)));
+  const pageRows = ordered.slice((page - 1) * pageSize, page * pageSize);
+  const groups = groupByProject(pageRows);
+  const setPage = (next: number) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 1) updated.set('page', String(next)); else updated.delete('page');
+    return updated;
+  });
   const unacceptedRows = useMemo(() => unacceptedQuery.data?.rows ?? [], [unacceptedQuery.data]);
+  const [unacceptedPageSize, setUnacceptedPageSize] = useState(50);
+  const unacceptedPage = Math.min(parsePageParam(params.get('unacceptedPage') ?? ''), Math.max(1, Math.ceil(unacceptedRows.length / unacceptedPageSize)));
+  const unacceptedPageRows = unacceptedRows.slice((unacceptedPage - 1) * unacceptedPageSize, unacceptedPage * unacceptedPageSize);
+  const setUnacceptedPage = (next: number) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 1) updated.set('unacceptedPage', String(next)); else updated.delete('unacceptedPage');
+    return updated;
+  });
   const unacceptedGroups = useMemo(() => {
     const grouped = new Map<string, { projectId: string; projectName: string; rows: typeof unacceptedRows }>();
-    for (const row of unacceptedRows) {
+    for (const row of unacceptedPageRows) {
       const group = grouped.get(row.projectId) ?? { projectId: row.projectId, projectName: row.projectName, rows: [] };
       group.rows.push(row);
       grouped.set(row.projectId, group);
     }
     return [...grouped.values()];
-  }, [unacceptedRows]);
+  }, [unacceptedPageRows]);
 
   // The month on screen starts at the organisation's today (from the server), never the device clock.
   const today = all.data?.rows[0]?.today ?? unacceptedAll.data?.rows[0]?.today ?? null;
@@ -113,6 +135,8 @@ const BillingPlan: React.FC = () => {
   const setProject = (value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set('project', value); else next.delete('project');
+    next.delete('page');
+    next.delete('unacceptedPage');
     setParams(next, { replace: true });
   };
   const toggle = (key: string) => setPicked((prev) => {
@@ -131,6 +155,7 @@ const BillingPlan: React.FC = () => {
     <ListPage
       title={t('billingPlan.title', 'Billing plan')}
       count={query.isSuccess ? rows.length : undefined}
+      countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue: '{{count}} billing candidates' }) : undefined}
       primaryAction={may('edit', 'billingStage') && settings
         ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
         : undefined}
@@ -150,24 +175,11 @@ const BillingPlan: React.FC = () => {
           </div>
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
-        <dl className="mt-2 grid grid-cols-1 gap-2 text-control sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">{t('billingPlan.target', 'Target')}</dt>
-            <dd data-testid="billing-plan-target" className="tabular-nums font-medium">
-              {target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set')}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount })}</dt>
-            <dd data-testid="billing-plan-picked" className="tabular-nums font-medium">{fmt(totals.counted, totals.countedCurrency)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target')}</dt>
-            <dd data-testid="billing-plan-remaining" className="tabular-nums font-medium">
-              {totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency)}
-            </dd>
-          </div>
-        </dl>
+        <ListFigureBand framed className="mt-2" items={[
+          { key: 'target', label: t('billingPlan.target', 'Target'), value: target ? fmt(target.amount, target.currency) : t('billingPlan.noTarget', 'No target set'), valueTestId: 'billing-plan-target' },
+          { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), value: fmt(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
+          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), value: totals.remaining === null ? '—' : fmt(Math.abs(totals.remaining), totals.countedCurrency), valueTestId: 'billing-plan-remaining' },
+        ]} />
         {overCount > 0 && (
           <p data-testid="billing-plan-over-count" className="mt-2 text-control text-muted-foreground">
             {t('billingPlan.overCount', { count: overCount, defaultValue_one: '{{count}} line is over the day limit', defaultValue_other: '{{count}} lines are over the day limit' })}
@@ -208,7 +220,7 @@ const BillingPlan: React.FC = () => {
         <section aria-labelledby="billing-plan-accepted-title" data-testid="billing-plan-accepted-group">
           <h2 id="billing-plan-accepted-title" className="mb-3 text-[16px] font-semibold">{t('billingPlan.acceptedTitle', 'Progress accepted by the client, not yet claimed')}</h2>
           {groups.map((g) => {
-        const keys = g.candidates.map((c) => c.key);
+        const keys = allGroups.find((group) => group.projectId === g.projectId)?.candidates.map((c) => c.key) ?? [];
         const allPicked = keys.every((k) => picked.has(k));
         return (
           <section key={g.projectId} aria-label={g.projectName} data-testid="billing-plan-group" className="mb-6">
@@ -222,6 +234,8 @@ const BillingPlan: React.FC = () => {
           </section>
         );
           })}
+          <PaginationFooter total={ordered.length} shown={pageRows.length}
+            pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }} />
         </section>
       )}
       {managementViewsEnabled && <section aria-labelledby="billing-plan-unaccepted-title" data-testid="billing-plan-unaccepted-group" className="mt-5">
@@ -250,6 +264,8 @@ const BillingPlan: React.FC = () => {
             </ul>
           </section>
         ))}
+        {unacceptedQuery.isSuccess && unacceptedRows.length > 0 && <PaginationFooter total={unacceptedRows.length} shown={unacceptedPageRows.length}
+          pagination={{ page: unacceptedPage, pageSize: unacceptedPageSize, onPageChange: setUnacceptedPage, onPageSizeChange: (size) => { setUnacceptedPageSize(size); setUnacceptedPage(1); } }} />}
       </section>}
       {editing && settings && month && (
         <BillingPlanSettingsModal settings={settings} month={month} defaultCurrency={orgCurrency} onClose={() => setEditing(false)} />

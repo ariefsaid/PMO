@@ -131,7 +131,7 @@ describe('HeadCountSection', () => {
   it('AC-HC-011 only this crew\'s lines are listed', () => {
     h.day = { ...h.day, data: [line(), line({ id: 'l2', crewId: 'other', headCount: 9 })] };
     renderIt();
-    expect(screen.getAllByRole('row').filter((r) => r.getAttribute('aria-label'))).toHaveLength(1);
+    expect(screen.getAllByTestId(/^headcount-line-/)).toHaveLength(1);
   });
 
   it('AC-HC-011 a failed read says so and offers retry', async () => {

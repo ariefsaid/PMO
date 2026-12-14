@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
-import { NumberField} from '@/src/components/ui';
+import { NumberField} from '@/src/components/blocks/fields/NumberField';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -479,7 +479,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <SelectField label={t('projectDetail.budget.fiscalYear', 'Fiscal year')} value={scopeKey} options={fiscalYearOptions}
           disabled={editing || saveEtc.isPending} onChange={setScopeFromToken} wrapperClassName="min-w-44"
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground" />
+          />
         <div className="flex flex-wrap items-center gap-2">
           {hasAllYearRows && <Button variant="outline" size="sm" onClick={() => onExport({ scope: allYearsScope, rows: comparisonRows })}>{t('projectDetail.budget.export', 'Export')}</Button>}
           {selectedYearScope && hasForecastRows && <Button variant="outline" size="sm" onClick={() => onExport({ scope: selectedYearScope, rows })}>{t('projectDetail.budget.export', 'Export')}</Button>}

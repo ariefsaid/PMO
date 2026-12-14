@@ -1,6 +1,8 @@
 {
   "nav": "Stock",
   "setup": {
+    "unitsCount": "{{count}} units",
+    "warehousesCount": "{{count}} warehouses",
     "backToStock": "Back to Stock",
     "odooDirectories": "Odoo directories",
     "title": "Stock setup",
@@ -209,6 +211,7 @@
     "materials": "Materials"
   },
   "onHand": {
+    "countLine": "{{count}} stock balances",
     "atVendor": "At vendor",
     "atVendorNamed": "At {{name}}",
     "title": "Stock",
@@ -248,6 +251,7 @@
     "receiveGoods": "Receive goods"
   },
   "documents": {
+    "loadedCount": "{{count}} documents loaded, more available",
     "title": "Documents",
     "newDocument": "New document",
     "columns": {
@@ -356,6 +360,10 @@
     "workOrder": "Work order"
   },
   "ledger": {
+    "countLoaded": "{{count}} ledger entries loaded",
+    "countLine": "{{count}} ledger entries",
+    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "moreAvailable": "More entries are available",
     "title": "Ledger",
     "columns": {
       "when": "Posted",
@@ -769,7 +777,7 @@
     }
   },
   "atRisk": {
-    "title": "Stock value cover",
+    "title": "At risk",
     "count": "{{count}} locations",
     "countOne": "1 location",
     "columns": {
@@ -785,8 +793,10 @@
       "held": "Stock value held",
       "atRisk": "Value at risk",
       "exposed": "{{count}} above cover",
-      "exposedOne": "1 above cover"
+      "exposedOne": "1 above cover",
+      "noCover": "{{count}} no cover recorded"
     },
+    "noCoverRiskBasis": "The risk amount includes the whole stock value at locations with no cover recorded.",
     "notRecorded": "Not recorded",
     "noGuardCover": "No guard cover",
     "guardCovered": "Cover recorded",
@@ -1231,6 +1241,8 @@
     "workOrder": "Work order",
     "empty": "No material has moved on this work order.",
     "notFound": "Work order not found",
+    "notFoundSub": "It may belong to another organisation or no longer exist.",
+    "backToOrders": "Back to work orders",
     "print": "Print",
     "back": "Back to the work order",
     "preparedBy": "Prepared by",

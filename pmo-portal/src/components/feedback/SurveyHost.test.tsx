@@ -3,6 +3,7 @@ import { render, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import React from 'react';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   enabled: true,
@@ -13,9 +14,10 @@ const h = vi.hoisted(() => ({
   canShow: true,
   show: vi.fn(),
   flowCb: null as null | (() => void),
+  wanted: {} as Record<string, boolean>,
 }));
 vi.mock('@/src/hooks/useFeedbackSurveys', () => ({ useFeedbackSurveysEnabled: () => h.enabled }));
-vi.mock('@/src/hooks/useSurveyId', () => ({ useSurveyId: (k: string) => h.ids[k] ?? null }));
+vi.mock('@/src/hooks/useSurveyId', () => ({ useSurveyId: (k: string, wanted: boolean) => { h.wanted[k] = wanted; return wanted ? h.ids[k] ?? null : null; } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { created_at: h.createdAt } }) }));
 vi.mock('@/src/lib/analytics', () => ({
   surveysLive: () => h.live,
@@ -56,6 +58,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('AC-PHO-106 NPS for active users', () => {
+  it('defers prompted survey lookups until first content', () => {
+    const intervals = vi.spyOn(globalThis, 'setInterval');
+    const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}>{tree('/projects')}</AfterFirstDataContext.Provider>;
+    const view = render(wrap(false));
+    expect(h.wanted).toEqual({ firstFlow: false, nps: false });
+    expect(intervals.mock.calls.filter(([, delay]) => delay === 2000)).toHaveLength(0);
+    view.rerender(wrap(true));
+    expect(h.wanted).toEqual({ firstFlow: true, nps: true });
+    expect(intervals.mock.calls.filter(([, delay]) => delay === 2000)).toHaveLength(1);
+    intervals.mockRestore();
+  });
   it('appears once, after a minute, for an active user past their first week at a calm moment', async () => {
     mount();
     await wait(30_000);
@@ -174,6 +187,7 @@ describe('#2105 the poll runs only while a survey could still appear', () => {
     h.createdAt = '2026-11-05T00:00:00Z';
     mount();
     expect(vi.getTimerCount()).toBe(polling - 1);
+    expect(h.wanted).toEqual({ firstFlow: false, nps: false });
   });
 
   it('stops polling once the survey is shown', async () => {

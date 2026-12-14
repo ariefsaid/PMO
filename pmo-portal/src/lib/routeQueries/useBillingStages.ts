@@ -8,6 +8,15 @@ export const billingReconciliationQuery = (orgId: string | undefined, projectId:
   enabled: Boolean(orgId) && Boolean(projectId),
 });
 
+export const billingReconciliationPageQuery = (orgId: string | undefined, projectId: string, page: number, workOrderId: string | null = null, includeSharedProgress = true) => ({
+  queryKey: ['billing-reconciliation', orgId, projectId, workOrderId, 'page', page, ...(includeSharedProgress ? [] : ['without-shared'])],
+  queryFn: () => includeSharedProgress
+    ? repositories.billingStages.reconciliationPage(projectId, page, workOrderId)
+    : repositories.billingStages.reconciliationPage(projectId, page, workOrderId, false),
+  staleTime: workOrderId ? MONEY_STALE_TIME : 0,
+  enabled: Boolean(orgId) && Boolean(projectId),
+});
+
 export const claimBillingTraceQuery = (orgId: string | undefined, claimId: string, projectId: string) => ({
   queryKey: claimBillingTraceKey(orgId, claimId, projectId),
   queryFn: () => repositories.billingStages.trace(claimId, projectId),

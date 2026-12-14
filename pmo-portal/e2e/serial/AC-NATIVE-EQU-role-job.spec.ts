@@ -57,7 +57,7 @@ test('AC-NATIVE-EQU project control records crane hours and sees their native co
     await role.login(page);
     await page.goto(`/work-orders/${setup.workOrders[0].id}`);
     await openWorkOrderArea(page, 'cost');
-    await expect(page.getByTestId('cost-group-equipment_usage').getByText('$150', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Costs' }).getByText('$150', { exact: true }).first()).toBeVisible();
   } finally {
     // Restore valid rate/category state before reconnecting: connection validates every saved hire category.
     ok('remove own rates', await service.from('equipment_costing_settings').delete().eq('asset_id', asset.id));

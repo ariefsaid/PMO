@@ -10,6 +10,7 @@
     { "value": "Email", "reason": "a term Indonesian uses as written (brief 11-13 allowlist)" },
     { "value": "Total", "reason": "an Indonesian word with the same spelling (KBBI: total)" },
     { "value": "Internal", "reason": "an Indonesian word with the same spelling (KBBI: internal)" },
+    { "value": "{{count}} internal", "reason": "an Indonesian word with the same spelling (KBBI: internal), after a count" },
     { "value": "PPh 23", "reason": "an Indonesian tax article name (PPh = Pajak Penghasilan)" },
     { "value": "PPh 4(2)", "reason": "an Indonesian tax article name (PPh = Pajak Penghasilan)" },
     { "value": "Platform", "reason": "an Indonesian word with the same spelling (KBBI: platform)" },

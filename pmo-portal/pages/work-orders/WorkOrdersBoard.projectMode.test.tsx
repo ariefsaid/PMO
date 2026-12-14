@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   rows: [] as DashboardRow[],
@@ -13,10 +14,12 @@ const h = vi.hoisted(() => ({
   canBilling: false,
   lineEnabled: [] as boolean[],
   acceptanceEnabled: [] as boolean[],
+  billingEnabled: [] as boolean[],
+  billing: [] as Array<Record<string, unknown>>,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [] as Array<{ id: string; code: string; name: string; archived_at: null }>,
 }));
-vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_id: string, enabled: boolean) => { h.billingEnabled.push(enabled); return { data: h.billing, isPending: false, isError: false }; } }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, lists: { areas: h.areas, groups: h.groups, liveAreas: h.areas.filter((entry) => !entry.archived_at), liveGroups: h.groups.filter((entry) => !entry.archived_at), hasLists: h.areas.length > 0 || h.groups.length > 0 }, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
@@ -57,20 +60,42 @@ beforeEach(() => {
   ];
   h.acceptances = [];
   h.canBilling = false;
+  h.billing = [];
   h.groups = [];
   h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
   h.lineEnabled.length = 0;
   h.acceptanceEnabled.length = 0;
+  h.billingEnabled.length = 0;
 });
 
 describe('project WorkOrdersBoard', () => {
+  it('shows the order status as one badge while retaining the billing milestone as text', () => {
+    h.canBilling = true;
+    h.billing = [{ workOrderId: 'wo-1', projectId: 'p1', status: 'Issued', currency: 'USD', orderNet: 100, invoiced: 0, pending: 0, paid: 0, remaining: 100, figuresComplete: true, lineCount: 1, unpaidCount: 0 }];
+    renderBoard();
+    const row = screen.getByText('Bridge work').closest('tr')!;
+    const billing = within(row).getByTestId('billing-milestone-wo-1');
+    expect(billing).toHaveTextContent('Planned');
+    expect(billing.querySelector('[data-slot="badge"]')).toBeNull();
+    expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
+  it('waits for first content to read billing, or starts it when row actions open', async () => {
+    h.canBilling = true;
+    render(<MemoryRouter><AfterFirstDataContext.Provider value={false}>
+      <WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" />
+    </AfterFirstDataContext.Provider></MemoryRouter>);
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(h.billingEnabled.at(-1)).toBe(false);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);
+    await waitFor(() => expect(h.billingEnabled.at(-1)).toBe(true));
+  });
   it('keeps the selected SPK in the address and offers its import action', async () => {
     renderBoard('/projects/p1/orders?wo=wo-1');
     expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-1');
     expect(screen.getByText('Bridge work')).toBeInTheDocument();
     expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
-    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
   it('keeps the SPK import action available when the project has no SPKs yet', async () => {
@@ -79,7 +104,7 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
-    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
   it('keeps the order title in the project SPK export', async () => {

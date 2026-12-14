@@ -28,7 +28,7 @@ export const ResponsiblePersonSection: React.FC<{
   const people = useResponsibleCandidates(!fromRecord || responsiblePersonId != null || opened);
   const set = useSetResponsiblePerson(workOrderId);
   const refusal = useRefusalLine();
-  if (current.isError || people.isError) return <RecordSection title={t('responsible.title', 'Responsible person')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError) void current.refetch(); if (people.isError) void people.refetch(); }} /></RecordSection>;
+  if (current.isError || people.isError) return <RecordSection title={t('responsible.title', 'Responsible person')} subline={t('recordFrame.responsible', 'The person responsible for this work order.')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError) void current.refetch(); if (people.isError) void people.refetch(); }} /></RecordSection>;
   if (current.data === undefined) return null;
   // #3404: a person who has left is never offered, but the one this work order already names stays visible, marked inactive.
   const options = offerablePeople(people.data ?? [], current.data);
@@ -36,7 +36,7 @@ export const ResponsiblePersonSection: React.FC<{
   const labelOf = (o: { id: string; name: string; status: string }) => hasLeft(o) ? `${o.name} · ${inactiveLabel}` : o.name;
   const currentPerson = options.find((o) => o.id === current.data);
   return (
-    <RecordSection title={t('responsible.title', 'Responsible person')} data-testid="wo-responsible-person">
+    <RecordSection title={t('responsible.title', 'Responsible person')} subline={t('recordFrame.responsible', 'The person responsible for this work order.')} data-testid="wo-responsible-person">
       {canEdit ? (
         <SelectField label={t('responsible.label', 'Site engineer for this work order')} value={current.data ?? ''} disabled={set.isPending}
           onFocus={() => setOpened(true)} onPointerDown={() => setOpened(true)}

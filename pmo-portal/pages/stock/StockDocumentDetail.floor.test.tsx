@@ -8,6 +8,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import stockEn from '@/public/locales/en/stock.json';
 
 /** Floor list (all-screens/floor-tests/stock-document-record.md): exercise its missing record controls. */
@@ -82,6 +83,33 @@ beforeEach(() => {
 });
 
 describe('stock document record floor controls', () => {
+  it('shows the document before starting the lower stock entries read', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Gate = () => {
+      const [ready, setReady] = React.useState(false);
+      return <AfterFirstDataContext.Provider value={ready}>
+        <button onClick={() => setReady(true)}>Release lower reads</button>
+        <StockDocumentDetail />
+      </AfterFirstDataContext.Provider>;
+    };
+    render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={['/stock/documents/d1']}>
+      <Routes><Route path="/stock/documents/:documentId" element={<Gate />} /></Routes>
+    </MemoryRouter></ToastProvider></QueryClientProvider>);
+    expect(await screen.findByText('CNT-1')).toBeInTheDocument();
+    expect(document.querySelector('[data-first-content="ready"]')).toBeInTheDocument();
+    expect(reports.ledgerAll).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Release lower reads' }));
+    expect(await screen.findByText('Nothing has been posted for this document.')).toBeInTheDocument();
+    expect(reports.ledgerAll).toHaveBeenCalledTimes(1);
+  });
+  it('shows only the not-found block and a back action for an absent document', async () => {
+    documents.get.mockResolvedValue(null);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Document not found' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /back to documents/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /stock/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/couldn.t load/i)).not.toBeInTheDocument();
+  });
   it('floor: Ledger section navigation opens the stock ledger', async () => {
     renderPage();
     await screen.findByText('CNT-1');

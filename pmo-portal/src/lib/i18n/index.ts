@@ -31,39 +31,14 @@ export const FALLBACK_NAMESPACES: readonly string[] = [DEFAULT_NS, PAGES_NS];
  *  - `useTranslation('<ns>')` loads `<ns>` when its component mounts (react-i18next's `loadNamespaces`);
  *  - the route preload rules in `App.tsx` start the ROUTE's catalogue in parallel with its code
  *    chunk, so the first paint of that route already has it;
- *  - `parseMissingKeyHandler` below is the backstop for a `t('<ns>:key')` reached through a bare
- *    `useTranslation()`: it resolves the English catalogue entry (never a raw key) AND asks for the
- *    namespace, so the next render has the active language's text.
+ *  - build-time call-site defaults provide English text while a namespace is loading; the
+ *    missing-key handler also asks for explicit namespaces reached through bare `useTranslation()`.
  *
  * ⚑ Why it matters: passing all 32 namespaces to `init` made every cold load — on EVERY route —
  * fetch 32 JSON files (~500 KB raw / ~126 KB gzip in `en`), competing with the route chunk and the
  * first data reads. A namespace nobody is looking at is pure latency.
  */
 export const BOOT_NAMESPACES: readonly string[] = [DEFAULT_NS];
-
-/**
- * Namespaces rendered by the authenticated shell chrome (`Rail`, `ContextBar`, `NotificationBell`,
- * `PhoneNavBar`, `AccountMenu`). Requested in the same single boot wave as `common` and the
- * destination route so mounted shell components do not trigger trailing waves.
- */
-export const SHELL_NAMESPACES: readonly string[] = [
-  DEFAULT_NS,
-  'home',
-  'incidents',
-  'notifications',
-  'projects',
-  'equipment',
-  'safety',
-  'siteReport',
-  'crews',
-  'financeHub',
-  'finance',
-  'journals',
-  'imprest',
-  'materialRequests',
-  'workInHand',
-  'profilePreferences',
-];
 
 // Indonesian phrases whose English equivalent omits or paraphrases the term need an explicit number.
 const INDONESIAN_NUMBER_HINTS: Record<string, TermNumberHints> = {
@@ -179,8 +154,8 @@ export function catalogueBase(): string {
 /**
  * FR-L10N-043 — lazy per-locale load. i18next requests only the ACTIVE language plus `fallbackLng`,
  * so an `en` session fetches `/locales/en/*.json` and never touches `/locales/id/*.json`.
- * `public/` is copied verbatim by Vite, so catalogues are fetched JSON and never bundled — adding a
- * language must not grow the `en` bundle by a byte.
+ * `public/` is copied verbatim by Vite, so catalogues are fetched JSON. Build-time English defaults
+ * are limited to the static translation calls in each component's JavaScript chunk.
  *
  * A failed fetch reports the error to i18next rather than throwing: a catalogue that 404s degrades
  * to FR-L10N-041's English source string, it does not white-screen the app.
@@ -515,7 +490,7 @@ export function i18nInitOptions(
     // fetches only the user's resolved language (`scheduleEnglishFallback` restores `en`).
     fallbackLng: bootLocale === FALLBACK_LOCALE ? FALLBACK_LOCALE : false,
     fallbackNS: [...FALLBACK_NAMESPACES],
-    // #2097 + P3: boot with `common` plus the shell and destination route namespaces in one wave.
+    // Boot with `common` and the destination route namespaces in one wave.
     ns: namespaces,
     defaultNS: DEFAULT_NS,
     // Allow all boot + shell + destination namespaces to dispatch in a single wave instead of
@@ -561,7 +536,7 @@ export function initI18n(
   extraNamespaces: readonly string[] = [],
 ): Promise<I18nInstance> {
   if (!initPromise) {
-    // Opening-route catalogues precede speculative shell catalogues in the first network wave.
+    // Queue only the opening route and any explicitly requested namespaces.
     const merged = [...queuedPreloadNamespaces, ...extraNamespaces];
     queuedPreloadNamespaces.clear();
     const options = i18nInitOptions(locale, i18next, merged);

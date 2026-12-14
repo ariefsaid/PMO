@@ -10,6 +10,7 @@ import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openWorkOrderArea } from './support/workOrderArea';
 import { e2eDbContainer } from './support/jobFixtures';
+import { openContractWork } from './support/contractWork';
 
 test.setTimeout(180_000);
 
@@ -100,7 +101,7 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
     }
 
     // The claim form measures the line against the confirmed survey and warns, without blocking, past quality-ready.
-    await page.goto('/projects/' + projectId + '/contract');
+    await openContractWork(page, '/projects/' + projectId + '/contract');
     await page.getByRole('button', { name: 'New claim' }).click();
     const claim = page.getByRole('dialog');
     await claim.getByLabel(/^Bills$/i).selectOption(workOrderId);

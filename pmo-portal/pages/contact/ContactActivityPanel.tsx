@@ -9,7 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
+import { InlineEmptyState, ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useContactActivities, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';
@@ -165,9 +165,9 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
       )}
 
       {!isPending && !isError && timeline.length === 0 && (
-        <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground">
+        <InlineEmptyState>
           {t('contactDetail.activity.empty', 'No activity logged yet.')}
-        </p>
+        </InlineEmptyState>
       )}
 
       {!isPending && !isError && timeline.length > 0 && (

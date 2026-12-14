@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SearchMini, Toolbar } from '@/src/components/templates/table/DataTable';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -6,25 +7,34 @@ import { Card } from '@/src/components/shadcn/card';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { cn as cnMerge } from '@/src/components/shadcn/cn';
 import { PageHeader } from './PageHeader';
+import { DashboardPage } from './DashboardPage';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { Drawer } from './Drawer';
 import { ViewToggle, type ViewOption } from '@/src/components/blocks/ViewToggle';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ColumnChooser } from '@/src/components/templates/table/ColumnChooser';
 import { PaginationFooter, type PaginationState } from '@/src/components/templates/table/PaginationFooter';
-import { StatTiles } from '@/src/components/blocks/figures';
+import { extractNodeText } from '@/src/components/templates/table/dataTableSort';
+import { ListFooterContext } from '@/src/components/templates/table/ListFooterContext';
+import { ListFilterCountContext } from '@/src/components/templates/table/ListFilterCountContext';
+import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
 import type { ListColumnsConfig } from '@/src/components/templates/table/useColumnVisibility';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 
+const Drawer = React.lazy(() => import('./Drawer').then((module) => ({ default: module.Drawer })));
+
 export type { ListSummaryConfig, ListSummaryFigure };
+
+const EmbeddedExportTarget = React.createContext<HTMLElement | null>(null);
 
 export interface ListLayoutConfig<L extends string = string> {
   options: ViewOption<L>[];
   value: L;
   onChange(layout: L): void;
   ariaLabel: string;
+  variant?: 'segmented' | 'line';
+  semantics?: 'tabs' | 'toggle';
 }
 
 export interface ListSearchConfig {
@@ -56,8 +66,7 @@ export interface ListViewsConfig<V extends string = string> {
   onChange(value: V): void;
   ariaLabel: string;
   /**
-   * `'tabs'` and `'toggle'` draw the views as a strip of pills. `'menu'` draws them as one compact menu
-   * in the toolbar row, each option followed by its count (the list page template's default look).
+   * Kept for callers migrating from tabs and toggles; views now share one compact menu in the toolbar.
    */
   semantics?: 'tabs' | 'toggle' | 'menu';
   /** Keep the final view slot present while its options are being resolved. */
@@ -103,6 +112,10 @@ export interface ListShowingConfig {
 }
 
 export interface ListPageProps {
+  /** Dashboard pages place their common header and figure row above the list surface. */
+  dashboard?: boolean;
+  /** On phones, put the work list before a dashboard summary. */
+  dashboardFiguresAfterOnPhone?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -118,6 +131,8 @@ export interface ListPageProps {
    * statement that needs a home first), and a new caller fails the guard.
    */
   description?: React.ReactNode;
+  /** Supporting status beneath the page title. */
+  headerSubtitle?: React.ReactNode;
   /** The page's ONE help control (what a definition on this screen means). */
   help?: React.ReactNode;
   /** Names the help button when the title is not plain text. */
@@ -127,6 +142,8 @@ export interface ListPageProps {
    * number is supplied (0 still renders, so an empty list reads "0").
    */
   count?: number;
+  /** A descriptive count line in the card header, using the same count as the list. */
+  countLine?: React.ReactNode;
   /** Total count before filters. */
   total?: number | string;
   /**
@@ -134,22 +151,33 @@ export interface ListPageProps {
    * gated by the consumer. Lives top-right in the header row.
    */
   primaryAction?: React.ReactNode;
+  /** Route navigation directly below the page header and outside the list card. */
+  sectionNavigation?: React.ReactNode;
 
   // --- Assembled list block config-driven API (#3278) ---
   /** Layout switcher (table, cards, calendar, board, timeline) in the header on desktop, Options on narrow. */
   layouts?: ListLayoutConfig<string>;
   /** Single Export & import menu in the header (icon + label per #3270) on desktop, Options on narrow. */
   exportImport?: ListExportImportConfig;
+  /** Allow an embedded list to place its export control in this header. */
+  embeddedExportToHeader?: boolean;
   /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
   summary?: ListSummaryConfig | React.ReactNode;
+  /** A child-owned figure strip is rendered into the frame above the toolbar. */
+  summaryPortal?: boolean;
+  summaryFlush?: boolean;
   /** Config-driven search input in the toolbar. */
   searchConfig?: ListSearchConfig;
   /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
   viewsConfig?: ListViewsConfig<string>;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
+  /** Active filters outside the shared chip builders. */
+  activeFilterCount?: number;
+  /** Defer the narrow-screen builder until Options opens; activeFilterCount must include its rules. */
+  deferMobileFilterBuilder?: boolean;
   /** Reserve the filter row with an inert placeholder until the filter block is ready. */
   filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
@@ -190,12 +218,17 @@ export interface ListPageProps {
   view?: React.ReactNode;
   /** Legacy opt-in phone-width toolbar. */
   mobileToolbar?: React.ReactNode;
+  /** A primary phone filter that must stay visible outside the Options menu. */
+  mobilePrimaryFilter?: React.ReactNode;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
   desktopToolbarClassName?: string;
   /** Page-specific phone toolbar layout refinements. */
   mobileToolbarClassName?: string;
+
+  /** Keep the list card when its current state has no toolbar or pager. */
+  forceFrame?: boolean;
 
   /** Embedded under a page that already names the list (a switch labels it): no second title, help or count chip. */
   hideHeader?: boolean;
@@ -204,26 +237,9 @@ export interface ListPageProps {
   banner?: React.ReactNode;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
+  /** Optional inset for a non-table body, such as a form in the page frame. */
+  bodyClassName?: string;
   className?: string;
-}
-
-/** Keeps the active pill scrolled into view in a horizontally scrollable mobile pill strip. */
-function ScrollSelectedIntoView({ value, className, children }: { value: string; className: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const scroller = ref.current;
-    const selected = scroller?.querySelector<HTMLElement>('[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]');
-    if (!scroller || !selected) return;
-    const left = selected.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-    if (left < scroller.scrollLeft || left + selected.offsetWidth > scroller.scrollLeft + scroller.clientWidth) {
-      scroller.scrollLeft = Math.max(0, left - (scroller.clientWidth - selected.offsetWidth) / 2);
-    }
-  }, [value]);
-  return (
-    <div ref={ref} data-testid="status-filter-scroll" className={className}>
-      {children}
-    </div>
-  );
 }
 
 /**
@@ -242,22 +258,32 @@ function ScrollSelectedIntoView({ value, className, children }: { value: string;
 const BARE = 'border-0 bg-transparent shadow-none ring-0';
 
 export const ListPage: React.FC<ListPageProps> = ({
+  dashboard = false,
+  dashboardFiguresAfterOnPhone = false,
   title,
   headingLevel = 1,
   embedded = false,
   help,
   helpSubject,
   description,
+  headerSubtitle,
   count,
+  countLine,
   total,
   primaryAction,
+  sectionNavigation,
   layouts,
   exportImport,
+  embeddedExportToHeader = false,
   headerSecondaryActions,
   summary,
+  summaryPortal = false,
+  summaryFlush = false,
   searchConfig,
   viewsConfig,
   filterBuilder,
+  activeFilterCount = 0,
+  deferMobileFilterBuilder = false,
   filterBuilderPending = false,
   groupConfig,
   columnsConfig,
@@ -278,21 +304,44 @@ export const ListPage: React.FC<ListPageProps> = ({
   importAction,
   view,
   mobileToolbar,
+  mobilePrimaryFilter,
   mobileToolbarBreakpoint = 768,
   desktopToolbarClassName,
   mobileToolbarClassName,
   hideHeader = false,
+  forceFrame = false,
   banner,
   children,
+  bodyClassName,
   className,
 }) => {
   const { t } = useTranslation(['common', 'ui']);
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
+  const [tableFooters, setTableFooters] = useState(0);
+  const [filterCounts, setFilterCounts] = useState<Record<string, number>>({});
+  const parentExportTarget = React.useContext(EmbeddedExportTarget);
+  const [exportTarget, setExportTarget] = useState<HTMLElement | null>(null);
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
+  const reportFilterCount = React.useCallback((id: string, count: number | null) => {
+    setFilterCounts((previous) => {
+      if (count === null && !(id in previous)) return previous;
+      if (count !== null && previous[id] === count) return previous;
+      const next = { ...previous };
+      if (count === null) delete next[id]; else next[id] = count;
+      return next;
+    });
+  }, []);
+  const registerTableFooter = React.useCallback(() => {
+    setTableFooters((count) => count + 1);
+    return () => setTableFooters((count) => count - 1);
+  }, []);
   const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
+  const [optionsEverOpened, setOptionsEverOpened] = useState(false);
 
   const isAssembled = Boolean(
-    layouts || exportImport || headerSecondaryActions || summary
+    layouts || exportImport || embeddedExportToHeader || headerSecondaryActions || summary
     || searchConfig || viewsConfig || filterBuilder || filterBuilderPending || groupConfig || columnsConfig || showing,
   );
 
@@ -300,6 +349,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const isBelowLegacyMobileBreakpoint = !useIsDesktop(mobileToolbarBreakpoint);
 
   const optionsOpen = exportImport?.open !== undefined ? exportImport.open : internalOptionsOpen;
+  React.useEffect(() => { if (optionsOpen) setOptionsEverOpened(true); }, [optionsOpen]);
   const setOptionsOpen = (next: boolean) => {
     if (exportImport?.open === undefined) setInternalOptionsOpen(next);
     exportImport?.onOpenChange?.(next);
@@ -337,11 +387,13 @@ export const ListPage: React.FC<ListPageProps> = ({
       value={layouts.value}
       onChange={layouts.onChange}
       ariaLabel={layouts.ariaLabel}
+      variant={layouts.variant ?? 'segmented'}
+      semantics={layouts.semantics}
     />
   ) : null;
 
   // On a wide screen the layout switch rides the toolbar row's far end; the title band keeps the page actions.
-  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu);
+  const hasDesktopHeaderControls = Boolean(headerSecondaryActions || exportImportMenu || embeddedExportToHeader);
   // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
   // (after the first read), the primary action must keep its place in the tree, or a click that is
   // already under way lands on a button that has just been replaced.
@@ -350,6 +402,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       {hasDesktopHeaderControls && (
         <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
           {headerSecondaryActions}
+          {embeddedExportToHeader && <span ref={setExportTarget} />}
           {!hideHeader && exportImportMenu}
         </span>
       )}
@@ -362,11 +415,9 @@ export const ListPage: React.FC<ListPageProps> = ({
   // --- Assembled toolbar (desktop & narrow) ---
   const hasAssembledToolbar = Boolean(
     searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns
-    || (isWideAssembled && (layoutSwitch || (hideHeader && exportImportMenu)))
+    || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
-
-  const viewsMenu = Boolean(viewsConfig && !viewsConfig.pending && viewsConfig.semantics === 'menu');
 
   const renderSearchField = (containerClassName: string) =>
     searchConfig ? (
@@ -384,7 +435,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       />
     ) : null;
 
-  const renderViewPills = (toggleClassName?: string) => {
+  const renderViewPills = (compact = false) => {
     if (!viewsConfig) return null;
     if (viewsConfig.pending) {
       return (
@@ -393,46 +444,40 @@ export const ListPage: React.FC<ListPageProps> = ({
           role="group"
           aria-label={`${viewsConfig.ariaLabel} loading`}
           aria-busy="true"
-          className="flex h-8 min-w-full items-center gap-4 overflow-hidden"
+          // The height of the tab strip and select that replace it, and no more width than they take (the real strip
+          // is about 420px for seven English statuses), so the filters beside it keep their row when it lands.
+          className="flex h-11 min-w-0 items-center gap-3 overflow-hidden"
         >
-          {viewsConfig.options.map((_, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              className={cn('h-4 shrink-0 rounded-md bg-muted', index === 0 ? 'w-12' : 'w-16')}
-            />
-          ))}
+          {compact
+            ? <span aria-hidden="true" className="h-8 w-32 shrink-0 rounded-md bg-muted" />
+            : viewsConfig.options.map((_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={cn('h-4 shrink-0 rounded-md bg-muted', index === 0 ? 'w-10' : 'w-12')}
+              />
+            ))}
         </div>
       );
     }
-    if (viewsConfig.semantics === 'menu') {
-      return (
-        <>
+    if (!compact && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle')) {
+      return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
+    }
+    return (
+      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="shrink-0 font-medium max-sm:max-w-24"
+            className="shrink-0 font-medium max-sm:max-w-36"
           >
             {viewsConfig.options.map((o) => (
-              <option key={o.value} value={o.value}>{[o.count === undefined ? o.label : `${o.label} ${o.count}`, o.detail].filter(Boolean).join(' · ')}</option>
+              <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
             ))}
           </NativeSelect>
           {viewsConfig.savedViewsSlot}
-        </>
-      );
-    }
-    return (
-      <ViewToggle
-        variant="line"
-        className={viewsConfig.horizontal ? 'flex-nowrap' : toggleClassName}
-        options={viewsConfig.options}
-        value={viewsConfig.value}
-        onChange={viewsConfig.onChange}
-        ariaLabel={viewsConfig.ariaLabel}
-        semantics={viewsConfig.semantics ?? 'tabs'}
-      />
+      </div>
     );
   };
 
@@ -453,7 +498,6 @@ export const ListPage: React.FC<ListPageProps> = ({
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
       <div className="flex min-w-0 shrink-0 items-center gap-1.5">
-        <span aria-hidden="true" className="text-control text-muted-foreground">{groupConfig.label}</span>
         <NativeSelect
           id="list-page-group-by"
           size="sm"
@@ -463,7 +507,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           disabled={groupConfig.pending}
           aria-busy={groupConfig.pending ? 'true' : undefined}
         >
-          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {groupConfig.options.map((o) => <option key={o.value} value={o.value}>{o.value === 'none' ? `${groupConfig.label}: ${t('ui:listPage.none', 'None')}` : o.label.includes(':') ? o.label : `${groupConfig.label}: ${o.label}`}</option>)}
         </NativeSelect>
       </div>
     ) : null;
@@ -473,10 +517,13 @@ export const ListPage: React.FC<ListPageProps> = ({
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup);
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending);
       const optionsMenu = hasOptions ? (
+        <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
           label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
+          count={activeFilterCount + Object.values(filterCounts).reduce((sum, count) => sum + count, 0)}
+          keepMounted
           open={optionsOpen}
           onOpenChange={setOptionsOpen}
           className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
@@ -484,6 +531,11 @@ export const ListPage: React.FC<ListPageProps> = ({
           closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
+            {(filterBuilder || filterBuilderPending) && <div data-testid="list-page-mobile-filters">
+              {(!deferMobileFilterBuilder || optionsOpen || optionsEverOpened) && (deferMobileFilterBuilder
+                ? <ListFilterCountContext.Provider value={null}>{renderFilterBuilder()}</ListFilterCountContext.Provider>
+                : renderFilterBuilder())}
+            </div>}
             {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
@@ -496,6 +548,8 @@ export const ListPage: React.FC<ListPageProps> = ({
                     setOptionsOpen(false);
                   }}
                   ariaLabel={layouts.ariaLabel}
+                  variant={layouts.variant ?? 'segmented'}
+                  semantics={layouts.semantics}
                 />
               </div>
             )}
@@ -508,72 +562,39 @@ export const ListPage: React.FC<ListPageProps> = ({
             )}
           </div>
         </MobileToolbarDisclosure>
+        </ListFilterCountContext.Provider>
       ) : null;
       // Options joins the control row, so the status tabs keep the full width and are never covered.
-      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsMenu);
+      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
-            {viewsConfig && !viewsMenu && (
-              <div className="flex min-w-0 items-start gap-2 border-b px-3">
-                <ScrollSelectedIntoView
-                  value={viewsConfig.value}
-                  className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-fade-x [&_button]:whitespace-nowrap"
-                >
-                  {renderViewPills()}
-                  {viewsConfig.savedViewsSlot}
-                </ScrollSelectedIntoView>
-              </div>
-            )}
             {hasControlRow && (
-              <Toolbar flat className="items-start">
-                {(viewsMenu || searchConfig) && (
-                  // With the view menu: the menu and the search stay on one row at every text size.
-                  // Without it: the search shares its row with the filter button and Options (one row on a phone),
-                  // and only wraps below the floor width.
-                  <div className={cn('flex min-w-0 items-center gap-2', viewsMenu ? 'w-full' : 'min-w-[8rem] flex-1')}>
-                    {viewsMenu && <div data-testid="list-page-mobile-views" className="min-w-0 shrink-0">{renderViewPills()}</div>}
-                    {searchConfig && (
-                      <div data-testid="list-page-mobile-search-row" className="min-w-0 flex-1">
-                        {renderSearchField('w-full min-w-0')}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {(filterBuilder || filterBuilderPending) && (
-                  <div data-testid="list-page-mobile-filters" className="min-w-fit max-w-full">
-                    {renderFilterBuilder()}
+              <Toolbar flat className="flex-wrap items-center">
+                {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills(viewsConfig.options.length > 3)}</div>}
+                {searchConfig && (
+                  <div data-testid="list-page-mobile-search-row" className="order-first min-w-0 basis-full">
+                    {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
                 {optionsMenu}
               </Toolbar>
             )}
+            {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
           </div>
         </div>
       );
     }
 
     const hasControls = Boolean(
-      viewsMenu || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && exportImportMenu),
+      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
-        {viewsConfig && !viewsMenu && (
-          <div
-            data-testid="status-filter-scroll"
-            className={cn(
-              'flex min-w-0 max-w-full items-center gap-2 border-b px-3',
-              viewsConfig.horizontal ? 'overflow-x-auto [&_button]:whitespace-nowrap' : 'flex-wrap',
-            )}
-          >
-            {renderViewPills('flex-wrap')}
-            {viewsConfig.savedViewsSlot}
-          </div>
-        )}
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
             <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-              {viewsMenu && renderViewPills()}
+              {viewsConfig && renderViewPills()}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
@@ -584,8 +605,8 @@ export const ListPage: React.FC<ListPageProps> = ({
               )}
               {renderGroupControl()}
               {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
-              {/* An embedded list hides its header, so its Export & import menu lives in the toolbar. */}
-              {hideHeader && exportImportMenu}
+              {/* An embedded list without a parent header target keeps its export menu here. */}
+              {hideHeader && !parentExportTarget && exportImportMenu}
               {layoutSwitch && <div className="ms-auto shrink-0">{layoutSwitch}</div>}
             </div>
           </Toolbar>
@@ -616,11 +637,11 @@ export const ListPage: React.FC<ListPageProps> = ({
     if (phone) {
       return (
         <Toolbar flat data-testid="list-page-toolbar" className="flex items-center gap-2">
-          {search && <div className="min-w-0 flex-1">{search}</div>}
-          <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+          {search && <div className="min-w-0 basis-full">{search}</div>}
+          <Button variant="outline" onClick={() => { setFilterDrawerRequested(true); setFiltersOpen(true); }}>
             {t('ui:filters', 'Filters')}
           </Button>
-          <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
+          {filterDrawerRequested && <React.Suspense fallback={<span role="status">{t('common:ui.listState.loading', 'Loading…')}</span>}><Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
             <div className="space-y-4">
               {filters}
               {secondaryFilter}
@@ -630,7 +651,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {importAction}
               </div>
             </div>
-          </Drawer>
+          </Drawer></React.Suspense>}
         </Toolbar>
       );
     }
@@ -674,63 +695,55 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
-  const showingFooterText = showingText
-    ?? (!hasPager && count !== undefined && total !== undefined
+  const distinctShowingTotal = hasPager && showing && showing.total !== paginationTotal;
+  const showingFooterText = (!hasPager || distinctShowingTotal) && (tableFooters === 0 || Boolean(showing && showing.shown !== showing.total) || (count !== undefined && total !== undefined && count !== total)) && (showing ? showing.shown > 0 : count !== 0) ? showingText
+    ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
-      : null);
+      : null) : null;
 
-  // Figure cards stand beside the list card, never inside it: a card in a card is not drawn.
-  const summaryConfig = summary && typeof summary === 'object' && !React.isValidElement(summary) ? (summary as ListSummaryConfig) : null;
-  const figureCards = summaryConfig?.cards?.length ? summaryConfig.cards : null;
-  const figureTiles = summaryConfig?.tiles?.length ? summaryConfig.tiles : null;
-  const summaryInCard = summaryConfig && (figureCards || figureTiles) ? { ...summaryConfig, cards: undefined, tiles: undefined } : summary;
+  // Cards and figures share the list frame; the summary renders their dividing strip.
+  const summaryInCard = summary;
   const hasListChrome = Boolean(
-    description || summaryInCard || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
-    || bulkBar || showingFooterText || hasPager,
+    forceFrame || description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
+    || bulkBar || showing || showingFooterText || hasPager,
+  );
+  const headerCount = countLine ?? (count !== undefined && extractNodeText(title) ? `${count} ${extractNodeText(title).toLocaleLowerCase()}` : undefined);
+  const header = !hideHeader && (
+    <PageHeader
+      framed={!dashboard && hasListChrome}
+      className={dashboard ? undefined : hasListChrome ? 'border-b' : 'mb-3'}
+      data-testid="list-page-header"
+      title={title}
+      headingLevel={effectiveHeadingLevel}
+      help={help}
+      helpSubject={helpSubject}
+      subtitleLine={dashboard ? <>{headerCount != null && <span data-testid="list-page-count" className="tabular-nums">{headerCount}</span>}{headerSubtitle}</> : headerSubtitle}
+      action={headerAction}
+      countAsLine
+      count={dashboard ? undefined : headerCount}
+    />
   );
 
-  return (
-    <div className={cnMerge('min-w-0', className)}>
-      {!hideHeader && (
-        <PageHeader
-          className="mb-3"
-          data-testid="list-page-header"
-          title={title}
-          headingLevel={effectiveHeadingLevel}
-          help={help}
-          helpSubject={helpSubject}
-          action={headerAction}
-          count={
-            count === undefined
-              ? undefined
-              : total !== undefined
-                // The footer states "Showing x of y" itself; the title does not repeat it.
-                ? showingFooterText ? undefined : t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
-                : count
-          }
-        />
-      )}
-      {figureTiles && summaryConfig && (
-        <section aria-label={summaryConfig.tilesLabel} data-testid={summaryConfig.tilesTestId ?? 'list-page-figure-tiles'} className="mb-3">
-          <StatTiles tiles={figureTiles} columns={4} />
-        </section>
-      )}
-      {figureCards && <div className="mb-3"><ListPageSummary summary={{ cards: figureCards, summaryLabel: summaryConfig?.summaryLabel, collapsibleOnPhone: summaryConfig?.collapsibleOnPhone, bare: true }} embedded={embedded} /></div>}
-      {/* The card frames the list controls and the list under them. A page with no list controls (sections, settings,
-          its own cards) gets no outer card, so its content is not pressed against a card edge or drawn as a card inside
-          a card. Such a page puts each table in its own section card. */}
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0', !hasListChrome && BARE)}>
+  const content = (
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
+      {!dashboard && header}
+      {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} />}
+        {!dashboard && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
 
         {bulkBar}
 
-        {children}
+        <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
+          <EmbeddedExportTarget.Provider value={exportTarget}>
+            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : children}</ListSummaryTargetContext.Provider>
+          </EmbeddedExportTarget.Provider>
+        </ListFooterContext.Provider>
 
         {showingFooterText && (
           <p
@@ -750,6 +763,22 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+  );
+
+  return (
+    <div className={cnMerge('min-w-0', className)}>
+      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {dashboard ? (
+        <DashboardPage
+          header={<>{header}{sectionNavigation}</>}
+          figuresLabel={extractNodeText(title) ?? ''}
+          tiles={[]}
+          figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+        >
+          {content}
+        </DashboardPage>
+      ) : content}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -161,13 +161,13 @@ function makeUsers(count: number): DirectoryUser[] {
   });
 }
 
-const renderPage = () => {
+const renderPage = (embedded = false) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <MemoryRouter>
-          <AdminUsers />
+          <AdminUsers embedded={embedded} />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
@@ -215,11 +215,17 @@ beforeEach(() => {
 });
 
 describe('directory server pagination', () => {
+  it('keeps the count while the Administration header owns the page title', () => {
+    renderPage(true);
+    expect(screen.queryByRole('heading', { name: 'All users' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
+  });
   it('reads ONE page (never the whole org) with the exact whole-org total and a range', () => {
     renderPage();
     expect(dataRowCount()).toBe(50);
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('120');
     expect(range()).toHaveTextContent('1–50 of 120');
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toHaveValue('50');
     // The first call is page 1 with the page size — no whole-list read.
     expect(h.state.pageCalls[0]).toMatchObject({ page: 1, pageSize: 50 });
   });
@@ -502,6 +508,32 @@ describe('manager picker choices are complete, minimal and lazily read', () => {
 });
 
 describe('manager jump across pages (AC-JR-W3B-E1 preserved)', () => {
+  it('highlights a manager that mounts in a later phone-card batch', async () => {
+    h.state.all = makeUsers(60);
+    h.state.all[0] = { ...h.state.all[0], manager_id: 'u-030', manager: { full_name: 'Person 030' } };
+    h.state.focus = { page: 1, email: 'person-030@meridian.example', full_name: 'Person 030' };
+    const frames = new Map<number, FrameRequestCallback>();
+    let next = 0;
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })));
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { const id = ++next; frames.set(id, callback); return id; });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const original = HTMLElement.prototype.scrollIntoView;
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    const view = renderPage();
+    try {
+      const first = screen.getByText('person-001@meridian.example').closest('[data-record-row]') as HTMLElement;
+      fireEvent.click(within(first).getByRole('button', { name: 'Person 030' }));
+      await waitFor(() => expect(h.state.focusCalls).toContain('u-030'));
+      expect(screen.queryByText('person-030@meridian.example')).not.toBeInTheDocument();
+      for (let i = 0; frames.size && i < 30; i++) { const [id, callback] = [...frames.entries()][0]; frames.delete(id); act(() => callback(0)); }
+      const target = screen.getByText('person-030@meridian.example').closest('[data-record-row]') as HTMLElement;
+      await waitFor(() => expect(target.style.outline).toContain('2px'));
+    } finally {
+      view.unmount(); vi.unstubAllGlobals();
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: original });
+    }
+  });
+
   it('jumps to the manager page, highlights them, and returns to the page and search you left', async () => {
     h.state.all = makeUsers(120);
     // Person 001's manager is on page 2 and is NOT in the first page's rows.

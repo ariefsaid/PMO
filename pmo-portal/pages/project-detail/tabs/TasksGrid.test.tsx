@@ -39,7 +39,7 @@ describe('TasksGrid', () => {
 
   it('switches the layout and hides a column from Settings', async () => {
     const props = setup();
-    await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Board' }));
     expect(props.onView).toHaveBeenCalledWith('board');
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Priority' }));

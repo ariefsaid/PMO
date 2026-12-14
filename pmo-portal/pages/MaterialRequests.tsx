@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Card } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
-import { CanWrite } from '@/src/auth/usePermission';
+import { CanWrite, usePermission } from '@/src/auth/usePermission';
+import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useAllWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -32,6 +32,7 @@ type WaitingListRow = WaitingStep & { header: MaterialRequestHeaderRow | undefin
 const MaterialRequestsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
   const navigate = useNavigate();
+  const may = usePermission();
   const labels = useLabels();
   const { values, setFilters } = useUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page']);
   const view: View = values.view === 'all' ? 'all' : 'waiting';
@@ -129,12 +130,17 @@ const MaterialRequestsPage: React.FC = () => {
   const exportMenu = view === 'waiting'
     ? <ExportAllButton fetchRows={async () => waitingRows} columns={waitingColumns} hasRows={!waitingHeadersPending && !waitingHeadersError && waitingRows.length > 0} entity={t('list.title', 'Material requests')} />
     : <ExportAllButton fetchRows={() => materialRequestRepository.listAll(filter)} columns={columns} hasRows={(list.total ?? allRows.length) > 0} entity={t('list.title', 'Material requests')} />;
+  const emptyView = view === 'waiting'
+    ? !waiting.isPending && !waiting.isError && !waitingHeadersPending && !waitingHeadersError && Boolean(waiting.data) && waitingRows.length === 0
+    : Boolean(list.data) && allRows.length === 0;
+  const newRequest = may('create', 'materialRequest')
+    ? { label: t('list.new', 'New request'), onClick: () => navigate('/material-requests/new') } : undefined;
 
   return (
     <ListPage
       title={t('list.title', 'Material requests')}
       count={view === 'waiting' ? waitingCount : list.total ?? allRows.length}
-      primaryAction={<CanWrite entity="materialRequest" action="create">
+      primaryAction={!emptyView && <CanWrite entity="materialRequest" action="create">
         <Button variant="primary" onClick={() => navigate('/material-requests/new')}><Icon name="plus" />{t('list.new', 'New request')}</Button>
       </CanWrite>}
       headerSecondaryActions={<Link to="/material-requests/settings" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-3 text-control text-primary-text hover:bg-accent"><Icon name="admin" />{t('list.settings', 'Approval settings')}</Link>}
@@ -176,7 +182,10 @@ const MaterialRequestsPage: React.FC = () => {
         {!waiting.isPending && !waiting.isError && waitingHeadersError && <ListState variant="error" title={t('list.waitingError', "Couldn't load your approvals")}
           sub={t('list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void headers.refetch()} />}
         {!waiting.isPending && !waiting.isError && !waitingHeadersPending && !waitingHeadersError && waiting.data && (waitingRows.length === 0
-          ? <Card clip><ListState variant="empty" title={search ? t('list.filteredWaitingEmpty', 'No waiting requests match this search') : t('list.waitingEmpty', 'Nothing is waiting for you')} /></Card>
+          ? <>
+              <ListState variant="empty" title={search ? t('list.filteredWaitingEmpty', 'No waiting requests match this search') : t('list.waitingEmpty', 'Nothing is waiting for you')} action={newRequest} />
+              <PaginationFooter total={0} shown={0} pagination={{ page: 1, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage }} />
+            </>
           : <DataTable<WaitingListRow> rows={waitingPageRows} columns={activeColumns as Column<WaitingListRow>[]} rowKey={(row) => `${row.requestId}:${row.stepPosition}`}
               onActivate={(row) => navigate(`/material-requests/${row.requestId}`)}
               rowLabel={(row) => t('list.rowLabel', 'Open {{number}}', { number: row.header?.number ?? row.requestId.slice(0, 8) })}
@@ -194,7 +203,10 @@ const MaterialRequestsPage: React.FC = () => {
         {!list.isPending && list.isError && <ListState variant="error" title={t('list.error', "Couldn't load material requests")}
           sub={t('list.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void list.refetch()} />}
         {list.data && (allRows.length === 0
-          ? <Card clip><ListState variant="empty" title={hasActiveFilters ? t('list.filteredEmpty', 'No material requests match these filters') : t('list.empty', 'No material requests yet')} /></Card>
+          ? <>
+              <ListState variant="empty" title={hasActiveFilters ? t('list.filteredEmpty', 'No material requests match these filters') : t('list.empty', 'No material requests yet')} action={newRequest} />
+              <PaginationFooter total={list.total ?? 0} shown={0} pagination={{ page, pageSize: MATERIAL_REQUEST_PAGE_SIZE, onPageChange: setPage }} />
+            </>
           : <DataTable<MaterialRequestListRow> rows={allRows} columns={activeColumns as Column<MaterialRequestListRow>[]} rowKey={(row) => row.id}
               onActivate={(row) => navigate(`/material-requests/${row.id}`)}
               rowLabel={(row) => t('list.rowLabel', 'Open {{number}}', { number: row.number })}

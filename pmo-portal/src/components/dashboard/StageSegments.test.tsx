@@ -26,6 +26,7 @@ describe('StageSegments (compact purchasing stages, #2098)', () => {
     expect(screen.getByRole('link', { name: 'Paid: 5' })).toHaveAttribute('href', '/procurement?status=Paid');
     const legendItems = Array.from(container.querySelectorAll('figcaption a'));
     expect(legendItems.map((item) => item.textContent?.replace(/\s/g, ''))).toEqual(['Draft1', 'Ordered3', 'Paid5']);
+    expect(within(legendItems[0] as HTMLElement).getByText('Draft')).toHaveAttribute('data-stage-badge');
   });
 
   it('AC-UXA-003: keeps the localized value table accessible in the compact purchasing chart', async () => {
@@ -46,7 +47,9 @@ describe('StageSegments (compact purchasing stages, #2098)', () => {
     const chart = screen.getAllByRole('group', { name: 'Pembelian berdasarkan tahap' })[0];
     expect(chart).toHaveAccessibleDescription('Nilai grafik tercantum dalam tabel data berikut.');
     const table = screen.getByRole('table', { name: 'Data untuk Pembelian berdasarkan tahap' });
+    expect(table.closest('.sr-only')).not.toBeNull();
     expect(within(table).getByRole('row', { name: 'Permintaan Pembelian 2' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: 'Total 3' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Permintaan Pembelian: 2' })).toHaveAttribute('href', '/procurement?status=Requested');
   });
 });

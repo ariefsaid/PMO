@@ -2,12 +2,16 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
+import { breadcrumbForPath, railParentForPath } from '@/src/components/shell/routeMatch';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+const listMounts = vi.hoisted(() => vi.fn());
 
 const h = vi.hoisted(() => ({
   role: 'Finance' as 'Finance' | 'Executive',
@@ -52,7 +56,7 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string) => h.role !== 'Executive' || action === 'view',
 }));
-vi.mock('@/pages/SalesInvoices', () => ({ default: () => null }));
+vi.mock('@/pages/SalesInvoices', () => ({ default: () => { listMounts(); return null; } }));
 vi.mock('@/pages/IncomingPayments', () => ({ default: () => null }));
 
 import ReceivablesPage from '../finance/ReceivablesPage';
@@ -85,7 +89,7 @@ function renderPage(initialEntry = '/finance/receivables') {
   return render(
     <FinanceI18nTestProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes><Route path="/finance/receivables" element={<ReceivablesPage />} /></Routes>
+        <Routes><Route path="/finance/receivables/:section?" element={<ReceivablesPage />} /></Routes>
         <LocationProbe />
       </MemoryRouter>
     </FinanceI18nTestProvider>,
@@ -93,6 +97,7 @@ function renderPage(initialEntry = '/finance/receivables') {
 }
 
 beforeEach(async () => {
+  listMounts.mockClear();
   h.role = 'Finance';
   h.financePending = false;
   h.financeError = false;
@@ -122,8 +127,17 @@ beforeEach(async () => {
   await financeTestI18n.changeLanguage('en');
 });
 
+it('defers the receivables invoice list section until first content', () => {
+  const client = new QueryClient();
+  const wrap = (ready: boolean) => <QueryClientProvider client={client}><FinanceI18nTestProvider><MemoryRouter initialEntries={['/finance/receivables']}><AfterFirstDataContext.Provider value={ready}><ReceivablesPage /></AfterFirstDataContext.Provider></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>;
+  const view = render(wrap(false));
+  expect(listMounts).not.toHaveBeenCalled();
+  view.rerender(wrap(true));
+  expect(listMounts).toHaveBeenCalled();
+});
+
 // A figure tile: its label sits in the head row, the tile root is the head's parent.
-const tile = (label: string) => screen.getByText(label).parentElement!.parentElement as HTMLElement;
+const tile = (label: string) => screen.getByText(label).closest('[data-kpi-tile]') as HTMLElement;
 
 describe('Receivables page', () => {
   it('T8 renders inside the list page template with one header and the actions in it', () => {
@@ -132,6 +146,8 @@ describe('Receivables page', () => {
     expect(headers).toHaveLength(1);
     expect(headers[0]).toHaveTextContent('Receivables');
     expect(within(headers[0]).getByTestId('receivables-header-new-invoice')).toBeInTheDocument();
+    // The page body sits on the same gutter as its title band: no extra inset of its own.
+    expect(screen.getByRole('region', { name: 'Receivables figures' }).closest('.p-3')).toBeNull();
   });
 
   it('B6: keeps invoice figures visible while the payment read is pending', () => {
@@ -248,7 +264,7 @@ describe('Receivables page', () => {
     const noDueDate = within(ageing).getByTestId('ageing-bucket-IDR-noDueDate');
     expect(noDueDate).toHaveTextContent('No due date');
     expect(noDueDate).toHaveTextContent('1 invoice');
-    expect(noDueDate.querySelector('.tabular')).toHaveTextContent(/IDR\s?100\b/);
+    expect(noDueDate.querySelector('.tabular-nums')).toHaveTextContent(/IDR\s?100\b/);
     expect(within(ageing).getByTestId('ageing-bucket-IDR-notDue')).toHaveTextContent(/IDR\s?0\b/);
     expect(tile('Owed to you')).toHaveTextContent(/IDR\s?100/);
   });
@@ -295,6 +311,9 @@ describe('Receivables page', () => {
     expect(tile('Overdue')).toHaveTextContent(/^Overdue.*IDR/);
     expect(tile('Overdue')).toHaveTextContent('10% of owed');
     expect(screen.queryByTestId('receivables-overdue-row')).toBeNull();
+    // One currency needs no name above the bar; its amounts already carry it.
+    const ageing = screen.getByRole('region', { name: /Client balances by age/ });
+    expect(within(ageing).queryByText('IDR')).toBeNull();
   });
 
   it('shows whole-unit money for upcoming invoices and puts another currency on its own second line', () => {
@@ -324,6 +343,10 @@ describe('Receivables page', () => {
     expect(dueOtherCurrency).toHaveClass('block');
     expect(dueOtherCurrency).not.toHaveTextContent('+');
     expect(tile('Overdue')).toHaveTextContent('10% of owed');
+    // A mixed-currency chart keeps the name above each bar, because the bars are told apart by it.
+    const ageing = screen.getByRole('region', { name: /Client balances by age/ });
+    expect(within(ageing).getByText('IDR')).toBeInTheDocument();
+    expect(within(ageing).getByText('USD')).toBeInTheDocument();
   });
 
   it('F5 withholds unknown receipt amounts and comparisons while preserving known zero', () => {
@@ -342,7 +365,10 @@ describe('Receivables page', () => {
     renderPage();
     const cash = tile('Received this month');
     expect(cash).toHaveTextContent(/IDR\s*100/);
-    expect(cash).toHaveTextContent(/\+IDR\s*60 vs last month/);
+    // The value already holds this month's amount: the caption names only the change.
+    const comparison = within(cash).getByText(/vs last month/);
+    expect(comparison).toHaveTextContent('+IDR 60 vs last month');
+    expect(comparison).not.toHaveTextContent('(');
     expect(cash).not.toHaveTextContent(/999/);
   });
 
@@ -387,9 +413,30 @@ describe('Receivables page', () => {
   it('keeps the invoices and payments view in the URL', async () => {
     const user = userEvent.setup();
     renderPage('/finance/receivables?view=payments&todo=unapplied');
-    expect(screen.getByRole('tab', { name: /Payments received · 4/ })).toHaveAttribute('aria-selected', 'true');
-    await user.click(screen.getByRole('tab', { name: /Invoices · 2/ }));
-    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?todo=unapplied');
+    expect(screen.getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('aria-current', 'page');
+    await user.click(screen.getByRole('link', { name: /Invoices · 2/ }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables/invoices?todo=unapplied');
+  });
+
+  it('places the two linked receivables sections above the figures', () => {
+    renderPage('/finance/receivables?status=Unpaid');
+    const nav = screen.getByRole('navigation', { name: 'Receivables list' });
+    expect(within(nav).getByRole('link', { name: /Invoices · 2/ })).toHaveAttribute('href', '/finance/receivables/invoices?status=Unpaid');
+    expect(within(nav).getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('href', '/finance/receivables/payments?status=Unpaid');
+    expect(nav.compareDocumentPosition(screen.getByRole('region', { name: 'Receivables figures' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the payments section directly by its route', () => {
+    renderPage('/finance/receivables/payments?status=Paid');
+    expect(screen.getByRole('link', { name: /Payments received · 4/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables/payments?status=Paid');
+  });
+
+  it('keeps both receivables section routes in the finance shell', () => {
+    for (const path of ['/finance/receivables/invoices', '/finance/receivables/payments']) {
+      expect(railParentForPath(path)).toBe('/finance/receivables');
+      expect(breadcrumbForPath(path).map((part) => part.label)).toEqual(['Finance', 'Receivables']);
+    }
   });
 
   it('B4: keeps New invoice and Receive payment in the same header on both tabs', async () => {

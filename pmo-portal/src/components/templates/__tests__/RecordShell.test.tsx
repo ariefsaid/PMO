@@ -16,7 +16,7 @@ function LocationText() {
 }
 
 describe('RecordShell', () => {
-  it('renders the data trail and only renders addressed section tabs when there are at least two', () => {
+  it('keeps the path in the top bar and renders addressed section tabs', () => {
     const onChange = vi.fn();
     render(
       <MemoryRouter initialEntries={['/projects/project-1/budget']}>
@@ -37,9 +37,7 @@ describe('RecordShell', () => {
       </MemoryRouter>,
     );
 
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByText('Northwind Platform')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: 'Project sections' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Documents\s*0/ })).toBeInTheDocument();
     expect(screen.getByText('Overview content')).toBeInTheDocument();
@@ -48,7 +46,7 @@ describe('RecordShell', () => {
     expect(onChange).toHaveBeenCalledWith('documents');
   });
 
-  it('the phone area picker carries a tab\'s count after its label (#3282)', () => {
+  it('the phone section strip carries a tab\'s count after its label (#3282)', () => {
     render(
       <MemoryRouter>
         <RecordShell<'overview' | 'documents'>
@@ -59,7 +57,6 @@ describe('RecordShell', () => {
           onChange={() => {}}
           ariaLabel="Work order sections"
           idBase="wo"
-          mobileNavigation="select"
           mobileSelectorTestId="wo-area-select"
         >
           <p>Overview content</p>
@@ -67,9 +64,9 @@ describe('RecordShell', () => {
       </MemoryRouter>,
     );
 
-    const picker = within(screen.getByTestId('wo-area-select')).getByRole('combobox');
-    expect(within(picker).getByRole('option', { name: 'Documents 3' })).toBeInTheDocument();
-    expect(within(picker).getByRole('option', { name: 'Overview' })).toBeInTheDocument();
+    const strip = within(screen.getByTestId('wo-area-select')).getByRole('tablist');
+    expect(within(strip).getByRole('tab', { name: /Documents\s*3/ })).toBeInTheDocument();
+    expect(within(strip).getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
   });
 
   it('keeps single-section content but hides the tab bar', () => {

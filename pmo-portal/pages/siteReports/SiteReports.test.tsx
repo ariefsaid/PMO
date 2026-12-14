@@ -111,7 +111,7 @@ describe('site reports list', () => {
   it('shows Showing x of y from the status counts', () => {
     h.rows = [row('a', 'submitted')];
     renderAt('/site-reports?status=submitted');
-    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 3')).toBeInTheDocument();
   });
 
   // FR-RSD-003 (28 Nov ruling): the field role (Engineer) validates by default, so the Waiting to validate tab is theirs too.
@@ -136,7 +136,7 @@ describe('site reports list', () => {
     h.rows = [row('a', 'submitted')]; h.hasMore = true;
     renderAt('/site-reports?status=submitted');
     expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 0]);
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 1]);
     expect(screen.getByText('WO a')).toBeInTheDocument();
   });
@@ -145,6 +145,7 @@ describe('site reports list', () => {
     h.realRole = 'Engineer';
     renderAt();
     expect(screen.getByText('No site reports yet')).toBeInTheDocument();
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
   });
 
   // AC-PCP-010: the schedule action sits under "Export & import" on the report list.

@@ -121,6 +121,15 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(result.current.queries.pushes.data?.map((x) => x.owner_name)).toEqual(['Ayu']);
   });
 
+  it('reuses the prefetched inbox but refreshes after a decision', async () => {
+    client.setQueryData(['approvals-inbox', 'org-1', 'me', 'Admin'], inbox());
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(h.read).not.toHaveBeenCalled();
+    await act(async () => { await client.invalidateQueries({ queryKey: ['expense-claims-awaiting'] }); });
+    await waitFor(() => expect(h.read).toHaveBeenCalledTimes(1));
+  });
+
   it('AC-N7-011 off the Approvals page every list keeps its own read and the inbox is never asked', async () => {
     const { result } = renderHook(useEveryKind, { wrapper: bare });
     await waitFor(() => expect(settled(result.current)).toBe(true));

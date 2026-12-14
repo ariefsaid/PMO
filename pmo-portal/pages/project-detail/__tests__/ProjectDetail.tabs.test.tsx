@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
+import { breadcrumbForPath } from '@/src/components/shell/routeMatch';
+import { useReturnNavigate } from '@/src/hooks/useListReturn';
+import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 const projectRows = [
@@ -82,7 +86,13 @@ vi.mock('@/src/hooks/useDocuments', () => ({
   }),
 }));
 
-vi.mock('../tabs/BudgetTab', () => ({ default: () => <div>Budget surface</div> }));
+// The real Budget area tells the page when its first content is painted; the side activity waits for that.
+vi.mock('../tabs/BudgetTab', async () => {
+  const { useBudgetFirstContent } = await import('../BudgetFirstContentContext');
+  const { useEffect } = await import('react');
+  function BudgetSurface() { const { markReady } = useBudgetFirstContent(); useEffect(markReady, [markReady]); return <div>Budget surface</div>; }
+  return { default: BudgetSurface };
+});
 vi.mock('../tabs/ProcurementTab', () => ({ default: () => <div>Procurement surface</div> }));
 vi.mock('../tabs/IssuesTab', () => ({ default: () => <div>Issues surface</div> }));
 vi.mock('../tabs/TasksTab', () => ({ default: () => <div>Tasks surface</div> }));
@@ -103,8 +113,9 @@ vi.mock('../ProjectDrawdown', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
+vi.mock('../ProjectFinancesSection', () => ({ ProjectFinancesSection: () => null }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));
-vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null }));
+vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => <div>Project activity side panel</div>, ProjectActivityDrawer: () => null }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({
   useProjectAttention: () => ({ items: [], isPending: false }),
   useOverdueReceivables: () => ({
@@ -120,7 +131,14 @@ vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => 
 
 import ProjectDetail from '../ProjectDetail';
 
-const renderAt = async (path: string, role = 'Project Manager', initialEntries = [path]) => {
+function ProjectTopBar() {
+  const location = useLocation();
+  const navigate = useReturnNavigate();
+  const parts = breadcrumbForPath(location.pathname, 'Innovate HQ', navigate, true, contextualListReturnNavigation(location.pathname, location.state));
+  return <header><Breadcrumb parts={parts} /></header>;
+}
+
+const renderAt = async (path: string, role = 'Project Manager', initialEntries = [path], waitForTabs = true) => {
   // AreaContent reads `window.location.search` for the work-order focus. Keep the browser URL and
   // MemoryRouter entry aligned so the test exercises the browser's real query-string behavior.
   window.history.replaceState({}, '', path);
@@ -128,6 +146,7 @@ const renderAt = async (path: string, role = 'Project Manager', initialEntries =
     <ImpersonationProvider realRole={role as never}>
       <MemoryRouter initialEntries={initialEntries}>
         <ToastProvider>
+          <ProjectTopBar />
           <Routes>
             <Route path="/projects" element={<ListLocation />} />
             <Route path="/projects/:projectId/:tab?" element={<ProjectDetail />} />
@@ -137,7 +156,7 @@ const renderAt = async (path: string, role = 'Project Manager', initialEntries =
       </MemoryRouter>
     </ImpersonationProvider>,
   );
-  await waitFor(() => expect(screen.getByRole('tablist', { name: /project sections/i })).toBeInTheDocument());
+  if (waitForTabs) await waitFor(() => expect(screen.getByRole('tablist', { name: /project sections/i })).toBeInTheDocument());
   return view;
 };
 
@@ -152,18 +171,48 @@ beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
-  it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
+  it('places the stage band directly after the header and before the section tabs', async () => {
+    const previous = projectRows[0].status;
+    projectRows[0].status = 'Negotiation' as ProjectWithRefs['status'];
+    try {
+      await renderAt('/projects/p1');
+      const tabs = screen.getByTestId('project-section-tabs');
+      const band = await screen.findByTestId('pipeline-lens');
+      expect(tabs.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    } finally {
+      projectRows[0].status = previous;
+    }
+  });
+  it('shows project activity beside the selected tab after the initial content', async () => {
+    await renderAt('/projects/p1/budget');
+    await waitFor(() => expect(screen.getByTestId('record-shell-side')).toHaveTextContent('Project activity side panel'));
+    expect(screen.getByText('Budget surface')).toBeInTheDocument();
+  });
+  it('shows the project path in the top bar and mounts sections without an in-page trail', async () => {
     await renderAt('/projects/p1');
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-    expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
+    const breadcrumb = screen.getByRole('navigation', { name: /breadcrumb/i });
+    expect(within(breadcrumb).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(breadcrumb).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
+    const shell = screen.getByTestId('record-shell');
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
+    expect(shell).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
     expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveAttribute('aria-labelledby', 'project-detail-tab-overview');
   });
 
-  it('AC-NAV-007 returns from a full project page through browser history to the filtered list', async () => {
-    await renderAt('/projects/p1', 'Project Manager', ['/projects?status=ongoing&q=Innovate', '/projects/p1']);
-    fireEvent.click(screen.getByRole('button', { name: /Back to Projects/i }));
+  it('uses the top-bar parent in place of a wide-screen Back to Projects button', async () => {
+    await renderAt('/projects/p1');
+    expect(screen.queryByRole('button', { name: /Back to Projects/i })).not.toBeInTheDocument();
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
+    expect(back).not.toBeVisible();
+    fireEvent.click(within(screen.getByRole('navigation', { name: /breadcrumb/i })).getByRole('link', { name: 'Projects' }));
+    await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects'));
+  });
+
+  it('keeps the phone back control on the project not-found state', async () => {
+    await renderAt('/projects/missing', 'Project Manager', ['/projects?status=ongoing&q=Innovate', '/projects/missing'], false);
+    const back = screen.getByRole('button', { name: /Back to Projects/i, hidden: true });
+    expect(back.parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
+    fireEvent.click(back);
     await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects?status=ongoing&q=Innovate'));
   });
 
@@ -207,15 +256,13 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeInTheDocument();
   });
 
-  it('keeps every project area reachable from the phone section picker without a sideways tab strip', async () => {
+  it('keeps project sections reachable from the scrollable phone strip', async () => {
     await renderAt('/projects/p1');
 
-    const picker = screen.getByRole('combobox', { name: 'Project sections' });
-    expect(picker.closest('[data-testid="mobile-project-area-select"]')).toHaveClass('md:hidden');
-    expect(screen.getByTestId('project-section-tabs')).toHaveClass('hidden', 'md:block');
-    expect(within(picker).getByRole('option', { name: 'Materials' })).toBeInTheDocument();
-
-    fireEvent.change(picker, { target: { value: 'budget' } });
+    const strip = within(screen.getByTestId('mobile-project-area-select')).getByRole('tablist', { name: 'Project sections' });
+    expect(strip).toHaveClass('overflow-x-auto', 'flex-nowrap');
+    expect(within(strip).getByRole('tab', { name: 'Materials' })).toBeInTheDocument();
+    fireEvent.click(within(strip).getByRole('tab', { name: 'Budget' }));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Budget', selected: true })).toBeInTheDocument());
   });
 

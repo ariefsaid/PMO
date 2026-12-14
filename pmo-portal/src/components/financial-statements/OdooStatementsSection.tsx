@@ -11,6 +11,7 @@ import { FormGrid } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { useOdooLedgerCurrency, useOdooStatement, useOdooStatementCatalogue } from '@/src/hooks/useOdooLedger';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -96,6 +97,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
 
   return (
     <div className="min-w-0" data-testid="odoo-statements">
+      {!projectId && <KPIRow band framed className="mb-4"><KPITile icon="cal" tone="blue" label={t('statements.availablePeriods', 'Available periods')} value={catalogue.periods.length} testId="odoo-statement-period-count" /></KPIRow>}
       <FormGrid className="mb-4 min-w-0">
         <StatementPeriodPicker
           kind={periodKind}
@@ -168,6 +170,7 @@ export function OdooStatementsSection({ projectId }: { projectId?: string }) {
         {complete && complete.viewKind === 'account_breakdown' && (
           <div className="space-y-3">
             <ViewToggle
+              variant="segmented"
               ariaLabel={t('odooLedger.statement.periodSide', 'Period shown')}
               value={side}
               onChange={setSide}

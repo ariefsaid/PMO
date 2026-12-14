@@ -1,10 +1,18 @@
+import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import React, { useMemo } from 'react';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { Icon } from '@/src/components/blocks/Icon';
+import { Figure } from '@/src/components/blocks/figures';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
@@ -24,6 +32,7 @@ interface Props {
 
 /** S-06 (RF-030..034) — the read-only receipt page: every invoice allocation, cash not yet applied, and recorded withholding. */
 export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, odoo = false }) => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const money = (n: number) => formatCurrency(n, receipt.currency, { precision: 'minor' });
   const cancelled = Boolean(receipt.cancelled_at || receipt.erp_cancelled_at);
@@ -43,11 +52,11 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
     ...(unapplied === null ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), value: notReportedValue() }] : []),
   ];
   const facts: Array<{ label: string; testId?: string; value: React.ReactNode }> = [
-    ...(cashDiffers ? [{ label: t('financeCopy.cashReceived', 'Cash received'), value: money(receipt.received_amount!) }] : []),
+    ...(cashDiffers ? [{ label: t('financeCopy.cashReceived', 'Cash received'), value: <Figure>{money(receipt.received_amount!)}</Figure> }] : []),
     ...(withheldShown ? [{
       label: t('financeCopy.taxWithheld', 'Tax withheld'), testId: 'receipt-withheld',
       value: <>
-        {money(receipt.withheld_amount!)}
+        <Figure>{money(receipt.withheld_amount!)}</Figure>
         {slip && <span className="mt-0.5 block record-id">{slip}</span>}
       </>,
     }] : []),
@@ -57,7 +66,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
         : receipt.withholding_article === 'pph4_2' ? t('finance:financeCopy.withholdingArticlePph42', 'PPh 4(2)')
         : t('finance:financeCopy.withholdingArticleNotStated', 'Not stated'),
     }] : []),
-    ...(unappliedShown ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), testId: 'receipt-unapplied', value: money(unapplied) }] : []),
+    ...(unappliedShown ? [{ label: t('uxs06.unappliedCol', 'Not yet applied'), testId: 'receipt-unapplied', value: <Figure>{money(unapplied)}</Figure> }] : []),
   ];
   const allocationColumns = useMemo<Column<ReceiptAllocation & { rowKey: string }>[]>(() => [
     { key: 'invoice', header: t('financeCopy.invoice', 'Invoice #'), kind: 'primary', cell: (allocation) => allocation.invoice_id
@@ -80,14 +89,22 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
   const title = odoo && !number
     ? t('finance:receipts.incomingPaymentUnnumbered', 'Incoming payment, not numbered yet')
     : t('finance:receipts.incomingPaymentTitle', 'Incoming payment {{number}}', { number: number ?? receipt.id });
+  const invoicesLink = receipt.customer_id ? (
+    <Link to={`/finance/receivables?view=invoices&customer=${encodeURIComponent(receipt.customer_id)}`} className={buttonClasses('outline', 'sm')}>
+      {t('uxs06.openClientInvoices', "Open client's invoices")}
+    </Link>
+  ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6">
-      <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3">
+    <main className="w-full">
+      <Button variant="ghost" onClick={onBack} className="mb-4 -ml-3 sm:hidden">
         <Icon name="back" className="size-4" />
         {t('uxs06.backToReceipts', 'Back to Incoming Payments')}
       </Button>
       <RecordShell
+        headerCard
+        sidePanel={<RecordDateActivity title={t('finance:record.activity')} description={t('finance:receiptActivity.description')} label={t('finance:receiptActivity.date')} date={receipt.date ? formatDay(receipt.date) : '—'} />}
+        parentInBreadcrumb={canOpenBreadcrumbParent('/finance/receivables', breadcrumbRole)}
         trail={[{ label: t('uxs06.backToReceipts', 'Back to Incoming Payments'), href: '/finance/receivables' }, { label: title }]}
         items={[{ value: 'overview', label: t('finance:record.overview', 'Overview') }]}
         value="overview"
@@ -104,38 +121,25 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           {
             label: t('finance:receipts.paymentTotal', 'Payment total'),
             value: receipt.amount != null ? money(receipt.amount) : notReportedValue(),
+            figure: receipt.amount != null,
           },
           ...missingHeaderFacts,
         ]}
       />}
       >
-      <dl className="mb-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      <RecordSection title={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')} actions={allocations && allocations.length > 0 ? invoicesLink : undefined}>
+      {facts.length > 0 && <FigureDetailsGrid variant="receipt">
         {facts.map((f) => (
           <div key={f.label}>
             <dt className="text-control text-muted-foreground">{f.label}</dt>
-            <dd data-testid={f.testId} className="tabular mt-0.5 text-[15px] font-medium">{f.value}</dd>
+            <dd data-testid={f.testId} className="mt-0.5 text-control">{f.value}</dd>
           </div>
         ))}
-      </dl>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-heading font-semibold">{t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')}</h2>
-        {receipt.customer_id && (
-          <Link
-            to={`/finance/receivables?view=invoices&customer=${encodeURIComponent(receipt.customer_id)}`}
-            className="touch-target touch-target-overlay inline-flex items-center rounded-sm text-control text-primary-text hover:underline focus-visible:underline"
-          >
-            {t('uxs06.openClientInvoices', "Open client's invoices")}
-          </Link>
-        )}
-      </div>
+      </FigureDetailsGrid>}
       {allocations === null ? (
-        <p className="text-sm text-muted-foreground">
-          {t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')}
-        </p>
+        <RecordEmptyState title={t('finance:receipts.allocationsUnavailable', 'Allocation details unavailable')} description={t('uxs06.coverageUnknown', 'The accounting system has not reported which invoices this receipt settled.')} action={invoicesLink} />
       ) : allocations.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('uxs06.onAccount', 'This receipt is not applied to any invoice. The cash is held on account.')}
-        </p>
+        <RecordEmptyState title={t('finance:receipts.noAllocations', 'No invoices allocated')} description={t('uxs06.onAccount', 'This receipt is not applied to any invoice. The cash is held on account.')} action={invoicesLink} />
       ) : (
         <DataTable
           rows={allocations.map((allocation, index) => ({ ...allocation, rowKey: `${allocation.invoice_number}-${index}` }))}
@@ -145,6 +149,7 @@ export const ReceiptRecord: React.FC<Props> = ({ receipt, allocations, onBack, o
           accessibleName={t('finance:receipts.invoicesThisPaymentSettled', 'Invoices this payment settled')}
         />
       )}
+      </RecordSection>
       </RecordShell>
     </main>
   );

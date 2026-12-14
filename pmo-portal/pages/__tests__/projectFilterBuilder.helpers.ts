@@ -15,7 +15,10 @@ async function builderOption(name: string | RegExp, timeout?: number) {
 export async function addBuilderFilter(
   user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
-  await user.click(screen.getByRole('button', { name: /^add filter$/i }));
+  // The builder is a lazy chunk: wait for it, and open Options first where a phone keeps it folded.
+  const options = screen.queryByRole('button', { name: /^Options/i });
+  if (options && options.getAttribute('aria-expanded') !== 'true') await user.click(options);
+  await user.click(await screen.findByRole('button', { name: /^add filter$/i }, { timeout: 5000 }));
   await user.click(await builderOption(field));
   // A field with one condition (the shared list chips) skips the condition step.
   const operator = opts.operator ?? 'is';

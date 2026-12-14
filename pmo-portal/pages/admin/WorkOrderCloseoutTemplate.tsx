@@ -1,4 +1,6 @@
+import { FormSection } from '@/src/components/blocks/form';
 import React, { useEffect, useRef, useState } from 'react';
+import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -97,13 +99,16 @@ export default function WorkOrderCloseoutTemplate() {
     }
   };
 
-  return <section aria-label={title} className="space-y-4">
+  return <section aria-label={title} className="grid gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6">
+    <div>
     <h3 className="text-group font-semibold">{title}</h3>
     <p className="text-sm text-muted-foreground">{t('admin.help', 'The items every work order must complete, in order, before it can be closed. Each item needs an attached document. Work orders already issued keep the list they were issued with.')}</p>
+    </div>
+    <div className="min-w-0 space-y-4">
     {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('admin.empty', 'No items. Work orders issued now close without a checklist.')}</p>}
     <ol className="space-y-3">
       {rows.map((row, index) => <li key={row.key}>
-        <fieldset aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })} className="rounded-md border border-border p-3">
+        <FormSection framed aria-label={t('admin.itemN', 'Item {{n}}', { n: index + 1 })}>
           <div className="flex flex-wrap items-end gap-3">
             <TextField label={t('admin.name', 'Item name')} value={row.name} disabled={!canEdit} onChange={(v) => update(row.key, { name: v })}
               error={missing && row.name.trim() === '' ? t('admin.nameMissing', 'Name the item.') : undefined} />
@@ -130,7 +135,7 @@ export default function WorkOrderCloseoutTemplate() {
                 aria-label={t('admin.removeNamed', 'Remove {{item}}', { item: row.name || index + 1 })}>{t('admin.remove', 'Remove')}</Button>
             </span>}
           </div>
-        </fieldset>
+        </FormSection>
       </li>)}
     </ol>
     {canEdit
@@ -139,6 +144,7 @@ export default function WorkOrderCloseoutTemplate() {
           <Button type="button" variant="primary" onClick={() => void submit()} disabled={save.isPending || !dirty}>{t('admin.save', 'Save checklist')}</Button>
           {rows.length >= MAX_ITEMS && <span className="text-sm text-muted-foreground">{t('admin.limit', 'At most 20 items.')}</span>}
         </div>
-      : <p className="text-sm text-muted-foreground">{t('admin.readOnlyNote', 'Only an Admin can change the checklist.')}</p>}
+      : <AdminOnlyNotice className="text-sm text-muted-foreground">{t('admin.readOnlyNote', 'Only an Admin can change the checklist.')}</AdminOnlyNotice>}
+    </div>
   </section>;
 }

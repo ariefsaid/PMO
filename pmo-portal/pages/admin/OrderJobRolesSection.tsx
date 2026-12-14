@@ -1,7 +1,9 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import { useMemo, useState } from 'react';
+import { usePageAdminNotice } from '@/src/components/admin/pageAdminNotice';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { SelectField } from '@/src/components/ui';
+import { SelectField } from '@/src/components/blocks/fields';
 import { FieldError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -22,6 +24,7 @@ const ORDER_TIERS = ['manager', 'officer'] as const;
  * (po_set_order_job_roles, the settings trigger, actor_may_order_purchases); this screen only offers the choice.
  */
 export default function OrderJobRolesSection() {
+  const pageHasAdminNotice = usePageAdminNotice();
   const { t } = useTranslation('procurement');
   const { toast } = useToast();
   const refusal = useRefusalLine();
@@ -82,7 +85,7 @@ export default function OrderJobRolesSection() {
             {current.length === 0 ? (
               <p className="text-control text-muted-foreground">{t('orderRoles.none', 'No built-in role is named, so only the access levels above can order.')}</p>
             ) : (
-              <ul className="divide-y divide-border rounded-md border border-border">
+              <FramedList>
                 {current.map((key) => (
                   <li key={key} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-control">
                     <span className="font-medium">{roleName(key)}</span>
@@ -95,14 +98,14 @@ export default function OrderJobRolesSection() {
                     )}
                   </li>
                 ))}
-              </ul>
+              </FramedList>
             )}
             <p className="text-control text-muted-foreground">
               {t('orderRoles.heldOnlyNote', 'Only people who hold a named built-in role can order. An access level alone is not enough, even when the role is built on it.')}
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <SelectField label={t('orderRoles.add', 'Add a built-in role')} value={pick} onChange={setPick} options={options}
-                disabled={addBlocked !== null || save.isPending} helper={addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
+                disabled={addBlocked !== null || save.isPending} helper={!canManage && pageHasAdminNotice ? undefined : addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
               {addBlocked === null && (
                 <Button variant="outline" disabled={!pick || save.isPending} onClick={() => { setKeys([...current, pick]); setPick(''); }}>
                   {t('orderRoles.addButton', 'Add')}

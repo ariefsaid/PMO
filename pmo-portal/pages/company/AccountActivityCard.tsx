@@ -9,7 +9,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
+import { InlineEmptyState, ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { ContactNameLink } from '@/src/components/blocks/ContactNameLink';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -146,7 +146,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
   // SUCCESSFUL read decides the empty state — a fetch failure must never pose as "no contacts".
   if (contactsError) {
     return (
-      <Card variant="bare" className="mb-4">
+      <Card variant="bare" className="mb-[var(--space-panel-gap)]">
         <CardHead>{t('companyDetail.activity.title', 'Activity')}</CardHead>
         <CardPad>
           <ListState
@@ -164,10 +164,10 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
   // instead of returning null (which was a dead-end for first-time setup).
   if (contactList.length === 0 && activities.length === 0) {
     return (
-      <Card variant="bare" className="mb-4">
+      <Card variant="bare" className="mb-[var(--space-panel-gap)]">
         <CardHead>{t('companyDetail.activity.title', 'Activity')}</CardHead>
         <CardPad>
-          <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border px-4 py-8 text-center">
+          <div className="flex flex-col items-start gap-3 text-left">
             <p className="text-control text-muted-foreground">
               {t('companyDetail.activity.coldStart', 'Add a contact to start logging activity')}
             </p>
@@ -184,7 +184,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
   }
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-[var(--space-panel-gap)]">
       <CardHead
         actions={
           canLog && contactList.length > 0 ? (
@@ -275,9 +275,9 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
         )}
 
         {!isPending && !isError && activities.length === 0 && (
-          <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground">
+          <InlineEmptyState>
             {t('companyDetail.activity.empty', 'No activity logged yet.')}
-          </p>
+          </InlineEmptyState>
         )}
 
         {!isPending && !isError && activities.length > 0 && (

@@ -1,12 +1,15 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
-import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber, formatRelativeTime } from '@/src/lib/format';
+import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import { fieldLabels, filterLabels, filteredEmptyLabels, kindLabels, projectCodeLabel } from './historyLabels';
 import {
   KIND_FILTERS, RECORD_NAME_SOURCE, REF_SOURCE, fieldKind, humanizeColumn,
@@ -22,6 +25,8 @@ import { useHistoryEnumLabel } from './useHistoryEnumLabel';
 const HISTORY_BEGINS = new Date(2026, 9, 1);
 
 interface RecordHistoryProps {
+  deferReferences?: boolean;
+  referencesReady?: boolean;
   entityType: string;
   entityId: string;
   /** Roll up child-record events (project only: children are filed under the project). */
@@ -34,6 +39,10 @@ interface RecordHistoryProps {
    * the chips below stay the filter, exactly as before.
    */
   kind?: string;
+  /** Render the compact timeline and empty state used in a record's activity card. */
+  activity?: boolean;
+  /** Number loaded, with whether older pages remain; null means the read is not available yet. */
+  onCountChange?: (count: number | null, hasMore: boolean) => void;
 }
 
 type EnumLabel = ReturnType<typeof useHistoryEnumLabel>;
@@ -117,8 +126,8 @@ const RecordName: React.FC<{ ev: HistoryEvent; refs: RefMaps; kinds: Record<stri
   );
 };
 
-const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; enumLabel: EnumLabel }> = ({
-  ev, refs, roles, showRecord, enumLabel,
+const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, string>; showRecord: boolean; enumLabel: EnumLabel; activity?: boolean }> = ({
+  ev, refs, roles, showRecord, enumLabel, activity = false,
 }) => {
   const { t } = useTranslation();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -155,7 +164,7 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
     <li
       data-testid="history-event"
       onClick={hasDetails ? onRowClick : undefined}
-      className={`border-b border-border py-3 last:border-b-0 min-w-0${hasDetails ? ' cursor-pointer' : ''}`}
+      className={`${activity ? 'relative min-w-0 py-3 pl-6 before:absolute before:left-0 before:top-[1.05rem] before:size-2 before:rounded-full before:bg-info after:absolute after:bottom-0 after:left-[3px] after:top-6 after:w-px after:bg-border last:after:hidden' : 'border-b border-border py-3 last:border-b-0 min-w-0'}${hasDetails ? ' cursor-pointer' : ''}`}
     >
       {hasDetails ? (
         <button
@@ -218,13 +227,14 @@ const HistoryEventGroup: React.FC<{
   enumLabel: EnumLabel;
   entityType: string;
   includeChildren: boolean;
-}> = ({ events, refs, roles, enumLabel, entityType, includeChildren }) => {
+  activity?: boolean;
+}> = ({ events, refs, roles, enumLabel, entityType, includeChildren, activity = false }) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const eventsId = useId();
 
   return (
-    <li data-testid="history-group" className="border-b border-border py-3 last:border-b-0 min-w-0">
+    <li data-testid="history-group" className={activity ? 'relative min-w-0 py-3 pl-6 before:absolute before:left-0 before:top-[1.05rem] before:size-2 before:rounded-full before:bg-info after:absolute after:bottom-0 after:left-[3px] after:top-6 after:w-px after:bg-border last:after:hidden' : 'border-b border-border py-3 last:border-b-0 min-w-0'}>
       <button
         type="button"
         aria-expanded={expanded}
@@ -263,14 +273,68 @@ function companyIdsOf(events: HistoryEvent[]): string[] {
   return [...ids].sort();
 }
 
+/** The visible actors and person-valued fields, without a scan of the organisation. */
+function profileIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.actorId) ids.add(event.actorId);
+    if (event.source === 'audit' && Array.isArray(event.detail?.acting_for)) {
+      for (const value of event.detail.acting_for) if (typeof value === 'string' && value) ids.add(value);
+    }
+    for (const [column, change] of Object.entries(event.changes)) {
+      if (REF_SOURCE[column] !== 'profiles') continue;
+      for (const value of [change.old, change.new]) if (typeof value === 'string' && value) ids.add(value);
+    }
+  }
+  return [...ids].sort();
+}
+
+function taskIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.entityType === 'task') ids.add(event.entityId);
+    const change = event.changes.parent_task_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function milestoneIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    const change = event.changes.milestone_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function workOrderIdsOf(events: HistoryEvent[]): string[] {
+  return [...new Set(events.filter((event) => event.entityType === 'work_order').map((event) => event.entityId))].sort();
+}
+
+function procurementIdsOf(events: HistoryEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (event.entityType === 'procurement') ids.add(event.entityId);
+    const change = event.changes.procurement_id;
+    for (const value of [change?.old, change?.new]) if (typeof value === 'string' && value) ids.add(value);
+  }
+  return [...ids].sort();
+}
+
+function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
+  return [...new Set(events.filter((event) => event.entityType === entityType).map((event) => event.entityId))].sort();
+}
+
 /**
  * Read-only change history of one record (spec D5 / FR-CHG-010..012): newest first, one group per save
  * (`Actor · time`, then `Label: old → new` per field), 50 per page with "Load older". Visibility is the
  * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, deferReferences = false, referencesReady = true,
 }) => {
+  const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
   const [ownKind, setOwnKind] = useState('all');
   const kindKey = controlledKind ?? ownKind;
@@ -278,15 +342,24 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const q = useRecordHistory({ entityType, entityId, includeChildren, entityTypes });
   const filters = useMemo(() => filterLabels(t), [t]);
   const events = useMemo(() => q.data?.pages.flatMap((p) => p.events) ?? [], [q.data]);
+  useEffect(() => {
+    onCountChange?.(q.isPending || q.isError ? null : events.length, Boolean(q.hasNextPage));
+  }, [events.length, onCountChange, q.hasNextPage, q.isError, q.isPending]);
   const groups = useMemo(
     () => q.data?.pages.flatMap((page) => groupHistoryEvents(page.events)) ?? [],
     [q.data],
   );
-  const companyIdsKey = companyIdsOf(events).join(',');
-  const companyIds = useMemo(() => (companyIdsKey ? companyIdsKey.split(',') : []), [companyIdsKey]);
-  const recordIdsByType = useMemo(() => {
+  const companyIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => companyIdsOf(page.events)), [q.data]);
+  const profileIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => profileIdsOf(page.events)), [q.data]);
+  const taskIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => taskIdsOf(page.events)), [q.data]);
+  const milestoneIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => milestoneIdsOf(page.events)), [q.data]);
+  const workOrderIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => workOrderIdsOf(page.events)), [q.data]);
+  const procurementIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => procurementIdsOf(page.events)), [q.data]);
+  const budgetVersionIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_version')), [q.data]);
+  const budgetLineIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => entityIdsOf(page.events, 'budget_line_item')), [q.data]);
+  const recordIdsByPage = useMemo(() => (q.data?.pages ?? []).map((page) => {
     const ids: Partial<Record<HistoryNameKind, string[]>> = {};
-    for (const event of events) {
+    for (const event of page.events) {
       if (event.entityType === 'sales_invoice') {
         const projectChange = event.changes.project_id;
         for (const id of [projectChange?.old, projectChange?.new]) {
@@ -299,7 +372,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
       }
     }
     return ids;
-  }, [events]);
+  }), [q.data]);
   // SUB-G: kind chips only earn their place when the loaded events span two kinds, or a filter is on
   // (a filtered list is one kind by construction, and the chips are the way back to "All"). A caller
   // that owns the one filter row (the Activity drawer) gets no chips here.
@@ -311,7 +384,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed } = useHistoryRefs({ entityType, entityId, enabled: true, companyIds, recordIdsByType });
+  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
 
@@ -338,7 +411,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           ))}
         </div>
       )}
-      {q.isPending ? (
+      {q.isPending || (!deferReferences && firstPageNamesLoading) ? (
         <ListState variant="loading" rows={4} />
       ) : q.isError ? (
         <ListState
@@ -347,8 +420,12 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           onRetry={() => void q.refetch()}
           retryLabel={t('history.retry', 'Retry')}
         />
+      ) : events.length === 0 && kindKey !== 'all' && activity ? (
+        <RecordEmptyState icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 && kindKey !== 'all' ? (
         <ListState variant="empty" icon="clock" title={filteredEmptyLabels(t)[kindKey]} />
+      ) : events.length === 0 && activity ? (
+        <RecordEmptyState icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 ? (
         <ListState
           variant="empty"
@@ -377,6 +454,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 enumLabel={enumLabel}
                 entityType={entityType}
                 includeChildren={includeChildren}
+                activity={activity}
               />
             ) : (
               <EventRow
@@ -386,6 +464,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
                 roles={roles}
                 enumLabel={enumLabel}
                 showRecord={includeChildren && group.events[0].entityType !== entityType}
+                activity={activity}
               />
             ))}
           </ul>

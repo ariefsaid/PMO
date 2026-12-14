@@ -1,9 +1,10 @@
+import { Table } from '@/src/components/shadcn/table';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { SelectField, TextField } from '@/src/components/ui';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Switch } from '@/src/components/blocks/Switch';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -242,6 +243,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
 
   const pageSave = useSettingsSaveEntry({
     dirty: Object.keys(queued).length > 0 || limitDraft !== null, busy: anyPending,
+    reset: () => { setQueued({}); setValues({}); setLimitDraft(null); },
     save: async () => {
       for (const [id, apply] of Object.entries(queued)) {
         await apply();
@@ -363,8 +365,8 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
             org: selectedOrg?.name ?? t('console.thisOrganisation', 'this organisation'),
           })}
         />
-        <div className="hidden overflow-x-auto rounded-lg border border-border bg-card @min-[722px]:block">
-          <table className="w-full min-w-[720px] border-collapse text-control">
+        <Card className="hidden overflow-visible overflow-x-auto @min-[722px]:block">
+          <Table containerClassName="contents" className="w-full min-w-[720px] border-collapse text-control">
             <caption className="sr-only">
               {t('console.switchesCaption', 'Effective switch state, its source, the plan default, the per-organisation override and the all-organisations switch.')}
             </caption>
@@ -480,11 +482,11 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
                 </td>
               </tr>
             </tbody>
-          </table>
-        </div>
+          </Table>
+        </Card>
         <div className="space-y-4 @min-[722px]:hidden" data-testid="feature-phone-rows">
           {FEATURE_GROUPS.map((group) => (
-            <section key={group.id} aria-label={groupLabel(t, group.id)} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+            <Card key={group.id} role="region" aria-label={groupLabel(t, group.id)} className="min-w-0">
               <h3 className="bg-secondary/40 px-3 py-2 text-control font-semibold text-muted-foreground">{groupLabel(t, group.id)}</h3>
               <ul className="divide-y divide-border">
                 {group.keys.map((key) => {
@@ -561,19 +563,19 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
                   );
                 })}
               </ul>
-            </section>
+            </Card>
           ))}
-          <section aria-label={t('console.coreHeading', 'Core modules (never switchable)')} className="rounded-lg border border-border bg-card p-3">
+          <Card role="region" aria-label={t('console.coreHeading', 'Core modules (never switchable)')} className="p-3">
             <h3 className="text-control font-semibold text-foreground">{t('console.coreHeading', 'Core modules (never switchable)')}</h3>
             <p className="mt-2 text-control text-muted-foreground">{CORE_FEATURES.map((key) => featureLabel(t, key)).join(' · ')}</p>
-          </section>
+          </Card>
         </div>
       </section>}
 
       {view === 'plans' && <section aria-labelledby="console-plan-defaults" className="min-w-0">
         <SectionHeader title={t('console.planDefaultsHeading', 'Plan defaults and limits')} />
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-lg border border-border bg-card">
+          <Card>
             <div className="border-b border-border px-4 py-3">
               <SelectField
                 label={t('console.planToEdit', 'Plan to edit')}
@@ -614,7 +616,7 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
                 </React.Fragment>
               ))}
             </ul>
-          </div>
+          </Card>
 
           <Card className="px-4 py-3">
             <h3 className="text-control font-semibold">{t('console.limitsHeading', 'Limits')}</h3>

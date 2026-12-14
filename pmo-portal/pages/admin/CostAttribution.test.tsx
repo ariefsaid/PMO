@@ -85,15 +85,17 @@ describe('AC-CAT-014 Cost attribution screen', () => {
   it('renders the rules list and its Add rule action inside the list page template', async () => {
     renderScreen();
     await screen.findByText('Engineer payroll');
-    const table = screen.getByRole('table', { name: 'Cost attribution' });
-    const card = table.closest('[data-slot="card"]') as HTMLElement;
+    const list = screen.getByRole('list', { name: 'Cost attribution' });
+    const card = list.closest('[data-slot="card"]') as HTMLElement;
     expect(card).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Add rule' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Table view' }));
+    expect(screen.getByRole('table', { name: 'Cost attribution' })).toBeInTheDocument();
   });
 
   it('lists each rule with its match, targets with percentages, dates and version', async () => {
     renderScreen();
-    const row = (await screen.findByText('Engineer payroll')).closest('tr') as HTMLElement;
+    const row = (await screen.findByText('Engineer payroll')).closest('li') as HTMLElement;
     expect(within(row).getByText(/Salary - RIS/)).toBeInTheDocument();
     expect(within(row).getByText(/Ops - RIS/)).toBeInTheDocument();
     expect(within(row).getByText(/Alpha Plant 60%/)).toBeInTheDocument();
@@ -147,6 +149,7 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     const dialog = await fillNewRule();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Preview effect' }));
     const table = await within(dialog).findByRole('table', { name: /Preview/ });
+    expect(within(table).getByRole('columnheader', { name: 'Amount' })).toBeVisible();
     expect(h.preview).toHaveBeenCalledWith(expect.objectContaining({
       rule_key: null, name: 'Overhead to Alpha', account: 'Salary - RIS', effective_from: '2025-01-01',
       targets: [{ project_id: 'p1', percent: 100 }],

@@ -70,7 +70,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     // The chip builder carries the warehouse and the zero view pill is the selected one.
     await screen.findByText('CEM');
     expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
-    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Views' })).toHaveValue('zero');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w1', includeZero: true }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?warehouse=w1&zero=1');
   });
@@ -79,7 +79,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');
-    await user.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?belowReorder=1');
     expect(reorder.worklist).toHaveBeenCalled();
   });
@@ -115,7 +115,7 @@ describe('floor: the balance filters and the item drill still work', () => {
     renderPage('/stock');
     await screen.findByText('CEM');
     expect(screen.queryByText('CAB')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Show zero balances' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'zero');
     expect(await screen.findByText('CAB')).toBeInTheDocument();
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?zero=1');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ includeZero: true }));
@@ -127,15 +127,15 @@ describe('floor: the balance filters and the item drill still work', () => {
     expect(link).toHaveAttribute('href', '/stock/ledger?item=i1');
   });
 
-  it('the two named views are pills beside All, and each writes its own URL key (#3285)', async () => {
+  it('the view picker writes the URL key for each named view (#3285)', async () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');
-    await user.click(screen.getByRole('tab', { name: 'Below reorder level' }));
-    expect(screen.getByRole('tab', { name: 'Below reorder level' })).toHaveAttribute('aria-selected', 'true');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'below');
+    expect(screen.getByRole('combobox', { name: 'Views' })).toHaveValue('below');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?belowReorder=1');
-    await user.click(screen.getByRole('tab', { name: 'Show zero balances' }));
-    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toHaveAttribute('aria-selected', 'true');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'zero');
+    expect(screen.getByRole('combobox', { name: 'Views' })).toHaveValue('zero');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?zero=1');
   });
 });

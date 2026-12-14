@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar } from '@/src/components/blocks/figures';
+import { Figure as MoneyFigure, ProgressBar } from '@/src/components/blocks/figures';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -52,8 +52,8 @@ const Figure: React.FC<{
     <dt className="text-sm font-semibold text-muted-foreground">
       {label}
     </dt>
-    <dd className={`mt-0.5 text-[15px] font-bold tabular${tone ? ` ${tone}` : ''}`}>
-      {formatCurrency(value, currency)}
+    <dd className="mt-0.5">
+      <MoneyFigure className={tone}>{formatCurrency(value, currency)}</MoneyFigure>
     </dd>
   </div>
 );
@@ -181,12 +181,12 @@ const ProjectDrawdown: React.FC<ProjectDrawdownProps> = ({ projectId, className 
                     <StatusPill variant="overdue">
                       {t('projectDetail.drawdown.overCommitted', 'Over-committed')}
                     </StatusPill>
-                    <span
+                    <MoneyFigure
                       data-testid="drawdown-over-amount"
-                      className="text-sm font-bold tabular text-warning-foreground"
+                      className="text-warning-foreground"
                     >
                       {formatCurrency(overBy, currency)}
-                    </span>
+                    </MoneyFigure>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {t(
@@ -203,12 +203,12 @@ const ProjectDrawdown: React.FC<ProjectDrawdownProps> = ({ projectId, className 
                     <StatusPill variant="warn">
                       {t('projectDetail.drawdown.wouldOverCommit', 'Drafts exceed the ceiling')}
                     </StatusPill>
-                    <span
+                    <MoneyFigure
                       data-testid="drawdown-would-over-amount"
-                      className="text-sm font-bold tabular text-warning-foreground"
+                      className="text-warning-foreground"
                     >
                       {formatCurrency(overBy, currency)}
-                    </span>
+                    </MoneyFigure>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {t(

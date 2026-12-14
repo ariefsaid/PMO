@@ -60,7 +60,7 @@ test('AC-RAM-001: a RIS Admin goes from organization setup to a first project, o
     .getByRole('link', { name: 'Organization integrations' })
     .click();
   await expect(page).toHaveURL(/\/administration\/integrations$/);
-  await expect(page.getByRole('heading', { level: 2, name: 'Organization integrations' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Organization integrations' })).toBeVisible();
 
   // 2 — Work: Projects from the primary rail.
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });

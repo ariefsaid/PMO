@@ -60,4 +60,12 @@ describe('useErpnextBinding — the spec-faithful ERPNext employ signal (FR-BUD-
     expect(result.current.fetchStatus).toBe('idle');
     expect(integrations.getBinding).not.toHaveBeenCalled();
   });
+  it('waits until the caller needs the binding', async () => {
+    integrations.getBinding.mockResolvedValue(activeBinding);
+    const { result, rerender } = renderHook(({ enabled }) => useErpnextBinding(enabled), { initialProps: { enabled: false }, wrapper: wrap(freshClient()) });
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(integrations.getBinding).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await waitFor(() => expect(integrations.getBinding).toHaveBeenCalledExactlyOnceWith('org-1', 'erpnext'));
+  });
 });

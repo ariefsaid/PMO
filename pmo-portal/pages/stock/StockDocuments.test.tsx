@@ -66,30 +66,31 @@ describe('StockDocuments (AC-STK-032)', () => {
 
   it('a full page offers Load more and requests the next page by (created_at, id)', async () => {
     const page = Array.from({ length: 50 }, (_, i) => doc(i + 1, { id: `d${i + 1}`, number: `ISS-${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
+    documents.count.mockResolvedValueOnce(51);
     documents.list.mockResolvedValueOnce(page);
-    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51' })]);
+    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
     await screen.findByText('ISS-1');
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
     expect(documents.list.mock.calls[1][0].before).toEqual({ createdAt: page[49].created_at, id: 'd50' });
   });
 
   it('C8 StockDocuments.tsx:56 reports the loaded page as partial until the final page arrives', async () => {
     const page = Array.from({ length: 50 }, (_, i) => doc(i + 1, { id: `d${i + 1}`, number: `ISS-${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
-    documents.list.mockResolvedValueOnce(page);
-    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51' })]);
     documents.count.mockResolvedValueOnce(51);
+    documents.list.mockResolvedValueOnce(page);
+    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
     await screen.findByText('ISS-1');
 
     // The count is asked once the first page is known to be full, so the total arrives a beat after the list.
-    expect((await screen.findAllByText('Showing 50 of 51')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Showing 1–50 of 51')).length).toBeGreaterThan(0);
     expect(documents.count).toHaveBeenCalledWith({});
     expect(screen.queryByText('Documents 50')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
-    expect(screen.getAllByText('Showing 51 of 51').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Showing 51–51 of 51').length).toBeGreaterThan(0);
   });
 
   it('the kind chip reaches the list call (#3285: filters are chips and pills on the list block)', async () => {
@@ -116,12 +117,13 @@ describe('StockDocuments (AC-STK-032)', () => {
 
   it('C1 a failed next page says so, and its Retry fetches that page', async () => {
     const page = Array.from({ length: 50 }, (_, i) => doc(i + 1, { id: `d${i + 1}`, number: `ISS-${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
+    documents.count.mockResolvedValueOnce(51);
     documents.list.mockResolvedValueOnce(page);
     documents.list.mockRejectedValueOnce(new AppError('boom'));
-    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51' })]);
+    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
     renderPage();
     await screen.findByText('ISS-1');
-    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText("Couldn't load more documents")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();

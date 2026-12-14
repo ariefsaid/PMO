@@ -85,11 +85,22 @@ describe('MilestoneStrip floor', () => {
     }));
   });
 
+  it('closes the phase actions on Escape and returns focus to their trigger', async () => {
+    const user = userEvent.setup();
+    render$();
+    const trigger = screen.getByRole('button', { name: 'More actions for Engineering design' });
+    await user.click(trigger);
+    expect(screen.getByRole('menuitem', { name: /^Edit phase$/ })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
   it('floor: Edit phase opens prefilled and saves the changed name as an update', async () => {
     render$();
 
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Engineering design' }));
-    await userEvent.click(screen.getByRole('button', { name: /^Edit phase$/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Edit phase$/ }));
 
     expect(screen.getByLabelText(/Phase name/i)).toHaveValue('Engineering design');
     await userEvent.clear(screen.getByLabelText(/Phase name/i));

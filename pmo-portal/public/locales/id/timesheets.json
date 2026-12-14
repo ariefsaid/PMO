@@ -1,6 +1,10 @@
 {
+  "weekProjectCount": "{{count}} proyek",
+  "weekProjectCount_one": "{{count}} proyek",
   "submitWeek": "Ajukan minggu ini",
   "approvalQueue": {
+    "navLink": "Persetujuan timesheet",
+    "navLinkAwaiting": "Persetujuan timesheet · {{n}} menunggu",
     "unknownProject": "Proyek tidak diketahui",
     "approved": "$t(common:terms.timesheet) disetujui",
     "approvedDetail": "Minggu {{name}} disetujui",

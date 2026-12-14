@@ -831,6 +831,8 @@ export interface DataGridProps<
   recordCount: number
   children?: ReactNode
   onRowClick?: (row: TData) => void
+  /** Whether this particular row can be opened. */
+  canClickRow?: (row: TData) => boolean
   /** pmo: DOM id for a body row (list return-to-row and prefetch read `tr[id]`). */
   getRowDomId?: (row: TData) => string | undefined
   /** pmo: the table's accessible name (a page with one grid names it, e.g. "Project tasks"). */
@@ -1271,7 +1273,7 @@ function DataGrid<TFeatures extends TableFeatures, TData extends object>({
       // z-40 keeps the sticky header above pinned body cells (zIndex 30 in
       // getPinningStyles), which would otherwise paint over it while
       // scrolling vertically with columnsPinnable enabled.
-      headerSticky: "sticky top-0 z-40 bg-background/90 backdrop-blur-xs",
+      headerSticky: "sticky top-0 z-40 bg-background/90",
       body: "",
       bodyRow: "",
       footer: "",

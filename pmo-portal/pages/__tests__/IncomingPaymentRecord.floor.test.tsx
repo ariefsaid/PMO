@@ -183,13 +183,13 @@ describe('Incoming payment record floor controls', () => {
     const user = userEvent.setup();
     render(
       <FinanceI18nTestProvider>
-        <MemoryRouter initialEntries={[{
+        <ImpersonationProvider realRole="Finance"><MemoryRouter initialEntries={[{
           pathname: '/incoming-payments/ip-1',
           state: { recordContext: { listPath: '/finance/receivables?view=payments&q=RCV' } },
         }]}>
           <ShellChrome />
           <LocationProbe />
-        </MemoryRouter>
+        </MemoryRouter></ImpersonationProvider>
       </FinanceI18nTestProvider>,
     );
     await user.click(screen.getByRole('link', { name: 'Receivables' }));
@@ -201,13 +201,13 @@ describe('Incoming payment record name', () => {
   it('shows Payment received as the current breadcrumb', () => {
     render(
       <FinanceI18nTestProvider>
-        <MemoryRouter initialEntries={[{
+        <ImpersonationProvider realRole="Finance"><MemoryRouter initialEntries={[{
           pathname: '/incoming-payments/ip-1',
           state: { recordContext: { listPath: '/finance/receivables?view=payments' } },
         }]}>
           <ShellChrome />
           <LocationProbe />
-        </MemoryRouter>
+        </MemoryRouter></ImpersonationProvider>
       </FinanceI18nTestProvider>,
     );
     expect(screen.getByText('Incoming payment')).toBeInTheDocument();
@@ -218,13 +218,13 @@ describe('Incoming payment record finance breadcrumb', () => {
   it('uses Finance for the parent crumb and keeps the finance destination', () => {
     render(
       <FinanceI18nTestProvider>
-        <MemoryRouter initialEntries={[{
+        <ImpersonationProvider realRole="Finance"><MemoryRouter initialEntries={[{
           pathname: '/incoming-payments/ip-1',
           state: { recordContext: { listPath: '/finance/receivables?view=payments' } },
         }]}>
           <ShellChrome />
           <LocationProbe />
-        </MemoryRouter>
+        </MemoryRouter></ImpersonationProvider>
       </FinanceI18nTestProvider>,
     );
     expect(screen.getByRole('link', { name: 'Finance' })).toHaveAttribute('href', '/finance');

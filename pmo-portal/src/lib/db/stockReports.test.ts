@@ -36,6 +36,13 @@ describe('stockReports DAL', () => {
     expect(h.from).not.toHaveBeenCalled();   // the tag word arrives with the page: no second read
   });
 
+  it('reads the stock page using the supplied session client', async () => {
+    const scoped = { rpc: vi.fn().mockResolvedValue({ data: { rows: [] }, error: null }) };
+    await getStockOnHandPage({ page: 1, pageSize: 25 }, scoped as never);
+    expect(scoped.rpc).toHaveBeenCalledWith('get_stock_on_hand_page', expect.objectContaining({ p_page: 1, p_page_size: 25 }));
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
   it('2879 a reader the server sends no cost to gets no value keys and no total value; a failed read throws', async () => {
     h.queue.push({ data: { rows: [onHandRow('i')], page: 1, total: 1, all_total: 1, items: 1, warehouses: 1, central: 0, total_value: null, tags: [], shared_names: [] }, error: null });
     const page = await getStockOnHandPage({ page: 1, pageSize: 25 });

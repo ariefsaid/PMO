@@ -136,6 +136,7 @@ async function exportFrom(node: React.ReactElement) {
   const exportButton = exportAction();
   if (!exportButton) {
     await user.click(screen.getByRole('button', { name: /^(Export (and|&) import|Options)$/i }));
+    await waitFor(() => expect(exportAction()).toBeTruthy());
   }
   await user.click(exportAction()!);
   await waitFor(() => expect(hoisted.captured).toHaveLength(1));

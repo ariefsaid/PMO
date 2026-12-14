@@ -22,6 +22,34 @@ const columns: Column<Row>[] = [
 ];
 
 describe('DataTable', () => {
+  it('hides the pagination footer on an empty list, where its controls would do nothing', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={0} pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
+    // The empty block says the list is empty; the footer adds no "Showing 0–0 of 0" (care-10g).
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+  });
+
+  it('keeps Next on a list with a total above zero and an empty first window', async () => {
+    const onPageChange = vi.fn();
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={120} pagination={{ page: 1, pageSize: 50, onPageChange }} />);
+    const next = screen.getByRole('button', { name: 'Next page' });
+    expect(next).toBeEnabled();
+    await userEvent.click(next);
+    expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+
+  it('reports a zero range when a later page contains no rows', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" total={100} pagination={{ page: 2, pageSize: 50, onPageChange: vi.fn() }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0–0 of 100');
+  });
+
+  it('hides column headers and centres the empty state while retaining its action', () => {
+    render(<DataTable rows={[]} columns={columns} rowKey={(row) => row.id} state="empty" emptyTitle="No records yet" emptyAction={{ label: "New record", onClick: vi.fn() }} />);
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+    expect(screen.getByText('No records yet').parentElement).toHaveClass('items-center');
+    expect(screen.getByRole('button', { name: 'New record' })).toBeInTheDocument();
+  });
+
   it('C8 shared table footer shows the true total and loads the rest of a partial list', async () => {
     const onLoadMore = vi.fn();
     render(

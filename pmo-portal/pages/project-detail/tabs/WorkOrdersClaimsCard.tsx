@@ -1,4 +1,5 @@
 import React from 'react';
+import { Figure } from '@/src/components/blocks/figures';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -153,11 +154,11 @@ const WorkOrdersClaimsCard: React.FC<{
             <dt className="text-sm text-muted-foreground">{summary.unbilledWork < 0
               ? t('projectDetail.billing.summary.billedAhead', 'Billed ahead of progress')
               : t('projectDetail.billing.summary.gap', 'Work done, not yet billed')}</dt>
-            <dd className="mt-1 w-fit max-w-full cursor-help break-words text-metric font-semibold tabular-nums"><Tooltip content={t('projectDetail.billing.claims.source.unbilled', 'Computed as earned work from the latest assessment or accepted quantities, less work billed to date.') }><span>{money(Math.abs(summary.unbilledWork))}</span></Tooltip></dd>
+            <dd className="mt-1 w-fit max-w-full cursor-help break-words"><Tooltip content={t('projectDetail.billing.claims.source.unbilled', 'Computed as earned work from the latest assessment or accepted quantities, less work billed to date.') }><Figure>{money(Math.abs(summary.unbilledWork))}</Figure></Tooltip></dd>
           </div>}
           {summary && <div>
             <dt className="text-sm text-muted-foreground">{t('projectDetail.billing.summary.dpHeld', 'Down payment held')}</dt>
-            <dd className="mt-1 w-fit max-w-full cursor-help break-words text-metric font-semibold tabular-nums"><Tooltip content={t('projectDetail.billing.claims.source.dpHeld', 'Computed as invoiced down payment less recovered down payment.') }><span>{money(summary.dpHeld)}</span></Tooltip></dd>
+            <dd className="mt-1 w-fit max-w-full cursor-help break-words"><Tooltip content={t('projectDetail.billing.claims.source.dpHeld', 'Computed as invoiced down payment less recovered down payment.') }><Figure>{money(summary.dpHeld)}</Figure></Tooltip></dd>
           </div>}
         </dl>
         <details className="border-t border-border pt-4">

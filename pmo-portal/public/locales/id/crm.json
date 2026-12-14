@@ -18,6 +18,7 @@
   "companyInUseToast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
   "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit.",
   "companyRecord": {
+    "caption": "Perusahaan",
     "tabs": {
       "label": "Bagian perusahaan",
       "overview": "Ringkasan"
@@ -48,14 +49,14 @@
     "projects": {
       "group": {
         "label": "Kelompokkan menurut",
-        "status": "Kelompok: Status"
+        "status": "Kelompokkan menurut: Status"
       }
     },
     "procurement": {
       "group": {
         "label": "Kelompokkan menurut",
-        "status": "Kelompok: Status",
-        "project": "Kelompok: Proyek"
+        "status": "Kelompokkan menurut: Status",
+        "project": "Kelompokkan menurut: Proyek"
       }
     }
   },
@@ -73,7 +74,7 @@
       },
       "group": {
         "label": "Kelompokkan menurut",
-        "month": "Kelompok: Bulan"
+        "month": "Kelompokkan menurut: Bulan"
       },
       "emptyTitle": "Belum ada rapat berminut yang dapat Anda lihat",
       "empty": "Rapat muncul di sini bila orang ini menjadi peserta.",
@@ -81,15 +82,26 @@
     }
   },
   "companies": {
+    "countSummary": "{{count}} perusahaan, {{clients}} klien, {{suppliers}} pemasok",
+    "countSummaryDetailed": "{{count}} perusahaan, {{clients}}, {{suppliers}}, {{internal}}",
+    "clientCount_one": "{{count}} klien",
+    "clientCount_other": "{{count}} klien",
+    "supplierCount_one": "{{count}} pemasok",
+    "supplierCount_other": "{{count}} pemasok",
+    "internalCount_one": "{{count}} internal",
+    "internalCount_other": "{{count}} internal",
+    "count_one": "{{count}} perusahaan",
+    "count_other": "{{count}} perusahaan",
+    "columns": {"contacts": "Kontak", "projects": "Proyek aktif", "reference": "Referensi", "address": "Alamat", "paymentTerms": "Syarat pembayaran", "days_one": "{{count}} hari", "days_other": "{{count}} hari"},
     "filters": {
       "riskActive": "Aktif / kosongkan",
       "supplyRisk": "Risiko pasokan"
     },
     "group": {
       "label": "Kelompokkan",
-      "none": "Kelompok: Tanpa",
-      "risk": "Kelompok: Risiko pasokan",
-      "type": "Kelompok: Jenis"
+      "none": "Kelompokkan menurut: Tanpa",
+      "risk": "Kelompokkan menurut: Risiko pasokan",
+      "type": "Kelompokkan menurut: Jenis"
     }
   },
   "contacts": {
@@ -99,12 +111,12 @@
       "title": "Jabatan"
     },
     "group": {
-      "company": "Kelompok: Perusahaan",
+      "company": "Kelompokkan menurut: Perusahaan",
       "label": "Kelompokkan",
       "noCompany": "Tanpa perusahaan",
       "noTitle": "Tanpa jabatan",
-      "none": "Kelompok: Tanpa",
-      "title": "Kelompok: Jabatan"
+      "none": "Kelompokkan menurut: Tanpa",
+      "title": "Kelompokkan menurut: Jabatan"
     }
   }
 }

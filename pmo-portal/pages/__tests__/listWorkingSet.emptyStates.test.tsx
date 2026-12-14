@@ -65,6 +65,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
     const rows = q ? companiesState.data.filter((c) => String(c.name).toLowerCase().includes(q)) : companiesState.data;
     return { data: { rows, total: rows.length }, isPending: companiesState.isPending, isError: companiesState.isError, refetch: companiesState.refetch };
   },
+  useCompanyDirectoryDetails: () => ({ data: undefined, isPending: false, isError: false }),
   useCompaniesTotal: () => ({ data: companiesState.data.length }),
   useCompaniesExportAll: () => ({ mutateAsync: vi.fn().mockResolvedValue([]), isPending: false }),
   useCompanyMutations: () => ({

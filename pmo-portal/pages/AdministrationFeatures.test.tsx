@@ -132,6 +132,7 @@ describe('AC-PLN-012 — Operator console', () => {
   it('AC-PLN-012: each key shows its effective state AND its source', async () => {
     renderConsole();
     const incidents = await screen.findByTestId('feature-row-incidents');
+    expect(incidents.closest('table')).toHaveAccessibleName(/Effective switch state/);
     expect(within(incidents).getByTestId('effective-incidents')).toHaveTextContent('On');
     expect(within(incidents).getByTestId('source-incidents')).toHaveTextContent('Override');
 

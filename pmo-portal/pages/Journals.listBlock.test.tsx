@@ -102,6 +102,19 @@ describe('a Finance Officer runs the journals list', () => {
     await waitFor(() => expect(h.listArgs.at(-1)).toEqual(['2026-11-05', '2026-11-30']));
   });
 
+  it('pages a long month without removing records from the export', async () => {
+    h.list.data = Array.from({ length: 51 }, (_, i) => journal({ id: `j${i}`, memo: `Journal ${String(i).padStart(2, '0')}` }));
+    mount();
+    expect(await screen.findByText('Journal 00')).toBeInTheDocument();
+    expect(screen.queryByText('Journal 50')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Journal 50')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
+    expect((h.exportXlsx.mock.calls[0] as unknown as [unknown[]])[0]).toHaveLength(51);
+  });
+
   it('takes the month’s journals away as a file', async () => {
     mount();
     await screen.findByText('Bank fee November');

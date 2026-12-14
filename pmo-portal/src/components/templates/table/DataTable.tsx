@@ -1,5 +1,7 @@
+import { TableFrame } from './TableFrame';
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
+import { ListFooterContext } from './ListFooterContext';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
 import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
@@ -160,6 +162,10 @@ interface DataTablePropsBase<Row> {
   cardValuesEnd?: boolean;
   /** Optional DOM target id for a row that a route will scroll to and focus programmatically. */
   rowTarget?: (row: Row) => string | undefined;
+  /** Optional `data-testid` for each row's own element: the `<tr>` at desktop width, the card `<li>` on a phone.
+   *  A cell keeps its own test id; this names the row, so a selector scoped to a record reaches every cell of it.
+   *  (The library grid has no per-row DOM hook, so setting this draws the hand-built table.) */
+  rowTestId?: (row: Row) => string | undefined;
   selectedKey?: string;
   sort?: SortState;
   onSort?: (key: string) => void;
@@ -234,6 +240,10 @@ interface DataTablePropsBase<Row> {
   loadMoreLabel?: string;
   /** Numbered pages at the foot (needs `total`). When set, the "Load more" footer is replaced by the shared pager. */
   pagination?: PaginationState;
+  /** Slice the sorted client-side rows using the supplied page. */
+  paginateRows?: boolean;
+  /** A qualifying note shown beside the page count. */
+  footerNote?: React.ReactNode;
   /** Optional controlled multi-row selection. */
   selection?: DataTableSelection<Row>;
   /** Callback notifying when the table's inner scrollport has overflowing content on the right. */
@@ -294,6 +304,7 @@ export function DataTable<Row>({
   rowHref,
   rowLabel,
   rowTarget,
+  rowTestId,
   selectedKey,
   sort,
   onSort,
@@ -337,7 +348,9 @@ export function DataTable<Row>({
   onLoadMore,
   isLoadingMore = false,
   loadMoreLabel,
+  footerNote,
   pagination,
+  paginateRows = false,
   selection,
   onOverflowChange,
 }: DataTableProps<Row>) {
@@ -359,9 +372,15 @@ export function DataTable<Row>({
 
   const setSortExact = onSortChange
     ?? (isControlledSort ? (next: SortState | undefined) => { const key = next?.key ?? activeSort?.key; if (key) onSort?.(key); } : setInternalSort);
+  const paginationPage = pagination?.page;
+  const paginationSize = pagination?.pageSize;
   const displayRows = useMemo(
-    () => (isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort)),
-    [isControlledSort, activeSort, rows, allColumns],
+    () => {
+      const sorted = isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort);
+      return paginateRows && paginationPage !== undefined && paginationSize !== undefined
+        ? sorted.slice((paginationPage - 1) * paginationSize, paginationPage * paginationSize) : sorted;
+    },
+    [isControlledSort, activeSort, rows, allColumns, paginateRows, paginationPage, paginationSize],
   );
 
   const visibleColumns = useMemo(() => {
@@ -403,7 +422,7 @@ export function DataTable<Row>({
   // The grid carries sorting, groups, links, row menus, resize, pinning and list states. A table that
   // also uses a feature below stays on the hand-built renderer (a per-table check, not a per-screen edit).
   const gridCarries = state !== 'error' && !selection && !totals && !groupHeader && !groupHeaderSpan && selectedKey === undefined
-    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget
+    && !onOverflowChange && !accessibleName && !cardBelow && !rowTarget && !rowTestId
     && !(onActivate && rowLabel && rows.some((row) => rowLabel(row) === ''))
     && !columns.some((column) => column.stickyLeft || column.rowHeader || column.caveat || column.kind === 'select');
   const useGrid = engine === 'grid' || (engine === undefined && gridCarries);
@@ -515,6 +534,15 @@ export function DataTable<Row>({
   const selectionLabel = (row: Row, primaryColumn?: Column<Row>) => selection?.rowLabel?.(row)
     ?? t('table.selectRow', 'Select {{row}}', { row: rowLabel?.(row)?.replace(/^Open\s+/i, '') ?? primaryColumn?.primaryTitle?.(row) ?? rowKey(row) });
 
+  const listFooter = useContext(ListFooterContext);
+  const tableHasFooter = Boolean((pagination && total !== undefined) || (!pagination && (hasMore || total !== undefined)));
+  const registerTableFooter = listFooter?.registerTableFooter;
+  const frameHasPager = listFooter?.frameHasPager ?? false;
+  useLayoutEffect(() => {
+    if (!tableHasFooter || frameHasPager || !registerTableFooter) return;
+    return registerTableFooter();
+  }, [tableHasFooter, frameHasPager, registerTableFooter]);
+
   // Shared ListState node — rendered once and reused in both branches via a
   // local variable so the async-state code is one source of truth.
   const listStateNode = state ? (
@@ -544,9 +572,8 @@ export function DataTable<Row>({
   ) : null;
 
   return (
-    <div ref={rootRef} className={cn(
-      !embedded && 'rounded-b-lg border border-border bg-card',
-      !embedded && 'overflow-hidden',
+    <TableFrame ref={rootRef} framed={!embedded} clip={!embedded} className={cn(
+      'min-w-0 max-w-full',
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
       className,
     )}>
@@ -555,7 +582,7 @@ export function DataTable<Row>({
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
-      {isDesktop && useGrid ? (
+      {state === 'empty' ? listStateNode : isDesktop && useGrid ? (
         <DataTableGrid
           // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
           key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}
@@ -597,6 +624,7 @@ export function DataTable<Row>({
           rowLabel={rowLabel}
           accessibleRowLabel={accessibleRowLabel}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
           onRowMenuOpenChange={onRowMenuOpenChange}
@@ -630,6 +658,7 @@ export function DataTable<Row>({
           rowLabel={rowLabel}
           accessibleRowLabel={accessibleRowLabel}
           rowTarget={rowTarget}
+          rowTestId={rowTestId}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
           onRowMenuOpenChange={onRowMenuOpenChange}
@@ -651,8 +680,8 @@ export function DataTable<Row>({
       {caveats.length > 0 && <p id={caveatId} className="border-t border-border/70 px-[var(--table-cell-inset)] py-2 text-control text-muted-foreground">
         {caveats.map((caveat, index) => <React.Fragment key={index}>{index > 0 && ' '}<span className="text-warning-foreground">*</span> {caveat.reason}{caveat.remedy && <> {caveat.remedy}</>}</React.Fragment>)}
       </p>}
-      {pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={rows.length} />}
-      {!pagination && (hasMore || total !== undefined) && (
+      {!frameHasPager && pagination && total !== undefined && <PaginationFooter pagination={pagination} total={total} shown={displayRows.length} note={footerNote} />}
+      {(!frameHasPager || hasMore) && !pagination && (hasMore || (total !== undefined && total > 0)) && (
         <ListState
           variant="partial"
           partialLayout="centeredAction"
@@ -667,6 +696,6 @@ export function DataTable<Row>({
           } : undefined}
         />
       )}
-    </div>
+    </TableFrame>
   );
 }

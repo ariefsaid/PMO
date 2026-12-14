@@ -2,6 +2,7 @@ import { useUsers } from '@/src/hooks/useUsers';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
+import { DataTable, type Column } from '@/src/components/templates/table';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -12,7 +13,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useApproveBillMatchException, useBillMatches } from '@/src/hooks/useThreeWayMatch';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
-import type { BillMatchLineReason, BillMatchReason, BillMatchStatus } from '@/src/lib/repositories/threeWayMatch';
+import type { BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus } from '@/src/lib/repositories/threeWayMatch';
 
 /**
  * #2622 (FR-TWM-005/006/008/009, OQ-TWM-3): one vendor bill's three-way match — per line what was ordered, received and
@@ -104,31 +105,32 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
           {match.reasons.length > 0 && <ul className="list-disc pl-5" aria-label={t('procurement:threeWayMatch.reasons', 'Why it is held')}>
             {match.reasons.map((r) => <li key={r}>{reasonText[r] ?? r}</li>)}
           </ul>}
-          {match.lines.length > 0 && <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-muted-foreground">
-                <th scope="col" className="py-2 pr-3 font-normal">{t('procurement:threeWayMatch.col.item', 'Item')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-normal">{t('procurement:threeWayMatch.col.ordered', 'Ordered')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-normal">{t('procurement:threeWayMatch.col.received', 'Received')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-normal">{t('procurement:threeWayMatch.col.billedToDate', 'Billed to date')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-normal">{t('procurement:threeWayMatch.col.orderRate', 'Order rate')}</th>
-                <th scope="col" className="py-2 pr-3 text-right font-normal">{t('procurement:threeWayMatch.col.billRate', 'Bill rate')}</th>
-              </tr></thead>
-              <tbody>
-                {match.lines.map((l) => <React.Fragment key={l.itemId}>
-                  <tr className="border-t border-border" data-testid={`bill-match-line-${l.itemId}`}>
-                    <th scope="row" className="py-2 pr-3 text-left font-medium">{l.itemName ?? reasonText.not_on_order}</th>
-                    <td className="py-2 pr-3 text-right tabular-nums">{qty(l.ordered)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{qty(l.received)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{qty(l.billedToDate)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{qty(l.orderRate)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{qty(l.billRate)}</td>
-                  </tr>
-                  {l.reasons.length > 0 && <tr><td colSpan={6} className="pb-2 text-destructive-text">{l.reasons.map((r) => reasonText[r] ?? r).join(' · ')}</td></tr>}
-                </React.Fragment>)}
-              </tbody>
-            </table>
-          </div>}
+          {match.lines.length > 0 && (() => {
+            const columns: Column<BillMatchLine>[] = [
+              {
+                key: 'item', header: t('procurement:threeWayMatch.col.item', 'Item'), kind: 'primary', rowHeader: true, keepWhenBlank: true,
+                cell: (l) => <span className="font-medium">{l.itemName ?? reasonText.not_on_order}</span>,
+                secondaryCell: (l) => (l.reasons.length > 0 ? <span className="text-destructive-text">{l.reasons.map((r) => reasonText[r] ?? r).join(' · ')}</span> : null),
+              },
+              { key: 'ordered', header: t('procurement:threeWayMatch.col.ordered', 'Ordered'), align: 'num', keepWhenBlank: true, cell: (l) => qty(l.ordered) },
+              { key: 'received', header: t('procurement:threeWayMatch.col.received', 'Received'), align: 'num', keepWhenBlank: true, cell: (l) => qty(l.received) },
+              { key: 'billedToDate', header: t('procurement:threeWayMatch.col.billedToDate', 'Billed to date'), align: 'num', keepWhenBlank: true, cell: (l) => qty(l.billedToDate) },
+              { key: 'orderRate', header: t('procurement:threeWayMatch.col.orderRate', 'Order rate'), align: 'num', keepWhenBlank: true, cell: (l) => qty(l.orderRate) },
+              { key: 'billRate', header: t('procurement:threeWayMatch.col.billRate', 'Bill rate'), align: 'num', keepWhenBlank: true, cell: (l) => qty(l.billRate) },
+            ];
+            return (
+              <DataTable<BillMatchLine>
+                embedded
+                sortable={false}
+                rows={match.lines}
+                columns={columns}
+                rowKey={(l) => l.itemId}
+                rowTestId={(l) => `bill-match-line-${l.itemId}`}
+                tableId="bill-match-lines"
+                accessibleName={t('procurement:threeWayMatch.title', 'Three-way match · {{bill}}', { bill: billLabel })}
+              />
+            );
+          })()}
           {match.quantityTolerancePct !== null && <p className="text-muted-foreground">{t('procurement:threeWayMatch.tolerances', 'Tolerance: quantity {{qty}}% · amount {{amount}}%', {
             qty: formatNumberExact(Number(match.quantityTolerancePct)), amount: formatNumberExact(Number(match.amountTolerancePct ?? 0)),
           })}</p>}

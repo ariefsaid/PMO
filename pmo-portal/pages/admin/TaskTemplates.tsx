@@ -1,8 +1,7 @@
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
-import { Badge } from '@/src/components/reui/badge';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/ui';
+import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError, FormGrid, type SubmitError } from '@/src/components/blocks/form';
@@ -25,7 +24,8 @@ import {
 } from '@/src/lib/db/taskTemplates';
 import { autoEventLabel, recordFieldLabel, recordTypeLabel } from '@/src/lib/taskTemplateLabels';
 
-import { DataTable, type Column } from '@/src/components/templates/table';
+import { type Column } from '@/src/components/templates/table';
+import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 /**
  * Administration › Task templates (#3194, FR-TTPL-052): the organisation's reusable groups of tasks, each about one record
  * type, with subtasks (one level), the order between tasks, who does each and when. Admin only via
@@ -287,7 +287,7 @@ const TaskTemplates: React.FC = () => {
 
   return (
     <section id="task-templates" tabIndex={-1} className="scroll-mt-4" aria-label={t('administration:taskTemplatesNav', 'Task templates')}>
-      {q.data && <AdministrationTitleAddon><Badge data-testid="list-page-count" variant="secondary" radius="full" className="font-normal tabular-nums">{rows.length}</Badge></AdministrationTitleAddon>}
+      {q.data && <AdministrationTitleAddon><span data-testid="list-page-count" className="text-muted-foreground tabular-nums">{t('templates.countLine', { count: rows.length, defaultValue: '{{count}} task templates' })}</span></AdministrationTitleAddon>}
       <AdministrationActions><Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('templates.new', 'New template')}</Button></AdministrationActions>
       <ListPage
         title={t('administration:taskTemplatesNav', 'Task templates')}

@@ -1,18 +1,6 @@
 /** Delivery implementations: milestones, work orders, progress billing (incl. claim-invoice dispatch), acceptances. */
-import { listTaskGroups, createTaskGroup, updateTaskGroup, deleteTaskGroup } from '@/src/lib/db/taskGroups';
 import { AppError } from '@/src/lib/appError';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
-import {
-  listMilestones,
-  getProjectsDelivery,
-  getProjectsDeliverySummary,
-  getProjectMilestoneOverview,
-  getProjectsMilestoneDates,
-  createMilestone,
-  updateMilestone,
-  deleteMilestone,
-  updateTaskMilestone,
-} from '@/src/lib/db/milestones';
 import {
   listWorkOrderClaimDocuments,
   listProjectWorkOrders,
@@ -58,25 +46,17 @@ import {
   confirmWorkOrderAcceptance,
 } from '@/src/lib/db/workOrderAcceptances';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import { listCandidateRecords } from '@/src/lib/db/workOrderCandidateRecords';
 import { dispatchCreate } from './repositoryDispatch';
-import type { MilestoneRepository, ProgressBillingRepository, WorkOrderAcceptanceRepository, WorkOrderRepository } from './contracts/workOrders';
+import type { ProgressBillingRepository, WorkOrderAcceptanceRepository, WorkOrderRepository } from './contracts/workOrders';
 
-export const milestoneRepository: MilestoneRepository = {
-  list: (projectId) => wrap(() => listMilestones(projectId)),
-  deliveryForProjects: (ids) => wrap(() => getProjectsDelivery(ids)),
-  deliverySummaryForProjects: (ids, signal) => wrap(() => getProjectsDeliverySummary(ids, signal)),
-  managementOverviewForProjects: (ids) => wrap(() => getProjectMilestoneOverview(ids)),
-  milestoneDatesForProjects: (ids) => wrap(() => getProjectsMilestoneDates(ids)),
-  create: (input, projectId) => wrap(() => createMilestone(input, projectId)),
-  update: (id, patch) => wrap(() => updateMilestone(id, patch)),
-  delete: (id) => wrap(() => deleteMilestone(id)),
-  setTaskMilestone: (taskId, milestoneId) => wrap(() => updateTaskMilestone(taskId, milestoneId)),
-  listTaskGroups: (projectId) => wrap(() => listTaskGroups(projectId)),
-  createTaskGroup: (input, projectId) => wrap(() => createTaskGroup(input, projectId)),
-  updateTaskGroup: (id, patch) => wrap(() => updateTaskGroup(id, patch)),
-  deleteTaskGroup: (id) => wrap(() => deleteTaskGroup(id)),
+export const sessionWorkOrderReads = {
+  listAll: (client: typeof supabase) => wrap(() => listAllWorkOrders(client)),
+  get: (client: typeof supabase, id: string) => wrap(() => getWorkOrder(id, client)),
 };
+
+export { milestoneRepository } from './milestones';
 
 /**
  * Work orders (#566). Thin wrappers, deliberately one-to-one with the DAL: `setValue` and

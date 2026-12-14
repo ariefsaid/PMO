@@ -35,6 +35,8 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () 
 vi.mock('@/src/hooks/useStock', () => ({ useMySupervisedSites: () => ({ data: h.supervised }), useMyStockLocations: () => ({ ids: new Set<string>(), keeps: (id?: string | null) => h.keepsDest && id === 'w2', keepsAny: true, isError: false, isPending: false, refetch: () => undefined }), useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: h.tags }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] }) }));
+const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] })));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: nameLookup }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({
   stockTransfersRepository: { receive: h.receive, resolveShortfall: h.resolve, recall: h.recall, recordHandover: h.record, photos: { upload: h.upload } },
 }));
@@ -74,6 +76,7 @@ describe('StockTransferDetail handover photos (F10)', () => {
     renderPage();
     const shell = await screen.findByTestId('record-shell');
     expect(shell).toHaveTextContent('TST-1');
+    expect(nameLookup).toHaveBeenCalled();
   });
   it('F10 a confirmation with no photo shows none', async () => {
     h.confirmations = [{ id: 'c1', transferId: 't1', stage: 'receive', proofType: 'paper', signerKind: 'user', signerName: 'Dest Keeper', recordedBy: 'me', confirmedAt: '2026-11-20T09:00:00Z', goodsPhotoPath: null, signerPhotoPath: null, paperPhotoPath: null }];

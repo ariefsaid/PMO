@@ -69,7 +69,7 @@ describe('CompanyCollections doorway', () => {
     }));
     renderPanel();
 
-    expect(screen.getByText('Customer aging position unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Customer aging position unavailable')).toHaveClass('text-muted-foreground');
     expect(screen.queryByText('$0')).not.toBeInTheDocument();
   });
 

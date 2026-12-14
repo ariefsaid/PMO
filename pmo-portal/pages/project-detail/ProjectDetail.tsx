@@ -1,9 +1,11 @@
+import { BudgetFirstContentProvider } from './BudgetFirstContent';
+import { useBudgetFirstContent } from './BudgetFirstContentContext';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
-import React, { useCallback, useLayoutEffect, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
@@ -20,26 +22,41 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { trackProjectTabViewed } from '@/src/lib/analytics';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
+import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
+import { useProjectOrdersTable } from '@/src/hooks/useProjectOrdersTable';
+import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { ContractBatchProvider } from '@/src/hooks/useContractBatch';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney, useProjectMoneyInScope } from '@/src/hooks/useProjectMoneyScope';
-import { completionPct, formatDay, formatDayRange, formatRelativeTime } from '@/src/lib/format';
+import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import ProjectDetailHeader from './ProjectDetailHeader';
 import { ProjectBudgetFigures } from './ProjectBudgetFigures';
 import { HeaderFact } from './HeaderFact';
-import DealBand from '../sales/DealBand';
-import StageHistory from './StageHistory';
-import ProjectDetailRail from './ProjectDetailRail';
 import { ProjectIssuesLink } from './ProjectIssuesLink';
-import ProjectFormModal from '../../components/ProjectFormModal';
 import ProjectSections, { PrimaryProjectAction } from './ProjectSections';
 import { areaFromParam, type Area } from './projectDetailAreas';
-import { ProjectPerformancePrefetch } from './ProjectPerformance';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+const DealBand = React.lazy(() => import('../sales/DealBand'));
+const StageHistory = React.lazy(() => import('./StageHistory'));
+const ProjectFormModal = React.lazy(() => import('../../components/ProjectFormModal'));
+const ProjectDetailRail = React.lazy(() => import('./ProjectDetailRail'));
+const ProjectPerformancePrefetch = React.lazy(() => import('./ProjectPerformance').then((m) => ({ default: m.ProjectPerformancePrefetch })));
+const ProjectActivityDrawer = React.lazy(() => import('./ProjectActivity').then((m) => ({ default: m.ProjectActivityDrawer })));
+
+/** Start the visible Orders table read while its panel chunk loads. */
+const ProjectOrdersReadAhead: React.FC<{ projectId: string }> = ({ projectId }) => {
+  useProjectOrdersTable(projectId, true);
+  return null;
+};
+
 const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures: boolean }> = ({ project, showBudgetFigures }) => {
+  const { ready: secondaryReady } = useBudgetFirstContent();
   const { t } = useTranslation('project');
   const canViewBudgetFigures = useMayViewProjectMoney();
-  const phases = useMilestones(project.id);
+  const phases = useMilestones(secondaryReady ? project.id : '');
   const milestones = phases.data ?? [];
   const totalWeight = milestones.reduce((sum, phase) => sum + phase.weight, 0);
   const progress = totalWeight > 0
@@ -72,7 +89,7 @@ const ProjectHeaderFacts: React.FC<{ project: ProjectWithRefs; showBudgetFigures
     ),
     phases.isPending && <span key="progress-loading">{t('projectDetail.facts.progressLoading', 'Progress loading')}</span>,
     showBudgetFigures && canViewBudgetFigures && isDeliveryProject && (
-      <ProjectBudgetFigures key="budget" project={project} className="max-w-full" />
+      <ProjectBudgetFigures key="budget" project={project} enabled={secondaryReady} className="max-w-full" />
     ),
   ].filter(Boolean);
   return (
@@ -116,7 +133,7 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
       }}
     >
       <summary className="cursor-pointer text-sm font-semibold">{t('projectDetail.stageHistory.salesHistory', 'Sales history')}</summary>
-      <div className="pt-2">{opened && <StageHistory projectId={projectId} hideHeading />}</div>
+      <div className="pt-2">{opened && <React.Suspense fallback={<ListState variant="loading" rows={2} />}><StageHistory projectId={projectId} hideHeading /></React.Suspense>}</div>
     </details>
   );
 };
@@ -127,25 +144,49 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * Contract & billing · Documents. Old `work-orders`/`billing`/`history` links land on their merged area.
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
-const ProjectDetail: React.FC = () => {
+const ProjectDetailBody: React.FC = () => {
+  const { ready: budgetContentReady } = useBudgetFirstContent();
   const may = usePermission();
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation('project');
+  const area = areaFromParam(tabParam);
+  const activityEntry = area === 'activity';
+  const [activityOpen, setActivityOpen] = useState(activityEntry);
+  useEffect(() => { if (activityEntry) setActivityOpen(true); }, [activityEntry, projectId]);
+  const afterFirstData = useAfterFirstData();
+  // The drawer can show history before the project shell exists. The shared query also lets the
+  // drawer reuse the navigation prefetch instead of reading the first history page again.
+  const history = useRecordHistory({ entityType: 'project', entityId: projectId, includeChildren: true, enabled: activityEntry });
+  const secondaryReady = !activityEntry || afterFirstData;
   const {
     data: project,
     isPending,
     isError: projectError,
     refetch: refetchProject,
-  } = useProject(projectId);
-  const area = areaFromParam(tabParam);
+  } = useProject(projectId, secondaryReady);
+  // F4: the work-order form's tax setup link asks for the contract-value editor, the one place
+  // the project's tax fields live. Consume the request once, so closing the editor does not reopen it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [editValueRequest, setEditValueRequest] = useState(0);
+  const editRequestConsumed = useRef(false);
+  useEffect(() => {
+    if (searchParams.get('edit') !== 'contract-value' || editRequestConsumed.current) return;
+    editRequestConsumed.current = true;
+    setEditValueRequest((count) => count + 1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
-  const overview = useProjectOverviewRead(projectId, showsOverview);
-  // Start the shared budget read with the project and overview reads, before their responses arrive.
-  useProjectBudgetPositions(projectId ? [projectId] : []);
+  const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  // The Tasks tab only needs the route ID, so start its shared read with the project record.
+  useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
+  // Other tabs start the shared position with the project; Budget waits until its lines paint.
+  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
@@ -202,19 +243,28 @@ const ProjectDetail: React.FC = () => {
     toast(headline, detail, 'warning');
   };
 
+  const activityDrawer = activityEntry ? (
+    <ProjectMoneyScopeContext.Provider value={moneyInScope}>
+      <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectActivityDrawer open={activityOpen} projectId={projectId} onClose={() => setActivityOpen(false)} referencesReady={afterFirstData && !overview.isLoading} /></React.Suspense>
+    </ProjectMoneyScopeContext.Provider>
+  ) : null;
   const loadingView = (
-    <>
-      <BackBar label={isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')} phoneOnly onBack={goBack} />
-      {/* O18: the page keeps a level-one heading while the project loads. */}
-      <h1 className="sr-only">{t('projectDetail.loadingTitle', 'Loading project')}</h1>
-      <ListState variant="loading" shape="detail" loadingLabel={t('projectDetail.loadingTitle', 'Loading project')} rows={6} />
-    </>
+    <div data-first-content={activityEntry && !secondaryReady ? (history.isPending ? 'pending' : 'ready') : undefined}>
+      {activityEntry && !history.isPending ? (
+        <h1>{t('projectDetail.activity.title', 'Activity')}</h1>
+      ) : <>
+        <BackBar label={isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')} phoneOnly onBack={goBack} />
+        {/* O18: the page keeps a level-one heading while the project loads. */}
+        <h1 className="sr-only">{t('projectDetail.loadingTitle', 'Loading project')}</h1>
+        <ListState variant="loading" shape="detail" loadingLabel={t('projectDetail.loadingTitle', 'Loading project')} rows={6} />
+      </>}
+    </div>
   );
   // The shell (header, tabs) renders with the project alone; only the Overview content waits for its read, so a
   // tab change never swaps the page for a skeleton (it would unmount the tablist and drop focus).
 
   if (!project) {
-    if (isPending) return loadingView;
+    if (isPending) return <>{loadingView}{activityDrawer}</>;
     // #695: absence cannot be claimed from a FAILED read. A by-id fetch that errored says nothing
     // about whether the record exists, so it is a load error with Retry - never "not found".
     if (projectError) {
@@ -255,37 +305,40 @@ const ProjectDetail: React.FC = () => {
   // with the tabs directly under it. Sales history sits in the Project details panel.
   const header = (
     <>
-      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact
+      <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
         facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(
           <>
-            <ProjectDetailRail project={project} detailsOnly />
+            <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>
             {pipelineGroup === 'onHand' && <SalesHistoryDisclosure projectId={project.id} className="px-1 pt-3" />}
           </>
         )} />
-      {isPipelineRecord && <div className="mb-6"><DealBand project={project} /></div>}
     </>
   );
 
-  return (
+  return (<>
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
     <div>
+      {area === 'orders' && !isPipelineRecord && moneyInScope && may('view', 'workOrder') && <ProjectOrdersReadAhead projectId={project.id} />}
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
-      {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
+      {!isPipelineRecord && showsOverview && <React.Suspense fallback={null}><ProjectPerformancePrefetch projectId={project.id} /></React.Suspense>}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ProjectSections
+        <ContractBatchProvider projectId={project.id} enabled={area === 'contract'}><ProjectSections
           project={project}
           area={area}
           setArea={setArea}
           isPipeline={isPipelineRecord}
           header={header}
+          afterHeader={isPipelineRecord ? <div className="my-6"><React.Suspense fallback={<ListState variant="loading" rows={2} />}><DealBand project={project} /></React.Suspense></div> : undefined}
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
-        />
+          openExternalActivity={activityEntry ? () => setActivityOpen(true) : undefined}
+        /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
+        <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
         <ProjectFormModal
           mode="editHeader"
           initial={{
@@ -309,10 +362,19 @@ const ProjectDetail: React.FC = () => {
           onSave={saveProjectHeader}
           onError={onProjectEditError}
         />
+        </React.Suspense>
       )}
     </div>
     </ProjectMoneyScopeContext.Provider>
+    {activityDrawer}
+    </>
   );
+};
+
+const ProjectDetail: React.FC = () => {
+  const { projectId, tab } = useParams<{ projectId: string; tab?: string }>();
+  const budget = areaFromParam(tab) === 'budget';
+  return <BudgetFirstContentProvider projectId={projectId ?? ''} budget={budget}><ProjectDetailBody /></BudgetFirstContentProvider>;
 };
 
 export default ProjectDetail;

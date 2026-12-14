@@ -6,20 +6,18 @@ import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Trans, useTranslation } from 'react-i18next';
-import { NumberField} from '@/src/components/ui';
 import { StatTiles, TaxBasisLabel, type StatTile } from '@/src/components/blocks/figures';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { SelectField } from '@/src/components/blocks/fields';
+import { NumberField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { cn } from '@/src/lib/ui/cn';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -47,11 +45,12 @@ import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
-import ProjectStatusControl from '../../components/ProjectStatusControl';
-import { ProjectErpLink } from './ProjectErpLink';
-import { ProjectApprovalPins } from './ProjectApprovalPins';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
+
+const ProjectStatusControl = React.lazy(() => import('../../components/ProjectStatusControl'));
+const ProjectErpLink = React.lazy(() => import('./ProjectErpLink').then((m) => ({ default: m.ProjectErpLink })));
+const ProjectApprovalPins = React.lazy(() => import('./ProjectApprovalPins').then((m) => ({ default: m.ProjectApprovalPins })));
 
 /**
  * Finance-forward roles: Admin · Executive · Finance · Project Manager (the PM owns the P&L).
@@ -400,7 +399,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // A separator never starts or ends a line: each item carries its dot on its left, and the row sits 16px left of
   // an overflow-hidden box, so the dot of whichever item starts a line falls in the clipped gutter.
   const identityItem = 'relative min-w-0 break-words pl-4 before:absolute before:left-[5px] before:text-muted-foreground before:content-["·"]';
-  const identityLine = (customerName || project.code) ? (
+  const identityLine = customerName ? (
     <span data-testid="project-identity-line" className="block min-w-0 overflow-hidden text-control text-foreground">
       <span className="-ml-4 flex min-w-0 flex-wrap items-baseline">
         {customerName && (
@@ -408,9 +407,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
             <span className="sr-only">{t('projects:filterBuilder.customer', 'Customer')} </span>{customerName}
           </span>
         )}
-        {/* A space for assistive tech and copied text; a flex row drops it from layout. */}
-        {customerName && project.code && ' '}
-        {project.code && <span className={cn('record-id', identityItem)}>{project.code}</span>}
       </span>
     </span>
   ) : null;
@@ -624,13 +620,13 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
               <p className="mb-2 text-sm font-medium text-muted-foreground">
                 {t('projectDetail.header.changeDeliveryStatus', 'Change delivery status')}
               </p>
-              <ProjectStatusControl project={project} triggerVariant="outline" triggerSize="sm" />
+              <React.Suspense fallback={null}><ProjectStatusControl project={project} triggerVariant="outline" triggerSize="sm" /></React.Suspense>
             </div>}
             <div className="border-b border-border px-3 py-3">
-              <ProjectErpLink projectId={project.id} managerId={project.project_manager_id ?? null} />
+              <React.Suspense fallback={null}><ProjectErpLink projectId={project.id} managerId={project.project_manager_id ?? null} /></React.Suspense>
             </div>
             <div className="border-b border-border px-3 py-3 empty:hidden">
-              <ProjectApprovalPins projectId={project.id} managerId={project.project_manager_id ?? null} />
+              <React.Suspense fallback={null}><ProjectApprovalPins projectId={project.id} managerId={project.project_manager_id ?? null} /></React.Suspense>
             </div>
           </>
         )}
@@ -816,6 +812,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         icon={compact ? null : (projectDisplayName(project).trim().charAt(0) || '•').toUpperCase()}
         iconColor={projectIconColor()}
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
+        recordNumber={project.code}
         status={statusUnderName ? undefined : statusWithEndDate}
         statusBelowMetaOnMobile
         meta={compact ? compactMeta : plainMeta}
@@ -825,7 +822,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         primaryAction={headerPrimary}
         menuItems={menuItems}
         menuLabel={t('projectDetail.header.projectActions', 'Project actions')}
-        className="mb-3! max-md:mb-2!"
       />
 
       {showCompactContractLock && (

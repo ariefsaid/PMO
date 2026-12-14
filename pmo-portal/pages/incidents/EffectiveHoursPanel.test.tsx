@@ -39,6 +39,7 @@ describe('AC-ICM-012 effective working hours panel', () => {
     render(<EffectiveHoursPanel from="2026-11-01" to="2026-11-30" />);
     await pick();
     const table = await screen.findByTestId('effective-hours-table');
+    expect(within(table).getByRole('columnheader', { name: 'Effective (hrs)' })).toBeVisible();
     expect(table).toHaveTextContent('8.5');
     expect(table).toHaveTextContent('2.0');
     expect(table).toHaveTextContent('6.5');

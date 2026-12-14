@@ -44,6 +44,23 @@ beforeEach(() => {
 });
 
 describe('AC-CLR-009 the person checklist', () => {
+  it('explains the read-only checklist once at the top of the checklist card', async () => {
+    h.canEdit = false;
+    renderAt(<Clearance />, '/administration/clearance');
+    const note = await screen.findByText('Only an Admin can change this.');
+    expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
+    expect(note.closest('[role=region]')).toHaveAttribute('aria-labelledby', 'clearance-items-heading');
+  });
+  it('pages the clearance register in groups of 50 and keeps the page in the address', async () => {
+    h.people.mockResolvedValue(Array.from({ length: 55 }, (_, i) => ({ id: `p${i + 1}`, name: `Person ${i + 1}`, code: `P${i + 1}` })));
+    renderAt(<Clearance />, '/administration/clearance');
+    expect(await screen.findByText('Person 1')).toBeInTheDocument();
+    expect(screen.queryByText('Person 51')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Person 51')).toBeInTheDocument();
+    expect(screen.queryByText('Person 1')).not.toBeInTheDocument();
+    expect(screen.getByText(/Showing 51–55 of 55/)).toBeInTheDocument();
+  });
   it('lists items with their state and the not-cleared badge', async () => {
     h.checklist.mockResolvedValue([row({}), row({ item_id: 'i2', name: 'Item B', state: 'done', done_on: '2026-11-01' })]);
     renderAt(<PersonClearance />);
@@ -52,16 +69,20 @@ describe('AC-CLR-009 the person checklist', () => {
     expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.getByText('Not cleared')).toBeInTheDocument();
   });
-  it('#3279 reads as a record: the Clearance trail names the person, and one section shows no tab bar', async () => {
+  it('#3279 reads as a record with its parent in the top bar and no tab bar for one section', async () => {
     h.checklist.mockResolvedValue([row({})]);
     renderAt(<PersonClearance />);
     await screen.findByText('Item A');
-    const trail = screen.getByRole('navigation', { name: 'Record trail' });
-    expect(within(trail).getByRole('link', { name: 'Clearance' })).toHaveAttribute('href', '/clearance');
-    // The trail names the record by its code so the header's name is not repeated beside it.
-    expect(within(trail).getByText('P-0001')).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
     // Rule 10: tabs only where a record has two or more things people work in.
     expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
+  it('F6: the original Back control is retained but hidden when the top bar owns the parent', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await screen.findByText('Item A');
+    expect(screen.getByTestId('clearance-back')).not.toBeVisible();
   });
 
   it('shows the Cleared badge when the database says cleared', async () => {

@@ -7,16 +7,20 @@ import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { Figure as MoneyFigure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments,
@@ -36,6 +40,7 @@ import type { FloatReceiptRow } from './imprest/imprestCollections';
 import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { FloatAmountSection } from './imprest/FloatAmountSection';
 import { CashAccountSection } from './imprest/CashAccountSection';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 type PlanLineUsage = { budget_category: string; planned: number; drawn: number; remaining: number;
@@ -47,22 +52,24 @@ type Dialog =
   | null;
 const REP_TO = { approveReplenishment: 'Approved', rejectReplenishment: 'Rejected', payReplenishment: 'Paid', cancelReplenishment: 'Cancelled' } as const;
 
-const Figure: React.FC<{ label: string; value: React.ReactNode; id: string; lead?: boolean; note?: React.ReactNode }> = ({ label, value, id, lead, note }) => (
+const PositionFigure: React.FC<{ label: string; value: React.ReactNode; id: string; lead?: boolean; note?: React.ReactNode }> = ({ label, value, id, lead, note }) => (
   <div data-testid={`figure-${id}`} className={lead ? 'col-span-full' : 'max-sm:last:col-span-2'}>
     <dt className={lead ? 'text-control font-medium text-foreground' : 'text-control text-muted-foreground'}>{label}</dt>
-    <dd className={lead ? 'text-metric font-semibold tabular-nums' : 'tabular-nums'}>{value}</dd>
+    <dd><MoneyFigure>{value}</MoneyFigure></dd>
     {note && <dd className="text-control text-muted-foreground">{note}</dd>}
   </div>
 );
 
 /** `/imprest/:floatId` (FR-IMP-071): position, month plan, plans, receipts, replenishments and counts. The RPCs decide; this hides. */
 const ImprestFloatDetail: React.FC = () => {
+  const breadcrumbRole = React.useContext(AuthContext)?.role ?? null;
   const { t } = useTranslation();
   const { floatId } = useParams<{ floatId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const afterFirstData = useAfterFirstData();
   const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const floats = useImprestFloat(floatId);
@@ -156,9 +163,9 @@ const ImprestFloatDetail: React.FC = () => {
   const planColumns: Column<PlanLineUsage>[] = [
     { key: 'category', header: t('imprest:plan.category', 'Budget category'), rowHeader: true,
       cell: (r) => <span className="font-semibold">{budgetCategoryLabel(r.budget_category, t)}</span> },
-    { key: 'planned', header: t('imprest:plan.planned', 'Planned'), align: 'num', cell: (r) => <span className="tabular-nums">{money(r.planned)}</span> },
-    { key: 'drawn', header: t('imprest:plan.drawn', 'Drawn'), align: 'num', cell: (r) => <span className="tabular-nums">{money(r.drawn)}</span> },
-    { key: 'remaining', header: t('imprest:plan.remaining', 'Remaining'), align: 'num', cell: (r) => <span className="tabular-nums">{money(r.remaining)}</span> },
+    { key: 'planned', header: t('imprest:plan.planned', 'Planned'), align: 'num', cell: (r) => <MoneyFigure>{money(r.planned)}</MoneyFigure> },
+    { key: 'drawn', header: t('imprest:plan.drawn', 'Drawn'), align: 'num', cell: (r) => <MoneyFigure>{money(r.drawn)}</MoneyFigure> },
+    { key: 'remaining', header: t('imprest:plan.remaining', 'Remaining'), align: 'num', cell: (r) => <MoneyFigure>{money(r.remaining)}</MoneyFigure> },
     { key: 'exception', header: t('imprest:plan.exceptions', 'Exceptions'), cell: (r) => r.exceptions.length === 0 ? null : (
       <span className="flex flex-wrap items-center gap-x-2">
         <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>
@@ -168,7 +175,7 @@ const ImprestFloatDetail: React.FC = () => {
   const repColumns: Column<ImprestReplenishmentRow>[] = [
     { key: 'number', header: t('imprest:rep.number', 'Number'), rowHeader: true, cell: (r) => <span className="whitespace-nowrap font-semibold">{r.number}</span> },
     { key: 'kind', header: t('imprest:rep.kind', 'Type'), cell: (r) => r.kind === 'funding' ? t('imprest:rep.funding', 'Funding') : t('imprest:rep.replenishment', 'Top-up') },
-    { key: 'amount', header: t('imprest:rep.amount', 'Amount'), align: 'num', cell: (r) => <span className="tabular-nums">{money(r.amount)}</span> },
+    { key: 'amount', header: t('imprest:rep.amount', 'Amount'), align: 'num', cell: (r) => <MoneyFigure>{money(r.amount)}</MoneyFigure> },
     { key: 'status', header: t('imprest:rep.status', 'Status'), cell: (r) => <div className="flex flex-wrap items-center gap-x-2">
       <StatusPill record="imprest" state={r.status} />
       {r.status === 'Requested' && (
@@ -239,6 +246,9 @@ const ImprestFloatDetail: React.FC = () => {
     {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
         A float has one thing to work — its cash and the receipts behind it — so there are no tabs yet. */}
     <RecordShell
+      headerCard
+      sidePanel={<RecordDateActivity title={t('imprest:recordActivity.title')} description={t('imprest:recordActivity.description')} label={t('imprest:recordActivity.created')} date={formatDay(flt.created_at)} />}
+      parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
@@ -279,18 +289,18 @@ const ImprestFloatDetail: React.FC = () => {
         >
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {/* The custodian's one question first: how much cash is in hand. */}
-            <Figure id="cash" lead label={t('imprest:position.cash', 'Cash in hand')} value={money(pos.cash_book)} />
-            <Figure id="float" label={t('imprest:position.float', 'Limit')} value={money(pos.float_amount)}
+            <PositionFigure id="cash" lead label={t('imprest:position.cash', 'Cash in hand')} value={money(pos.cash_book)} />
+            <PositionFigure id="float" label={t('imprest:position.float', 'Limit')} value={money(pos.float_amount)}
               note={pendingLimit ? (
                 <span data-testid="limit-waiting-for">
                   {money(pendingLimit.proposed_amount)}
                   <RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" />
                 </span>
               ) : undefined} />
-            <Figure id="advances" label={t('imprest:position.advancesOut', 'Advances given')} value={money(pos.advances_out)} />
-            <Figure id="receipts" label={t('imprest:position.receiptsWaiting', 'Receipts waiting')} value={money(pos.receipts_waiting)} />
-            <Figure id="in-flight" label={t('imprest:position.inFlight', 'Top-up on its way')} value={money(pos.replenishment_in_flight)} />
-            <Figure id="gap" label={t('imprest:position.gap', 'Still needed')} value={
+            <PositionFigure id="advances" label={t('imprest:position.advancesOut', 'Advances given')} value={money(pos.advances_out)} />
+            <PositionFigure id="receipts" label={t('imprest:position.receiptsWaiting', 'Receipts waiting')} value={money(pos.receipts_waiting)} />
+            <PositionFigure id="in-flight" label={t('imprest:position.inFlight', 'Top-up on its way')} value={money(pos.replenishment_in_flight)} />
+            <PositionFigure id="gap" label={t('imprest:position.gap', 'Still needed')} value={
               books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
               : books?.kind === 'unfunded' ? <span className="font-normal text-muted-foreground">{t('imprest:position.notFunded', 'Not funded yet')}</span>
               : books?.kind === 'topUp' ? money(books.due)
@@ -305,7 +315,7 @@ const ImprestFloatDetail: React.FC = () => {
         </RecordSection>
       )}
 
-      <OpenRequestsSection floatId={flt.id} currency={cur} onStartPlan={setPlanSeed} />
+      {afterFirstData && <OpenRequestsSection floatId={flt.id} currency={cur} onStartPlan={setPlanSeed} />}
 
       <PlansSection secondaryCreate={!!pos && floatActions.some((a) => a === 'requestReplenishment' || a === 'requestFunding' || a === 'recordCount')} floatId={flt.id} seed={planSeed} onSeedDone={() => setPlanSeed(null)} custodianId={flt.custodian_id} currency={cur} currentMonth={pos?.month ?? orgToday(new Date(), getActiveOrgTimezone()).slice(0, 7) + '-01'}
         usageEmpty={planLines.length === 0}
@@ -366,9 +376,9 @@ const ImprestFloatDetail: React.FC = () => {
                 <li key={c.id} className="py-3 first:pt-0 last:pb-0">
                   <p className="font-semibold">{formatDay(c.counted_at)}</p>
                   <dl className="mt-1 grid max-w-2xl grid-cols-3 gap-x-4 gap-y-1">
-                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.countedLabel', 'Counted')}</dt><dd className="tabular-nums">{moneyCents(c.counted_amount)}</dd></div>
-                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.bookLabel', 'Expected')}</dt><dd className="tabular-nums">{moneyCents(c.book_amount)}</dd></div>
-                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.varianceLabel', 'Difference')}</dt><dd className={toCents(c.variance) !== 0 ? 'tabular-nums text-destructive-text' : 'tabular-nums'}>{moneyCents(c.variance)}</dd></div>
+                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.countedLabel', 'Counted')}</dt><dd><MoneyFigure>{moneyCents(c.counted_amount)}</MoneyFigure></dd></div>
+                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.bookLabel', 'Expected')}</dt><dd><MoneyFigure>{moneyCents(c.book_amount)}</MoneyFigure></dd></div>
+                    <div><dt className="text-control text-muted-foreground">{t('imprest:counts.varianceLabel', 'Difference')}</dt><dd><MoneyFigure className={toCents(c.variance) !== 0 ? 'text-destructive-text' : undefined}>{moneyCents(c.variance)}</MoneyFigure></dd></div>
                   </dl>
                   {c.note && <p className="mt-1 break-words text-control text-muted-foreground">{c.note}</p>}
                 </li>

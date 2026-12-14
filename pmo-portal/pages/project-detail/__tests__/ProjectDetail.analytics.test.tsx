@@ -101,7 +101,7 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({
 }));
 vi.mock('../ProjectAttention', () => ({ ProjectAttention: () => null }));
 vi.mock('../ProjectBlocks', () => ({ CostBlock: () => null, DeliveryBlock: () => null, MoneyBlock: () => null }));
-vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null }));
+vi.mock('../ProjectActivity', () => ({ ActivityFooter: () => null, MyOpenTasks: () => null, ProjectActivity: () => null, ProjectSideActivity: () => null, ProjectActivityDrawer: () => null }));
 vi.mock('../ProjectDrawdown', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useRevenue', () => ({
@@ -152,7 +152,7 @@ beforeEach(() => {
 describe('ProjectDetail: project_tab_viewed fires when a tab is switched (2026-07-13 wiring plan)', () => {
   it('AC: clicking the Budget tab fires trackProjectTabViewed("budget") via the facade', async () => {
     await renderAt('/projects/p1');
-    fireEvent.click(screen.getByRole('tab', { name: 'Budget' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Budget' }));
     expect(analytics.trackProjectTabViewed).toHaveBeenCalledWith('budget');
   });
 

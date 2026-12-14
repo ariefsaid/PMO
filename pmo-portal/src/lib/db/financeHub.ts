@@ -101,8 +101,8 @@ export function parseFinanceHubFigures(data: unknown): FinanceHubFigures {
   };
 }
 
-export async function getFinanceHubFigures(): Promise<FinanceHubFigures> {
-  const { data, error } = await supabase.rpc('get_finance_hub_figures');
+export async function getFinanceHubFigures(client: typeof supabase = supabase): Promise<FinanceHubFigures> {
+  const { data, error } = await client.rpc('get_finance_hub_figures');
   if (error) throw toAppError(error);
   return parseFinanceHubFigures(data);
 }

@@ -339,7 +339,7 @@ test('the CLI writes a redacted report and only calls allow-listed Docker comman
 
   const run = spawnSync(process.execPath, [SCRIPT, '--out', outPath], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${directory}:${process.env.PATH}`, DOCKER_CALLS: callsPath },
+    env: { ...process.env, CI_DIAG_EXEC_TIMEOUT_MS: '25000', PATH: `${directory}:${process.env.PATH}`, DOCKER_CALLS: callsPath },
     timeout: 30_000,
   });
 
@@ -373,7 +373,7 @@ test('the CLI still succeeds and reports when Docker is absent and the report ca
 
   const run = spawnSync(process.execPath, [SCRIPT, '--out', outPath], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: emptyBin, DOCKER_CALLS: path.join(directory, 'calls.log') },
+    env: { ...process.env, CI_DIAG_EXEC_TIMEOUT_MS: '25000', PATH: emptyBin, DOCKER_CALLS: path.join(directory, 'calls.log') },
     timeout: 30_000,
   });
 
@@ -403,7 +403,7 @@ exit 1
 
   const run = spawnSync(process.execPath, [SCRIPT, '--out', outPath], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${directory}:${process.env.PATH}`, DOCKER_CALLS: path.join(directory, 'calls.log') },
+    env: { ...process.env, CI_DIAG_EXEC_TIMEOUT_MS: '25000', PATH: `${directory}:${process.env.PATH}`, DOCKER_CALLS: path.join(directory, 'calls.log') },
     timeout: 30_000,
   });
 

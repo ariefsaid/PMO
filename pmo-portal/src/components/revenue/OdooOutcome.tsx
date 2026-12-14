@@ -2,7 +2,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
-import { formatCurrencyCents, formatRelativeTime } from '@/src/lib/format';
+import { formatCurrencyCents } from '@/src/lib/format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 import type { OdooOutcome as Outcome, OdooOutcomeClass } from '@/src/lib/procurement/odooOutcome';
 
 const VARIANT: Record<OdooOutcomeClass, StatusVariant> = {

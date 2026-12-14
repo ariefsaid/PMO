@@ -153,12 +153,12 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.sectionReads.at(-1)).toBe('w1');
   });
-  it('renders inside the record template, with the trail back to the site reports', () => {
+  it('renders inside the record template with the parent in the top bar', () => {
     h.detail = make('draft');
     renderPage();
     const shell = screen.getByTestId('record-shell');
     expect(within(shell).getByTestId('dsr-status')).toBeInTheDocument();
-    expect(within(within(shell).getByRole('navigation', { name: 'Record trail' })).getByRole('link', { name: 'Site reports' })).toHaveAttribute('href', '/site-reports');
+    expect(within(shell).queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
   });
   it('JOB-DSR-EMPTY: sending an empty report says what is missing, in words, and no database text', async () => {
     h.detail = make('draft');

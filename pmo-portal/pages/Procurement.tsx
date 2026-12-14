@@ -3,6 +3,8 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -26,6 +28,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
+import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
+import { canShowProcurementHeadline, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -33,6 +37,7 @@ import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen }
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
+import { ListFigureBand, ListFigureBandComposition } from '@/src/components/templates/ListFigureBand';
 import { procurementFilterDefs, procurementExportColumns } from './procurement/list/procurementListConfig';
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -191,10 +196,35 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const canApprove = realRole != null && APPROVAL_ROLES.has(realRole);
   const canCreate = may('create', 'procurement');
   const canViewOrphans = canSeeOrphans && may('view', 'procurement');
+  const tab = tabFromSearch(location.search, canSeeOrphans);
+  const afterFirstData = useAfterFirstData();
+  const loadProcurements = tab !== 'orphans' || afterFirstData;
+
+  // Show the exact unfiltered header first; the complete list and its accounting documents still load after it paints.
+  const queryClient = useQueryClient();
+  const orgId = currentUser?.org_id;
+  const cachedList = queryClient.getQueryState(procurementsKey(orgId, true, true));
+  const [fullListStarted, setFullListStarted] = useState(false);
+  const stageHeadline = !fixedProjectId && !embedded && canShowProcurementHeadline(realRole, location.search)
+    && (fullListStarted || (cachedList?.data === undefined && cachedList?.fetchStatus !== 'fetching'));
+  const headline = useQuery({
+    queryKey: procurementHeadlineKey(orgId),
+    queryFn: () => import('@/src/lib/db/procurements').then(({ getProcurementHeadline }) => getProcurementHeadline()),
+    enabled: Boolean(orgId) && stageHeadline,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!stageHeadline || fullListStarted) return;
+    if (headline.isError) { setFullListStarted(true); return; }
+    if (!headline.isSuccess) return;
+    let second: number | undefined;
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setFullListStarted(true)); });
+    return () => { cancelAnimationFrame(first); if (second !== undefined) cancelAnimationFrame(second); };
+  }, [stageHeadline, fullListStarted, headline.isError, headline.isSuccess]);
 
   // A project's own list reads that project's procurements only and is not narrowed by the own-projects scope (PERF-1129).
   const listScope = useProcurementListScope(!fixedProjectId && ownProjectsOnly);
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready });
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
   const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
   const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
@@ -268,7 +298,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
-  const linkedDocuments = useErpPurchases(fixedProjectId, { enabled: !isEngineer });
+  const linkedDocuments = useErpPurchases(fixedProjectId, { enabled: !isEngineer && afterFirstData });
   const all = useMemo(() => {
     const rows = withLinkedDocuments(data, linkedDocuments.data) ?? [];
     const visible = mayOrder || mayReadAllCases ? rows
@@ -289,7 +319,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     { result: result.reason, text: reasonCopy(result, t) },
   ])), [needsYouRows, t]);
 
-  const tab = tabFromSearch(location.search, canSeeOrphans);
   const selectedStage = stageFromSearch(location.search);
   const currentView = routeViewFromSearch(location.search, workingSet.view);
   const selectedStageLabel = selectedStage === null ? null : (() => {
@@ -496,8 +525,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       if ((urlFilters.values[key] ?? '') !== value) urlFilters.setFilter(key, value);
     }
   }, [changeStatusFilter, fixedProjectId, statusValue, urlFilters]);
-  const orphanQuery = useErpOrphans(undefined, { enabled: canViewOrphans });
-  const projectQueryForOrphans = useProjects({ enabled: canViewOrphans && tab === 'orphans' });
+  const orphanQuery = useErpOrphans(undefined, { enabled: canViewOrphans && (afterFirstData || tab === 'orphans') });
+  const projectQueryForOrphans = useProjects({ enabled: canViewOrphans && tab === 'orphans' && afterFirstData });
   const projectNames = useMemo(() => new Map((projectQueryForOrphans.data ?? []).map((project) => [project.id, project.name])), [projectQueryForOrphans.data]);
   // Stable empty list: an inline `?? []` re-identified every render and knocked out the memo on the
   // orphan money/count derived from it.
@@ -516,10 +545,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     </dl>
   );
   const linkedReady = isEngineer || (!linkedDocuments.isPending && !linkedDocuments.isError && linkedDocuments.data !== undefined);
-  const ready = !isPending && !isError && data !== undefined && (tab === 'orphans' || linkedReady);
+  const ready = tab === 'orphans' || (!isPending && !isError && data !== undefined && linkedReady);
+  const initialHeadline = stageHeadline && !ready ? headline.data : undefined;
   useEffect(() => {
-    onCountChange?.(ready ? all.length : null);
-  }, [all.length, onCountChange, ready]);
+    onCountChange?.(ready && data !== undefined && linkedReady ? all.length : null);
+  }, [all.length, data, linkedReady, onCountChange, ready]);
   const routeViewOptions: Array<{ value: ProcurementRouteView; label: string; icon: 'table' | 'cols' | 'grid' }> = useMemo(() => [
     { value: 'table', label: t('view.table', 'Table'), icon: 'table' },
     { value: 'grouped', label: t('view.grouped', 'Grouped'), icon: 'grid' },
@@ -531,17 +561,17 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ) : undefined;
 
   useEffect(() => {
-    if (ready && all.length === 0 && realRole) {
+    if (ready && data !== undefined && linkedReady && all.length === 0 && realRole) {
       trackEmptyStateSeen('procurement-empty', realRole, 'procurement');
     }
-  }, [all.length, ready, realRole]);
+  }, [all.length, data, linkedReady, ready, realRole]);
   const currentNeedsReasons = useMemo(
     () => (tab === 'needs-you' ? needsYouReasons : new Map<string, { result: NeedsYouResult['reason']; text: string }>()),
     [needsYouReasons, tab],
   );
   // O7: the tabs are the one place the scope counts live, so the money they hold rides in the tab label.
   const needsYouMoney = useMemo(() => tabMoney(totalsByCurrency(needsYouRows.map(({ row }) => row), realRole as ProcurementListRole, 'needs-you', new Map(needsYouRows.map(({ row, result }) => [row.id, result.reason]))), home), [needsYouRows, realRole, home]);
-  const orphanMoney = useMemo(() => (canViewOrphans ? tabMoney(orphanTotals(orphanRows), home) : ''), [canViewOrphans, orphanRows, home]);
+  const orphanMoney = useMemo(() => (canViewOrphans && orphanQuery.data !== undefined ? tabMoney(orphanTotals(orphanRows), home) : ''), [canViewOrphans, orphanQuery.data, orphanRows, home]);
   // Three figure cards over the scope the person can see: what waits on a decision, what is under way, what waits for payment.
   const figureCards = useMemo(() => {
     const role = realRole as ProcurementListRole;
@@ -577,21 +607,34 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     { key: 'next-step', header: t('column.nextStep', 'Next step'), kind: 'text', cell: () => null },
   ], [maySeePrices, t]);
   const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined);
-  const tabs: Array<{ key: ProcurementTab; label: string; count: number; money: string }> = useMemo(() => [
-    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
-    { key: 'all', label: t('tab.all', 'All'), count: all.length, money: '' },
-    ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
-  ], [all.length, canSeeOrphans, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanRows.length, t]);
+  const tabs: Array<{ key: ProcurementTab; label: string; count?: number; money: string }> = useMemo(() => [
+    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: data === undefined || !linkedReady ? undefined : needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
+    { key: 'all', label: t('tab.all', 'All'), count: data === undefined || !linkedReady ? undefined : all.length, money: '' },
+    ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanQuery.data === undefined ? undefined : orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
+  ], [all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
+
+  const showCards = showFigureCards || new URLSearchParams(location.search).get('cards') === '1';
+  const hasStageBand = tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0;
+  const extraCards = showCards ? <ListFigureBand className="contents!" items={figureCards.map((card, index) => ({
+    key: card.testId ?? index, label: card.label, value: card.value, valueClassName: 'whitespace-normal! break-words',
+    sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>,
+    onClick: card.onClick, active: card.active, testId: card.testId,
+  }))} /> : null;
+  const positionFigures = maySeePrices && afterFirstData ? <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} joined /> : null;
 
   return (
-    // L6: the All tab carries the total, so the title has no second count.
     <FigureScope>
     <ListPage
       title={title}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
-      count={ready && tab === 'orphans' ? orphanRows.length : undefined}
-      total={ready && tab === 'orphans' ? orphanRows.length : undefined}
+      count={ready && (tab !== 'orphans' || orphanQuery.data !== undefined) ? (tab === 'orphans' ? orphanRows.length : filtered.length) : initialHeadline?.total}
+      countLine={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+        count: filtered.length,
+        approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
+        defaultValue: '{{count}} purchases, {{approval}} need approval',
+      }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
+      total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}
       // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
@@ -641,14 +684,16 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: (value: string) => setTab(value as ProcurementTab),
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
-      summary={tab !== 'orphans' && ready && (showFigureCards || new URLSearchParams(location.search).get('cards') === '1') ? { cards: figureCards } : undefined}
+      summaryPortal={hasStageBand}
+      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
+      summaryFlush
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
         label: t('view.groupBy', 'Group by'),
         value: groupByValue,
         // The company list groups by next step unless told otherwise, so "None" is a stored choice there.
         onChange: (value: string) => urlFilters.setFilter('groupBy', value === 'none' && fixedProjectId ? '' : value),
-        options: procurementGroupOptions,
+        options: procurementGroupOptions.map((option) => ({ ...option, label: `${t('view.groupBy', 'Group by')}: ${option.label}` })),
         hidden: currentView !== 'table',
       } : undefined}
       showing={tab !== 'orphans' ? { shown: filtered.length, total: tabRows.length } : undefined}
@@ -656,7 +701,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       desktopToolbarTestId="procurement-toolbar-row"
       mobileCountTestId="procurement-mobile-count"
     >
-      <div className="space-y-4">
+      <div className="space-y-4" data-first-content={(tab === 'orphans' ? orphanQuery.isPending : isPending && !initialHeadline) ? 'loading' : 'ready'}>
         <FigureHiddenLine />
         {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
           <p className="text-sm text-muted-foreground">
@@ -673,17 +718,17 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         <div>
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
-          {isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" columns={6} rows={6} /></div>}
+          {tab !== 'orphans' && isPending && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
 
-          {(isError || (!isPending && !data)) && (
+          {tab !== 'orphans' && (isError || (!isPending && !data)) && (
             <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
           )}
 
           {ready && tab === 'orphans' && (
-            orphanQuery.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+            orphanQuery.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
               : orphanQuery.isError ? <ListState variant="error" title={t('orphans.error', "Couldn't load documents not in a procurement")} onRetry={() => void orphanQuery.refetch()} />
                 : orphanRows.length === 0 ? <ListState variant="empty" icon="table" title={t('orphans.empty.title', 'Every accounting-system document is in a procurement')} sub={t('orphans.empty.sub', 'New documents appear here after the next sync.')} action={{ label: t('tab.needsYou', 'Needs you'), onClick: () => setTab('needs-you') }} />
-                  : projectQueryForOrphans.isPending ? <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={5} /></div>
+                  : projectQueryForOrphans.isPending ? <ListState variant="loading" shape="table" rows={5} framed />
                     : projectQueryForOrphans.isError || projectQueryForOrphans.data === undefined
                       ? <ListState
                         variant="error"
@@ -733,6 +778,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupHeader={groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
+              summaryExtra={<>{extraCards}{positionFigures}</>}
               filtersOutside
               onClearFilters={clearFilters}
             />
@@ -740,7 +786,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         </div>
 
         {/* Position figures come after the rows that wait on the person (screen rule: order). */}
-        {ready && maySeePrices && (
+        {ready && maySeePrices && afterFirstData && currentView !== 'table' && !showCards && (
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 

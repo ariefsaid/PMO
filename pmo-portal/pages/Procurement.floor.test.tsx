@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import Procurement from './Procurement';
 import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const rows = [
   { id: 'req', code: 'PR-REQ', title: 'Request case', status: 'Requested', total_value: 100, currency: 'USD', project_id: 'p1', requested_by_id: 'u1', vendor_id: 'v1', budget_category: 'Materials', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', project: { id: 'p1', name: 'Bridge project', code: 'P1', project_manager_id: 'u1' }, vendor: { name: 'Alpha Supply' }, requested_by: { full_name: 'Alice Requester' }, purchase_requests: [], purchase_orders: [], receipts: [], procurement_invoices: [], payments: [], status_events: [] },
@@ -19,12 +20,13 @@ const procState = { data: rows as unknown[], isPending: false, isError: false, r
 const orphanState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 const projectState = { data: [{ id: 'p1', name: 'Bridge project' }, { id: 'p2', name: 'Plant project' }], isPending: false, isError: false, refetch: vi.fn() };
 const linkMutation = vi.hoisted(() => vi.fn());
+const orphanGate = vi.hoisted(() => ({ enabled: false }));
 const optionState = vi.hoisted(() => ({ project: { data: [], isPending: false, isError: false, refetch: vi.fn() }, vendor: { data: [], isPending: false, isError: false, refetch: vi.fn() } }));
 
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-  useErpOrphans: () => orphanState,
+  useErpOrphans: (_id: unknown, opts: { enabled: boolean }) => { orphanGate.enabled = opts.enabled; return orphanState; },
 }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: linkMutation, isPending: false }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => projectState, useProject: () => ({ data: null }) }));
@@ -65,6 +67,53 @@ beforeEach(() => {
 });
 
 describe('Procurement list floors', () => {
+  it('uses one figure style for the stage counts and financial totals', () => {
+    renderPage();
+    const band = screen.getByRole('region', { name: 'Procurement stages' });
+    const stageCount = within(band).getByRole('button', { name: /^Request/ }).querySelector('.text-xl');
+    const ordered = within(band).getByTestId('summary-total-ordered').parentElement;
+    expect(stageCount).toHaveClass('whitespace-nowrap', 'text-xl', 'font-semibold', 'tabular-nums');
+    expect(ordered).toHaveClass('whitespace-nowrap', 'text-xl', 'font-semibold', 'tabular-nums');
+  });
+
+  it('shows only distinct purchase numbers and suppliers below the title', () => {
+    procState.data = [
+      { ...rows[0], code: '', pr_number: null, vendor: null },
+      { ...rows[1], code: 'Order case', vendor: { name: 'Order case' } },
+      { ...rows[2], code: 'PR-REC', vendor: { name: 'Alpha Supply' } },
+    ];
+    renderPage();
+    const purchaseCell = (title: string) => screen.getByRole('button', { name: `Open ${title}` }).closest('div')!;
+    expect(purchaseCell('Request case')).toHaveTextContent(/^Request case$/);
+    expect(purchaseCell('Order case')).toHaveTextContent(/^Order case$/);
+    expect(purchaseCell('Receipt case')).toHaveTextContent('Receipt casePR-REC · Alpha Supply');
+  });
+
+  it('does not substitute the project for missing purchase details on a phone', () => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    procState.data = [{ ...rows[0], code: '', pr_number: null, vendor: null }];
+    renderPage();
+    const purchaseCell = screen.getByRole('button', { name: 'Open Request case' }).closest('div');
+    expect(purchaseCell).toHaveTextContent(/^Request case$/);
+  });
+
+  it('defers the orphan count until first content, but reads a directly opened orphan view', () => {
+    const renderAt = (path: string) => render(<AfterFirstDataContext.Provider value={false}><QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter initialEntries={[path]}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>);
+    const first = renderAt('/procurement?tab=all');
+    expect(orphanGate.enabled).toBe(false);
+    first.unmount();
+    renderAt('/procurement?tab=orphans');
+    expect(orphanGate.enabled).toBe(true);
+  });
+
+  it('defers the procurement position section below the list until first content', () => {
+    const client = new QueryClient();
+    const wrap = (ready: boolean) => <AfterFirstDataContext.Provider value={ready}><QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/procurement?tab=all']}><Procurement /></MemoryRouter></ToastProvider></QueryClientProvider></AfterFirstDataContext.Provider>;
+    const view = render(wrap(false));
+    expect(screen.queryByRole('region', { name: 'Procurement summary' })).not.toBeInTheDocument();
+    view.rerender(wrap(true));
+    expect(screen.getByRole('region', { name: 'Procurement summary' })).toBeInTheDocument();
+  });
   it('floor: Not in a procurement loads orphan rows and their count', async () => {
     orphanState.data = [{ id: 'orphan-1', name: 'PINV-77', doctype: 'Purchase Invoice', supplier: 'Alpha Supply', currency: 'USD', grandTotal: 50, docDate: '2026-10-11', projectIds: [] }];
     renderPage();
@@ -99,6 +148,7 @@ describe('Procurement list floors', () => {
   it('floor: a figure card filters the list to its next-step group and a second press clears it', async () => {
     renderPage('/procurement?tab=all&cards=1');
     const card = () => screen.getByTestId('procurement-card-needs-approval');
+    expect(within(screen.getByRole('region', { name: 'Procurement stages' })).getByTestId('procurement-card-needs-approval')).toBeInTheDocument();
     await userEvent.click(card());
     await waitFor(() => expect(renderedTitles()).toHaveLength(1));
     expect(card()).toHaveAttribute('aria-pressed', 'true');

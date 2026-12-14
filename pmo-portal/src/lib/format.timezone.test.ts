@@ -7,11 +7,11 @@ import {
   formatDecisionDateNumeric,
   formatInstantDate,
   formatInstantDateNumeric,
-  formatRelativeTime,
   instantToZonedDatetimeLocal,
   firstInstantOfZonedCalendarDay,
   zonedDatetimeLocalToInstant,
 } from './format';
+import { formatRelativeTime } from '@/src/lib/relativeTime';
 
 const EN = { locale: 'en', numberLocale: 'en-US', timezone: 'UTC' };
 

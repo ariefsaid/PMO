@@ -11,6 +11,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jo
 import { inDays, orgToday } from './support/jobJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, type BillingFixture } from './support/billingFixture';
+import { openContractWork } from './support/contractWork';
 
 test.setTimeout(180_000);
 
@@ -72,7 +73,7 @@ test('JOB-BQ14 measured and accepted quantities show per item and a claim is pre
     // 3–4. A new claim for the work order arrives pre-filled from the accepted quantity, and records it per item.
     await page.context().clearCookies();
     await financeRole.signIn(page);
-    await page.goto(`/projects/${fx.projectId}/contract`);
+    await openContractWork(page, `/projects/${fx.projectId}/contract`);
     await page.getByRole('button', { name: /new claim/i }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel(/^Bills$/i).selectOption(fx.workOrderId);

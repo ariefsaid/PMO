@@ -8,18 +8,19 @@ import { cn } from '@/src/components/shadcn/cn';
 export interface HelpPopoverProps {
   /** What the help is about; names the button ("About {{subject}}"). */
   subject: string;
+  ariaLabel?: string;
   children: React.ReactNode;
   className?: string;
   side?: PopoverPrimitive.Positioner.Props['side'];
 }
 
 /** A `?` button whose popover holds the explanation. Focus, Escape, outside-press and placement come from Base UI. */
-export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, children, className, side }) => {
+export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, ariaLabel, children, className, side }) => {
   const { t } = useTranslation('dashboard');
   return (
     <Popover>
       <PopoverTrigger
-        aria-label={t('helpPopover.label', 'About {{subject}}', { subject })}
+        aria-label={ariaLabel ?? t('helpPopover.label', 'About {{subject}}', { subject })}
         className={cn('touch-target grid size-6 shrink-0 cursor-help place-items-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&_svg]:size-3.5', className)}
       >
         <Icon name="help" />
@@ -28,3 +29,11 @@ export const HelpPopover: React.FC<HelpPopoverProps> = ({ subject, children, cla
     </Popover>
   );
 };
+
+/** An existing value or label that reveals its explanation when pressed. */
+export const TextHelp: React.FC<{ content: React.ReactNode; children: React.ReactNode }> = ({ content, children }) => (
+  <Popover>
+    <PopoverTrigger onClick={(event) => event.stopPropagation()} className="touch-target inline-flex min-w-0 cursor-help text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{children}</PopoverTrigger>
+    <PopoverContent align="start" className="max-w-[min(20rem,calc(100vw-2rem))] text-control leading-snug">{content}</PopoverContent>
+  </Popover>
+);

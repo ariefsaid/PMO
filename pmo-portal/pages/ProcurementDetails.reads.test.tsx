@@ -10,6 +10,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ReadsHarness } from '@/test/readInventory';
 import { recordReads, type ReadCall } from '@/test/readCalls';
 import ProcurementDetails from './ProcurementDetails';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const rec = (id: string, extra: Record<string, unknown> = {}) => ({ id, procurement_id: 'proc-001', org_id: 'org-1', created_at: '2026-01-10T00:00:00Z', files: [], ...extra });
 const procurement = (over: Record<string, unknown> = {}) => ({
@@ -72,13 +73,27 @@ describe('a purchase record opened on its Timeline', () => {
     expect(has(await open('Finance', 'timeline'), 'get_operational_waiting_route')).toBe(true);
   }, 60_000);
 
-  it('reads saved rental checks only for a purchase that has a supplier invoice', async () => {
-    expect(has(await open('Admin', 'timeline', { invoices: [] }), 'get_hourly_rental_checks')).toBe(false);
+  it('starts saved rental checks before the purchase reveals whether it has a supplier invoice', async () => {
+    expect(has(await open('Admin', 'timeline', { invoices: [] }), 'get_hourly_rental_checks')).toBe(true);
     expect(has(await open('Admin', 'timeline'), 'get_hourly_rental_checks')).toBe(true);
   }, 60_000);
 });
 
 describe('the other record tabs', () => {
+  it('waits for first content before reading the purchase rules and budget signal', async () => {
+    const calls = recordReads((c) => c.name === 'rest/procurements' && c.single ? procurement() : undefined);
+    const page = (ready: boolean) => <ReadsHarness role="Admin" path="/procurement/proc-001/files" route="/procurement/:procurementId/:tab?">
+      <AfterFirstDataContext.Provider value={ready}><ProcurementDetails /></AfterFirstDataContext.Provider>
+    </ReadsHarness>;
+    const view = render(page(false));
+    await waitFor(() => expect(calls.some((c) => c.name === 'rest/procurements')).toBe(true));
+    await waitFor(() => expect(view.queryByTestId('procurement-tabpanel-files')).toBeInTheDocument());
+    expect(calls.some((c) => c.name.includes('get_procurement_gates'))).toBe(false);
+    expect(calls.some((c) => c.name.includes('project_budget_positions'))).toBe(false);
+    view.rerender(page(true));
+    await waitFor(() => expect(calls.some((c) => c.name.includes('get_procurement_gates'))).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.name.includes('project_budget_positions'))).toBe(true));
+  }, 60_000);
   it('Items reads the stock list only when a line can be edited or names a stock item; every other tab never reads it', async () => {
     for (const tab of ['quotes', 'files', 'details']) expect(has(await open('Admin', tab), 'rest/stock_items'), tab).toBe(false);
     expect(has(await open('Executive', 'items'), 'rest/stock_items')).toBe(false);

@@ -20,7 +20,7 @@ import { useCrewMutations, useCrewSchedule, useCrewWorkOrders, useCrews, useWork
 import { useLeaveOnDate } from '@/src/hooks/useLeave';
 import { useReleaseHolds } from '@/src/hooks/useMedicalRelease';
 import type { ReleaseState } from '@/src/lib/repositories/medicalRelease';
-import type { RosterCrew, WorkOrderCrewRow } from '@/src/lib/repositories/crews';
+import type { RosterCrew, RosterMember, RosterRole, WorkOrderCrewRow } from '@/src/lib/repositories/crews';
 import { formatDay } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { WorkOrderPicker } from './CrewPickers';
@@ -91,6 +91,24 @@ const RosterCrewCard: React.FC<{ crew: RosterCrew; onLeave: ReadonlySet<string>;
   const headingId = `roster-crew-${crew.crew_id}`;
   const roleName = (id: string | null) => crew.roles.find((r) => r.standard_role_id === id)?.name ?? null;
   const noRole = crew.members.filter((m) => !m.standard_role_id).length;
+  const roleColumns: Column<RosterRole>[] = [
+    { key: 'role', header: t('crews:roleName', 'Crew role'), rowHeader: true, cell: (r) => r.name },
+    { key: 'placed', header: t('crews:placedOf', 'Placed'), kind: 'number', size: 96, minSize: 80,
+      cell: (r) => t('crews:placedCount', '{{placed}} of {{headcount}}', { placed: r.placed, headcount: r.headcount }) },
+    { key: 'shortfall', header: t('crews:shortfall', 'Shortfall'), kind: 'number', size: 96, minSize: 80, keepWhenBlank: true,
+      cell: (r) => (r.shortfall > 0 ? <span className="text-warning-foreground">{t('crews:short', '{{count}} short', { count: r.shortfall })}</span> : null) },
+  ];
+  const memberColumns: Column<RosterMember>[] = [
+    { key: 'person', header: t('crews:person', 'Person'), rowHeader: true,
+      cell: (m) => (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {m.display_name}
+          {onLeave.has(m.worker_id) && <StatusPill variant="neutral">{t('crews:leave.onLeave', 'On leave')}</StatusPill>}
+          {releaseHolds?.has(m.worker_id) && <StatusPill variant="warn">{releaseHolds.get(m.worker_id) === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>}
+        </span>
+      ) },
+    { key: 'role', header: t('crews:roleName', 'Crew role'), cell: (m) => <span className="text-muted-foreground">{roleName(m.standard_role_id) ?? t('crews:roleNotSet', 'Crew role not set')}</span> },
+  ];
   return (
     <Card role="region" aria-labelledby={headingId}>
       <CardHead id={headingId} actions={crew.shortfall > 0
@@ -99,22 +117,10 @@ const RosterCrewCard: React.FC<{ crew: RosterCrew; onLeave: ReadonlySet<string>;
       </CardHead>
       <CardPad>
         {crew.roles.length > 0 && (
-          <table className="mb-4 w-full text-sm">
-            <thead><tr className="border-b border-border text-muted-foreground">
-              <th scope="col" className="py-2 text-left font-normal">{t('crews:roleName', 'Crew role')}</th>
-              <th scope="col" className="w-24 py-2 text-right font-normal">{t('crews:placedOf', 'Placed')}</th>
-              <th scope="col" className="w-24 py-2 text-right font-normal">{t('crews:shortfall', 'Shortfall')}</th>
-            </tr></thead>
-            <tbody>
-              {crew.roles.map((r) => (
-                <tr key={r.standard_role_id} aria-label={r.name} className="border-b border-border last:border-b-0">
-                  <th scope="row" className="py-2 text-left font-normal text-foreground">{r.name}</th>
-                  <td className="py-2 text-right tabular-nums text-foreground">{t('crews:placedCount', '{{placed}} of {{headcount}}', { placed: r.placed, headcount: r.headcount })}</td>
-                  <td className="py-2 text-right tabular-nums">{r.shortfall > 0 && <span className="text-warning-foreground">{t('crews:short', '{{count}} short', { count: r.shortfall })}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="mb-4">
+            <DataTable<RosterRole> embedded sortable={false} rows={crew.roles} columns={roleColumns}
+              rowKey={(r) => r.standard_role_id} tableId={`roster-roles-${crew.crew_id}`} />
+          </div>
         )}
         {noRole > 0 && crew.roles.length > 0 && (
           <p className="mb-3 text-sm text-warning-foreground" data-testid="roster-no-role-note">
@@ -123,26 +129,8 @@ const RosterCrewCard: React.FC<{ crew: RosterCrew; onLeave: ReadonlySet<string>;
           </p>
         )}
         {crew.members.length === 0 ? <p className="text-sm text-muted-foreground">{t('crews:noMembersDay', 'Nobody is placed in this crew that day')}</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="border-b border-border text-muted-foreground">
-              <th scope="col" className="py-2 text-left font-normal">{t('crews:person', 'Person')}</th>
-              <th scope="col" className="py-2 text-left font-normal">{t('crews:roleName', 'Crew role')}</th>
-            </tr></thead>
-            <tbody>
-              {crew.members.map((m) => (
-                <tr key={m.worker_id} aria-label={m.display_name} className="border-b border-border last:border-b-0">
-                  <th scope="row" className="py-2 pr-3 text-left font-normal text-foreground">
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      {m.display_name}
-                      {onLeave.has(m.worker_id) && <StatusPill variant="neutral">{t('crews:leave.onLeave', 'On leave')}</StatusPill>}
-                      {releaseHolds?.has(m.worker_id) && <StatusPill variant="warn">{releaseHolds.get(m.worker_id) === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>}
-                    </span>
-                  </th>
-                  <td className="py-2 text-muted-foreground">{roleName(m.standard_role_id) ?? t('crews:roleNotSet', 'Crew role not set')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable<RosterMember> embedded sortable={false} rows={crew.members} columns={memberColumns}
+            rowKey={(m) => m.worker_id} tableId={`roster-members-${crew.crew_id}`} />
         )}
       </CardPad>
     </Card>

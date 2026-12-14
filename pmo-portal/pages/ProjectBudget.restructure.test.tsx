@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -8,6 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 
 const state = vi.hoisted(() => ({
+  budgetUsed: { percent: null as number | null, approximate: false, value: null as string | null },
   budget: { data: 0, isPending: false, isError: false, refetch: vi.fn() },
   versions: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   activationPrecheck: {
@@ -17,7 +18,7 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   position: {
-    actualsPending: false, actualsError: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [] as unknown[], unknown: 0,
+    actualsPending: false, actualsError: false, budgetPositionPending: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [] as unknown[], unknown: 0,
     ledgerBasis: 'erp' as 'erp' | 'pmo' | null, spent: null as number | null, openCommitment: null as string | null,
     consumption: null as string | null, consumptionVariance: null as string | null, budgetComparisonKnown: false,
     usedPercent: null as number | null, atRisk: false,
@@ -34,6 +35,7 @@ const state = vi.hoisted(() => ({
   releaseHold: vi.fn().mockResolvedValue(undefined),
   role: 'Project Manager',
   binding: { status: 'active' } as { status: string } | null,
+  bindingEnabled: vi.fn(),
   activate: vi.fn().mockResolvedValue({ pushState: 'pushed' }),
   archive: vi.fn().mockResolvedValue(undefined),
   clone: vi.fn().mockResolvedValue('v-clone'),
@@ -69,9 +71,10 @@ vi.mock('@/src/hooks/useBudget', () => ({
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => state.position }));
+vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: state.binding, isPending: false }) }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: (enabled?: boolean) => { state.bindingEnabled(enabled); return { data: enabled === false ? undefined : state.binding, isPending: false }; } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role, canImpersonate: false, viewAs: vi.fn() }),
@@ -113,7 +116,7 @@ vi.mock('@/src/lib/repositories/budgetProjection', async (importOriginal) => {
 });
 
 import ProjectBudget from './ProjectBudget';
-import { fetchBudgetComparison } from '@/src/lib/repositories/budgetProjection';
+import { fetchBudgetComparison, fetchBudgetPushStatus } from '@/src/lib/repositories/budgetProjection';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { BudgetVersionWithItems } from '@/src/lib/db/budgets';
 import { buildBudgetSummaryRows, committedTotal } from '@/src/lib/budget/budgetModel';
@@ -163,6 +166,7 @@ const renderPage = (initialEntries: string[] = ['/projects/p-1/budget']) => rend
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.budgetUsed = { percent: null, approximate: false, value: null };
   state.budget = { data: 0, isPending: false, isError: false, refetch: vi.fn() };
   state.versions = { data: [], isPending: false, isError: false, refetch: vi.fn() };
   state.activationPrecheck = {
@@ -172,7 +176,7 @@ beforeEach(() => {
     refetch: vi.fn(),
   };
   state.position = {
-    actualsPending: false, actualsError: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [], unknown: 0,
+    actualsPending: false, actualsError: false, budgetPositionPending: false, refetchActuals: vi.fn(), hasBudget: true, canSeeActual: true, rows: [], unknown: 0,
     ledgerBasis: 'erp', spent: null, openCommitment: null, consumption: null, consumptionVariance: null,
     budgetComparisonKnown: false, usedPercent: null, atRisk: false,
   };
@@ -188,6 +192,82 @@ beforeEach(() => {
 });
 
 describe('ProjectBudget Option A', () => {
+  it('does not read the ERP binding when the PMO ledger already enables forecast', () => {
+    state.position.ledgerBasis = 'pmo';
+    state.versions.data = [active()];
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('tab', { name: 'Forecast' })).not.toBeDisabled();
+  });
+  it('reads the ERP binding if the budget position cannot establish a PMO ledger', () => {
+    state.position.ledgerBasis = null;
+    state.versions.data = [active()];
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(true);
+  });
+  it('waits for the budget position before deciding whether the binding is needed', () => {
+    state.position.ledgerBasis = null;
+    state.position.budgetPositionPending = true;
+    renderPage();
+    expect(state.bindingEnabled).toHaveBeenLastCalledWith(false);
+  });
+  it('waits to read accounting status until the versions card approaches the viewport', async () => {
+    let notify: IntersectionObserverCallback | undefined;
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) { notify = callback; }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      state.role = 'Finance';
+      state.versions.data = [active() as unknown as BudgetVersionWithItems];
+      renderPage();
+      expect(screen.getByRole('region', { name: 'Budget versions' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Manage versions' })).toBeInTheDocument();
+      expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+      act(() => notify?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+      await waitFor(() => expect(fetchBudgetPushStatus).toHaveBeenCalledExactlyOnceWith('p-1'));
+      expect(await screen.findByText('Not enforced')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('loads the enforcement detail when opened before the versions card comes near', async () => {
+    class Observer { observe() {} disconnect() {} unobserve() {} takeRecords() { return []; } }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      state.role = 'Finance';
+      state.versions.data = [active() as unknown as BudgetVersionWithItems];
+      state.pushRows = [{ pushState: 'unstamped-activation', fiscalYear: 'FY-2026' }];
+      renderPage();
+      expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByText('Sources and budget enforcement'));
+      expect(await screen.findByText(/Clone the active version or edit the existing draft/)).toBeInTheDocument();
+      expect(fetchBudgetPushStatus).toHaveBeenCalledExactlyOnceWith('p-1');
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('does not read accounting status when there is no active version', async () => {
+    state.role = 'Finance';
+    state.versions.data = [];
+    renderPage();
+    await act(async () => {});
+    expect(screen.getByRole('region', { name: 'Budget versions' })).toBeInTheDocument();
+    expect(fetchBudgetPushStatus).not.toHaveBeenCalled();
+  });
+  it('shows the existing unbounded budget-used percentage beside spent when over budget', () => {
+    state.versions.data = [active() as unknown as BudgetVersionWithItems];
+    state.position.spent = 104;
+    state.position.ledgerBasis = 'pmo';
+    state.position.budgetComparisonKnown = true;
+    state.position.rows = [{ category: 'Labor', budget: 100, actual: 104 }];
+    state.budgetUsed = { percent: 104, approximate: false, value: '104%' };
+    renderPage();
+    const figures = screen.getByRole('region', { name: 'Budget figures' });
+    const spent = within(figures).getByText('Spent').closest('[data-testid="stat-tile"]')!;
+    expect(spent).toHaveTextContent('104% of budget');
+    expect(spent).not.toHaveTextContent('100% of budget');
+  });
   it('R2-P1b #12 labels the remaining figure as left after spend', () => {
     state.versions.data = [active() as unknown as BudgetVersionWithItems];
     state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];
@@ -325,12 +405,12 @@ describe('ProjectBudget Option A', () => {
     state.position.rows = [{ category: 'Labor', budget: 100, actual: 35 }];
     renderPage();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Open Labor budget details' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Labor budget details' }));
 
     const drawer = screen.getByRole('dialog', { name: 'Labor' });
     expect(screen.getByTestId('route-search')).toHaveTextContent('?open=Labor');
     expect(within(drawer).getByText('Records behind the spending')).toBeInTheDocument();
-    expect(within(drawer).getByText('Transaction-level ledger records are unavailable in the project finance summary.')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Transaction-level ledger records are unavailable in the project finance summary.')).toBeInTheDocument();
     expect(within(drawer).getByText('Notes')).toBeInTheDocument();
     expect(within(drawer).getByText('No category notes are recorded.')).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p-1/budget');
@@ -406,7 +486,7 @@ describe('ProjectBudget Option A', () => {
     expect(screen.getByText('You drafted or edited this version, so someone else must activate it.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
     expect(screen.getByTestId('budget-draft-editor')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /add line item/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /add line item/i })).toBeInTheDocument();
   });
 
   it('M8: Clone to revise selects the returned Draft in the version selector', async () => {
@@ -418,7 +498,7 @@ describe('ProjectBudget Option A', () => {
     });
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Manage versions' }));
-    const drawer = screen.getByRole('dialog', { name: 'Budget versions' });
+    const drawer = await screen.findByRole('dialog', { name: 'Budget versions' });
     await userEvent.click(within(drawer).getByRole('button', { name: 'Clone to revise' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clone version' }));
     // The versions drawer is still open (modal), so the selector behind it is out of the a11y tree: find it by label.

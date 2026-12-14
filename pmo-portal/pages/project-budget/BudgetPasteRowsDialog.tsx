@@ -1,3 +1,5 @@
+import { Table } from '@/src/components/shadcn/table';
+import { TableFrame } from '@/src/components/templates/table';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -276,8 +278,8 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
             </p>
 
             {preview.rows.length > 0 && preview.rows.length <= 500 && (
-              <div tabIndex={0} role="region" aria-label={t('budgetPaste.previewLabel', 'Preview')} className="max-h-72 overflow-auto rounded-md border border-border">
-                <table className="w-full min-w-[32rem] text-left text-sm">
+              <TableFrame inset tabIndex={0} role="region" aria-label={t('budgetPaste.previewLabel', 'Preview')} className="max-h-72 overflow-auto">
+                <Table containerClassName="contents" className="w-full min-w-[32rem] text-left text-sm">
                   <thead className="sticky top-0 bg-card">
                     <tr>
                       <th scope="col" className="px-2 py-1">{t('budgetPaste.col.row', 'Row')}</th>
@@ -307,8 +309,8 @@ const BudgetPasteRowsDialog: React.FC<BudgetPasteRowsDialogProps> = ({
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </Table>
+              </TableFrame>
             )}
           </>
         )}

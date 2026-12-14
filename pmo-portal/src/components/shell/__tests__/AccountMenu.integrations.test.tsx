@@ -19,6 +19,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 }));
 
 import { AccountMenu } from '../AccountMenu';
+import { i18next } from '@/src/lib/i18n';
 
 const open = async () => {
   const user = userEvent.setup();
@@ -30,6 +31,18 @@ const open = async () => {
 beforeEach(() => { h.m365 = true; });
 
 describe('FIN-S9: account menu hosts My integrations', () => {
+  it('requests text-size translations only when the account menu opens', async () => {
+    const translate = vi.spyOn(i18next, 't');
+    const user = userEvent.setup();
+    render(<MemoryRouter><AccountMenu /></MemoryRouter>);
+    const textSizeCalls = () => translate.mock.calls.filter(([key]) => String(key).startsWith('profilePreferences:textSize.'));
+    expect(textSizeCalls()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await screen.findByRole('menu');
+    expect(textSizeCalls().length).toBeGreaterThan(0);
+    translate.mockRestore();
+  });
+
   it('links to /integrations once, when the m365 entitlement is on', async () => {
     await open();
     const items = screen.getAllByRole('menuitem', { name: 'My integrations' });

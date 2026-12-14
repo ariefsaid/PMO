@@ -1,7 +1,10 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { Table } from '@/src/components/shadcn/table';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { SelectField } from '@/src/components/blocks/fields';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -134,12 +137,12 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
         <div className="space-y-3">
           <p>{description}</p>
           {stale && (
-            <div role="alert" className="rounded-md border border-warning/40 bg-warning/[0.07] px-3 py-2 text-sm text-foreground">
+            <StatusNotice tone="warning" flow role="alert">
               <p>{t('projectDetail.budget.modeReviewStale', 'The source lines, role, project dates, or fiscal-year calendar changed. Review the current lines before continuing.')}</p>
               <Button variant="outline" size="sm" className="mt-2" onClick={reviewCurrentLines}>
                 {t('projectDetail.budget.reviewCurrentLines', 'Review current lines')}
               </Button>
-            </div>
+            </StatusNotice>
           )}
           {witness.error && <p role="alert" className="text-sm text-destructive-text">{witness.error}</p>}
           {noCalendar && (
@@ -153,7 +156,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
             </p>
           )}
           <div className="max-h-[42vh] overflow-auto rounded-md border border-border">
-            <table className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
+            <Table containerClassName="contents" className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
               <thead className="sticky top-0 bg-muted text-left text-sm text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-3 py-2">{t('financeCopy.category', 'Category')}</th>
@@ -176,20 +179,20 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
                       <td className="px-3 py-2 text-right tabular-nums">{amount ? formattedAmount(amount) : '—'}</td>
                       {targetMode === 'per_year' && (
                         <td className="min-w-52 px-3 py-2">
-                          <label className="sr-only" htmlFor={`mode-year-${line.id}`}>
-                            {t('projectDetail.budget.fiscalYearForLine', 'Fiscal year for {{description}}', { description: descriptionText })}
-                          </label>
-                          <select
+                          <SelectField
                             id={`mode-year-${line.id}`}
-                            aria-label={t('projectDetail.budget.fiscalYearForLine', 'Fiscal year for {{description}}', { description: descriptionText })}
+                            hideLabel
+                            fullWidth
+                            label={t('projectDetail.budget.fiscalYearForLine', 'Fiscal year for {{description}}', { description: descriptionText })}
                             value={assignments[line.id] ?? ''}
-                            onChange={(event) => setAssignments((previous) => ({ ...previous, [line.id]: event.target.value }))}
-                            className="touch-target h-11 w-full rounded-md border border-input bg-background px-3 text-control text-foreground"
+                            onChange={(value) => setAssignments((previous) => ({ ...previous, [line.id]: value }))}
+                            className="min-h-11"
                             disabled={loading || stale || noCalendar}
-                          >
-                            <option value="">{t('projectDetail.budget.selectFiscalYear', 'Select fiscal year')}</option>
-                            {fiscalYearNames.map((year) => <option key={year} value={year}>{year}</option>)}
-                          </select>
+                            options={[
+                              { value: '', label: t('projectDetail.budget.selectFiscalYear', 'Select fiscal year') },
+                              ...fiscalYearNames.map((year) => ({ value: year, label: year })),
+                            ]}
+                          />
                         </td>
                       )}
                     </tr>
@@ -199,7 +202,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
                   <tr><td colSpan={targetMode === 'per_year' ? 4 : 4} className="px-3 py-3 text-muted-foreground">{t('projectDetail.budget.noBudgetLinesForMode', 'This Draft has no budget lines.')}</td></tr>
                 )}
               </tbody>
-            </table>
+            </Table>
           </div>
         </div>
       )}

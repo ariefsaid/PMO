@@ -1,3 +1,4 @@
+import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -29,7 +30,7 @@ const BASES: RateBasis[] = ['hourly', 'daily', 'monthly'];
 
 type ClassForm = { mode: 'add' } | { mode: 'rename'; row: LabourClass };
 
-export default function LabourCostSettings() {
+export default function LabourCostSettings({ showReadOnlyNotice = true }: { showReadOnlyNotice?: boolean }) {
   const { t } = useTranslation('administration');
   const may = usePermission();
   const canView = may('view', 'labourCost');
@@ -66,7 +67,7 @@ export default function LabourCostSettings() {
       notice={<>
         {enabledQ.isError && loadError(enabledQ.refetch)}
         {!enabledQ.isError && enabledQ.data === undefined && <ListState variant="loading" rows={2} />}
-        {!canManage && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
+        {!canManage && showReadOnlyNotice && <p className="text-muted-foreground">{t('labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</p>}
       </>}>
       {!enabledQ.isError && enabledQ.data !== undefined && <SettingRow label={t('labourCost.switchRow', 'Labour cost in money')}>
         <Checkbox checked={enabled} disabled={!canManage || m.setEnabled.isPending}
@@ -104,7 +105,7 @@ export default function LabourCostSettings() {
           {!ratesQ.isError && ratesQ.data && rates.length === 0 && <p className="text-muted-foreground">{t('labourCost.noRates', 'No rates yet. Hours with no rate stay as hours, with no money.')}</p>}
         </>}>
         {!ratesQ.isError && ratesQ.data && <>
-          {rates.length > 0 && <div className="overflow-x-auto px-4"><table className="w-full text-control" data-testid="labour-rates">
+          {rates.length > 0 && <div className="overflow-x-auto px-4"><Table containerClassName="contents" className="w-full text-control" data-testid="labour-rates">
             <thead><tr className="text-left text-muted-foreground">
               <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.appliesTo', 'Applies to')}</th>
               <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.class', 'Class')}</th>
@@ -124,7 +125,7 @@ export default function LabourCostSettings() {
                   <Button variant="ghost" size="sm" onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
                 </span></td>}
               </tr>))}</tbody>
-          </table></div>}
+          </Table></div>}
           {canManage && classes.some((c) => !c.archivedAt) && <SettingRow label={t('labourCost.addRate', 'Add rate')}>
             <Button variant="outline" size="sm" onClick={() => setRateForm(true)}>{t('labourCost.addRate', 'Add rate')}</Button>
           </SettingRow>}

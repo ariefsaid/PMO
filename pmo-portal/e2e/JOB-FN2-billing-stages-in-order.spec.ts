@@ -11,6 +11,7 @@ import { userClient } from './support/stockFixture';
 import { roleJobUser } from './support/roleJobUser';
 import { e2eDbContainer, runId, serviceClient } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { openContractWork } from './support/contractWork';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const VITE_ENV = loadEnv('development', process.cwd(), 'VITE_');
@@ -130,7 +131,7 @@ test('JOB-FN2 a claim moves through its billing stages in order', async ({ page 
   if (set.error) throw new Error(set.error.message);
 
   await financeManager.signIn(page);
-  await page.goto(`/projects/${projectId}/contract`);
+  await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
   await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);

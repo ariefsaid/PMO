@@ -1,0 +1,22 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
+vi.mock('@/src/components/integrations/IntegrationsView', () => ({ IntegrationsView: () => <p>Connections</p> }));
+vi.mock('@/src/components/feedback/FeedbackSurveysSetting', () => ({ FeedbackSurveysSetting: () => <p>Feedback</p> }));
+vi.mock('@/src/components/emailNotifications/EmailNotificationsSetting', () => ({ EmailNotificationsSetting: () => <p>Email</p> }));
+
+import IntegrationsPanel from './Integrations';
+
+describe('integration settings', () => {
+  it('puts one read-only note inside the settings card', async () => {
+    render(<IntegrationsPanel label={(name) => name} isOperator={false} orgId="org" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
+    const section = screen.getByRole('region', { name: 'Organization settings' });
+    const note = await within(section).findByText('Only an Admin can change this.');
+    expect(note).toHaveAttribute('data-slot', 'settings-readonly-notice');
+    expect(note.closest('[data-slot=settings-page-notice]')).toBeInTheDocument();
+  });
+});

@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,7 +42,7 @@ import DocumentsBulkBar from './DocumentsBulkBar';
 import { documentCategoryLabel } from '@/src/lib/documentCategories';
 import DocumentsDialogs, { transitionActionLabel } from './DocumentsDialogs';
 
-import { DataTable, type DataTableSelection, type SortState } from '@/src/components/templates/table';
+import { DataTable, TableFrame, type DataTableSelection, type SortState } from '@/src/components/templates/table';
 /** Rows per register page (the shared list pager's page size). */
 const DOCUMENT_PAGE_SIZE = 50;
 
@@ -185,8 +186,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const expiredCount = data?.expired ?? 0;
   const needsActionCount = missingCount + expiredCount;
   const relatedDocuments = useMemo(() => [...all, ...(data?.lineage ?? []), ...(data?.drawer ? [data.drawer] : [])], [all, data]);
-  const { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
+  const { fileInputRef, handleFileSelected, createWithFile, resetCreate, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
     useDocumentFiles(projectId, relatedDocuments, canEditDoc);
+  // #3487: a closed add form forgets the entry it saved without a file; the next form creates afresh.
+  useEffect(() => { if (!formTarget) resetCreate(); }, [formTarget, resetCreate]);
 
   const documentsById = useMemo(() => {
     const map = new Map<string, ProjectDocumentRow>();
@@ -535,7 +538,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
   return (
     <>
-    <ListPage embedded title={t('projectDetail.documents.title', 'Documents')}>
+    <ListPage embedded hideHeader title={t('projectDetail.documents.title', 'Documents')}>
     <div className="min-w-0">
       {microsoftEntry && (
         <MicrosoftEntry code={projectCode} onClose={() => setMicrosoftEntry(null)} onSelect={onSelectReference} />
@@ -581,10 +584,10 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
 
       {/* Selection actions and their failure report sit above the assembly, so the assembly stays one
           unbroken surface (toolbar seamed to its rows) whatever the selection is. */}
-      {bulkFailure && <div role="alert" className="mb-3 rounded-md border border-destructive/25 bg-destructive/[0.04] px-3 py-2 text-sm text-destructive-text">
+      {bulkFailure && <StatusNotice tone="error" subtle role="alert" className="mb-3">
         {bulkFailure.succeeded > 0 && <p>{t('projectDetail.documents.bulk.partialSuccess', 'Updated {{count}} document(s). Failed documents remain selected for retry.', { count: bulkFailure.succeeded })}</p>}
         <ul className="list-disc space-y-1 pl-5">{bulkFailure.failures.map((failure) => <li key={failure.id}>{failure.title}: {failure.headline}{failure.detail ? `. ${failure.detail}` : ''}</li>)}</ul>
-      </div>}
+      </StatusNotice>}
 
       {selectedDocuments.length > 0 && (
         <DocumentsBulkBar
@@ -622,9 +625,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         />
 
         {state === 'loading' && (
-          <div className="rounded-b-lg border border-border bg-card">
+          <TableFrame>
             <ListState variant="loading" rows={5} />
-          </div>
+          </TableFrame>
         )}
 
         {state === 'error' && (
@@ -642,7 +645,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         )}
 
         {documentsView === 'folders' && (state === undefined || state === 'empty') && (
-          <div className="overflow-hidden rounded-b-lg border border-border bg-card" data-testid="documents-folder-tree">
+          <TableFrame clip data-testid="documents-folder-tree">
             {folderRoots.length > 0 ? <LinkedFolderTree roots={folderRoots} /> : (
               // No linked folder: what is absent and the one control that fixes it (the same step as
               // the Add document menu's link option), on the heading's left edge.
@@ -655,20 +658,20 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
                 )}
               </div>
             )}
-          </div>
+          </TableFrame>
         )}
 
         {documentsView !== 'folders' && state === 'empty' && (
           // The empty register is one row in the same card, where the first row would be: what is
           // missing and how to start, on the heading's left edge. No second Add control (the toolbar's
           // is the one), no centred block floating in the card.
-          <div className="rounded-b-lg border border-border bg-card px-4 py-4" data-testid="documents-register-empty">
+          <TableFrame className="px-4 py-4" data-testid="documents-register-empty">
             <p className="text-control text-muted-foreground">{t('projectDetail.documents.emptyTitle', 'No documents yet')}</p>
-          </div>
+          </TableFrame>
         )}
 
         {documentsView !== 'folders' && state === undefined && (
-          <div className="overflow-hidden rounded-b-lg border border-border bg-card">
+          <TableFrame clip>
           <DataTable<ProjectDocumentRow>
             embedded
             rows={pagedRows}
@@ -689,7 +692,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             emptySub={t('projectDetail.documents.noSearchMatchSub', 'Try a different title, code, or category.')}
             tableId="project-detail-tabs-documentstab-table"
           />
-          </div>
+          </TableFrame>
         )}
       </div>
     </div>
@@ -729,10 +732,13 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
             throw Object.assign(new Error('View-only session'), { code: '42501' });
           }
           // One INSERT carries the reference (no empty intermediate row).
-          const created = await create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input);
-          // Q2: the create is not "added" until its file has landed or been refused out loud — a failed
-          // attach keeps the form open with the refusal, it never reads as a success.
-          if (file && !(await uploadNewFile(created.id, file))) return;
+          // Q2 / #3487 / F3: not "added" until its file has landed; a failure takes the entry away again
+          // (when the database allows it) and keeps the form open with the typed details for a retry.
+          if (!(await createWithFile(
+            () => create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input),
+            file,
+            (id) => remove.mutateAsync(id),
+          ))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);
         }}

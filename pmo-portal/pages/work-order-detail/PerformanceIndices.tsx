@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { PerformanceGate } from '@/src/components/performance/PerformanceGate';
 import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
@@ -95,9 +96,9 @@ export const PerformanceFigures: React.FC<{
       </dl>
       <div className="text-control text-muted-foreground">{(['cpi', 'spi'] as const).map((kind) => { const index = performance[kind]; return index.state !== 'value' && hidden(index) !== '—' ? <p key={kind} data-testid={`${idPrefix}-${kind}-hidden`}>{hidden(index)}</p> : null; })}</div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3 sm:gap-x-6">
-        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ev', 'Earned value')}</dt><dd className="tabular-nums" data-testid={`${idPrefix}-ev`}>{money(performance.ev)}</dd></div>
-        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.pv', 'Planned value')}</dt><dd className="tabular-nums" data-testid={`${idPrefix}-pv`}>{money(performance.pv)}</dd></div>
-        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ac', 'Actual cost')}</dt><dd className="tabular-nums" data-testid={`${idPrefix}-ac`}>{acText}</dd></div>
+        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ev', 'Earned value')}</dt><dd data-testid={`${idPrefix}-ev`}><Figure>{money(performance.ev)}</Figure></dd></div>
+        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd></div>
+        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ac', 'Actual cost')}</dt><dd data-testid={`${idPrefix}-ac`}><Figure>{acText}</Figure></dd></div>
       </dl>
       {(cv || sv) && (
         <ul className="space-y-1 text-control text-muted-foreground">

@@ -11,12 +11,12 @@ import { useAuth } from '@/src/auth/useAuth';
  * FR-BUD-006(a)). It mirrors the server-side `orgEmploysErpnext` predicate (an active erpnext binding)
  * and the way `IntegrationsView` learns a tier is connected (`getBinding(tier)?.status === 'active'`).
  */
-export function useErpnextBinding() {
+export function useErpnextBinding(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<IntegrationBinding | null>({
     queryKey: ['integrations', 'binding', orgId, 'erpnext'],
     queryFn: () => repositories.integrations.getBinding(orgId!, 'erpnext'),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }

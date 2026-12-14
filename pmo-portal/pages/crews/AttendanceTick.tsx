@@ -160,7 +160,95 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   };
 
   const presentCount = rows.filter((m) => state.people[m.worker_id]?.status === 'present').length;
+  const tickRows = rows.filter((m) => state.people[m.worker_id]);
   const mayRecordAny = canRecord || rows.some((m) => canMarkRow(m.worker_id));
+  const columns: Column<RosterMember>[] = [
+    { key: 'person', header: t('crews:person', 'Person'), kind: 'primary', rowHeader: true, size: 220, minSize: 180,
+      cell: (m) => m.display_name,
+      secondaryCell: (m) => {
+        const err = errors[m.worker_id];
+        const hold = releaseHolds.get(m.worker_id);
+        return (
+          <>
+            {hold && (
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <StatusPill variant="warn">{hold === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>
+                <span className="text-xs text-muted-foreground">{t('crews:release.heldReason', 'Cannot be recorded until their direct manager approves the medical release.')}</span>
+              </span>
+            )}
+            {m.followed && <span className="block text-xs text-muted-foreground">{t('crews:followedFrom', 'Followed from {{crew}}', { crew: m.from_crew_name ?? '—' })}</span>}
+            {m.followed && canManage && (
+              <Button variant="outline" size="sm" onClick={() => setUndoing(m)} disabled={busy}
+                aria-label={t('crews:undoFollowFor', 'Undo follow for {{name}}', { name: m.display_name })}>{t('crews:undoFollow', 'Undo follow')}</Button>
+            )}
+            {state.followers.includes(m.worker_id) && <span className="block text-xs text-muted-foreground">{t('crews:followedToday', 'Followed this crew today')}</span>}
+            {m.reported_absent && (
+              <span className="block text-sm text-muted-foreground" data-testid={`reported-absent-${m.worker_id}`}>
+                {t('crews:reportedAbsent', 'Reported absent: {{reason}}', { reason: m.reported_absent.reason === 'sick' ? t('crews:absentSick', 'sick') : t('crews:absentOther', 'other reason') })}
+                {m.reported_absent.note ? ` — ${m.reported_absent.note}` : ''}
+              </span>
+            )}
+            {err && <FieldError id={`tick-err-${m.worker_id}`}>{errorText(err)}</FieldError>}
+          </>
+        );
+      } },
+    { key: 'status', header: t('crews:statusHeader', 'Status'), size: 176, minSize: 160,
+      cell: (m) => {
+        const p = state.people[m.worker_id]!;
+        const hold = releaseHolds.get(m.worker_id);
+        const rowMay = canRecord || canMarkRow(m.worker_id);
+        const locked = !rowMay || busy || hold !== undefined;
+        const phoneControl = 'max-sm:min-h-11 max-sm:h-11';
+        return !rowMay && p.status === 'unmarked'
+          ? <span className="text-control text-muted-foreground">{t('crews:status.notYetPresent', 'Not yet present')}</span>
+          : <SelectField label={t('crews:statusFor', 'Status for {{name}}', { name: m.display_name })} hideLabel
+            className={`${phoneControl} min-w-40`}
+            value={p.status} onChange={(v) => setPerson(m.worker_id, { status: v as TickStatus })} disabled={locked}
+            options={STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))} />;
+      } },
+    { key: 'hours', header: t('crews:hours', 'Hours'), size: 104, minSize: 88,
+      cell: (m) => {
+        const p = state.people[m.worker_id]!;
+        const hold = releaseHolds.get(m.worker_id);
+        const rowMay = canRecord || canMarkRow(m.worker_id);
+        const locked = !rowMay || busy || hold !== undefined;
+        return (
+          <TextField label={t('crews:hoursFor', 'Hours for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
+            className="max-sm:min-h-11 max-sm:h-11"
+            value={p.hours} placeholder={state.defaultHours} onChange={(v) => setPerson(m.worker_id, { hours: v })}
+            disabled={locked || p.status !== 'present'} />
+        );
+      } },
+    ...(showOvertime ? [{
+      key: 'overtime', header: t('crews:overtime', 'Overtime'), size: 104, minSize: 88,
+      cell: (m: RosterMember) => {
+        const p = state.people[m.worker_id]!;
+        if (p.status !== 'present') return null;
+        const hold = releaseHolds.get(m.worker_id);
+        const rowMay = canRecord || canMarkRow(m.worker_id);
+        const locked = !rowMay || busy || hold !== undefined;
+        return (
+          <TextField label={t('crews:overtimeFor', 'Overtime for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
+            className="max-sm:min-h-11 max-sm:h-11"
+            value={p.overtime} placeholder={t('crews:overtime', 'Overtime')} onChange={(v) => setPerson(m.worker_id, { overtime: v })}
+            disabled={locked} />
+        );
+      },
+    } satisfies Column<RosterMember>] : []),
+    { key: 'reason', header: t('crews:reason', 'Reason'), size: 200, minSize: 160,
+      cell: (m) => {
+        const p = state.people[m.worker_id]!;
+        const hold = releaseHolds.get(m.worker_id);
+        const rowMay = canRecord || canMarkRow(m.worker_id);
+        const locked = !rowMay || busy || hold !== undefined;
+        return (
+          <TextField label={t('crews:reasonFor', 'Reason for {{name}}', { name: m.display_name })} hideLabel
+            className="max-sm:min-h-11 max-sm:h-11"
+            placeholder={t('crews:reason', 'Reason')}
+            value={p.reason} onChange={(v) => setPerson(m.worker_id, { reason: v })} disabled={locked} />
+        );
+      } },
+  ];
   const actions = mayRecordAny ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {canRecord && dirty && <span id="attendance-send-why" className="text-sm text-muted-foreground max-sm:sr-only">{t('crews:saveBeforeSending', 'Save attendance before sending the week.')}</span>}
@@ -178,84 +266,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
       <CardPad>
         {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
         {!canRecord && <p className="mb-3 text-control text-foreground">{t('crews:tickReadOnly', "Only this crew's Foreman or a crew manager ticks this roster.")}</p>}
-        {/* On a phone each person is one block: name, then the status word at full width, hours and overtime side by side, reason below.
-            Roles are explicit so the table reads the same to a screen reader when the layout is not a grid. */}
-        <table role="table" className="w-full text-sm max-sm:block">
-          <thead role="rowgroup" className="max-sm:sr-only"><tr role="row" className="text-left text-muted-foreground">
-            <th role="columnheader" scope="col" className="py-2 font-normal">{t('crews:person', 'Person')}</th>
-            <th role="columnheader" scope="col" className="py-2 font-normal">{t('crews:statusHeader', 'Status')}</th>
-            <th role="columnheader" scope="col" className="w-24 py-2 font-normal">{t('crews:hours', 'Hours')}</th>
-            {showOvertime && <th role="columnheader" scope="col" className="w-24 py-2 font-normal">{t('crews:overtime', 'Overtime')}</th>}
-            <th role="columnheader" scope="col" className="py-2 font-normal">{t('crews:reason', 'Reason')}</th>
-          </tr></thead>
-          <tbody role="rowgroup" className="max-sm:block">
-            {rows.map((m) => {
-              const p = state.people[m.worker_id];
-              if (!p) return null;
-              const err = errors[m.worker_id];
-              const hold = releaseHolds.get(m.worker_id);
-              const rowMay = canRecord || canMarkRow(m.worker_id);   // the recorder, or the manager recorded on this person
-              const locked = !rowMay || busy || hold !== undefined;
-              const phoneControl = 'max-sm:min-h-11 max-sm:h-11';
-              return (
-                <tr role="row" key={m.worker_id} aria-label={m.display_name} className="border-t border-border align-top sm:align-middle max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-2 max-sm:py-3">
-                  <th role="rowheader" scope="row" className="py-2 pr-2 text-left font-normal text-foreground max-sm:col-span-2 max-sm:p-0 max-sm:font-semibold">
-                    {m.display_name}
-                    {hold && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <StatusPill variant="warn">{hold === 'deferred' ? t('crews:release.status.deferred', 'Release deferred') : t('crews:release.status.pending', 'Release pending')}</StatusPill>
-                        <span className="text-xs text-muted-foreground">{t('crews:release.heldReason', 'Cannot be recorded until their direct manager approves the medical release.')}</span>
-                      </div>
-                    )}
-                    {m.followed && <span className="block text-xs text-muted-foreground">{t('crews:followedFrom', 'Followed from {{crew}}', { crew: m.from_crew_name ?? '—' })}</span>}
-                    {m.followed && canManage && (
-                      <Button variant="outline" size="sm" onClick={() => setUndoing(m)} disabled={busy}
-                        aria-label={t('crews:undoFollowFor', 'Undo follow for {{name}}', { name: m.display_name })}>{t('crews:undoFollow', 'Undo follow')}</Button>
-                    )}
-                    {state.followers.includes(m.worker_id) && <span className="block text-xs text-muted-foreground">{t('crews:followedToday', 'Followed this crew today')}</span>}
-                    {m.reported_absent && (
-                      <span className="block text-sm text-muted-foreground" data-testid={`reported-absent-${m.worker_id}`}>
-                        {t('crews:reportedAbsent', 'Reported absent: {{reason}}', { reason: m.reported_absent.reason === 'sick' ? t('crews:absentSick', 'sick') : t('crews:absentOther', 'other reason') })}
-                        {m.reported_absent.note ? ` — ${m.reported_absent.note}` : ''}
-                      </span>
-                    )}
-                    {err && <FieldError id={`tick-err-${m.worker_id}`}>{errorText(err)}</FieldError>}
-                  </th>
-                  <td role="cell" className="py-2 pr-2 max-sm:col-span-2 max-sm:p-0">
-                    {/* Nobody is present or absent by default: an un-recorded member reads "Not yet present" for every reader. */}
-                    {!rowMay && p.status === 'unmarked'
-                      ? <span className="text-control text-muted-foreground">{t('crews:status.notYetPresent', 'Not yet present')}</span>
-                      : <SelectField label={t('crews:statusFor', 'Status for {{name}}', { name: m.display_name })} hideLabel
-                      className={`${phoneControl} min-w-40`}
-                      value={p.status} onChange={(v) => setPerson(m.worker_id, { status: v as TickStatus })} disabled={locked}
-                      options={STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))} />}
-                  </td>
-                  <td role="cell" className={`py-2 pr-2 max-sm:p-0 ${showOvertime ? '' : 'max-sm:col-span-2'}`}>
-                    <span className="sm:hidden text-sm text-muted-foreground">{t('crews:hours', 'Hours')}</span>
-                    <TextField label={t('crews:hoursFor', 'Hours for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
-                      className={phoneControl}
-                      value={p.hours} placeholder={state.defaultHours} onChange={(v) => setPerson(m.worker_id, { hours: v })}
-                      disabled={locked || p.status !== 'present'} />
-                  </td>
-                  {showOvertime && <td role="cell" className="py-2 pr-2 max-sm:p-0">
-                    {p.status === 'present' && (
-                      <TextField label={t('crews:overtimeFor', 'Overtime for {{name}}', { name: m.display_name })} hideLabel inputMode="decimal"
-                        className={phoneControl}
-                        value={p.overtime} placeholder={t('crews:overtime', 'Overtime')} onChange={(v) => setPerson(m.worker_id, { overtime: v })}
-                        disabled={locked} />
-                    )}
-                  </td>}
-                  <td role="cell" className="py-2 max-sm:col-span-2 max-sm:p-0">
-                    <TextField label={t('crews:reasonFor', 'Reason for {{name}}', { name: m.display_name })} hideLabel
-                      className={phoneControl}
-                      placeholder={t('crews:reason', 'Reason')}
-                      value={p.reason} onChange={(v) => setPerson(m.worker_id, { reason: v })} disabled={locked} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <DataTable<RosterMember> embedded sortable={false} rows={tickRows} columns={columns}
+          rowKey={(m) => m.worker_id} tableId="attendance-tick-table" />
         <div className="mt-4 grid gap-4 border-t border-border pt-4 sm:grid-cols-[160px_minmax(0,1fr)]">
           <TextField label={t('crews:crewHours', 'Hours for the crew')} value={state.defaultHours} inputMode="decimal"
             onChange={(v) => { setDirty(true); setState((s) => ({ ...s, defaultHours: v })); }} disabled={!canRecord || busy} />

@@ -51,6 +51,8 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: () => ({ data: [{ id: 'u-fin1', full_name: 'Fina Author' }] }),
 }));
+const nameLookup = vi.hoisted(() => vi.fn(() => ({ data: [{ id: 'u-fin1', full_name: 'Fina Author' }] })));
+vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: nameLookup }));
 vi.mock('@/src/hooks/useCommandIntent', () => ({
   useCommandIntentMap: () => ({ intentFor: () => ({ id: 'i-1', idempotencyKey: 'k-1' }), release: vi.fn() }),
 }));
@@ -151,6 +153,7 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
       </FinanceI18nTestProvider>,
     );
     expect(screen.queryByText('Raised by')).not.toBeInTheDocument();
+    expect(nameLookup).toHaveBeenLastCalledWith(false);
     expect(screen.queryByText('Customer PO')).not.toBeInTheDocument();
     expect(screen.getByText('Line items are kept in the accounting system for this invoice.')).toBeInTheDocument();
     expect(screen.getByTestId('tax-basis')).toHaveTextContent('excl. tax');
@@ -265,6 +268,7 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     expect(panel).toHaveTextContent('Acme Energy');
     expect(panel).toHaveTextContent('PO-77');
     expect(panel).toHaveTextContent('Fina Author');
+    expect(nameLookup).toHaveBeenCalledWith(true);
     const lines = p.getByRole('list', { name: 'Line items' });
     expect(within(lines).getAllByRole('listitem')).toHaveLength(2);
     expect(lines).toHaveTextContent(/Site survey.*SVC.*2 × .*400,000.*800,000/);

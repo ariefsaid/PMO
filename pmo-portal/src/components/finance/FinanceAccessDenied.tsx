@@ -14,7 +14,7 @@ export interface FinanceAccessDeniedProps {
    * `area` (default): the finance area's page-level denied surface (Finance hub, Payables).
    * `reports`: the Reports surface's own heading and copy (the management pack).
    */
-  surface?: 'area' | 'reports';
+  surface?: 'area' | 'reports' | 'openingBalances';
   /** Overrides the back action; defaults to the dashboard. */
   onBack?: () => void;
 }
@@ -30,6 +30,17 @@ export const FinanceAccessDenied: React.FC<FinanceAccessDeniedProps> = ({ surfac
         title={t('managementPack.noAccessTitle', "You don't have access to Reports")}
         sub={t('managementPack.noAccessSub', 'Finance reports are available to Finance, Executive and Admin roles.')}
         backLabel={t('financeCopy.backToDashboard', 'Back to dashboard')}
+        onBack={back}
+      />
+    );
+  }
+
+  if (surface === 'openingBalances') {
+    // Opening balances are narrower than the finance area: Executive reads Finance but not this page.
+    return (
+      <AccessDenied
+        title={t('financeHub:openingBalances.noAccessTitle', 'Opening balances')}
+        sub={t('financeHub:openingBalances.noAccessDescription', 'Opening balances are available to Finance and Admin roles.')}
         onBack={back}
       />
     );

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import type { Role } from '@/src/auth/AuthContext';
+import { inboxKey } from '@/src/lib/approvals/inboxKey';
 import { readApprovalsInbox, type ApprovalsInboxRaw } from '@/src/lib/db/approvalsInbox';
 
 /** Query roots of the lists the inbox feeds; invalidating one of them (a decision was made) makes the shared result stale. */
@@ -10,7 +11,6 @@ const FED_ROOTS = new Set([
   'leave-requests', 'medical-releases', 'medical-release-can-enter', 'material-requests', 'work-order-acceptances',
   'waiting-decisions', 'decision-standing', 'timesheet-pushes-attention',
 ]);
-const inboxKey = (orgId: string | undefined, userId: string | undefined, role: Role | null) => ['approvals-inbox', orgId, userId, role] as const;
 
 /** `null` = this list reads for itself (a poll tick, or the inbox request failed). */
 type Reader = (consumer: readonly unknown[], polled: boolean) => Promise<ApprovalsInboxRaw | null>;

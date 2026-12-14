@@ -116,7 +116,7 @@ const renderAs = (role: Role) =>
   );
 
 const openFields = async () => {
-  await userEvent.click(screen.getByRole('button', { name: /^Add filter$/i }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Add filter$/i }, { timeout: 5000 }));
   await screen.findByRole('option', { name: 'Status' });
 };
 

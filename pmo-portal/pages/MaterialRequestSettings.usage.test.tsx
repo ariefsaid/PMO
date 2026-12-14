@@ -33,7 +33,7 @@ describe('AC-MUT-010 usage warning settings are Admin-only', () => {
   });
   it('an Admin sees both fields and the save button', () => {
     h.role = 'Admin';
-    render(<MemoryRouter><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/?section=usage-warnings']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Usage warnings' })).toBeInTheDocument();
     expect(screen.getByLabelText('First warning (% of plan)')).toBeInTheDocument();
     expect(screen.getByLabelText('Second warning (% of plan)')).toBeInTheDocument();

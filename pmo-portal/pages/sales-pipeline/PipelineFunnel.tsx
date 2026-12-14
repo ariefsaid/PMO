@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Funnel, type FunnelStage } from '@/src/components/blocks/Funnel';
+import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { formatMoneyLines, formatTileMoney, formatTableMoney } from '@/src/lib/format';
 import { type OpenFunnelStage, type SalesColumn } from '../../components/salesPipeline';
 import type { FunnelProjection } from './pipelineFunnelModel';
@@ -71,7 +72,9 @@ export const PipelineFunnel: React.FC<PipelineFunnelProps> = ({
   });
 
   return (
-    <section aria-label={t('sales.summaryLabel', 'Pipeline summary')} className="panel-card h-full p-[var(--panel-inset)]">
+    <Card role="region" aria-label={t('sales.summaryLabel', 'Pipeline summary')} className="h-full">
+      <CardHead>{t('sales.summaryLabel', 'Pipeline summary')}</CardHead>
+      <CardPad>
       {header && <div className="mb-2">{header}</div>}
       <Funnel
         stages={funnelStages}
@@ -95,6 +98,7 @@ export const PipelineFunnel: React.FC<PipelineFunnelProps> = ({
           {taxBasis}
         </p>
       )}
-    </section>
+      </CardPad>
+    </Card>
   );
 };

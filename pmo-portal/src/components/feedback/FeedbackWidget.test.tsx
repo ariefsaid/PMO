@@ -6,17 +6,19 @@ import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
 import idCatalogue from '../../../public/locales/id/common.json';
 import enCatalogue from '../../../public/locales/en/common.json';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 
 const h = vi.hoisted(() => ({
   enabled: true,
   live: true,
   published: 'survey-feedback' as string | null,
   show: vi.fn(),
+  lookups: 0,
 }));
 vi.mock('@/src/hooks/useFeedbackSurveys', () => ({ useFeedbackSurveysEnabled: () => h.enabled }));
 vi.mock('@/src/lib/analytics', () => ({
   surveysLive: () => h.live,
-  findSurvey: (_k: string, done: (id: string | null) => void) => done(h.published),
+  findSurvey: (_k: string, done: (id: string | null) => void) => { h.lookups += 1; done(h.published); },
   showSurvey: (...a: unknown[]) => h.show(...a),
   buildSurveyContext: (p: string) => ({ module: 'projects', route: p }),
 }));
@@ -36,10 +38,18 @@ beforeEach(() => {
   h.live = true;
   h.published = 'survey-feedback';
   h.show = vi.fn();
+  h.lookups = 0;
 });
 afterEach(() => vi.useRealTimers());
 
 describe('AC-PHO-105 Feedback button', () => {
+  it('defers feedback survey lookup until first content', () => {
+    const wrap = (ready: boolean) => <MemoryRouter><AfterFirstDataContext.Provider value={ready}><FeedbackWidget /></AfterFirstDataContext.Provider></MemoryRouter>;
+    const view = render(wrap(false));
+    expect(h.lookups).toBe(0);
+    view.rerender(wrap(true));
+    expect(h.lookups).toBe(1);
+  });
   it('is always there when the org switch is on, analytics is live and the survey is published; it never opens by itself', () => {
     mount();
     expect(screen.getByRole('button', { name: 'Feedback' })).toBeInTheDocument();

@@ -35,10 +35,11 @@ const IssueTypesCard: React.FC = () => {
   const live = (query.data ?? []).filter((x) => !x.archived_at);
 
   return (
-    <section id="issue-types" tabIndex={-1} className="scroll-mt-4" aria-labelledby="issue-types-heading">
+    <section id="issue-types" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="issue-types-heading">
+      <div>
       <h2 id="issue-types-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.issueTypes.title', 'Issue types')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('admin.issueTypes.helper', 'The types people choose when they raise an issue, and the groups the closing-time report uses. Renaming a type renames it on every issue that has it. Archiving hides a type from new issues; issues that already have it keep it.')}</p>
-      <div className="mt-4 space-y-3">
+      </div><div className="min-w-0 space-y-3">
         {error && <FieldError id="issue-types-error">{error}</FieldError>}
         {query.isError && !query.data ? (
           <ListState variant="error" title={t('admin.issueTypes.loadError', "Couldn't load the issue types")} onRetry={() => void query.refetch()} />

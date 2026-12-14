@@ -101,13 +101,17 @@ export default function MasterDataPage() {
 
   return (
     <ListPage
-      title={t('administration:odoo.master.title', 'Odoo directories')}
+      // With the tabs hidden (not connected), the title still names the directory the link opened.
+      title={showList ? t('administration:odoo.master.title', 'Odoo directories') : `${t('administration:odoo.master.title', 'Odoo directories')} · ${tabLabels[kind]}`}
       count={count}
       // The pager block under the list (#3478): one footer, padded like every list.
       pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
       paginationTotal={total}
       // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
       paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
+      sectionNavigation={showList ? (
+        <Tabs kind="section" items={tabs} value={kind} onChange={(k) => navigate(`/master-data/${k}`)} ariaLabel={t('administration:odoo.master.tabs', 'Directories')} idBase="odoo-master" />
+      ) : undefined}
       banner={conn && (
         <OdooConnectionBanner connection={conn.connection} binding={{ status: conn.status, activated: conn.activated }}>
           {!readable && (
@@ -123,10 +127,9 @@ export default function MasterDataPage() {
     >
       {showList && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 border-b border-border">
-            <Tabs items={tabs} value={kind} onChange={(k) => navigate(`/master-data/${k}`)} ariaLabel={t('administration:odoo.master.tabs', 'Directories')} idBase="odoo-master" className="mb-0 min-w-0 flex-1 border-b-0" />
-            <div className="w-full shrink-0 py-1.5 sm:w-56">
-            <SearchMini aria-label={t('administration:odoo.master.search', 'Search code or name')} placeholder={t('administration:odoo.master.search', 'Search code or name')} value={typed} onChange={(e) => setTyped(e.target.value)} type="search" />
+          <div className="flex justify-end py-1.5">
+            <div className="w-full shrink-0 sm:w-56">
+              <SearchMini aria-label={t('administration:odoo.master.search', 'Search code or name')} placeholder={t('administration:odoo.master.search', 'Search code or name')} value={typed} onChange={(e) => setTyped(e.target.value)} type="search" />
             </div>
           </div>
 

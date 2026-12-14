@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +40,7 @@ export const StockTransferSettings: React.FC = () => {
     <div className="my-3">
       <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{t('transferSettings.manage')}</Button>
       {open && (
-        <section className="mt-2 space-y-4 rounded-lg border border-border p-4" aria-label={t('transferSettings.manage')}>
+        <InsetSection className="mt-2 space-y-4" aria-label={t('transferSettings.manage')}>
           <ReservationSettings /><DsrStockIssueSetting />
           {(tags.data ?? []).length > 0 && (
             <div className="space-y-2">
@@ -60,7 +61,7 @@ export const StockTransferSettings: React.FC = () => {
                 </li>))}</ul>
             </div>)}
           {error && <p role="alert">{error}</p>}
-        </section>)}
+        </InsetSection>)}
     </div>
   );
 };

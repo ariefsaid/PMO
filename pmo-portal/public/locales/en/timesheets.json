@@ -1,6 +1,10 @@
 {
+  "weekProjectCount": "{{count}} projects",
+  "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
   "approvalQueue": {
+    "navLink": "Timesheet approvals",
+    "navLinkAwaiting": "Timesheet approvals · {{n}} awaiting",
     "unknownProject": "Unknown Project",
     "approved": "Timesheet approved",
     "approvedDetail": "{{name}}'s week approved",

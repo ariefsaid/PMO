@@ -28,6 +28,7 @@ import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 /**
  * MeetingDetail — the routable `/meetings/:id` record page (#526).
@@ -52,9 +53,11 @@ const MeetingDetail: React.FC = () => {
   const currentUserId = currentUser?.id ?? null;
 
   const query = useMeeting(meetingId);
-  const attendeesQuery = useMeetingAttendees(meetingId);
-  const grantsQuery = useMeetingGrants(meetingId);
-  const actionItemsQuery = useMeetingActionItems(meetingId);
+  const afterFirstData = useAfterFirstData();
+  const secondaryReady = afterFirstData && !query.isPending && Boolean(query.data);
+  const attendeesQuery = useMeetingAttendees(meetingId, secondaryReady);
+  const grantsQuery = useMeetingGrants(meetingId, secondaryReady);
+  const actionItemsQuery = useMeetingActionItems(meetingId, secondaryReady);
   const [headerEditing, setHeaderEditing] = useState(false);
   const { data: projects } = useProjectPickerOptions(headerEditing);
   const { archive, restore, remove, createActionItem } = useMeetingMutations();
@@ -185,13 +188,15 @@ const MeetingDetail: React.FC = () => {
   type MeetingTab = 'minutes' | 'actionitems';
   const tabs: { value: MeetingTab; label: string; count?: number }[] = [
     { value: 'minutes', label: t('meetings:record.tabs.minutes', 'Minutes') },
-    { value: 'actionitems', label: t('meetingDetail.actionItems.title', 'Action items'), count: actionItems.length },
+    { value: 'actionitems', label: t('meetingDetail.actionItems.title', 'Action items'), count: actionItemsQuery.isPending || actionItemsQuery.isError ? undefined : actionItems.length },
   ];
   const knownTab: MeetingTab = tabs.some((item) => item.value === tabParam) ? (tabParam as MeetingTab) : 'minutes';
   const goTab = (next: string) => navigate(`/meetings/${meeting.id}${next === 'minutes' ? '' : `/${next}`}`);
 
   return (
+    <div data-first-content="ready">
     <RecordShell
+      parentInBreadcrumb
       trail={[{ label: tMeetings('title', 'Meetings'), href: '/meetings' }, { label: meeting.title }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={
@@ -312,6 +317,7 @@ const MeetingDetail: React.FC = () => {
         onKeepEditing={() => setPendingLeave(null)}
       />
     </RecordShell>
+    </div>
   );
 };
 

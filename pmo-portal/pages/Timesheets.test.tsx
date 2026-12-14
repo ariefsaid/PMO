@@ -174,6 +174,9 @@ describe('Timesheets states', () => {
     tsState.isError = false;
     renderPage();
     expect(screen.getByTestId('timesheets-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('timesheets-empty')).toHaveClass('items-center');
+    expect(screen.getByTestId('page-header')).toHaveTextContent('0 projects');
+    expect(screen.getByTestId('page-header').closest('[data-slot="card"]')).not.toBeNull();
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
   it('error state with retry (AC-606)', () => {
@@ -210,17 +213,18 @@ describe('CW-6: Timesheets no longer hosts its own approvals queue', () => {
     tsState.isPending = false;
     tsState.isError = false;
     renderPage();
-    const link = screen.getByRole('link', { name: /team review/i });
+    expect(screen.queryByRole('link', { name: /team review/i })).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /timesheet approvals/i });
     expect(link).toHaveAttribute('href', '/approvals?scope=timesheets');
   });
 
-  it('CW-6/UX-062: the Team review link carries the awaiting count when sheets are pending (fix #8)', () => {
+  it('the approvals link carries the awaiting count when sheets are pending', () => {
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
     tsState.isPending = false;
     tsState.isError = false;
     awaitingState.data = [{ id: 'a1' }, { id: 'a2' }] as unknown[];
     renderPage();
-    const link = screen.getByRole('link', { name: /team review.*2 awaiting/i });
+    const link = screen.getByRole('link', { name: /timesheet approvals.*2 awaiting/i });
     expect(link.textContent).toContain('2');
     awaitingState.data = [];
   });
@@ -267,13 +271,13 @@ describe('Timesheets returned-for-changes edge state', () => {
 // ---------------------------------------------------------------------------
 
 describe('CW-6: Timesheets approvals cross-link badge', () => {
-  it('CW-6/UX-062: the Team review link reads plain "Team review" (no count) when nothing is pending', () => {
+  it('the approvals link has no count when nothing is pending', () => {
     // useTimesheetsAwaitingApproval returns [] (empty) by default in this file's mock
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
     tsState.isPending = false;
     tsState.isError = false;
     renderPage();
-    const link = screen.getByRole('link', { name: /^Team review$/i });
+    const link = screen.getByRole('link', { name: /^Timesheet approvals$/i });
     expect(link.textContent).not.toContain('0');
   });
 });
@@ -1140,9 +1144,9 @@ describe('#596: delete-row race', () => {
 
 
 // ---------------------------------------------------------------------------
-// S-28 — My time vs Team review (UX-062), saved/unsaved (UX-063), picker (RF-061)
+// S-28 — My time vs approvals (UX-062), saved/unsaved (UX-063), picker (RF-061)
 // ---------------------------------------------------------------------------
-describe('S-28: My time and Team review are distinct jobs (UX-062)', () => {
+describe('S-28: My time and approvals are distinct jobs (UX-062)', () => {
   beforeEach(() => {
     projectsState.data = ongoingProjects;
     awaitingState.data = [];
@@ -1151,13 +1155,13 @@ describe('S-28: My time and Team review are distinct jobs (UX-062)', () => {
     awaitingState.data = [];
   });
 
-  it('UX-062: an approver sees a labelled My time / Team review switch; My time is the current view', () => {
+  it('an approver sees My time and an approvals link; My time is current', () => {
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     const nav = screen.getByRole('navigation', { name: /timesheet views/i });
     expect(within(nav).getByText('My time')).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: /team review/i })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: /timesheet approvals/i })).toHaveAttribute(
       'href',
       '/approvals?scope=timesheets',
     );
@@ -1211,7 +1215,7 @@ describe('S-28: saved / unsaved state and Save (UX-063)', () => {
     await userEvent.type(mon, '3');
     expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent('Unsaved changes');
 
-    await userEvent.click(screen.getByRole('link', { name: /team review/i }));
+    await userEvent.click(screen.getByRole('link', { name: /timesheet approvals/i }));
     const dialog = screen.getByRole('alertdialog', { name: 'Discard your changes?' });
     expect(dialog).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));

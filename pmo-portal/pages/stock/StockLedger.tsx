@@ -1,10 +1,11 @@
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { parsePageParam } from '@/src/hooks/usePageParam';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
@@ -42,7 +43,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     // the day the stock actually moved. The posting day rides under it (muted, same size as the other
     // second lines) only when it is a different day; a same-day posting is said once, not twice.
     {
-      key: 'occurred', header: t('ledger.columns.occurred'), size: 106, minSize: 106, colClassName: 'md:whitespace-nowrap',
+      key: 'occurred', header: t('ledger.columns.occurred'), size: 100, minSize: 100, colClassName: 'md:whitespace-nowrap',
       cell: (r) => {
         const movedDay = formatDay(r.occurredOn);
         const postedDay = formatDay(r.postedAt);
@@ -62,7 +63,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     // Never on screen (`exportOnly`), still a column of the export: both dates travel to the spreadsheet.
     { key: 'when', header: t('ledger.columns.when'), exportOnly: true, cell: (r) => formatDay(r.postedAt), exportValue: (r) => r.postedAt },
     {
-      key: 'doc', header: t('ledger.columns.document'), rowHeader: true, size: 156, minSize: 156, colClassName: 'md:whitespace-nowrap',
+      key: 'doc', header: t('ledger.columns.document'), rowHeader: true, size: 145, minSize: 145, colClassName: 'md:whitespace-nowrap',
       // F9c ruling 4: the By column never fits beside Document below 1536, so there it leaves the table
       // (see the actor column) and the same fact becomes a muted third line under the kind — the reader
       // still learns who posted the movement, nothing is dropped.
@@ -79,7 +80,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       exportValue: (r) => r.documentNumber,
     },
     {
-      key: 'item', header: t('ledger.columns.item'), size: 160, minSize: 160, colClassName: 'md:whitespace-nowrap',
+      key: 'item', header: t('ledger.columns.item'), size: 145, minSize: 145, colClassName: 'md:whitespace-nowrap',
       // The item code stays intact on desktop; its column is wide enough for the seeded long codes.
       cell: (r) => (
         <div className="min-w-0">
@@ -90,23 +91,23 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       ),
       exportValue: (r) => r.itemCode,
     },
-    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 136, minSize: 136, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
+    { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
     {
-      key: 'project', header: t('ledger.columns.project'), size: 136, minSize: 136, colClassName: 'hidden lg:table-cell',
+      key: 'project', header: t('ledger.columns.project'), size: 120, minSize: 120, maxSize: 160, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
       // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
-      // code can be longer than its fixed 136px column, so the code emergency-breaks inside the cell
+      // code can be longer than its column, so the code emergency-breaks inside the cell
       // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
       cell: (r) => (r.projectName ? (<div className="min-w-0"><span className="block [overflow-wrap:anywhere] whitespace-normal text-sm">{r.projectName}</span><CodeText code={r.boqItemCode ?? ''} testId="stock-ledger-boq-code" className="block whitespace-normal [overflow-wrap:anywhere] record-id" /></div>) : null),
       exportValue: (r) => r.projectName ?? '',
     },
     {
-      key: 'delta', header: t('ledger.columns.change'), align: 'num', size: 144, minSize: 144, colClassName: 'md:whitespace-nowrap',
+      key: 'delta', header: t('ledger.columns.change'), align: 'num', size: 120, minSize: 120, colClassName: 'md:whitespace-nowrap',
       // Keep the signed quantity and its unit together; the full-width flex line also applies the
       // numeric column's right alignment to the cell content, matching its header.
       cell: (r) => <span data-testid="stock-ledger-change" className={`flex w-full min-w-0 max-w-full flex-nowrap items-baseline justify-end gap-x-1 whitespace-nowrap tabular-nums ${Number(r.qtyAfter) < 0 ? 'text-destructive-text' : ''}`}><span className="whitespace-nowrap">{r.qtyDelta.startsWith('-') ? '' : '+'}{formatQuantity(r.qtyDelta, loc)}</span>{' '}<span className="whitespace-nowrap">{r.unitCode}</span></span>,
       exportValue: (r) => r.qtyDelta,
     },
-    { key: 'after', header: t('ledger.columns.balance'), align: 'num', size: 84, minSize: 84, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(r.qtyAfter, loc)}</span>, exportValue: (r) => r.qtyAfter },
+    { key: 'after', header: t('ledger.columns.balance'), align: 'num', size: 75, minSize: 75, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatQuantity(r.qtyAfter, loc)}</span>, exportValue: (r) => r.qtyAfter },
   ];
   if (showCost) {
     cols.push(
@@ -114,8 +115,8 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
       // reachable alongside full-width codes.
       // F9d: one line per figure (`whitespace-nowrap`) — a hyphen or the space after a currency code is
       // otherwise a place the line may break, and the reader gets a minus with no number under it.
-      { key: 'vdelta', header: t('ledger.columns.valueChange'), align: 'num', size: 122, minSize: 122, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueDelta, currency, loc)}</span>, exportValue: (r) => r.valueDelta ?? '' },
-      { key: 'vafter', header: t('ledger.columns.valueBalance'), align: 'num', size: 122, minSize: 122, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueAfter, currency, loc)}</span>, exportValue: (r) => r.valueAfter ?? '' },
+      { key: 'vdelta', header: t('ledger.columns.valueChange'), align: 'num', size: 110, minSize: 110, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueDelta, currency, loc)}</span>, exportValue: (r) => r.valueDelta ?? '' },
+      { key: 'vafter', header: t('ledger.columns.valueBalance'), align: 'num', size: 110, minSize: 110, colClassName: 'md:whitespace-nowrap', cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatStockValue(r.valueAfter, currency, loc)}</span>, exportValue: (r) => r.valueAfter ?? '' },
     );
   }
   // F9c ruling 4: By shows on screen only from 2xl (1536px); below that its fact rides under Document.
@@ -145,6 +146,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   });
   const loaded = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
   const [search, setSearch] = useState('');
+  const [pageSize, setPageSize] = useState(50);
   const deferredSearch = useDeferredValue(search);
   const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
   const rows = useMemo(() => {
@@ -152,6 +154,21 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
   }, [loaded, deferredSearch]);
   const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
+  const loadedPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const requestedPage = parsePageParam(params.get('page') ?? '');
+  const page = Math.min(requestedPage, loadedPages);
+  const setPage = (next: number) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next > 1) updated.set('page', String(next)); else updated.delete('page');
+    return updated;
+  });
+  // A shared address can point past the first cursor page: follow cursors until it is available.
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = ledger;
+  useEffect(() => {
+    if (requestedPage > loadedPages && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [requestedPage, loadedPages, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 
   const columns: Column<StockLedgerRow>[] = useMemo(
@@ -165,12 +182,12 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const state: 'loading' | 'empty' | 'error' | undefined =
     (ledger.isError && !ledger.isFetchNextPageError) || items.isError || warehouses.isError
       ? 'error'
-      : ledger.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+      : ledger.isPending ? 'loading' : rows.length === 0 && !ledger.hasNextPage ? 'empty' : undefined;
   const filtered = Boolean(itemId || warehouseId || from || to || documentId || (!fixedProject && projectId));
 
   const body = (
     <>
-      {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
+      {state === 'loading' && <ListState variant="loading" rows={6} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')}
           onRetry={() => { void ledger.refetch(); void items.refetch(); void warehouses.refetch(); }} />
@@ -181,11 +198,15 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
           <DataTable<StockLedgerRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`, r.kind) : r.warehouseCode)}
             groupHeaderSpan
-            total={total}
-            hasMore={Boolean(ledger.hasNextPage)}
-            isLoadingMore={ledger.isFetchingNextPage}
-            onLoadMore={() => void ledger.fetchNextPage()}
-            loadMoreLabel={t('ledger.loadMore')} />
+            state={rows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t(filtered || search.trim() ? 'ledger.states.noMatch' : 'ledger.states.empty')}
+            emptySub={t(filtered || search.trim() ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')}
+            total={rows.length}
+            paginateRows
+            pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
+              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+              onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
+            footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />
           {!ledger.hasNextPage && <p className="mt-3 text-center text-sm text-muted-foreground">{t('ledger.end', { count: total })}</p>}
           {ledger.isFetchNextPageError && (
             /* C1: a failed next page must not leave the trace looking complete. */
@@ -214,9 +235,11 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     { key: 'document', label: t('ledger.filters.oneDocument'), kind: 'text' as const },
   ];
   return (
-    <ListPage
+    <ListPage sectionNavigation={<StockTabs />}
       title={t('ledger.title')}
       count={total}
+      countLine={ledger.data ? t(ledger.hasNextPage ? 'ledger.countLoaded' : 'ledger.countLine', { count: rows.length,
+        defaultValue: ledger.hasNextPage ? '{{count}} ledger entries loaded' : '{{count}} ledger entries' }) : undefined}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('ledger.columns.document'),
@@ -243,9 +266,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
       }}
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('ledger.title')} /> }}
-      showing={{ shown: rows.length, total: total ?? rows.length }}
+      showing={state === undefined ? { shown: rows.length, total: total ?? rows.length } : undefined}
     >
-      <StockTabs />
       {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
       {body}
       {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}

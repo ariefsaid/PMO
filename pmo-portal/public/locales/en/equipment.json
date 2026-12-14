@@ -1,4 +1,11 @@
 {
+  "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "created": "Asset added" },
+  "recordFrame": {
+    "allocations": "Usage and costs assigned to projects.",
+    "costing": "Current costing and its history.",
+    "usage": "Work and usage recorded by month.",
+    "documents": "Documents and expiry dates for this record."
+  },
   "allocations": {
     "amount": "Amount",
     "basis": "Basis",
@@ -18,6 +25,10 @@
     "usageOnly": "Usage recorded; no costing set"
   },
   "assets": {
+    "overview": "Overview",
+    "countLine_one": "{{count}} asset",
+    "countLine_other": "{{count}} assets",
+    "loadedCount": "{{count}} assets loaded, more available",
     "archive": "Archive",
     "archiveBody": "{{name}} leaves the pickers. Its past usage and costing stay.",
     "archiveConfirm": "Archive asset",
@@ -85,6 +96,7 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "loadedCount": "{{count}} machines loaded, more available",
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
     "noProof": "No proof",
     "views": "Availability views",
@@ -299,14 +311,14 @@
     "standbyCounts": "standby counts",
     "standbyHelper": "Without a standby rate, standby is recorded but charges nothing.",
     "standbyRate": "Standby rate per unit (optional)",
-    "standbyRateLine": "Standby {{rate}} per {{unit}}",
+    "standbyRateLine": "Standby: {{rate}} per {{unit}}",
     "state": "State",
     "title": "Costing",
     "usageUnit": "Count usage in",
     "version": "Version",
     "voided": "Voided",
     "workRate": "Work rate per unit",
-    "workRateLine": "Work {{rate}} per {{unit}}",
+    "workRateLine": "Work: {{rate}} per {{unit}}",
     "effectiveFromHelp": "Earlier months keep their current setting."
   },
   "driver": {
@@ -567,6 +579,8 @@
     "loadedScope": "{{count}} rented machines from the loaded equipment pages; other machines are excluded."
   },
   "home": {
+    "countLine": "{{count}} machines",
+    "countLine_one": "{{count}} machine",
     "newEquipment": "New equipment",
     "links": "Equipment pages",
     "hoursLog": "Hours log",
@@ -575,7 +589,8 @@
     "register": "All equipment and rental terms",
     "emptyCan": "Add the first machine with New equipment.",
     "firstPage": "Showing the first {{count}} machines. The rest are under Availability.",
-    "machines": "Machines and today's status"
+    "machines": "Machines and today's status",
+    "machineCount": "Machines"
   },
   "hourly": {
     "contracted": "Contracted hours",

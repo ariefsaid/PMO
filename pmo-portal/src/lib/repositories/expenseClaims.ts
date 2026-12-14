@@ -19,7 +19,10 @@ import {
   getExpenseAdvanceAgingTotals,
 } from '@/src/lib/db/expenseClaims';
 import { wrap } from './repositoryErrors';
+import type { supabase } from '@/src/lib/supabase/client';
 import type { ExpenseClaimRepository } from './contracts/expenses';
+
+export const sessionExpenseReads = { page: (client: typeof supabase, filters: Parameters<typeof listExpenseClaimsPage>[0], page: number) => wrap(() => listExpenseClaimsPage(filters, page, client)) };
 
 export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),

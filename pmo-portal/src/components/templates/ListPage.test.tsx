@@ -32,6 +32,12 @@ describe('ListPage template', () => {
     expect(screen.getByText('the rows')).toBeInTheDocument();
   });
 
+  it('shows a descriptive count line once under the title', () => {
+    renderPage({ count: 24, countLine: '24 orders, 3 need approval', searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('24 orders, 3 need approval');
+    expect(screen.queryByText('24')).not.toBeInTheDocument();
+  });
+
   it('draws no card around a page with no list controls, so its sections are not pressed against a card edge', () => {
     const { unmount } = renderPage();
     expect(screen.getByText('the rows').closest('[data-slot="card"]')).toHaveClass('border-0', 'bg-transparent');
@@ -53,7 +59,7 @@ describe('ListPage template', () => {
     renderPage({ summary: { cards: [{ ...cards[0], onClick: onNeeds, active: true }, cards[1]] } });
     const needs = screen.getByTestId('card-needs');
     expect(within(needs).getByText('$289K')).toBeInTheDocument();
-    expect(within(needs).getByText('3 orders')).toBeInTheDocument();
+    expect(needs).toHaveTextContent('3 orders');
     expect(needs).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(needs);
     expect(onNeeds).toHaveBeenCalledTimes(1);
@@ -76,6 +82,22 @@ describe('ListPage template', () => {
     expect(within(menu).getByRole('option', { name: 'All 24' })).toBeInTheDocument();
     await userEvent.selectOptions(menu, 'needs');
     expect(onChange).toHaveBeenCalledWith('needs');
+  });
+
+  it('keeps status views in the toolbar as a single selectable menu', async () => {
+    const onChange = vi.fn();
+    renderPage({
+      viewsConfig: { ariaLabel: 'Order lists', value: 'all', onChange, options: [
+        { value: 'all', label: 'All', count: 24 }, { value: 'open', label: 'Open', count: 3, testId: 'open-view' },
+      ] },
+      searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+    });
+    const toolbar = screen.getByTestId('list-page-toolbar');
+    const menu = within(toolbar).getByRole('combobox', { name: 'Order lists' });
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search orders' })).toBeInTheDocument();
+    expect(screen.getByTestId('open-view')).toBeInTheDocument();
+    await userEvent.selectOptions(menu, 'open');
+    expect(onChange).toHaveBeenCalledWith('open');
   });
 
   it('reports what is typed in the search box', async () => {
@@ -105,6 +127,20 @@ describe('ListPage template', () => {
     });
     expect(screen.getByRole('combobox', { name: 'Order lists' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saved views' })).toBeInTheDocument();
+  });
+
+  it('shows the page size at the left of the pager', () => {
+    renderPage({ pagination: { page: 1, pageSize: 50, onPageChange: () => {} }, paginationTotal: 100, paginationShown: 50 });
+    expect(screen.getByText('Rows per page')).toBeInTheDocument();
+    expect(screen.getByText('50')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeInTheDocument();
+  });
+
+  it('lets a list change its page size when it supplies a handler', async () => {
+    const onPageSizeChange = vi.fn();
+    renderPage({ pagination: { page: 1, pageSize: 50, onPageChange: () => {}, onPageSizeChange }, paginationTotal: 100, paginationShown: 50 });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '25');
+    expect(onPageSizeChange).toHaveBeenCalledWith(25);
   });
 
   it('says how many rows are shown', () => {

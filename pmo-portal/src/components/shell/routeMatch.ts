@@ -53,6 +53,13 @@ export const MODULES: ModuleDef[] = NAV_REGISTRY.map((entry) => ({
   ...(entry.permission && entry.paletteChecksPermission ? { permission: entry.permission } : {}),
 }));
 
+/** Whether the real user's top-bar breadcrumb may link to this parent route. */
+export function canOpenBreadcrumbParent(href: string | undefined, realRole: string | null): boolean {
+  if (!href || !realRole) return true;
+  const destination = MODULES.find((module) => module.path === href.split('?')[0]);
+  return !destination?.roles || (destination.roles as string[]).includes(realRole);
+}
+
 /**
  * Returns the subset of MODULES visible to the given role (AC-W3-N3 + AC-W3-N4).
  *
@@ -126,17 +133,20 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/stock/new/adjustment': '/stock',
   // #1519: the asset reference list is part of Equipment.
   '/equipment/assets': '/equipment',
-  '/equipment/expiring': '/equipment',
+  '/equipment/expiring': '/expiring-documents',
   '/equipment/availability': '/equipment',
   // #2700: the monthly equipment plan is reached from Procurement (its Back bar names it).
   '/equipment-plans': '/procurement',
-  '/equipment-plans/settings': '/procurement',
-  '/purchase-types/settings': '/procurement',
-  // #2681, #2682: the billing board and the billing plan are pages of the Receivables area, not rail modules.
-  '/finance/billing-board': '/finance/receivables',
-  '/finance/billing-plan': '/finance/receivables',
+  '/equipment-plans/settings': '/administration',
+  '/purchase-types/settings': '/administration',
+  '/material-requests/settings': '/administration',
+  // Billing board and billing plan have their own rail entries.
+  '/finance/receivables/invoices': '/finance/receivables',
+  '/finance/receivables/payments': '/finance/receivables',
+  '/finance/opening-balances': '/finance',
   // 1124d-rolescreens: HR Officer read-only timesheet review list sits under Timesheets.
   '/timesheets/review': '/timesheets',
+  '/site-reports/crews': '/site-reports',
   // M8: Work in hand under Projects highlights Projects in the rail.
   '/projects/work-in-hand': '/projects',
   // #2584: progress certificates are reached from Procurement and belong to it.
@@ -145,6 +155,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
 
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
+  if (pathname === '/administration' || pathname.startsWith('/administration/') || pathname.startsWith('/master-data/')) return '/administration';
+  if (pathname === '/equipment/assets' || pathname.startsWith('/equipment/assets/')) return '/equipment/assets';
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
   // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
   if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
@@ -157,6 +169,7 @@ export function railParentForPath(pathname: string): string | undefined {
 
 export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }> = {
   '/purchase-types/settings': { label: 'Purchase types', i18nKey: 'purchaseTypes:settings.title' }, // i18n-exempt: translated at render
+  '/material-requests/settings': { label: 'Material request settings', i18nKey: 'materialRequests:settings.title' }, // i18n-exempt: translated at render
   '/erp-purchases': { label: 'ERPNext documents not in a purchase', i18nKey: 'finance:erpLinks.orphansTitle' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/documents': { label: 'Documents', i18nKey: 'stock:tabs.documents' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/materials': { label: 'Materials', i18nKey: 'stock:tabs.materials' }, // i18n-exempt: fallback label is replaced from i18nKey at render
@@ -180,9 +193,10 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/equipment/expiring': { label: 'Expiring documents', i18nKey: 'equipment:nav.expiring' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/equipment-plans': { label: 'Monthly equipment plan', i18nKey: 'equipmentPlans:title' }, // i18n-exempt: translated at render
   '/equipment-plans/settings': { label: 'Monthly plan settings', i18nKey: 'equipmentPlans:settings.title' }, // i18n-exempt: translated at render
-  '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated at render
-  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated at render
+  '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
+  '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb // i18n-exempt: translated at render
   '/timesheets/review': { label: 'Timesheet review', i18nKey: 'timesheets:review.title' }, // i18n-exempt: translated at render
+  '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
 };
@@ -231,12 +245,8 @@ const administrationBreadcrumbForPath = (
  * - Detail route (`/projects/:id`, incl. the `/budget` deep-link variant)
  *   → `[Projects (link) > <record>]`, where the module segment navigates to its
  *   index via the passed-in `navigate` fn so the helper stays pure (AC-NAV-004).
- *   The record segment uses `recordLabel` once the cached list resolves it; on a
- *   cold deep-link while the list is still loading it shows a neutral "Loading…"
- *   — never the raw URL id (fixes the M3/M4 UUID leak). Once the list has
- *   RESOLVED but the record is still absent (a genuine not-found, e.g. a bad id),
- *   it resolves to a friendly "Not found" label instead of a perpetual
- *   "Loading…" (item I) — driven by the `recordResolved` flag.
+ *   The record segment uses `recordLabel` when known; until then only its parent
+ *   appears. A resolved but absent record gets a localized "Not found" label.
  * - Placeholder route (`/companies`, `/tasks`, …) → its own page label, not
  *   "Dashboard" (AC-NAV-005), via the `PLACEHOLDER_TITLES` map.
  * - Unknown route → a single Dashboard crumb (the `*` route renders the
@@ -244,8 +254,7 @@ const administrationBreadcrumbForPath = (
  *
  * `navigate` is optional so the helper is testable in isolation; when omitted
  * the module-segment crumb carries a safe no-op `onClick` so it still renders as
- * a link. `recordResolved` defaults to false (still loading) so callers that
- * don't pass it keep the prior cold-deep-link "Loading…" behavior.
+ * a link. `recordResolved` defaults to false while the record is unresolved.
  *
  * Model B (ADR-0020, AC-IXD-PROJ-005, FIX-2): `/projects/:id` is the ONE canonical detail route for
  * every project/opportunity, so its breadcrumb ancestry is ALWAYS the module's own "Projects"
@@ -282,6 +291,18 @@ export function breadcrumbForPath(
     return [{ label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
       i18nKey: 'financeHub:hub.title' }];
   }
+  const financeSpecialPages: Record<string, { label: string; i18nKey: string }> = {
+    '/finance/billing-board': { label: 'Billing board', i18nKey: 'finance:billingBoard.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+    '/finance/billing-plan': { label: 'Billing plan', i18nKey: 'finance:billingPlan.title' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+    '/finance/opening-balances': { label: 'Opening balances', i18nKey: 'financeHub:hub.openingBalances' }, // i18n-exempt: translated from i18nKey by Breadcrumb
+  };
+  if (financeSpecialPages[pathname]) {
+    return [
+      { label: 'Finance', // i18n-exempt: translated from i18nKey by Breadcrumb
+        i18nKey: 'financeHub:hub.title', href: '/finance', onClick: () => navigate?.('/finance') },
+      financeSpecialPages[pathname],
+    ];
+  }
   const invoiceRecord = /^\/sales-invoices\/[^/]+$/.test(pathname);
   const paymentRecord = /^\/incoming-payments\/[^/]+$/.test(pathname);
   if (invoiceRecord || paymentRecord) {
@@ -301,7 +322,9 @@ export function breadcrumbForPath(
         i18nKey: 'workInHand:title' },
     ];
   }
-  const financeArea = pathname.match(/^\/finance\/(receivables|payables|reports|statements)$/)?.[1];
+  const financeArea = /^\/finance\/receivables\/(invoices|payments)$/.test(pathname)
+    ? 'receivables'
+    : pathname.match(/^\/finance\/(receivables|payables|reports|statements)$/)?.[1];
   if (financeArea) {
     const labels: Record<string, string> = {
       receivables: 'Receivables',
@@ -342,6 +365,7 @@ export function breadcrumbForPath(
   const childCrumb = CHILD_PAGE_CRUMB[pathname];
   const childParent = MODULES.find((m) => m.path === RAIL_PARENT_FOR_PATH[pathname]);
   if (childCrumb && childParent) {
+    if (childParent.labelKey === childCrumb.i18nKey) return [childCrumb];
     return [
       {
         label: childParent.label,
@@ -402,7 +426,7 @@ export function breadcrumbForPath(
     // states localize like every other breadcrumb label (UXS-006).
     const viewCrumb = recordResolved || recordLabel
       ? { label: recordLabel || 'Not found', ...(recordLabel ? {} : { i18nKey: 'shell.breadcrumb.recordNotFound' }) }
-      : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+      : undefined;
     return [
       {
         label: 'My Views', // i18n-exempt: fallback label is replaced from i18nKey at render
@@ -416,7 +440,7 @@ export function breadcrumbForPath(
       // (tidy audit TA-012) — never the record Loading/Not-found crumbs.
       ...(pathname === '/views/new'
         ? [{ label: 'New View', i18nKey: 'viewBuilder.newView' }] // i18n-exempt: fallback label is replaced from i18nKey at render
-        : [viewCrumb]),
+        : viewCrumb ? [viewCrumb] : []),
     ];
   }
 
@@ -434,11 +458,7 @@ export function breadcrumbForPath(
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
-      recordLabel
-        ? { label: recordLabel }
-        : recordResolved
-          ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-          : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []), // i18n-exempt: fallback label is replaced from i18nKey at render
     ];
   }
 
@@ -459,11 +479,11 @@ export function breadcrumbForPath(
   //   project-less meeting task: Meetings > meeting > task
   //   standalone task: My Tasks > task
   if (/^\/tasks\/[^/]+$/.test(pathname)) {
-    const taskCrumb: BreadcrumbPart = recordLabel
+    const taskCrumb: BreadcrumbPart | undefined = recordLabel
       ? { label: recordLabel }
       : recordResolved
         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+        : undefined;
     if (taskTrail?.projectId) {
       const wo = taskTrail.workOrder;
       const tasksHref = taskTrail.workOrderId
@@ -474,7 +494,7 @@ export function breadcrumbForPath(
         ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
         ...(wo?.label ? [{ label: wo.label, href: `/work-orders/${wo.id}`, onClick: () => navigate?.(`/work-orders/${wo.id}`) }] : []),
         { label: 'Tasks', i18nKey: 'projectDetail.tabs.tasks', href: tasksHref, onClick: () => navigate?.(tasksHref) }, // i18n-exempt: translated at render
-        taskCrumb,
+        ...(taskCrumb ? [taskCrumb] : []),
       ];
     }
     if (taskTrail?.meetingId) {
@@ -482,12 +502,20 @@ export function breadcrumbForPath(
       return [
         { label: MODULES.find((module) => module.path === '/meetings')?.label ?? 'Meetings', i18nKey: 'shell.nav.meetings', href: '/meetings', onClick: () => navigate?.('/meetings') }, // i18n-exempt: translated at render
         ...(meeting ? [{ label: meeting.title, href: `/meetings/${meeting.id}`, onClick: () => navigate?.(`/meetings/${meeting.id}`) }] : []),
-        taskCrumb,
+        ...(taskCrumb ? [taskCrumb] : []),
       ];
     }
     return [
       { label: MODULES.find((module) => module.path === '/my-tasks')?.label ?? 'My Tasks', i18nKey: 'shell.nav.myTasks', href: '/my-tasks', onClick: () => navigate?.('/my-tasks') }, // i18n-exempt: translated at render
-      taskCrumb,
+      ...(taskCrumb ? [taskCrumb] : []),
+    ];
+  }
+
+  // Assets have their own register, distinct from the Equipment overview.
+  if (/^\/equipment\/assets\/[^/]+$/.test(pathname)) {
+    return [
+      { ...CHILD_PAGE_CRUMB['/equipment/assets'], href: '/equipment/assets', onClick: () => navigate?.('/equipment/assets') },
+      ...(recordLabel ? [{ label: recordLabel }] : recordResolved ? [{ label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }] : []), // i18n-exempt: fallback label is replaced from i18nKey at render
     ];
   }
 
@@ -499,11 +527,7 @@ export function breadcrumbForPath(
       // (covers `/projects/:id` and the `/projects/:id/budget` deep-link).
       const isDetail = !indexMatch && pathname.startsWith(`${m.path}/`);
       if (isDetail) {
-        // recordLabel resolved → the record name; still loading → "Loading…";
-        // resolved-but-absent (bad id / deleted) → "Not found", never a
-        // perpetual "Loading…" once the error card has rendered (item I).
-        // Both state crumbs share the shell vocabulary keys so the states
-        // localize like every other breadcrumb label (UXS-006).
+        // Keep the parent while pending, then show the record or localized not-found state.
         const recordCrumb = recordLabel
           ? { label: recordLabel }
           : pathname === '/projects/new'
@@ -522,7 +546,7 @@ export function breadcrumbForPath(
                       ? { label: `${shippedTerm('en', 'materialRequest').singular} settings`, i18nKey: 'materialRequests:settings.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
                       : recordResolved
                         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
-                        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+                        : undefined;
         // FIX-2 (coherence): /projects/:id ALWAYS roots at "Projects", regardless of the
         // record's pipeline status. "Sales Pipeline" is a filter lens, not the record's home —
         // the breadcrumb and rail must agree: the rail highlights "Projects" for /projects/:id,
@@ -542,7 +566,7 @@ export function breadcrumbForPath(
             href: contextualParent?.path ?? parentPath,
             onClick: () => navigate?.(contextualParent ?? parentPath),
           },
-          { label: recordCrumb.label, ...(recordCrumb.i18nKey ? { i18nKey: recordCrumb.i18nKey } : {}) },
+          ...(recordCrumb ? [{ label: recordCrumb.label, ...(recordCrumb.i18nKey ? { i18nKey: recordCrumb.i18nKey } : {}) }] : []),
         ];
       }
     }
@@ -577,7 +601,7 @@ export interface RecordLists {
   /** #1515: site floats resolve from the cached float list; the label is the project name. */
   imprestFloats?: { id: string; name: string }[];
   /** #1519: equipment assets resolve from the cached asset list; the label is the asset name. */
-  equipmentAssets?: { id: string; name: string }[];
+  equipmentAssets?: { id: string; name: string; code?: string | null }[];
   /** A person's record (`/equipment/people/:id`) resolves from the page's own by-id read; the label is the name. */
   people?: { id: string; name: string }[];
   /** I3: user views — the record "name" is view.name, resolved from the useUserViews() cache. */
@@ -715,7 +739,10 @@ export function recordLabelForPath(
   }
 
   const equipmentAssetId = idFrom('/equipment/assets');
-  if (equipmentAssetId) return lists.equipmentAssets?.find((a) => a.id === equipmentAssetId)?.name;
+  if (equipmentAssetId) {
+    const asset = lists.equipmentAssets?.find((a) => a.id === equipmentAssetId);
+    return asset?.code || asset?.name;
+  }
 
   const personId = idFrom('/equipment/people');
   if (personId) return lists.people?.find((p) => p.id === personId)?.name;

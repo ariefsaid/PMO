@@ -22,7 +22,7 @@ vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 
 import EquipmentPlanSettingsPage from './EquipmentPlanSettings';
 
-const renderPage = () => render(<MemoryRouter><ToastProvider><EquipmentPlanSettingsPage /></ToastProvider></MemoryRouter>);
+const renderPage = (section?: string) => render(<MemoryRouter initialEntries={[section ? `/?section=${section}` : '/']}><ToastProvider><EquipmentPlanSettingsPage /></ToastProvider></MemoryRouter>);
 
 describe('monthly plan settings (#2700)', () => {
   beforeEach(() => { h.role = 'Admin'; h.enabled = true; h.setSettings.mockReset(); h.upsert.mockReset(); h.setActive.mockReset(); });
@@ -36,7 +36,7 @@ describe('monthly plan settings (#2700)', () => {
   });
 
   it('AC-EQP-018 an Admin sees the categories as data, a retired one marked and restorable', () => {
-    renderPage();
+    renderPage('categories');
     expect(screen.getAllByTestId('plan-category-row')).toHaveLength(2);
     expect(screen.getByDisplayValue('Pumps')).toBeInTheDocument();
     expect(screen.getByText('Retired')).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('monthly plan settings (#2700)', () => {
 
   it('AC-EQP-018 an Admin adds a category with any name', async () => {
     h.upsert.mockResolvedValue(undefined);
-    renderPage();
+    renderPage('categories');
     const fresh = screen.getByTestId('plan-category-new');
     await userEvent.type(fresh.querySelector('input') as HTMLElement, 'Scaffolding');
     await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
@@ -75,7 +75,8 @@ describe('monthly plan settings (#2700)', () => {
     expect(screen.getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
     expect(container.querySelectorAll('[data-settings-section]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-slot="setting-row"]').length).toBeGreaterThanOrEqual(6);
-    expect(await screen.findByRole('button', { name: 'Plan categories' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Plan categories' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Use the monthly plan' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('AC-EQP-001 the category list is hidden while the plan is off', () => {

@@ -39,6 +39,21 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');
     expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h');
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
+    // The month control heads the strip; the joined figures follow it.
+    expect(screen.getByLabelText('Month').compareDocumentPosition(screen.getByTestId('safety-figures')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('safety-figures').firstElementChild).toHaveClass('min-[900px]:grid-cols-6', 'min-[900px]:[&>*:nth-child(n+7)]:col-span-3');
+  });
+
+  it('keeps a long hour figure on one line and its rows action below the figure', () => {
+    h.summary = { ...base, safeMinutes: 105738720, daysWithoutRecord: 3001 };
+    renderAt();
+    const figure = screen.getByTestId('safety-figure-safeMinutes');
+    expect(figure.closest('.whitespace-nowrap')).not.toBeNull();
+    const count = screen.getByTestId('safety-figure-daysWithoutRecord');
+    // The action sits below the figure, outside its scrolling line, so a long figure never pushes it out of view.
+    expect(screen.getByTestId('safety-drill-daysWithoutRecord')).toBeInTheDocument();
+    expect(count).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
+    expect(count.closest('[data-kpi-figure]')).not.toContainElement(screen.getByTestId('safety-drill-daysWithoutRecord'));
   });
 
   it('shows configured targets beside figures, including zero, and leaves unset targets unlabelled', () => {
@@ -48,12 +63,14 @@ describe('SafetySummary', () => {
     expect(screen.queryByTestId('safety-target-safeMinutes')).toBeNull();
   });
 
-  it('AC-DSF-012 a figure that cannot be computed is hidden with its reason, not shown as 0', () => {
+  it('AC-DSF-012 a figure that cannot be computed is hidden with its reason, not shown as 0', async () => {
     h.summary = { ...base, workedMinutes: null, safeMinutes: null, hidden: { workedMinutes: 'no locked or approved attendance in this month', safeMinutes: 'no attendance to count from' } };
     renderAt();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('—');
     expect(screen.getByTestId('safety-figure-workedMinutes')).not.toHaveTextContent('0 h');
-    expect(screen.getByTestId('safety-hidden')).toHaveTextContent('Worked hours: no locked or approved attendance in this month');
+    expect(screen.getByTestId('safety-hidden')).toHaveTextContent('2 figures hidden');
+    await userEvent.click(within(screen.getByTestId('safety-hidden')).getByRole('button', { name: 'Why' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Worked hours: no locked or approved attendance in this month');
   });
 
   it('AC-DSF-016 opening a count lists the rows behind it', async () => {
@@ -61,6 +78,9 @@ describe('SafetySummary', () => {
     await userEvent.click(screen.getByTestId('safety-drill-daysWithoutRecord'));
     const panel = screen.getByTestId('safety-detail');
     expect(within(panel).getAllByTestId('safety-detail-row')).toHaveLength(1);
+    const table = within(panel).getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Record', 'Work order']);
+    expect(within(table).getByRole('link', { name: 'Work order' })).toHaveAttribute('href', '/work-orders/w1');
     expect(h.kinds.at(-1)).toBe('days_without_record');
   });
 

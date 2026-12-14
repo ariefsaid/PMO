@@ -1,9 +1,10 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { formatDateTime } from '@/src/lib/format';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
@@ -11,7 +12,7 @@ import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 export function StockDocumentAttachments({ orgId, documentId, canWrite, status }: { orgId: string; documentId: string; canWrite: boolean; status: string }) {
   const { t } = useTranslation('stock');
   const qc = useQueryClient();
-  const profiles = useAssignableProfiles();
+  const profiles = useProfileNames();
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState('');
   const [reasonFor, setReasonFor] = useState<string | null>(null);
@@ -23,7 +24,7 @@ export function StockDocumentAttachments({ orgId, documentId, canWrite, status }
   const upload = useMutation({ mutationFn: () => stockSiteWorkRepository.files.upload(orgId, documentId, file!, label.trim() || null), onSuccess: async () => { setFile(null); setLabel(''); setError(false); await refresh(); }, onError: () => setError(true) });
   const change = useMutation({ mutationFn: ({ id, archive, filePath }: { id: string; archive: boolean; filePath: string }) => archive ? stockSiteWorkRepository.files.archive(id, reason) : stockSiteWorkRepository.files.remove(id, filePath), onSuccess: async () => { setReasonFor(null); setReason(''); setError(false); await refresh(); }, onError: () => setError(true) });
   const download = async (path: string) => { try { const url = await stockSiteWorkRepository.files.download(path); window.open(url, '_blank', 'noopener,noreferrer'); } catch { setError(true); } };
-  return <section className="space-y-3 rounded-lg border border-border p-4" aria-label={t('siteWork.files.title')}>
+  return <InsetSection aria-label={t('siteWork.files.title')}>
     {query.isPending ? <p>{t('siteWork.files.loading')}</p> : query.isError ? <p role="alert">{t('siteWork.files.loadError')}</p> : <ul className="space-y-2">{(query.data ?? []).map((f) => <li key={f.id} className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="sm" onClick={() => void download(f.file_path)}>{f.label || f.file_path.split('/').pop()}</Button>
       <span className="text-sm text-muted-foreground">{profiles.data?.find((p) => p.id === f.uploaded_by)?.full_name || t('siteWork.files.unknownUploader')} · {formatDateTime(new Date(f.created_at))}</span>
@@ -38,5 +39,5 @@ export function StockDocumentAttachments({ orgId, documentId, canWrite, status }
       <TextField id="stock-attachment-label" label={t('siteWork.files.label')} value={label} onChange={setLabel} />
       <Button variant="primary" type="submit" disabled={!file || upload.isPending}>{t('siteWork.files.upload')}</Button>
     </form>}
-  </section>;
+  </InsetSection>;
 }

@@ -4,16 +4,19 @@ import type { TFunction } from 'i18next';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { CanonicalBudgetReading } from '@/src/lib/db/projectMoney';
 import { useProjectListModel } from './useProjectListModel';
+import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
+import React from 'react';
+import * as projectHealth from '@/src/lib/projects/projectHealth';
 
 const { state } = vi.hoisted(() => ({ state: {
-  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[],
+  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[], clientOptions: undefined as unknown, companyOptions: undefined as unknown, managerOptions: undefined as unknown,
 } }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: state.projects, isPending: false, isError: false }),
-  useClientCompanies: () => ({ data: [] }), useProjectManagers: () => ({ data: [] }),
+  useClientCompanies: (options?: unknown) => (state.clientOptions = options, { data: [] }), useProjectManagers: (options?: unknown) => (state.managerOptions = options, { data: [] }),
   useProjectsMilestoneDates: () => ({ data: [], isPending: false, isError: false }),
 }));
-vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: (options?: unknown) => (state.companyOptions = options, { data: [] }) }));
 vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: (enabled?: boolean) => (state.tasksEnabled = enabled, { data: state.tasks, isPending: state.tasksPending, isError: false }) }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDeliverySummary: (ids: string[]) => (state.deliveryIds = ids, { data: {}, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({ useProjectsMoneyCollection: (ids: string[]) => (state.moneyIds = ids, { data: state.money, isPending: state.pending, isError: state.error }) }));
@@ -48,6 +51,20 @@ const t = ((key: string, fallback: string) => fallback || key) as TFunction;
 beforeEach(() => { state.projects = [safe, risky]; state.money = { risk: money }; state.pending = false; state.error = false; state.filter = 'All'; state.tasks = []; state.tasksPending = false; state.lastOptions = undefined; state.tasksEnabled = undefined; state.healthPending = false; });
 
 describe('project risk classification', () => {
+  it('loads filter options after the project list first content', () => {
+    let ready = false;
+    const wrapper = ({ children }: { children: React.ReactNode }) => <AfterFirstDataContext.Provider value={ready}>{children}</AfterFirstDataContext.Provider>;
+    const { result, rerender } = renderHook(() => useProjectListModel('Executive', null, t), { wrapper });
+    expect(result.current.all).toHaveLength(2);
+    expect(state.clientOptions).toEqual({ enabled: false });
+    expect(state.companyOptions).toEqual({ enabled: false });
+    expect(state.managerOptions).toEqual({ enabled: false });
+    ready = true;
+    rerender();
+    expect(state.clientOptions).toEqual({ enabled: true });
+    expect(state.companyOptions).toEqual({ enabled: true });
+    expect(state.managerOptions).toEqual({ enabled: true });
+  });
   it('waits for list-wide health before requesting details and requests only the visible page', () => {
     state.projects = Array.from({ length: 55 }, (_, index) => ({ ...safe, id: `p${index}` }));
     state.healthPending = true;
@@ -106,6 +123,14 @@ describe('worst first (#design-1115)', () => {
   beforeEach(() => {
     state.projects = [safe, closedLate, late, over, risky];
     state.money = { risk: money, over: overMoney };
+  });
+
+  it('calculates each project lateness a bounded number of times when ranking a large list', () => {
+    const lateDays = vi.spyOn(projectHealth, 'projectLateDays');
+    state.projects = Array.from({ length: 100 }, (_, index) => ({ ...safe, id: `p${index}`, end_date: `2000-01-${String(1 + index % 28).padStart(2, '0')}` }));
+    renderHook(() => useProjectListModel('Project Manager', null, t));
+    expect(lateDays.mock.calls.length).toBeLessThanOrEqual(200);
+    lateDays.mockRestore();
   });
 
   it('orders at risk, then over budget, then late, then the rest in their own order', () => {

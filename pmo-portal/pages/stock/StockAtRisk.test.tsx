@@ -8,6 +8,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
+import stockId from '@/public/locales/id/stock.json';
 
 const { reports } = vi.hoisted(() => ({ reports: { atRisk: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { reports } } }));
@@ -40,6 +41,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('StockAtRisk (#2694)', () => {
+  it('uses the same name for the page and its stock tab', async () => {
+    expect(stockId.atRisk.title).toBe(stockId.tabs.atRisk);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'At risk' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'At risk' })).toBeInTheDocument();
+  });
+
   it('AC-SAR-301 the report leads with the exposed location and shows held value, cover and at risk beside it', async () => {
     renderPage();
     const table = await screen.findByRole('table');
@@ -53,6 +61,16 @@ describe('StockAtRisk (#2694)', () => {
     expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['SITE-ASite A', 'SITE-CSite C']);
   });
 
+  it('pages locations without changing the count or summary', async () => {
+    reports.atRisk.mockResolvedValue(Array.from({ length: 51 }, (_, i) => row({ warehouseId: `w${i}`, warehouseCode: `SITE-${String(i).padStart(2, '0')}`, warehouseName: `Site ${i}` })));
+    renderPage();
+    expect(await screen.findByText('SITE-00')).toBeInTheDocument();
+    expect(screen.queryByText('SITE-50')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('SITE-50')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('51');
+  });
+
   it('AC-SAR-301 the summary leads with the total at risk, then the total held, and counts the locations above cover', async () => {
     renderPage();
     await screen.findByText('SITE-A');
@@ -62,8 +80,44 @@ describe('StockAtRisk (#2694)', () => {
     expect(summary).toHaveTextContent(/1,250/);   // 500 + 750, summed on decimal strings
     expect(summary).toHaveTextContent('Stock value held');
     expect(summary).toHaveTextContent(/3,750/);   // 3,000 + 750
-    expect(screen.getByText('2 above cover')).toBeInTheDocument();
-    expect(screen.getByText('2 locations')).toBeInTheDocument();
+    expect(screen.getByText('1 above cover')).toBeInTheDocument();
+    expect(screen.getByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.getByText('The risk amount includes the whole stock value at locations with no cover recorded.')).toBeInTheDocument();
+    expect(screen.getAllByText('2 locations').length).toBeGreaterThan(0);
+  });
+
+  it('shows a shared total once and does not repeat it for unrecorded cover', async () => {
+    reports.atRisk.mockResolvedValue([row({ stockValue: '1386026377.00', coverValue: null, atRisk: '1386026377.00' })]);
+    renderPage();
+    const table = await screen.findByRole('table');
+    const summary = screen.getByTestId('list-page-summary');
+    expect(within(summary).getAllByText(/1\.39B/)).toHaveLength(1);
+    expect(screen.getByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.queryByText(/above cover/)).not.toBeInTheDocument();
+    const first = within(table).getByRole('row', { name: /SITE-A/ });
+    expect(within(first).getAllByText(/1,386,026,377/)).toHaveLength(1);
+  });
+
+  it('explains missing cover in Indonesian without calling it above cover', async () => {
+    i18next.addResourceBundle('id', 'stock', stockId, true, true);
+    await i18next.changeLanguage('id');
+    try {
+      reports.atRisk.mockResolvedValue([row({ coverValue: null, atRisk: '3000.00' })]);
+      renderPage();
+      expect(await screen.findByText('1 tanpa perlindungan tercatat')).toBeInTheDocument();
+      expect(screen.getByText(stockId.atRisk.noCoverRiskBasis)).toBeInTheDocument();
+      expect(screen.queryByText(/di atas perlindungan/)).not.toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage('en');
+    }
+  });
+
+  it('counts an omitted cover value the same way as the table', async () => {
+    reports.atRisk.mockResolvedValue([row({ coverValue: undefined, atRisk: '3000.00' })]);
+    renderPage();
+    expect(await screen.findByText('1 no cover recorded')).toBeInTheDocument();
+    expect(screen.getByText('Not recorded')).toBeInTheDocument();
+    expect(screen.queryByText(/above cover/)).not.toBeInTheDocument();
   });
 
   it('AC-SAR-302 the money columns follow the DATA: absent when no row carries money keys', async () => {

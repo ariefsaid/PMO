@@ -52,6 +52,7 @@ it('AC-ECA-030 lists the matching invoices and writes nothing until Finance conf
   mount();
 
   expect(await screen.findByText('PMO-1')).toBeInTheDocument();
+  expect(within(screen.getByRole('table')).getByRole('columnheader', { name: 'PMO invoice' })).toBeVisible();
   expect(screen.getByText('SI-1')).toBeInTheDocument();
   expect(screen.getByText('PMO-2')).toBeInTheDocument();
   expect(h.acceptInvoicePairs).not.toHaveBeenCalled();
