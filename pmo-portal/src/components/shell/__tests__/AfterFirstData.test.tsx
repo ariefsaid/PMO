@@ -122,6 +122,14 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     }
   });
 
+  it('opens at the 10 s ceiling when a waiting section keeps its own loading status forever', async () => {
+    mount(new QueryClient(), <><h1>Work order</h1><p role="status">Loading…</p></>);
+    await advance(9900);
+    expect(reads.started).toBe(0);
+    await advance(200);
+    expect(reads.started).toBe(2);
+  });
+
   it('a bare render (no gate provider) is unchanged: reads start at once', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
