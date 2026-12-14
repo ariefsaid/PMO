@@ -127,6 +127,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
+  const firstContentState = figures.dashboardPending ? 'pending' : figures.dashboardError ? 'error' : 'ready';
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
   const unpaidOf = useSupplierUnpaid(purchaseReads, procurements.data);
@@ -526,7 +527,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div data-company-role={role} data-home-layout="overview" data-first-content={figures.dashboardPending ? 'pending' : 'ready'}>
+        <div data-company-role={role} data-home-layout="overview" data-first-content={firstContentState}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           <DashboardPage
             header={(
@@ -575,7 +576,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     <FigureScope>
       <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={figures.dashboardPending ? 'pending' : 'ready'}>
+      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContentState}>
         <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]} figureBand={tilesRow(positionTiles)}>
         {waitsEl}
         {finance ? <>{overdueCard}{readyCard}</> : offTrackEl}

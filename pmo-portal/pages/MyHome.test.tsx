@@ -60,12 +60,22 @@ describe('AC-LA-011 phone home screen', () => {
     expect(screen.getByText('Pour slab')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clock in' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Issues I reported' })).toBeInTheDocument();
+    await waitFor(() => expect(h.deliveries).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'A delivery for you' })).not.toBeInTheDocument());
     expect(screen.queryByRole('heading', { name: 'A delivery for you' })).not.toBeInTheDocument();
   });
   it('shows deliveries once the handover source supplies one', async () => {
     h.deliveries.mockResolvedValue([{ id: 'd1', number: 'TST-7', description: 'Cement, 10 bags', lineCount: 1 }]);
     mount();
     expect(await screen.findByRole('link', { name: /TST-7/ })).toHaveAttribute('href', '/stock/transfers/d1');
+  });
+  it('keeps the deliveries section visible while its independent read is pending', async () => {
+    h.deliveries.mockReturnValue(new Promise(() => undefined));
+    mount();
+    expect(await screen.findByRole('heading', { name: 'My tasks' })).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'A delivery for you' });
+    expect(section.querySelector('[data-loading-feedback="section"]')).toBeInTheDocument();
+    expect(screen.getByText('Pour slab')).toBeInTheDocument();
   });
   it('#2976 shows retry instead of hiding deliveries when the deliveries read fails', async () => {
     h.deliveries.mockRejectedValueOnce(new Error('network down'));

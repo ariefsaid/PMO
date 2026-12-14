@@ -2,5 +2,7 @@
   "page": "Memuat halaman",
   "loading": "Memuat…",
   "slow": "Masih memuat halaman ini…",
+  "sectionSlow": "Bagian ini memerlukan waktu lebih lama dari biasanya…",
+  "updating": "Memperbarui…",
   "auth": "Memeriksa akun…"
 }

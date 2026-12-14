@@ -1,7 +1,7 @@
-import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
+import React, { act } from 'react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 
@@ -11,6 +11,14 @@ vi.mock('@/src/lib/analytics', () => ({ trackEmptyStateSeen: analytics.trackEmpt
 import { InlineEmptyState, ListState, type ListStateProps } from '../ListState';
 import enCommon from '../../../../public/locales/en/common.json';
 import idCommon from '../../../../public/locales/id/common.json';
+import { loadingCopy } from '@/src/lib/i18n/loading';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  resetActiveLocale();
+});
 
 describe('ListState', () => {
   it('renders an inline empty message without losing its content', () => {
@@ -50,7 +58,26 @@ describe('ListState', () => {
     render(<ListState variant="loading" />);
     const region = screen.getByTestId('liststate-loading');
     expect(region).toHaveAttribute('aria-busy', 'true');
+    expect(region).toHaveAttribute('data-loading-feedback', 'section');
     expect(region.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['en', 'en-US', 'This section is taking longer than usual…'],
+    ['id', 'id-ID', 'Bagian ini memerlukan waktu lebih lama dari biasanya…'],
+  ] as const)('%s: tells the person when a section is still loading after five seconds', async (lng, numberLocale, expected) => {
+    vi.useFakeTimers();
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'UTC' });
+    const i18n = createInstance();
+    await i18n.init({ lng, fallbackLng: false, resources: { [lng]: { translation: enCommon } } });
+    render(<I18nextProvider i18n={i18n}><ListState variant="loading" shape="table" loadingRole="status" /></I18nextProvider>);
+    expect(screen.queryByText(expected)).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(4_999); });
+    expect(screen.queryByText(expected)).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(screen.getAllByText(expected)).toHaveLength(2);
+    expect(screen.getAllByText(expected)[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('loading renders while the locale provider is not initialized yet', () => {

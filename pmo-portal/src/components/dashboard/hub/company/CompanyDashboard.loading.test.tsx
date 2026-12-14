@@ -230,6 +230,12 @@ it('does not start the waiting snapshot before the first dashboard read settles,
   expect(h.snapshotEnabled).toBe(false);
 });
 
+it('marks a failed first dashboard read as an error, not as ready content', () => {
+  h.reads.dashboard = failed;
+  renderAdmin();
+  expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'error');
+});
+
 it('shows the admin company figures while the waiting snapshot is pending, then fills the waiting panel', () => {
   h.snapshotPending = true;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
