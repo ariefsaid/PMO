@@ -812,6 +812,11 @@
    express cleanly (shimmer keyframes, scroll surfaces, stepper connectors).
    ============================================================================= */
 
+@keyframes route-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
 /* ---------- Skeleton shimmer ---------- */
 .skel {
   position: relative;
