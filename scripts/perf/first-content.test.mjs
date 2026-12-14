@@ -207,3 +207,20 @@ test('a drawer opacity transition is observed without a follow-up DOM mutation',
     assert.equal(await page.evaluate(() => window.__sw.drawerVisible), true);
   } finally { await browser.close(); }
 });
+
+test('a CSS-only startup reveal records feedback while the entry script is still held', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    await page.addInitScript(INIT);
+    await page.goto('data:text/html,' + encodeURIComponent(`<style>
+      @keyframes reveal { to { visibility: visible; } }
+      [data-loading-feedback] { visibility: hidden; animation: reveal 0s linear 150ms forwards; }
+    </style><div data-loading-feedback="startup" role="status">PMO Loading</div>`));
+    await page.locator('[role=status]').waitFor({ state: 'visible', timeout: 1500 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const { firstFeedback, firstUsefulContent } = await page.evaluate(() => window.__sw);
+    assert.ok(firstFeedback !== null && firstFeedback >= 140, 'measure the visible cue without a later DOM mutation');
+    assert.equal(firstUsefulContent, null);
+  } finally { await browser.close(); }
+});

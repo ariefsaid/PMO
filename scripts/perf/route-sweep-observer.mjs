@@ -113,6 +113,8 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
   document.addEventListener('transitionrun', checkTransitionFrame, true);
   document.addEventListener('transitionend', checkVisibilityTransition, true);
   document.addEventListener('transitioncancel', checkVisibilityTransition, true);
+  // The initial cue becomes visible by CSS while entry can still be stalled.
+  document.addEventListener('animationend', checkVisibilityTransition, true);
   new MutationObserver((muts) => {
     if (muts.some((m) => m.type === 'childList' || m.type === 'characterData')) S.lastMut = performance.now();
     const activityRoute = /^\\/projects\\/[^/]+\\/(?:activity|history)\\/?$/u.test(location.pathname);
