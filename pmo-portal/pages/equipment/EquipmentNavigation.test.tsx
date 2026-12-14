@@ -17,4 +17,10 @@ describe('Equipment navigation', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(names);
     expect(screen.getByRole('link', { name: /hours log/i })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('marks the page that is open, not the machines tab, on another equipment page (14 Dec 2026 hotfix)', () => {
+    render(<MemoryRouter initialEntries={['/equipment/availability']}><EquipmentNavigation /></MemoryRouter>);
+    const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
+    expect(current).toEqual(['Availability']);
+  });
 });

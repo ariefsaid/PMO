@@ -29,6 +29,7 @@ import { STATUSES, statusEffect, statusLabel } from './equipmentStatusLabels';
 import { formatIsoDay } from '@/src/lib/format';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { EquipmentNavigation } from './EquipmentNavigation';
 const EquipmentAvailabilityScreen: React.FC = () => {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -125,7 +126,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   </>;
 
   return (
-    <ListPage title={t('equipment:availability.title', 'Availability')} help={help}
+    <ListPage sectionNavigation={<EquipmentNavigation />} title={t('equipment:availability.title', 'Availability')} help={help}
       count={!assets.isPending && !assets.isError && !assets.hasNextPage ? loaded.length : undefined}
       countLine={!assets.isPending && !assets.isError && assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : undefined}
       filters={canCheck ? <ViewToggle semantics="toggle" ariaLabel={t('equipment:availability.views', 'Availability views')} value={view} onChange={setView}

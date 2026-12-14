@@ -21,6 +21,7 @@ import { unitLabel } from './equipmentLabels';
 import { VendorResponseSummaryCard } from './VendorResponseSummary';
 
 import { useColumnVisibility, type Column } from '@/src/components/templates/table';
+import { EquipmentNavigation } from './EquipmentNavigation';
 type Pending = { kind: 'archive' | 'delete'; asset: EquipmentAssetRow } | null;
 
 /** Equipment → Assets: the thin asset reference (FR-EQU-020/022). Archive over delete (ADR-0018); Admin may delete an unused one. */
@@ -89,6 +90,7 @@ const EquipmentAssetsPage: React.FC = () => {
 
   return (
     <ListPage
+      sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
       count={!isPending && !isError ? matchingTotal : undefined}
       countLine={!isPending && !isError && matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })

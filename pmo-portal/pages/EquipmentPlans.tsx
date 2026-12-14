@@ -30,6 +30,7 @@ import { monthEnd, monthStart, planTotal, type EquipmentPlan, type PlanLineInput
 import { formatCurrency, formatDay, formatMonthYear, parseMoneyInputAtScale } from '@/src/lib/format';
 
 import { orgDayDate } from '@/src/hooks/useOrgToday';
+import { EquipmentNavigation } from './equipment/EquipmentNavigation';
 
 /** A line while it is being typed: numbers stay text until saved. */
 interface LineDraft {
@@ -281,7 +282,7 @@ const EquipmentPlansPage: React.FC = () => {
   return (
     <div>
       <BackBar label={t('back', 'Procurement')} onBack={() => navigate('/procurement')} />
-      <ListPage forceFrame title={t('title', 'Monthly equipment plan')}
+      <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<EquipmentNavigation />} title={t('title', 'Monthly equipment plan')}
         help={settings.data?.enabled ? <HelpPopover subject={t('title', 'Monthly equipment plan')}><p>{t('intro', 'Plan the equipment and services a project needs for the month.')}</p></HelpPopover> : undefined}
         filters={settings.data?.enabled ? <div className="flex flex-wrap items-end gap-3">
           <div className="w-72"><Combobox label={t('project', 'Project')} noun="project" placeholder={t('chooseProject', 'Choose a project')} value={projectId}

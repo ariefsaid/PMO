@@ -12,6 +12,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ plans: [] as unknown[], userId: 'u1' }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
+// The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
+vi.mock('./equipment/EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({
   useEquipmentPlanSettings: () => ({ ...ok, data: { enabled: true, approvalStep: 'spend_approvers', allowSelfApproval: false } }),
   usePlanCategories: () => ({ ...ok, data: [{ id: 'k1', name: 'Cranes', nameId: null, position: 1, active: true }] }),
