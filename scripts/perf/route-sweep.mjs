@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global document, window, location -- page.evaluate bodies run in the browser */
+/* global document, getComputedStyle, innerHeight, innerWidth, location, window -- page.evaluate bodies run in the browser */
 // Route sweep (#3018, issue 1129 speed round). LOCAL ONLY: drives a production build (vite build + vite preview)
 // against the local Supabase stack seeded with scripts/perf/large-org-seed.sql + large-org-field-seed.sql, and records for
 // every route a role can open: API reads started on open, peak reads in flight, time to first content, time to settled,
@@ -15,11 +15,16 @@
 // Definitions (kept identical across every route so the table is comparable):
 //  * read      = a fetch to the Supabase origin that is not /auth/v1 (table reads, rpc calls, edge functions, storage).
 //  * peak      = the most reads in flight at once, counted from navigation start until settled.
-//  * first content = first moment <main> shows a visible, non-sr-only h1 with no loading indicator inside <main>
-//                (aria-busy, animate-pulse, data-testid *loading*/*skeleton*, or a role=status reading "Loading"/"Memuat").
-//  * settled   = the last read finish or DOM childList change before 800 ms of quiet with no read in flight (capped at 30 s).
+//  * feedback  = the first visible [data-loading-feedback] cue.
+//  * useful    = the first visible, ready [data-first-content] marker plus the visible main heading. Activity requires
+//                the ready record-history marker inside its visible dialog; a heading behind the drawer cannot pass.
+//                Unmarked pages retain firstViewport for comparison; a lone heading is not useful content.
+//  * action    = on Activity, first time its Changes button is visible/enabled, verified by a reversible click after settle.
+//  * settled   = the last read finish or DOM childList change after the configured quiet window with no read in flight
+//                (PERF_QUIET, default 800 ms; capped at 30 s), preserving the established report definition.
 //  * 4x        = CPU 4x + latency 165 ms, 1,012,500 B/s down, 168,750 B/s up (README's Fast 4G), HTTP cache disabled.
 import { routeSweepObserver } from './route-sweep-observer.mjs';
+import { isActivityRoute, verifyActivityInteraction } from './activity-interaction.mjs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,6 +61,8 @@ const OUT = process.env.PERF_OUTPUT ?? path.join(ROOT, 'docs/private/perf/route-
 const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
 const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const QUIET = Number(process.env.PERF_QUIET ?? 800);
+const SETTLE_CAP_MS = 30000;
+const MILESTONE_VERSION = 2;
 const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
@@ -203,19 +210,36 @@ async function loadOnce(role, route, throttled) {
     let capped = false;
     for (;;) {
       await sleep(150);
-      if (Date.now() - t0 > 30000) { capped = true; break; }
+      if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
       const s = await page.evaluate(() => { const S = window.__sw; return { now: performance.now(), inflight: S.inflight, lastApi: S.lastApi, lastMut: S.lastMut }; }).catch(() => null);
       if (!s) continue;
       const last = Math.max(s.lastApi, s.lastMut);
       if (s.inflight === 0 && s.now - last >= QUIET && s.now > 600) break;
-      if (Date.now() - t0 > 30000) { capped = true; break; }
+      if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
     }
     if (page.isClosed()) throw new Error('page closed');
     const d = await page.evaluate(() => {
       const S = window.__sw;
       const main = document.querySelector('main');
+      const activityRoute = /^\/projects\/[^/]+\/(?:activity|history)\/?$/u.test(location.pathname);
+      const history = document.querySelector('[role="dialog"] [data-testid="record-history"]');
+      const dialog = history?.closest('[role="dialog"]') ?? null;
+      const visible = (el) => {
+        if (!el?.isConnected || el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+        for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
+        }
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+      };
       return {
-        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstViewport: S.firstViewport },
+        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstFeedback: S.firstFeedback, firstUsefulContent: S.firstUsefulContent, firstContentError: S.firstContentError, firstInteractionReady: S.firstInteractionReady, firstViewport: S.firstViewport, drawerVisible: S.drawerVisible },
+        activityRoute,
+        activityDrawerVisible: activityRoute ? Boolean(dialog && visible(dialog)) : null,
+        activityHistoryMarkerPresent: activityRoute ? Boolean(history?.hasAttribute('data-first-content')) : null,
+        activityHistoryVisible: activityRoute ? Boolean(history && visible(history)) : null,
+        activityHistoryState: activityRoute ? history?.getAttribute('data-first-content') ?? null : null,
         path: location.pathname, text: (main?.innerText || document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200),
         h1: document.querySelector('main h1:not(.sr-only)')?.textContent?.trim() ?? null,
       };
@@ -223,10 +247,18 @@ async function loadOnce(role, route, throttled) {
     const settled = Math.max(d.S.lastApi, d.S.lastMut);
     const tally = {};
     for (const r of d.S.reads) { const k = `${r.m} ${r.u.split('?')[0]}`; (tally[k] ??= { n: 0, ms: 0 }); tally[k].n++; tally[k].ms += (r.e ?? settled) - r.s; }
+    const interaction = await verifyActivityInteraction(page, route, { ...d, firstInteractionReady: d.S.firstInteractionReady });
     return {
+      measurementVersion: MILESTONE_VERSION,
       readsBeforeViewport: d.S.firstViewport === null ? null : d.S.reads.filter((r) => r.s <= d.S.firstViewport).length,
+      firstFeedback: d.S.firstFeedback, firstUsefulContent: d.S.firstUsefulContent, firstContentError: d.S.firstContentError,
+      firstInteractionReady: d.S.firstInteractionReady, firstWorkingInteraction: interaction.verified ? interaction.verifiedAt : null,
+      interactionVerified: interaction.verified, interactionFailure: interaction.failure,
       firstViewport: d.S.firstViewport,
-      reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? 30000 : settled, capped,
+      activityDrawerVisible: d.activityDrawerVisible, activityHistoryMarkerPresent: d.activityHistoryMarkerPresent,
+      activityHistoryVisible: d.activityHistoryVisible, activityHistoryState: d.activityHistoryState,
+      reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? SETTLE_CAP_MS : settled, capped,
+      settleQuietMs: QUIET, settleCapMs: SETTLE_CAP_MS,
       path: d.path, h1: d.h1, text: d.text, tally,
       timeline: d.S.reads.map((r) => [r.m === 'GET' ? '' : r.m[0], r.u.split('?')[0], Math.round(r.s), r.e == null ? null : Math.round(r.e), r.q]),
     };
@@ -243,15 +275,17 @@ const isDenied = (p) => p.redirected || DENIED.test(p.text);
 if (cmd === 'probe') {
   const routes = buildRoutes(resolveIds());
   const file = path.join(OUT, 'probe.jsonl');
-  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}`));
+  const done = new Set(jl(file).filter((r) => r.measurementVersion === MILESTONE_VERSION).map((r) => `${r.role}|${r.route}`));
   for (const role of selectRoles()) for (const route of selectRoutes(routes)) {
     if (route.missing || done.has(`${role}|${route.path}`)) continue;
     try {
       const r = await loadOnce(role, route.path, false);
       const redirected = r.path !== route.path.split('?')[0];
-      const rec = { role, route: route.path, label: route.label, finalPath: r.path, redirected, denied: DENIED.test(r.text), h1: r.h1, text: r.text, reads: r.reads, settled: r.settled, capped: r.capped, first: r.first };
+      const rec = { measurementVersion: r.measurementVersion, role, route: route.path, label: route.label, finalPath: r.path, redirected, denied: DENIED.test(r.text), h1: r.h1, text: r.text, reads: r.reads, settled: r.settled, capped: r.capped, settleQuietMs: r.settleQuietMs, settleCapMs: r.settleCapMs, first: r.first, firstViewport: r.firstViewport, firstFeedback: r.firstFeedback, firstUsefulContent: r.firstUsefulContent, firstContentError: r.firstContentError, firstInteractionReady: r.firstInteractionReady, firstWorkingInteraction: r.firstWorkingInteraction, interactionVerified: r.interactionVerified, interactionFailure: r.interactionFailure, activityDrawerVisible: r.activityDrawerVisible, activityHistoryMarkerPresent: r.activityHistoryMarkerPresent, activityHistoryVisible: r.activityHistoryVisible, activityHistoryState: r.activityHistoryState };
       appendFileSync(file, JSON.stringify(rec) + '\n');
-      console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} reads=${r.reads} settled=${Math.round(r.settled)} ${rec.denied ? 'DENIED?' : ''}`);
+      const ms = (n) => n == null ? 'n/a' : String(Math.round(n));
+      const drawer = isActivityRoute(route.path) ? ` drawer=${r.activityDrawerVisible ? 'visible' : 'hidden'} marker=${r.activityHistoryMarkerPresent ? r.activityHistoryState ?? 'present' : 'unverified'}` : '';
+      console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} feedback=${ms(r.firstFeedback)} useful=${ms(r.firstUsefulContent)} action=${ms(r.firstWorkingInteraction)} settled=${ms(r.settled)}${r.capped ? ' (cap)' : ''}${drawer} ${rec.denied ? 'DENIED?' : ''}`);
     } catch (e) { console.log(`${role} ${route.path} ERROR ${e.message.slice(0, 120)}`); }
   }
 }
@@ -261,9 +295,9 @@ if (cmd === 'measure') {
   const routes = buildRoutes(resolveIds());
   const byPath = new Map(routes.map((r) => [r.path, r]));
   const probe = jl(path.join(OUT, 'probe.jsonl'));
-  const openable = probe.filter((p) => !isDenied(p) && byPath.has(p.route));
+  const openable = probe.filter((p) => p.measurementVersion === MILESTONE_VERSION && !isDenied(p) && byPath.has(p.route));
   const file = path.join(OUT, 'runs.jsonl');
-  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
+  const done = new Set(jl(file).filter((r) => r.measurementVersion === MILESTONE_VERSION).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
   const want = new Set(selectRoles());
   const rs = selectRoutes(routes).map((r) => r.path);
   for (const p of openable.filter((x) => want.has(x.role) && rs.includes(x.route))) {
@@ -281,17 +315,37 @@ if (cmd === 'measure') {
 if (cmd === 'report') {
   const routes = buildRoutes(resolveIds());
   const label = new Map(routes.map((r) => [r.path, r.label]));
-  const runs = jl(path.join(OUT, 'runs.jsonl'));
+  const runs = jl(path.join(OUT, 'runs.jsonl')).filter((r) => r.measurementVersion === MILESTONE_VERSION);
   const groups = new Map();
   for (const r of runs) { const k = `${r.role}|${r.route}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
   const rows = [];
   for (const [k, rs] of groups) {
     const [role, route] = k.split('|');
     const g = (mode, f) => median(rs.filter((x) => x.mode === mode).map(f));
+    const counts = (mode, field) => {
+      const selected = rs.filter((x) => x.mode === mode);
+      return selected.some((x) => x[field] !== null && x[field] !== undefined) ? `${selected.filter((x) => x[field] === true).length}/${selected.length}` : 'n/a';
+    };
+    const drawerCoverage = (mode) => {
+      const selected = rs.filter((x) => x.mode === mode);
+      if (!selected.some((x) => x.activityDrawerVisible !== null && x.activityDrawerVisible !== undefined)) return 'n/a';
+      const visible = selected.filter((x) => x.activityDrawerVisible === true).length;
+      const ready = selected.filter((x) => x.activityHistoryMarkerPresent === true && x.activityHistoryVisible === true && x.activityHistoryState === 'ready').length;
+      const unverified = selected.filter((x) => x.activityHistoryMarkerPresent !== true).length;
+      return `${visible}/${selected.length} visible · ${ready}/${selected.length} ready · ${unverified}/${selected.length} unverified`;
+    };
     rows.push({
       role, route, label: label.get(route) ?? route,
       reads: g('1x', (x) => x.reads), peak: g('1x', (x) => x.peak), reads4: g('4x', (x) => x.reads), peak4: g('4x', (x) => x.peak),
-      first1: g('1x', (x) => x.first), settled1: g('1x', (x) => x.settled), first4: g('4x', (x) => x.first), settled4: g('4x', (x) => x.settled),
+      first1: g('1x', (x) => x.first), first4: g('4x', (x) => x.first),
+      feedback1: g('1x', (x) => x.firstFeedback), feedback4: g('4x', (x) => x.firstFeedback),
+      useful1: g('1x', (x) => x.firstUsefulContent), useful4: g('4x', (x) => x.firstUsefulContent),
+      interaction1: g('1x', (x) => x.firstWorkingInteraction), interaction4: g('4x', (x) => x.firstWorkingInteraction),
+      interactionOk1: counts('1x', 'interactionVerified'), interactionOk4: counts('4x', 'interactionVerified'),
+      contentErrors1: `${rs.filter((x) => x.mode === '1x' && x.firstContentError !== null).length}/${rs.filter((x) => x.mode === '1x').length}`,
+      contentErrors4: `${rs.filter((x) => x.mode === '4x' && x.firstContentError !== null).length}/${rs.filter((x) => x.mode === '4x').length}`,
+      drawer1: drawerCoverage('1x'), drawer4: drawerCoverage('4x'),
+      settled1: g('1x', (x) => x.settled), settled4: g('4x', (x) => x.settled),
       n1: rs.filter((x) => x.mode === '1x').length, n4: rs.filter((x) => x.mode === '4x').length, capped: rs.some((x) => x.capped),
       rs,
     });
@@ -299,8 +353,9 @@ if (cmd === 'report') {
   rows.sort((a, b) => (b.settled4 ?? 0) - (a.settled4 ?? 0));
   writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify(rows));
   const f = (v) => (v == null ? 'n/a' : String(Math.round(v)));
-  const out = ['| Route | Role | Reads (1x / 4x) | Peak in flight (1x / 4x) | First content ms (1x / 4x) | Settled ms (1x / 4x) |', '|---|---|---|---|---|---|'];
-  for (const r of rows) out.push(`| \`${r.label}\` | ${r.role} | ${f(r.reads)} / ${f(r.reads4)} | ${f(r.peak)} / ${f(r.peak4)} | ${f(r.first1)} / ${f(r.first4)} | ${f(r.settled1)} / ${f(r.settled4)}${r.capped ? ' (cap)' : ''} |`);
+  const out = ['| Route | Role | Reads (1x / 4x) | Peak in flight (1x / 4x) | Feedback ms | Legacy first ms | Useful content ms | Content errors (n) | Working interaction ms (verified) | Activity drawer (visible · ready · unverified) | Settled ms |', '|---|---|---|---|---|---|---|---|---|---|---|'];
+  for (const r of rows) out.push(`| \`${r.label}\` | ${r.role} | ${f(r.reads)} / ${f(r.reads4)} | ${f(r.peak)} / ${f(r.peak4)} | ${f(r.feedback1)} / ${f(r.feedback4)} | ${f(r.first1)} / ${f(r.first4)} | ${f(r.useful1)} / ${f(r.useful4)} | ${r.contentErrors1} / ${r.contentErrors4} | ${f(r.interaction1)} (${r.interactionOk1}) / ${f(r.interaction4)} (${r.interactionOk4}) | ${r.drawer1} / ${r.drawer4} | ${f(r.settled1)} / ${f(r.settled4)}${r.capped ? ' (cap)' : ''} |`);
+  out.push('', `Settlement keeps the existing ${QUIET} ms quiet window and ${SETTLE_CAP_MS} ms cap; capped runs retain the cap value and are flagged. Missing markers stay n/a. Activity content requires a ready history marker inside a visible drawer.`);
   writeFileSync(path.join(OUT, 'table.md'), out.join('\n') + '\n');
   console.log(`${rows.length} role-route rows -> ${path.join(OUT, 'table.md')}`);
 }
