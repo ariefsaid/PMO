@@ -216,7 +216,8 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
   it('AC-EXP-008 / AC-IMP-009: renders live Export and Import affordances in the toolbar', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /^Export and import/ }));
-    const exportBtn = await screen.findByRole('button', { name: /^export$/i });
+    // The menu mounts both importers with the export: on a loaded runner this lands past the 1 s default (#3524).
+    const exportBtn = await screen.findByRole('button', { name: /^export$/i }, { timeout: 3_000 });
     expect(exportBtn).toBeInTheDocument();
     expect(exportBtn).not.toBeDisabled();
     // #495: this page now carries TWO importers — projects and budget lines (DD-BIMP-4). Naming
