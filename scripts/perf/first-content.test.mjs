@@ -119,6 +119,71 @@ test('first feedback stays separate from useful content and hidden Activity draw
   } finally { await browser.close(); }
 });
 
+test('Activity readiness selects the visible history drawer through real CSS transitions', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route('**/*', (route) => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><style>
+        main { position: fixed; inset: 0; z-index: 0; }
+        #unrelated { display: none; }
+        #drawer { position: fixed; inset: 0; z-index: 20; opacity: 0; transform: translateX(100%); pointer-events: none; transition: opacity 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1); }
+        #drawer.open { opacity: 1; transform: translateX(0); pointer-events: auto; }
+        #hidden-duplicate { display: none; }
+      </style></head><body>
+        <main><h1>Project overview</h1><section data-first-content="ready">Covered page content</section></main>
+        <div id="unrelated" role="dialog" aria-hidden="true"><p>Other dialog</p><button data-value="changes" aria-pressed="false">Unrelated action</button></div>
+        <div id="drawer" role="dialog" aria-modal="true">
+          <section id="hidden-duplicate" data-testid="record-history" data-first-content="ready">Hidden copy</section>
+          <section id="history" data-testid="record-history" data-first-content="ready">Visible Activity history</section>
+          <button id="outside-action" type="button" data-value="changes" aria-pressed="false">Changes outside history</button>
+        </div>
+      </body></html>`,
+    }));
+    await page.addInitScript(INIT);
+    await page.goto('http://pmo.test/projects/p1/activity');
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await page.evaluate(() => ({
+      useful: window.__sw.firstUsefulContent,
+      drawer: window.__sw.drawerVisible,
+      action: window.__sw.firstInteractionReady,
+    })), { useful: null, drawer: false, action: null }, 'the hidden first dialog and covered page do not pass');
+
+    await page.locator('#drawer').evaluate((node) => node.classList.add('open'));
+    await page.waitForFunction(() => window.__sw.firstUsefulContent !== null, null, { timeout: 1000 });
+    assert.equal(await page.evaluate(() => window.__sw.drawerVisible), true);
+    assert.equal(await page.evaluate(() => window.__sw.firstViewport), await page.evaluate(() => window.__sw.firstUsefulContent));
+    assert.ok(Number.isFinite(await page.evaluate(() => window.__sw.firstInteractionReady)), 'the enabled drawer action is counted outside the history marker');
+  } finally { await browser.close(); }
+});
+
+test('a visible Activity error remains an error when an earlier hidden duplicate is ready', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route('**/*', (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><html><body><div role="dialog" style="display:none" aria-hidden="true"><section data-testid="record-history" data-first-content="ready">Stale ready copy</section></div><div role="dialog" style="position:fixed;inset:0"><section data-testid="record-history" data-first-content="error">Could not load history</section><button data-value="changes" aria-pressed="false">Changes</button></div><main><h1>Project overview</h1><section data-first-content="ready">Overview</section></main></body></html>',
+    }));
+    await page.addInitScript(INIT);
+    await page.goto('http://pmo.test/projects/p1/activity');
+    await page.waitForFunction(() => window.__sw.firstContentError !== null, null, { timeout: 1000 });
+    const outcome = await page.evaluate(() => ({
+      useful: window.__sw.firstUsefulContent,
+      firstViewport: window.__sw.firstViewport,
+      error: window.__sw.firstContentError,
+      interaction: window.__sw.firstInteractionReady,
+      drawer: window.__sw.drawerVisible,
+    }));
+    assert.equal(outcome.useful, null);
+    assert.equal(outcome.firstViewport, null);
+    assert.ok(Number.isFinite(outcome.error));
+    assert.equal(outcome.interaction, null);
+    assert.equal(outcome.drawer, true);
+  } finally { await browser.close(); }
+});
+
 test('an error marker is recorded as failure and never passes useful content', async () => {
   const browser = await chromium.launch({ headless: true });
   try {

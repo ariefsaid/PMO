@@ -13,11 +13,8 @@ const startupScreen = initialDocument.querySelector('#startup-screen');
 const startupCue = initialDocument.querySelector('#startup-feedback');
 const startupRecovery = initialDocument.querySelector('#startup-recovery');
 
-let startupListeners: Array<{
-  type: string;
-  listener: EventListenerOrEventListenerObject;
-  options?: boolean | AddEventListenerOptions;
-}> = [];
+type StartupListener = Parameters<typeof window.addEventListener>;
+let startupListeners: StartupListener[] = [];
 
 describe('#3258 start-up watchdog in index.html', () => {
   let reload: ReturnType<typeof vi.fn>;
@@ -37,8 +34,8 @@ describe('#3258 start-up watchdog in index.html', () => {
     vi.stubGlobal('location', { ...window.location, reload });
   });
   afterEach(() => {
-    startupListeners.forEach(({ type, listener, options }) => {
-      window.removeEventListener(type, listener, options);
+    startupListeners.forEach((args) => {
+      window.removeEventListener(...args);
     });
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -46,9 +43,9 @@ describe('#3258 start-up watchdog in index.html', () => {
   });
   const install = () => {
     const addEventListener = window.addEventListener;
-    window.addEventListener = ((type, listener, options) => {
-      if (listener) startupListeners.push({ type, listener, options });
-      return addEventListener.call(window, type, listener, options);
+    window.addEventListener = ((...args: StartupListener) => {
+      startupListeners.push(args);
+      return addEventListener.call(window, ...args);
     }) as typeof window.addEventListener;
     try {
       new Function(watchdog![1])();

@@ -16,7 +16,7 @@ test('the settled visible Activity drawer performs and restores a real filter ac
     await page.route('**/*', (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<!doctype html><html><body><div role="dialog" style="position:fixed;inset:0"><section data-testid="record-history" data-first-content="ready"><button data-value="all" aria-pressed="true">All</button><button data-value="changes" aria-pressed="false">Changes</button></section></div><script>document.querySelectorAll("button[data-value]").forEach((button) => button.addEventListener("click", () => { document.querySelectorAll("button[data-value]").forEach((item) => item.setAttribute("aria-pressed", String(item === button))); }));</script></body></html>',
+        body: '<!doctype html><html><body><div role="dialog" aria-hidden="true" style="display:none"><button data-value="all" aria-pressed="true">Unrelated all</button><button data-value="changes" aria-pressed="false">Unrelated changes</button></div><div role="dialog" style="position:fixed;inset:0"><section data-testid="record-history" data-first-content="ready" style="display:none">Hidden duplicate</section><section id="history" data-testid="record-history" data-first-content="ready">Activity history</section><div id="filters"><button id="filter-all" data-value="all" aria-pressed="true">All</button><button id="filter-changes" data-value="changes" aria-pressed="false">Changes outside history</button></div></div><script>const filters = document.getElementById("filters"); filters.querySelectorAll("button[data-value]").forEach((button) => button.addEventListener("click", () => { filters.querySelectorAll("button[data-value]").forEach((item) => item.setAttribute("aria-pressed", String(item === button))); }));</script></body></html>',
       }),
     );
     await page.goto('http://pmo.test/projects/p1/activity');
@@ -28,17 +28,19 @@ test('the settled visible Activity drawer performs and restores a real filter ac
     assert.equal(result.verified, true);
     assert.ok(Number.isFinite(result.verifiedAt));
     assert.equal(
-      await page
-        .locator('[role="dialog"] button[data-value="all"]')
-        .getAttribute('aria-pressed'),
+      await page.locator('#filter-all').getAttribute('aria-pressed'),
       'true',
       'the probe restores the original view',
     );
     assert.equal(
-      await page
-        .locator('[role="dialog"] button[data-value="changes"]')
-        .getAttribute('aria-pressed'),
+      await page.locator('#filter-changes').getAttribute('aria-pressed'),
       'false',
+      'the drawer action outside history is restored',
+    );
+    assert.equal(
+      await page.locator('[role="dialog"][aria-hidden="true"] button[data-value="changes"]').getAttribute('aria-pressed'),
+      'false',
+      'the unrelated hidden dialog remains unchanged',
     );
   } finally {
     await browser.close();

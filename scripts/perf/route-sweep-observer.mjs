@@ -47,30 +47,34 @@ export function routeSweepObserver(apiOrigin = '127.0.0.1:54321') {
     return false;
   }
   let mainNode = null;
-  let historyNode = null;
-  let dialogNode = null;
-  let interactionNode = null;
+  function activityHistory() {
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+      if (!visible(dialog)) continue;
+      for (const history of dialog.querySelectorAll('[data-testid="record-history"]')) {
+        if (visible(history)) return { dialog, history };
+      }
+    }
+    return null;
+  }
   function check() {
     const now = performance.now();
     if (S.firstFeedback === null && [...document.querySelectorAll('[data-loading-feedback]')].some(visible)) S.firstFeedback = now;
     if (S.shell === null && document.querySelector('nav') && visible(document.querySelector('nav'))) S.shell = now;
     const activityRoute = /^\\/projects\\/[^/]+\\/(?:activity|history)\\/?$/u.test(location.pathname);
     if (activityRoute) {
-      if (!dialogNode?.isConnected) dialogNode = document.querySelector('[role="dialog"]');
-      if (!historyNode?.isConnected) historyNode = dialogNode?.querySelector('[data-testid="record-history"]') ?? null;
-      if (!dialogNode?.isConnected) dialogNode = historyNode?.closest('[role="dialog"]') ?? null;
-      if (S.firstInteractionReady === null) {
-        if (!interactionNode?.isConnected) interactionNode = dialogNode?.querySelector('button[data-value="changes"]') ?? null;
-        if (interactionNode && enabled(interactionNode)) S.firstInteractionReady = now;
-      }
-      S.drawerVisible ||= Boolean(dialogNode && visible(dialogNode));
-      if (S.firstUsefulContent === null) {
-        const state = historyNode?.getAttribute('data-first-content');
-        const contentVisible = Boolean(S.drawerVisible && historyNode && visible(historyNode));
-        if (contentVisible && state === 'error' && S.firstContentError === null) S.firstContentError = now;
-        if (contentVisible && state === 'ready') {
-          S.firstUsefulContent = now;
-          S.firstViewport = now;
+      const activity = activityHistory();
+      if (activity) {
+        S.drawerVisible = true;
+        const { dialog, history } = activity;
+        const state = history.getAttribute('data-first-content');
+        if (state === 'error' && S.firstContentError === null) S.firstContentError = now;
+        if (state === 'ready') {
+          if (S.firstUsefulContent === null) {
+            S.firstUsefulContent = now;
+            S.firstViewport = now;
+          }
+          const interaction = [...dialog.querySelectorAll('button[data-value="changes"]')].find(enabled);
+          if (S.firstInteractionReady === null && interaction) S.firstInteractionReady = now;
         }
       }
       return;
