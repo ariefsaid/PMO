@@ -17,6 +17,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({
   assetPages: { data: undefined as unknown, total: undefined as number | undefined, isPending: false, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() },
 }));
+// The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
+vi.mock('./EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => h.assetPages,
   useCreateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),

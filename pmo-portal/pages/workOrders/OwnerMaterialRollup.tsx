@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { ListPage } from '@/src/components/templates/ListPage';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -130,17 +130,17 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
     </>
   );
 
+  // The list frame every list uses, so the Materials tab keeps the SPK tab's frame and padding.
   return (
-    <>
-      {sectionNavigation ? <div className="panel-card mb-4 overflow-hidden"><div className="px-3 pt-3"><PageHeader title={terms.clientWorkOrder} /></div>{sectionNavigation}</div> : <PageHeader title={terms.clientWorkOrder} />}
-      {(choices.data?.length ?? 0) > 1 && (
-        <div className="mb-4 w-full sm:w-72">
+    <ListPage forceFrame title={terms.clientWorkOrder} sectionNavigation={sectionNavigation}
+      filters={(choices.data?.length ?? 0) > 1 ? (
+        <div className="w-full sm:w-72">
           <SelectField label={t('rollup.project', 'Project')} hideLabel value={projectId ?? ''} placeholder={t('rollup.chooseProjectShort', 'Choose a project')} data-testid="omr-project"
             onChange={(v) => edit((n) => { n.set('project', v); n.delete('mpage'); n.delete('open'); })} options={(choices.data ?? []).map((p) => ({ value: p.value, label: p.label }))} />
         </div>
-      )}
-      <section className="panel-card overflow-hidden" aria-label={t('rollup.title', 'Materials')} data-testid="owner-material-rollup">{body}</section>
-    </>
+      ) : undefined}>
+      <section aria-label={t('rollup.title', 'Materials')} data-testid="owner-material-rollup">{body}</section>
+    </ListPage>
   );
 };
 

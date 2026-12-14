@@ -14,7 +14,12 @@ export class FakeCache {
   constructor(private origin = ORIGIN) {}
   async match(key: string | Request) {
     const k = typeof key === 'string' ? new URL(key, this.origin).pathname : new URL(key.url).pathname;
-    return this.store.get(k)?.clone();
+    const kept = this.store.get(k);
+    if (!kept) return undefined;
+    const copy = kept.clone();
+    // A real cache keeps a redirected answer's flag; clone() of a test Response would drop it.
+    if (kept.redirected) Object.defineProperty(copy, 'redirected', { value: true });
+    return copy;
   }
   async put(key: string | Request, res: Response) {
     const k = typeof key === 'string' ? key : new URL(key.url).pathname;

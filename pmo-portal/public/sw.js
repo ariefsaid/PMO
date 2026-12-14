@@ -82,7 +82,9 @@ async function shellResponse(event) {
     });
   if (!kept) return refresh(); // nothing kept yet (first open): the network answer, as without a worker
   event.waitUntil(new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MS)).then(refresh).catch(() => {}));
-  return kept;
+  // A browser refuses a redirected answer to a page open, and the host sends /index.html on to / (a 308):
+  // the kept copy is re-wrapped as a plain answer.
+  return kept.redirected ? new Response(kept.body, { status: kept.status, statusText: kept.statusText, headers: kept.headers }) : kept;
 }
 
 self.addEventListener('fetch', (event) => {
