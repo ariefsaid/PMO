@@ -109,7 +109,8 @@ const reportReady: Route['ready'] = async (page, _width, language) => {
   // contract total (the fixture recognises 100% of it) with the exact amount as the figure's title.
   const earned = figures
     .getByText(language === 'id' ? 'Pendapatan sampai saat ini' : 'Earned to date', { exact: true })
-    .locator('xpath=../..');
+    // The label sits in the tile's head; the figure is the head's sibling, so read from the tile (shared figure family, 721d3e33c).
+    .locator('xpath=ancestor::*[@data-kpi-tile][1]');
   await expectFixtureAmount(earned.locator('.tabular').first(), FINANCE_FIXTURE.contract, language);
 };
 const ROUTES: Route[] = [
