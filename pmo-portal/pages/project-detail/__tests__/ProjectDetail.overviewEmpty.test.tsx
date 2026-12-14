@@ -6,6 +6,10 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectDetail from '../ProjectDetail';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { OverviewContent, ProjectSCurve } from '../lazyProjectChunks';
+
+// The record's lazily loaded parts: load them first so the first render is not cold (#3524).
+await Promise.all([import('../ProjectDetailRail'), OverviewContent.preload(), ProjectSCurve.preload()]);
 
 // PD-B (owner 2026-10-20 subtraction): a delivery project with no budget, phases, work orders,
 // purchase requests or statements shows only what exists — not a wall of "nothing here" cards.
