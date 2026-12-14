@@ -345,9 +345,7 @@ if (typeof document !== 'undefined') {
     click: Click;
     setup: (...args: unknown[]) => { click: Click };
   };
-  const { waitFor, configure } = await import('@testing-library/react');
-  // Lazy route and control chunks are cold-transformed on first use in jsdom; give a find/waitFor longer than 1 s to see them.
-  configure({ asyncUtilTimeout: 10_000 });
+  const { waitFor } = await import('@testing-library/react');
   const waitForMenu = (click: Click): Click => async (element, ...rest) => {
     const trigger = element instanceof Element ? element.closest('[aria-haspopup="menu"]') : null;
     const wasClosed = trigger?.getAttribute('aria-expanded') === 'false';
