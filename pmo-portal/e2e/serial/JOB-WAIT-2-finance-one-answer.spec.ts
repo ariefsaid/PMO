@@ -25,7 +25,7 @@ test('JOB-WAIT-2 Finance sees the same waiting request on the home, the Finance 
 
     // Inbox: "All pending" is that number and the request is listed.
     await page.goto('/approvals');
-    await expect(page.getByRole('tab', { name: /All pending/i })).toContainText(String(count));
+    await expect(page.getByRole('button', { name: /All pending/i })).toContainText(String(count));
     await expect(page.getByText(fx.requestNumber)).toBeVisible();
   } finally {
     if (fx) await fx.restore();

@@ -197,7 +197,7 @@ export const EngineerDashboard: React.FC = () => {
     const returned = !claimsError && returnedClaims.length > 0;
     return (
       <FigureScope>
-        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview">
+        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview" data-first-content={timeLoading || taskLoading ? 'pending' : 'ready'}>
           <DashboardPage header={<>{header}<FigureHiddenLine compact /></>} figuresLabel={t('hub.engineer.title', 'My dashboard')} tiles={[]}>
           <EngineerWaitingCard />
           {returned && <EngineerReturnedCard claims={returnedClaims} />}
@@ -221,7 +221,7 @@ export const EngineerDashboard: React.FC = () => {
   }
 
   return (
-    <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused">
+    <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused" data-first-content={timeLoading || taskLoading ? 'pending' : 'ready'}>
       <DashboardPage header={header} figuresLabel={t('hub.engineer.title', 'My dashboard')} tiles={[]}>
       <EngineerWaitingCard />
       {!claimsError && <EngineerReturnedCard claims={returnedClaims} />}
