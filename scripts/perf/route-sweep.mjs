@@ -7,7 +7,10 @@
 //
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs probe   [--roles a,b] [--routes frag]
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag] [--runs 3]
-//   node scripts/perf/route-sweep.mjs report            (writes the markdown tables from the recorded results)
+//   node scripts/perf/route-sweep.mjs report [--runs 3] (writes the markdown tables from the recorded results)
+//
+// A probe or measure exception is appended to errors.jsonl (first message line, no query strings, tokens or headers).
+// A rerun attempts that pair again; the report counts it as failed until a pass for it is recorded.
 //
 // Env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (private directory OUTSIDE tracked files; default
 // docs/private/perf/route-sweep, git-ignored), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
@@ -25,6 +28,7 @@
 //  * 4x        = CPU 4x + latency 165 ms, 1,012,500 B/s down, 168,750 B/s up (README's Fast 4G), HTTP cache disabled.
 import { routeSweepObserver } from './route-sweep-observer.mjs';
 import { isActivityRoute, verifyActivityInteraction } from './activity-interaction.mjs';
+import { buildReport, recordError } from './route-sweep-report.mjs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,7 +41,8 @@ if (process.argv.length < 3 || process.argv.includes('--help') || process.argv.i
 commands:
   probe     check each role can open each route (needs a running local build and seeded stack)
   measure   time each role-route pair, 1x and 4x CPU throttled (--runs N, default 3)
-  report    write table.md from recorded results
+  report    write table.md from recorded results: every listed pair, its run counts, failures and coverage
+            (--runs N is the run count a complete pair needs, default 3)
   analyze   per-route cause summary for the slowest rows (--top N, default 15)
 
 options:
@@ -171,7 +176,6 @@ export function buildRoutes(id) {
 const INIT = routeSweepObserver();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 const browser = ['probe', 'measure'].includes(cmd) ? await chromium.launch({ headless: true }) : null;
 const sessions = {};
@@ -271,6 +275,7 @@ const jl = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Bo
 
 const DENIED = /don'?t have access|may not have access|not found|limited to roles|can'?t be (edited|opened)|not authori[sz]ed|forbidden|access denied|tidak (memiliki|berwenang|ditemukan)/iu;
 const isDenied = (p) => p.redirected || DENIED.test(p.text);
+const ERRORS = path.join(OUT, 'errors.jsonl');
 
 if (cmd === 'probe') {
   const routes = buildRoutes(resolveIds());
@@ -286,7 +291,10 @@ if (cmd === 'probe') {
       const ms = (n) => n == null ? 'n/a' : String(Math.round(n));
       const drawer = isActivityRoute(route.path) ? ` drawer=${r.activityDrawerVisible ? 'visible' : 'hidden'} marker=${r.activityHistoryMarkerPresent ? r.activityHistoryState ?? 'present' : 'unverified'}` : '';
       console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} feedback=${ms(r.firstFeedback)} useful=${ms(r.firstUsefulContent)} action=${ms(r.firstWorkingInteraction)} settled=${ms(r.settled)}${r.capped ? ' (cap)' : ''}${drawer} ${rec.denied ? 'DENIED?' : ''}`);
-    } catch (e) { console.log(`${role} ${route.path} ERROR ${e.message.slice(0, 120)}`); }
+    } catch (e) {
+      const failed = recordError(ERRORS, { version: MILESTONE_VERSION, phase: 'probe', role, route: route.path, label: route.label, error: e, secrets: [PASSWORD] });
+      console.log(`${role} ${route.path} ERROR ${failed.error.slice(0, 120)}`);
+    }
   }
 }
 
@@ -306,7 +314,10 @@ if (cmd === 'measure') {
       try {
         const r = await loadOnce(p.role, p.route, mode === '4x');
         appendFileSync(file, JSON.stringify({ role: p.role, route: p.route, mode, run, ...r }) + '\n');
-      } catch (e) { console.log(`${p.role} ${p.route} ${mode}#${run} ERROR ${e.message.slice(0, 120)}`); }
+      } catch (e) {
+        const failed = recordError(ERRORS, { version: MILESTONE_VERSION, phase: 'measure', role: p.role, route: p.route, label: byPath.get(p.route).label, mode, run, error: e, secrets: [PASSWORD] });
+        console.log(`${p.role} ${p.route} ${mode}#${run} ERROR ${failed.error.slice(0, 120)}`);
+      }
     }
     console.log(`measured ${p.role} ${p.route}`);
   }
@@ -314,50 +325,14 @@ if (cmd === 'measure') {
 
 if (cmd === 'report') {
   const routes = buildRoutes(resolveIds());
-  const label = new Map(routes.map((r) => [r.path, r.label]));
-  const runs = jl(path.join(OUT, 'runs.jsonl')).filter((r) => r.measurementVersion === MILESTONE_VERSION);
-  const groups = new Map();
-  for (const r of runs) { const k = `${r.role}|${r.route}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
-  const rows = [];
-  for (const [k, rs] of groups) {
-    const [role, route] = k.split('|');
-    const g = (mode, f) => median(rs.filter((x) => x.mode === mode).map(f));
-    const counts = (mode, field) => {
-      const selected = rs.filter((x) => x.mode === mode);
-      return selected.some((x) => x[field] !== null && x[field] !== undefined) ? `${selected.filter((x) => x[field] === true).length}/${selected.length}` : 'n/a';
-    };
-    const drawerCoverage = (mode) => {
-      const selected = rs.filter((x) => x.mode === mode);
-      if (!selected.some((x) => x.activityDrawerVisible !== null && x.activityDrawerVisible !== undefined)) return 'n/a';
-      const visible = selected.filter((x) => x.activityDrawerVisible === true).length;
-      const ready = selected.filter((x) => x.activityHistoryMarkerPresent === true && x.activityHistoryVisible === true && x.activityHistoryState === 'ready').length;
-      const unverified = selected.filter((x) => x.activityHistoryMarkerPresent !== true).length;
-      return `${visible}/${selected.length} visible · ${ready}/${selected.length} ready · ${unverified}/${selected.length} unverified`;
-    };
-    rows.push({
-      role, route, label: label.get(route) ?? route,
-      reads: g('1x', (x) => x.reads), peak: g('1x', (x) => x.peak), reads4: g('4x', (x) => x.reads), peak4: g('4x', (x) => x.peak),
-      first1: g('1x', (x) => x.first), first4: g('4x', (x) => x.first),
-      feedback1: g('1x', (x) => x.firstFeedback), feedback4: g('4x', (x) => x.firstFeedback),
-      useful1: g('1x', (x) => x.firstUsefulContent), useful4: g('4x', (x) => x.firstUsefulContent),
-      interaction1: g('1x', (x) => x.firstWorkingInteraction), interaction4: g('4x', (x) => x.firstWorkingInteraction),
-      interactionOk1: counts('1x', 'interactionVerified'), interactionOk4: counts('4x', 'interactionVerified'),
-      contentErrors1: `${rs.filter((x) => x.mode === '1x' && x.firstContentError !== null).length}/${rs.filter((x) => x.mode === '1x').length}`,
-      contentErrors4: `${rs.filter((x) => x.mode === '4x' && x.firstContentError !== null).length}/${rs.filter((x) => x.mode === '4x').length}`,
-      drawer1: drawerCoverage('1x'), drawer4: drawerCoverage('4x'),
-      settled1: g('1x', (x) => x.settled), settled4: g('4x', (x) => x.settled),
-      n1: rs.filter((x) => x.mode === '1x').length, n4: rs.filter((x) => x.mode === '4x').length, capped: rs.some((x) => x.capped),
-      rs,
-    });
-  }
-  rows.sort((a, b) => (b.settled4 ?? 0) - (a.settled4 ?? 0));
+  const { rows, coverage: c, table } = buildReport({
+    roles: selectRoles(), routes: selectRoutes(routes), expectedRuns: Number(flag('runs', 3)), version: MILESTONE_VERSION, isDenied, quiet: QUIET, cap: SETTLE_CAP_MS,
+    probe: jl(path.join(OUT, 'probe.jsonl')), runs: jl(path.join(OUT, 'runs.jsonl')), errors: jl(ERRORS),
+  });
   writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify(rows));
-  const f = (v) => (v == null ? 'n/a' : String(Math.round(v)));
-  const out = ['| Route | Role | Reads (1x / 4x) | Peak in flight (1x / 4x) | Feedback ms | Legacy first ms | Useful content ms | Content errors (n) | Working interaction ms (verified) | Activity drawer (visible · ready · unverified) | Settled ms |', '|---|---|---|---|---|---|---|---|---|---|---|'];
-  for (const r of rows) out.push(`| \`${r.label}\` | ${r.role} | ${f(r.reads)} / ${f(r.reads4)} | ${f(r.peak)} / ${f(r.peak4)} | ${f(r.feedback1)} / ${f(r.feedback4)} | ${f(r.first1)} / ${f(r.first4)} | ${f(r.useful1)} / ${f(r.useful4)} | ${r.contentErrors1} / ${r.contentErrors4} | ${f(r.interaction1)} (${r.interactionOk1}) / ${f(r.interaction4)} (${r.interactionOk4}) | ${r.drawer1} / ${r.drawer4} | ${f(r.settled1)} / ${f(r.settled4)}${r.capped ? ' (cap)' : ''} |`);
-  out.push('', `Settlement keeps the existing ${QUIET} ms quiet window and ${SETTLE_CAP_MS} ms cap; capped runs retain the cap value and are flagged. Missing markers stay n/a. Activity content requires a ready history marker inside a visible drawer.`);
-  writeFileSync(path.join(OUT, 'table.md'), out.join('\n') + '\n');
+  writeFileSync(path.join(OUT, 'table.md'), table);
   console.log(`${rows.length} role-route rows -> ${path.join(OUT, 'table.md')}`);
+  console.log(`of ${c.listed} listed pairs: ${c.excluded} excluded, ${c.notProbed} not probed, ${c.probeFailed} probe failed, ${c.denied} denied, ${c.openable} openable (${c.complete} complete, ${c.partial} partial, ${c.notMeasured} not measured, ${c.withFailedRuns} with a failed run)`);
 }
 
 if (cmd === 'analyze') {
