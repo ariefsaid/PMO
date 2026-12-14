@@ -217,10 +217,13 @@ beforeEach(() => {
   h.reads = { dashboard: ok(dash), pack: ok(pack), invoices: ok([invoice]), salesInvoices: ok([]), payments: ok([]), procurements: ok([]) };
 });
 
-it('keeps authorised content, focus, and quiet feedback until the dashboard read settles', async () => {
+it('keeps authorised content, focus, and quiet feedback until the dashboard read settles', async ({ onTestFinished }) => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   localStorage.setItem('home-layout', 'overview');
   h.role = 'Admin';
-  const refreshRequest = deferred<unknown>();
+  const refreshRequest = deferred<undefined>();
   h.dashboardRefetch = vi.fn(() => refreshRequest.promise);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => <QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>;
@@ -230,7 +233,10 @@ it('keeps authorised content, focus, and quiet feedback until the dashboard read
   const refresh = within(dashboard).getByRole('button', { name: 'Refresh dashboard' });
   const updating = () => within(dashboard).queryByText(loadingCopy().updating, { exact: true });
   refresh.focus();
-  await userEvent.keyboard('{Enter}');
+  // Flush the zero-delay task that Testing Library schedules after a keyboard action.
+  const pressed = user.keyboard('{Enter}');
+  await vi.advanceTimersByTimeAsync(1);
+  await pressed;
 
   expect(updating()).toHaveAttribute('role', 'status');
   expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
@@ -238,15 +244,14 @@ it('keeps authorised content, focus, and quiet feedback until the dashboard read
   expect(within(dashboard).getByRole('button', { name: 'Refresh dashboard' })).toBe(refresh);
   expect(refresh).toHaveFocus();
 
-  await new Promise((resolve) => setTimeout(resolve, 5100));
-  const remainedVisibleDuringHold = updating()?.textContent === loadingCopy().updating;
+  await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+  expect(updating()).toBeVisible();
 
   await act(async () => {
     refreshRequest.resolve(undefined);
     await refreshRequest.promise;
   });
-  expect(remainedVisibleDuringHold).toBe(true);
-  await waitFor(() => expect(updating()).not.toBeInTheDocument());
+  expect(updating()).not.toBeInTheDocument();
   expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
   expect(refresh).toHaveFocus();
   expect(h.dashboardRefetch).toHaveBeenCalled();
@@ -255,7 +260,7 @@ it('keeps authorised content, focus, and quiet feedback until the dashboard read
 
 it('clears the refresh status promptly when the dashboard read rejects', async () => {
   h.role = 'Admin';
-  const refreshRequest = deferred<unknown>();
+  const refreshRequest = deferred<undefined>();
   h.dashboardRefetch = vi.fn(() => refreshRequest.promise);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => <QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>;
