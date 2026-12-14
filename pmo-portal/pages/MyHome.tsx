@@ -1,9 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReadState } from '@/src/components/blocks/ReadState';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
 import { HomeSection } from '@/src/components/dashboard/HomeSection';
+import { MySection } from '@/src/components/my/MySection';
 import { DashboardPage } from '@/src/components/templates/DashboardPage';
 import { AbsentTodaySection, ClockInSection, DeliveriesSection, MyIssues, MyNotices, MyTasks, MyWorkOrders } from '@/src/components/my';
 import { CrewRoster } from './myHome/CrewRoster';
@@ -11,8 +13,11 @@ import { CrewRoster } from './myHome/CrewRoster';
 function HomeDeliveries() {
   const { t } = useTranslation('myHome');
   const deliveries = useMyDeliveries();
-  return <ReadState query={deliveries} renderLoading={() => null} quiet
-    errorTitle={t('myHome:deliveries.error', "Couldn't load deliveries")} empty={null}>
+  const title = t('myHome:deliveries.title', 'A delivery for you');
+  return <ReadState query={deliveries} quiet
+    errorTitle={t('myHome:deliveries.error', "Couldn't load deliveries")} empty={null}
+    renderLoading={() => <MySection id="my-deliveries" title={title}><ListState variant="loading" shape="items" rows={1} /></MySection>}
+    wrapError={(error) => <MySection id="my-deliveries" title={title}>{error}</MySection>}>
     {(rows) => <DeliveriesSection deliveries={rows} />}
   </ReadState>;
 }

@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
@@ -317,7 +318,17 @@ export const ListState: React.FC<ListStateProps> = ({
   // Authentication loading can render before I18nProvider finishes its first async init.
   // This shared state primitive must remain renderable during that boot window.
   const { t, ready } = useTranslation(undefined, { useSuspense: false });
+  const [slowLoading, setSlowLoading] = useState(false);
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
+  useEffect(() => {
+    if (variant !== 'loading') {
+      setSlowLoading(false);
+      return;
+    }
+    setSlowLoading(false);
+    const timer = setTimeout(() => setSlowLoading(true), 5_000);
+    return () => clearTimeout(timer);
+  }, [variant]);
   // empty_state_seen (2026-07-13 wiring plan) — fired once on mount, only for the
   // rendered "empty" variant, only when the caller opted in with all three ids. Must
   // run unconditionally (Rules of Hooks) ahead of the loading/error early returns below.
@@ -334,6 +345,7 @@ export const ListState: React.FC<ListStateProps> = ({
     const body = (
       <div
         data-testid={testId ?? 'liststate-loading'}
+        data-loading-feedback="section"
         role={loadingRole}
         aria-busy="true"
         aria-label={loadingAriaLabel}
@@ -341,8 +353,9 @@ export const ListState: React.FC<ListStateProps> = ({
         className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
         style={minHeight ? { minHeight } : undefined}
       >
-        <span className="sr-only">{loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
+        <span className="sr-only">{slowLoading ? loadingCopy().sectionSlow : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
+        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{loadingCopy().sectionSlow}</span>}
       </div>
     );
     return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;

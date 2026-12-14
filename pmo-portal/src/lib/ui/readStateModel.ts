@@ -3,6 +3,8 @@ export interface ReadQueryLike<T> {
   data: T | undefined;
   isPending: boolean;
   isError: boolean;
+  /** True while a query with usable data is refreshing in the background. */
+  isFetching?: boolean;
   refetch: () => unknown;
 }
 
