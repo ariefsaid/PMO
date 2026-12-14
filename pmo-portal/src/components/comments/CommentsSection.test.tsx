@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,11 +53,14 @@ function renderIt() {
 }
 
 describe('CommentsSection', () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     list.mockReset().mockResolvedValue([mine, theirs]);
     create.mockReset().mockResolvedValue(undefined);
     archive.mockReset().mockResolvedValue(undefined);
     viewer.id = 'me';
+    viewer.org_id = 'o1';
   });
 
   it('retries the comments read without losing or posting a draft in the active drawer', async () => {
@@ -295,6 +298,16 @@ describe('CommentsSection', () => {
       expect(screen.queryByText('My note')).not.toBeInTheDocument();
     });
 
+    it('does not keep comments after an unclassified read failure', async () => {
+      const { reread } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(new Error('request failed for an unknown reason'));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
     it('a different viewer never sees comments kept from the earlier viewer', async () => {
       const { reread, show } = mount();
       await screen.findByText('Their note');
@@ -313,6 +326,37 @@ describe('CommentsSection', () => {
       show('proj2');
       await screen.findByRole('button', { name: /retry/i });
       expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+    });
+
+    it('does not announce a disabled comments placeholder as busy', () => {
+      vi.useFakeTimers();
+      viewer.org_id = '';
+      renderIt();
+      expect(list).not.toHaveBeenCalled();
+      expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('starts a fresh slow wait when a different comments read replaces a pending one', async () => {
+      vi.useFakeTimers();
+      let finishFirst: (rows: unknown[]) => void = () => undefined;
+      let finishSecond: (rows: unknown[]) => void = () => undefined;
+      list.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+        .mockImplementationOnce(() => new Promise((resolve) => { finishSecond = resolve; }));
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>;
+      const view = render(ui('proj1'));
+      const slow = 'This section is taking longer than usual…';
+      await act(async () => { vi.advanceTimersByTime(4_999); });
+      view.rerender(ui('proj2'));
+      await act(async () => { await Promise.resolve(); });
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await act(async () => { vi.advanceTimersByTime(4_999); });
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      await act(async () => { finishFirst([mine]); finishSecond([theirs]); });
     });
   });
 });

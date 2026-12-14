@@ -136,6 +136,20 @@ describe('ListState', () => {
       expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     });
 
+    it('keeps a hidden disabled placeholder out of the live status and busy state', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" waiting={false} loadingRole="status" loadingAriaLabel="Loading comments" />);
+      await size(0, 0);
+      const region = screen.getByTestId('liststate-loading');
+      expect(region).toHaveAttribute('aria-busy', 'false');
+      expect(region).toHaveAttribute('aria-live', 'off');
+      expect(region).not.toHaveAttribute('role');
+      expect(vi.getTimerCount()).toBe(0);
+      await tick(10_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+    });
+
     it('drops the slow copy at once and counts again when the pending read changes', async () => {
       vi.useFakeTimers();
       const { rerender } = render(<ListState variant="loading" readKey="project-a" />);

@@ -367,10 +367,10 @@ export const ListState: React.FC<ListStateProps> = ({
         ref={loadingRef}
         data-testid={testId ?? 'liststate-loading'}
         data-loading-feedback="section"
-        role={loadingRole}
-        aria-busy={waiting}
+        role={wait !== null ? loadingRole : undefined}
+        aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
-        aria-live="polite"
+        aria-live={wait !== null ? 'polite' : 'off'}
         className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
         style={minHeight ? { minHeight } : undefined}
       >

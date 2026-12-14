@@ -41,9 +41,10 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, en
   // A re-read of the same view failed for a passing reason (network, timeout, server): the comments this viewer
   // already received stay, with a retry beside them. A sign-in or permission refusal keeps nothing.
   const failure = comments.isError ? classifyReadError(comments.error) : null;
+  const transientFailure = failure === 'network' || failure === 'server' || failure === 'timeout';
   const keptAfterFailure = comments.isError && comments.data !== undefined
     && received.at === comments.dataUpdatedAt && received.viewerId === viewerId
-    && failure !== 'auth' && failure !== 'rls';
+    && transientFailure;
   const failed = comments.isError && !keptAfterFailure;
   const retry = () => void comments.refetch();
   const loadError = t('comments.loadError', "Couldn't load comments. Try again shortly.");
@@ -54,7 +55,13 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, en
     <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section" data-first-content={firstContent ? state : undefined}>
       {!hideTitle && <SectionHeader title={t('comments.title', 'Comments')} />}
       {comments.isPending ? (
-        <ListState variant="loading" rows={2} loadingLabel={t('comments.loading', 'Loading comments…')} />
+        <ListState
+          variant="loading"
+          rows={2}
+          loadingLabel={t('comments.loading', 'Loading comments…')}
+          waiting={comments.fetchStatus === 'fetching'}
+          readKey={JSON.stringify([currentUser?.org_id ?? null, entityType, entityId])}
+        />
       ) : failed ? (
         <ListState variant="error" quiet title={loadError} onRetry={retry} />
       ) : (comments.data ?? []).length === 0 ? (
