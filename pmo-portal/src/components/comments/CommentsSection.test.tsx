@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, useLocation } from 'react-router';
@@ -14,7 +14,8 @@ vi.mock('@/src/lib/db/comments', () => ({
   createComment: (...a: unknown[]) => create(...a),
   archiveComment: (...a: unknown[]) => archive(...a),
 }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o1' } }) }));
+const viewer = vi.hoisted(() => ({ id: 'me', org_id: 'o1' }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { ...viewer } }) }));
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: () => ({
     data: [
@@ -56,6 +57,7 @@ describe('CommentsSection', () => {
     list.mockReset().mockResolvedValue([mine, theirs]);
     create.mockReset().mockResolvedValue(undefined);
     archive.mockReset().mockResolvedValue(undefined);
+    viewer.id = 'me';
   });
 
   it('retries the comments read without losing or posting a draft in the active drawer', async () => {
@@ -234,5 +236,83 @@ describe('CommentsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].mentions).toHaveLength(20);
+  });
+  describe('a failed re-read of the same view (#3546 review)', () => {
+    function mount(entityId = 'proj1') {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => (
+        <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>
+      );
+      const view = render(ui(entityId));
+      return {
+        qc,
+        reread: () => act(async () => { await qc.invalidateQueries({ queryKey: ['comments'] }); }),
+        show: (id: string) => view.rerender(ui(id)),
+      };
+    }
+
+    it('keeps the comments, the draft and the focus, and offers a retry that only reads', async () => {
+      const { reread } = mount();
+      expect(await screen.findByText('Their note')).toBeVisible();
+      const box = screen.getByRole('textbox');
+      await userEvent.type(box, 'Half a thought');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      await reread();
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      expect(screen.getByText('My note')).toBeVisible();
+      expect(screen.getByText('Their note')).toBeVisible();
+      expect(box).toHaveValue('Half a thought');
+      expect(box).toHaveFocus();
+      await userEvent.click(retry);
+      await waitFor(() => expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument());
+      expect(list).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('Their note')).toBeVisible();
+      expect(box).toHaveValue('Half a thought');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('says Updating quietly while a background read runs, with the comments still shown', async () => {
+      const { qc } = mount();
+      await screen.findByText('Their note');
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      let finish: (rows: unknown[]) => void = () => undefined;
+      list.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      const reading = qc.invalidateQueries({ queryKey: ['comments'] });
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Updating…'));
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByText('Their note')).toBeVisible();
+      await act(async () => { finish([mine, theirs]); await reading; });
+      await waitFor(() => expect(screen.getByRole('status')).toBeEmptyDOMElement());
+    });
+
+    it('a permission denial removes the comments it can no longer vouch for', async () => {
+      const { reread } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(Object.assign(new Error('permission denied for table comments'), { code: '42501' }));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
+    it('a different viewer never sees comments kept from the earlier viewer', async () => {
+      const { reread, show } = mount();
+      await screen.findByText('Their note');
+      viewer.id = 'p2';
+      show('proj1');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+    });
+
+    it('a different record never shows the earlier record\'s comments', async () => {
+      const { show } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      show('proj2');
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+    });
   });
 });
