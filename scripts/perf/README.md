@@ -48,9 +48,13 @@ second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile an
 
 ## First-content observations
 
-The route sweep records firstViewport when a visible main heading and marked first content are ready, or, on unmarked pages, when no loading indicator intersects the opening viewport. A secondary panel can keep loading after marked first content is ready. The raw observer retains first (the original whole-main loading check), so deferred below-fold placeholders remain distinguishable from an unresolved opening screen. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+The route sweep records four independent times: the first visible `[data-loading-feedback]` cue, useful content, a working Activity filter action, and settlement. Useful content on ordinary routes requires the existing visible main heading and a visible `[data-first-content="ready"]` marker. Unmarked routes retain the old `firstViewport` comparison, but a lone heading or an alert-only error does not count as useful content. Errors remain visible in their own count.
 
-Observer regression proof: `node --test scripts/perf/first-content.test.mjs` (uses the app's installed Chromium).
+Activity has a stricter gate because its history is rendered in a drawer: the sweep requires a visible `[role="dialog"]` containing a visible `[data-testid="record-history"][data-first-content="ready"]`. A project heading behind a closed or opening drawer cannot satisfy that milestone. The sweep records a missing Activity marker as unverified. It times the Changes button becoming available, then after capturing the original settlement snapshot clicks the filter, verifies `aria-pressed` changes, and restores the prior filter. That post-settlement check cannot change the route's read count or settlement result.
+
+Settlement keeps the existing `PERF_QUIET` window (800 ms by default) and 30-second cap. Capped runs keep the cap value with a cap flag. A versioned milestone schema causes old probe and run rows to be repeated, so a previous first-content pass cannot stand in for the new measurements. The raw observer retains `first` for comparison with earlier sweeps. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+
+Observer and drawer-action regression proof: `node --test scripts/perf/first-content.test.mjs scripts/perf/activity-interaction.test.mjs` (uses the app's installed Chromium).
 
 ## Read ceilings
 
