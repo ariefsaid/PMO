@@ -124,7 +124,7 @@
     </style>
     <!-- Start-up watchdog (#3258): if a start-up script fails to load, the entry module never runs and
          the page stays blank. Reload once (same session key as src/lib/chunkReload.ts) when a script
-         or preload from this site fails. No timer: a slow field phone can take long to mount, and a reload restarts it. -->
+         or preload from this site fails. A slow status only updates the existing cue; it never retries. -->
     <script id="startup-watchdog">
       (function () {
         var KEY = 'pmo_chunk_reloaded';
@@ -135,6 +135,7 @@
         }, 150);
 
         function failWithoutReload() {
+          delete documentElement.dataset.startupRecovering;
           documentElement.dataset.startupRecoveryFailed = 'true';
           window.dispatchEvent(new Event('pmo-startup-failed'));
         }
@@ -150,6 +151,7 @@
             failWithoutReload();
             return;
           }
+          documentElement.dataset.startupRecovering = 'true';
           location.reload();
         }
 
@@ -219,13 +221,41 @@
       var locale = storedLocale === 'id' || storedLocale === 'en'
         ? storedLocale
         : browserLanguage.toLowerCase().indexOf('id') === 0 ? 'id' : 'en';
+      var documentElement = document.documentElement;
       var status = document.getElementById('startup-feedback');
       var message = document.getElementById('startup-message');
       var recovery = document.getElementById('startup-recovery');
       var retry = document.getElementById('startup-retry');
       var copy = locale === 'id'
-        ? { loading: 'Memuat…', failed: 'PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.', loadingLabel: 'Memuat halaman', retry: 'Muat ulang' }
-        : { loading: 'Loading…', failed: 'PMO could not start. Reload to try again.', loadingLabel: 'Loading page', retry: 'Reload' };
+        ? {
+            loading: 'Memuat…',
+            slow: 'Masih memuat. Ini membutuhkan waktu lebih lama dari biasanya.',
+            failed: 'PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.',
+            loadingLabel: 'Memuat halaman',
+            slowLabel: 'Masih memuat',
+            retry: 'Muat ulang',
+          }
+        : {
+            loading: 'Loading…',
+            slow: 'Still loading. This is taking longer than usual.',
+            failed: 'PMO could not start. Reload to try again.',
+            loadingLabel: 'Loading page',
+            slowLabel: 'Still loading',
+            retry: 'Reload',
+          };
+
+      window.setTimeout(function () {
+        if (
+          !status || !message || !status.isConnected ||
+          !document.getElementById('startup-screen')?.contains(status) ||
+          status.dataset.startupState === 'failed' ||
+          (recovery && !recovery.hidden) ||
+          documentElement.dataset.startupRecovering === 'true' ||
+          documentElement.dataset.startupRecoveryFailed === 'true'
+        ) return;
+        status.setAttribute('aria-label', copy.slowLabel);
+        message.textContent = copy.slow;
+      }, 5_000);
 
       function applyFailure() {
         status.dataset.startupState = 'failed';
