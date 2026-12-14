@@ -1,3 +1,4 @@
+import { ListState } from '@/src/components/blocks/ListState';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,8 @@ export interface CommentsSectionProps {
   entityId: string;
   /** Omit the section title when the host already names the area (e.g. the project Activity tab). */
   hideTitle?: boolean;
+  /** The selected Comments view owns readiness in a direct Activity drawer. */
+  firstContent?: boolean;
   /** The record activity card places its composer in the fixed footer. */
   hideComposer?: boolean;
 }
@@ -22,20 +25,22 @@ export interface CommentsSectionProps {
  * Plain-text comments on a project or task (#790): newest last, author + relative time, `@` picks an
  * org member. RLS is the authority (readers of the parent read/post; only the author deletes).
  */
-export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false }) => {
+export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const comments = useComments(entityType, entityId);
   const { remove } = useCommentMutations(entityType, entityId);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
+  const state = comments.isPending ? 'pending' : comments.isError ? 'error' : 'ready';
+
   return (
-    <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section">
+    <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section" data-first-content={firstContent ? state : undefined}>
       {!hideTitle && <SectionHeader title={t('comments.title', 'Comments')} />}
-      {comments.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('comments.loading', 'Loading comments…')}</p>
+      {comments.isPending ? (
+        <ListState variant="loading" rows={2} loadingLabel={t('comments.loading', 'Loading comments…')} />
       ) : comments.isError ? (
-        <p role="alert" className="text-sm text-destructive-text">{t('comments.loadError', "Couldn't load comments. Try again shortly.")}</p>
+        <ListState variant="error" quiet title={t('comments.loadError', "Couldn't load comments. Try again shortly.")} onRetry={() => void comments.refetch()} />
       ) : (comments.data ?? []).length === 0 ? (
         <p className="mb-4 text-sm text-muted-foreground">{t('comments.empty', 'No comments yet.')}</p>
       ) : (

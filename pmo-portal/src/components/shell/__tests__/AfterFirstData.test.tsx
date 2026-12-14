@@ -3,6 +3,7 @@
  * phone bar alike. Proof of gain without a trace: requests issued by the badge before the first data settles = 0, after = the same count read.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -48,6 +49,25 @@ function mount(client: QueryClient, content: React.ReactNode = <h1>Opening scree
 describe('Approvals badge starts after the first screen\'s data', () => {
   beforeEach(() => { vi.useFakeTimers(); reads.started = 0; });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  it('waits for visible drawer content even when the page behind it is ready or a retry is needed', async () => {
+    mount(new QueryClient(), <>
+      <h1 data-first-content="ready">Overview</h1>
+      {createPortal(<div role="dialog">
+        <div data-first-content="pending" data-testid="history">Loading…</div>
+      </div>, document.body)}
+    </>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+    const history = screen.getByTestId('history');
+    history.dataset.firstContent = 'error';
+    await advance(10000);
+    expect(reads.started).toBe(0);
+    history.textContent = 'No changes recorded yet';
+    history.dataset.firstContent = 'ready';
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
 
   it('opens when the first home content is ready while the waiting snapshot is pending', async () => {
     const client = new QueryClient();

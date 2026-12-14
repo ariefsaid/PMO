@@ -835,6 +835,18 @@ describe('RecordHistory — states (AC-CHG-016)', () => {
     expect(screen.getByText(/History begins October 2026\..*deletions.*not shown/s)).toBeInTheDocument();
   });
 
+  it('marks only the rendered history result as ready in the route drawer, including a verified empty page', async () => {
+    repo.recordHistory.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ events: [], nextCursor: null });
+    renderIt({ deferReferences: true });
+    const history = screen.getByTestId('record-history');
+    expect(history).toHaveAttribute('data-first-content', 'pending');
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    expect(history).toHaveAttribute('data-first-content', 'error');
+    await userEvent.click(retry);
+    expect(await within(history).findByText('No changes recorded yet')).toBeVisible();
+    expect(history).toHaveAttribute('data-first-content', 'ready');
+  });
+
   it('error state offers retry that refetches', async () => {
     repo.recordHistory.list.mockRejectedValueOnce(new Error('boom'));
     repo.recordHistory.list.mockResolvedValueOnce({ events: [ev(1, { op: 'insert' })], nextCursor: null });

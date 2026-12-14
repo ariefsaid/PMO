@@ -387,9 +387,10 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
+  const historyState = q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
 
   return (
-    <div className="min-w-0" data-testid="record-history">
+    <div className="min-w-0" data-testid="record-history" data-first-content={deferReferences ? historyState : undefined}>
       {showKindChips && (
         <div role="group" aria-label={t('history.filterLabel', 'Filter by record kind')} className="mb-3 flex flex-wrap gap-1.5">
           {KIND_FILTERS.map((k) => (

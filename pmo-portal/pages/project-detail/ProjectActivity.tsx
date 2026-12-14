@@ -74,7 +74,7 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
       {filter !== 'comments' && (
         <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters kind={kind} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {showComments && (filter === 'all' || filter === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle />}
+      {(filter === 'comments' || (filter === 'all' && showComments)) && <CommentsSection entityType="project" entityId={projectId} hideTitle firstContent={deferSecondary && filter === 'comments'} />}
 
     </>
   );

@@ -58,6 +58,23 @@ describe('CommentsSection', () => {
     archive.mockReset().mockResolvedValue(undefined);
   });
 
+  it('retries the comments read without losing or posting a draft in the active drawer', async () => {
+    list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><MemoryRouter>
+      <CommentsSection entityType="project" entityId="proj1" firstContent />
+    </MemoryRouter></QueryClientProvider>);
+    const comments = screen.getByTestId('comments-section');
+    expect(comments).toHaveAttribute('data-first-content', 'pending');
+    await userEvent.type(screen.getByRole('textbox'), 'Before handover');
+    expect(comments).toHaveAttribute('data-first-content', 'error');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('No comments yet.')).toBeVisible();
+    expect(comments).toHaveAttribute('data-first-content', 'ready');
+    expect(screen.getByRole('textbox')).toHaveValue('Before handover');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('can keep the conversation and composer in separate activity card regions', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId="proj1" hideComposer /><footer><CommentComposer entityType="project" entityId="proj1" /></footer></MemoryRouter></QueryClientProvider>);

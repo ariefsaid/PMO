@@ -5,7 +5,7 @@ import { AfterFirstDataContext } from './afterFirstDataContext';
 
 /**
  * Holds secondary reads until the opening screen's marked first content is ready, or an unmarked screen settles.
- * Opens anyway after MAX_WAIT_MS: a section that waits on this gate and shows its own loading status would otherwise
+ * Unmarked screens have a MAX_WAIT_MS escape hatch: a section that waits on this gate and shows its own loading status would otherwise
  * keep the gate shut forever (work-order Billing and the Engineer home did, 14 Dec 2026).
  */
 const MAX_WAIT_MS = 10_000;
@@ -16,11 +16,20 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!queryClient || ready) return;
     let frame = 0;
     const open = () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); setReady(true); };
-    const ceiling = setTimeout(() => open(), MAX_WAIT_MS);
+    // Route drawers are portalled outside main. Even an already cached page behind one
+    // must wait for the visible result, including when the person has to retry.
+    const marker = () => document.querySelector('[role="dialog"] [data-first-content]')
+      ?? document.querySelector('main [data-first-content]');
+    let expired = false;
+    const ceiling = setTimeout(() => {
+      expired = true;
+      if (!marker()) open();
+    }, MAX_WAIT_MS);
     const contentReady = () => {
       const main = document.querySelector('main');
-      const firstContent = main?.querySelector('[data-first-content]');
+      const firstContent = marker();
       if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
+      if (expired) return true;
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
       return !queryClient.isFetching() && !!main?.querySelector('h1:not(.sr-only)') && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };
