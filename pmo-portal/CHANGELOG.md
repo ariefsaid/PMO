@@ -10,6 +10,15 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.51.1](https://github.com/ariefsaid/PMO/compare/v0.51.0...v0.51.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **pwa:** serve the kept page shell as a plain answer, so the first open after an install does not fail ([becf3ed](https://github.com/ariefsaid/PMO/commit/becf3ed1a69dd2e84f9d78bcb71b77a4662db73e))
+* **screens:** the SPK Materials tab uses the list frame, and every equipment page keeps the equipment tabs ([b92e68f](https://github.com/ariefsaid/PMO/commit/b92e68f15553de1c824a8b53660b301e38c9c2cd))
+* v0.51.1 hotfix: first open after an install, SPK Materials frame, equipment tabs ([daaea6f](https://github.com/ariefsaid/PMO/commit/daaea6f6052924f5f24979118cb7fd1c31297a14))
+
 ## [0.51.0](https://github.com/ariefsaid/PMO/compare/v0.50.0...v0.51.0) (2026-12-14)
 
 

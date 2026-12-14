@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
   metricRows: [] as unknown[],
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
 }));
+// The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
+vi.mock('./EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => ({
     data: { pages: [{ rows: [

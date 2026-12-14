@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ts = createRequire(join(root, 'pmo-portal/package.json'))('typescript');
-const baselineFile = 'scripts/page-frames-baseline.json';
 
 export function frames(text) {
   const source = ts.createSourceFile('page.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -34,6 +33,13 @@ export function frames(text) {
     ts.forEachChild(node, visit);
   }
   visit(source);
+  return found;
+}
+
+/** The `panel-card` CSS class bundles border, rounding and background, so frames() cannot see it (14 Dec 2026). */
+export function panelCards(text) {
+  const found = {};
+  for (const line of text.split('\n')) if (/(?:^|[\s"'`:])panel-card(?:[\s"'`]|$)/.test(line)) found[line.trim()] = (found[line.trim()] ?? 0) + 1;
   return found;
 }
 
@@ -78,13 +84,24 @@ if (process.argv.includes('--self-test')) {
   eq(compare({ p: { a: 1, b: 1 } }, { p: { a: 2 } }).length, 2, 'new and stale classes');
   eq(compare({ p: frames('<section className="bg-card"/>') }, { p: frames('<div className="bg-card"/>') }).length, 2, 'changed line with same styling');
   eq(shrink({ p: { a: 2 } }, { p: { a: 1, b: 1 }, q: { c: 1 } }), { p: { a: 1 } }, 'baseline cannot grow');
+  eq(Object.keys(panelCards('<div className="panel-card mb-4"/>')).length, 1, 'bundled frame class');
+  eq(panelCards('<div className="panel-card-seam"/>'), {}, 'seam modifier alone');
   console.log('check-page-frames self-test passed');
   process.exit(0);
 }
 
+// Library and template folders own their frames; everything else is checked.
+const LIBRARY = /pmo-portal\/src\/components\/(shadcn|reui|templates|blocks)\//;
+const CHECKS = [
+  { baselineFile: 'scripts/page-frames-baseline.json', find: frames, dirs: ['pmo-portal/pages'] },
+  { baselineFile: 'scripts/panel-card-baseline.json', find: panelCards, dirs: ['pmo-portal/pages', 'pmo-portal/src'] },
+];
+let failed = false;
+for (const { baselineFile, find, dirs } of CHECKS) {
 const actual = {};
-for (const file of walk(join(root, 'pmo-portal/pages'))) {
-  const entries = frames(readFileSync(file, 'utf8'));
+for (const file of dirs.flatMap((dir) => walk(join(root, dir)))) {
+  if (LIBRARY.test(relative(root, file))) continue;
+  const entries = find(readFileSync(file, 'utf8'));
   if (Object.keys(entries).length) actual[relative(root, file)] = entries;
 }
 const path = join(root, baselineFile);
@@ -92,7 +109,7 @@ const allowed = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
 if (process.argv.includes('--update')) {
   writeFileSync(path, JSON.stringify(allowed ? shrink(allowed, actual) : actual, null, 2) + '\n');
   console.log(`${baselineFile} ${allowed ? 'lowered' : 'created'}`);
-  process.exit(0);
+  continue;
 }
 if (!allowed) throw new Error(`${baselineFile} is missing`);
 const failures = compare(actual, allowed);
@@ -110,5 +127,7 @@ if (base.status === 0) {
     if (count > (baseline[file]?.[key] ?? 0)) failures.push(`${file}: baseline increased against ${comparison}: ${key}`);
   }
 }
-if (failures.length) { console.error(`check-page-frames: ${failures.length} problem(s)\n  ${failures.slice(0, 40).join('\n  ')}`); process.exit(1); }
+if (failures.length) { console.error(`check-page-frames (${baselineFile}): ${failures.length} problem(s)\n  ${failures.slice(0, 40).join('\n  ')}`); failed = true; }
+}
+if (failed) process.exit(1);
 console.log('check-page-frames passed');

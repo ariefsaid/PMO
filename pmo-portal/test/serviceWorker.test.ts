@@ -100,6 +100,23 @@ describe('installed app files (#3027)', () => {
     expect(await (await next.responded!).text()).toContain('new release');
   });
 
+  it('AC-PWA-009: a shell fetched through a redirect (the host sends /index.html on to /) is kept as a plain answer', async () => {
+    // A browser refuses a redirected answer to a page open: production showed an error page on the first open after
+    // every install (14 Dec 2026), because the host answers /index.html with a 308 to /.
+    const n = net((url) => {
+      if (url.includes('/assets/') || url.includes('/catalogues/')) return js(url);
+      const res = html('<html>shell</html>');
+      Object.defineProperty(res, 'redirected', { value: true });
+      return res;
+    });
+    const sw = bootWorker({ files: FILES, buildId: 'b', net: n });
+    await (await sw.dispatch('install')).wait();
+    const open = await sw.fetchEvent('/projects', { mode: 'navigate' });
+    const res = await open.responded!;
+    expect(res.redirected).toBe(false);
+    expect(await res.text()).toContain('shell');
+  });
+
   it('AC-PWA-009: a slow or absent network never delays or breaks the kept shell', async () => {
     const n = net((url) => (url.includes('/assets/') || url.includes('/catalogues/') ? js(url) : html('<html>kept</html>')));
     const sw = bootWorker({ files: FILES, buildId: 'b', net: n });

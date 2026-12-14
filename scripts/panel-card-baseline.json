@@ -1,0 +1,51 @@
+{
+  "pmo-portal/pages/ProcurementDetails.tsx": {
+    "<div role=\"dialog\" aria-label={t('bupot.setVendor', 'Set supplier')} className=\"panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]\">": 1
+  },
+  "pmo-portal/pages/ProjectBudget.tsx": {
+    "<section aria-label={t('projectDetail.budget.staleDistributionTitle', 'Budget no longer covers the project')} className=\"panel-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-[var(--panel-inset)]\" data-testid=\"budget-stale-distribution\">": 1,
+    "<section aria-label={t('projectDetail.budget.draftReturned', 'Draft returned to the drafter')} className=\"panel-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-[var(--panel-inset)]\" data-testid=\"budget-returned-banner\">": 1,
+    "<section aria-label={t('projectDetail.budget.draftWaiting', 'Draft waiting for approval')} className=\"panel-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-[var(--panel-inset)]\" data-testid=\"budget-draft-banner\">": 1
+  },
+  "pmo-portal/pages/SalesPipeline.tsx": {
+    "<div className=\"panel-card mb-4 p-[var(--panel-inset)]\"><ListState variant=\"loading\" rows={2} /></div>": 1
+  },
+  "pmo-portal/pages/procurement/ProcurementMicrosoftReferences.tsx": {
+    "<section aria-labelledby=\"proc-case-references-heading\" className=\"panel-card min-w-0 p-[var(--panel-inset)]\">": 1
+  },
+  "pmo-portal/pages/project-detail/ContractCascade.tsx": {
+    "<section aria-labelledby=\"pd-not-ordered\" className=\"panel-card min-w-0\">": 1
+  },
+  "pmo-portal/pages/project-detail/OverviewContent.tsx": {
+    "{canSeeMoney && <div className=\"panel-card min-w-0 p-[var(--panel-inset)] xl:col-span-2 [&>section]:border-y-0 [&>section]:py-0\"><ProjectFinancesSection project={project} /></div>}": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/BillingReconciliation.tsx": {
+    "return <section className={workOrderId ? 'border-t border-border p-4' : 'panel-card min-w-0 p-[var(--panel-inset)]'} aria-label={title}>": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/WorkOrdersClaimsCard.tsx": {
+    "<section className=\"panel-card min-w-0\" role=\"region\" aria-label={t('projectDetail.workOrders.billing.orderlessHeading', 'Invoices without a customer order')} data-testid=\"orderless-invoices\">": 1
+  },
+  "pmo-portal/pages/project-detail/tabs/WorkOrdersTab.tsx": {
+    "{showOrderList && <section aria-labelledby=\"pd-customer-orders\" className=\"panel-card min-w-0\">": 1
+  },
+  "pmo-portal/pages/stock/StockTransferDetail.tsx": {
+    "{transfer.status === 'Sent' && !viewOnly && !canCount && <p className=\"panel-card p-[var(--panel-inset)] text-control\" role=\"status\">{t('transfers.senderWaits')}</p>}": 1,
+    "<div className=\"panel-card space-y-1 p-[var(--panel-inset)] text-control\" role=\"status\" data-testid=\"transfer-site-counts\">": 1
+  },
+  "pmo-portal/pages/stock/StockTransferSend.tsx": {
+    "<ul className=\"panel-card divide-y divide-border\">{lines.map((l, i) => { const n = lines.length > 1 ? ` ${i + 1}` : ''; const unit = unitCodeOf(l.itemId); return (": 1
+  },
+  "pmo-portal/pages/work-order-detail/WorkOrderEquipmentSection.tsx": {
+    "<section data-testid=\"wo-equipment\" aria-labelledby={headingId} className=\"panel-card overflow-hidden\">": 1
+  },
+  "pmo-portal/src/components/companies/CompanyCollections.tsx": {
+    "<section id=\"collections\" aria-labelledby=\"company-collections-heading\" className=\"panel-card mb-4 min-w-0 space-y-3 p-[var(--panel-inset)]\">": 1
+  },
+  "pmo-portal/src/components/integrations/InvoicePairReview.tsx": {
+    "<section id='invoice-pairs' className='panel-card mb-[var(--space-panel-gap)] min-w-0 space-y-4 p-[var(--panel-inset)] text-sm' aria-labelledby='invoice-pairs-title'>": 1
+  },
+  "pmo-portal/src/components/procurement/ProcurementBlock.tsx": {
+    "<section aria-label={label} className={joined ? \"min-w-0\" : \"panel-card overflow-hidden\"}>": 1,
+    "<section aria-label={label} className={embedded ? 'overflow-hidden' : 'panel-card overflow-hidden'}>": 1
+  }
+}

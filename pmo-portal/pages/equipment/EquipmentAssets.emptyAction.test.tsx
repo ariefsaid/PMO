@@ -14,6 +14,8 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
  */
 const recorded = vi.hoisted(() => ({ buttons: [] as Array<{ variant: string; label: string }> }));
 
+// The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
+vi.mock('./EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/components/blocks/ActionButton', async () => {
   const ReactModule = await import('react');
   const labelOf = (node: React.ReactNode): string => {
