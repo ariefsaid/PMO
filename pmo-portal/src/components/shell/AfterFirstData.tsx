@@ -21,17 +21,14 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     const marker = () => document.querySelector('[role="dialog"] [data-first-content]')
       ?? document.querySelector('main [data-first-content]');
     let expired = false;
-    const ceiling = setTimeout(() => {
-      expired = true;
-      if (!marker()) open();
-    }, MAX_WAIT_MS);
     const contentReady = () => {
       const main = document.querySelector('main');
       const firstContent = marker();
       if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
+      if (!main?.querySelector('h1:not(.sr-only)')) return false;
       if (expired) return true;
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
-      return !queryClient.isFetching() && !!main?.querySelector('h1:not(.sr-only)') && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
+      return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };
     const check = () => {
       if (!contentReady()) return;
@@ -40,6 +37,10 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
         if (contentReady()) open();
       });
     };
+    const ceiling = setTimeout(() => {
+      expired = true;
+      if (contentReady()) open();
+    }, MAX_WAIT_MS);
     const unsubscribe = queryClient.getQueryCache().subscribe(() => check());
     const observer = new MutationObserver(check);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });

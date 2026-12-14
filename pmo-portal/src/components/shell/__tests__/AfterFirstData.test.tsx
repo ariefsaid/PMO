@@ -142,6 +142,19 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     }
   });
 
+  it('a slow route chunk cannot release deferred work before its first screen mounts', async () => {
+    mount(new QueryClient(), <div role="status" data-loading-feedback="route">Loading…</div>);
+    await advance(10500);
+    expect(reads.started).toBe(0);
+    const main = screen.getByRole('main');
+    main.innerHTML = '<h1>Home</h1><section data-first-content="pending">Loading figures</section>';
+    await advance(50);
+    expect(reads.started).toBe(0);
+    main.querySelector('section')!.dataset.firstContent = 'ready';
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
   it('opens at the 10 s ceiling when a waiting section keeps its own loading status forever', async () => {
     mount(new QueryClient(), <><h1>Work order</h1><p role="status">Loading…</p></>);
     await advance(9900);

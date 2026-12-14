@@ -3,7 +3,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { signIn } from './helpers';
 
 const project = '/projects/41000000-0000-0000-0000-000000000001';
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
 async function hold(page: Page, pattern: RegExp) {
   const requests: Route[] = [];
