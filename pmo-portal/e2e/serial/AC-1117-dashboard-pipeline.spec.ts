@@ -27,10 +27,12 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
   // contract-remaining measure stays distinct from billed-work margin.
   // #1403 owner ruling: active-contract tile removed; on-hand is the company figure
   const companyFigures = page.getByRole('region', { name: 'Company figures' });
-  const billedMarginTile = companyFigures.getByText('Known margin on billed work', { exact: true }).locator('xpath=../..');
-  const contractOnHandTile = companyFigures.getByText('Contract on hand · excl. tax', { exact: true }).locator('xpath=../..');
-  const billedMarginAmount = billedMarginTile.locator('div.tabular > span[aria-hidden="true"]');
-  const contractOnHandAmount = contractOnHandTile.locator('div.tabular > span[aria-hidden="true"]');
+  // The shared figure tile names its link "Known margin on billed work" (label and sublabel are two lines), and the figure sits beside the head.
+  const tileOf = (name: string) => companyFigures.getByRole('link', { name, exact: true }).locator('xpath=ancestor::*[@data-kpi-tile][1]');
+  const billedMarginTile = tileOf('Known margin on billed work');
+  const contractOnHandTile = tileOf('Contract on hand · excl. tax');
+  const billedMarginAmount = billedMarginTile.locator('.tabular span[aria-hidden="true"]');
+  const contractOnHandAmount = contractOnHandTile.locator('.tabular span[aria-hidden="true"]');
   await expect(billedMarginTile).toBeVisible();
   await expect(contractOnHandTile).toBeVisible();
   await expect(billedMarginAmount).toHaveText('$3.46M');
@@ -123,7 +125,7 @@ test('AC-1461: Contract on hand drills to the on-hand set the figure sums (Close
   await pinViewerLocale(page);
   await signIn(page, 'exec@acme.test');
   const companyFigures = page.getByRole('region', { name: 'Company figures' });
-  await expect(companyFigures.getByText('Contract on hand · excl. tax', { exact: true })).toBeVisible();
+  await expect(companyFigures.getByRole('link', { name: 'Contract on hand · excl. tax', exact: true })).toBeVisible();
   await companyFigures.getByRole('link', { name: 'Contract on hand · excl. tax', exact: true }).click();
   await expect(page).toHaveURL(/[?&]filter=on-hand/);
 });

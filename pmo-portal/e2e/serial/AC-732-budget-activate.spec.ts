@@ -243,7 +243,8 @@ test('AC-732 PM creates a Draft, adds line-items {600000,400000}, a second perso
 
   // --- Step 8: Assert derived budget shows $1,000,000 ---
   const budgetFigure = page.getByRole('region', { name: 'Budget figures' })
-    .getByText('Budget', { exact: true }).locator('xpath=../..');
+    // The stat tile is the label's parent; its grandparent is the whole strip (four figures), so read the tile itself.
+    .getByText('Budget', { exact: true }).locator('xpath=..');
   await expect(budgetFigure).toBeVisible({ timeout: 10_000 });
   await expect(budgetFigure.locator('[title]')).toHaveAttribute('title', '$1,000,000');
 });
