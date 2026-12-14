@@ -35,10 +35,12 @@ async function waitReady(page: Page) {
   await expect(page.getByTestId('liststate-loading')).toHaveCount(0, { timeout: 20_000 });
 }
 
+// On a phone the type filter is a native select (the Filters strip collapses below the tablet width), so the
+// journey picks "Supplier" from it; the restored working set shows the same option selected.
 async function supplierFilter(page: Page, select: boolean) {
-  const supplier = page.getByRole('tab', { name: /^Supplier$/i });
-  if (select) await supplier.click();
-  else await expect(supplier).toHaveAttribute('aria-selected', 'true');
+  const filter = page.getByRole('combobox', { name: /filter by type|tipe|jenis/i });
+  if (select) await filter.selectOption('Vendor');
+  else await expect(filter).toHaveValue('Vendor');
 }
 
 /** Regression guard for the CSS-grid blowout (mirrors AC-CO-001c): `main` never exceeds the

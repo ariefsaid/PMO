@@ -122,6 +122,7 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
       header={<RecordHeader
         panelInset
         actionsOnTitleRow
+        mobileActionsPersistent
         clampNameOnMobile
         name={t('form.title', 'Safety day')}
         status={<span data-testid="safety-day-status" data-status={day.status}>

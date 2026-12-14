@@ -33,7 +33,9 @@ test('AC-OSH-014: an Admin previews a movement file, sees the refused row blocke
   // When: the Admin opens Opening stock from Stock set-up and sees the template columns
   await signIn(page, 'admin@acme.test');
   await page.goto('/stock/setup');
-  await page.getByRole('link', { name: 'Opening stock' }).click();
+  // Opening stock now sits in the Options menu of Stock set-up (8cd83c513).
+  await page.getByRole('button', { name: 'Options' }).click();
+  await page.getByRole('menuitem', { name: 'Opening stock' }).click();
   await expect(page).toHaveURL(/\/stock\/opening$/);
   for (const column of ['Date', 'Location', 'Item', 'Direction', 'Quantity', 'Unit cost', 'Reference']) await expect(page.getByText(column, { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('opening-confirm')).toBeDisabled();

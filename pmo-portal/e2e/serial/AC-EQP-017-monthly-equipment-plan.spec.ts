@@ -127,6 +127,8 @@ test.describe('phone planner, desktop approver', () => {
     await signIn(page, ADMIN_EMAIL);
     await page.goto('/equipment-plans/settings');
     await expect(page.getByRole('heading', { name: 'Monthly plan settings', level: 1 })).toBeVisible();
+    // Settings are tabbed now (5f19abaa3): the categories sit under their own tab.
+    await page.getByRole('tab', { name: 'Plan categories' }).click();
     await expect(page.getByTestId('plan-category-row').first()).toBeVisible();
     await page.screenshot({ path: `${EVIDENCE}/settings-phone-390.png`, fullPage: true });
   });
@@ -137,6 +139,8 @@ test.describe('desktop', () => {
   test('AC-EQP-017: the Admin settings screen on a desktop (evidence)', async ({ page }) => {
     await signIn(page, ADMIN_EMAIL);
     await page.goto('/equipment-plans/settings');
+    // Settings are tabbed now (5f19abaa3): the categories sit under their own tab.
+    await page.getByRole('tab', { name: 'Plan categories' }).click();
     await expect(page.getByTestId('plan-category-row').first()).toBeVisible();
     await page.screenshot({ path: `${EVIDENCE}/settings-desktop-1440.png`, fullPage: true });
   });
