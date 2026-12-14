@@ -93,3 +93,24 @@ test('a delayed Overview leaves the project header and Tasks tab available', asy
   await expect(tasks).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/\/tasks$/);
 });
+
+test('a keyboard refresh keeps the current Home figure and focus while the new answer is pending', async ({ page }) => {
+  await signIn(page, 'admin@acme.test');
+  const dashboard = page.locator('main [data-company-role]');
+  await expect(dashboard).toHaveAttribute('data-first-content', 'ready');
+  const tile = dashboard.locator('[data-kpi-tile]').filter({ hasText: 'Contract on hand' }).first();
+  await expect(tile).toContainText(/\d+ with a signed contract/);
+  const current = await tile.innerText();
+  const pending = await hold(page, /\/rpc\/get_executive_dashboard\b/);
+  const refresh = dashboard.getByRole('button', { name: /^Refresh( dashboard)?$/ });
+  await refresh.press('Enter');
+  await pending.started();
+  const updating = dashboard.getByRole('status').filter({ hasText: 'Updating…' });
+  await expect(updating).toBeVisible();
+  await expect(refresh).toBeFocused();
+  await expect(tile).toHaveText(current, { useInnerText: true });
+  await expect(dashboard).toHaveAttribute('data-first-content', 'ready');
+  pending.release();
+  await expect(updating).toHaveCount(0);
+  await expect(refresh).toBeFocused();
+});
