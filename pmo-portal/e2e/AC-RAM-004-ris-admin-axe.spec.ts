@@ -36,7 +36,7 @@ const SURFACES: Surface[] = [
   {
     label: 'administration-integrations',
     path: '/administration/integrations',
-    ready: (p) => p.getByRole('heading', { level: 2, name: 'Organization integrations' }),
+    ready: (p) => p.getByRole('heading', { level: 1, name: 'Organization integrations' }),
   },
   { label: 'administration-accounting', path: '/administration/accounting', ready: (p) => p.locator('#budget-account-map') },
   { label: 'administration-credits', path: '/administration/credits', ready: (p) => p.getByTestId('org-credit-balance') },

@@ -11,6 +11,6 @@ export function ToolbarPanel({ children }: { children: React.ReactNode }) {
 export function ToolbarRow({ variant, children }: { variant: 'filters' | 'tabs'; children: React.ReactNode }) {
   return <div className={cn(
     variant === 'filters' && 'flex flex-wrap items-end gap-3 border-b border-border p-3 print:hidden',
-    variant === 'tabs' && 'flex flex-col items-stretch border-b border-border px-3 py-2 sm:flex-row sm:items-center',
+    variant === 'tabs' && 'flex flex-col items-stretch border-b border-border px-4 py-2 sm:flex-row sm:items-center',
   )}>{children}</div>;
 }

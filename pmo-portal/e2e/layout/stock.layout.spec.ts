@@ -36,12 +36,17 @@ test('@layout AC-STOCK-LAYOUT-001 stock setup @390: the heading, text, fields an
     out.push({ what: 'showArchivedBox', x: main.querySelector('input[type="checkbox"]')?.closest('label')?.getBoundingClientRect().left ?? null });
     const row = main.querySelector('[role="tabpanel"] [class*="border"]');
     out.push({ what: 'rowsPanel', x: row ? row.getBoundingClientRect().left : null });
+    out.push({ what: 'firstRowText', x: textLeft(main.querySelector('[role="tabpanel"] li')) });
     return out;
   });
   const xs = edges.map((e) => Math.round(e.x ?? -1));
   expect(xs.every((x) => x >= 0), JSON.stringify(edges)).toBe(true);
-  // One surface, one left edge: heading, tab text, field and the rows' panel all start on the page gutter.
-  expect(new Set(xs).size, `left edges: ${JSON.stringify(edges)}`).toBe(1);
+  // The setup card sits on the page gutter with the heading (the card's own edge, as the rows' panel).
+  // Everything inside the card (tab text, field, first row's text) shares one inner edge, a fixed inset (the card's content padding) in from it.
+  const at = (what: string) => Math.round(edges.find((e) => e.what === what)?.x ?? -1);
+  expect(new Set([at('h1'), at('rowsPanel')]).size, `outer edges: ${JSON.stringify(edges)}`).toBe(1);
+  expect(new Set([at('setupTabLabel'), at('showArchivedBox'), at('firstRowText')]).size, `inner edges: ${JSON.stringify(edges)}`).toBe(1);
+  expect(at('setupTabLabel') - at('h1'), `card inset: ${JSON.stringify(edges)}`).toBeLessThanOrEqual(16);
 });
 
 // ── Stock ledger at 1440: the Value column is reachable and money is never clipped ──
