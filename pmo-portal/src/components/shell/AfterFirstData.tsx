@@ -18,12 +18,15 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     const open = () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); setReady(true); };
     // Route drawers are portalled outside main. Even an already cached page behind one
     // must wait for the visible result, including when the person has to retry.
-    const marker = () => document.querySelector('[role="dialog"] [data-first-content]')
-      ?? document.querySelector('main [data-first-content]');
+    const marker = (main: HTMLElement | null) => {
+      const drawer = document.querySelector('[role="dialog"] [data-first-content]');
+      if (drawer && !drawer.closest('[hidden], [inert], [aria-hidden="true"]')) return drawer;
+      return main?.querySelector('[data-first-content]');
+    };
     let expired = false;
     const contentReady = () => {
       const main = document.querySelector('main');
-      const firstContent = marker();
+      const firstContent = marker(main);
       if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
       if (!main?.querySelector('h1:not(.sr-only)')) return false;
       if (expired) return true;

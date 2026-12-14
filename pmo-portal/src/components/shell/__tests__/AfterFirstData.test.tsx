@@ -69,6 +69,20 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it('does not release reads from an inert drawer over a pending destination', async () => {
+    mount(new QueryClient(), <>
+      <h1 data-first-content="pending">Overview</h1>
+      {createPortal(<div role="dialog" inert>
+        <section data-first-content="ready">Previous history</section>
+      </div>, document.body)}
+    </>);
+    await advance(100);
+    expect(reads.started).toBe(0);
+    screen.getByRole('heading').dataset.firstContent = 'ready';
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
   it('opens when the first home content is ready while the waiting snapshot is pending', async () => {
     const client = new QueryClient();
     void client.fetchQuery({ queryKey: ['home-needs'], queryFn: () => new Promise<number>(() => undefined) });
