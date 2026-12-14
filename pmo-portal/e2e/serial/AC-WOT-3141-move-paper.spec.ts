@@ -76,6 +76,26 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
 
     await expect(page.getByRole('heading', { name: /Work-order transfer WOT-/ })).toBeVisible({ timeout: 20_000 });
     const transferId = page.url().split('/').pop() ?? '';
+    expect(transferId).toMatch(/^[0-9a-f-]{36}$/);
+    const transferPath = `/stock/work-order-transfer/${transferId}`;
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    const expectTransferDetails = async () => {
+      const record = page.getByTestId('record-shell');
+      await expect(record.getByText(a.label, { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(record.getByText(b.label, { exact: true })).toBeVisible();
+      await expect(page.getByTestId('work-order-transfer-halves').getByRole('link')).toHaveCount(2);
+      await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
+    };
+    await expectTransferDetails();
+
+    // Prove the saved record can be opened from its deep link and remains complete after reload.
+    await page.goto(transferPath);
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    await expectTransferDetails();
+    await page.reload();
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    await expectTransferDetails();
+
     const transfer = need('move', await service.from('stock_wo_transfers').select('id, number').eq('id', transferId).single());
     expect(transfer.number).toMatch(/^WOT-/);
     const issueHalf = need('issue half', await service.from('stock_documents').select('id, status').eq('wo_transfer_id', transferId).eq('kind', 'issue').single());
