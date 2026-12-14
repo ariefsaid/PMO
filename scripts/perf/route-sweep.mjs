@@ -81,7 +81,12 @@ function sql(q) {
 }
 function resolveIds() {
   const f = path.join(OUT, 'ids.json');
-  if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8'));
+  if (existsSync(f)) {
+    const cached = JSON.parse(readFileSync(f, 'utf8'));
+    // Older local inventories predate these two direct-link samples. Refresh
+    // once when either key is absent so buildRoutes never interpolates undefined.
+    if (Object.hasOwn(cached, 'task') && Object.hasOwn(cached, 'vendorCompany')) return cached;
+  }
   const ids = {
     // the large-org project with the most work orders (30 field projects carry 10 each, 1,000 tasks each)
     project: sql("select p.id from projects p join work_orders w on w.project_id=p.id group by p.id order by count(*) desc, p.id limit 1"),
@@ -90,9 +95,11 @@ function resolveIds() {
     po: sql('select id from purchase_orders order by id limit 1'),
     poProcurement: sql('select procurement_id from purchase_orders order by id limit 1'),
     company: sql('select id from companies order by created_at, id limit 1'),
+    vendorCompany: sql("select id from companies where type='Vendor' and archived_at is null order by created_at, id limit 1"),
     contact: sql('select id from contacts order by id limit 1'),
     incident: sql('select id from incident_reports order by id limit 1'),
     meeting: sql('select id from meetings order by id limit 1'),
+    task: sql('select id from tasks where archived_at is null order by created_at, id limit 1'),
     claim: sql('select id from expense_claims order by id limit 1'),
     mr: sql('select id from material_requests order by created_at, id limit 1'),
     wo: sql('select id from work_orders order by id limit 1'),
@@ -125,28 +132,41 @@ export function buildRoutes(id) {
     '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
     '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
-    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/equipment/availability', '/site-reports',
-    '/site-reports/crews', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
+    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/expiring-documents', '/equipment/availability', '/site-reports',
+    '/site-reports/crews', '/quantity-changes', '/crews', '/people', '/leave', '/clearance', '/subcontract-certificates',
     '/administration/users', '/administration/people', '/administration/clearance', '/administration/integrations',
     '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
     '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
     '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
     '/administration/scheduled-reports', '/administration/all-settings',
-    '/finance', '/finance/receivables', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
+    '/finance', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
     '/finance/work-in-hand', '/finance/opening-balances', '/finance/statements', '/journals', '/erp-purchases', '/integrations',
     '/views', '/views/new', '/settings/profile',
     '/master-data/product', '/master-data/warehouse', '/master-data/account',
-    '/stock', '/stock/setup', '/stock/documents', '/stock/ledger', '/stock/reorder', '/stock/transfers', '/stock/transfers/new',
+    '/stock', '/stock/materials', '/stock/setup', '/stock/documents', '/stock/ledger', '/stock/reorder', '/stock/transfers', '/stock/transfers/new',
     '/stock/work-order-transfer', '/stock/usage-standards', '/stock/at-risk', '/stock/opening',
     '/stock/new/receive', '/stock/new/issue', '/stock/new/return', '/stock/new/transfer',
   ]) add(p);
   const project = id.project;
-  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'contract', 'materials', 'documents', 'activity']) {
-    add(`/projects/${project}/${t}`, `/projects/:projectId/${t}`, project);
+  add(`/projects/${project || 'NO-SEED-ROW'}`, '/projects/:projectId', Boolean(project));
+  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'issues', 'contract', 'materials', 'documents', 'activity']) {
+    add(`/projects/${project || 'NO-SEED-ROW'}/${t}`, `/projects/:projectId/${t}`, Boolean(project));
   }
-  add(`/projects/${id.seedProject}/overview`, '/projects/:projectId/overview (seed demo project)', id.seedProject);
-  for (const t of ['', '/items', '/quotes', '/files', '/details']) add(`/procurement/${id.procurement}${t}`, `/procurement/:procurementId${t}`, id.procurement);
-  add(`/procurement/${id.poProcurement}/purchase-orders/${id.po}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', id.po);
+  add(`/projects/${id.seedProject || 'NO-SEED-ROW'}/overview`, '/projects/:projectId/overview (seed demo project)', Boolean(id.seedProject));
+  const procurement = id.procurement;
+  for (const t of ['', '/items', '/quotes', '/files', '/details']) {
+    add(`/procurement/${procurement || 'NO-SEED-ROW'}${t}`, `/procurement/:procurementId${t}`, Boolean(procurement));
+  }
+  add(`/procurement/${id.poProcurement || 'NO-SEED-ROW'}/purchase-orders/${id.po || 'NO-SEED-ROW'}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', Boolean(id.poProcurement && id.po));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/contacts`, '/companies/:companyId/contacts', Boolean(id.company));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/projects`, '/companies/:companyId/projects', Boolean(id.company));
+  add(`/companies/${id.vendorCompany || 'NO-SEED-ROW'}/procurement`, '/companies/:companyId/procurement', Boolean(id.vendorCompany));
+  add(`/contacts/${id.contact || 'NO-SEED-ROW'}/meetings`, '/contacts/:contactId/meetings', Boolean(id.contact));
+  add(`/incidents/${id.incident || 'NO-SEED-ROW'}/tasks`, '/incidents/:incidentId/tasks', Boolean(id.incident));
+  add(`/incidents/${id.incident || 'NO-SEED-ROW'}/photos`, '/incidents/:incidentId/photos', Boolean(id.incident));
+  add(`/tasks/${id.task || 'NO-SEED-ROW'}`, '/tasks/:id', Boolean(id.task));
+  add(`/meetings/${id.meeting || 'NO-SEED-ROW'}/minutes`, '/meetings/:meetingId/minutes', Boolean(id.meeting));
+  add(`/meetings/${id.meeting || 'NO-SEED-ROW'}/actionitems`, '/meetings/:meetingId/actionitems', Boolean(id.meeting));
   const D = [
     ['/companies/', id.company, ':companyId'], ['/contacts/', id.contact, ':contactId'], ['/incidents/', id.incident, ':incidentId'],
     ['/meetings/', id.meeting, ':meetingId'], ['/expenses/', id.claim, ':claimId'], ['/material-requests/', id.mr, ':requestId'],
@@ -158,12 +178,17 @@ export function buildRoutes(id) {
     ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
     ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],
   ];
-  for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, v);
-  add(`/material-requests/${id.mr}/edit`, '/material-requests/:requestId/edit', id.mr);
-  add(`/material-requests/${id.mr}/delivery-note`, '/material-requests/:requestId/delivery-note', id.mr);
-  add(`/work-orders/${id.wo}/material-completion`, '/work-orders/:id/material-completion', id.wo);
-  add(`/views/${id.view}/edit`, '/views/:viewId/edit', id.view);
-  add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', id.stockDocDraft);
+  for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, Boolean(v));
+  add(`/clearance/${id.person || 'NO-SEED-ROW'}`, '/clearance/:personId', Boolean(id.person));
+  for (const area of ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues', 'tasks']) {
+    add(`/work-orders/${id.wo || 'NO-SEED-ROW'}/${area}`, `/work-orders/:id/${area}`, Boolean(id.wo));
+  }
+  add(`/stock/transfers/${id.transfer || 'NO-SEED-ROW'}/print`, '/stock/transfers/:transferId/print', Boolean(id.transfer));
+  add(`/material-requests/${id.mr || 'NO-SEED-ROW'}/edit`, '/material-requests/:requestId/edit', Boolean(id.mr));
+  add(`/material-requests/${id.mr || 'NO-SEED-ROW'}/delivery-note`, '/material-requests/:requestId/delivery-note', Boolean(id.mr));
+  add(`/work-orders/${id.wo || 'NO-SEED-ROW'}/material-completion`, '/work-orders/:id/material-completion', Boolean(id.wo));
+  add(`/views/${id.view || 'NO-SEED-ROW'}/edit`, '/views/:viewId/edit', Boolean(id.view));
+  add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', Boolean(id.stockDocDraft));
   return R;
 }
 
