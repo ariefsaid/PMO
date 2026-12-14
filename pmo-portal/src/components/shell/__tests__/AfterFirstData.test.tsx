@@ -99,6 +99,29 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it.each(['transitionend', 'scroll', 'resize'])('waits for the drawer result to enter the viewport on %s', async (event) => {
+    mount(new QueryClient(), <>
+      <h1 data-first-content="ready">Covered Overview</h1>
+      {createPortal(<div role="dialog" data-drawer-panel="">
+        <section data-testid="history" data-first-content="ready">First change</section>
+      </div>, document.body)}
+    </>);
+    const history = screen.getByTestId('history');
+    const rect = vi.spyOn(history, 'getBoundingClientRect');
+    try {
+      rect.mockReturnValue(new DOMRect(window.innerWidth + 16, 120, 260, 64));
+      await advance(500);
+      expect(reads.started).toBe(0);
+      rect.mockReturnValue(new DOMRect(16, 120, 260, 64));
+      const target = event === 'resize' ? window : screen.getByRole('dialog');
+      act(() => target.dispatchEvent(new Event(event, { bubbles: event === 'transitionend' })));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it('rechecks the scoped dialog when its visibility transition ends without a DOM mutation', async () => {
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     let dialogOpacity = '0';

@@ -42,7 +42,22 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     const contentReady = () => {
       const main = document.querySelector('main');
       const firstContent = marker(main);
-      if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
+      if (firstContent) {
+        if (firstContent.getAttribute('data-first-content') !== 'ready') return false;
+        // The drawer starts translated beyond the right edge. Its mounted result owns
+        // readiness even while it is still off screen and the page behind it is ready.
+        if (firstContent.closest('[data-drawer-panel]')) {
+          const rect = firstContent.getBoundingClientRect();
+          const inView = rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+            && rect.left < window.innerWidth && rect.top < window.innerHeight;
+          if (!inView) {
+            document.addEventListener('scroll', check, { capture: true, passive: true });
+            window.addEventListener('resize', check);
+          }
+          return inView;
+        }
+        return true;
+      }
       if (!main?.querySelector('h1:not(.sr-only)')) return false;
       if (expired) return !queryClient.isFetching();
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
@@ -72,6 +87,8 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       unsubscribe();
       observer.disconnect();
+      document.removeEventListener('scroll', check, true);
+      window.removeEventListener('resize', check);
       document.removeEventListener('transitionend', onVisibilityTransition, true);
       document.removeEventListener('transitioncancel', onVisibilityTransition, true);
       cancelAnimationFrame(frame);
