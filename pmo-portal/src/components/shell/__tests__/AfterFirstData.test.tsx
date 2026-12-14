@@ -83,6 +83,67 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it('ignores a CSS-hidden ready dialog while the visible main content is pending', async () => {
+    mount(new QueryClient(), <>
+      <h1>Overview</h1>
+      <section data-first-content="pending">Loading figures</section>
+      {createPortal(<div role="dialog" style={{ display: 'none' }}>
+        <section data-first-content="ready">Previous history</section>
+      </div>, document.body)}
+    </>);
+    await advance(10_000);
+    expect(reads.started).toBe(0);
+
+    act(() => document.querySelector('[role="dialog"]')!.removeAttribute('style'));
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
+  it('rechecks the scoped dialog when its visibility transition ends without a DOM mutation', async () => {
+    const nativeGetComputedStyle = window.getComputedStyle.bind(window);
+    let dialogOpacity = '0';
+    const computedStyle = vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element, pseudoElement?: string | null) => {
+      const style = nativeGetComputedStyle(element, pseudoElement);
+      return element.matches('[data-gate-dialog]')
+        ? new Proxy(style, { get: (target, property) => property === 'opacity' ? dialogOpacity : Reflect.get(target, property, target) })
+        : style;
+    });
+    try {
+      mount(new QueryClient(), <>
+        <h1>Overview</h1>
+        <section data-first-content="pending">Loading figures</section>
+        {createPortal(<div role="dialog" data-gate-dialog>
+          <section data-first-content="ready">Previous history</section>
+        </div>, document.body)}
+      </>);
+      await advance(100);
+      expect(reads.started).toBe(0);
+
+      dialogOpacity = '1';
+      const dialog = document.querySelector('[data-gate-dialog]')!;
+      expect(window.getComputedStyle(dialog).opacity).toBe('1');
+      act(() => dialog.dispatchEvent(new Event('transitionend', { bubbles: true })));
+      await advance(50);
+      expect(reads.started).toBe(2);
+    } finally {
+      computedStyle.mockRestore();
+    }
+  });
+
+  it('skips hidden main markers and waits for the visible first-content marker', async () => {
+    mount(new QueryClient(), <>
+      <h1>Overview</h1>
+      <section hidden data-first-content="ready">Previous tab</section>
+      <section data-first-content="pending" data-testid="visible-pending">Loading figures</section>
+    </>);
+    await advance(400);
+    expect(reads.started).toBe(0);
+
+    act(() => screen.getByTestId('visible-pending').setAttribute('data-first-content', 'ready'));
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
   it('opens when the first home content is ready while the waiting snapshot is pending', async () => {
     const client = new QueryClient();
     void client.fetchQuery({ queryKey: ['home-needs'], queryFn: () => new Promise<number>(() => undefined) });
@@ -138,6 +199,14 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     await advance(3900);
     expect(reads.started).toBe(0);
     await advance(200);
+    expect(reads.started).toBe(0);
+  });
+
+  it('does not let the ceiling timer release reads while the opening screen read is pending', async () => {
+    const client = new QueryClient();
+    void client.fetchQuery({ queryKey: ['opening-pending'], queryFn: () => new Promise<number>(() => undefined) });
+    mount(client);
+    await advance(10_500);
     expect(reads.started).toBe(0);
   });
 
