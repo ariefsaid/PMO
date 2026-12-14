@@ -60,7 +60,7 @@ const h = vi.hoisted(() => ({
 }));
 const read = (name: string) => {
   const result = h.reads[name] ?? ok({});
-  return { ...result, isLoading: result.isPending, refetch: name === 'dashboard' ? h.dashboardRefetch : vi.fn() };
+  return { ...result, isLoading: result.isPending, fetchStatus: result.isPending ? 'fetching' : 'idle', refetch: name === 'dashboard' ? h.dashboardRefetch : vi.fn() };
 };
 
 vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
@@ -302,6 +302,14 @@ it('does not start the waiting snapshot before the first dashboard read settles,
   expect(h.snapshotEnabled).toBe(false);
 });
 
+it('keeps the company waits placeholder quiet while the shell gate disables its read', () => {
+  h.snapshotPending = true;
+  renderGated(false, 'overview');
+  const waits = screen.getByTestId('waits-on-you');
+  expect(within(waits).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+  expect(within(waits).queryByRole('status')).not.toBeInTheDocument();
+});
+
 it('marks a failed first dashboard read as an error, not as ready content', () => {
   h.reads.dashboard = failed;
   renderAdmin();
@@ -451,7 +459,7 @@ describe('#3490 the plan chart and the project health table wait for the first d
     renderGated(false, 'focused');
     await openAnalysis();
     const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
-    expect(within(plan).getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(within(plan).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     // The same chart-shaped placeholder the card already uses while its read is pending.
     expect(plan.querySelector('[data-skeleton-shape="chart"]')).not.toBeNull();
     expect(screen.queryByText('No projects to compare yet')).toBeNull();
@@ -469,6 +477,7 @@ describe('#3490 the plan chart and the project health table wait for the first d
     renderGated(false, 'overview');
     const health = screen.getByTestId('project-health');
     expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
+    expect(within(health).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     expect(within(health).queryByRole('link', { name: /River project/ })).toBeNull();
   });
 
