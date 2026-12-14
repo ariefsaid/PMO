@@ -174,6 +174,21 @@ test('an unmarked alert-only error is not useful content', async () => {
   } finally { await browser.close(); }
 });
 
+test('a visible heading with only hidden or offscreen text is not useful content', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(INIT);
+    await page.goto('data:text/html,' + encodeURIComponent('<main><h1>Home</h1><p style="visibility:hidden">Hidden details</p><p id="below-fold" style="position:absolute;top:1400px;left:16px">Offscreen details</p></main>'));
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.notEqual(await page.evaluate(() => window.__sw.firstViewport), null, 'the legacy comparison remains available');
+    assert.equal(await page.evaluate(() => window.__sw.firstUsefulContent), null, 'text that cannot be seen does not count');
+
+    await page.locator('#below-fold').evaluate((node) => { node.style.top = '0px'; });
+    await page.waitForFunction(() => window.__sw.firstUsefulContent !== null, null, { timeout: 1500 });
+  } finally { await browser.close(); }
+});
+
 test('a drawer opacity transition is observed without a follow-up DOM mutation', async () => {
   const browser = await chromium.launch({ headless: true });
   try {

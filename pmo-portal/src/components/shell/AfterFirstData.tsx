@@ -16,12 +16,27 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!queryClient || ready) return;
     let frame = 0;
     const open = () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); setReady(true); };
+    const visible = (element: Element) => {
+      if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
+      }
+      return true;
+    };
+    const firstVisibleMarker = (root: ParentNode | null) => root
+      ? Array.from(root.querySelectorAll('[data-first-content]')).find(visible) ?? null
+      : null;
     // Route drawers are portalled outside main. Even an already cached page behind one
     // must wait for the visible result, including when the person has to retry.
     const marker = (main: HTMLElement | null) => {
-      const drawer = document.querySelector('[role="dialog"] [data-first-content]');
-      if (drawer && !drawer.closest('[hidden], [inert], [aria-hidden="true"]')) return drawer;
-      return main?.querySelector('[data-first-content]');
+      const dialogs = Array.from(document.querySelectorAll('[role="dialog"]')).reverse();
+      for (const dialog of dialogs) {
+        if (!visible(dialog)) continue;
+        const drawerMarker = firstVisibleMarker(dialog);
+        if (drawerMarker) return drawerMarker;
+      }
+      return firstVisibleMarker(main);
     };
     let expired = false;
     const contentReady = () => {
@@ -29,7 +44,7 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       const firstContent = marker(main);
       if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
       if (!main?.querySelector('h1:not(.sr-only)')) return false;
-      if (expired) return true;
+      if (expired) return !queryClient.isFetching();
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
       return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };
@@ -44,11 +59,24 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
       expired = true;
       if (contentReady()) open();
     }, MAX_WAIT_MS);
+    const onVisibilityTransition = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('main, [role="dialog"]')) check();
+    };
     const unsubscribe = queryClient.getQueryCache().subscribe(() => check());
     const observer = new MutationObserver(check);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    document.addEventListener('transitionend', onVisibilityTransition, true);
+    document.addEventListener('transitioncancel', onVisibilityTransition, true);
     check();
-    return () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); };
+    return () => {
+      unsubscribe();
+      observer.disconnect();
+      document.removeEventListener('transitionend', onVisibilityTransition, true);
+      document.removeEventListener('transitioncancel', onVisibilityTransition, true);
+      cancelAnimationFrame(frame);
+      clearTimeout(ceiling);
+    };
   }, [queryClient, ready]);
   return <AfterFirstDataContext.Provider value={ready}>{children}</AfterFirstDataContext.Provider>;
 };
