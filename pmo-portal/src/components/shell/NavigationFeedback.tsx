@@ -16,7 +16,7 @@ function PendingNavigation() {
     <div role="status" aria-label={copy.page} data-loading-feedback="navigation"
       className="pointer-events-none fixed inset-x-0 top-0 z-[900] text-center">
       <div aria-hidden="true" className="h-1 overflow-hidden bg-muted">
-        <div className="h-full w-1/3 bg-primary motion-safe:animate-[route-progress_1.2s_ease-in-out_infinite] motion-reduce:w-full" />
+        <div className="h-full w-1/3 bg-primary motion-safe:animate-[route-progress_1.2s_ease-in-out_infinite]" />
       </div>
       {phase === 'slow'
         ? <span className="inline-block rounded-b-md border bg-background px-3 py-1 text-sm text-foreground">{copy.slow}</span>

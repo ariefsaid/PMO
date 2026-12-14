@@ -31,6 +31,9 @@ test('a slow Home and a held Projects chunk leave the rail usable by keyboard', 
   await code.started();
   const progress = page.locator('[data-loading-feedback="navigation"]');
   await expect(progress).toBeVisible();
+  const loadingPage = page.getByRole('status', { name: 'Loading page' });
+  await expect(loadingPage).toHaveCount(1);
+  await expect(loadingPage).toBeVisible();
   await expect(projects).toBeFocused();
   await page.goBack();
   await expect(progress).toHaveCount(0);

@@ -37,7 +37,11 @@ it('keeps navigation usable through a slow route transition and discards a super
   await advance(190);
   expect(screen.queryByRole('status', { name: 'Loading page' })).toBeNull();
   await advance(20);
-  expect(screen.getByRole('status', { name: 'Loading page' })).toHaveTextContent('Loading page');
+  const feedback = screen.getByRole('status', { name: 'Loading page' });
+  expect(feedback).toHaveTextContent('Loading page');
+  const progressSegment = feedback.querySelector('[aria-hidden="true"] > div');
+  expect(progressSegment).toHaveClass('w-1/3');
+  expect(progressSegment).not.toHaveClass('motion-reduce:w-full');
   expect(slow).toHaveFocus();
   await advance(4800);
   expect(screen.getByRole('status', { name: 'Loading page' })).toHaveTextContent('Still loading this page');
@@ -68,6 +72,11 @@ it('routes every registered address through the root layout exercised above', ()
       const matches = matchRoutes(router.routes, url);
       expect(matches?.[0].route, path).toBe(layout);
       expect(matches?.at(-1)?.route.path, path).toBe(outsideShell.includes(path) ? path : '/*');
+
+      if (appRouteConfig.some((route) => route.path === path)) {
+        const innerMatches = matchRoutes(appRouteConfig, url);
+        expect(innerMatches?.at(-1)?.route, path).toBe(appRouteConfig.find((route) => route.path === path));
+      }
     }
   } finally {
     router.dispose();
