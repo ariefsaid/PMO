@@ -153,6 +153,20 @@
           location.reload();
         }
 
+        window.addEventListener('error', function (event) {
+          if (typeof event.filename !== 'string' || !event.filename) return;
+          var cue = document.getElementById('startup-feedback');
+          if (!cue || !cue.isConnected || !document.getElementById('startup-screen')?.contains(cue)) return;
+          try {
+            if (new URL(event.filename, window.location.href).origin !== window.location.origin) return;
+          } catch (e) {
+            return;
+          }
+          // Runtime exceptions cannot be retried safely. Keep the one-shot resource recovery above;
+          // a confirmed same-origin startup exception gets a manual reload while the cue is mounted.
+          failWithoutReload();
+        });
+
         window.addEventListener(
           'error',
           function (event) {
@@ -191,13 +205,25 @@
     </div>
   <script id="startup-feedback-copy">
     (function () {
-      var isIndonesian = (document.documentElement.lang || '').toLowerCase().indexOf('id') === 0;
-      var locale = isIndonesian ? 'id' : 'en';
+      // Match preSessionLocale.ts before the entry module can load. This reads only the existing
+      // explicit pre-session choice, then falls back to the browser language; startup never writes it.
+      var storedLocale;
+      try {
+        storedLocale = window.localStorage.getItem('login.language');
+      } catch (e) {
+        /* Storage denied — use the browser language. */
+      }
+      var browserLanguage = typeof navigator === 'undefined'
+        ? ''
+        : (navigator.languages?.[0] ?? navigator.language ?? '');
+      var locale = storedLocale === 'id' || storedLocale === 'en'
+        ? storedLocale
+        : browserLanguage.toLowerCase().indexOf('id') === 0 ? 'id' : 'en';
       var status = document.getElementById('startup-feedback');
       var message = document.getElementById('startup-message');
       var recovery = document.getElementById('startup-recovery');
       var retry = document.getElementById('startup-retry');
-      var copy = isIndonesian
+      var copy = locale === 'id'
         ? { loading: 'Memuat…', failed: 'PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.', loadingLabel: 'Memuat halaman', retry: 'Muat ulang' }
         : { loading: 'Loading…', failed: 'PMO could not start. Reload to try again.', loadingLabel: 'Loading page', retry: 'Reload' };
 
