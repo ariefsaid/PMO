@@ -13,10 +13,17 @@ const startupScreen = initialDocument.querySelector('#startup-screen');
 const startupCue = initialDocument.querySelector('#startup-feedback');
 const startupRecovery = initialDocument.querySelector('#startup-recovery');
 
+let startupListeners: Array<{
+  type: string;
+  listener: EventListenerOrEventListenerObject;
+  options?: boolean | AddEventListenerOptions;
+}> = [];
+
 describe('#3258 start-up watchdog in index.html', () => {
   let reload: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     vi.useFakeTimers();
+    startupListeners = [];
     sessionStorage.clear();
     localStorage.clear();
     document.documentElement.lang = 'en';
@@ -30,12 +37,25 @@ describe('#3258 start-up watchdog in index.html', () => {
     vi.stubGlobal('location', { ...window.location, reload });
   });
   afterEach(() => {
+    startupListeners.forEach(({ type, listener, options }) => {
+      window.removeEventListener(type, listener, options);
+    });
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
   const install = () => {
-    new Function(watchdog![1])();
-    new Function(feedbackCopy![1])();
+    const addEventListener = window.addEventListener;
+    window.addEventListener = ((type, listener, options) => {
+      if (listener) startupListeners.push({ type, listener, options });
+      return addEventListener.call(window, type, listener, options);
+    }) as typeof window.addEventListener;
+    try {
+      new Function(watchdog![1])();
+      new Function(feedbackCopy![1])();
+    } finally {
+      window.addEventListener = addEventListener;
+    }
   };
 
   it('exists as an inline script', () => {
@@ -77,6 +97,45 @@ describe('#3258 start-up watchdog in index.html', () => {
     expect(document.querySelector('#startup-message')).toHaveTextContent('Memuat');
   });
 
+  it.each([
+    {
+      browserLanguage: 'en-US',
+      locale: 'en',
+      initial: 'Loading…',
+      slow: 'Still loading. This is taking longer than usual.',
+      slowLabel: 'Still loading',
+    },
+    {
+      browserLanguage: 'id-ID',
+      locale: 'id',
+      initial: 'Memuat…',
+      slow: 'Masih memuat. Ini membutuhkan waktu lebih lama dari biasanya.',
+      slowLabel: 'Masih memuat',
+    },
+  ])(
+    'shows one localized slow-start status after five seconds ($locale)',
+    ({ browserLanguage, locale, initial, slow, slowLabel }) => {
+      vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
+      install();
+      const status = document.querySelector('#startup-feedback');
+      const message = document.querySelector('#startup-message');
+      const focusedElement = document.activeElement;
+
+      expect(status).toHaveAttribute('lang', locale);
+      expect(status).toHaveAttribute('aria-label', locale === 'id' ? 'Memuat halaman' : 'Loading page');
+      expect(message).toHaveTextContent(initial);
+      vi.advanceTimersByTime(4_999);
+      expect(message).toHaveTextContent(initial);
+      vi.advanceTimersByTime(1);
+
+      expect(message).toHaveTextContent(slow);
+      expect(status).toHaveAttribute('aria-label', slowLabel);
+      expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+      expect(document.activeElement).toBe(focusedElement);
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not reload a slow start that has no failed script', () => {
     install();
     vi.advanceTimersByTime(60_000);
@@ -104,7 +163,7 @@ describe('#3258 start-up watchdog in index.html', () => {
 
   it('offers a manual reload instead of an automatic retry after the first recovery is spent', () => {
     sessionStorage.setItem('pmo_chunk_reloaded', '1');
-    document.documentElement.lang = 'id';
+    localStorage.setItem('login.language', 'id');
     install();
     const script = document.createElement('script');
     script.src = '/assets/app.js';
@@ -135,6 +194,63 @@ describe('#3258 start-up watchdog in index.html', () => {
     expect(sessionStorage.getItem('pmo_chunk_reloaded')).toBeNull();
     document.querySelector<HTMLButtonElement>('#startup-retry')?.click();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the manual failure status when an entry error happens before the slow status', () => {
+    localStorage.setItem('login.language', 'en');
+    install();
+    vi.advanceTimersByTime(4_999);
+    const entry = new URL('/index.tsx', window.location.href).href;
+    window.dispatchEvent(new window.ErrorEvent('error', { message: 'entry failed', filename: entry }));
+    vi.advanceTimersByTime(1);
+
+    expect(document.querySelector('#startup-feedback')).toHaveAttribute('data-startup-state', 'failed');
+    expect(document.querySelector('#startup-message')).toHaveTextContent('PMO could not start');
+    expect(document.querySelector('#startup-retry')).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('replaces the slow status with manual recovery when an entry error happens after five seconds', () => {
+    localStorage.setItem('login.language', 'en');
+    install();
+    vi.advanceTimersByTime(5_000);
+    expect(document.querySelector('#startup-message')).toHaveTextContent('This is taking longer than usual');
+
+    const entry = new URL('/index.tsx', window.location.href).href;
+    window.dispatchEvent(new window.ErrorEvent('error', { message: 'entry failed', filename: entry }));
+
+    expect(document.querySelector('#startup-feedback')).toHaveAttribute('data-startup-state', 'failed');
+    expect(document.querySelector('#startup-message')).toHaveTextContent('PMO could not start');
+    expect(document.querySelector('#startup-retry')).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not replace the mounted app when the startup cue is removed before five seconds', () => {
+    install();
+    const root = document.getElementById('root')!;
+    const app = document.createElement('main');
+    app.id = 'mounted-app';
+    app.textContent = 'Mounted application';
+    root.replaceChildren(app);
+
+    vi.advanceTimersByTime(5_000);
+
+    expect(root.innerHTML).toBe('<main id="mounted-app">Mounted application</main>');
+  });
+
+  it('does not replace the startup status while a failed startup script is recovering', () => {
+    localStorage.setItem('login.language', 'en');
+    install();
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = '/assets/app.js';
+    const loadError = new Event('error');
+    Object.defineProperty(loadError, 'target', { value: script });
+    window.dispatchEvent(loadError);
+    vi.advanceTimersByTime(5_000);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('#startup-message')).toHaveTextContent('Loading…');
   });
 
   it('ignores same-origin runtime errors after the initial cue has been removed', () => {
