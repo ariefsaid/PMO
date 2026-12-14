@@ -156,11 +156,12 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
     await expect(page).toHaveURL(/\/projects\/work-in-hand/);
     const wihSummary = page.getByTestId('wih-capacity-summary');
     await expect(wihSummary).toBeVisible();
-    await expect(wihSummary.getByTestId('wih-capacity-summary-value')).toContainText(expectedOrgDigits);
+    await expect(page.getByTestId('wih-capacity-summary-value')).toContainText(expectedOrgDigits);
     await expect(wihSummary.getByTestId('wih-capacity-summary-months')).toContainText(expectedMonths);
-    await expect(wihSummary.getByTestId('wih-capacity-summary-months')).toContainText(`${otherCurrency} not included in months (no conversion)`);
-    await expect(wihSummary.getByTestId('wih-capacity-summary-other-currencies')).toContainText('Other currencies (not included in months)');
-    await expect(wihSummary.getByTestId('wih-capacity-summary-other-currencies')).toContainText(expectedOtherDigits);
+    // Since ecd45b488 the summary is a row of figure tiles: the note sits under the months figure and the other currency has its own tile.
+    await expect(wihSummary.getByTestId('wih-capacity-summary-other-currencies')).toContainText(`${otherCurrency} not included in months (no conversion)`);
+    await expect(page.getByText(`Left to bill (${otherCurrency})`)).toBeVisible();
+    await expect(page.getByText(expectedOtherDigits).first()).toBeVisible();
   } finally {
     if (capacityTouched) {
       await svc.from('organizations').update({ work_in_hand_monthly_capacity: previousCapacity }).eq('id', ORG_ID);

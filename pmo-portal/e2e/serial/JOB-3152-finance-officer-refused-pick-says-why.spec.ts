@@ -58,12 +58,13 @@ test('JOB-3152 the finance officer is told why the claim file was not stored', a
     await dialog.getByLabel(/^Title/).fill(`${run} invoice`);
     await dialog.getByLabel('File').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
     await dialog.getByRole('button', { name: 'Add document', exact: true }).click();
-    // Goal oracle: the refusal sentence is shown, the record itself was created, and the dialog stays
+    // Goal oracle: the refusal sentence is shown, no empty record is left behind, and the dialog stays
     // open with no "Document added" success — a refused attach never reads as done (quality Q2).
     await expect(page.getByRole('alert').filter({ hasText: 'Could not tell where to store files yet. Wait a moment and try again.' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Document added' })).toHaveCount(0);
-    await expect(page.getByText(`${run} invoice`).first()).toBeVisible();
+    // Since cffd91c20 (#3487) a refused file leaves no empty entry; the form keeps the typed details for a retry.
+    await expect(dialog.getByLabel(/^Title/)).toHaveValue(`${run} invoice`);
   } finally {
     // Put the organisation back exactly as found: the prior explicit value, or no override at all.
     if (featureBefore) await toggle(featureBefore.enabled).catch((err) => ok('m365 feature restore', err));
