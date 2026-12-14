@@ -11,7 +11,6 @@ vi.mock('@/src/lib/analytics', () => ({ trackEmptyStateSeen: analytics.trackEmpt
 import { InlineEmptyState, ListState, type ListStateProps } from '../ListState';
 import enCommon from '../../../../public/locales/en/common.json';
 import idCommon from '../../../../public/locales/id/common.json';
-import { loadingCopy } from '@/src/lib/i18n/loading';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
 afterEach(() => {
