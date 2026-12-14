@@ -18,8 +18,8 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
-import { useTransferRefresh, useIsTwoStep, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
+import { useAssignableProfiles } from '@/src/hooks/useAssignableProfiles';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
@@ -33,21 +33,25 @@ const StockTransferSend: React.FC = () => {
   const { toast } = useToast();
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
-  const twoStep = useIsTwoStep();
+  const settings = useTransferSettings();
   const { realRole, effectiveRole } = useEffectiveRole();
   const me = useAuth().currentUser?.id;
-  const warehouses = useStockWarehouses(false);
-  const keepers = useStockKeepers();
-  const items = useStockItems(false);
-  const units = useStockUnits(true);
-  const profiles = useAssignableProfiles();
+  // A disabled or view-only screen never needs the form's lists. Keep draft state
+  // mounted during a settings refresh and use its last successful answer.
+  const twoStep = settings.data?.mode === 'two_step';
+  const enabled = twoStep && realRole === effectiveRole;
+  const warehouses = useStockWarehouses(false, { enabled });
+  const keepers = useStockKeepers(enabled);
+  const items = useStockItems(false, { enabled });
+  const units = useStockUnits(true, { enabled });
+  const profiles = useAssignableProfiles({ enabled });
   const requestId = useRef(crypto.randomUUID());
   const nextKey = useRef(2);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   // null = untouched: the destination's site supervisor is then the default receiver (#3103); '' = the person chose nobody.
   const [receiver, setReceiver] = useState<string | null>(null);
-  const supervisor = useDestinationSupervisor(to);
+  const supervisor = useDestinationSupervisor(enabled ? to : '');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
@@ -59,9 +63,9 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
-  const mine = useMyStockLocations(true, { skipAdmin: true });
-  const supervised = useMySupervisedSites();
-  const kept = useKeptLocations();
+  const mine = useMyStockLocations(enabled, { skipAdmin: true });
+  const supervised = useMySupervisedSites(enabled);
+  const kept = useKeptLocations(enabled);
   const may = usePermission();
   // The source's keeper sends. 2886: a site supervisor sends only from the site of a work order they supervise that has no keeper
   // (out of a kept site its keeper sends), and only to a location that has a keeper. Unknown until read = not offered.
@@ -81,8 +85,17 @@ const StockTransferSend: React.FC = () => {
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  if (!twoStep) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
-  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /></div>;
+  if (!settings.data) {
+    if (settings.isError) return (
+      <div className="p-4" data-first-content="error">
+        <ListState variant="error" titleAsPageHeading title={t('states.errorTitle')} sub={t('states.errorSub')}
+          retryLabel={t('actions.retry')} onRetry={() => void settings.refetch()} />
+      </div>
+    );
+    return <div className="p-4"><ListState variant="loading" rows={4} loadingRole="status" /></div>;
+  }
+  if (!twoStep) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
+  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /></div>;
 
   /** The form's own validation, unchanged: it runs before the guard opens and again before the post. */
   const validate = (): Record<string, string> => {
