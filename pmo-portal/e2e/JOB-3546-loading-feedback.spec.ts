@@ -78,3 +78,19 @@ test('a phone Activity link retries only the failed read inside the drawer', asy
   await drawer.getByRole('button', { name: 'Comments', exact: true }).click();
   await expect(drawer.getByTestId('comments-section')).toBeVisible();
 });
+
+test('a delayed Overview leaves the project header and Tasks tab available', async ({ page }) => {
+  await signIn(page, 'pm@acme.test');
+  const overview = await hold(page, /\/rpc\/get_project_overview_read\b/);
+  await page.goto(project + '/overview');
+  await overview.started();
+  await expect(page.getByTestId('project-detail-panel-loading')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meridian Steelworks 4.2 MW Rooftop PV' })).toBeVisible();
+  const tasks = page.getByRole('tab', { name: /^Tasks/ });
+  await tasks.press('Enter');
+  await expect(tasks).toHaveAttribute('aria-selected', 'true');
+  await overview.release();
+  await expect(page.getByTestId('project-detail-panel-loading')).toHaveCount(0);
+  await expect(tasks).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\/tasks$/);
+});
