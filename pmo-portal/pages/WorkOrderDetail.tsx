@@ -333,7 +333,7 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content={area === 'checks' ? 'ready' : undefined}><RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{row.title}</span>

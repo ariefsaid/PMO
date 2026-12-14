@@ -340,6 +340,11 @@ describe('WorkOrderDetail', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('marks the header as first content on every area, so the deferred reads of the Billing area can start', async () => {
+    const view = await renderPage('billing');
+    expect(view.container.querySelector('[data-first-content="ready"]')).toHaveTextContent('WO-0007');
+  });
+
   it('shows the work order header before starting the Checks detail reads', async () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
