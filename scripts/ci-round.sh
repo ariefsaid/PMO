@@ -16,10 +16,16 @@ stamps="$(git rev-parse --git-common-dir)/ci-proof"
 # level_of <sha> → none | local | full
 level_of() { [ -f "$stamps/$1" ] && cut -d' ' -f1 "$stamps/$1" || echo none; }
 
-# decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> <sign-in file in a batch> → "ok" or the refusal reason
+# decide <gated> <proof level> <rounds> <owner_ok> <other_open_branch> <has_pr> <sign-in file in a batch> <hotfix_ok> → "ok" or the refusal reason
+# A hotfix (owner, 14 Dec 2026): a hotfix/ branch pushed with HOTFIX_OK="<their words>" needs no proof stamp and is
+# not refused for another open pull request. CI on the pull request to main is its proof.
 decide() {
   [ "$1" = 1 ] || { echo ok; return; }
-  [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass)"; return; }
+  if [ -n "${8:-}" ]; then
+    [ "$3" -lt "$MAX_ROUNDS" ] || [ -n "$4" ] || { echo "$3 CI rounds already on this branch (limit $MAX_ROUNDS): the next needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return; }
+    echo ok; return
+  fi
+  [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass). A hotfix/ branch may instead push with the owner's words, HOTFIX_OK=\"<their words>\""; return; }
   # Sign-in and permission code ships alone, with a security review (CLAUDE.md). A scripted move once
   # rewrote src/auth/ files on a batch branch unnoticed (#3478).
   if [ -n "${7:-}" ] && [ -z "$4" ]; then
@@ -49,6 +55,8 @@ case "${1:-}" in
     b "" "" ok; b "" batch/1206-chores no; b "ship it alone" batch/1206-chores ok; [ "$(decide 0 none 0 "" batch/x)" = ok ] || { echo "FAIL batch ungated"; exit 1; }
     p() { [ "$(decide 1 "$1" 0 "" "" "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL proof level $*"; exit 1; }; }
     p fast 0 ok; p fast 1 ok; p none 1 no
+    h() { [ "$(decide 1 none "$1" "$2" batch/open 0 "" "$3")" = ok ] && r=ok || r=no; [ "$r" = "$4" ] || { echo "FAIL hotfix $*"; exit 1; }; }
+    h 0 "" "ship the hotfix" ok; h 0 "" "" no; h 3 "" "ship the hotfix" no; h 3 "go ahead" "ship the hotfix" ok
     a() { [ "$(decide 1 full 0 "$1" "" 0 "$2")" = ok ] && r=ok || r=no; [ "$r" = "$3" ] || { echo "FAIL sign-in $*"; exit 1; }; }
     a "" "" ok; a "" pmo-portal/src/auth/policy.ts no; a "ship it alone" pmo-portal/src/auth/policy.ts ok
     g() { [ "$(gated_for "$1")" = "$2" ] || { echo "FAIL gated_for $*"; exit 1; }; }
@@ -59,7 +67,10 @@ case "${1:-}" in
   pr-check)
     case "$(git rev-parse --abbrev-ref HEAD)" in box/*) echo "a box/ branch is for the test box only and takes no pull request: its commits join the batch branch (scripts/accept-work.sh)" >&2; exit 1 ;; esac
     level="$(level_of "$(git rev-parse HEAD)")"
-    [ "$level" != none ] || { echo "$(git rev-parse --short HEAD) has no stamp: run scripts/prove.sh" >&2; exit 1; } ;;
+    # A hotfix/ branch already pushed at this commit went through the push gate with the owner's HOTFIX_OK.
+    branch="$(git rev-parse --abbrev-ref HEAD)"
+    case "$branch" in hotfix/*) [ "$(git rev-parse -q --verify "origin/$branch" 2>/dev/null)" = "$(git rev-parse HEAD)" ] && exit 0 ;; esac
+    [ "$level" != none ] || { echo "$(git rev-parse --short HEAD) has no stamp: run scripts/prove.sh (a hotfix/ branch: push it first with HOTFIX_OK=\"<the owner's words>\")" >&2; exit 1; } ;;
   check)
     branch="$2"; sha="$3"
     # Gated: every branch except the protected ones. A branch pushed before its pull request exists
@@ -80,8 +91,10 @@ case "${1:-}" in
     fi
     auth=""
     case "$branch" in batch/*) auth="$(git diff --name-only "origin/dev...$sha" -- pmo-portal/src/auth/ 2>/dev/null | head -1)" ;; esac
-    verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr" "$auth")"
-    [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' -> $verdict" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
+    hotfix=""
+    case "$branch" in hotfix/*) hotfix="${HOTFIX_OK:-}" ;; esac
+    verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr" "$auth" "$hotfix")"
+    [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' hotfix='${hotfix}' -> $verdict" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
     [ "$verdict" = ok ] || { echo "pre-push refused ($branch): $verdict" >&2; exit 1; } ;;
   *) echo "usage: scripts/ci-round.sh check <branch> <sha> | pr-check | --self-test" >&2; exit 2 ;;
 esac

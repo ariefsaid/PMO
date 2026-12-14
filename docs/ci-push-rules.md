@@ -28,3 +28,6 @@ fourth CI round on one branch is refused without the owner's quoted OK.
 9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
 
 Fourth round: `CI_ROUND_OK="<the owner's words>" git push ...` after the owner has agreed to it for this branch.
+
+Hotfix: a `hotfix/` branch pushed with `HOTFIX_OK="<the owner's words>" git push ...` needs no proof stamp, and another open
+pull request does not block it. Its pull request goes to `main`, and that CI run is its proof (owner, 14 Dec 2026).
