@@ -52,6 +52,8 @@ describe('the light shell mounts every provider its pages need', () => {
     // The loading fallback sits right after the header until the page's chunk has loaded; then let its first reads settle.
     await waitFor(() => expect(container.querySelector('header + [role="status"]')).toBeNull(), { timeout: 10000 });
     await new Promise((r) => setTimeout(r, 200));
+    expect(container.querySelectorAll('main')).toHaveLength(1);
+    if (path === '/settings/profile') expect(container.querySelector('main h1')).toBeInTheDocument();
     const boundary = crashed.mock.calls.find((c) => String(c[0]).includes('ErrorBoundary caught'));
     expect(boundary?.[1]).toBeUndefined();   // the error the boundary caught, if any
   });
