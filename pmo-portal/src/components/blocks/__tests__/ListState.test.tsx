@@ -79,6 +79,77 @@ describe('ListState', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
+  describe('sustained wait (#3546 review)', () => {
+    const slow = 'This section is taking longer than usual…';
+    /** Stands in for the browser's size reports: a placeholder that is not rendered measures 0 by 0. */
+    function stubSize() {
+      let report: (width: number, height: number) => void = () => undefined;
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb: (entries: Array<{ contentRect: { width: number; height: number } }>) => void) {
+          report = (width, height) => cb([{ contentRect: { width, height } }]);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      });
+      return (width: number, height: number) => act(async () => { report(width, height); });
+    }
+    const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('counts five seconds from the moment a hidden placeholder is shown, and announces once', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" loadingRole="status" />);
+      await size(0, 0);
+      await tick(6_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await size(320, 80);
+      await tick(4_999);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(1);
+      await size(320, 96);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      expect(screen.getAllByText(slow)[1]).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    });
+
+    it('a placeholder hidden after the slow copy showed starts a new wait when shown again', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" />);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      await size(0, 0);
+      await size(320, 80);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+    });
+
+    it('starts no timer for a section whose read has not started', async () => {
+      vi.useFakeTimers();
+      render(<ListState variant="loading" waiting={false} />);
+      expect(vi.getTimerCount()).toBe(0);
+      await tick(10_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('drops the slow copy at once and counts again when the pending read changes', async () => {
+      vi.useFakeTimers();
+      const { rerender } = render(<ListState variant="loading" readKey="project-a" />);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      rerender(<ListState variant="loading" readKey="project-b" />);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(4_999);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(1);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+    });
+  });
+
   it('loading renders while the locale provider is not initialized yet', () => {
     const uninitializedI18n = createInstance();
     render(

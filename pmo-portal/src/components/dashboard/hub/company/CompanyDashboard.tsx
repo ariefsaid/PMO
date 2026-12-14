@@ -47,6 +47,7 @@ import { invoiceGross } from '@/src/lib/revenue/nativeInvoice';
 import { trendWindow } from '@/src/lib/dashboardTrend';
 import { monthsBetween } from '@/src/lib/reports/months';
 import type { Role } from '@/src/auth/AuthContext';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 import { InvoicedTrendCard } from './InvoicedTrendCard';
 import { SalesFunnel } from './SalesFunnel';
 import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } from './FinanceBlocks';
@@ -137,6 +138,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   // refetch() runs even a disabled query, so the rows are re-read only where they are read at all.
   const refetchPurchaseRows = () => { if (purchaseReads) { void procurements.refetch(); void erpPurchases.refetch(); } };
   const [refreshToken, setRefreshToken] = React.useState(0);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const refreshSequence = React.useRef(0);
+  React.useEffect(() => () => { refreshSequence.current += 1; }, []);
   const todayFigure = (id: string) => figures.today.find((figure) => figure.id === id);
   // ponytail: one browser-wide hint (not per organisation); a sign-in to a different organisation can still jump once.
   const marginSettled = !figures.figureStatus('billed-margin').pending && !figures.figureStatus('billed-margin').error;
@@ -191,13 +195,21 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const unchecked = data?.risk_unchecked_projects ?? 0;
 
   const refresh = () => {
-    figures.todayRetry(); figures.periodRetry(); figures.dashboardRetry(); figures.pipelineRetry(); needs.refetch();
+    const sequence = ++refreshSequence.current;
+    figures.todayRetry(); figures.periodRetry();
+    const dashboardRefresh = figures.dashboardRetry();
+    figures.pipelineRetry(); needs.refetch();
     refetchPurchaseRows(); void budgetReview.refetch();
     if (projectsWanted) void projects.refetch();
     if (finance) void financePosition.retry();
     if (attention.length > 0) void healthDelivery.refetch();
     figures.trendRetry();
     setRefreshToken((current) => current + 1);
+    setRefreshing(true);
+    void dashboardRefresh.then(
+      () => { if (refreshSequence.current === sequence) setRefreshing(false); },
+      () => { if (refreshSequence.current === sequence) setRefreshing(false); },
+    );
   };
 
   const hasEvidence = Boolean(data && ((data.projects_by_status ?? []).some((row) => row.count > 0) || (data.procurements_by_status ?? []).some((row) => row.count > 0)))
@@ -285,6 +297,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const cardLink = (to: string, label: string) => <Link to={to} className={linkClass}><span>{label}</span><Icon name="chev" className="size-4" /></Link>;
+  const refreshAction = (
+    <div className="flex flex-wrap items-end gap-2">
+      <PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact />
+      <Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button>
+      {refreshing && <span role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</span>}
+    </div>
+  );
 
   // Sales (exec/admin): the open stages as one bar set, then what was won in the period.
   const won = periodFigure('won');
@@ -425,7 +444,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         title={t('dashboard:hub.company.title', 'Dashboard')}
         subtitleLine={<><span>{periodLabel}</span><FigureHiddenLine compact /></>}
         help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
-        action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
+        action={refreshAction}
       />
     </div>
   );
@@ -536,7 +555,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
                 title={t('dashboard:hub.company.title', 'Dashboard')}
                 subtitleLine={<><span>{periodLabel}</span><FigureHiddenLine compact /></>}
                 help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
-                action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
+                action={refreshAction}
               />
             )}
             /* The summary keeps its row in every state: a skeleton while it loads, one line and Retry when it fails. */

@@ -91,6 +91,8 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
   it('P3: the financial overview opens the Budget area from its budget comparison', async () => {
     state.role = 'Finance';
     const setArea = vi.fn();
+    // The overview loads lazily; load it here so the find below is not a cold load (#3524).
+    await import('../OverviewContent');
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area="overview" setArea={setArea} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Open budget' }));
     expect(setArea).toHaveBeenCalledWith('budget');

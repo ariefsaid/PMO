@@ -140,6 +140,8 @@ vi.mock('@/src/components/history/RecordHistory', () => ({
 vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => null }));
 
 import ProjectDetail from '../ProjectDetail';
+// The stage history is a lazy part: load it before the tests so opening it is not a cold load (#3524).
+await import('../StageHistory');
 
 const renderAt = async (path: string) => {
   window.history.replaceState({}, '', path);
