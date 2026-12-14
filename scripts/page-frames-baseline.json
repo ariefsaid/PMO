@@ -35,9 +35,6 @@
     "<div role=\"status\" className=\"mt-3 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control\">": 1,
     "<section key={w.id} role=\"group\" aria-label={`${w.name}${w.code ? ` (${w.code})` : ''}`} className=\"rounded-lg border border-border bg-card p-3\">": 1
   },
-  "pmo-portal/pages/MaterialRequestDetail.tsx": {
-    "primaryAction={canDecide ? <MobileActionBar className=\"fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex gap-2 border-t border-border bg-card p-3 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0\"><Button variant=\"primary\" onClick={() => setDialog({ kind: 'approve' })}><Icon name=\"check\" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>": 1
-  },
   "pmo-portal/pages/MaterialRequestNew.tsx": {
     "<div role=\"status\" data-testid=\"mrq-returned-reason\" className=\"mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control\">": 1,
     "<div key={l.key} className=\"space-y-2 rounded-md border border-border p-3\" data-testid=\"mrq-line\">": 1
