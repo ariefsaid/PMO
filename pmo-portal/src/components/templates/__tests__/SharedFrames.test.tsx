@@ -23,7 +23,7 @@ describe('shared frames', () => {
   });
   it('keeps the stacked toolbar layout for tabs', () => {
     render(<ToolbarRow variant="tabs"><button>Units</button></ToolbarRow>);
-    expect(screen.getByRole('button', { name: 'Units' }).parentElement).toHaveClass('flex-col', 'border-b', 'px-3', 'py-2');
+    expect(screen.getByRole('button', { name: 'Units' }).parentElement).toHaveClass('flex-col', 'border-b', 'px-4', 'py-2');
   });
   it('shares a figure grid between adjacent groups', () => {
     render(<ListFigureBandComposition><span>First</span><span>Second</span></ListFigureBandComposition>);
