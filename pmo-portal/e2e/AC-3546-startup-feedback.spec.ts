@@ -29,7 +29,7 @@ function gate() {
 test('AC-3546 public startup feedback appears before entry, retries once, and uses the document language', async ({ browser }, testInfo) => {
   test.setTimeout(60_000);
 
-  const englishContext = await browser.newContext(ownedContextOptions(testInfo));
+  const englishContext = await browser.newContext(ownedContextOptions(testInfo, { locale: 'en-US' }));
   const englishPage = await englishContext.newPage();
   const englishEntry = gate();
   let englishEntryRequests = 0;
@@ -53,22 +53,17 @@ test('AC-3546 public startup feedback appears before entry, retries once, and us
   await expect(englishPage.locator('[data-loading-feedback="startup"]')).toHaveCount(0);
   await englishContext.close();
 
-  const indonesianContext = await browser.newContext(ownedContextOptions(testInfo));
-  const indonesianPage = await indonesianContext.newPage();
+  const explicitContext = await browser.newContext(ownedContextOptions(testInfo, { locale: 'en-US' }));
+  await explicitContext.addInitScript(() => localStorage.setItem('login.language', 'id'));
+  const explicitPage = await explicitContext.newPage();
   const firstFailure = gate();
   const secondFailure = gate();
   const failureGates = [firstFailure, secondFailure];
   let entryRequests = 0;
-  const indonesianRequests: string[] = [];
-  indonesianPage.on('request', (request) => indonesianRequests.push(new URL(request.url()).pathname));
-  await indonesianContext.route('**/*', async (route) => {
+  const explicitRequests: string[] = [];
+  explicitPage.on('request', (request) => explicitRequests.push(new URL(request.url()).pathname));
+  await explicitContext.route('**/*', async (route) => {
     const request = route.request();
-    if (request.isNavigationRequest() && new URL(request.url()).pathname === '/privacy') {
-      const response = await route.fetch();
-      const body = (await response.text()).replace('<html lang="en">', '<html lang="id">');
-      await route.fulfill({ response, body });
-      return;
-    }
     if (ENTRY_SCRIPT(request)) {
       entryRequests += 1;
       if (entryRequests <= failureGates.length) {
@@ -80,21 +75,47 @@ test('AC-3546 public startup feedback appears before entry, retries once, and us
     await route.continue();
   });
 
-  await indonesianPage.goto('/privacy', { waitUntil: 'commit' });
+  await explicitPage.goto('/privacy', { waitUntil: 'commit' });
   await expect.poll(() => entryRequests).toBe(1);
-  await expect(indonesianPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
-  await expect(indonesianPage.locator('#startup-message')).toHaveText('Memuat…');
-  await expectInlineFeedback(indonesianPage, indonesianRequests);
+  await expect(explicitPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
+  await expect(explicitPage.locator('#startup-message')).toHaveText('Memuat…');
+  await expect(explicitPage.locator('#startup-feedback')).toHaveAttribute('lang', 'id');
+  await expect(explicitPage.locator('html')).toHaveAttribute('lang', 'en');
+  await expectInlineFeedback(explicitPage, explicitRequests);
   firstFailure.release();
 
   await expect.poll(() => entryRequests).toBe(2);
-  await expect(indonesianPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
+  await expect(explicitPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
   secondFailure.release();
-  await expect(indonesianPage.locator('#startup-message')).toHaveText('PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.');
-  await expect(indonesianPage.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
+  await expect(explicitPage.locator('#startup-message')).toHaveText('PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.');
+  await expect(explicitPage.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
 
-  await indonesianPage.getByRole('button', { name: 'Muat ulang' }).click();
-  await expect(indonesianPage.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  await explicitPage.getByRole('button', { name: 'Muat ulang' }).click();
+  await expect(explicitPage.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
   expect(entryRequests).toBe(3);
-  await indonesianContext.close();
+  await explicitContext.close();
+
+  const browserIdContext = await browser.newContext(ownedContextOptions(testInfo, { locale: 'id-ID' }));
+  const browserIdPage = await browserIdContext.newPage();
+  const browserIdEntry = gate();
+  let browserIdEntryRequests = 0;
+  const browserIdRequests: string[] = [];
+  browserIdPage.on('request', (request) => browserIdRequests.push(new URL(request.url()).pathname));
+  await browserIdContext.route('**/*', async (route) => {
+    if (ENTRY_SCRIPT(route.request()) && browserIdEntryRequests === 0) {
+      browserIdEntryRequests += 1;
+      await browserIdEntry.promise;
+    }
+    await route.continue();
+  });
+  await browserIdPage.goto('/privacy', { waitUntil: 'commit' });
+  await expect.poll(() => browserIdEntryRequests).toBe(1);
+  await expect(browserIdPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
+  await expect(browserIdPage.locator('#startup-message')).toHaveText('Memuat…');
+  await expect(browserIdPage.locator('#startup-feedback')).toHaveAttribute('lang', 'id');
+  await expect(browserIdPage.locator('html')).toHaveAttribute('lang', 'en');
+  await expectInlineFeedback(browserIdPage, browserIdRequests);
+  browserIdEntry.release();
+  await expect(browserIdPage.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+  await browserIdContext.close();
 });
