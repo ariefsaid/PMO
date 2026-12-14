@@ -5,17 +5,18 @@ import { signIn } from './helpers';
 const project = '/projects/41000000-0000-0000-0000-000000000001';
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 
-async function hold(page: Page, pattern: RegExp) {
-  const requests: Route[] = [];
-  const collect = (route: Route) => { requests.push(route); };
-  await page.route(pattern, collect);
-  return {
-    started: () => expect.poll(() => requests.length).toBeGreaterThan(0),
-    release: async () => {
-      await page.unroute(pattern, collect);
-      await Promise.all(requests.map((request) => request.continue()));
-    },
-  };
+async function hold(page: Page, pattern: RegExp, respond = (route: Route) => route.continue()) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let count = 0;
+  // Keep the handler alive until release. Later matching reads use the same response
+  // immediately, including requests started as a result of the first response.
+  await page.route(pattern, async (route) => {
+    count += 1;
+    await gate;
+    await respond(route);
+  });
+  return { started: () => expect.poll(() => count).toBeGreaterThan(0), release };
 }
 
 test('a slow Home and a held Projects chunk leave the rail usable by keyboard', async ({ page }) => {
@@ -33,8 +34,8 @@ test('a slow Home and a held Projects chunk leave the rail usable by keyboard', 
   await expect(projects).toBeFocused();
   await page.goBack();
   await expect(progress).toHaveCount(0);
-  await code.release();
-  await home.release();
+  code.release();
+  home.release();
   await expect(figures).toHaveAttribute('data-first-content', 'ready');
   await expect(page).toHaveURL(/\/$/);
   await expect(progress).toHaveCount(0);
@@ -43,14 +44,13 @@ test('a slow Home and a held Projects chunk leave the rail usable by keyboard', 
 test('the list holds its shape until the server returns an empty page', async ({ page }) => {
   await signIn(page, 'pm@acme.test');
   const projects = /\/rest\/v1\/projects\?/;
-  const held: Route[] = [];
-  await page.route(projects, (route) => { held.push(route); });
+  const held = await hold(page, projects, (route) => route.fulfill({ json: [] }));
   await page.goto('/projects');
-  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await held.started();
   await expect(page.getByTestId('projects-loading')).toBeVisible();
   await expect(page.getByText('No projects yet')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /new project/i })).toBeEnabled();
-  for (const request of held) await request.fulfill({ json: [] });
+  held.release();
   await expect(page.getByText('No projects yet')).toBeVisible();
   await expect(page.getByTestId('projects-loading')).toHaveCount(0);
 });
@@ -59,16 +59,15 @@ test('a phone Activity link retries only the failed read inside the drawer', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'pm@acme.test');
   const history = /\/rpc\/list_record_history\b/;
-  const held: Route[] = [];
-  await page.route(history, (route) => { held.push(route); });
+  const held = await hold(page, history, (route) =>
+    route.fulfill({ status: 403, json: { code: '42501', message: 'Unavailable' } }));
   await page.goto(project + '/activity');
-  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await held.started();
   const drawer = page.getByRole('dialog', { name: 'Activity' });
   const rows = drawer.getByTestId('record-history');
   await expect(rows).toHaveAttribute('data-first-content', 'pending');
   await expect(rows.locator('[data-loading-feedback="section"]')).toBeVisible();
-  await page.unroute(history);
-  for (const request of held) await request.fulfill({ status: 403, json: { code: '42501', message: 'Unavailable' } });
+  held.release();
   await expect(rows).toHaveAttribute('data-first-content', 'error');
   await page.route(history, (route) => route.fulfill({ json: [] }));
   await rows.getByRole('button', { name: 'Retry' }).click();
@@ -89,7 +88,7 @@ test('a delayed Overview leaves the project header and Tasks tab available', asy
   const tasks = page.getByRole('tab', { name: /^Tasks/ });
   await tasks.press('Enter');
   await expect(tasks).toHaveAttribute('aria-selected', 'true');
-  await overview.release();
+  overview.release();
   await expect(page.getByTestId('project-detail-panel-loading')).toHaveCount(0);
   await expect(tasks).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/\/tasks$/);

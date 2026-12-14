@@ -1,5 +1,5 @@
 // @e2e-isolation: read-only — public /privacy only; intercepts the entry script and changes no application data.
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { ownedContextOptions } from './helpers';
 
 const ENTRY_SCRIPT = (request: import('@playwright/test').Request): boolean => {
@@ -7,6 +7,18 @@ const ENTRY_SCRIPT = (request: import('@playwright/test').Request): boolean => {
   const path = new URL(request.url()).pathname;
   return path === '/index.tsx' || /\/assets\/index-[^/]+\.js$/.test(path);
 };
+
+// The production bundle preloads app-startup-<hash>.js (#3428). Check the
+// actual request list against the document's entry and head while entry is held.
+async function expectInlineFeedback(page: Page, requests: string[]) {
+  const declared = await page.evaluate(() => [
+    location.pathname,
+    ...Array.from(document.querySelectorAll<HTMLLinkElement>('head link[href]'), (link) => new URL(link.href).pathname),
+    ...Array.from(document.scripts).filter((script) => script.src).map((script) => new URL(script.src).pathname),
+  ]);
+  expect(requests.filter((path) => !declared.includes(path) && path !== '/@react-refresh')).toEqual([]);
+  await expect(page.locator('#startup-screen :is([src], [href])')).toHaveCount(0);
+}
 
 function gate() {
   let release!: () => void;
@@ -35,7 +47,7 @@ test('AC-3546 public startup feedback appears before entry, retries once, and us
   await expect.poll(() => englishEntryRequests).toBe(1);
   await expect(englishPage.getByRole('status', { name: 'Loading page' })).toBeVisible();
   await expect(englishPage.locator('#startup-message')).toHaveText('Loading…');
-  expect(englishRequests.some((path) => path.includes('startup'))).toBe(false);
+  await expectInlineFeedback(englishPage, englishRequests);
   englishEntry.release();
   await expect(englishPage.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
   await expect(englishPage.locator('[data-loading-feedback="startup"]')).toHaveCount(0);
@@ -72,6 +84,7 @@ test('AC-3546 public startup feedback appears before entry, retries once, and us
   await expect.poll(() => entryRequests).toBe(1);
   await expect(indonesianPage.getByRole('status', { name: 'Memuat halaman' })).toBeVisible();
   await expect(indonesianPage.locator('#startup-message')).toHaveText('Memuat…');
+  await expectInlineFeedback(indonesianPage, indonesianRequests);
   firstFailure.release();
 
   await expect.poll(() => entryRequests).toBe(2);
@@ -83,6 +96,5 @@ test('AC-3546 public startup feedback appears before entry, retries once, and us
   await indonesianPage.getByRole('button', { name: 'Muat ulang' }).click();
   await expect(indonesianPage.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
   expect(entryRequests).toBe(3);
-  expect(indonesianRequests.some((path) => path.includes('startup'))).toBe(false);
   await indonesianContext.close();
 });
