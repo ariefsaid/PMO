@@ -1,5 +1,11 @@
 # Screen rules (binding for every UI change)
 
+`DESIGN.md` owns shared visual choices and tokens; their values live in `pmo-portal/index.css`.
+These rules own screen content and behaviour. `docs/ui-catalog.md` owns the reusable library
+inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.md); a redesign also
+follows the tracked `restructure` skill. Shared style never requires a route to download code it
+does not use.
+
 A person works by sight and habit: position, size, colour and icon first, words last. Every rule below
 removes reading or makes the same thing identical everywhere.
 
@@ -23,7 +29,7 @@ removes reading or makes the same thing identical everywhere.
 - Money always carries its currency. Tiles: 2–3 significant digits ("IDR 7.7B"). Tables: full amount, right-aligned, tabular. Read-only money uses the currency symbol and whole units; inputs, exports and editable values keep their exact value. Never show a non-zero amount or difference as zero: show its exact value or “under $1” (in its currency).
 - One currency per figure: the organisation's currency is the figure; another currency sits on a second line ("+ USD 5,300"). Never "A · B" in one figure.
 - A count never sits in a row of money figures. Counts go in the "waits on you" rows.
-- Unknown is never a sentence in a tile and never "0": hide the tile or column and report the reason and fix link in the screen's one hidden-figures line and Why list.
+- Unknown is not zero and never a sentence in a tile: hide the tile or column and report the reason and fix link in the screen's one hidden-figures line and Why list.
 - A partly drawn chart or table may keep one short line directly beneath it. State the same missing fact once in each screen region; don't repeat it in neighboring cards.
 - A column that is blank on every row is not rendered.
 - Two different quantities never share a name, and one quantity never has two. Where two screens show different figures under one word (two populations, two clocks), give each its own short name ("Invoice age" / "Waiting to pay") or show the same one on both; do not explain the difference in a sentence.
@@ -38,6 +44,26 @@ removes reading or makes the same thing identical everywhere.
 - Record pages: one header (title 20px+, status pill, key facts row, one filled primary action, the rest in a menu).
 - A row opens its record in the side drawer over the list; "Open full page" inside it. Creating a record uses the form dialog unless the form needs more than one screen of fields.
 - Navigation icons are unique per item.
+
+## Choices and entry
+- A short, fixed vocabulary uses a labeled governed select or radio group. A typed value must not
+  become a new business term; “none” appears only when the workflow permits it.
+- A growing list of records uses the shared searchable picker. Search familiar names and optional
+  codes, show permitted distinguishing context, and save the stable identity. Similar names remain
+  distinguishable in the option, selected value and saved result. Keep restricted records out.
+- A picker has explicit loading, no-match, retryable-error and selected states. Search and selection
+  work by keyboard with visible focus and announced results; phone hit targets follow the 44px rule.
+- A quantity unit or currency derived from a catalogue, project, transaction or organisation is
+  shown beside the value after its source loads. Do not ask someone to type it. Preserve a record's
+  currency while editing, and do not silently convert or relabel it. A missing source is unknown,
+  not zero, and cannot be submitted as a guessed default.
+- Use narrative text for a reason, note or description that has no governing list. When a controlled
+  reason matters, pair it with optional detail. Text is not a substitute for a governed identity,
+  state, unit or currency.
+- Keep labels, selected values, errors and recovery understandable in English and Indonesian and in
+  both themes. The coordinator verifies designs and adaptations against these rules. Only a waiver
+  of a visual requirement needs explicit product owner approval. Record the reason and affected
+  consumers privately. Business exceptions remain with the domain owner.
 
 ## Layout
 - One dominant thing per screen: the first "waits on you" row, or the worst item. Filled blue is for the screen's one main action.
@@ -56,6 +82,11 @@ Remove words, never information. Where the data calls for a picture, draw it:
   accent; red only marks an exception (over budget, overdue). A chart whose data is fully unknown is not drawn: it joins the page-level hidden line. When it is partly unknown, draw the known series and state the gap in one line under the chart. Use recharts and the `dataviz` skill.
 - A full-width card is for a table or a wide chart. A short list ("Waits on you") takes a third of the row
   beside related content.
+- Encode the comparison's unit, baseline and direction with labels, scale and alignment; colour alone
+  never carries the meaning. Put a row action beside the record it affects and preserve secondary
+  actions in the existing menu. A comparison over one item is a value with a record link, not a bar
+  that implies a ranking. Sparse data keeps only the useful content height; busy data keeps relevant
+  columns, filters and actions instead of clipping or hiding them.
 
 ## Phone (390)
 - The list or the task comes first; summary figures sit behind a tap or below.
@@ -69,7 +100,7 @@ name that home in your notes. If it has none, keep it lower on the page under a 
 ## Hierarchy (added 11 Nov after blind re-review C: "everything is 14px grey in white boxes; 87% of text is one size")
 The 14px floor fixed legibility and flattened the page. Levels must differ by more than one step, using size
 for figures, weight for titles and ONE muted grey for secondary text:
-1. Page title: 20px / 600 (DESIGN.md, measured from the reference on 13 Dec 2026; was 24px).
+1. Page title: 24px / 600.
 2. Key figure: 30px / 600, tabular: the largest thing in its card, larger than the page title's neighbours
    and never styled like a title.
 3. Card or section title: 16px / 600, foreground.
