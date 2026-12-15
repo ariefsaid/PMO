@@ -73,7 +73,7 @@ export const SearchMini: React.FC<SearchMiniProps> = ({
 
   const fire = useCallback(() => {
     if (!searchSurface || !module) return;
-    trackSearchUsed(searchSurface, resultCountRef.current ?? 0, module);
+    trackSearchUsed(searchSurface, resultCountRef.current, module);
   }, [searchSurface, module]);
 
   useEffect(() => {
