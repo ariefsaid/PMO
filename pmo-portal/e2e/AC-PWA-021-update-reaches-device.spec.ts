@@ -2,8 +2,8 @@
 /**
  * AC-PWA-021 (#3027) — a release reaches a device that kept the old version.
  * Three REAL production builds (`vite build`, different build id and built-at) are served one at a time
- * from one origin by a static server that mimics the host (same cache headers, SPA fallback, no assets of
- * a retired build), so the browser holds a real worker and a real cache between steps:
+ * from one origin by a static server that mimics the host (same cache headers, SPA fallback, /index.html
+ * sent on to / with a 308, no assets of a retired build), so the browser holds a real worker and a real cache between steps:
  *   A  the version on the device;  B  the next release;  C  a release whose MIN_CLIENT_BUILT_AT is later than A.
  * Does not use the suite's own web server: independent of E2E_SERVER.
  */
@@ -35,6 +35,8 @@ let current: Release;
 function startHost(): Promise<void> {
   server = http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    // The host sends /index.html on to / (a 308), so the worker keeps a redirected answer, as on production.
+    if (pathname === '/index.html') { res.writeHead(308, { Location: '/' }).end(); return; }
     let file = path.join(current.dir, path.normalize(pathname));
     if (!file.startsWith(current.dir)) { res.writeHead(403).end(); return; }
     const isFile = fs.existsSync(file) && fs.statSync(file).isFile();

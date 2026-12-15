@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash): refuse a git command that skips the git hooks (--no-verify, `commit -n`,
-# core.hooksPath). scripts/agent-git-shim/git refuses the same spellings, but only in Orca shells;
+# setting core.hooksPath), and `git stash` (the stash list is shared by every worktree). scripts/agent-git-shim/git refuses the same spellings, but only in Orca shells;
 # a Claude session had no such stop, so the CI round cap in .githooks/pre-push could be skipped.
 # Reads the hook payload on stdin; prints a deny decision or nothing. Exits 0 in every path.
 # ponytail: reads the command text only. `bash -c "git ..."` and scripts that call git are not seen.
@@ -40,14 +40,31 @@ def bypass(args):
         if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace"): skip = True; continue
         if a.startswith("-"): continue
         sub = a; break
-    for a in args:
-        if a.startswith("--no-v") or "core.hooksPath" in a: return True
+    for i, a in enumerate(args):
+        if a.startswith("--no-v"): return True
+        if "core.hooksPath" in a:
+            # Setting or unsetting it skips the hooks; `git config [--get] core.hooksPath` only reads it.
+            if "=" in a or any(x.startswith(("--unset", "--add", "--replace")) for x in args): return True
+            if sub == "config" and any(not x.startswith("-") for x in args[i + 1:]): return True
     if sub == "commit":
         for a in args:
             if re.fullmatch(r"-[a-z]*n[a-z]*", a): return True
     return False
 
-if any(bypass(a) for a in git_calls(cmd)):
+def stash(args):
+    # The stash list is shared by every worktree: a bare pop applies the stash of another session.
+    rest, skip = [], False
+    for a in args:
+        if skip: skip = False; continue
+        if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace"): skip = True; continue
+        if not a.startswith("-"): rest.append(a)
+    return bool(rest) and rest[0] == "stash" and (len(rest) < 2 or rest[1] not in ("list", "show"))
+
+calls = list(git_calls(cmd))
+if any(stash(a) for a in calls):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+        "permissionDecisionReason": "Blocked by .claude/hooks/hook-bypass-gate.sh: every worktree shares one git stash list, so a pop can apply another session\u2019s work. Keep a change with `git diff > <file>.patch`, or read an old version with `git show <rev>:<path> > <path>`."}}))
+elif any(bypass(a) for a in calls):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": "Blocked by .claude/hooks/hook-bypass-gate.sh: this git command skips the git hooks (--no-verify, commit -n or core.hooksPath). Run it without the bypass and fix what the hook reports."}}))
 ' 2>/dev/null

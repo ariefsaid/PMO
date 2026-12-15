@@ -18,6 +18,8 @@ test('hook-bypass gate refuses every spelling that skips the git hooks', () => {
     'FOO=1 rtk git commit -n -m x',
     'git -c core.hooksPath=/dev/null commit -m x',
     'git -C ../other push --no-verify',
+    'git config core.hooksPath /dev/null',
+    'git config --unset core.hooksPath',
     '/usr/bin/git commit -m x --no-verify',
   ]) assert.ok(denied(command), `should be refused: ${command}`);
 });
@@ -33,6 +35,15 @@ test('hook-bypass gate leaves ordinary commands alone', () => {
     'grep -rn -- "--no-verify" scripts',
     'echo git commit -n',
     'npm run check:guards',
+    'git config --get core.hooksPath',
+    'git config core.hooksPath',
     '',
   ]) assert.ok(!denied(command), `should pass: ${command}`);
+});
+
+test('hook-bypass gate refuses git stash, which every worktree shares, but not reading it', () => {
+  for (const command of ['git stash', 'git stash pop', 'git stash -q -- a.ts', 'cd x && git stash apply stash@{1}', 'git stash drop'])
+    assert.ok(denied(command), `should be refused: ${command}`);
+  for (const command of ['git stash list', 'git stash show -p stash@{0}', 'git log --oneline stash'])
+    assert.ok(!denied(command), `should pass: ${command}`);
 });

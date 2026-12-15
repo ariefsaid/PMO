@@ -679,14 +679,19 @@
 @layer base {
   /* shadcn standard: every border takes the border token unless a class says otherwise. */
   * { border-color: hsl(var(--border)); }
-  /* Scale the complete UI, including text authored in pixels. */
+  /* Scale the complete UI, including text authored in pixels. The zoom sits on the app root and on each
+     overlay, never on <html>: a Base UI positioner measures its anchor on screen and places itself in <body>,
+     so a zoomed <html> would enlarge its offset a second time (a menu opened 1.125 times as far out).
+     A positioner stays unzoomed and its popup takes the zoom. */
   html {
     font-size: 16px;
     --app-zoom: 1;
-    zoom: var(--app-zoom);
   }
   html[data-text-size="large"] { --app-zoom: 1.125; }
   html[data-text-size="larger"] { --app-zoom: 1.25; }
+  #root,
+  body > :not(#root, script) > :not([role="presentation"][data-side]),
+  body > :not(#root, script) > [role="presentation"][data-side] > * { zoom: var(--app-zoom); }
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
