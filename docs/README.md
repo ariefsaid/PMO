@@ -34,6 +34,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | `ci-push-rules.md` | The page the pre-push hook makes you read. |
 | `ui-catalog.md` | The five UI tiers and every block and page template. Enforced by `check:catalog` and `check:screen-imports`. |
 | `ux/screen-rules.md` | How a screen is composed. |
+| `ux/evidence-check.md` | The local check that rejects incomplete or stale UX evidence. |
 | `jtbd.md` | Jobs per role. |
 | `runbooks/` | Operations: client CLI, test runs, incidents, restore, integrations. |
 | `user-guide/` | The published user guide. |

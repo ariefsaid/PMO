@@ -39,6 +39,12 @@ if (bad.length) {
   process.exit(1);
 }
 
+// A screen folder that holds evidence.json is checked by the evidence validator (docs/ux/evidence-check.md). One without it shows as before.
+for (const s of screens) {
+  const ev = join(root, s, 'evidence.json');
+  if (existsSync(ev)) { try { execFileSync('node', [join(import.meta.dirname, 'check-ux-evidence.mjs'), ev], { stdio: ['ignore', 'ignore', 'inherit'] }); } catch { console.error(`screen-gallery: ${s} has incomplete or stale UX evidence.`); process.exit(1); } }
+}
+
 const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const html = `<!doctype html><meta charset="utf-8"><title>Screens to judge</title>
 <style>body{font:14px/1.5 system-ui;margin:24px;color:#18181b;background:#f4f4f5}section{background:#fff;border:1px solid #e4e4e7;border-radius:12px;padding:16px;margin:0 0 24px}

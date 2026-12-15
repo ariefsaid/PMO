@@ -34,4 +34,12 @@ while IFS= read -r proof; do
   echo "── accept-work: $proof"
   if ! bash -c "$proof"; then git merge --abort; echo "accept-work: RED: $proof. Nothing is merged. Send it back with this output." >&2; exit 1; fi
 done <<< "$proofs"
+# A branch that claims UX work adds `UX-Evidence: <evidence.json>` beside its Proof line (docs/ux/evidence-check.md).
+# The check runs on the merged tree: it compares files with the tested revision, so this merge does not stale it.
+# A branch without the line is unchanged.
+while IFS= read -r ev; do
+  [ -n "$ev" ] || continue
+  echo "── accept-work: ux evidence $ev"
+  if ! err="$(node scripts/check-ux-evidence.mjs "$ev" 2>&1 >/dev/null)"; then echo "$err" >&2; git merge --abort; echo "accept-work: RED: UX evidence $ev. Nothing is merged. Send it back with the reasons above." >&2; exit 1; fi
+done <<< "$(git log --format=%B "HEAD..$branch" | sed -n 's/^UX-Evidence: *//p')"
 git commit -q --no-edit && echo "accept-work: $branch is in $(git rev-parse --abbrev-ref HEAD), $(echo "$proofs" | wc -l | tr -d ' ') proof(s) green."
