@@ -34,7 +34,7 @@ export const KINDS = {
   field: { skills: '`tdd`; `docs/ux/screen-rules.md` for the field meaning.', evidence: 'Test the shared field and its stored identity once. Supply the binding scan or focused exception evidence with `UX-Evidence: <path>` (kind `visual`).', screen: true },
   redesign: { skills: '`restructure`, `tdd`, `impeccable`.', evidence: 'A live ReUI reference (a https://reui.io/ link), the retained functions, the five Impeccable dimensions (accessibility, performance, theming, responsive, integrity) and `UX-Evidence: <path>` (kind `redesign`). The coordinator captures the representative before, after and phone states once.', screen: true },
   analytics: { skills: '`tdd`.', evidence: 'A test that each event fires exactly once per action and carries no personal data or token. No screen review.', screen: false },
-  nonvisual: { skills: '`tdd`.', evidence: 'The unit test and the \`Proof:\` command. No screen review.', screen: false },
+  nonvisual: { skills: '`tdd`.', evidence: 'The unit test and the `Proof:` command. No screen review.', screen: false },
 };
 
 const RUNTIME = 'Check bundle and read limits under #3526 and #3534. Reuse one 100-user campaign on the release candidate.';
@@ -115,7 +115,7 @@ export const build = (numbers, { kind, runtime, live = [] } = {}, gh = ghJson) =
       blockers: gh(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${n}/dependencies/blocked_by`])
         .flat().filter((b) => b.state === 'open').map((b) => b.number),
     }));
-  } catch (e) { throw new Error(`a tracker query failed, nothing dispatched: ${e.message.split('\n')[0]}`); }
+  } catch (e) { throw new Error(`a tracker query failed, nothing dispatched: ${e.message.split('\n')[0]}`, { cause: e }); }
   const refused = issues.map((i) => [i, refusal(i, { live })]).filter(([, why]) => why);
   if (refused.length) throw new Error(refused.map(([i, why]) => `#${i.number} ${why}: ${i.title}`).join('\n'));
   return renderBrief(issues, { kind, runtime });

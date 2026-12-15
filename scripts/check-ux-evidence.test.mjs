@@ -403,6 +403,8 @@ test('development checks budgets without accepting a timing claim', () => {
   assert.equal(r.counts.verified,0);
   assert.equal(development({...costs,totalJsBytes:480001}).ok,false);
   assert.equal(development({...costs,reads:undefined}).ok,false);
-  assert.equal(development({...costs,pairs:1,test:profile,coldP95,repeatP95}).ok,false);
+  for (const count of [1, pairs - 1]) {
+    assert.equal(development({...costs,pairs:count,test:profile,coldP95,repeatP95}).ok,false);
+  }
   assert.equal(run([assetClaim(assets({measured:costs}))]).ok,false);
 });

@@ -2,7 +2,8 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { jobRoleUser } from './support/jobRole';
-import { inDays, need, ORG_ID, serviceClient } from './support/jobJourney';
+import { need } from './support/jobFixtures';
+import { inDays, ORG_ID, serviceClient } from './support/jobJourney';
 import { markEveryonePresent } from './support/crewJourney';
 import { pickComboboxOption } from './helpers';
 
@@ -22,10 +23,9 @@ test('UXS-3571 attendance is recorded by the crew engineer and approved by the a
   let crewId = '';
   let memberWorkerId = '';
   let failure: unknown;
-  let roleRows: Array<{ id: string; role: string; built_in_role: string | null }> = [];
 
   try {
-    roleRows = need('UXS-3571 attendance actors', await db.from('profiles').select('id,role,built_in_role').in('id', [sender.id, recipient.id, viewer.id]));
+    const roleRows = need('UXS-3571 attendance actors', await db.from('profiles').select('id,role,built_in_role').in('id', [sender.id, recipient.id, viewer.id]));
     const roleById = new Map(roleRows.map(({ id, built_in_role }) => [id, built_in_role]));
     expect(roleById.get(sender.id)).toBe(scenario.sender);
     expect(roleById.get(recipient.id)).toBe(scenario.recipient);
@@ -36,12 +36,12 @@ test('UXS-3571 attendance is recorded by the crew engineer and approved by the a
     const workOrder = need('UXS-3571 attendance work order', await db.from('work_orders').insert({
       org_id: ORG_ID, project_id: project.id, title: `${tag} north gate`, status: 'Issued', order_value: 1_000,
       tax_treatment: 'exclusive', tax_amount: 0,
-    }).select('id').single());
+    }).select('id,title').single());
     const crew = need('UXS-3571 attendance crew', await db.from('crews').insert({
       org_id: ORG_ID, code: tag.slice(-18), name: `${tag} crew`, kind: 'own', field_controller_id: sender.id,
     }).select('id').single());
     crewId = crew.id;
-    const worker = need('UXS-3571 attendance worker', await db.from('people').insert({ org_id: ORG_ID, kind: 'own', name: `${tag} worker` }).select('id').single());
+    const worker = need('UXS-3571 attendance worker', await db.from('people').insert({ org_id: ORG_ID, kind: 'own', name: `${tag} worker` }).select('id,name').single());
     memberWorkerId = worker.id;
     const validFrom = inDays(-7);
     need('UXS-3571 crew placement', await db.from('crew_members').insert({ org_id: ORG_ID, crew_id: crewId, worker_id: worker.id, valid_from: validFrom }).select('id').single());

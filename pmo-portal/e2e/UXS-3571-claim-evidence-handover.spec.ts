@@ -21,8 +21,6 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
   const db = quality.db;
   const must = need('UXS-3571 claim evidence');
   let fixture: BillingFixture | undefined;
-  let stepId = '';
-  let claimId = '';
   let failure: unknown;
 
   try {
@@ -32,7 +30,7 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     expect(roleById.get(finance.id)).toBe(scenario.recipient);
     expect(roleById.get(viewer.id)).toBe(scenario.rejectedViewer);
     fixture = await createBillingFixture(db, `UXS-3571-${crypto.randomUUID()}`);
-    stepId = must('UXS-3571 quality step', await db.from('work_order_billing_steps').insert({
+    const stepId = must('UXS-3571 quality step', await db.from('work_order_billing_steps').insert({
       org_id: ORG_ID, work_order_id: fixture.workOrderId, project_id: fixture.projectId,
       position: 1, name: `${fixture.documentTitle} quality check`, owner_role_key: scenario.sender, started_on: inDays(0), claim_evidence_enabled: true,
     }).select('id').single()).id;
@@ -40,7 +38,7 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
       org_id: ORG_ID, project_id: fixture.projectId, work_order_id: fixture.workOrderId,
       kind: 'progress', currency: 'IDR', gross_amount: 875_321, created_by: finance.id,
     }).select('id').single());
-    claimId = claim.id;
+    const claimId = claim.id;
 
     // The Quality Inspector opens the Orders menu and attaches the approved report to their owned step.
     await quality.login(page);

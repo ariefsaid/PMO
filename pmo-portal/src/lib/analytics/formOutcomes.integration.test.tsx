@@ -20,8 +20,8 @@ vi.mock('posthog-js', () => ({ default: eventSink }));
 
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { TextField } from '@/src/components/blocks/fields';
-import { useEntityForm } from '../useEntityForm';
-import { analyticsClient } from '@/src/lib/analytics/client';
+import { useEntityForm } from '@/src/components/blocks/form/useEntityForm';
+import { analyticsClient } from './client';
 
 const config: AnalyticsConfig = {
   enabled: true,
