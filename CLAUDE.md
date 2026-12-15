@@ -46,6 +46,11 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
 - **Permissions:** `can()` / `<CanWrite>` (`src/auth/policy.ts`) decide what a role sees; RLS decides
   what it can do. A rule that must hold (approver ≠ author, admin-only delete) lives in the database
   with a pgTAP test. Archive with `archived_at` rather than delete.
+- **Screens use the current design guidance**: [DESIGN.md](DESIGN.md) owns shared visual decisions
+  and tokens; [docs/ux/screen-rules.md](docs/ux/screen-rules.md) owns screen content and interaction
+  rules; [docs/ui-catalog.md](docs/ui-catalog.md) names reusable parts and examples;
+  [docs/ux/screen-workflow.md](docs/ux/screen-workflow.md) gives the screen-owner review sequence.
+  Follow `restructure` for a redesign. A shared style does not mean every route imports its code.
 - **Screens are assembled from the library**: `src/components/shadcn` and `src/components/reui`
   (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
   hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
@@ -88,7 +93,7 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
 | Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
 | Supabase environments, secrets, deploys | `docs/environments.md` |
 | A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | `docs/ui-catalog.md` (the tiers, and every block and template to build from); `docs/ux/screen-rules.md`; redesigning one, `.claude/skill-overrides/restructure/SKILL.md` (the tracked text; an installed copy can be older); the rendered proof beside its reference, `node scripts/proof.mjs /route --ref <url>` |
+| A screen | [DESIGN.md](DESIGN.md) (visual tokens); [screen rules](docs/ux/screen-rules.md) (required behaviour); [UI catalog](docs/ui-catalog.md) (library parts and examples); [screen workflow](docs/ux/screen-workflow.md) (review sequence); for a redesign, [.claude/skill-overrides/restructure/SKILL.md](.claude/skill-overrides/restructure/SKILL.md) (the tracked text; an installed copy can be older); the rendered proof beside its reference, `node scripts/proof.mjs /route --ref <url>` |
 | A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |

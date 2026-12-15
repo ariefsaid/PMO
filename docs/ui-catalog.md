@@ -1,5 +1,11 @@
 # UI catalog
 
+This catalog is authoritative for reusable parts, blocks, templates and their examples.
+[`DESIGN.md`](../DESIGN.md) owns visual tokens; [`screen-rules.md`](ux/screen-rules.md) owns
+required screen behaviour; the [`screen-owner workflow`](ux/screen-workflow.md) owns review order.
+Reusing a component means its appearance and behaviour stay shared. Route imports remain scoped to
+the route or interaction that needs them.
+
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 

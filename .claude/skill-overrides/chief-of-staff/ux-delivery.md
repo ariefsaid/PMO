@@ -9,9 +9,9 @@ An issue label, a branch or a passing command alone cannot establish acceptance.
 
 | Stream | First work and handover |
 |---|---|
-| Standards and checks | Resolve the design authority in #3330. Apply #3327 to every brief. Verify #3341, #3371 and #3576 before the dependent changes. Extend the field checks in #3573 once the picker examples exist. |
+| Standards and checks | Use [`DESIGN.md`](../../../DESIGN.md), [`screen-rules.md`](../../../docs/ux/screen-rules.md), [`ui-catalog.md`](../../../docs/ui-catalog.md) and the [`screen-owner workflow`](../../../docs/ux/screen-workflow.md) as the agreed guidance from #3330. Apply #3327 to every brief. Verify #3341, #3371 and #3576 before the dependent changes. Extend the field checks in #3573 once the picker examples exist. |
 | Human interaction | Prepare fictional role cases, then build eligible search, governed currency, clear choices, return paths and recovery. Start with #3553 and #3557 when unblocked. Keep money changes separate and seek the required review. |
-| Visual system | Inspect live ReUI examples and the proposed restyle. Preserve the warm grey canvas, features and visible next action. Use #3569 for shared patterns, then verify each actual use. |
+| Visual system | Follow the #3330 screen-owner workflow, inspect live ReUI examples and compare the proposed restyle. Preserve the warm grey canvas, features and visible next action. Use #3569 for shared patterns, then verify each actual use. Keep heavy code route-scoped under #3526 and #3534. |
 | Verification | Start #3552, role handovers and measurement independently. Reconcile every module, nested action, role and exception in #3574 and #3575. Link new gaps as blockers of final acceptance. |
 
 These are work queues. Move available capacity to independent tasks when one queue waits.
