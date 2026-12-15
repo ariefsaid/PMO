@@ -36,6 +36,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | `ui-catalog.md` | The five UI tiers and every block and page template. Enforced by `check:catalog` and `check:screen-imports`. |
 | [`ux/screen-rules.md`](ux/screen-rules.md) | Required content and behaviour for a screen. |
 | [`ux/screen-workflow.md`](ux/screen-workflow.md) | The current screen-owner sequence and authority map for design, rules and library parts. |
+| `ux/evidence-check.md` | The local check that rejects incomplete or stale UX evidence. |
 | `jtbd.md` | Jobs per role. |
 | `runbooks/` | Operations: client CLI, test runs, incidents, restore, integrations. |
 | `user-guide/` | The published user guide. |
