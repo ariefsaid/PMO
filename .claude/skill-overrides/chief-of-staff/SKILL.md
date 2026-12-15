@@ -30,7 +30,8 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
 2. **Sort the frontier.** A ticket is a **decision** (taste, scope, money, a drop, production: the
    owner's) or a **build** (an agent can finish it from the ticket). A build ticket with a hidden
    decision is a decision until the owner answers. *Done when* every frontier ticket is in one pile.
-3. **Dispatch in parallel.** Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
+3. **Dispatch in parallel.** Before cutting dependent branches, verify
+   [guard order](../../../docs/burst.md#guard-order). Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
    and hand-back. Include the complete acceptance and verification steps for every issue.
    Load Orca's guide with `orca skills get orchestration`. Assign one worker per independent
    brief in a fresh worktree. Cap the machine at four workers, three unit runs and one browser

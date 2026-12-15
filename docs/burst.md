@@ -11,7 +11,8 @@ the fan-out in steps 1, 2 and 5.
 ## Shape
 1. **Task list.** Tasks that touch different files, each naming the test that says it is done.
    The list lives in one GitHub issue as a table (task, branch, state). The owner approves the list.
-2. **Fan out the builds.** One worker per task, each in its own git worktree and branch off the same
+2. **Fan out the builds.** [Check prerequisites](#guard-order) before cutting branches.
+   One worker per task, each in its own git worktree and branch off the same
    base (a subagent with worktree isolation, or an Orca worker). A worker writes the code and its
    test, runs its own unit test file and `npm run check:guards`, and commits. It runs no type check,
    no database test and no browser test, pushes nothing and opens no PR. Its brief starts from
@@ -31,6 +32,25 @@ the fan-out in steps 1, 2 and 5.
    as soon as CI is green. A red on the test box goes into the next batch.
 8. **Clean up.** After the PR merges, remove every worker's worktree and branch
    (verify-first steps in `docs/environments.md`, "cleanup") and close the task issue.
+
+## Guard order
+
+The integration writer lands a new guard or tighter limit first on `dev`. Record the landed
+commit and the command that checks it. Fetch `origin/dev` and start the next batch there.
+Before dispatching dependent work, run `git merge-base --is-ancestor "$guard" HEAD` on the
+batch and again in the fresh worker checkout, with `guard` set to the landed commit.
+Stop on any nonzero exit. Run the guard on a valid example and a planted violation.
+Check the violation fails for the expected reason.
+
+If a new guard arrives during a local round, the integration writer records the batch tip
+and takes the initial counts there so existing work is included. Only that writer refreshes
+counts. A feature branch cannot raise a limit. Leave a pushed batch unchanged and take
+the next baseline from its merged result. Repeat the ancestry check after a squash using
+the commit that actually landed.
+
+While waiting, workers can prepare independent fixtures, inventory and references.
+Reserve the test box exclusively for timed comparisons as described in
+[test runs](runbooks/test-runs.md). Check the order locally, without another CI job or AI review.
 
 ## Limits
 - Start at eight tasks per batch. Raise it only after a batch lands in one CI round.
