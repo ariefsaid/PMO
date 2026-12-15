@@ -6,6 +6,10 @@ inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.m
 follows the tracked `restructure` skill. Shared style never requires a route to download code it
 does not use.
 
+**Minimal code on a screen means the library.** The shortest correct change composes a vendored or
+shared component. A hand-written control, table or layout is the over-build. Every harness's UI
+brief carries this line (`node scripts/brief.mjs --kind field|redesign`).
+
 A person works by sight and habit: position, size, colour and icon first, words last. Every rule below
 removes reading or makes the same thing identical everywhere.
 

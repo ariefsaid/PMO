@@ -36,13 +36,9 @@ Keep sensitive changes and release permissions under the repository rules.
 
 Check the full body, comments, open blockers and assignees before dispatch. Keep the native
 issue links authoritative. A specification or a final owner decision stays with the coordinator.
-The generated preview may stop at line 12. For each numeric ticket, include the preview and
-append the remainder as below. Check the last verification step is present. A failed query, an open blocker or an existing claim means no dispatch.
-
-```sh
-node scripts/brief.mjs "$ticket" &&
-  gh issue view "$ticket" --json body --jq '.body | split("\n") | .[12:] | join("\n")'
-```
+`node scripts/brief.mjs --kind field|redesign|analytics|nonvisual [--runtime] <issue>...` prints each full
+body once and refuses a closed, decision, claimed or blocked ticket and any failed query. Check the
+last verification step is present. Route a returned report with `node scripts/brief.mjs --route <file> [--ui] [--shared]`.
 
 Include the concrete task, applicable skills, retained functions, realistic failure case,
 test command, expected result and evidence to return. For UI work read the catalogue and screen

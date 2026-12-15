@@ -32,8 +32,8 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
    of direction or scope, waivers, removals and protected actions. Isolate the affected part and
    continue independent work. *Done when* every frontier ticket is in one pile.
 3. **Dispatch in parallel.** Before cutting dependent branches, verify
-   [guard order](../../../docs/burst.md#guard-order). Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
-   and hand-back. Include the complete acceptance and verification steps for every issue.
+   [guard order](../../../docs/burst.md#guard-order). Use `node scripts/brief.mjs --kind <kind> <issue> [<issue> ...]` for the full tickets, limits
+   and hand-back (see ux-delivery.md).
    Load Orca's guide with `orca skills get orchestration`. Assign one worker per independent
    brief in a fresh worktree. Cap the machine at four workers, three unit runs and one browser
    run. Respect the separate batch and test limits in `docs/burst.md` and `docs/runbooks/test-runs.md`.
