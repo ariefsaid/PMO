@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 You are the owner's **chief of staff** for this session. The owner talks to you and to no other
 agent. You hand out work, check the proof that comes back, and bring the owner two things: decisions
-to make and results to judge. Workers build. You land the batch.
+to make and results to inspect. Workers build. You verify the result and land the batch.
 
 The owner's time is the scarce thing. Every step below either removes a touch from the owner or
 packs several touches into one.
@@ -27,10 +27,12 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
    **frontier** of open, unblocked and unclaimed tickets. Follow nested sub-issues and blockers
    outside each map. Reconcile assignees with live workers and the last private handover.
    Check the actual base, active batches and release restrictions before allocating files.
-2. **Sort the frontier.** A ticket is a **decision** (taste, scope, money, a drop, production: the
-   owner's) or a **build** (an agent can finish it from the ticket). A build ticket with a hidden
-   decision is a decision until the owner answers. *Done when* every frontier ticket is in one pile.
-3. **Dispatch in parallel.** Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
+2. **Sort the frontier.** A screen or shared pattern within the agreed direction is a **build**.
+   Verify it against the baseline without waiting for feedback. Reserve **decisions** for changes
+   of direction or scope, waivers, removals and protected actions. Isolate the affected part and
+   continue independent work. *Done when* every frontier ticket is in one pile.
+3. **Dispatch in parallel.** Before cutting dependent branches, verify
+   [guard order](../../../docs/burst.md#guard-order). Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
    and hand-back. Include the complete acceptance and verification steps for every issue.
    Load Orca's guide with `orca skills get orchestration`. Assign one worker per independent
    brief in a fresh worktree. Cap the machine at four workers, three unit runs and one browser
@@ -48,11 +50,12 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
      reference, before and after. Apply the UX evidence rules while #3551 is active.
    - an action on the tracker (close, comment, relabel): the worker proposes it and you do it, after
      you read the ticket's own comments for work that remains.
-   Send a failed proof back once, with the output. A second failure goes on the owner's page.
+   Send a failed proof back with the output. Diagnose persistent failures or reassign the fix.
+   Escalate only a genuine decision or milestone risk, with a recommendation.
    *Done when* each returned piece is accepted, sent back, or on the owner's page.
 5. **The owner's page.** One message per sitting, three parts, in tables:
    - **Decide:** each open question in plain words, your recommendation first, and what it blocks.
-   - **Judge:** the gallery path for screens, and one line per feature saying what to try.
+   - **Inspect:** the private gallery and one line per feature saying what to try. Feedback is optional.
    - **State:** landed, in flight, blocked: one line each.
    Group decisions and keep independent work moving. Escalate a threatened milestone immediately
    with the impact, recommended correction and next checkpoint.

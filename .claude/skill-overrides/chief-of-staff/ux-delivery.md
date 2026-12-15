@@ -19,6 +19,19 @@ Prioritise a prerequisite that releases several tasks. Inventory and test prepar
 continue while design decisions wait. Keep one writer for the shell, shared picker or any
 other overlapping files. For a guard, land it before cutting the dependent branches.
 
+## Who accepts the UI
+
+The coordinator verifies and accepts shared patterns, screens and their uses against #3551.
+Compare the rendered result with the live reference and exercise the job. Fix a missed standard
+and retest. A layout adapted to the data can meet the same rules. Record why it works.
+The daily gallery invites feedback. No owner response is needed to build, integrate or verify
+conforming work. Include this rule in UI briefs.
+
+Bring a new direction, a proposed waiver, a capability removal or a policy change to the owner
+with a recommendation. Keep the capability until the owner names the removal. A waiver names
+the requirement, affected surfaces and explicit decision. Silence grants no waiver.
+Keep sensitive changes and release permissions under the repository rules.
+
 ## Brief and handover
 
 Check the full body, comments, open blockers and assignees before dispatch. Keep the native
@@ -52,7 +65,7 @@ affected tests. Coordinate browser and database proof centrally for batch worker
    or changed pattern read the full Impeccable audit for accessibility, performance, theming,
    responsive design and implementation integrity. Verify evidence, five scores out of four,
    findings and retests. Open P0 or P1 findings block acceptance. Reuse current shared proof
-   only for unchanged behaviour. Verify each consumer's context and retain owner judgement.
+   only for unchanged behaviour. Verify each consumer's context and record the observed outcome.
 3. Protect #3526 and #3534. Preserve the order of #3546, then #3527 after the release prerequisite,
    then the project and shell work. Coordinate shared imports, reads and preloads with that work.
    Compare the accepted build and candidate with the same roles, data and cache conditions.
@@ -75,4 +88,5 @@ the tested revision, what can be tried, verified / failed / untested / explicitl
 counts against eligible totals by module, speed gaps and the next decision. If the build
 fails, identify the last usable build and the blocker. Keep demonstration readiness separate
 from whole-app acceptance. Record the next allocation, outstanding decisions and milestone
-risks in the dated handover. Only the owner can accept the final result in #3575.
+risks in the dated handover. The coordinator verifies #3575 against the full inventory and
+publishes the result privately. A baseline pass grants no release authority.
