@@ -90,6 +90,70 @@ function fakePage(finish = true) {
   };
   return page;
 }
+
+function activityReadinessFixture({
+  markerState = 'ready',
+  markerInsideDialog = true,
+  markerRect = { left: 12, top: 24, width: 340, height: 240 },
+  dialogRect = { left: 0, top: 0, width: 390, height: 844 },
+  dialogStyle = { display: 'block', visibility: 'visible', opacity: '1' },
+  markerStyle = { display: 'block', visibility: 'visible', opacity: '1' },
+  dialogHidden = false,
+  includeHiddenDialog = true,
+  includeDialog = true,
+  includeHistory = true,
+  includeAlert = true,
+} = {}) {
+  const rect = ({ left, top, width, height }) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const makeElement = ({ box, style, attributes = {}, hidden = false, parentElement = null } = {}) => ({
+    isConnected: true,
+    hidden,
+    parentElement,
+    _style: style,
+    _attributes: attributes,
+    getBoundingClientRect: () => rect(box),
+    getAttribute(name) { return this._attributes[name] ?? null; },
+    hasAttribute(name) { return Object.hasOwn(this._attributes, name); },
+    querySelectorAll() { return []; },
+  });
+  const historyAttributes = { 'data-testid': 'record-history' };
+  if (markerState !== null) historyAttributes['data-first-content'] = markerState;
+  const history = makeElement({
+    box: markerRect,
+    style: markerStyle,
+    attributes: historyAttributes,
+  });
+  const dialog = makeElement({ box: dialogRect, style: dialogStyle, hidden: dialogHidden });
+  const hiddenDialog = makeElement({
+    box: { left: 0, top: 0, width: 0, height: 0 },
+    style: { display: 'block', visibility: 'visible', opacity: '1' },
+  });
+  history.parentElement = markerInsideDialog ? dialog : null;
+  dialog.querySelectorAll = (selector) => selector === '[data-testid="record-history"]' && markerInsideDialog && includeHistory ? [history] : [];
+  const alert = makeElement({ box: { left: 4, top: 4, width: 200, height: 30 }, style: { display: 'block', visibility: 'visible', opacity: '1' } });
+  const main = {
+    innerText: 'A complete project page is visible behind the Activity dialog.',
+    textContent: 'A complete project page is visible behind the Activity dialog.',
+    querySelectorAll(selector) {
+      if (selector === '[role="alert"]') return includeAlert ? [alert] : [];
+      if (selector === '[data-testid="record-history"]') return !markerInsideDialog && includeHistory ? [history] : [];
+      return [];
+    },
+  };
+  if (!markerInsideDialog) history.parentElement = main;
+  return {
+    main,
+    dialog,
+    history,
+    document: {
+      body: main,
+      querySelector: (selector) => selector === 'main' ? main : null,
+      querySelectorAll: (selector) => selector === '[role="dialog"]'
+        ? [...(includeHiddenDialog ? [hiddenDialog] : []), ...(includeDialog ? [dialog] : [])]
+        : [],
+    },
+  };
+}
 test('measures both phases and always removes listeners', async (t) => {
   let now = 0;
   t.mock.method(Date, 'now', () => now += 1000);
@@ -115,6 +179,52 @@ test('empty bootstrap shell is never a settled screen', (t) => {
   assert.equal(screenReady(), false);
   main.querySelectorAll = (selector) => selector.startsWith('h1') ? [{ getBoundingClientRect: () => ({ height: 24, width: 120 }) }] : [];
   assert.equal(screenReady(), true);
+});
+
+test('Activity readiness requires visible ready history in its visible dialog', (t) => {
+  const originals = Object.fromEntries(['document', 'location', 'innerWidth', 'innerHeight', 'getComputedStyle'].map((key) => [key, globalThis[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(originals)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  globalThis.innerWidth = 390;
+  globalThis.innerHeight = 844;
+  globalThis.getComputedStyle = (element) => element._style;
+  const setRoute = (pathname) => { globalThis.location = { pathname }; };
+  const setFixture = (options) => {
+    const fixture = activityReadinessFixture(options);
+    globalThis.document = fixture.document;
+    return fixture;
+  };
+
+  setRoute('/projects/p1/activity');
+  setFixture();
+  assert.equal(screenReady(), true);
+  setRoute('/projects/p1/history');
+  setFixture();
+  assert.equal(screenReady(), true);
+
+  const incomplete = [
+    { includeDialog: false },
+    { includeHistory: false },
+    { markerState: null },
+    { markerInsideDialog: false },
+    { markerState: 'pending' },
+    { markerState: 'error' },
+    { markerRect: { left: 12, top: 900, width: 340, height: 240 } },
+    { dialogRect: { left: 0, top: 900, width: 390, height: 844 } },
+    { dialogStyle: { display: 'none', visibility: 'visible', opacity: '1' } },
+    { dialogHidden: true },
+    { markerStyle: { display: 'block', visibility: 'hidden', opacity: '1' } },
+    { includeDialog: false, includeAlert: true },
+  ];
+  for (const options of incomplete) {
+    setFixture(options);
+    assert.equal(screenReady(), false, JSON.stringify(options));
+    assert.equal(screenReady('denied'), false, `denied: ${JSON.stringify(options)}`);
+  }
 });
 
 test('a heading with a visible loading region is not first content', (t) => {
@@ -351,6 +461,58 @@ test('scroll ignores one-pixel sr-only spans and walks the actual container', (t
   assert.equal(hidden.scrollTop, 0);
   assert.equal(main.scrollTop, 2315);
 });
+test('Activity read-budget scroll stays inside the visible history dialog', (t) => {
+  const originals = Object.fromEntries(['document', 'location', 'innerWidth', 'innerHeight', 'getComputedStyle'].map((key) => [key, globalThis[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(originals)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  globalThis.location = { pathname: '/projects/p1/activity' };
+  globalThis.innerWidth = 390;
+  globalThis.innerHeight = 844;
+  globalThis.getComputedStyle = (element) => element._style;
+  const scrollable = (clientHeight, scrollHeight, box, style = { display: 'block', visibility: 'visible', opacity: '1' }) => {
+    const surface = {
+      clientHeight,
+      scrollHeight,
+      _style: style,
+      isConnected: true,
+      getBoundingClientRect: () => ({ ...box, right: box.left + box.width, bottom: box.top + box.height }),
+      getAttribute: () => null,
+      hasAttribute: () => false,
+    };
+    Object.defineProperty(surface, 'scrollTop', {
+      get() { return this.position ?? 0; },
+      set(value) { this.position = Math.min(value, this.scrollHeight - this.clientHeight); },
+    });
+    return surface;
+  };
+  const main = scrollable(800, 2400, { left: 0, top: 0, width: 390, height: 844 });
+  const hiddenDialog = scrollable(1, 800, { left: 0, top: 0, width: 0, height: 0 });
+  const dialog = scrollable(700, 2000, { left: 0, top: 0, width: 390, height: 844 });
+  const historyBox = { left: 20, top: 24, width: 340, height: 240 };
+  const history = scrollable(240, 240, historyBox);
+  history.getAttribute = (name) => name === 'data-first-content' ? 'ready' : null;
+  history.parentElement = dialog;
+  dialog.querySelectorAll = (selector) => selector === '[data-testid="record-history"]' ? [history] : selector === '*' ? [history] : [];
+  hiddenDialog.querySelectorAll = () => [];
+  main.querySelectorAll = () => [];
+  globalThis.document = {
+    scrollingElement: main,
+    querySelectorAll: (selector) => selector === '[role="dialog"]' ? [hiddenDialog, dialog] : [main],
+  };
+
+  assert.equal(scrollPage(), true);
+  assert.equal(dialog.scrollTop, 560);
+  assert.equal(main.scrollTop, 0);
+  assert.equal(hiddenDialog.scrollTop, 0);
+  historyBox.top = 900;
+  assert.equal(scrollPage(), true);
+  assert.equal(dialog.scrollTop, 1120);
+  assert.equal(main.scrollTop, 0);
+});
 test('readiness uses the body when a light route has no main and recognises div denial titles', (t) => {
   const old = globalThis.document;
   const body = { textContent: 'You cannot edit this view. Go to My Views', querySelectorAll: () => [] };
@@ -379,6 +541,42 @@ test('quiet data settles after first content even when a deferred card is not re
   const measured = await measureReads(page, page.url(), 'http://127.0.0.1:54321');
   assert.equal(measured.first, 1);
   assert.equal(measured.total, 1);
+});
+
+test('Activity measurement does not settle from a stale first snapshot', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now += 1000);
+  const page = fakePage();
+  page.url = () => 'http://localhost:4173/projects/p1/activity';
+  let outcomeChecks = 0;
+  page.evaluate = async (fn) => {
+    if (fn.toString().includes('__readBudget')) return 1;
+    if (fn === screenReady) { outcomeChecks++; return false; }
+    if (fn.name === 'scrollPage') return false;
+    return true;
+  };
+
+  await assert.rejects(measureReads(page, page.url(), 'http://127.0.0.1:54321'), /data did not settle/);
+  assert.ok(outcomeChecks > 0);
+});
+
+test('Activity measurement rechecks the ready drawer after its scoped scroll', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now += 1000);
+  const page = fakePage();
+  page.url = () => 'http://localhost:4173/projects/p1/history';
+  const outcomes = [];
+  page.evaluate = async (fn, options) => {
+    if (fn.toString().includes('__readBudget')) return 1;
+    if (fn === screenReady) { outcomes.push(options); return true; }
+    if (fn.name === 'scrollPage') return false;
+    return true;
+  };
+
+  const measured = await measureReads(page, page.url(), 'http://127.0.0.1:54321');
+  assert.deepEqual(measured, { first: 1, total: 1, names: ['GET /rest/v1/projects'], walkSteps: 1 });
+  assert.ok(outcomes.length >= 2);
+  assert.ok(outcomes.every((options) => options.activityMarkerViewport === false));
 });
 
 test('work-in-hand route gates deny Engineer on both entry URLs', () => {

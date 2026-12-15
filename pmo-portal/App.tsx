@@ -43,6 +43,7 @@ import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
 import { preloadProjectActivity, preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
+import { NavigationFeedback } from './src/components/shell/NavigationFeedback';
 import { LoadingFallback } from './components/LoadingFallback';
 import { DEFAULT_NS } from '@/src/lib/i18n';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -971,6 +972,14 @@ const ShellGate: React.FC = () => {
   return isLightAccount(currentUser) ? <AfterFirstData><AnalyticsPlanSync /><LightShell /></AfterFirstData> : <Shell />;
 };
 
+const RouteLayout = () => {
+  const router = React.useContext(AppRouterContext);
+  return <AnalyticsProvider>
+    {router && <NavigationFeedback router={router} />}
+    <Outlet />
+  </AnalyticsProvider>;
+};
+
 // ── Router (data router — enables router-level Back/Forward blocking) ──────
 /**
  * The application's router, as DATA (#1525). `createBrowserRouter` replaces the plain
@@ -988,7 +997,7 @@ const ShellGate: React.FC = () => {
 // eslint-disable-next-line react-refresh/only-export-components -- the entry point creates the one router instance
 export const createAppRouter = (): DataRouter => createBrowserRouter([
   {
-    element: <AnalyticsProvider><Outlet /></AnalyticsProvider>,
+    element: <RouteLayout />,
     children: [
       { path: '/login', element: <Suspense fallback={<LoadingFallback />}><LoginPage /></Suspense> },
       { path: '/terms', element: <Suspense fallback={<LoadingFallback />}><TermsPage /></Suspense> },

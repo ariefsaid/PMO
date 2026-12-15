@@ -1,6 +1,7 @@
 import React from 'react';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { resolveReadState, type ReadQueryLike } from '@/src/lib/ui/readStateModel';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 export interface ReadStateLoadingOptions extends Partial<SkeletonSpec> {
   label?: string;
@@ -55,6 +56,12 @@ export function ReadState<T>({
   children,
 }: ReadStateProps<T>): React.ReactNode {
   const phase = resolveReadState(query, { isEmpty });
+  const isRefreshing = query.isFetching === true
+    && phase.status !== 'loading'
+    && !(phase.status === 'ready' && phase.refreshError !== null);
+  const updatingStatus = isRefreshing
+    ? <p role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</p>
+    : null;
 
   if (phase.status === 'loading') {
     if (renderLoading) return renderLoading();
@@ -94,7 +101,7 @@ export function ReadState<T>({
   }
 
   if (phase.status === 'empty') {
-    return empty;
+    return <>{updatingStatus}{empty}</>;
   }
 
   if (phase.refreshError) {
@@ -106,5 +113,5 @@ export function ReadState<T>({
     );
   }
 
-  return children(phase.data);
+  return <>{updatingStatus}{children(phase.data)}</>;
 }

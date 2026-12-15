@@ -1,8 +1,9 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resetActiveLocale, setActiveLocale } from '../src/lib/locale/activeLocale';
 import { LoadingFallback } from './LoadingFallback';
 import { contrastRatio, themeTokens } from '../src/test/a11yContrast';
 
@@ -48,4 +49,19 @@ describe('LoadingFallback — the loading label uses DESIGN.md tokens that clear
     }
     expect(contrastRatio(token('primary'), token('background')), 'primary spinner is a graphical mark').toBeGreaterThanOrEqual(MARK_AA_MIN);
   });
+});
+
+it('announces a long page wait in the resolved language without waiting for catalogues', () => {
+  vi.useFakeTimers();
+  setActiveLocale({ locale: 'id', numberLocale: 'id', timezone: 'Asia/Jakarta' });
+  try {
+    render(<LoadingFallback />);
+    const status = screen.getByRole('status', { name: 'Memuat halaman' });
+    expect(status).toHaveTextContent('Memuat…');
+    act(() => vi.advanceTimersByTime(5000));
+    expect(status).toHaveTextContent('Masih memuat halaman ini…');
+  } finally {
+    resetActiveLocale();
+    vi.useRealTimers();
+  }
 });

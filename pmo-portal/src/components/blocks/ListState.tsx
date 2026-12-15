@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
@@ -62,6 +63,11 @@ interface ListStateBaseProps {
   minHeight?: number;
   /** Screen-reader loading copy (page/section loads keep their own wording). */
   loadingLabel?: string;
+  /** Loading only: false when the read behind this placeholder has not started (a disabled section), so it is not
+   *  busy and never shows the slow-wait copy. */
+  waiting?: boolean;
+  /** Loading only: names the pending read. A new value starts the five-second wait again. */
+  readKey?: string;
   /** Use a semantic status region for loading surfaces that previously announced with role=status. */
   loadingRole?: 'status';
   /** Preserve an explicit accessible name for a status loading region. */
@@ -304,6 +310,8 @@ export const ListState: React.FC<ListStateProps> = ({
   loadingLabel,
   loadingRole,
   loadingAriaLabel,
+  waiting = true,
+  readKey,
   framed = false,
   frameTestId,
   quiet = false,
@@ -317,7 +325,30 @@ export const ListState: React.FC<ListStateProps> = ({
   // Authentication loading can render before I18nProvider finishes its first async init.
   // This shared state primitive must remain renderable during that boot window.
   const { t, ready } = useTranslation(undefined, { useSuspense: false });
+  const loadingRef = useRef<HTMLDivElement>(null);
+  // A placeholder inside a hidden panel measures 0 by 0. Without a size report it counts as shown.
+  const [shown, setShown] = useState(true);
+  // The wait a person can see now, by its read. Null: nothing visible is pending.
+  const wait = variant === 'loading' && waiting && shown ? readKey ?? '' : null;
+  // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
+  const [slowWait, setSlowWait] = useState<string | null>(null);
+  const slowLoading = wait !== null && slowWait === wait;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
+  useEffect(() => {
+    const el = loadingRef.current;
+    if (variant !== 'loading' || !el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setShown(entry.contentRect.width > 0 || entry.contentRect.height > 0));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [variant]);
+  useEffect(() => {
+    if (wait === null) return;
+    const timer = setTimeout(() => setSlowWait(wait), 5_000);
+    return () => {
+      clearTimeout(timer);
+      setSlowWait(null);
+    };
+  }, [wait]);
   // empty_state_seen (2026-07-13 wiring plan) — fired once on mount, only for the
   // rendered "empty" variant, only when the caller opted in with all three ids. Must
   // run unconditionally (Rules of Hooks) ahead of the loading/error early returns below.
@@ -333,16 +364,19 @@ export const ListState: React.FC<ListStateProps> = ({
   if (variant === 'loading') {
     const body = (
       <div
+        ref={loadingRef}
         data-testid={testId ?? 'liststate-loading'}
-        role={loadingRole}
-        aria-busy="true"
+        data-loading-feedback="section"
+        role={wait !== null ? loadingRole : undefined}
+        aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
-        aria-live="polite"
+        aria-live={wait !== null ? 'polite' : 'off'}
         className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
         style={minHeight ? { minHeight } : undefined}
       >
-        <span className="sr-only">{loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
+        <span className="sr-only">{slowLoading ? loadingCopy().sectionSlow : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
+        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{loadingCopy().sectionSlow}</span>}
       </div>
     );
     return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;

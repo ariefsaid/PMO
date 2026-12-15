@@ -112,7 +112,8 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
             : bounds.bottom > viewport.height - padding
               ? viewport.height - padding - bounds.bottom
               : 0;
-          positioner.style.translate = `${horizontalCorrection / zoom}px ${verticalCorrection / zoom}px`;
+          // The positioner cancels the page zoom (index.css), so its offset is in on-screen pixels.
+          positioner.style.translate = `${horizontalCorrection}px ${verticalCorrection}px`;
         });
       });
     };

@@ -48,9 +48,28 @@ second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile an
 
 ## First-content observations
 
-The route sweep records firstViewport when a visible main heading and marked first content are ready, or, on unmarked pages, when no loading indicator intersects the opening viewport. A secondary panel can keep loading after marked first content is ready. The raw observer retains first (the original whole-main loading check), so deferred below-fold placeholders remain distinguishable from an unresolved opening screen. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+The route sweep records four independent times: the first visible `[data-loading-feedback]` cue, useful content, a working Activity filter action, and settlement. Useful content on ordinary routes requires the existing visible main heading and a visible `[data-first-content="ready"]` marker. Unmarked routes retain the old `firstViewport` comparison, but a lone heading or an alert-only error does not count as useful content. Errors remain visible in their own count.
 
-Observer regression proof: `node --test scripts/perf/first-content.test.mjs` (uses the app's installed Chromium).
+Activity has a stricter gate because its history is rendered in a drawer: the sweep requires a visible `[role="dialog"]` containing a visible `[data-testid="record-history"][data-first-content="ready"]`. A project heading behind a closed or opening drawer cannot satisfy that milestone. The sweep records a missing Activity marker as unverified. It times the Changes button becoming available, then after capturing the original settlement snapshot clicks the filter, verifies `aria-pressed` changes, and restores the prior filter. That post-settlement check cannot change the route's read count or settlement result.
+
+Settlement keeps the existing `PERF_QUIET` window (800 ms by default) and 30-second cap. Capped runs keep the cap value with a cap flag. A versioned milestone schema causes old probe and run rows to be repeated, so a previous first-content pass cannot stand in for the new measurements. The raw observer retains `first` for comparison with earlier sweeps. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+
+A probe or measure exception is appended to `errors.jsonl` in `PERF_OUTPUT`. The row holds the role, route, step, mode, run number and the first line of the message. Query strings, tokens, credentials and the call log are removed. `probe.jsonl` and `runs.jsonl` keep their schema, so a rerun attempts the failed pair again. An error row is never deleted.
+
+`report` lists every listed role-route pair that was attempted, including a pair whose probe failed and an openable pair with no run. `--runs N` (default 3) is the run count a complete pair needs in each mode.
+
+| Report part | What it shows |
+|---|---|
+| Runs of N | Recorded runs in each mode against the expected count. |
+| Status | `complete`, `partial`, `not measured` or `probe failed`, plus the count of failed runs that no later pass replaced. |
+| A median with `(k of n)` | Only k of n runs reached that milestone. A milestone that no run reached stays `n/a`. |
+| Coverage | Counts with their denominators: excluded for no seed row, not probed, probe failed, denied, openable, complete, partial, not measured, useful content unverified. |
+| Failures | The last safe error and the attempt count for each open failure. |
+| Not covered | Each excluded route and each pair that was never probed. |
+
+Test the report logic with `node --test scripts/perf/route-sweep-report.test.mjs`. It needs no stack and no browser.
+
+Observer and drawer-action regression proof: `node --test scripts/perf/first-content.test.mjs scripts/perf/activity-interaction.test.mjs` (uses the app's installed Chromium).
 
 ## Read ceilings
 

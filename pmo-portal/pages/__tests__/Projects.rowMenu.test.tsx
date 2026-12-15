@@ -26,6 +26,8 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from '../Projects';
+// The page's lazy parts load before the tests so the first open is not cold (#3524).
+await Promise.all([import('../projects/ProjectListActions'), import('../../components/ProjectFormModal')]);
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
 // ── hoisted mocks ────────────────────────────────────────────────────────────

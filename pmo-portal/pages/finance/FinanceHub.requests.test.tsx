@@ -85,6 +85,9 @@ vi.mock('@/src/hooks/useHomeNeedsSnapshot', async () => {
 
 import FinanceHub from './FinanceHub';
 
+// The revenue trend is a lazily loaded part; load it before the tests so the first render is not cold (#3524).
+await import('@/src/components/finance/FinanceRevenueTrend');
+
 // The same data the full reads would return, in the facts shape get_management_pack produces.
 const facts: ManagementPackFacts = {
   from: '2026-01-01',

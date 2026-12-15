@@ -157,4 +157,19 @@ describe('ReadState', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText('Nothing here')).not.toBeInTheDocument();
   });
+
+  it('keeps loaded content visible and shows a quiet status while the same read refreshes', () => {
+    render(
+      <ReadState
+        query={makeQuery<string[]>({ data: ['Alpha'], isFetching: true })}
+        errorTitle="Couldn't load items"
+        empty={<p>Nothing here</p>}
+      >
+        {(rows) => <ul>{rows.map((row) => <li key={row}>{row}</li>)}</ul>}
+      </ReadState>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Updating…');
+    expect(screen.getByText('Alpha')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

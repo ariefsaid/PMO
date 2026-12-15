@@ -42,6 +42,7 @@ removes reading or makes the same thing identical everywhere.
 ## Layout
 - One dominant thing per screen: the first "waits on you" row, or the worst item. Filled blue is for the screen's one main action.
 - A card heading sits 16px above its content. No empty bands.
+- A tab row that links to other pages appears, unchanged, on every page it links to, with that page's tab current. A walk through the tabs never changes the frame around them.
 - Type: 14px floor for anything read; 12px only for chart ticks, count badges, shortcut hints, timestamps, version footer; nothing below 12. Figure tile: label 14 medium dark, value, one caption.
 
 ## Graphics (owner, 11 Nov: a calm screen must not be a bare one)

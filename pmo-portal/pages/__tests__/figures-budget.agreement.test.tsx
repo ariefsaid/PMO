@@ -10,6 +10,14 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { figureAgreementFixture } from '@/src/test/fixtures/figureAgreement';
 import { projectTableColumns } from '../projects/projectTableColumns';
 import type { TFunction } from 'i18next';
+import { OverviewContent } from '../project-detail/lazyProjectChunks';
+
+// The project record's lazily loaded parts and the project card: load them before the tests so no render is cold (#3524).
+await Promise.all([
+  OverviewContent.preload(), import('../../components/ProjectCard'), import('../project-detail/tabs/BudgetTab'),
+  import('../project-detail/ProjectDetailRail'), import('../project-detail/ProjectPerformance'), import('../project-detail/ProjectActivity'),
+  import('../../components/ProjectStatusControl'), import('../project-detail/ProjectErpLink'), import('../project-detail/ProjectApprovalPins'),
+]);
 
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');
 

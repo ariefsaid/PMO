@@ -6,6 +6,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
 import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber } from '@/src/lib/format';
@@ -336,10 +337,12 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
 }) => {
   const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
+  const { currentUser } = useAuth();
   const [ownKind, setOwnKind] = useState('all');
   const kindKey = controlledKind ?? ownKind;
   const entityTypes = KIND_FILTERS.find((k) => k.key === kindKey)?.types ?? null;
   const q = useRecordHistory({ entityType, entityId, includeChildren, entityTypes });
+  const readKey = JSON.stringify([currentUser?.org_id ?? null, entityType, entityId, includeChildren, entityTypes]);
   const filters = useMemo(() => filterLabels(t), [t]);
   const events = useMemo(() => q.data?.pages.flatMap((p) => p.events) ?? [], [q.data]);
   useEffect(() => {
@@ -387,9 +390,10 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
+  const historyState = q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
 
   return (
-    <div className="min-w-0" data-testid="record-history">
+    <div className="min-w-0" data-testid="record-history" data-first-content={deferReferences ? historyState : undefined}>
       {showKindChips && (
         <div role="group" aria-label={t('history.filterLabel', 'Filter by record kind')} className="mb-3 flex flex-wrap gap-1.5">
           {KIND_FILTERS.map((k) => (
@@ -412,7 +416,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
         </div>
       )}
       {q.isPending || (!deferReferences && firstPageNamesLoading) ? (
-        <ListState variant="loading" rows={4} />
+        <ListState variant="loading" rows={4} waiting={q.fetchStatus === 'fetching' || firstPageNamesLoading} readKey={readKey} />
       ) : q.isError ? (
         <ListState
           variant="error"
