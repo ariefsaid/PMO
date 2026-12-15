@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -20,7 +20,9 @@ const redesign = (o = {}) => ({
   before: 'b.png', after: 'a.png', phone: 'p.png', reference: 'https://reui.io/x',
   retained: [{ name: 'filter', result: 'passed' }], audit: audit(), ...o,
 });
-const run = (claims, input = {}, e = env()) => validate({ claims, ...input }, e);
+const fields = (c) => ({ module: c.module, surface: c.surface, state: c.state, role: c.role, requirement: c.requirement });
+// The expected set is authoritative, so a helper run expects exactly what it claims unless a case says otherwise.
+const run = (claims, input = {}, e = env()) => validate({ claims, expected: claims.map(fields), ...input }, e);
 const reasons = (out) => out.results.flatMap((r) => r.reasons);
 
 test('complete current evidence passes with no owner, review or signature field, for a redesign too', () => {
@@ -36,7 +38,7 @@ test('valid nonvisual claim passes', () => {
 });
 
 test('rejects missing, untested, stale, wrong-role and failed claims with a reason each', () => {
-  assert.deepEqual(reasons(run([], { expected: [{ surface: 'list', state: 'default', role: 'Admin' }] })), ['missing_claim']);
+  assert.deepEqual(reasons(run([], { expected: [fields(claim())] })), ['missing_claim']);
   assert.ok(reasons(run([claim({ result: 'untested' })])).includes('untested'));
   assert.ok(reasons(run([claim()], {}, env({ changed: () => true }))).includes('stale_files_changed_since_tested_revision'));
   assert.ok(reasons(run([claim({ role: 'Guest' })], { roles: ['Admin'] })).includes('unknown_role'));
@@ -80,7 +82,7 @@ test('shared result: reused when version and the consumer own proof match, rejec
 });
 
 test('an approved exception counts; an incomplete or old one does not', () => {
-  const ex = { accepted: true, approvedBy: 'owner', reason: 'ships later', decisionRef: 'D-1', revision: 'abc', scope: { surface: 'list', state: 'default', role: 'Admin', requirement: 'R9' } };
+  const ex = { accepted: true, approvedBy: 'owner', reason: 'ships later', decisionRef: 'D-1', revision: 'abc', scope: { module: 'Projects', surface: 'list', state: 'default', role: 'Admin', requirement: 'R9' } };
   const out = run([claim({ result: 'failed', exception: ex })]);
   assert.equal(out.ok, true);
   assert.equal(out.counts.excepted, 1);
@@ -111,6 +113,8 @@ test('runtime assets: limits pass at the edge, fail past it, gaps stay visible u
   assert.equal(gap.ok, true);
   assert.equal(gap.counts.verified, 0);
   assert.deepEqual(gap.gaps.map((g) => g.ref), ['#3182']);
+  assert.equal(gap.results[0].status, 'unverified');
+  assert.equal(gap.unverified.length, 1);
 });
 
 test('a confirmed regression in an unrelated route blocks; a known baseline miss is listed, not blocking', () => {
@@ -132,8 +136,152 @@ test('merging an unrelated branch does not stale a proof; changing a listed file
   git('checkout', '-q', 'main');
   git('merge', '--no-ff', '--no-commit', 'other'); // what scripts/accept-work.sh does before it runs the proofs
   const e = { fileOk: () => true, repo: d };
-  assert.equal(validate({ claims: [claim({ revision: rev })] }, e).ok, true);
+  assert.equal(validate({ claims: [claim({ revision: rev })], expected: [fields(claim())] }, e).ok, true);
   writeFileSync(join(d, 'a.tsx'), '2');
-  assert.ok(reasons(validate({ claims: [claim({ revision: rev })] }, e)).includes('stale_files_changed_since_tested_revision'));
+  assert.ok(reasons(validate({ claims: [claim({ revision: rev })], expected: [fields(claim())] }, e)).includes('stale_files_changed_since_tested_revision'));
   assert.ok(reasons(validate({ claims: [claim({ revision: 'nope' })] }, e)).includes('stale_files_changed_since_tested_revision'));
+});
+
+// ── rework: three false greens the coordinator reproduced, and the gaps behind them ──
+const good = () => claim();
+const exWaiver = { accepted: true, approvedBy: 'owner', reason: 'ships later', decisionRef: 'D-1', revision: 'abc', scope: fields(claim()) };
+
+test('empty or absent input is rejected, never a pass', () => {
+  for (const input of [{}, { claims: [] }, { claims: [good()] }, { expected: [] }, null]) {
+    const out = validate(input, env());
+    assert.equal(out.ok, false, JSON.stringify(input));
+    assert.ok(out.problems.length, JSON.stringify(input));
+  }
+  assert.ok(validate({}, env()).problems.includes('no_expected_set'));
+  assert.ok(validate({ expected: [fields(claim())] }, env()).problems.includes('no_claims'));
+});
+
+test('one passed requirement cannot stand in for another on the same module, surface, state and role', () => {
+  const out = validate({ claims: [good()], expected: [fields(claim()), fields(claim({ requirement: 'R1' }))] }, env());
+  assert.equal(out.ok, false);
+  assert.deepEqual(out.results.filter((r) => r.status === 'rejected').map((r) => [r.key[4], r.reasons[0]]), [['R1', 'missing_claim']]);
+  assert.equal(validate({ claims: [good()], expected: [fields(claim({ module: 'Billing' }))] }, env()).ok, false);
+});
+
+test('a waiver never replaces fresh proof, and covers only the named failed requirement', () => {
+  const failed = (o = {}) => claim({ result: 'failed', exception: exWaiver, ...o });
+  assert.equal(run([failed()]).ok, true);
+  assert.ok(reasons(run([failed()], {}, env({ changed: () => true }))).includes('stale_files_changed_since_tested_revision'));
+  assert.equal(run([failed()], {}, env({ changed: () => true })).ok, false);
+  assert.equal(run([failed()], {}, env({ fileOk: () => false })).ok, false);
+  assert.equal(run([failed({ role: 'Guest', exception: { ...exWaiver, scope: fields(claim({ role: 'Guest' })) } })], { roles: ['Admin'] }).ok, false);
+  const redesignFail = claim({ kind: 'redesign', redesign: redesign({ audit: audit({ file: '' }) }), result: 'failed', exception: exWaiver });
+  assert.equal(run([redesignFail]).ok, false);
+  const p1 = claim({ kind: 'redesign', redesign: redesign({ audit: audit({ findings: [{ impact: 'x', severity: 'P1', status: 'open' }] }) }), result: 'failed', exception: exWaiver });
+  assert.ok(reasons(run([p1])).includes('audit_unresolved_P1'));
+  assert.equal(run([p1]).ok, false);
+});
+
+test('a confirmed regression still blocks a waived claim', () => {
+  assert.equal(run([claim({ result: 'failed', exception: exWaiver })], { regressions: [{ route: '/x', confirmed: true }] }).ok, false);
+});
+
+test('an entry shaped like the #3552 inventory (fictional data) is checked, state defaulting to default', () => {
+  const entry = { module: 'Gadgets', surfaceId: 'gadget-list', parentId: null, type: 'page', role: 'Fictional Role', entryPoint: '/gadgets', requirement: 'R9 coverage', owner: 'nobody', revision: 'r1', status: 'untested' };
+  const c = claim({ module: 'Gadgets', surface: 'gadget-list', role: 'Fictional Role', requirement: 'R9 coverage' });
+  assert.equal(validate({ expected: [entry], claims: [c] }, env()).ok, true);
+  assert.equal(validate({ expected: [entry], claims: [{ ...c, role: 'Other Role' }] }, env()).ok, false);
+});
+
+test('a changed UI file that no claim lists is rejected', () => {
+  const out = validate({ claims: [good()], expected: [fields(claim())] }, env({ changedFiles: ['a.tsx', 'pages/Other.tsx'] }));
+  assert.ok(out.problems.includes('changed_file_unclaimed:pages/Other.tsx'));
+  assert.equal(out.ok, false);
+});
+
+// ── both workflow entry points, in a throwaway repository: the real branches and files are never touched ──
+const here = new URL('.', import.meta.url).pathname;
+const UI = 'pmo-portal/pages/Widgets.tsx';
+function sandbox() {
+  const t = mkdtempSync(join(tmpdir(), 'uxwf-'));
+  const repo = join(t, 'repo');
+  for (const d of ['repo/scripts', 'repo/pmo-portal/pages', 'bin', 'ev', 'look']) mkdirSync(join(t, d), { recursive: true });
+  for (const f of ['accept-work.sh', 'check-ux-evidence.mjs', 'screen-gallery.mjs']) copyFileSync(join(here, f), join(repo, 'scripts', f));
+  writeFileSync(join(t, 'bin/gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  writeFileSync(join(t, 'ev/proof.json'), '{"ok":true}');
+  const env = { ...process.env, PATH: `${join(t, 'bin')}:${process.env.PATH}`, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', LOOK_PROOF_DIR: join(t, 'look') };
+  const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', env }).trim();
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(repo, UI), 'v1');
+  git('add', '.'); git('commit', '-qm', 'base');
+  return { t, repo, env, git, base: git('rev-parse', 'HEAD') };
+}
+const manifest = (sb, over = {}, claimOver = {}) => {
+  const c = claim({ module: 'Widgets', surface: 'widget-list', requirement: 'R9', evidence: 'proof.json', revision: sb.base, files: [UI], ...claimOver });
+  const file = join(sb.t, 'ev/manifest.json');
+  writeFileSync(file, JSON.stringify({ expected: [fields(c)], claims: [c], ...over }));
+  return file;
+};
+const accept = (sb) => spawnSync('bash', ['scripts/accept-work.sh', 'feature'], { cwd: sb.repo, env: sb.env, encoding: 'utf8' });
+const untouched = (sb, before, r) => {
+  assert.notEqual(r.status, 0);
+  assert.equal(sb.git('rev-parse', 'HEAD'), before);
+  assert.equal(existsSync(join(sb.repo, '.git/MERGE_HEAD')), false);
+};
+
+test('accept-work: a UI change with no manifest line is refused, an unrelated branch still merges', () => {
+  const sb = sandbox();
+  sb.git('checkout', '-qb', 'feature'); writeFileSync(join(sb.repo, UI), 'v2'); sb.git('commit', '-qam', 'ui\n\nProof: true');
+  sb.git('checkout', '-q', 'main');
+  const before = sb.git('rev-parse', 'HEAD');
+  const r = accept(sb);
+  untouched(sb, before, r);
+  assert.match(r.stderr, /has no 'UX-Evidence/);
+  assert.match(r.stderr, /Widgets\.tsx/);
+
+  const sb2 = sandbox();
+  sb2.git('checkout', '-qb', 'feature'); writeFileSync(join(sb2.repo, 'notes.md'), 'x'); sb2.git('add', '.'); sb2.git('commit', '-qm', 'docs\n\nProof: true');
+  sb2.git('checkout', '-q', 'main');
+  assert.equal(accept(sb2).status, 0);
+});
+
+test('accept-work: current manifest merges; stale, unlisted-file and failed manifests refuse and leave main as it was', () => {
+  const cases = [
+    ['valid', {}, {}, 0, ''],
+    ['stale revision', {}, { revision: 'base' }, 1, 'stale_files_changed_since_tested_revision'],
+    ['changed UI file not listed', {}, { files: ['other.ts'] }, 1, 'changed_file_unclaimed:' + UI],
+    ['failed requirement', {}, { result: 'failed' }, 1, 'requirement_failed'],
+  ];
+  for (const [name, over, claimOver, rc, text] of cases) {
+    const sb = sandbox();
+    sb.git('checkout', '-qb', 'feature'); writeFileSync(join(sb.repo, UI), 'v2'); sb.git('commit', '-qam', 'ui');
+    const tested = sb.git('rev-parse', 'HEAD');
+    const file = manifest(sb, over, { revision: tested, ...claimOver, ...(claimOver.revision === 'base' ? { revision: sb.base } : {}) });
+    sb.git('commit', '-q', '--allow-empty', '-m', `evidence\n\nProof: true\nUX-Evidence: ${file}`);
+    sb.git('checkout', '-q', 'main');
+    // an unrelated change lands on main first: merging must not stale the proof
+    writeFileSync(join(sb.repo, 'other.txt'), 'y'); sb.git('add', '.'); sb.git('commit', '-qm', 'unrelated');
+    const before = sb.git('rev-parse', 'HEAD');
+    const r = accept(sb);
+    if (rc === 0) assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    else { untouched(sb, before, r); assert.ok(r.stderr.includes(text), `${name}: ${r.stderr}`); }
+  }
+});
+
+test('screen-gallery: a redesign folder needs a current manifest', () => {
+  const run = (sb) => spawnSync('node', ['scripts/screen-gallery.mjs'], { cwd: sb.repo, env: sb.env, encoding: 'utf8' });
+  const folder = (sb, withManifest, over = {}) => {
+    const d = join(sb.t, 'look/widgets');
+    mkdirSync(d, { recursive: true });
+    for (const f of ['reference.png', 'before.png', 'after.png', 'after-390.png', 'promise.md', 'audit.md']) writeFileSync(join(d, f), 'x');
+    if (!withManifest) return;
+    const c = claim({ module: 'Widgets', surface: 'widget-list', requirement: 'R9', evidence: 'after.png', revision: sb.base, files: [UI], kind: 'redesign',
+      redesign: redesign({ before: 'before.png', after: 'after.png', phone: 'after-390.png', audit: audit({ file: 'audit.md' }) }), ...over });
+    writeFileSync(join(d, 'evidence.json'), JSON.stringify({ expected: [fields(c)], claims: [c] }));
+  };
+  let sb = sandbox(); folder(sb, false);
+  let r = run(sb);
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /lacks evidence\.json/);
+  sb = sandbox(); folder(sb, true);
+  r = run(sb);
+  assert.equal(r.status, 0, r.stderr); assert.ok(existsSync(join(sb.t, 'look/gallery.html')));
+  sb = sandbox(); folder(sb, true, { audit: undefined, result: 'passed' });
+  writeFileSync(join(sb.repo, UI), 'v2'); sb.git('commit', '-qam', 'changes the screen after it was tested');
+  r = run(sb);
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /stale_files_changed/); assert.match(r.stderr, /incomplete or stale/);
 });

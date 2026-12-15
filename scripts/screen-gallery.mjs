@@ -10,24 +10,25 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // audit.md holds the impeccable audit of the after screen (its five scores and the findings left open).
-const NEED = ['reference.png', 'before.png', 'after.png', 'promise.md', 'audit.md'];
+const NEED = ['reference.png', 'before.png', 'after.png', 'promise.md', 'audit.md', 'evidence.json'];
 /** The files a screen folder still lacks. */
 export const missing = (present) => NEED.filter((f) => !present.includes(f));
 
 if (process.argv.includes('--self-test')) {
   const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error(`screen-gallery self-test: ${what}: ${JSON.stringify(a)}`); process.exit(1); } };
   eq(missing(NEED), [], 'complete');
-  eq(missing(['after.png', 'before.png']), ['reference.png', 'promise.md', 'audit.md'], 'no reference, no list, no audit');
+  eq(missing(['after.png', 'before.png']), ['reference.png', 'promise.md', 'audit.md', 'evidence.json'], 'no reference, no list, no audit, no evidence');
   console.log('screen-gallery self-test: ok');
   process.exit(0);
 }
 
 // The private folder is untracked, so it exists only in the main checkout.
 const main = execFileSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).split('\n')[0].replace(/^worktree /, '');
-const root = join(main, 'docs/private/look-proof');
+const root = process.env.LOOK_PROOF_DIR ?? join(main, 'docs/private/look-proof');
 const asked = process.argv.slice(2);
 const screens = (asked.length ? asked : readdirSync(root).filter((d) => statSync(join(root, d)).isDirectory() && existsSync(join(root, d, 'after.png')))).sort();
 if (!screens.length) { console.error(`screen-gallery: no screen folder with an after.png under ${root}`); process.exit(1); }
@@ -39,10 +40,9 @@ if (bad.length) {
   process.exit(1);
 }
 
-// A screen folder that holds evidence.json is checked by the evidence validator (docs/ux/evidence-check.md). One without it shows as before.
+// evidence.json is checked by the evidence validator (docs/ux/evidence-check.md): a redesign cannot be shown without it.
 for (const s of screens) {
-  const ev = join(root, s, 'evidence.json');
-  if (existsSync(ev)) { try { execFileSync('node', [join(import.meta.dirname, 'check-ux-evidence.mjs'), ev], { stdio: ['ignore', 'ignore', 'inherit'] }); } catch { console.error(`screen-gallery: ${s} has incomplete or stale UX evidence.`); process.exit(1); } }
+  try { execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), 'check-ux-evidence.mjs'), join(root, s, 'evidence.json')], { stdio: ['ignore', 'ignore', 'inherit'] }); } catch { console.error(`screen-gallery: ${s} has incomplete or stale UX evidence.`); process.exit(1); }
 }
 
 const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

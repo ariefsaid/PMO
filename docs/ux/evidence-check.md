@@ -9,8 +9,8 @@ its pictures in `docs/private/`, never in `pmo-portal/`.
 
 | Place | What it does |
 |---|---|
-| `scripts/accept-work.sh` | A branch adds `UX-Evidence: <path>` beside its `Proof:` line. The check runs on the merged tree and undoes the merge when it fails. A branch without the line is unchanged. |
-| `scripts/screen-gallery.mjs` | A screen folder with an `evidence.json` is checked before the page is built. A folder without one is unchanged. |
+| `scripts/accept-work.sh` | A branch that changes a UI file (`pages/`, `App.tsx`, `src/components/`, CSS, not tests) must add `UX-Evidence: <path>` beside its `Proof:` line, or it is refused. The check runs on the merged tree, requires every changed UI file to appear in a claim's `files`, and undoes the merge when it fails. A branch with no UI change is unchanged. |
+| `scripts/screen-gallery.mjs` | Every screen folder needs an `evidence.json` and it must pass before the page is built. `LOOK_PROOF_DIR` replaces the folder (used by tests). |
 | Handover | List the changed set under `expected`. |
 | #3575 | List the whole eligible inventory under `expected`. |
 
@@ -26,10 +26,17 @@ its pictures in `docs/private/`, never in `pmo-portal/`.
 
 Paths in the file resolve beside the evidence file. `kind` is `nonvisual`, `visual`, `redesign` or `assets`.
 
+`expected` is the authoritative list. Each entry names `module`, `surface`, `state`, `role` and `requirement`
+(an entry from the #3552 inventory works: `surfaceId` reads as `surface`, a missing `state` as `default`).
+Every entry needs its own claim, so a passed R9 never covers a missing R1. Empty input, no `expected`
+or no `claims` is rejected (`problems`). Record `revision` as the last commit that changed the tested
+files, not the final evidence commit.
+
 | Rule | Reason code |
 |---|---|
 | A field is missing or a placeholder | `missing_<field>` |
-| The surface, state and role in `expected` has no claim | `missing_claim` |
+| An `expected` entry has no claim | `missing_claim` |
+| A changed UI file is in no claim's `files` | `changed_file_unclaimed:<file>` |
 | The role is not in `roles` | `unknown_role` |
 | `result` is not `passed` | `requirement_failed`, `untested` |
 | A listed file differs from the tested `revision` | `stale_files_changed_since_tested_revision` |
@@ -54,9 +61,10 @@ review field or signature. Only a waiver of an actual requirement needs the exce
 `measured` against the #3526 limits: 20 pairs, repeat p95 2,000 ms, cold p95 3,500 ms, 300,000 shell JS
 bytes (plus `routeAllowance`), 45 scripts, 100,000 CSS and language bytes, 0 refetched unchanged JS,
 8 repeat and 15 cold reads. Set `outstanding` instead of `measured` to record a gap: it is listed under
-#3182 and is never counted as verified. #3510 is not checked here.
+#3182 as `unverified` and is never counted as verified. #3510 is not checked here.
 
 **Exception.** `exception: {accepted:true, approvedBy, reason, decisionRef, revision, scope:{surface,state,role,requirement}}`
-with the claim's revision and exactly the claim's scope turns a rejection into `excepted`. An incomplete or old exception does nothing.
+with the claim's revision and exactly the claim's scope waives a failed requirement (`requirement_failed`) and nothing else. Stale files, missing evidence, a wrong role,
+a blank audit, an open P0 or P1 and a regression still block.
 
 The tests are `scripts/check-ux-evidence.test.mjs`.

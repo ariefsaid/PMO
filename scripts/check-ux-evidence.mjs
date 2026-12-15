@@ -71,17 +71,30 @@ function assetReasons(x) {
 }
 
 // Only a waiver of a named requirement needs the owner. A conforming claim carries no owner field.
+// Only a waiver of a named, failed requirement needs the owner. A conforming claim carries no owner field.
+// It never replaces fresh proof: every reason other than the failed result still blocks.
+const WAIVABLE = new Set(['requirement_failed']);
+const SCOPE = ['module', 'surface', 'state', 'role', 'requirement'];
+const keyOf = (x) => SCOPE.map((k) => x[k]).join('|');
 function exceptionOk(e, c) {
   return e && e.accepted === true && !blank(e.approvedBy) && !blank(e.reason) && !blank(e.decisionRef) && e.revision === c.revision
-    && e.scope?.surface === c.surface && e.scope?.state === c.state && e.scope?.role === c.role && e.scope?.requirement === c.requirement;
+    && SCOPE.every((k) => e.scope?.[k] === c[k]);
 }
+// #3552 inventory entries name `surfaceId` and carry no state. Both read as a surface in its default state.
+const normExpected = (x) => ({ module: x?.module, surface: x?.surface ?? x?.surfaceId, state: x?.state ?? 'default', role: x?.role, requirement: x?.requirement });
 
 export function validate(input, env = {}) {
   const base = env.base ?? process.cwd();
   const e = { fileOk: (r) => fileOk(r, base), changed: (rev, files) => gitChanged(rev, files, env.repo ?? process.cwd()), ...env };
-  const claims = input.claims ?? [];
+  const problems = [];
+  if (!input || typeof input !== 'object') return { ok: false, problems: ['input_not_an_object'], counts: {}, results: [], unverified: [], blocking: [], gaps: [] };
+  const claims = Array.isArray(input.claims) ? input.claims : [];
+  const expected = Array.isArray(input.expected) ? input.expected.map(normExpected) : [];
+  if (!expected.length) problems.push('no_expected_set');
+  if (!claims.length) problems.push('no_claims');
+  for (const x of expected) if (SCOPE.some((k) => blank(x[k]))) problems.push(`expected_entry_incomplete:${keyOf(x)}`);
   const results = claims.map((c) => {
-    const key = [c.surface, c.state, c.role];
+    const key = SCOPE.map((k) => c[k]);
     const why = REQUIRED.filter((k) => blank(c[k])).map((k) => `missing_${k}`);
     let gap = null;
     if (!why.length) {
@@ -100,16 +113,18 @@ export function validate(input, env = {}) {
         else if (own.role !== c.role) why.push('shared_consumer_role_mismatch');
       }
       if (c.kind === 'redesign') why.push(...redesignReasons(c.redesign, e));
-      if (c.kind === 'assets') { const a = assetReasons(c.assets); why.push(...a.why); gap = a.gap; }
-      else if (c.kind !== 'redesign' && c.kind !== 'nonvisual' && c.kind !== 'visual') why.push('unknown_kind');
+      else if (c.kind === 'assets') { const a = assetReasons(c.assets); why.push(...a.why); gap = a.gap; }
+      else if (c.kind !== 'nonvisual' && c.kind !== 'visual') why.push('unknown_kind');
     }
-    const excepted = why.length && exceptionOk(c.exception, c);
-    const status = excepted ? 'excepted' : why.length ? 'rejected' : gap ? 'gap' : 'verified';
+    const excepted = why.length && why.every((w) => WAIVABLE.has(w)) && exceptionOk(c.exception, c);
+    const status = excepted ? 'excepted' : why.length ? 'rejected' : gap ? 'unverified' : 'verified';
     return { key, ticket: c.ticket, status, reasons: excepted ? ['owner_exception:' + c.exception.decisionRef, ...why] : why, ...(gap ? { gap } : {}) };
   });
   const seen = new Set(results.map((r) => r.key.join('|')));
-  const missing = (input.expected ?? []).filter((x) => !seen.has([x.surface, x.state, x.role].join('|')))
-    .map((x) => ({ key: [x.surface, x.state, x.role], status: 'rejected', reasons: ['missing_claim'] }));
+  const missing = expected.filter((x) => !seen.has(keyOf(x)))
+    .map((x) => ({ key: SCOPE.map((k) => x[k]), status: 'rejected', reasons: ['missing_claim'] }));
+  const listed = new Set(claims.flatMap((c) => c.files ?? []));
+  for (const f of env.changedFiles ?? []) if (!listed.has(f)) problems.push(`changed_file_unclaimed:${f}`);
   const regressions = (input.regressions ?? []).filter((r) => r.confirmed);
   const blocking = regressions.filter((r) => !r.knownBaseline).map((r) => ({ route: r.route, reason: 'confirmed_regression_blocks_shared_change' }));
   const gaps = [
@@ -118,17 +133,34 @@ export function validate(input, env = {}) {
   ];
   const all = [...results, ...missing];
   const bad = all.filter((r) => r.status === 'rejected');
-  return { ok: !bad.length && !blocking.length, counts: Object.fromEntries(['verified', 'excepted', 'gap', 'rejected'].map((s) => [s, all.filter((r) => r.status === s).length])), results: all, blocking, gaps };
+  return {
+    ok: !bad.length && !blocking.length && !problems.length,
+    problems,
+    counts: Object.fromEntries(['verified', 'excepted', 'unverified', 'rejected'].map((st) => [st, all.filter((r) => r.status === st).length])),
+    results: all, unverified: all.filter((r) => r.status === 'unverified'), blocking, gaps,
+  };
 }
 
+// Work that changes what a person sees needs a manifest. Tests, locale files and docs do not.
+export const isAffected = (f) => /^pmo-portal\/(pages\/|App\.tsx$|src\/components\/|src\/.*\.css$|index\.css$)/.test(f) && !/(__tests__|\.test\.|\.spec\.)/.test(f);
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const file = process.argv[2];
-  if (!file || file.startsWith('--')) { console.error('usage: node scripts/check-ux-evidence.mjs <evidence.json>'); process.exit(2); }
-  const out = validate(JSON.parse(readFileSync(file, 'utf8')), { base: dirname(resolve(file)) });
+  const a = process.argv[2];
+  if (a === '--affected') { // stdin: changed file names; prints the ones that need a manifest, one per line
+    const files = readFileSync(0, 'utf8').split('\n').filter(isAffected);
+    console.log(files.join('\n'));
+    process.exit(0);
+  }
+  if (!a || a.startsWith('--')) { console.error('usage: node scripts/check-ux-evidence.mjs <evidence.json>   (UX_CHANGED = newline-separated changed UI files)'); process.exit(2); }
+  let input;
+  try { input = JSON.parse(readFileSync(a, 'utf8')); } catch (err) { console.error(`ux-evidence: cannot read ${a}: ${err.message}`); process.exit(1); }
+  const changedFiles = (process.env.UX_CHANGED ?? '').split('\n').filter(Boolean);
+  const out = validate(input, { base: dirname(resolve(a)), changedFiles });
   console.log(JSON.stringify(out, null, 2));
   if (!out.ok) {
+    for (const p of out.problems) console.error(`ux-evidence: PROBLEM ${p}`);
     for (const r of out.results.filter((x) => x.status === 'rejected')) console.error(`ux-evidence: REJECTED ${r.key.join(' / ')}: ${r.reasons.join(', ')}`);
-    for (const b of out.blocking) console.error(`ux-evidence: BLOCKED by regression in ${b.route}`);
+    for (const x of out.blocking) console.error(`ux-evidence: BLOCKED by regression in ${x.route}`);
     console.error('Fix each reason, record the new evidence, then run this command again.');
     process.exit(1);
   }
