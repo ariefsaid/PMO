@@ -74,6 +74,27 @@ already defined with one (`empty_state_seen`).
 | `form_validation_failed` | UX friction | `useEntityForm.handleSubmit` (validation-fail branch) | `form_id`, `field_count`, `reason_code`, `module` |
 | `empty_state_seen` | Adoption / data gaps | `ListState` (`variant="empty"`, on mount) — instrumented on Companies, Projects, Procurement, Incidents, Contacts (the primary directory/list index pages; not every `ListState` empty render — see note) | `state_id`, `role`, `module` |
 
+### Search and form outcome vocabulary (R8, facade defined)
+
+These typed events use only stable surface/module slugs, fixed outcome values and a bounded result
+count. They never accept a query, selection value, form field, record, amount or record id. They
+are available through the analytics facade; the UI producers are still pending central integration.
+
+| Event | Purpose | Properties |
+|---|---|---|
+| `search_outcome` | Distinguish results, zero matches, unavailable counts and failures | `search_surface`, `module`, `result_state` (`matches`\|`no_matches`\|`unknown_count`\|`failed`), `result_count` only when known (0 for no matches, 1–100,000 for matches) |
+| `search_result_selected` | Count chosen results without identifying which result | `search_surface`, `module` |
+| `search_retried` | Count each repeated lookup attempt | `search_surface`, `module` |
+| `form_outcome` | Distinguish draft saves, cancellation, recovery, completion and unexplained exit | `form_surface`, `module`, `outcome` (`draft_saved`\|`cancelled`\|`recovered`\|`completed`\|`unexplained_exit`) |
+
+`search_used` remains the existing debounced intent signal. Its shared `SearchMini` binding currently
+uses `resultCount ?? 0`, so it cannot distinguish an unknown count from zero and does not observe
+lookup failures or result selection. The new outcome events are not yet emitted by UI call sites.
+`useEntityForm` currently observes validation but cannot reliably tell saved drafts, cancellations,
+recovery, successful completion or unexplained exits because those transitions are handled by the
+owning page/modal callbacks. Central verification must wire these boundaries before requesting
+PostHog receipt. No dashboard tile is provisioned for these events yet.
+
 **`empty_state_seen` coverage note (FIX 1, 2026-07-13):** the shared boundary lives in `ListState.tsx`
 and is opt-in (`stateId`/`role`/`module` all required to fire). It is currently wired only at the 5
 primary "no records at all" empty states listed above — `companies-empty`, `projects-empty`,

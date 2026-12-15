@@ -128,6 +128,74 @@ export function trackSearchUsed(searchSurface: string, resultCount: number, modu
   analyticsClient.capture('search_used', { search_surface: searchSurface, result_count: resultCount, module });
 }
 
+/** Safe lookup result states. Only a known result set carries a count. */
+export type SearchOutcome =
+  | { state: 'matches'; resultCount: number }
+  | { state: 'no_matches' }
+  | { state: 'unknown_count' }
+  | { state: 'failed' };
+
+/** Stable, short identifiers only; invalid values collapse to one bucket. */
+function boundedAnalyticsId(value: string): string {
+  return /^[a-z][a-z0-9]*(?:-[a-z0-9]+){0,7}$/.test(value) && value.length <= 63
+    ? value
+    : 'unknown';
+}
+
+/**
+ * Track a lookup result without accepting the query or selected record. A count that is missing,
+ * negative, fractional or too large is reported as unknown rather than as a successful result.
+ */
+export function trackSearchOutcome(searchSurface: string, module: string, outcome: SearchOutcome): void {
+  const search_surface = boundedAnalyticsId(searchSurface);
+  const safeModule = boundedAnalyticsId(module);
+  if (outcome.state === 'no_matches') {
+    analyticsClient.capture('search_outcome', { search_surface, module: safeModule, result_state: 'no_matches', result_count: 0 });
+    return;
+  }
+  if (outcome.state === 'matches') {
+    const count = outcome.resultCount;
+    if (Number.isSafeInteger(count) && count > 0 && count <= 100_000) {
+      analyticsClient.capture('search_outcome', { search_surface, module: safeModule, result_state: 'matches', result_count: count });
+      return;
+    }
+  }
+  analyticsClient.capture('search_outcome', {
+    search_surface,
+    module: safeModule,
+    result_state: outcome.state === 'failed' ? 'failed' : 'unknown_count',
+  });
+}
+
+/** One event per chosen result; never pass its value, label, id or record. */
+export function trackSearchResultSelected(searchSurface: string, module: string): void {
+  analyticsClient.capture('search_result_selected', {
+    search_surface: boundedAnalyticsId(searchSurface),
+    module: boundedAnalyticsId(module),
+  });
+}
+
+/** One event per repeat lookup attempt. Each genuine retry remains countable. */
+export function trackSearchRetried(searchSurface: string, module: string): void {
+  analyticsClient.capture('search_retried', {
+    search_surface: boundedAnalyticsId(searchSurface),
+    module: boundedAnalyticsId(module),
+  });
+}
+
+export const FORM_OUTCOMES = ['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const;
+export type FormOutcome = (typeof FORM_OUTCOMES)[number];
+
+/** Form lifecycle signals carry stable surface/module ids and a fixed outcome only. */
+export function trackFormOutcome(formSurface: string, module: string, outcome: FormOutcome): void {
+  if (!(FORM_OUTCOMES as readonly string[]).includes(outcome)) return;
+  analyticsClient.capture('form_outcome', {
+    form_surface: boundedAnalyticsId(formSurface),
+    module: boundedAnalyticsId(module),
+    outcome,
+  });
+}
+
 /** A project's detail route was opened from a list/board/card/calendar surface. */
 export function trackProjectDetailOpened(route: string, source: 'list' | 'card'): void {
   analyticsClient.capture('project_detail_opened', { route, source });
