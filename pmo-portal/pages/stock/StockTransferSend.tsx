@@ -19,7 +19,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
-import { useAssignableProfiles } from '@/src/hooks/useAssignableProfiles';
+import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';

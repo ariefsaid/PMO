@@ -21,7 +21,7 @@ vi.mock('@/src/hooks/useStock', () => ({
   useMySupervisedSites: () => ({ data: h.supervised }),
   useKeptLocations: () => ({ data: h.kept }),
 }));
-vi.mock('@/src/hooks/useAssignableProfiles', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }, { id: 'sup', full_name: 'Site Supervisor', is_active: true, built_in_role: 'site_supervisor' }] }) }));
+vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }, { id: 'sup', full_name: 'Site Supervisor', is_active: true, built_in_role: 'site_supervisor' }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { send: h.send } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', built_in_role: h.key } }) }));
 vi.mock('@/src/auth/usePermission', async () => {
