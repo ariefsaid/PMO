@@ -354,3 +354,55 @@ test('screen-gallery: a redesign folder needs a current manifest', () => {
   r = run(sb);
   assert.notEqual(r.status, 0); assert.match(r.stderr, /stale_files_changed/); assert.match(r.stderr, /incomplete or stale/);
 });
+
+function sharedExample() {
+  const binding = { source:'allowedProjects', stored:'projectId', options:'optional', behaviour:'select-one' };
+  const source = claim({ kind:'visual', surface:'project picker', requirement:'R3', part:{id:'picker',version:'v1', ...binding} });
+  const use = { ...fields(source), surface:'meeting create' };
+  return {
+    shared: { picker:'v1' }, claims:[source],
+    expected:[fields(source),{...use, binding:{...source.part,file:'meeting.tsx'}}],
+    scan:{revision:'abc', evidence:'scan.json', rows:[{...use,...source.part,file:'meeting.tsx'}]},
+  };
+}
+
+test('one shared test plus scanned uses covers the expected set and changed files', () => {
+  const x=sharedExample();
+  const out=validate(x, env({changedFiles:['meeting.tsx','a.tsx']}));
+  assert.equal(out.ok,true);
+  assert.equal(out.counts.verified,2);
+  assert.equal(out.results[1].via,'scan');
+});
+
+test('a picker wired to the wrong value, source, behaviour, role or options cannot inherit proof', () => {
+  for (const patch of [{stored:'label'},{source:'allProjects'},{behaviour:'free text'},{role:'Executive'},{options:'required'},{version:'v2'},{file:''},{file:'other.tsx'}]) {
+    const x=sharedExample();
+    Object.assign(x.scan.rows[0],patch);
+    assert.equal(validate(x,env()).ok,false,JSON.stringify(patch));
+  }
+});
+
+test('missing, duplicate, stale and unproven scan results fail closed', () => {
+  for (const change of [
+    x=>x.scan.rows.pop(), x=>x.scan.rows.push({...x.scan.rows[0]}),
+    x=>x.shared.picker='v2', x=>x.claims[0].result='failed', x=>x.scan.evidence='',
+    x=>delete x.expected[1].binding, x=>x.claims[0].part.stored='label',
+    x=>x.claims[0].kind='assets', x=>x.scan.revision='',
+  ]) {
+    const x=sharedExample(); change(x); assert.equal(validate(x,env()).ok,false,String(change));
+  }
+  assert.equal(validate(sharedExample(),env({changed:(_,files)=>files.includes('meeting.tsx')})).ok,false);
+});
+
+test('development checks budgets without accepting a timing claim', () => {
+  const {test: profile,pairs,coldP95,repeatP95,...costs}=measured();
+  const development = m => run([assetClaim(assets({stage:'development', measured:m}))]);
+  const r=development(costs);
+  assert.equal(r.ok,true);
+  assert.equal(r.counts.unverified,1);
+  assert.equal(r.counts.verified,0);
+  assert.equal(development({...costs,totalJsBytes:480001}).ok,false);
+  assert.equal(development({...costs,reads:undefined}).ok,false);
+  assert.equal(development({...costs,pairs:1,test:profile,coldP95,repeatP95}).ok,false);
+  assert.equal(run([assetClaim(assets({measured:costs}))]).ok,false);
+});

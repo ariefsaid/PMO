@@ -128,3 +128,10 @@ test('the CLI exits 1 on a refused report, 3 on a hold, 0 on a route', () => {
   assert.equal(run('Proof: node a\nNo features removed').status, 0);
   assert.equal(run('Proof: node a\nUX-Evidence: e.json', '--ui', '--shared').status, 0);
 });
+
+test('UI briefs consolidate proof at source and reserve timing for the candidate', () => {
+  for (const kind of ['field','redesign']) {
+    const out = renderBrief([issue()], {kind,runtime:true});
+    for(const term of ['scan every use','one browser journey per role job','one comparison per screen type','release candidate']) assert.ok(out.includes(term),term);
+  }
+});
