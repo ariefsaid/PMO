@@ -232,9 +232,6 @@
       "title": "Anda tidak memiliki akses ke halaman ini",
       "sub": "Area ini hanya untuk role yang memerlukannya. Jika menurut Anda ini keliru, hubungi administrator Anda."
     },
-    "loadingPage": {
-      "label": "Memuat halaman"
-    },
     "stepState": {
       "done": "selesai",
       "current": "sedang berjalan",

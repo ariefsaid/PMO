@@ -13,6 +13,9 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from '../Projects';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+// The filter builder is a lazily loaded part; load it before the tests so a find sees it within the default 1 s wait (#3524).
+await import('../projects/ProjectFilterBuilder');
+
 const projectsState = { data: null as ProjectWithRefs[] | null, isPending: false, isError: false, refetch: vi.fn() };
 const deliverySummaryState = { data: {} as Record<string, unknown>, isPending: false, isError: false };
 const projectMoneyState = { data: {} as Record<string, unknown>, isPending: false, isError: false, refetch: vi.fn() };

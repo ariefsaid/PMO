@@ -116,6 +116,8 @@ vi.mock('../../components/ProjectKanbanBoard', () => ({
 }));
 
 import Projects from '../Projects';
+// The page's lazy parts load before the tests so the first open is not cold (#3524).
+await Promise.all([import('../projects/ProjectsTransferActions'), import('../projects/ProjectFilterBuilder')]);
 
 const seed: ProjectWithRefs[] = [
   {

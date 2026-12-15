@@ -9,7 +9,7 @@ import stockEn from '@/public/locales/en/stock.json';
 
 const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep, useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },

@@ -1,7 +1,7 @@
-import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
+import React, { act } from 'react';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 
@@ -11,6 +11,13 @@ vi.mock('@/src/lib/analytics', () => ({ trackEmptyStateSeen: analytics.trackEmpt
 import { InlineEmptyState, ListState, type ListStateProps } from '../ListState';
 import enCommon from '../../../../public/locales/en/common.json';
 import idCommon from '../../../../public/locales/id/common.json';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  resetActiveLocale();
+});
 
 describe('ListState', () => {
   it('renders an inline empty message without losing its content', () => {
@@ -50,7 +57,111 @@ describe('ListState', () => {
     render(<ListState variant="loading" />);
     const region = screen.getByTestId('liststate-loading');
     expect(region).toHaveAttribute('aria-busy', 'true');
+    expect(region).toHaveAttribute('data-loading-feedback', 'section');
     expect(region.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['en', 'en-US', 'This section is taking longer than usual…'],
+    ['id', 'id-ID', 'Bagian ini memerlukan waktu lebih lama dari biasanya…'],
+  ] as const)('%s: tells the person when a section is still loading after five seconds', async (lng, numberLocale, expected) => {
+    vi.useFakeTimers();
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'UTC' });
+    const i18n = createInstance();
+    await i18n.init({ lng, fallbackLng: false, resources: { [lng]: { translation: enCommon } } });
+    render(<I18nextProvider i18n={i18n}><ListState variant="loading" shape="table" loadingRole="status" /></I18nextProvider>);
+    expect(screen.queryByText(expected)).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(4_999); });
+    expect(screen.queryByText(expected)).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(screen.getAllByText(expected)).toHaveLength(2);
+    expect(screen.getAllByText(expected)[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  describe('sustained wait (#3546 review)', () => {
+    const slow = 'This section is taking longer than usual…';
+    /** Stands in for the browser's size reports: a placeholder that is not rendered measures 0 by 0. */
+    function stubSize() {
+      let report: (width: number, height: number) => void = () => undefined;
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb: (entries: Array<{ contentRect: { width: number; height: number } }>) => void) {
+          report = (width, height) => cb([{ contentRect: { width, height } }]);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      });
+      return (width: number, height: number) => act(async () => { report(width, height); });
+    }
+    const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('counts five seconds from the moment a hidden placeholder is shown, and announces once', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" loadingRole="status" />);
+      await size(0, 0);
+      await tick(6_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await size(320, 80);
+      await tick(4_999);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(1);
+      await size(320, 96);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      expect(screen.getAllByText(slow)[1]).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    });
+
+    it('a placeholder hidden after the slow copy showed starts a new wait when shown again', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" />);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      await size(0, 0);
+      await size(320, 80);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+    });
+
+    it('starts no timer for a section whose read has not started', async () => {
+      vi.useFakeTimers();
+      render(<ListState variant="loading" waiting={false} />);
+      expect(vi.getTimerCount()).toBe(0);
+      await tick(10_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('keeps a hidden disabled placeholder out of the live status and busy state', async () => {
+      vi.useFakeTimers();
+      const size = stubSize();
+      render(<ListState variant="loading" waiting={false} loadingRole="status" loadingAriaLabel="Loading comments" />);
+      await size(0, 0);
+      const region = screen.getByTestId('liststate-loading');
+      expect(region).toHaveAttribute('aria-busy', 'false');
+      expect(region).toHaveAttribute('aria-live', 'off');
+      expect(region).not.toHaveAttribute('role');
+      expect(vi.getTimerCount()).toBe(0);
+      await tick(10_000);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+    });
+
+    it('drops the slow copy at once and counts again when the pending read changes', async () => {
+      vi.useFakeTimers();
+      const { rerender } = render(<ListState variant="loading" readKey="project-a" />);
+      await tick(5_000);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      rerender(<ListState variant="loading" readKey="project-b" />);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(4_999);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await tick(1);
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+    });
   });
 
   it('loading renders while the locale provider is not initialized yet', () => {

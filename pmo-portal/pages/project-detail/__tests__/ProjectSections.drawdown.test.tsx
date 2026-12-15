@@ -83,6 +83,20 @@ const project = {
   contract_value: 10_000, project_manager_id: 'u-pm', client_id: null, tax_treatment: 'exclusive',
 } as unknown as ProjectWithRefs;
 
+// The deferred project activity mounts the real RecordHistory query after paint. Keep the route's
+// QueryClient context in every render, including tests that finish before that lazy surface opens.
+const renderProjectSections = (ui: React.ReactElement, authValue?: AuthContextValue) => {
+  const tree = (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FinanceI18nTestProvider>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </FinanceI18nTestProvider>
+    </QueryClientProvider>
+  );
+
+  return render(authValue ? <AuthContext.Provider value={authValue}>{tree}</AuthContext.Provider> : tree);
+};
+
 beforeEach(() => {
   state.drawdown = { committed: 500_000, draft: 100_000, ceiling: 900_000, currency: 'USD', basis: 'net' };
 });
@@ -91,19 +105,15 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
   it('P3: the financial overview opens the Budget area from its budget comparison', async () => {
     state.role = 'Finance';
     const setArea = vi.fn();
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area="overview" setArea={setArea} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider></QueryClientProvider>);
+    // The overview loads lazily; load it here so the find below is not a cold load (#3524).
+    await import('../OverviewContent');
+    renderProjectSections(<ProjectSections project={project} area="overview" setArea={setArea} isPipeline={false} header={<h1>Alpha</h1>} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Open budget' }));
     expect(setArea).toHaveBeenCalledWith('budget');
   });
 
   it('shows the real drawdown figures when the Contract area opens', async () => {
-    render(
-      <FinanceI18nTestProvider>
-        <MemoryRouter>
-          <ProjectSections project={project} area="contract" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />
-        </MemoryRouter>
-      </FinanceI18nTestProvider>,
-    );
+    renderProjectSections(<ProjectSections project={project} area="contract" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />);
 
     const panel = await screen.findByRole('tabpanel', { name: 'Contract' });
     const drawdown = await within(panel).findByTestId('project-drawdown');
@@ -119,13 +129,7 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
     ['tasks', 'Tasks', 5, 'Resolve task count'],
     ['documents', 'Documents', 6, 'Resolve document count'],
   ] as const)('shows the %s count only after its loaded data reports it', async (area, label, count, reportButton) => {
-    render(
-      <FinanceI18nTestProvider>
-        <MemoryRouter>
-          <ProjectSections project={project} area={area} setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />
-        </MemoryRouter>
-      </FinanceI18nTestProvider>,
-    );
+    renderProjectSections(<ProjectSections project={project} area={area} setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />);
 
     const tab = screen.getByRole('tab', { name: label });
     expect(tab).toBeInTheDocument();
@@ -137,22 +141,16 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
 
 it("JOB-BQ5 a permitted claims reader at Engineer level can reach Contract", () => {
   state.role = "Engineer";
-  render(<MemoryRouter><ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter>);
+  renderProjectSections(<ProjectSections project={project} area="overview" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} />);
   expect(screen.getByRole("tab", { name: "Contract" })).toBeVisible();
 });
 
 it('loads only the orders chunk when the reader points at the tab', async () => {
-  const client = new QueryClient();
   const viewer = { id: 'u1', org_id: 'org-1', role: 'Finance', manager_id: null };
   const setArea = vi.fn();
-  render(
-    <AuthContext.Provider value={{ currentUser: viewer } as AuthContextValue}>
-      <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <ProjectSections project={project} area="procurement" setArea={setArea} isPipeline={false} header={<h1>Project</h1>} />
-        </MemoryRouter>
-      </QueryClientProvider>
-    </AuthContext.Provider>,
+  renderProjectSections(
+    <ProjectSections project={project} area="procurement" setArea={setArea} isPipeline={false} header={<h1>Project</h1>} />,
+    { currentUser: viewer } as AuthContextValue,
   );
 
   fireEvent.pointerOver(screen.getByRole('tab', { name: 'Work order' }));

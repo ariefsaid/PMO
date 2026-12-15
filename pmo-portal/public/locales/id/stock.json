@@ -843,6 +843,14 @@
     "receiverNone": "Siapa pun penjaga tujuan",
     "receiverHelp": "Pilih orang yang akan menghitung barang saat tiba: penjaga gudang tujuan atau akun lapangan. Anda tidak bisa memilih diri sendiri.",
     "viewOnly": "Anda melihat sebagai peran lain, jadi tidak ada yang bisa dikirim.",
+    "noAccess": {
+      "title": "Anda tidak memiliki akses ke transfer stok",
+      "sub": "Minta Administrator memeriksa peran stok Anda, lalu muat ulang halaman."
+    },
+    "settingsStale": {
+      "title": "Tidak dapat memeriksa apakah transfer dua langkah aktif",
+      "sub": "Pengiriman ditahan sampai pemeriksaan berhasil. Draf Anda tetap tersimpan."
+    },
     "notFound": "Transfer stok tidak ditemukan",
     "detailTitle": "Transfer stok",
     "back": "Kembali ke transfer stok",

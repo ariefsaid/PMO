@@ -73,6 +73,8 @@ export interface VersionSignal {
   /** Clients built before this time must update (the release's contract floor). Empty = only the age rule applies. */
   minBuiltAt: string;
   maxAgeDays: number;
+  /** The deployed git commit (Cloudflare's CF_PAGES_COMMIT_SHA), so a release can be checked against its tag. */
+  commit: string;
 }
 
 export function appFileCache(root: string): Plugin {
@@ -99,6 +101,7 @@ export function appFileCache(root: string): Plugin {
           builtAt: new Date().toISOString(),
           minBuiltAt: process.env.MIN_CLIENT_BUILT_AT ?? '',
           maxAgeDays: MAX_CLIENT_AGE_DAYS,
+          commit: process.env.CF_PAGES_COMMIT_SHA ?? '',
         };
         fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify(signal));
       },

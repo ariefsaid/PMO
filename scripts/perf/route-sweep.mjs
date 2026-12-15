@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global document, window, location -- page.evaluate bodies run in the browser */
+/* global document, getComputedStyle, innerHeight, innerWidth, location, window -- page.evaluate bodies run in the browser */
 // Route sweep (#3018, issue 1129 speed round). LOCAL ONLY: drives a production build (vite build + vite preview)
 // against the local Supabase stack seeded with scripts/perf/large-org-seed.sql + large-org-field-seed.sql, and records for
 // every route a role can open: API reads started on open, peak reads in flight, time to first content, time to settled,
@@ -7,7 +7,10 @@
 //
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs probe   [--roles a,b] [--routes frag]
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag] [--runs 3]
-//   node scripts/perf/route-sweep.mjs report            (writes the markdown tables from the recorded results)
+//   node scripts/perf/route-sweep.mjs report [--runs 3] (writes the markdown tables from the recorded results)
+//
+// A probe or measure exception is appended to errors.jsonl (first message line, no query strings, tokens or headers).
+// A rerun attempts that pair again; the report counts it as failed until a pass for it is recorded.
 //
 // Env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (private directory OUTSIDE tracked files; default
 // docs/private/perf/route-sweep, git-ignored), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
@@ -15,11 +18,17 @@
 // Definitions (kept identical across every route so the table is comparable):
 //  * read      = a fetch to the Supabase origin that is not /auth/v1 (table reads, rpc calls, edge functions, storage).
 //  * peak      = the most reads in flight at once, counted from navigation start until settled.
-//  * first content = first moment <main> shows a visible, non-sr-only h1 with no loading indicator inside <main>
-//                (aria-busy, animate-pulse, data-testid *loading*/*skeleton*, or a role=status reading "Loading"/"Memuat").
-//  * settled   = the last read finish or DOM childList change before 800 ms of quiet with no read in flight (capped at 30 s).
+//  * feedback  = the first visible [data-loading-feedback] cue.
+//  * useful    = the first visible, ready [data-first-content] marker plus the visible main heading. Activity requires
+//                the ready record-history marker inside its visible dialog; a heading behind the drawer cannot pass.
+//                Unmarked pages retain firstViewport for comparison; a lone heading is not useful content.
+//  * action    = on Activity, first time its Changes button is visible/enabled, verified by a reversible click after settle.
+//  * settled   = the last read finish or DOM childList change after the configured quiet window with no read in flight
+//                (PERF_QUIET, default 800 ms; capped at 30 s), preserving the established report definition.
 //  * 4x        = CPU 4x + latency 165 ms, 1,012,500 B/s down, 168,750 B/s up (README's Fast 4G), HTTP cache disabled.
 import { routeSweepObserver } from './route-sweep-observer.mjs';
+import { isActivityRoute, verifyActivityInteraction } from './activity-interaction.mjs';
+import { buildReport, recordError } from './route-sweep-report.mjs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +41,8 @@ if (process.argv.length < 3 || process.argv.includes('--help') || process.argv.i
 commands:
   probe     check each role can open each route (needs a running local build and seeded stack)
   measure   time each role-route pair, 1x and 4x CPU throttled (--runs N, default 3)
-  report    write table.md from recorded results
+  report    write table.md from recorded results: every listed pair, its run counts, failures and coverage
+            (--runs N is the run count a complete pair needs, default 3)
   analyze   per-route cause summary for the slowest rows (--top N, default 15)
 
 options:
@@ -56,6 +66,8 @@ const OUT = process.env.PERF_OUTPUT ?? path.join(ROOT, 'docs/private/perf/route-
 const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
 const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const QUIET = Number(process.env.PERF_QUIET ?? 800);
+const SETTLE_CAP_MS = 30000;
+const MILESTONE_VERSION = 2;
 const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
@@ -74,7 +86,12 @@ function sql(q) {
 }
 function resolveIds() {
   const f = path.join(OUT, 'ids.json');
-  if (existsSync(f)) return JSON.parse(readFileSync(f, 'utf8'));
+  if (existsSync(f)) {
+    const cached = JSON.parse(readFileSync(f, 'utf8'));
+    // Older local inventories predate these two direct-link samples. Refresh
+    // once when either key is absent so buildRoutes never interpolates undefined.
+    if (Object.hasOwn(cached, 'task') && Object.hasOwn(cached, 'vendorCompany')) return cached;
+  }
   const ids = {
     // the large-org project with the most work orders (30 field projects carry 10 each, 1,000 tasks each)
     project: sql("select p.id from projects p join work_orders w on w.project_id=p.id group by p.id order by count(*) desc, p.id limit 1"),
@@ -83,9 +100,11 @@ function resolveIds() {
     po: sql('select id from purchase_orders order by id limit 1'),
     poProcurement: sql('select procurement_id from purchase_orders order by id limit 1'),
     company: sql('select id from companies order by created_at, id limit 1'),
+    vendorCompany: sql("select id from companies where type='Vendor' and archived_at is null order by created_at, id limit 1"),
     contact: sql('select id from contacts order by id limit 1'),
     incident: sql('select id from incident_reports order by id limit 1'),
     meeting: sql('select id from meetings order by id limit 1'),
+    task: sql('select id from tasks where archived_at is null order by created_at, id limit 1'),
     claim: sql('select id from expense_claims order by id limit 1'),
     mr: sql('select id from material_requests order by created_at, id limit 1'),
     wo: sql('select id from work_orders order by id limit 1'),
@@ -118,28 +137,41 @@ export function buildRoutes(id) {
     '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
     '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
-    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/equipment/availability', '/site-reports',
-    '/site-reports/crews', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
+    '/safety', '/imprest', '/equipment', '/equipment/assets', '/equipment/expiring', '/expiring-documents', '/equipment/availability', '/site-reports',
+    '/site-reports/crews', '/quantity-changes', '/crews', '/people', '/leave', '/clearance', '/subcontract-certificates',
     '/administration/users', '/administration/people', '/administration/clearance', '/administration/integrations',
     '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
     '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
     '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
     '/administration/scheduled-reports', '/administration/all-settings',
-    '/finance', '/finance/receivables', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
+    '/finance', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
     '/finance/work-in-hand', '/finance/opening-balances', '/finance/statements', '/journals', '/erp-purchases', '/integrations',
     '/views', '/views/new', '/settings/profile',
     '/master-data/product', '/master-data/warehouse', '/master-data/account',
-    '/stock', '/stock/setup', '/stock/documents', '/stock/ledger', '/stock/reorder', '/stock/transfers', '/stock/transfers/new',
+    '/stock', '/stock/materials', '/stock/setup', '/stock/documents', '/stock/ledger', '/stock/reorder', '/stock/transfers', '/stock/transfers/new',
     '/stock/work-order-transfer', '/stock/usage-standards', '/stock/at-risk', '/stock/opening',
     '/stock/new/receive', '/stock/new/issue', '/stock/new/return', '/stock/new/transfer',
   ]) add(p);
   const project = id.project;
-  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'contract', 'materials', 'documents', 'activity']) {
-    add(`/projects/${project}/${t}`, `/projects/:projectId/${t}`, project);
+  add(`/projects/${project || 'NO-SEED-ROW'}`, '/projects/:projectId', Boolean(project));
+  for (const t of ['overview', 'orders', 'budget', 'procurement', 'tasks', 'issues', 'contract', 'materials', 'documents', 'activity']) {
+    add(`/projects/${project || 'NO-SEED-ROW'}/${t}`, `/projects/:projectId/${t}`, Boolean(project));
   }
-  add(`/projects/${id.seedProject}/overview`, '/projects/:projectId/overview (seed demo project)', id.seedProject);
-  for (const t of ['', '/items', '/quotes', '/files', '/details']) add(`/procurement/${id.procurement}${t}`, `/procurement/:procurementId${t}`, id.procurement);
-  add(`/procurement/${id.poProcurement}/purchase-orders/${id.po}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', id.po);
+  add(`/projects/${id.seedProject || 'NO-SEED-ROW'}/overview`, '/projects/:projectId/overview (seed demo project)', Boolean(id.seedProject));
+  const procurement = id.procurement;
+  for (const t of ['', '/items', '/quotes', '/files', '/details']) {
+    add(`/procurement/${procurement || 'NO-SEED-ROW'}${t}`, `/procurement/:procurementId${t}`, Boolean(procurement));
+  }
+  add(`/procurement/${id.poProcurement || 'NO-SEED-ROW'}/purchase-orders/${id.po || 'NO-SEED-ROW'}/print`, '/procurement/:procurementId/purchase-orders/:orderId/print', Boolean(id.poProcurement && id.po));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/contacts`, '/companies/:companyId/contacts', Boolean(id.company));
+  add(`/companies/${id.company || 'NO-SEED-ROW'}/projects`, '/companies/:companyId/projects', Boolean(id.company));
+  add(`/companies/${id.vendorCompany || 'NO-SEED-ROW'}/procurement`, '/companies/:companyId/procurement', Boolean(id.vendorCompany));
+  add(`/contacts/${id.contact || 'NO-SEED-ROW'}/meetings`, '/contacts/:contactId/meetings', Boolean(id.contact));
+  add(`/incidents/${id.incident || 'NO-SEED-ROW'}/tasks`, '/incidents/:incidentId/tasks', Boolean(id.incident));
+  add(`/incidents/${id.incident || 'NO-SEED-ROW'}/photos`, '/incidents/:incidentId/photos', Boolean(id.incident));
+  add(`/tasks/${id.task || 'NO-SEED-ROW'}`, '/tasks/:id', Boolean(id.task));
+  add(`/meetings/${id.meeting || 'NO-SEED-ROW'}/minutes`, '/meetings/:meetingId/minutes', Boolean(id.meeting));
+  add(`/meetings/${id.meeting || 'NO-SEED-ROW'}/actionitems`, '/meetings/:meetingId/actionitems', Boolean(id.meeting));
   const D = [
     ['/companies/', id.company, ':companyId'], ['/contacts/', id.contact, ':contactId'], ['/incidents/', id.incident, ':incidentId'],
     ['/meetings/', id.meeting, ':meetingId'], ['/expenses/', id.claim, ':claimId'], ['/material-requests/', id.mr, ':requestId'],
@@ -151,12 +183,17 @@ export function buildRoutes(id) {
     ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
     ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],
   ];
-  for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, v);
-  add(`/material-requests/${id.mr}/edit`, '/material-requests/:requestId/edit', id.mr);
-  add(`/material-requests/${id.mr}/delivery-note`, '/material-requests/:requestId/delivery-note', id.mr);
-  add(`/work-orders/${id.wo}/material-completion`, '/work-orders/:id/material-completion', id.wo);
-  add(`/views/${id.view}/edit`, '/views/:viewId/edit', id.view);
-  add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', id.stockDocDraft);
+  for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, Boolean(v));
+  add(`/clearance/${id.person || 'NO-SEED-ROW'}`, '/clearance/:personId', Boolean(id.person));
+  for (const area of ['scope', 'cost', 'billing', 'material', 'checks', 'documents', 'issues', 'tasks']) {
+    add(`/work-orders/${id.wo || 'NO-SEED-ROW'}/${area}`, `/work-orders/:id/${area}`, Boolean(id.wo));
+  }
+  add(`/stock/transfers/${id.transfer || 'NO-SEED-ROW'}/print`, '/stock/transfers/:transferId/print', Boolean(id.transfer));
+  add(`/material-requests/${id.mr || 'NO-SEED-ROW'}/edit`, '/material-requests/:requestId/edit', Boolean(id.mr));
+  add(`/material-requests/${id.mr || 'NO-SEED-ROW'}/delivery-note`, '/material-requests/:requestId/delivery-note', Boolean(id.mr));
+  add(`/work-orders/${id.wo || 'NO-SEED-ROW'}/material-completion`, '/work-orders/:id/material-completion', Boolean(id.wo));
+  add(`/views/${id.view || 'NO-SEED-ROW'}/edit`, '/views/:viewId/edit', Boolean(id.view));
+  add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', Boolean(id.stockDocDraft));
   return R;
 }
 
@@ -164,7 +201,6 @@ export function buildRoutes(id) {
 const INIT = routeSweepObserver();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 const browser = ['probe', 'measure'].includes(cmd) ? await chromium.launch({ headless: true }) : null;
 const sessions = {};
@@ -203,19 +239,36 @@ async function loadOnce(role, route, throttled) {
     let capped = false;
     for (;;) {
       await sleep(150);
-      if (Date.now() - t0 > 30000) { capped = true; break; }
+      if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
       const s = await page.evaluate(() => { const S = window.__sw; return { now: performance.now(), inflight: S.inflight, lastApi: S.lastApi, lastMut: S.lastMut }; }).catch(() => null);
       if (!s) continue;
       const last = Math.max(s.lastApi, s.lastMut);
       if (s.inflight === 0 && s.now - last >= QUIET && s.now > 600) break;
-      if (Date.now() - t0 > 30000) { capped = true; break; }
+      if (Date.now() - t0 > SETTLE_CAP_MS) { capped = true; break; }
     }
     if (page.isClosed()) throw new Error('page closed');
     const d = await page.evaluate(() => {
       const S = window.__sw;
       const main = document.querySelector('main');
+      const activityRoute = /^\/projects\/[^/]+\/(?:activity|history)\/?$/u.test(location.pathname);
+      const history = document.querySelector('[role="dialog"] [data-testid="record-history"]');
+      const dialog = history?.closest('[role="dialog"]') ?? null;
+      const visible = (el) => {
+        if (!el?.isConnected || el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+        for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
+        }
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+      };
       return {
-        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstViewport: S.firstViewport },
+        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstFeedback: S.firstFeedback, firstUsefulContent: S.firstUsefulContent, firstContentError: S.firstContentError, firstInteractionReady: S.firstInteractionReady, firstViewport: S.firstViewport, drawerVisible: S.drawerVisible },
+        activityRoute,
+        activityDrawerVisible: activityRoute ? Boolean(dialog && visible(dialog)) : null,
+        activityHistoryMarkerPresent: activityRoute ? Boolean(history?.hasAttribute('data-first-content')) : null,
+        activityHistoryVisible: activityRoute ? Boolean(history && visible(history)) : null,
+        activityHistoryState: activityRoute ? history?.getAttribute('data-first-content') ?? null : null,
         path: location.pathname, text: (main?.innerText || document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200),
         h1: document.querySelector('main h1:not(.sr-only)')?.textContent?.trim() ?? null,
       };
@@ -223,10 +276,18 @@ async function loadOnce(role, route, throttled) {
     const settled = Math.max(d.S.lastApi, d.S.lastMut);
     const tally = {};
     for (const r of d.S.reads) { const k = `${r.m} ${r.u.split('?')[0]}`; (tally[k] ??= { n: 0, ms: 0 }); tally[k].n++; tally[k].ms += (r.e ?? settled) - r.s; }
+    const interaction = await verifyActivityInteraction(page, route, { ...d, firstInteractionReady: d.S.firstInteractionReady });
     return {
+      measurementVersion: MILESTONE_VERSION,
       readsBeforeViewport: d.S.firstViewport === null ? null : d.S.reads.filter((r) => r.s <= d.S.firstViewport).length,
+      firstFeedback: d.S.firstFeedback, firstUsefulContent: d.S.firstUsefulContent, firstContentError: d.S.firstContentError,
+      firstInteractionReady: d.S.firstInteractionReady, firstWorkingInteraction: interaction.verified ? interaction.verifiedAt : null,
+      interactionVerified: interaction.verified, interactionFailure: interaction.failure,
       firstViewport: d.S.firstViewport,
-      reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? 30000 : settled, capped,
+      activityDrawerVisible: d.activityDrawerVisible, activityHistoryMarkerPresent: d.activityHistoryMarkerPresent,
+      activityHistoryVisible: d.activityHistoryVisible, activityHistoryState: d.activityHistoryState,
+      reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? SETTLE_CAP_MS : settled, capped,
+      settleQuietMs: QUIET, settleCapMs: SETTLE_CAP_MS,
       path: d.path, h1: d.h1, text: d.text, tally,
       timeline: d.S.reads.map((r) => [r.m === 'GET' ? '' : r.m[0], r.u.split('?')[0], Math.round(r.s), r.e == null ? null : Math.round(r.e), r.q]),
     };
@@ -239,20 +300,26 @@ const jl = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Bo
 
 const DENIED = /don'?t have access|may not have access|not found|limited to roles|can'?t be (edited|opened)|not authori[sz]ed|forbidden|access denied|tidak (memiliki|berwenang|ditemukan)/iu;
 const isDenied = (p) => p.redirected || DENIED.test(p.text);
+const ERRORS = path.join(OUT, 'errors.jsonl');
 
 if (cmd === 'probe') {
   const routes = buildRoutes(resolveIds());
   const file = path.join(OUT, 'probe.jsonl');
-  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}`));
+  const done = new Set(jl(file).filter((r) => r.measurementVersion === MILESTONE_VERSION).map((r) => `${r.role}|${r.route}`));
   for (const role of selectRoles()) for (const route of selectRoutes(routes)) {
     if (route.missing || done.has(`${role}|${route.path}`)) continue;
     try {
       const r = await loadOnce(role, route.path, false);
       const redirected = r.path !== route.path.split('?')[0];
-      const rec = { role, route: route.path, label: route.label, finalPath: r.path, redirected, denied: DENIED.test(r.text), h1: r.h1, text: r.text, reads: r.reads, settled: r.settled, capped: r.capped, first: r.first };
+      const rec = { measurementVersion: r.measurementVersion, role, route: route.path, label: route.label, finalPath: r.path, redirected, denied: DENIED.test(r.text), h1: r.h1, text: r.text, reads: r.reads, settled: r.settled, capped: r.capped, settleQuietMs: r.settleQuietMs, settleCapMs: r.settleCapMs, first: r.first, firstViewport: r.firstViewport, firstFeedback: r.firstFeedback, firstUsefulContent: r.firstUsefulContent, firstContentError: r.firstContentError, firstInteractionReady: r.firstInteractionReady, firstWorkingInteraction: r.firstWorkingInteraction, interactionVerified: r.interactionVerified, interactionFailure: r.interactionFailure, activityDrawerVisible: r.activityDrawerVisible, activityHistoryMarkerPresent: r.activityHistoryMarkerPresent, activityHistoryVisible: r.activityHistoryVisible, activityHistoryState: r.activityHistoryState };
       appendFileSync(file, JSON.stringify(rec) + '\n');
-      console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} reads=${r.reads} settled=${Math.round(r.settled)} ${rec.denied ? 'DENIED?' : ''}`);
-    } catch (e) { console.log(`${role} ${route.path} ERROR ${e.message.slice(0, 120)}`); }
+      const ms = (n) => n == null ? 'n/a' : String(Math.round(n));
+      const drawer = isActivityRoute(route.path) ? ` drawer=${r.activityDrawerVisible ? 'visible' : 'hidden'} marker=${r.activityHistoryMarkerPresent ? r.activityHistoryState ?? 'present' : 'unverified'}` : '';
+      console.log(`${role.padEnd(9)} ${route.path.slice(0, 70).padEnd(70)} -> ${redirected ? r.path : 'ok'} feedback=${ms(r.firstFeedback)} useful=${ms(r.firstUsefulContent)} action=${ms(r.firstWorkingInteraction)} settled=${ms(r.settled)}${r.capped ? ' (cap)' : ''}${drawer} ${rec.denied ? 'DENIED?' : ''}`);
+    } catch (e) {
+      const failed = recordError(ERRORS, { version: MILESTONE_VERSION, phase: 'probe', role, route: route.path, label: route.label, error: e, secrets: [PASSWORD] });
+      console.log(`${role} ${route.path} ERROR ${failed.error.slice(0, 120)}`);
+    }
   }
 }
 
@@ -261,9 +328,9 @@ if (cmd === 'measure') {
   const routes = buildRoutes(resolveIds());
   const byPath = new Map(routes.map((r) => [r.path, r]));
   const probe = jl(path.join(OUT, 'probe.jsonl'));
-  const openable = probe.filter((p) => !isDenied(p) && byPath.has(p.route));
+  const openable = probe.filter((p) => p.measurementVersion === MILESTONE_VERSION && !isDenied(p) && byPath.has(p.route));
   const file = path.join(OUT, 'runs.jsonl');
-  const done = new Set(jl(file).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
+  const done = new Set(jl(file).filter((r) => r.measurementVersion === MILESTONE_VERSION).map((r) => `${r.role}|${r.route}|${r.mode}|${r.run}`));
   const want = new Set(selectRoles());
   const rs = selectRoutes(routes).map((r) => r.path);
   for (const p of openable.filter((x) => want.has(x.role) && rs.includes(x.route))) {
@@ -272,7 +339,10 @@ if (cmd === 'measure') {
       try {
         const r = await loadOnce(p.role, p.route, mode === '4x');
         appendFileSync(file, JSON.stringify({ role: p.role, route: p.route, mode, run, ...r }) + '\n');
-      } catch (e) { console.log(`${p.role} ${p.route} ${mode}#${run} ERROR ${e.message.slice(0, 120)}`); }
+      } catch (e) {
+        const failed = recordError(ERRORS, { version: MILESTONE_VERSION, phase: 'measure', role: p.role, route: p.route, label: byPath.get(p.route).label, mode, run, error: e, secrets: [PASSWORD] });
+        console.log(`${p.role} ${p.route} ${mode}#${run} ERROR ${failed.error.slice(0, 120)}`);
+      }
     }
     console.log(`measured ${p.role} ${p.route}`);
   }
@@ -280,29 +350,14 @@ if (cmd === 'measure') {
 
 if (cmd === 'report') {
   const routes = buildRoutes(resolveIds());
-  const label = new Map(routes.map((r) => [r.path, r.label]));
-  const runs = jl(path.join(OUT, 'runs.jsonl'));
-  const groups = new Map();
-  for (const r of runs) { const k = `${r.role}|${r.route}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(r); }
-  const rows = [];
-  for (const [k, rs] of groups) {
-    const [role, route] = k.split('|');
-    const g = (mode, f) => median(rs.filter((x) => x.mode === mode).map(f));
-    rows.push({
-      role, route, label: label.get(route) ?? route,
-      reads: g('1x', (x) => x.reads), peak: g('1x', (x) => x.peak), reads4: g('4x', (x) => x.reads), peak4: g('4x', (x) => x.peak),
-      first1: g('1x', (x) => x.first), settled1: g('1x', (x) => x.settled), first4: g('4x', (x) => x.first), settled4: g('4x', (x) => x.settled),
-      n1: rs.filter((x) => x.mode === '1x').length, n4: rs.filter((x) => x.mode === '4x').length, capped: rs.some((x) => x.capped),
-      rs,
-    });
-  }
-  rows.sort((a, b) => (b.settled4 ?? 0) - (a.settled4 ?? 0));
+  const { rows, coverage: c, table } = buildReport({
+    roles: selectRoles(), routes: selectRoutes(routes), expectedRuns: Number(flag('runs', 3)), version: MILESTONE_VERSION, isDenied, quiet: QUIET, cap: SETTLE_CAP_MS,
+    probe: jl(path.join(OUT, 'probe.jsonl')), runs: jl(path.join(OUT, 'runs.jsonl')), errors: jl(ERRORS),
+  });
   writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify(rows));
-  const f = (v) => (v == null ? 'n/a' : String(Math.round(v)));
-  const out = ['| Route | Role | Reads (1x / 4x) | Peak in flight (1x / 4x) | First content ms (1x / 4x) | Settled ms (1x / 4x) |', '|---|---|---|---|---|---|'];
-  for (const r of rows) out.push(`| \`${r.label}\` | ${r.role} | ${f(r.reads)} / ${f(r.reads4)} | ${f(r.peak)} / ${f(r.peak4)} | ${f(r.first1)} / ${f(r.first4)} | ${f(r.settled1)} / ${f(r.settled4)}${r.capped ? ' (cap)' : ''} |`);
-  writeFileSync(path.join(OUT, 'table.md'), out.join('\n') + '\n');
+  writeFileSync(path.join(OUT, 'table.md'), table);
   console.log(`${rows.length} role-route rows -> ${path.join(OUT, 'table.md')}`);
+  console.log(`of ${c.listed} listed pairs: ${c.excluded} excluded, ${c.notProbed} not probed, ${c.probeFailed} probe failed, ${c.denied} denied, ${c.openable} openable (${c.complete} complete, ${c.partial} partial, ${c.notMeasured} not measured, ${c.withFailedRuns} with a failed run)`);
 }
 
 if (cmd === 'analyze') {

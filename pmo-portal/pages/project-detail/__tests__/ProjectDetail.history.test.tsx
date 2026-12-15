@@ -140,6 +140,8 @@ vi.mock('@/src/components/history/RecordHistory', () => ({
 vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => null }));
 
 import ProjectDetail from '../ProjectDetail';
+// The stage history is a lazy part: load it before the tests so opening it is not a cold load (#3524).
+await import('../StageHistory');
 
 const renderAt = async (path: string) => {
   window.history.replaceState({}, '', path);
@@ -247,7 +249,9 @@ describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Activity' })).getByTestId('record-history')).toBeInTheDocument();
     activityReads.history.mockReturnValue({ isPending: false });
     view.rerender(page(false));
-    expect(document.querySelector('[data-first-content="ready"]')).not.toBeNull();
+    // This test stubs the drawer body. Its request alone cannot mark the covered page ready.
+    expect(document.querySelector('[data-first-content="ready"]')).toBeNull();
+    expect(document.querySelector('[data-first-content="pending"]')).not.toBeNull();
     view.rerender(page(true));
     await screen.findByRole('dialog', { name: 'Activity' });
     expect(activityReads.project).toHaveBeenLastCalledWith('p1', true);

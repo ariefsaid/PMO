@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectDetail from '../ProjectDetail';
+import { OverviewContent } from '../lazyProjectChunks';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProjectFinances } from '@/src/lib/projectFinances';
 import { repositories } from '@/src/lib/repositories';
@@ -168,6 +169,9 @@ vi.mock('react-router', async (orig) => {
 });
 
 // ── render helper ────────────────────────────────────────────────────────────
+// These layout checks need the real Overview and its independently loaded deal header. Route tests cover the cold import separately.
+await Promise.all([import('../../sales/DealBand'), OverviewContent.preload()]);
+
 const freshClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const renderAt = async (path: string) => {
   const view = render(
@@ -211,7 +215,7 @@ describe('AC-IFW-RECORD-01: pre-win detail layout — sales levers above deliver
     await renderAt('/projects/opp1');
 
     // The DealBand "Project stage journey" stepper must be in the DOM (CW-1: "Deal" → "Project")
-    const projectJourney = screen.getByLabelText('Project stage journey');
+    const projectJourney = await screen.findByLabelText('Project stage journey');
     // The "Project journey" heading in DealBand card (CW-1: "Opportunity journey" → "Project journey")
     const projectJourneyHeading = screen.getByText('Project journey');
 

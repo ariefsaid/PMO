@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,13 +56,16 @@ describe('appFileCache build step (#3027)', () => {
     const plugin = appFileCache(root);
     (plugin.configResolved as (c: unknown) => void)({ root, build: { outDir: 'dist' } });
     const close = plugin.closeBundle as { handler: () => void };
+    vi.stubEnv('CF_PAGES_COMMIT_SHA', '00275a6ece9dfc1219f7113f58d6bf07354955d4');
     close.handler();
+    vi.unstubAllEnvs();
     const sw = fs.readFileSync(path.join(root, 'dist/sw.js'), 'utf8');
     const signal = JSON.parse(fs.readFileSync(path.join(root, 'dist/version.json'), 'utf8'));
     expect(sw).toContain(`'${signal.build}'`);
     expect(sw).toContain('"/assets/index-AAAAAAAA.js"');
     expect(sw).not.toContain('__PRECACHE_FILES__');
     expect(signal.maxAgeDays).toBe(7);
+    expect(signal.commit, 'the deployed commit, so a release waiter can match its tag').toBe('00275a6ece9dfc1219f7113f58d6bf07354955d4');
     expect(Date.parse(signal.builtAt)).not.toBeNaN();
     // a changed asset name is a changed build id
     expect(buildIdFor(['/assets/a-AAAAAAAA.js'], 'sw')).not.toBe(buildIdFor(['/assets/a-BBBBBBBB.js'], 'sw'));

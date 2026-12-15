@@ -103,22 +103,22 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
 }
 
 /** 2886: the organisation's locations that have a keeper (the send screen: a kept site's keeper sends; a destination needs a keeper). */
-export function useKeptLocations() {
+export function useKeptLocations(enabled = true) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['stock-kept-locations', currentUser?.org_id],
     queryFn: () => repositories.stock.master.listKeptLocations(),
-    enabled: Boolean(currentUser?.org_id),
+    enabled: enabled && Boolean(currentUser?.org_id),
   });
 }
 
 /** 2886: the site locations the signed-in site supervisor may send from (never a keeper right: posting stays with the keeper). */
-export function useMySupervisedSites() {
+export function useMySupervisedSites(enabled = true) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['stock-supervised-sites', currentUser?.org_id, currentUser?.id],
     queryFn: () => repositories.stock.master.listMySupervisedSites(),
-    enabled: Boolean(currentUser?.org_id && currentUser?.id),
+    enabled: enabled && Boolean(currentUser?.org_id && currentUser?.id),
   });
 }
 

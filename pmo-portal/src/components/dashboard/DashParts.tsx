@@ -62,7 +62,11 @@ export const WaitsOnYou: React.FC<{
   band?: boolean;
   /** Rows the loading and failed states hold, so the panel keeps its filled height (default 3). */
   skeletonRows?: number;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3 }) => {
+  /** Whether a read behind the placeholder has actually started. Defaults to `pending` for existing callers. */
+  waiting?: boolean;
+  /** A new read identity restarts the slow-wait message while this region stays pending. */
+  readKey?: string;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey }) => {
   const badge = count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
   const held = band ? 1 : skeletonRows;
@@ -79,7 +83,7 @@ export const WaitsOnYou: React.FC<{
         </span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
-        {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} className={bandHold} />
+        {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} />
           : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : (
@@ -90,7 +94,7 @@ export const WaitsOnYou: React.FC<{
               )}
         {(rows.length > 0 || lead) && (error
           ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
-          : pending && !lead ? <ListState variant="loading" shape="items" rows={1} /> : null)}
+          : pending && !lead ? <ListState variant="loading" shape="items" rows={1} waiting={waiting} readKey={readKey} /> : null)}
       </div>
     </Card>
   );
@@ -152,7 +156,9 @@ export const DashboardWaitsOnYou: React.FC<{
   overdueOnly?: boolean;
   skeletonRows?: number;
   tasksEnabled?: boolean;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true }) => {
+  waiting?: boolean;
+  readKey?: string;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, waiting, readKey }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
@@ -189,12 +195,16 @@ export const DashboardWaitsOnYou: React.FC<{
     void tasks.refetch();
   };
   const rowsWithTasks = [...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
+  const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';
+  const readWaiting = waiting ?? pending;
 
   return (
     <WaitsOnYou
       rows={rowsWithTasks}
       // A15: the person's own task rows never hold back rows (or lead items) that are already here.
       pending={pending || (tasks.isPending && rows.length === 0 && !lead)}
+      waiting={readWaiting || taskWaiting}
+      readKey={readKey}
       error={error || (tasks.isError && rows.length === 0 && !lead)}
       onRetry={retry}
       title={title}

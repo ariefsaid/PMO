@@ -159,7 +159,7 @@ const ProjectDetailBody: React.FC = () => {
   // The drawer can show history before the project shell exists. The shared query also lets the
   // drawer reuse the navigation prefetch instead of reading the first history page again.
   const history = useRecordHistory({ entityType: 'project', entityId: projectId, includeChildren: true, enabled: activityEntry });
-  const secondaryReady = !activityEntry || afterFirstData;
+  const secondaryReady = !activityEntry || !activityOpen || afterFirstData;
   const {
     data: project,
     isPending,
@@ -249,7 +249,9 @@ const ProjectDetailBody: React.FC = () => {
     </ProjectMoneyScopeContext.Provider>
   ) : null;
   const loadingView = (
-    <div data-first-content={activityEntry && !secondaryReady ? (history.isPending ? 'pending' : 'ready') : undefined}>
+    // The history request can finish before the drawer chunk mounts. Only its rendered
+    // result can release the opening gate, never this heading behind the drawer.
+    <div data-first-content={!secondaryReady ? 'pending' : undefined}>
       {activityEntry && !history.isPending ? (
         <h1>{t('projectDetail.activity.title', 'Activity')}</h1>
       ) : <>
@@ -319,7 +321,7 @@ const ProjectDetailBody: React.FC = () => {
 
   return (<>
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
-    <div>
+    <div data-first-content={!secondaryReady ? 'pending' : undefined}>
       {area === 'orders' && !isPipelineRecord && moneyInScope && may('view', 'workOrder') && <ProjectOrdersReadAhead projectId={project.id} />}
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       {!isPipelineRecord && showsOverview && <React.Suspense fallback={null}><ProjectPerformancePrefetch projectId={project.id} /></React.Suspense>}

@@ -5,13 +5,14 @@
  */
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 const dash = {
   active_projects: 2, active_delivery_projects: 2, risk_unchecked_projects: 0,
@@ -31,6 +32,15 @@ type Read = { data: unknown; isPending: boolean; isError: boolean };
 const ok = (data: unknown): Read => ({ data, isPending: false, isError: false });
 const pending: Read = { data: undefined, isPending: true, isError: false };
 const failed: Read = { data: undefined, isPending: false, isError: true };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
 const h = vi.hoisted(() => ({
   reads: {} as Record<string, { data: unknown; isPending: boolean; isError: boolean }>,
   role: 'Executive' as 'Executive' | 'Admin' | 'Finance',
@@ -46,10 +56,11 @@ const h = vi.hoisted(() => ({
   taskReadsEnabled: [] as Array<boolean | undefined>,
   invoiceReadsEnabled: [] as Array<boolean | undefined>,
   unbilledReadsEnabled: [] as Array<boolean | undefined>,
+  dashboardRefetch: vi.fn(() => Promise.resolve(undefined)),
 }));
 const read = (name: string) => {
   const result = h.reads[name] ?? ok({});
-  return { ...result, isLoading: result.isPending, refetch: vi.fn() };
+  return { ...result, isLoading: result.isPending, fetchStatus: result.isPending ? 'fetching' : 'idle', refetch: name === 'dashboard' ? h.dashboardRefetch : vi.fn() };
 };
 
 vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
@@ -202,7 +213,73 @@ beforeEach(() => {
   h.taskReadsEnabled = [];
   h.invoiceReadsEnabled = [];
   h.unbilledReadsEnabled = [];
+  h.dashboardRefetch = vi.fn(() => Promise.resolve(undefined));
   h.reads = { dashboard: ok(dash), pack: ok(pack), invoices: ok([invoice]), salesInvoices: ok([]), payments: ok([]), procurements: ok([]) };
+});
+
+it('keeps authorised content, focus, and quiet feedback until the dashboard read settles', async ({ onTestFinished }) => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  localStorage.setItem('home-layout', 'overview');
+  h.role = 'Admin';
+  const refreshRequest = deferred<undefined>();
+  h.dashboardRefetch = vi.fn(() => refreshRequest.promise);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>;
+  const view = render(tree());
+
+  const dashboard = document.querySelector('[data-company-role="Admin"]') as HTMLElement;
+  const refresh = within(dashboard).getByRole('button', { name: 'Refresh dashboard' });
+  const updating = () => within(dashboard).queryByText(loadingCopy().updating, { exact: true });
+  refresh.focus();
+  // Flush the zero-delay task that Testing Library schedules after a keyboard action.
+  const pressed = user.keyboard('{Enter}');
+  await vi.advanceTimersByTimeAsync(1);
+  await pressed;
+
+  expect(updating()).toHaveAttribute('role', 'status');
+  expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
+  expect(within(dashboard).getByTestId('project-health')).toHaveTextContent('River project');
+  expect(within(dashboard).getByRole('button', { name: 'Refresh dashboard' })).toBe(refresh);
+  expect(refresh).toHaveFocus();
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+  expect(updating()).toBeVisible();
+
+  await act(async () => {
+    refreshRequest.resolve(undefined);
+    await refreshRequest.promise;
+  });
+  expect(updating()).not.toBeInTheDocument();
+  expect(within(dashboard).getByRole('region', { name: 'Company figures' })).toHaveTextContent('$8M');
+  expect(refresh).toHaveFocus();
+  expect(h.dashboardRefetch).toHaveBeenCalled();
+  view.unmount();
+});
+
+it('clears the refresh status promptly when the dashboard read rejects', async () => {
+  h.role = 'Admin';
+  const refreshRequest = deferred<undefined>();
+  h.dashboardRefetch = vi.fn(() => refreshRequest.promise);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <QueryClientProvider client={client}><MemoryRouter><ToastProvider><CompanyDashboard role="Admin" /></ToastProvider></MemoryRouter></QueryClientProvider>;
+  const view = render(tree());
+
+  const dashboard = document.querySelector('[data-company-role="Admin"]') as HTMLElement;
+  const refresh = within(dashboard).getByRole('button', { name: 'Refresh dashboard' });
+  const updating = () => within(dashboard).queryByText(loadingCopy().updating, { exact: true });
+  refresh.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(updating()).toHaveAttribute('role', 'status');
+
+  await act(async () => {
+    refreshRequest.reject(new Error('dashboard refresh failed'));
+    await refreshRequest.promise.catch(() => undefined);
+  });
+  await waitFor(() => expect(updating()).not.toBeInTheDocument(), { timeout: 500 });
+  expect(refresh).toHaveFocus();
+  view.unmount();
 });
 
 it('reuses the waiting snapshot for company invoice and unbilled facts while keeping the dashboard first', () => {
@@ -228,6 +305,20 @@ it('does not start the waiting snapshot before the first dashboard read settles,
   h.reads.dashboard = pending;
   renderAdmin();
   expect(h.snapshotEnabled).toBe(false);
+});
+
+it('keeps the company waits placeholder quiet while the shell gate disables its read', () => {
+  h.snapshotPending = true;
+  renderGated(false, 'overview');
+  const waits = screen.getByTestId('waits-on-you');
+  expect(within(waits).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+  expect(within(waits).queryByRole('status')).not.toBeInTheDocument();
+});
+
+it('marks a failed first dashboard read as an error, not as ready content', () => {
+  h.reads.dashboard = failed;
+  renderAdmin();
+  expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'error');
 });
 
 it('shows the admin company figures while the waiting snapshot is pending, then fills the waiting panel', () => {
@@ -373,7 +464,7 @@ describe('#3490 the plan chart and the project health table wait for the first d
     renderGated(false, 'focused');
     await openAnalysis();
     const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
-    expect(within(plan).getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(within(plan).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     // The same chart-shaped placeholder the card already uses while its read is pending.
     expect(plan.querySelector('[data-skeleton-shape="chart"]')).not.toBeNull();
     expect(screen.queryByText('No projects to compare yet')).toBeNull();
@@ -391,6 +482,7 @@ describe('#3490 the plan chart and the project health table wait for the first d
     renderGated(false, 'overview');
     const health = screen.getByTestId('project-health');
     expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
+    expect(within(health).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     expect(within(health).queryByRole('link', { name: /River project/ })).toBeNull();
   });
 

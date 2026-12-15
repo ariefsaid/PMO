@@ -1,3 +1,4 @@
+import { ListState } from '@/src/components/blocks/ListState';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,12 +9,16 @@ import { formatClockTime, formatDay } from '@/src/lib/format';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { SectionHeader } from '@/src/components/blocks/SectionHeader';
 import { CommentComposer } from './CommentComposer';
+import { classifyReadError } from '@/src/lib/analytics/openAttribution';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 export interface CommentsSectionProps {
   entityType: CommentEntityType;
   entityId: string;
   /** Omit the section title when the host already names the area (e.g. the project Activity tab). */
   hideTitle?: boolean;
+  /** The selected Comments view owns readiness in a direct Activity drawer. */
+  firstContent?: boolean;
   /** The record activity card places its composer in the fixed footer. */
   hideComposer?: boolean;
 }
@@ -22,20 +27,44 @@ export interface CommentsSectionProps {
  * Plain-text comments on a project or task (#790): newest last, author + relative time, `@` picks an
  * org member. RLS is the authority (readers of the parent read/post; only the author deletes).
  */
-export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false }) => {
+export const CommentsSection: React.FC<CommentsSectionProps> = (props) => {
+  const { currentUser } = useAuth();
+  // A draft and a pending deletion belong to the same viewer and record as the list.
+  const key = JSON.stringify([currentUser?.org_id, currentUser?.id, props.entityType, props.entityId]);
+  return <CommentThread key={key} {...props} />;
+};
+
+const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const comments = useComments(entityType, entityId);
   const { remove } = useCommentMutations(entityType, entityId);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
+  // A re-read of the same view failed for a passing reason (network, timeout, server): the comments this viewer
+  // already received stay, with a retry beside them. A sign-in or permission refusal keeps nothing.
+  const failure = comments.isError ? classifyReadError(comments.error) : null;
+  const transientFailure = failure === 'network' || failure === 'server' || failure === 'timeout';
+  const keptAfterFailure = comments.isError && comments.data !== undefined && transientFailure;
+  const failed = comments.isError && !keptAfterFailure;
+  const retry = () => void comments.refetch();
+  const loadError = t('comments.loadError', "Couldn't load comments. Try again shortly.");
+
+  const state = comments.isPending ? 'pending' : failed ? 'error' : 'ready';
+
   return (
-    <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section">
+    <section aria-label={t('comments.title', 'Comments')} data-testid="comments-section" data-first-content={firstContent ? state : undefined}>
       {!hideTitle && <SectionHeader title={t('comments.title', 'Comments')} />}
-      {comments.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('comments.loading', 'Loading comments…')}</p>
-      ) : comments.isError ? (
-        <p role="alert" className="text-sm text-destructive-text">{t('comments.loadError', "Couldn't load comments. Try again shortly.")}</p>
+      {comments.isPending ? (
+        <ListState
+          variant="loading"
+          rows={2}
+          loadingLabel={t('comments.loading', 'Loading comments…')}
+          waiting={comments.fetchStatus === 'fetching'}
+          readKey={JSON.stringify([currentUser?.org_id ?? null, entityType, entityId])}
+        />
+      ) : failed ? (
+        <ListState variant="error" quiet title={loadError} onRetry={retry} />
       ) : (comments.data ?? []).length === 0 ? (
         <p className="mb-4 text-sm text-muted-foreground">{t('comments.empty', 'No comments yet.')}</p>
       ) : (
@@ -62,6 +91,13 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, en
           })}
         </ul>
       )}
+      {/* Sits in the gap under the comments, so it moves nothing when it appears. */}
+      {!comments.isPending && !failed && (
+        <div className="relative">
+          <p role="status" className="absolute bottom-0 left-0 text-control text-muted-foreground">{comments.isFetching ? loadingCopy().updating : null}</p>
+        </div>
+      )}
+      {keptAfterFailure && <ListState variant="error" quiet title={loadError} onRetry={retry} />}
 
       {hideComposer ? remove.isError && <p role="alert" className="text-sm text-destructive-text">{t('comments.deleteError', "Couldn't delete the comment.")}</p> : <CommentComposer entityType={entityType} entityId={entityId} deleteError={remove.isError} />}
 

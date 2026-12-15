@@ -303,8 +303,10 @@ curl -s https://<ref>.supabase.co/functions/v1/health            # must report t
 
 Function secrets (`OPENROUTER_API_KEY`, `AGENT_ALLOWED_ORIGIN`, the Telegram/BetterStack ones) are set once
 with `supabase secrets set` and survive redeploys. Order for a promote: DB (`db-push-prod.sh`) → functions →
-frontend (`git push origin <main sha>:refs/heads/production`) — DB-ahead-of-FE is safe, FE-ahead-of-DB is not.
-Then the hosted-grant sweep (§ Prod migration state). State of what is deployed: `supabase functions list`
+frontend — DB-ahead-of-FE is safe, FE-ahead-of-DB is not. The frontend step is
+`OWNER_OK="<owner's words>" scripts/ship-prod.sh <tag>`: it pushes the tag's commit to `production`, waits until
+the live `version.json` names that commit, then runs the hosted-grant sweep (§ Prod migration state;
+`--sweep-only` runs the sweep alone). State of what is deployed: `supabase functions list`
 and the health endpoint, never this file.
 
 **Who runs which step (updated 2026-10-14).** The auto-mode safety check has varied: on 2026-10-09 it refused the
@@ -714,7 +716,7 @@ commands that are the answer (`git rev-parse origin/{production,main,dev}`, the 
 DB at **`0282`** (`0262`–`0282` pushed 2026-10-09 under an explicit owner deploy instruction); all 24 edge functions
 stamped `97c00cf7`. Earlier snapshots and release history: `docs/history.md`.
 
-⚑ **After every prod push, run the hosted-grant sweep** — hosted Supabase grants EXECUTE to `anon` and
+⚑ **After every prod push, run the hosted-grant sweep** (`scripts/ship-prod.sh` runs it) — hosted Supabase grants EXECUTE to `anon` and
 `authenticated` on every `public` function by default; local Docker does not, so a local proof certifies
 nothing about production. Query `has_function_privilege('anon'|'authenticated', oid, 'EXECUTE')` over
 `prosecdef and prorettype <> 'trigger'` in `public`, diff against local, and **probe the hits with the anon

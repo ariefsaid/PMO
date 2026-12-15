@@ -1,0 +1,8 @@
+{
+  "page": "Loading page",
+  "loading": "Loading…",
+  "slow": "Still loading this page…",
+  "sectionSlow": "This section is taking longer than usual…",
+  "updating": "Updating…",
+  "auth": "Authenticating…"
+}

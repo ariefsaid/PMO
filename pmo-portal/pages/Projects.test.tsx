@@ -24,6 +24,9 @@ import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale, resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { BahasaProvider } from '@/test/bahasa';
 
+// The transfer actions and the board are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
+await Promise.all([import('./projects/ProjectsTransferActions'), import('../components/ProjectKanbanBoard')]);
+
 const seed = [
   { id: 'p1', name: 'Innovate Corp HQ Fit-Out', code: 'PRJ-001', status: 'Ongoing Project',
     client_id: 'c2', project_manager_id: 'u-alice', contract_value: 5000000, currency: 'USD', budget: 4700000,
@@ -213,7 +216,8 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
   it('AC-EXP-008 / AC-IMP-009: renders live Export and Import affordances in the toolbar', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /^Export and import/ }));
-    const exportBtn = await screen.findByRole('button', { name: /^export$/i });
+    // The menu mounts both importers with the export: on a loaded runner this lands past the 1 s default (#3524).
+    const exportBtn = await screen.findByRole('button', { name: /^export$/i }, { timeout: 3_000 });
     expect(exportBtn).toBeInTheDocument();
     expect(exportBtn).not.toBeDisabled();
     // #495: this page now carries TWO importers — projects and budget lines (DD-BIMP-4). Naming

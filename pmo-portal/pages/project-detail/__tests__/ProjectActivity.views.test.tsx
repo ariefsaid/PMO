@@ -48,6 +48,14 @@ describe('ProjectActivity views', () => {
     view.rerender(page(true, true));
     expect(screen.getByTestId('record-history')).toHaveAttribute('data-references-ready', 'true');
   });
+  it('opens Comments on the first tap while the history is still pending', async () => {
+    render(<AfterFirstDataContext.Provider value={false}><MemoryRouter>
+      <ProjectActivity projectId="p1" deferSecondary />
+    </MemoryRouter></AfterFirstDataContext.Provider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Comments' }));
+    expect(screen.getByText('Project comments')).toBeVisible();
+  });
+
   it('switches between All, Comments, and Changes while keeping record filters on history views', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><ProjectActivity projectId="p1" /></MemoryRouter>);

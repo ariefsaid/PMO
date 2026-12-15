@@ -98,6 +98,8 @@ vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectManagementOverview
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectIdentity: () => ({ data: [] }), useProjects: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 
 import ExecutiveDashboard from '../ExecutiveDashboard';
+// The company dashboard is a lazily loaded part; load it before the tests so the first render is not cold (#3524).
+await import('@/src/components/dashboard/hub/company/CompanyDashboard');
 
 const mountPage = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
