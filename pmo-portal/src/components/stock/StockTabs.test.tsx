@@ -34,12 +34,19 @@ describe('the stock section strip', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['On hand', 'Materials', 'Documents', 'Ledger', 'Reorder', 'Usage standards', 'At risk']);
   });
 
-  it('keeps stock navigation on the opening stock screen', () => {
+  it('keeps the same tabs on the opening stock screen: it is not a tab', () => {
     realRole = 'Admin';
     renderStrip('/stock/opening');
     expect(screen.getByRole('link', { name: 'Ledger' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'On hand' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Opening stock' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Opening stock' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the same tabs on the move leftover screen: it is not a tab', () => {
+    realRole = 'Admin';
+    renderStrip('/stock/work-order-transfer');
+    expect(screen.queryByRole('link', { name: 'Move leftover between work orders' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'On hand' })).toBeInTheDocument();
   });
 
   it('offers a way back when the section strip is scrolled', async () => {

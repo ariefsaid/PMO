@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
 const itemEligibility = vi.hoisted(() => ({ data: true, isPending: false, isError: false, isFetching: false, refetch: vi.fn() }));
 const recordPush = vi.hoisted(() => ({ status: 'idle' as string, error: null }));
+const linkedDocumentModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('./procurement/LinkErpDocumentsDialog', async (importOriginal) => {
+  linkedDocumentModule.loaded = true;
+  return importOriginal<typeof import('./procurement/LinkErpDocumentsDialog')>();
+});
 vi.mock('@/src/hooks/useProcurementFilesBatch', () => ({ useProcurementFilesBatch: () => ({ data: undefined, isError: false }) }));
 // #1671: the shared ownership mock plus the org-binding answer the Void bill control reads; unset reads as "not known" (control hidden).
 const orgBinding = vi.hoisted(() => ({ bound: null as boolean | null }));
@@ -435,6 +440,14 @@ const chooseRecordKind = async (label: string) => {
   await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
   await userEvent.click(await screen.findByRole('menuitem', { name: label }));
 };
+
+it('opens purchase details without loading the accounting document linking dialog', () => {
+  mockEffectiveRole = 'Finance';
+  detailState.data = { ...baseProcurement };
+  renderPage('proc-001', 'details');
+  expect(screen.getByTestId('procurement-detail-dl')).toBeInTheDocument();
+  expect(linkedDocumentModule.loaded).toBe(false);
+});
 
 it('AC-PURCHASE-READ lets the procurement manager inspect another manager’s order without gaining actions', () => {
   mockEffectiveRole = 'Project Manager';

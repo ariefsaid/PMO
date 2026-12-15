@@ -143,9 +143,9 @@ export const STATUS_MAP = {
   },
   salesInvoice: {
     Draft: e('neutral', (t) => t('status:salesInvoice.draft', 'Draft')),
-    Submitted: e('waiting', (t) => t('status:salesInvoice.submitted', 'Submitted')),
-    Unpaid: e('waiting', (t) => t('status:salesInvoice.unpaid', 'Unpaid')),
-    PartlyPaid: e('waiting', (t) => t('status:salesInvoice.partlyPaid', 'Partly paid')),
+    Submitted: e('neutral', (t) => t('status:salesInvoice.submitted', 'Submitted')),
+    Unpaid: e('neutral', (t) => t('status:salesInvoice.unpaid', 'Unpaid')),
+    PartlyPaid: e('neutral', (t) => t('status:salesInvoice.partlyPaid', 'Partly paid')),
     Overdue: e('exception', (t) => t('status:salesInvoice.overdue', 'Overdue')),
     Paid: e('done', (t) => t('status:salesInvoice.paid', 'Paid')),
     Cancelled: e('neutral', (t) => t('status:salesInvoice.cancelled', 'Cancelled')),

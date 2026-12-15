@@ -39,7 +39,7 @@ vi.mock('@/src/components/fx/FxEquivalent', () => ({
 // Mutable real-role box + project mutations (hoisted) — drive the edit/archive/value gating.
 const { roleBox, desktopBox, projectMutations } = vi.hoisted(() => ({
   roleBox: { value: 'Project Manager' },
-  desktopBox: { value: true },
+  desktopBox: { value: true, inline: undefined as boolean | undefined },
   projectMutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
     updateHeader: { mutateAsync: vi.fn(), isPending: false },
@@ -50,7 +50,7 @@ const { roleBox, desktopBox, projectMutations } = vi.hoisted(() => ({
 }));
 const orgTodayBox = vi.hoisted(() => ({ value: '2026-11-11' }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => orgTodayBox.value }));
-vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => desktopBox.value }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: (width?: number) => width === 640 ? desktopBox.inline ?? desktopBox.value : desktopBox.value }));
 // B-0.2: useProjectBudget is now called from ProjectDetailHeader to get the DERIVED
 // budget (Σ Active-version line-items). Default: 4_200_000 (real budget, not the
 // stale stored budget 4_700_000 on the onHand fixture).
@@ -151,6 +151,7 @@ beforeEach(() => {
   vatBox.isError = false;
   vatBox.refetch.mockReset();
   desktopBox.value = true;
+  desktopBox.inline = undefined;
   budgetBox.data = 4_200_000;
   budgetBox.isPending = false;
   budgetBox.isError = false;
@@ -984,6 +985,22 @@ describe('OD-TAX-4 / #856: the project VAT flag in the contract-value editor', (
 
 // ── AC-RD-HDR-001 (PD-A): compact strip, no prose in figure slots ─────────────────────
 describe('ProjectDetailHeader — compact strip (AC-RD-HDR-001)', () => {
+  it('loads the hidden phone facts only when Project details opens', async () => {
+    desktopBox.value = false;
+    const factReads = vi.fn();
+    const Fact = () => { factReads(); return <span>Phone project fact</span>; };
+    render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact facts={<Fact />} /></ToastProvider></MemoryRouter>);
+    expect(factReads).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    expect(await screen.findByText('Phone project fact')).toBeVisible();
+    expect(factReads).toHaveBeenCalled();
+  });
+  it('keeps inline facts at the small-screen breakpoint even before desktop layout', () => {
+    desktopBox.value = false;
+    desktopBox.inline = true;
+    render(<MemoryRouter><ToastProvider><ProjectDetailHeader project={onHand} compact facts={<span>Inline project fact</span>} /></ToastProvider></MemoryRouter>);
+    expect(screen.getByText('Inline project fact')).toBeVisible();
+  });
   const tileLabels = () => screen.getAllByTestId('stat-tile').map((tile) => tile.firstElementChild?.textContent);
   const tileFor = (label: string) => screen.getAllByTestId('stat-tile').find((tile) => tile.firstElementChild?.textContent === label)!;
 

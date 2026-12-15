@@ -9,7 +9,7 @@ import type { LinesReserve } from './linesLoadingHeights';
 export const StockLinesLoading: React.FC<{ reserve: LinesReserve }> = ({ reserve }) => (
   <div
     data-testid="stock-lines-loading"
-    className="min-h-[var(--lines-phone)] rounded-lg border border-border bg-card md:min-h-[var(--lines-md)]"
+    className="min-h-[var(--lines-phone)] rounded-card border border-border bg-card md:min-h-[var(--lines-md)]"
     style={{ '--lines-phone': `${reserve.phone}px`, '--lines-md': `${reserve.md}px` } as React.CSSProperties}
   >
     <ListState variant="loading" rows={4} />

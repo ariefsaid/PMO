@@ -1,3 +1,4 @@
+import { DisclosurePicker } from '@/src/components/blocks/DisclosurePanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
@@ -128,7 +129,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   return (
     <ListPage sectionNavigation={<EquipmentNavigation />} title={t('equipment:availability.title', 'Availability')} help={help}
       count={!assets.isPending && !assets.isError && !assets.hasNextPage ? loaded.length : undefined}
-      countLine={!assets.isPending && !assets.isError && assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : undefined}
+      countLine={assets.isPending || assets.isError ? undefined : assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : t('equipment:availability.countLine', { count: loaded.length, defaultValue_one: '{{count}} machine', defaultValue_other: '{{count}} machines' })}
       filters={canCheck ? <ViewToggle semantics="toggle" ariaLabel={t('equipment:availability.views', 'Availability views')} value={view} onChange={setView}
         options={[{ value: 'status', label: t('equipment:availability.statusHeading', 'Equipment status') }, { value: 'check', label: t('equipment:availability.checkHeading', 'Rental invoice check') }]} /> : undefined}>
       <RecordStack>
@@ -153,13 +154,10 @@ const EquipmentAvailabilityScreen: React.FC = () => {
             <div className="w-40"><SelectField label={t('equipment:availability.interval', 'Metric interval')} value={grain} onChange={(v) => setGrain(v as 'day' | 'week' | 'month')} options={[{ value: 'day', label: t('equipment:availability.day', 'Day') }, { value: 'week', label: t('equipment:availability.week', 'Week') }, { value: 'month', label: t('equipment:availability.month', 'Month') }]} /></div>
             <div className="w-44"><DateField label={t('equipment:availability.metricFrom', 'Metric period from')} value={metricFrom} onChange={setMetricFrom} /></div>
             <div className="w-44"><DateField label={t('equipment:availability.metricTo', 'Metric period to')} value={metricTo} onChange={setMetricTo} /></div>
-            <details className="relative min-h-10 self-end">
-              <summary className="touch-target inline-flex cursor-pointer items-center rounded-md border border-border px-3">{metricAssets.length ? t('equipment:availability.metricAssetsCount', 'Machines: {{count}}', { count: metricAssets.length }) : t('equipment:availability.metricAssets', 'Assets for metrics')}</summary>
-              <div className="mt-2 grid gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-2">
+            <DisclosurePicker label={metricAssets.length ? t('equipment:availability.metricAssetsCount', 'Machines: {{count}}', { count: metricAssets.length }) : t('equipment:availability.metricAssets', 'Assets for metrics')}>
                 <p className="text-muted-foreground sm:col-span-2">{t('equipment:availability.allWhenNone', 'Select none to show all on this page.')}</p>
                 {rows.map((a) => <Checkbox key={a.id} label={`${a.code} ${a.name}`} checked={metricAssets.includes(a.id)} onChange={(checked) => setMetricAssets((selected) => checked ? [...selected, a.id] : selected.filter((id) => id !== a.id))}>{a.code} {a.name}</Checkbox>)}
-              </div>
-            </details>
+            </DisclosurePicker>
           </div>
           {metrics.isError && <p role="alert" className="px-[var(--panel-inset)] pb-3">{t('equipment:availability.metricsError', 'Could not load metrics for this period.')}</p>}
           <DataTable<MetricRow> embedded rows={metricRows} columns={metricColumns} rowKey={(m) => `${m.asset_id}-${m.bucket_start}`} tableId="equipment-metrics"

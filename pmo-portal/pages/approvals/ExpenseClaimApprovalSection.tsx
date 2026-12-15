@@ -88,7 +88,7 @@ export const ExpenseClaimApprovalSection: React.FC = () => {
                 {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
                 <span className="text-muted-foreground">{claim.claimant?.full_name ?? '—'}</span>
                 <span className="tabular-nums">{formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</span>
-                <Link to={`/expenses/${claim.id}`} className={buttonClasses('primary', 'sm')}>{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
+                <Link to={`/expenses/${claim.id}`} className={buttonClasses('outline', 'sm')}>{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
                 <Button variant="outline" size="sm" aria-expanded={evidenceClaimId === claim.id} onClick={() => setEvidenceClaimId((current) => current === claim.id ? null : claim.id)}>
                   {t('expenses.approvals.previewEvidence', 'Preview claim evidence')}
                 </Button>

@@ -1,11 +1,19 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { FormLine, FormLineFigure, FormLines } from '../FormLines';
+import { FormLine, FormLineControl, FormLineFigure, FormLines } from '../FormLines';
 import { DrawerSection, DrawerTotals } from '../Drawer';
 import { TextField } from '@/src/components/blocks/fields';
 
 describe('FormLines', () => {
+  it('keeps a line label, input and unit within the flexible control row', () => {
+    render(<FormLineControl label="Concrete" unit="m3"><input aria-label="Concrete" /></FormLineControl>);
+    const input = screen.getByRole('textbox', { name: 'Concrete' });
+    const row = input.closest('label');
+    expect(row).toHaveClass('min-w-0', 'max-w-full', 'grid');
+    expect(row).toHaveTextContent('m3');
+  });
+
   it('puts the column headings out of the accessibility tree and keeps the figure label for a phone', () => {
     const { container } = render(
       <FormLines columns="1fr 5rem" heads={[{ label: 'Item' }, { label: 'Qty', numeric: true }]}>

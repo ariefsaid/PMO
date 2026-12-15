@@ -110,10 +110,11 @@ const MeetingDetail: React.FC = () => {
   if (!meeting) {
     return (
       <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
         <div data-testid="meeting-not-found">
           <ListState
             variant="empty"
+            framed
+            action={{ label: t('common:shell.backBar.label', 'Back to {{label}}', { label: backLabel }), onClick: goBack }}
             icon="cal"
             title={t('meetingDetail.notFound.title', 'Meeting not found')}
             sub={t(

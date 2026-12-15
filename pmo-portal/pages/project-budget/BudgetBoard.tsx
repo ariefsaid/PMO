@@ -270,7 +270,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
     >{Math.round(row.used)}%</ProgressCell>
   );
   const statusBadge = (row: BudgetBoardRow) => row.status && row.openable
-    ? <StatusBadge tone={STATUS_TONE[row.status.tone]}>{row.status.label}</StatusBadge>
+    ? <StatusBadge tone={row.status.tone === 'neutral' ? 'neutral' : STATUS_TONE[row.status.tone]}>{row.status.label}</StatusBadge>
     : null;
   const rowMenu = (row: BudgetBoardRow) => row.menu.length === 0 ? null : (
     <DropdownMenu>
@@ -605,6 +605,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       {/* 390: the work (view, version, categories) comes first and the figures close the board, so the work is above the fold. */}
       <ListPage
         embedded
+        viewsOwnRow
         title={title}
         countLine={view === 'actual' && rows !== null ? t('finance:budgetCategoryCount', { count: shownRows.length, defaultValue_one: '{{count}} budget category', defaultValue_other: '{{count}} budget categories' }) : undefined}
         pagination={view === 'actual' && rows !== null ? { page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } } : undefined}

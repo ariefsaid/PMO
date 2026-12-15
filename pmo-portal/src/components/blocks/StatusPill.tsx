@@ -25,14 +25,14 @@ export type StatusVariant =
 type PillTone = { variant: LibraryBadgeProps['variant']; className?: string };
 
 const STYLES: Record<StatusVariant, PillTone> = {
-  open: { variant: 'primary-light' },
+  // Open, in-flight and categorical states are normal: neutral grey. Colour is for done, waiting and exceptions.
+  open: { variant: 'secondary' },
   won: { variant: 'success-light' },
   lost: { variant: 'destructive-light' },
   // Overdue is red, same as `lost` (screen rule: overdue / over budget / rejected = red).
   overdue: { variant: 'destructive-light' },
   warn: { variant: 'warning-light' },
-  // The library has no violet badge: a light outline in the violet status tokens.
-  violet: { variant: 'outline', className: 'border-transparent bg-status-violet-surface text-status-violet-text' },
+  violet: { variant: 'secondary' },
   progress: { variant: 'secondary' },
   neutral: { variant: 'secondary' },
   draft: { variant: 'secondary' },
@@ -75,12 +75,12 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
   return (
     <LibraryBadge
       variant={s.variant}
-      size="lg"
-      radius="full"
+      size="default"
+      radius="default"
       className={cn(
-        ({ open: BADGE_TONE.info, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.accent, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
-        'h-auto min-h-5.5 min-w-0 max-w-full font-normal',
-        !wrap && 'whitespace-nowrap',
+        ({ open: BADGE_TONE.neutral, won: BADGE_TONE.positive, lost: BADGE_TONE.danger, overdue: BADGE_TONE.danger, warn: BADGE_TONE.warning, violet: BADGE_TONE.neutral, progress: BADGE_TONE.neutral, neutral: BADGE_TONE.neutral, draft: BADGE_TONE.neutral, superseded: BADGE_TONE.neutral })[variant],
+        'min-w-0 max-w-full rounded-badge border font-medium',
+        wrap ? 'h-auto min-h-5' : 'h-5 whitespace-nowrap',
         className
       )}
       style={style}
@@ -111,14 +111,16 @@ export const StatusPill: React.FC<StatusPillProps> = (props) =>
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   /** Active context (e.g. active nav item) flips to the primary tint. */
   active?: boolean;
+  /** A count on a waiting attention surface. */
+  attention?: boolean;
 }
 
 /** Count badge: a quiet secondary library badge; primary tint in an active context. */
-export const Badge: React.FC<BadgeProps> = ({ active = false, className, children, ...rest }) => (
+export const Badge: React.FC<BadgeProps> = ({ active = false, attention = false, className, children, ...rest }) => (
   <LibraryBadge
     variant={active ? 'primary-light' : 'secondary'}
-    radius="full"
-    className={cn('font-normal tabular-nums', className)}
+    size={attention ? 'xl' : 'default'}
+    className={cn('rounded-badge font-medium tabular-nums', attention && 'border-0 bg-card py-0 text-control font-semibold leading-6 text-warning-foreground', className)}
     {...rest}
   >
     {children}

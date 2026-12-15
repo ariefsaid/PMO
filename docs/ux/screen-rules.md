@@ -69,7 +69,7 @@ name that home in your notes. If it has none, keep it lower on the page under a 
 ## Hierarchy (added 11 Nov after blind re-review C: "everything is 14px grey in white boxes; 87% of text is one size")
 The 14px floor fixed legibility and flattened the page. Levels must differ by more than one step, using size
 for figures, weight for titles and ONE muted grey for secondary text:
-1. Page title: 24px / 600.
+1. Page title: 20px / 600 (DESIGN.md, measured from the reference on 13 Dec 2026; was 24px).
 2. Key figure: 30px / 600, tabular: the largest thing in its card, larger than the page title's neighbours
    and never styled like a title.
 3. Card or section title: 16px / 600, foreground.

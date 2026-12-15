@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { KanbanColumn } from '../Kanban';
+import { KanbanCardSurface, KanbanColumn } from '../Kanban';
 
 describe('KanbanColumn drop state', () => {
+  it('keeps card actions inside the shared normal and drag surfaces', () => {
+    render(<><KanbanCardSurface data-testid="normal"><button>Open task</button></KanbanCardSurface><KanbanCardSurface overlay data-testid="overlay">Task being moved</KanbanCardSurface></>);
+    expect(screen.getByTestId('normal')).toContainElement(screen.getByRole('button', { name: 'Open task' }));
+    expect(screen.getByTestId('overlay')).toHaveClass('shadow-lg');
+  });
   it('AC-DND-012: shows a non-colour cue for allowed and blocked drop states', () => {
     const { rerender } = render(<KanbanColumn title="Tender" count={0} dropState="allowed" />);
     expect(screen.getByText('Drop to move here')).toBeInTheDocument();

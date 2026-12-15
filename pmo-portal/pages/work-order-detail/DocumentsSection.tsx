@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useViewerOnDemand } from '@/src/components/documents/viewerContext';
@@ -161,7 +162,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
       title={t('documents.title', 'Documents')}
       count={documents.length}
       headerSecondaryActions={slot.headerActions}
-      banner={slot.folderTree ? <div className="rounded-lg border border-border">{slot.folderTree}</div> : undefined}
+      banner={slot.folderTree ? <InsetSection as="div" variant="plain" flush>{slot.folderTree}</InsetSection> : undefined}
       searchConfig={{
         value: search,
         onChange: setSearch,

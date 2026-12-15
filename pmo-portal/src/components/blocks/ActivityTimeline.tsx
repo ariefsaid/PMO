@@ -41,3 +41,10 @@ export const ActivityTimelineItem: React.FC<ActivityTimelineItemProps> = ({ icon
     <div className="min-w-0">{children}</div>
   </li>
 );
+
+/** A decorative marker for a history event or a step in a status timeline. */
+export const TimelineDot: React.FC<{ state: 'done' | 'current' | 'future'; placement: 'history' | 'status' }> = ({ state, placement }) => (
+  <span aria-hidden="true" className={placement === 'history'
+    ? `relative z-10 mt-0.5 size-4 rounded-full border-2 box-border ${state === 'current' ? 'border-primary bg-background ring-[3px] ring-primary/15' : 'border-success bg-success'}`
+    : `absolute -left-7 top-0.5 size-4 rounded-full border-2 ${state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`} />
+);

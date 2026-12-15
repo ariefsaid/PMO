@@ -12,6 +12,17 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+const drawerModule = vi.hoisted(() => ({ loaded: false }));
+const formModule = vi.hoisted(() => ({ loaded: false }));
+vi.mock('../tabs/TaskRecordDrawer', async (importOriginal) => {
+  drawerModule.loaded = true;
+  return importOriginal();
+});
+vi.mock('../tabs/TaskFormModal', async (importOriginal) => {
+  formModule.loaded = true;
+  return importOriginal();
+});
+
 const { listState, profilesState, mutations } = vi.hoisted(() => ({
   listState: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   profilesState: { data: [] as unknown[], isPending: false, isError: false },
@@ -113,6 +124,19 @@ beforeEach(() => {
 });
 
 describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => {
+  it('loads the drawer and edit form when each is opened', async () => {
+    renderTab('Project Manager');
+    expect(screen.getByText('Survey the site')).toBeInTheDocument();
+    expect(drawerModule.loaded).toBe(false);
+    expect(formModule.loaded).toBe(false);
+    await userEvent.click(screen.getByText('Survey the site').closest('tr')!);
+    expect(await screen.findByRole('dialog', { name: 'Survey the site' })).toBeInTheDocument();
+    expect(drawerModule.loaded).toBe(true);
+    expect(formModule.loaded).toBe(false);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Survey the site' })).getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('dialog', { name: /Edit task/i })).toBeInTheDocument();
+    expect(formModule.loaded).toBe(true);
+  });
   it('AC-TWOP-007 filters project tasks by work order and none', async () => {
     listState.data = [{ ...seed[0], work_order_id: 'wo1' }, { ...seed[0], id: 't2', name: 'Unlinked task', work_order_id: null }];
     const { unmount } = renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?wo=wo1');

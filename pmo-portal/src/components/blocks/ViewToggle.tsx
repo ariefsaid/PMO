@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { type IconName } from '@/src/components/blocks/Icon';
 import { Tabs } from '@/src/components/blocks/Tabs';
+import { cn } from '@/src/components/shadcn/cn';
 
 export interface ViewOption<V extends string = string> {
   value: V;
@@ -35,6 +36,8 @@ export interface ViewToggleProps<V extends string = string> {
    * - `'toggle'`: `role="group"` container + `aria-pressed` toggle buttons.
    */
   semantics?: 'tabs' | 'toggle';
+  /** Wrap choices when every option should remain visible on narrow screens. */
+  wrap?: boolean;
   /** Choose the segmented switch or the underline used for section tabs. */
   variant?: 'segmented' | 'line';
 }
@@ -53,6 +56,7 @@ export function ViewToggle<V extends string = string>({
   showZeroCounts = false,
   semantics = 'tabs',
   variant = 'line',
+  wrap = false,
 }: ViewToggleProps<V>) {
   const idBase = useId();
   return (
@@ -65,7 +69,7 @@ export function ViewToggle<V extends string = string>({
       onChange={onChange}
       ariaLabel={ariaLabel}
       idBase={`view-${idBase}`}
-      className={className}
+      className={cn(wrap && 'h-auto flex-wrap [&>button]:min-h-11', className)}
       wrapperClassName="mb-0"
       labelClassName={labelClassName}
       showZeroCounts={showZeroCounts}

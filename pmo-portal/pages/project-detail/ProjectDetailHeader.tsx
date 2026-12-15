@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -301,7 +302,6 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   commitmentPending = false,
   commitmentError = false,
   onEditProject,
-  editIsPrimary = false,
   primaryAction,
   compact = false,
   editValueRequest = 0,
@@ -317,6 +317,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const { archive, remove, setContractValue } = useProjectMutations();
   const navigate = useNavigate();
   const isDesktopHeader = useIsDesktop();
+  const showInlineFacts = useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
   // Below this width the actions leave the name too little room beside its status, so the status drops under the name.
   const isWideHeader = useIsDesktop(1280);
@@ -582,7 +583,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // Phone keeps the header to one row: Edit moves into the menu there.
   const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
   const editButton = canEdit && !editInMenu ? (
-    <Button variant={editIsPrimary && !primaryRendered ? "primary" : "outline"} size="sm" className="touch-target" onClick={onEditProject}>
+    <Button variant="outline" size="sm" className="touch-target" onClick={onEditProject}>
       <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
@@ -676,7 +677,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
           <span className="-my-3 -mr-1.5 ml-auto shrink-0">{detailsPanel}</span>
         </span>
       ) : identityLine}
-      <div className="max-sm:hidden">{facts}</div>
+      {showInlineFacts && <div className="max-sm:hidden">{facts}</div>}
     </div>
   );
   const actions = compact ? (
@@ -834,7 +835,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
 
       {/* UIP-006: one compact read strip, with the explicit edit/lock next to Contract.
           The editor and its confirm remain unchanged; no finance or authority changes. */}
-      {compact && valueEditing && isFinanceForward && <div className="mb-4 rounded-lg border border-border p-4">{sodRow}</div>}
+      {compact && valueEditing && isFinanceForward && <InsetSection as="div" variant="plain" className="mb-4">{sodRow}</InsetSection>}
       {!compact && isDelivery && isFinanceForward && (
         <>
           <ProjectFinancialSummary

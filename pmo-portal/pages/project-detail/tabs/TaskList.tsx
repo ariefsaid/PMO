@@ -130,7 +130,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       label: t('projectDetail.tasks.column.status', 'Status'),
       sortKey: 'status',
       sortValue: (task) => STATUSES.indexOf(task.status),
-      size: 150,
+      size: 120,
       cell: (task) => rollups.has(task.id) ? <RollupProgress rollup={rollups.get(task.id)!} /> : (
         <TaskStatusCell
           task={task}
@@ -147,7 +147,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       label: t('projectDetail.tasks.column.assignee', 'Assignee'),
       sortKey: 'assignee',
       sortValue: (task) => task.assignee?.full_name?.toLocaleLowerCase() ?? null,
-      size: 180,
+      size: 130,
       cell: (task) => {
         if (!task.assignee) return <span className="text-muted-foreground">{t('projectDetail.tasks.unassigned', 'Unassigned')}</span>;
         return <span className="flex min-w-0 items-center gap-2" title={task.assignee.full_name}>
@@ -162,7 +162,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       label: t('projectDetail.tasks.column.priority', 'Priority'),
       sortKey: 'priority',
       sortValue: (task) => (task.priority ? PRIORITY_ORDER.indexOf(task.priority) : null),
-      size: 100,
+      size: 80,
       cell: (task) => task.priority
         ? <Badge title={t('projectDetail.tasks.prioritySource', 'Source: task priority field')} className={`font-normal ${PRIORITY_TONE[task.priority] ?? ''}`}>{task.priority}</Badge>
         : null,
@@ -173,7 +173,7 @@ function buildTaskColumns(t: TFunction, deps: TaskColumnDeps, tree: TaskTreeView
       label: t('projectDetail.tasks.column.due', 'Due'),
       sortKey: 'due',
       sortValue: (task) => task.end_date,
-      size: 200,
+      size: 180,
       cell: (task) => {
         if (rollups.has(task.id)) return <RollupDates rollup={rollups.get(task.id)!} />;
         if (!task.end_date) return <span className="text-muted-foreground max-md:hidden">—</span>;

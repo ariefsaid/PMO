@@ -85,12 +85,12 @@ describe('StockDocuments (AC-STK-032)', () => {
     await screen.findByText('ISS-1');
 
     // The count is asked once the first page is known to be full, so the total arrives a beat after the list.
-    expect((await screen.findAllByText('Showing 1–50 of 51')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Showing 1 to 50 of 51')).length).toBeGreaterThan(0);
     expect(documents.count).toHaveBeenCalledWith({});
     expect(screen.queryByText('Documents 50')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('ISS-51')).toBeInTheDocument();
-    expect(screen.getAllByText('Showing 51–51 of 51').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Showing 51 to 51 of 51').length).toBeGreaterThan(0);
   });
 
   it('the kind chip reaches the list call (#3285: filters are chips and pills on the list block)', async () => {

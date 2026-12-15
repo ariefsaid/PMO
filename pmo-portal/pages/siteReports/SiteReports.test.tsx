@@ -111,7 +111,7 @@ describe('site reports list', () => {
   it('shows Showing x of y from the status counts', () => {
     h.rows = [row('a', 'submitted')];
     renderAt('/site-reports?status=submitted');
-    expect(screen.getByText('Showing 1–1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 1 of 3')).toBeInTheDocument();
   });
 
   // FR-RSD-003 (28 Nov ruling): the field role (Engineer) validates by default, so the Waiting to validate tab is theirs too.

@@ -1,3 +1,4 @@
+import { FormPanel } from '@/src/components/blocks/form';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -126,7 +127,7 @@ const CheckpointRow: React.FC<{ row: DayCheckpoint; now: Date; isCurrent: boolea
       )}
       {error && <p role="alert" className="text-foreground">{error}</p>}
       {open && mayRecord && (
-        <div className="mt-2 space-y-3 rounded-md border border-border p-3" data-testid="checkpoint-record-panel">
+        <FormPanel className="mt-2 space-y-3" data-testid="checkpoint-record-panel">
           <input ref={input} type="file" accept="image/*" capture="environment" className="sr-only" data-testid="checkpoint-photo-input"
             aria-label={t('checkpoints.file', 'Photo file')}
             onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; if (f) setFile(f); }} />
@@ -138,7 +139,7 @@ const CheckpointRow: React.FC<{ row: DayCheckpoint; now: Date; isCurrent: boolea
           </div>
           <TextArea label={t('checkpoints.note', 'Note (optional)')} value={note} onChange={setNote} maxLength={500} />
           <Button variant="primary" onClick={() => void submit()} loading={record.isPending} disabled={needPhoto}>{t('checkpoints.confirm', 'Record now')}</Button>
-        </div>
+        </FormPanel>
       )}
     </li>
   );

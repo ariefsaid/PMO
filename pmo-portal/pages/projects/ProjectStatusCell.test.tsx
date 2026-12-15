@@ -11,8 +11,8 @@ describe('ProjectStatusCell lateness', () => {
   ] as const)('under %s, says how far past the end date without adding a second status', (_label, exception) => {
     const { container } = render(<ProjectStatusCell state="Ongoing Project" exception={exception} lateDays={107} />);
     expect(screen.getByText('107 days past end date')).toBeInTheDocument();
-    // The status pill is the row's only status mark; lateness is text beside it, not another pill.
-    expect(container.querySelectorAll('.rounded-full').length).toBe(1);
+    // The status badge is the row's only status mark; lateness is text beside it, not another badge.
+    expect(container.querySelectorAll('.rounded-badge').length).toBe(1);
   });
 
   it('counts a single day in the singular', () => {

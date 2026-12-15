@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 import { useProcurementGates } from '@/src/hooks/useProcurementGates';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 
 /**
  * What can hold a supplier bill, said on the bill form before it is saved: the organisation's receipt-before-bill rule, and
@@ -17,16 +18,16 @@ export const BillHoldNotice: React.FC<{ hasReceipt: boolean }> = ({ hasReceipt }
   return (
     <div className="space-y-2" data-testid="bill-hold-notice">
       {ruleHolds && (
-        <p role="status" className="rounded-md border border-border bg-secondary p-2 text-control" data-testid="bill-hold-rule">
+        <StatusNotice tone="warning" flow role="status" data-testid="bill-hold-rule">
           <b>{t('billHold.rule.title', 'This bill is held by a purchase rule.')}</b>{' '}
           {t('billHold.rule.body', 'Your organisation requires a receipt before a supplier bill. Record the receipt first. An Admin can change the rule in Administration, Accounting, Purchase rules.')}
-        </p>
+        </StatusNotice>
       )}
       {matchOn && (
-        <p role="status" className="rounded-md border border-border bg-secondary p-2 text-control" data-testid="bill-hold-match">
+        <StatusNotice tone="warning" flow role="status" data-testid="bill-hold-match">
           <b>{t('billHold.match.title', 'Payment is held until this bill matches.')}</b>{' '}
           {t('billHold.match.body', 'The bill is compared with its order and receipts. If it does not match, payment stays held until the receipt is recorded or an Admin or Finance user, other than the person who recorded the bill, approves an exception.')}
-        </p>
+        </StatusNotice>
       )}
     </div>
   );

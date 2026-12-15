@@ -362,7 +362,7 @@
   "ledger": {
     "countLoaded": "{{count}} ledger entries loaded",
     "countLine": "{{count}} ledger entries",
-    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "showingLoaded": "Showing {{from}} to {{to}} of {{total}} loaded",
     "moreAvailable": "More entries are available",
     "title": "Ledger",
     "columns": {

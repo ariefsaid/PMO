@@ -557,7 +557,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       id: c.sortKey ?? c.key,
       // A fixed-width grid shares its width in proportion to these sizes, so on a phone the name's size is
       // the card's inner width (358 at 390) less the select and actions columns: the other two keep theirs.
-      size: phone ? 262 : c.size ?? 320,
+      size: phone ? 262 : c.size ?? 240,
       enableSorting: !!onSort && !!c.sortValue,
       enableResizing: false,
       meta: { headerTitle: c.header, headerMenu: false, ...(c.kind === 'primary' ? { fillWidth: true } : {}) },

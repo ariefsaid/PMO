@@ -48,7 +48,7 @@ type EditDraft = { category: Enums<'budget_category'>; description: string; amou
 /** The inline-input class shared by every editor field. Hoisted (#2104) so the memoised column
  *  definitions close over a constant. */
 const FIELD_CLS =
-  'h-8 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'h-8 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
   lineItems,

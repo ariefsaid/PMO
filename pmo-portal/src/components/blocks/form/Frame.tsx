@@ -80,6 +80,32 @@ export const FormGrid: React.FC<FormGridProps> = ({ children, className }) => (
   </div>
 );
 
+const formFrameClass = 'rounded-md border border-border p-3';
+
+/** A repeatable line in a form whose enclosing fieldset supplies its label. */
+export const FormLine: React.FC<React.HTMLAttributes<HTMLDivElement> & { surface?: 'card' }> = ({ surface, className, ...props }) => (
+  <div className={cn(formFrameClass, surface === 'card' && 'rounded-lg bg-card', className)} {...props} />
+);
+
+/** A framed editor, optionally providing its own submit form. */
+type FormPanelProps = { surface?: boolean } & (
+  | ({ as: 'form' } & React.FormHTMLAttributes<HTMLFormElement>)
+  | ({ as?: 'div' } & React.HTMLAttributes<HTMLDivElement>)
+);
+export function FormPanel(props: FormPanelProps) {
+  if (props.as === 'form') {
+    const { as: _as, surface, className, ...rest } = props;
+    return <form className={cn(formFrameClass, surface && 'bg-card', className)} {...rest} />;
+  }
+  const { as: _as, surface, className, ...rest } = props;
+  return <div className={cn(formFrameClass, surface && 'bg-card', className)} {...rest} />;
+}
+
+/** The selected linked record inside a form, with optional room for a change action. */
+export const FormReference: React.FC<React.HTMLAttributes<HTMLDivElement> & { compact?: boolean }> = ({ compact = false, className, ...props }) => (
+  <div className={cn('min-w-0 border', compact ? 'rounded-md border-border/60 bg-muted/30 p-2' : 'flex items-center gap-2 rounded-lg border-border px-3 py-2 text-sm', className)} {...props} />
+);
+
 export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLFieldSetElement> {
   legend?: React.ReactNode;
   children: React.ReactNode;
@@ -89,7 +115,7 @@ export interface FormSectionProps extends React.FieldsetHTMLAttributes<HTMLField
 
 /** `fieldset`/`legend` group with a subheading title (`field-grouping`). */
 export const FormSection: React.FC<FormSectionProps> = ({ legend, children, framed = false, className, ...props }) => (
-  <fieldset className={cn(framed ? 'rounded-md border border-border p-3' : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
+  <fieldset className={cn(framed ? formFrameClass : 'm-0 mb-4 border-0 p-0 last:mb-0', className)} {...props}>
     {legend && (
       <legend className="mb-2 p-0 text-group font-semibold text-foreground">
         {legend}

@@ -989,7 +989,7 @@ describe('RecordHistory — project kind filter (FR-CHG-012)', () => {
     renderIt({ includeChildren: true, kindFilters: true });
     await screen.findByRole('group', { name: 'Filter by record kind' });
     const all = screen.getByRole('button', { name: 'All' });
-    expect(all).toHaveClass('h-7', 'text-sm', 'rounded-full', 'bg-primary/10', 'text-nav-active-text');
+    expect(all).toHaveClass('h-7', 'text-sm', 'rounded-badge', 'bg-secondary', 'text-foreground');
     expect(screen.getByRole('button', { name: 'Tasks' })).toHaveClass('h-7', 'text-sm', 'text-muted-foreground');
   });
 });

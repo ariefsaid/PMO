@@ -1,5 +1,9 @@
 {
-  "recordActivity": { "title": "Aktivitas", "description": "Tanggal yang tersedia pada catatan ini.", "created": "Aset ditambahkan" },
+  "recordActivity": {
+    "title": "Aktivitas",
+    "description": "Tanggal yang tersedia pada catatan ini.",
+    "created": "Aset ditambahkan"
+  },
   "recordFrame": {
     "allocations": "Penggunaan dan biaya yang dialokasikan ke proyek.",
     "costing": "Perhitungan biaya saat ini dan riwayatnya.",
@@ -96,6 +100,7 @@
     "sections": "Bagian aset"
   },
   "availability": {
+    "countLine_other": "{{count}} mesin",
     "loadedCount": "{{count}} mesin dimuat, masih ada lainnya",
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
     "noProof": "Belum ada bukti",
@@ -248,7 +253,8 @@
     "files": "Berkas",
     "noDownDays": "Tidak ada hari rusak pada periode ini",
     "statusCol": "Keadaan",
-    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain."
+    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain.",
+    "countLine_one": "{{count}} mesin"
   },
   "basis": {
     "actual_cost": "Biaya aktual menurut pemakaian",
@@ -539,6 +545,7 @@
     "title": "Personel",
     "error": "Orang ini tidak dapat dimuat",
     "notFound": "Orang ini tidak ditemukan",
+    "openExpiring": "Buka dokumen kedaluwarsa",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",
     "active": "Aktif",
     "actions": "Tindakan orang",

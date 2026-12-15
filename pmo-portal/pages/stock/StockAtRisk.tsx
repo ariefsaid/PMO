@@ -156,12 +156,12 @@ const StockAtRisk: React.FC = () => {
       summary={state === undefined && showCost ? {
         exceptions: [
           {
-            key: 'atRisk', label: totalAtRisk === totalHeld ? `${t('atRisk.summary.atRisk')} · ${t('atRisk.summary.held')}` : t('atRisk.summary.atRisk'), value: formatBandMoney(totalAtRisk, currency), exactValue: formatStockValue(totalAtRisk, currency, loc),
+            key: 'atRisk', iconName: 'alert' as const, iconTone: 'danger' as const, label: totalAtRisk === totalHeld ? `${t('atRisk.summary.atRisk')} · ${t('atRisk.summary.held')}` : t('atRisk.summary.atRisk'), value: formatBandMoney(totalAtRisk, currency), exactValue: formatStockValue(totalAtRisk, currency, loc),
             active: values.exposed === '1',
             onClick: () => setFilters({ exposed: values.exposed === '1' ? '' : '1' }),
             ariaLabel: t('stock:block.exposed', 'Exposed only'),
           },
-          ...(totalAtRisk === totalHeld ? [] : [{ key: 'held', label: t('atRisk.summary.held'), value: formatBandMoney(totalHeld, currency), exactValue: formatStockValue(totalHeld, currency, loc) }]),
+          ...(totalAtRisk === totalHeld ? [] : [{ key: 'held', iconName: 'dollar' as const, iconTone: 'info' as const, label: t('atRisk.summary.held'), value: formatBandMoney(totalHeld, currency), exactValue: formatStockValue(totalHeld, currency, loc) }]),
         ],
       } : undefined}
       showing={{ shown: rows.length, total: all.length }}

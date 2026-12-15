@@ -5,7 +5,7 @@ import React from 'react';
 import type { PlanCandidate } from '@/src/lib/billingPlan';
 
 /** #3130: the work order's accepted work not yet claimed, line by line with its value, from the billing plan's one read. */
-const h = vi.hoisted(() => ({ args: [] as unknown[], state: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() } }));
+const h = vi.hoisted(() => ({ args: [] as unknown[], state: { data: undefined as unknown, fetchStatus: 'fetching' as string, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useBillingPlan', () => ({ useBillingPlanCandidates: (...args: unknown[]) => { h.args = args; return h.state; } }));
 
 import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataContext';
@@ -19,9 +19,19 @@ const cand = (over: Partial<PlanCandidate>): PlanCandidate => ({
 
 const renderIt = () => render(<MemoryRouter><DoneNotClaimedSection projectId="p1" workOrderId="w1" /></MemoryRouter>);
 
-beforeEach(() => { h.state = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+beforeEach(() => { h.state = { data: undefined, fetchStatus: 'fetching', isPending: false, isError: false, refetch: vi.fn() }; });
 
 describe('DoneNotClaimedSection', () => {
+  it('shows a loading placeholder while the read runs, and none while it is held back until the opening screen is ready', () => {
+    h.state.isPending = true;
+    const { unmount } = renderIt();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    unmount();
+    h.state.fetchStatus = 'idle';
+    renderIt();
+    expect(screen.queryByTestId('liststate-loading')).not.toBeInTheDocument();
+  });
+
   it('#3130 lists this work order\'s accepted lines not yet claimed, each with its quantity and value, and the total left to claim', () => {
     h.state.data = { truncated: false, rows: [
       cand({ key: 'a' }),
@@ -62,7 +72,7 @@ describe('DoneNotClaimedSection', () => {
   });
 
   it('#3130 a failed read offers a retry, never an empty list', () => {
-    h.state = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    h.state = { data: undefined, fetchStatus: 'fetching', isPending: false, isError: true, refetch: vi.fn() };
     renderIt();
     expect(screen.queryByText('All accepted work on this work order is claimed.')).not.toBeInTheDocument();
     screen.getByRole('button', { name: /retry/i }).click();

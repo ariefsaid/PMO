@@ -147,7 +147,7 @@ export function QueueGroup({
       </div>
 
       {isPending ? (
-        <ListState variant="loading" rows={2} className="rounded-lg border border-border/70 p-0" />
+        <ListState variant="loading" rows={2} framed="compact" />
       ) : isError ? (
         <ListState
           variant="error"

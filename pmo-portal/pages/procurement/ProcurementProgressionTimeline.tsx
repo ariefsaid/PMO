@@ -1,3 +1,4 @@
+import { TimelineDot } from '@/src/components/blocks/ActivityTimeline';
 /**
  * ProcurementProgressionTimeline — the Overview-bento progression slot.
  *
@@ -101,14 +102,7 @@ export const ProcurementProgressionTimeline: React.FC<ProcurementProgressionTime
                 {!isLast && (
                   <span className="absolute left-1/2 top-4 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-border" />
                 )}
-                <span
-                  className={[
-                    'relative z-10 mt-0.5 size-4 rounded-full border-2 box-border',
-                    isCurrent
-                      ? 'border-primary bg-background shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]'
-                      : 'border-success bg-success',
-                  ].join(' ')}
-                />
+                <TimelineDot placement="history" state={isCurrent ? 'current' : 'done'} />
               </div>
 
               {/* Text column — all data as text (NFR-PR-A11Y-002). */}

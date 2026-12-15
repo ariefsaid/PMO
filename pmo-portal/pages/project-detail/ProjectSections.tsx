@@ -217,7 +217,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         onTabIntent={preloadTab}
         sidePanel={<>{activityProject === project.id && <WhenNearViewport minHeight={0}><React.Suspense fallback={null}><ProjectSideActivity projectId={project.id} title={isPipeline ? t('projectDetail.activity.notesTitle', 'Notes and activity') : undefined} /></React.Suspense></WhenNearViewport>}</>}
       >
-      <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0 md:pt-6">
+      <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-0">
         <Suspended>
           {panel === 'overview' && overviewPending
             ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />

@@ -16,30 +16,28 @@
 @source not "./src/test";
 
 /* =============================================================================
-   Hanken Grotesk variable webfont — SELF-HOSTED (owner decision 2026-10-29,
-   "Go hanken"; replaces the Inter webfont from ADR-0068/IMPORTANT-7). Still zero
-   third-party font requests: files live at `public/fonts/` (served at `/fonts/*`
-   by Vite) and were pulled once from Google's own variable-font endpoint
-   (wght 100..900, so 400/500/600 all resolve from the SAME file) and committed
-   to the repo beside the OFL licence text (`HankenGrotesk-OFL.txt`). The browser
-   never contacts any font CDN at runtime (CSP). `latin` + `latin-ext` subsets
-   only — sufficient for this product UI.
+   Inter variable webfont, SELF-HOSTED. DESIGN.md takes the ReUI look whole, and ReUI is set in
+   Inter, so Inter replaces Hanken Grotesk (owner's 2 Dec 2026 ruling; Hanken was the 29 Oct 2026
+   choice). Still zero third-party font requests: files live at `public/fonts/` (served at
+   `/fonts/*` by Vite) and were pulled once from Google's own variable-font endpoint (wght 100..900,
+   so 400/500/600 all resolve from the SAME file), beside the OFL licence text (`Inter-OFL.txt`).
+   The browser never contacts any font CDN at runtime (CSP). `latin` + `latin-ext` subsets only.
    ============================================================================= */
 @font-face {
-  font-family: 'Hanken Grotesk';
+  font-family: 'Inter';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/HankenGrotesk-latin.woff2') format('woff2');
+  src: url('/fonts/Inter-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Hanken Grotesk';
+  font-family: 'Inter';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/HankenGrotesk-latin-ext.woff2') format('woff2');
+  src: url('/fonts/Inter-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
     U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
     U+2C60-2C7F, U+A720-A7FF;
@@ -56,7 +54,7 @@
   /* Surfaces and text */
   --background: 0 0% 100%;
   /* The page behind the cards: a light neutral grey, so a white card reads as one object. */
-  --surface-canvas: 220 14% 96%;
+  --surface-canvas: 0 0% 96%;
   --surface-table-head: 240 5% 98%;
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
@@ -82,12 +80,12 @@
   --primary-foreground: 0 0% 100%;
   --primary-text: 221 83% 45%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
-  --nav-active-text: 230.8065 49.2063% 49.4118%;
+  --nav-active-text: var(--foreground);
   --ring: 230.8929 68.2927% 67.8431%;
   --primary-hover: 230.8065 49.2063% 49.4118%;
   --primary-pressed: 230.5714 49.2958% 27.8431%;
   --nav-surface: 240 5% 98%;
-  --nav-selected-surface: 230.9091 67.3469% 90.3922%;
+  --nav-selected-surface: 240 4.8% 95.9%;
 
   /* Neutral interaction states */
   --surface-hover: 240 4.8% 95.9%;
@@ -207,17 +205,23 @@
   --hl-figure-info-ink: var(--scale-sky-700);
   --hl-figure-accent: var(--scale-violet-50);
   --hl-figure-accent-ink: var(--scale-violet-700);
-  --hl-badge-neutral: var(--scale-zinc-100);
+  --hl-badge-neutral: var(--scale-zinc-500) / 10%;
+  --hl-badge-neutral-line: var(--scale-zinc-500) / 15%;
   --hl-badge-neutral-ink: var(--scale-zinc-700);
-  --hl-badge-positive: var(--scale-emerald-100);
+  --hl-badge-positive: var(--scale-emerald-500) / 10%;
+  --hl-badge-positive-line: var(--scale-emerald-500) / 15%;
   --hl-badge-positive-ink: var(--scale-emerald-700);
-  --hl-badge-warning: var(--scale-amber-100);
+  --hl-badge-warning: var(--scale-amber-500) / 10%;
+  --hl-badge-warning-line: var(--scale-amber-500) / 15%;
   --hl-badge-warning-ink: var(--scale-amber-700);
-  --hl-badge-danger: var(--scale-red-100);
+  --hl-badge-danger: var(--scale-red-500) / 10%;
+  --hl-badge-danger-line: var(--scale-red-500) / 15%;
   --hl-badge-danger-ink: var(--scale-red-700);
-  --hl-badge-info: var(--scale-sky-100);
+  --hl-badge-info: var(--scale-sky-500) / 10%;
+  --hl-badge-info-line: var(--scale-sky-500) / 15%;
   --hl-badge-info-ink: var(--scale-sky-700);
-  --hl-badge-accent: var(--scale-violet-100);
+  --hl-badge-accent: var(--scale-violet-500) / 10%;
+  --hl-badge-accent-line: var(--scale-violet-500) / 15%;
   --hl-badge-accent-ink: var(--scale-violet-700);
   --hl-dot-neutral: var(--scale-zinc-500);
   --hl-dot-positive: var(--scale-emerald-500);
@@ -252,46 +256,52 @@
   --shadow-lg: 0 10px 15px -3px hsl(var(--surface-shadow)), 0 4px 6px -4px hsl(var(--surface-shadow));
   --shadow-overlay: none;
 
-  /* Type scale: semantic roles share Hanken Grotesk and retain tabular figures. */
-  --type-support: 0.875rem;
-  --line-support: 1.43;
+  /* Type scale: semantic roles share Inter and retain tabular figures. */
+  --type-support: 0.8125rem;
+  --line-support: 1.38;
   --type-control: 0.875rem;
   --line-control: 1.43;
   --type-group: 1.0rem;
   --line-group: 1.5;
   --type-section: 1.0rem;
   --line-section: 1.5;
-  --type-page: 1.5rem;
-  --line-page: 1.34;
-  --type-metric: 1.875rem;
-  --line-metric: 1.2;
+  --type-page: 1.25rem;
+  --line-page: 1.3;
+  --type-metric: 1.5rem;
+  --line-metric: 1.25;
   --type-label: 0.75rem;
   --line-label: 1.34;
-  --type-button: 0.8125rem;
-  --line-button: 1.23;
+  --type-button: 0.875rem;
+  --line-button: 1.43;
 
   /* Shape and control density */
   --radius: 8px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
+  --control-radius: 10px;
+  --control-radius-sm: 8px;
+  --badge-radius: 6px;
+  --card-radius: 14px;
   --overlay-radius: 6px;
   --control-height: 32px;
   --control-height-sm: 28px;
-  --table-head-height: 32px;
+  --table-head-height: 40px;
   --table-row-min-height: 41px;
   --space-page-gutter: 24px;
   --space-section-inset: 24px;
   --space-content-inset: 16px;
   --panel-inset: 24px;
-  --panel-radius: 8px;
-  --space-panel-gap: 24px;
+  --panel-radius: var(--card-radius);
+  --space-panel-gap: 16px;
   --table-cell-inset: var(--space-content-inset);
   --drawer-width: 448px;
   --drawer-body-inset: var(--space-content-inset);
   --space-section: 32px;
   --space-group: 16px;
-  --rail-w: clamp(208px, 16vw, 240px);
-  --header-h: 56px;
+  --rail-w: 256px;
+  --header-h: 48px;
+  /* App frame: the rail and the page are separate rounded panels on the tinted canvas. */
+  --shell-pad: 8px;
+  --shell-gap: 8px;
+  --shell-radius: 12px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
      padding, the mobile action bars' offset and the toast offset are all no-ops on desktop. */
   --phone-nav-height: 0px;
@@ -333,16 +343,22 @@
   --hl-figure-accent: var(--scale-violet-500) / 14%;
   --hl-figure-accent-ink: var(--scale-violet-200);
   --hl-badge-neutral: var(--scale-zinc-500) / 14%;
+  --hl-badge-neutral-line: var(--scale-zinc-500) / 32%;
   --hl-badge-neutral-ink: var(--scale-zinc-200);
   --hl-badge-positive: var(--scale-emerald-500) / 14%;
+  --hl-badge-positive-line: var(--scale-emerald-500) / 32%;
   --hl-badge-positive-ink: var(--scale-emerald-200);
   --hl-badge-warning: var(--scale-amber-500) / 14%;
+  --hl-badge-warning-line: var(--scale-amber-500) / 32%;
   --hl-badge-warning-ink: var(--scale-amber-200);
   --hl-badge-danger: var(--scale-red-500) / 14%;
+  --hl-badge-danger-line: var(--scale-red-500) / 32%;
   --hl-badge-danger-ink: var(--scale-red-200);
   --hl-badge-info: var(--scale-sky-500) / 14%;
+  --hl-badge-info-line: var(--scale-sky-500) / 32%;
   --hl-badge-info-ink: var(--scale-sky-200);
   --hl-badge-accent: var(--scale-violet-500) / 14%;
+  --hl-badge-accent-line: var(--scale-violet-500) / 32%;
   --hl-badge-accent-ink: var(--scale-violet-200);
   --hl-dot-neutral: var(--scale-zinc-500);
   --hl-dot-positive: var(--scale-emerald-500);
@@ -395,12 +411,12 @@
   --primary: 231.25 68.5714% 72.549%;
   --primary-foreground: 210 12.1212% 12.9412%;
   --primary-text: 217 91% 72%;
-  --nav-active-text: 231.5493 68.932% 79.8039%;
+  --nav-active-text: 0 0% 98%;
   --ring: 231.5493 68.932% 79.8039%;
   --primary-hover: 231.5493 68.932% 79.8039%;
   --primary-pressed: 230.9091 67.3469% 90.3922%;
   --nav-surface: 240 8% 5.5%;
-  --nav-selected-surface: 230.5714 49.2958% 27.8431%;
+  --nav-selected-surface: 240 4% 16%;
 
   /* Neutral interaction states */
   --surface-hover: 240 3.7% 13%;
@@ -463,33 +479,39 @@
   --shadow-overlay: none;
 
   /* Theme-independent type, shape, density, motion, and avatar tokens. */
-  --type-support: 0.875rem;
-  --line-support: 1.43;
+  --type-support: 0.8125rem;
+  --line-support: 1.38;
   --type-control: 0.875rem;
   --line-control: 1.43;
   --type-group: 1.0rem;
   --line-group: 1.5;
   --type-section: 1.0rem;
   --line-section: 1.5;
-  --type-page: 1.5rem;
-  --line-page: 1.34;
-  --type-metric: 1.875rem;
-  --line-metric: 1.2;
+  --type-page: 1.25rem;
+  --line-page: 1.3;
+  --type-metric: 1.5rem;
+  --line-metric: 1.25;
   --type-label: 0.75rem;
   --line-label: 1.34;
-  --type-button: 0.8125rem;
-  --line-button: 1.23;
+  --type-button: 0.875rem;
+  --line-button: 1.43;
   --radius: 8px;
-  --panel-radius: 8px;
+  --panel-radius: var(--card-radius);
   --panel-inset: 24px;
-  --space-panel-gap: 24px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
+  --space-panel-gap: 16px;
+  --control-radius: 10px;
+  --control-radius-sm: 8px;
+  --badge-radius: 6px;
+  --card-radius: 14px;
   --overlay-radius: 6px;
   --control-height: 32px;
   --control-height-sm: 28px;
-  --rail-w: clamp(208px, 16vw, 240px);
-  --header-h: 56px;
+  --rail-w: 256px;
+  --header-h: 48px;
+  /* App frame: the rail and the page are separate rounded panels on the tinted canvas. */
+  --shell-pad: 8px;
+  --shell-gap: 8px;
+  --shell-radius: 12px;
   --ds-ease: 120ms cubic-bezier(0.16, 1, 0.3, 1);
   --avatar-2: 255 60% 57%;
 }
@@ -602,16 +624,22 @@
   --color-hl-figure-accent-ink: hsl(var(--hl-figure-accent-ink));
   --color-hl-badge-neutral: hsl(var(--hl-badge-neutral));
   --color-hl-badge-neutral-ink: hsl(var(--hl-badge-neutral-ink));
+  --color-hl-badge-neutral-line: hsl(var(--hl-badge-neutral-line));
   --color-hl-badge-positive: hsl(var(--hl-badge-positive));
   --color-hl-badge-positive-ink: hsl(var(--hl-badge-positive-ink));
+  --color-hl-badge-positive-line: hsl(var(--hl-badge-positive-line));
   --color-hl-badge-warning: hsl(var(--hl-badge-warning));
   --color-hl-badge-warning-ink: hsl(var(--hl-badge-warning-ink));
+  --color-hl-badge-warning-line: hsl(var(--hl-badge-warning-line));
   --color-hl-badge-danger: hsl(var(--hl-badge-danger));
   --color-hl-badge-danger-ink: hsl(var(--hl-badge-danger-ink));
+  --color-hl-badge-danger-line: hsl(var(--hl-badge-danger-line));
   --color-hl-badge-info: hsl(var(--hl-badge-info));
   --color-hl-badge-info-ink: hsl(var(--hl-badge-info-ink));
+  --color-hl-badge-info-line: hsl(var(--hl-badge-info-line));
   --color-hl-badge-accent: hsl(var(--hl-badge-accent));
   --color-hl-badge-accent-ink: hsl(var(--hl-badge-accent-ink));
+  --color-hl-badge-accent-line: hsl(var(--hl-badge-accent-line));
   --color-hl-dot-neutral: hsl(var(--hl-dot-neutral));
   --color-hl-dot-positive: hsl(var(--hl-dot-positive));
   --color-hl-dot-warning: hsl(var(--hl-dot-warning));
@@ -640,6 +668,8 @@
   --radius-lg: var(--radius);
   --radius-md: var(--control-radius);
   --radius-sm: var(--control-radius-sm);
+  --radius-badge: var(--badge-radius);
+  --radius-card: var(--card-radius);
   --radius-overlay: var(--overlay-radius);
   --spacing-section: var(--space-section);
   --spacing-group: var(--space-group);
@@ -695,7 +725,7 @@
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: normal;
     line-height: var(--line-control);
     -webkit-font-smoothing: antialiased;
@@ -784,6 +814,8 @@
 @media (max-width: 639px) {
   :root {
     --phone-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+    /* The phone bottom bar sits on the canvas edge, so the page panel runs under it. */
+    --shell-pad-b: 0px;
   }
 }
 
@@ -803,6 +835,7 @@
 @media (max-width: 1100px) {
   :root {
     --rail-w: 0px;
+    --shell-gap: 0px;
   }
   .rail-persistent {
     display: none;

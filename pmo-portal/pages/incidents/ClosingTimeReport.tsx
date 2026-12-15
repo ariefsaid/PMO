@@ -1,3 +1,4 @@
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -243,27 +244,16 @@ export const ClosingTimeReport: React.FC = () => {
             <span className="text-control font-medium text-muted-foreground mr-1">
               {t('closingReport.dateRange', 'Date range')}:
             </span>
-            <div className="flex flex-wrap rounded-control border border-border p-0.5 bg-muted/40">
-              {(['30d', '90d', 'ytd', 'all', 'custom'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPreset(p)}
-                  className={`min-h-11 px-3 py-1 text-control font-medium rounded-sm transition-colors ${
-                    preset === p
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                  data-testid={`preset-${p}`}
-                >
-                  {p === '30d' && t('closingReport.preset30d', 'Last 30 days')}
-                  {p === '90d' && t('closingReport.preset90d', 'Last 90 days')}
-                  {p === 'ytd' && t('closingReport.presetYtd', 'Year to date')}
-                  {p === 'all' && t('closingReport.presetAll', 'All time')}
-                  {p === 'custom' && t('closingReport.presetCustom', 'Custom')}
-                </button>
-              ))}
-            </div>
+            <ViewToggle<DatePreset> semantics="toggle" variant="segmented" wrap
+              ariaLabel={t('closingReport.dateRange', 'Date range')}
+              value={preset} onChange={setPreset}
+              options={[
+                { value: '30d', label: t('closingReport.preset30d', 'Last 30 days'), testId: 'preset-30d' },
+                { value: '90d', label: t('closingReport.preset90d', 'Last 90 days'), testId: 'preset-90d' },
+                { value: 'ytd', label: t('closingReport.presetYtd', 'Year to date'), testId: 'preset-ytd' },
+                { value: 'all', label: t('closingReport.presetAll', 'All time'), testId: 'preset-all' },
+                { value: 'custom', label: t('closingReport.presetCustom', 'Custom'), testId: 'preset-custom' },
+              ]} />
           </div>
 
           {preset === 'custom' && (

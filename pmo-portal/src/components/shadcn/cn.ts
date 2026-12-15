@@ -6,6 +6,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
+      rounded: [{ rounded: ['badge', 'card'] }],
       'font-size': [{ text: ['button', 'control', 'group', 'label', 'metric', 'page', 'section', 'support'] }],
     },
   },

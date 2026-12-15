@@ -15,6 +15,7 @@ vi.mock('@/src/lib/db/budgets', () => ({
   archiveVersion: vi.fn().mockResolvedValue({ cancelErp: false, liveTargetCount: 0, queuedCount: 0 }),
   listBudgetArchiveLiveTargets: vi.fn().mockResolvedValue([]),
   listLegacyBudgetArchiveLiveTargets: vi.fn().mockResolvedValue([]),
+  listAllBudgetArchiveLiveTargets: vi.fn().mockResolvedValue([]),
   deleteDraftVersion: vi.fn().mockResolvedValue(undefined),
   createLineItem: vi.fn().mockResolvedValue({ id: 'li-new' }),
   updateLineItem: vi.fn().mockResolvedValue(undefined),

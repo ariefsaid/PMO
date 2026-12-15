@@ -21,7 +21,7 @@ import { LeadSlot, PrimaryCell } from './DataTableShared';
 import { columnAlignmentClass, isNumericColumn, numericColumnClass } from './dataTableColumns';
 import { columnDefaultSize, columnMaxSize, columnMinSize } from '@/src/hooks/useTableColumnSizing';
 import { extractNodeText } from './dataTableSort';
-import { useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
+import { headerMinWidth, useUnwrappedColumnWidths } from './useUnwrappedColumnWidths';
 import type { Column, SortState } from './DataTable';
 
 /**
@@ -133,6 +133,8 @@ export function DataTableGrid<Row>({
   const { t } = useTranslation();
   const gridI18n = useGridI18n();
   const primaryKey = columns[0]?.key;
+  // The leftover width goes to the column that names the row: the first primary column, else the first column.
+  const fillIndex = Math.max(0, columns.findIndex((col) => col.kind === 'primary'));
   // The identity column starts pinned; a person may unpin it from its header menu.
   const [pinnedLeft, setPinnedLeft] = useState<string[]>(() => (primaryKey ? [primaryKey] : []));
   const columnPinning = useMemo<ColumnPinningState>(
@@ -193,10 +195,12 @@ export function DataTableGrid<Row>({
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
   const fittedSize = useMemo(() => {
-    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? 190, contentWidths[col.key] ?? 0));
+    // A figure or date column with no set size takes what its content and header need, not the 190 px
+    // a text column starts from, so the name column keeps the width the figures do not use.
+    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? (col.kind === 'date' || isNumericColumn(col) ? 96 : 190), contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
     const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
       ? base[index]
-      : Math.min(base[index], columnMinSize(col) ?? 120));
+      : Math.min(base[index], Math.max(columnMinSize(col) ?? 120, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''))));
     // Reserve room for the row menu and table chrome when fitting the flexible columns.
     const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
@@ -236,7 +240,7 @@ export function DataTableGrid<Row>({
       const title = col.label ?? spoken;
       const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
-      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0);
+      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0, headerMinWidth(title));
       const maxSize = columnMaxSize(col);
       return {
         id: col.key,
@@ -254,7 +258,7 @@ export function DataTableGrid<Row>({
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip!', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap' : 'whitespace-normal!'),
-          fillWidth: colIndex === 0,
+          fillWidth: colIndex === fillIndex,
         },
         header: ({ column }) => (hint
           // A header's own hover hint (its definition) stays on the library header.
@@ -334,7 +338,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [columns, fittedSize, contentWidths, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
+  }, [columns, fittedSize, contentWidths, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -387,6 +391,7 @@ export function DataTableGrid<Row>({
         headerSticky: true,
         headerBackground: true,
         rowBorder: true,
+        cellBorder: true,
         columnsResizable: true,
         columnsPinnable: true,
         width: 'fixed',
@@ -396,7 +401,15 @@ export function DataTableGrid<Row>({
       <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
-        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_tbody_tr:not([data-row-id^=group])>td]:h-[53px] [&_tbody_tr[data-row-id^=group]>td]:h-[41px]',
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>td]:h-10',
+        // One row height per table: two lines when the first cell carries a name and a second line, else one.
+        columns.some((column) => column.kind === 'primary') ? '[&_tbody_tr:not([data-row-id^=group])>td]:h-14' : '[&_tbody_tr:not([data-row-id^=group])>td]:h-10',
+        // Header: faint tint, muted regular type. Column rules are fainter than row rules. A group row takes the wash of its state.
+        '[&_th]:font-normal [&_th]:text-muted-foreground [&_th]:border-border/60 [&_td]:border-e-border/60',
+        '[&_tbody_tr[data-row-id^=group]>td]:bg-muted/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=warning])>td]:bg-hl-badge-warning/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=danger])>td]:bg-hl-badge-danger/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=positive])>td]:bg-hl-badge-positive/50 [&_tbody_tr[data-row-id^=group]:has([data-group-tone=info])>td]:bg-hl-badge-info/50',
+        '[&_tbody_tr[data-row-id^=group]:has([data-group-tone=accent])>td]:bg-hl-badge-accent/50',
       )}>
         <DataGridTable />
       </div>
