@@ -125,7 +125,7 @@ export const MedicalReleaseSection: React.FC = () => {
                     <StatusPill variant={PILL[r.status]}>{statusLabel[r.status]}</StatusPill>
                     {r.can_decide && canDecide && (
                       <>
-                        <Button variant="primary" size="sm" onClick={() => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:release.approved', 'Release approved'))}>
+                        <Button variant="outline" size="sm" onClick={() => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:release.approved', 'Release approved'))}>
                           {t('crews:leave.approve', 'Approve')}
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => setDeferring(r)}>{t('crews:release.defer', 'Defer')}</Button>

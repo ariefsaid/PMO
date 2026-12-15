@@ -1,3 +1,4 @@
+import { StickyTableHeader, TableFrame } from '@/src/components/templates/table';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -155,9 +156,9 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
               {t('projectDetail.budget.modeAssignmentsRequired', 'All fiscal-year assignments are required before switching modes.')}
             </p>
           )}
-          <div className="max-h-[42vh] overflow-auto rounded-md border border-border">
+          <TableFrame inset className="max-h-[42vh] overflow-auto">
             <Table containerClassName="contents" className="min-w-full border-collapse text-sm" aria-label={t('projectDetail.budget.modeLineReview', 'Budget line review')}>
-              <thead className="sticky top-0 bg-muted text-left text-sm text-muted-foreground">
+              <StickyTableHeader surface="muted" className="text-left text-sm text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-3 py-2">{t('financeCopy.category', 'Category')}</th>
                   <th scope="col" className="px-3 py-2">{t('projectDetail.budget.description', 'Description')}</th>
@@ -165,7 +166,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
                   <th scope="col" className="px-3 py-2 text-right tabular tabular-nums">{t('financeCopy.amount', 'Amount')}</th>
                   {targetMode === 'per_year' && <th scope="col" className="px-3 py-2">{t('financeCopy.fiscalYear', 'Fiscal year')}</th>}
                 </tr>
-              </thead>
+              </StickyTableHeader>
               <tbody>
                 {lines.map((line) => {
                   const category = budgetCategoryLabel(line.category, t);
@@ -203,7 +204,7 @@ const BudgetModeSwitchDialog: React.FC<BudgetModeSwitchDialogProps> = ({
                 )}
               </tbody>
             </Table>
-          </div>
+          </TableFrame>
         </div>
       )}
       confirmLabel={targetMode === 'whole_project'

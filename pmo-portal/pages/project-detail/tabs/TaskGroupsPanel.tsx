@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 /**
  * Task groups (#2679): per-project groups of tasks. A group linked to a phase rolls its tasks up to that phase
  * (the phase percentage comes from get_project_milestones, migration 1396). Managers (the milestone writers) add,
@@ -110,9 +111,9 @@ const TaskGroupsPanel: React.FC<TaskGroupsPanelProps> = ({ projectId, tasks, mil
   const title = t('projectDetail.tasks.taskGroups.title', 'Task groups');
 
   return (
-    <section
+    <InsetSection variant="plain" flush tinted
       aria-label={title}
-      className="mx-[var(--panel-inset)] mb-3 rounded-lg border border-border bg-surface"
+      className="mx-[var(--panel-inset)] mb-3"
       data-testid="task-groups-panel"
     >
       <Button
@@ -216,7 +217,7 @@ const TaskGroupsPanel: React.FC<TaskGroupsPanelProps> = ({ projectId, tasks, mil
         onConfirm={() => void onDelete()}
         onCancel={() => setDeleteTarget(null)}
       />
-    </section>
+    </InsetSection>
   );
 };
 

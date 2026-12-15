@@ -155,9 +155,13 @@ function DisconnectErrorAlert({ headline, body }: { headline: string; body: stri
 
 export interface M365ConnectionCardProps {
   showUnavailable?: boolean;
+  /** Inside a settings section that is already a card: no border, ring or padding of its own. */
+  bare?: boolean;
 }
 
-export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnavailable = false }) => {
+const BARE_CARD = 'mb-0 border-0 bg-transparent p-0 shadow-none ring-0';
+
+export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnavailable = false, bare = false }) => {
   const entitled = useFeature('m365_integration');
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -359,7 +363,7 @@ export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnav
   if (!entitled) {
     if (!showUnavailable) return null;
     return (
-      <Card className="mb-3.5 p-4" data-testid="m365-connection-card">
+      <Card className={bare ? BARE_CARD : 'mb-3.5 p-4'} data-testid="m365-connection-card">
         <div className="flex items-center gap-2">
           <Icon name="plug" />
           <h2 className="text-group font-semibold text-foreground">
@@ -385,7 +389,7 @@ export const M365ConnectionCard: React.FC<M365ConnectionCardProps> = ({ showUnav
   const showDisconnect = isConnected;
 
   return (
-    <Card className="mb-3.5 p-4" data-testid="m365-connection-card">
+    <Card className={bare ? BARE_CARD : 'mb-3.5 p-4'} data-testid="m365-connection-card">
       <div className="flex items-center gap-2">
         <Icon name="plug" />
         <h2 className="text-group text-foreground font-semibold">

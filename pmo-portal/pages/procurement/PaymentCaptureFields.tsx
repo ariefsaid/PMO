@@ -1,3 +1,4 @@
+import { FormReference } from '@/src/components/blocks/form';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
@@ -66,14 +67,14 @@ export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
         {invoiceId && (() => {
           const selected = invoices.find((inv) => inv.id === invoiceId);
           return selected ? (
-            <div data-testid="payment-selected-invoice-identity" className="mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2">
+            <FormReference compact data-testid="payment-selected-invoice-identity" className="mt-1">
               <VendorInvoiceIdentity
                 referenceNumber={selected.reference_number}
                 viNumber={selected.vi_number}
                 invoiceDate={selected.invoice_date}
                 context={invoiceIdentityContext ?? { state: 'unavailable' }}
               />
-            </div>
+            </FormReference>
           ) : null;
         })()}
         <FieldError id={`${formId}-invoice-error`}>{billError}</FieldError>

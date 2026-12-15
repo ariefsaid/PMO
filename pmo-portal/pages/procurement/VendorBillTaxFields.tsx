@@ -13,7 +13,7 @@ import type { ErpVendorTax, NativeVendorTax, TaxSuggestion, WithholdingDraft } f
 import { VI_VENDOR_TAX_TEST_IDS } from './vendorInvoiceTestIds';
 
 const LABEL = 'text-sm font-semibold text-muted-foreground';
-const INPUT = 'h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const INPUT = 'h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm tabular-nums outline-none placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** The tax-basis label under a pre-filled amount: which rate, applied to which base. */
 export const TaxSuggestedFrom: React.FC<{ suggestion: TaxSuggestion | null; id?: string }> = ({ suggestion, id }) => {

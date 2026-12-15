@@ -38,7 +38,7 @@ describe('DashboardPage', () => {
       expect(within(strip).getByText(value)).toBeInTheDocument();
     }
     expect(strip).toHaveAttribute('data-tiles', '4');
-    expect(strip).toHaveClass('gap-0', 'overflow-hidden', 'border');
+    expect(strip).toHaveClass('gap-4', 'w-full');
     expect(strip.querySelectorAll('svg')).toHaveLength(4);
   });
 
@@ -57,7 +57,7 @@ describe('DashboardPage', () => {
 
   it('keeps a single figure at the same width as a cell in a four-figure strip', () => {
     render(page({ tiles: [tile('Machines', '1')] }));
-    expect(screen.getByRole('region', { name: 'Company figures' })).toHaveClass('w-full', 'sm:w-1/2', 'min-[900px]:w-1/4');
+    expect(screen.getByRole('region', { name: 'Company figures' })).toHaveClass('w-full', 'grid-cols-1');
   });
 
   it('places a screen-owned figure band ahead of its cards without changing its controls', () => {
@@ -73,11 +73,11 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('region', { name: 'Work' }).parentElement).toHaveClass('max-sm:order-first');
   });
 
-  it('joins KPI rows used as dashboard bands without a competing gutter', () => {
+  it('draws KPI rows as separate tiles with one gap', () => {
     render(<KPIRow aria-label="Figures" dashboardCount={2}>{tile('One', '1')}{tile('Two', '2')}</KPIRow>);
     const strip = screen.getByRole('region', { name: 'Figures' });
-    expect(strip).toHaveClass('gap-0');
-    expect(strip).not.toHaveClass('gap-4');
+    expect(strip).toHaveClass('gap-4');
+    expect(strip).not.toHaveClass('gap-0');
   });
 
   it('puts the main block and the aside side by side from 1100px and in one column below', () => {

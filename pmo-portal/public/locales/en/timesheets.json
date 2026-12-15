@@ -94,7 +94,7 @@
     "hoursTotal": "{{hours}} h",
     "showEntriesFor": "Show entries for {{name}}",
     "pagination": "Timesheet pages",
-    "showingRange": "Showing {{from}}–{{to}} of {{total}}",
+    "showingRange": "Showing {{from}} to {{to}} of {{total}}",
     "previous": "Previous",
     "next": "Next",
     "week": "Week",

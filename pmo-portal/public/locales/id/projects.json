@@ -1,7 +1,7 @@
 {
   "listPage": {
     "loadedMoreAvailable": "{{count}} dimuat, masih ada lagi",
-    "showingRange": "Menampilkan {{from}}–{{to}} dari {{total}}"
+    "showingRange": "Menampilkan {{from}} sampai {{to}} dari {{total}}"
   },
   "coverage": {
     "hiddenNotLinked": "pengeluaran belum terhubung",

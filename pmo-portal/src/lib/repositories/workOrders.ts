@@ -1,4 +1,4 @@
-/** Delivery implementations: milestones, work orders, progress billing (incl. claim-invoice dispatch), acceptances. */
+/** Delivery implementations: work orders, progress billing (incl. claim-invoice dispatch), acceptances. */
 import { AppError } from '@/src/lib/appError';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {

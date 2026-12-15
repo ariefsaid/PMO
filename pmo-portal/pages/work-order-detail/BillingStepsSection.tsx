@@ -1,3 +1,4 @@
+import { FormPanel } from '@/src/components/blocks/form';
 import BillingStepTemplatesModal from '../project-detail/tabs/BillingStepTemplatesModal';
 import React, { useContext, useId, useState } from 'react';
 import { Link } from 'react-router';
@@ -204,7 +205,7 @@ const AddStepForm: React.FC<{ id: string; workOrderId: string; steps: WorkOrderS
     } catch (err) { onError(line(err)); }
   };
   const roleOptions = [{ value: '', label: t('noOwner', 'Nobody in particular') }, ...FULL_ROLE_KEYS.map((k) => ({ value: k, label: roleName(k) }))];
-  return <form id={id} aria-label={t('addStepLabel', 'Add a billing step')} className="mt-3 rounded-md border border-border p-3"
+  return <FormPanel as="form" id={id} aria-label={t('addStepLabel', 'Add a billing step')} className="mt-3"
     onSubmit={(e) => void submit(e)}>
     <div className="flex flex-wrap items-end gap-3">
       <TextField label={t('stepName', 'Step name')} value={name} onChange={setName} maxLength={120} />
@@ -215,7 +216,7 @@ const AddStepForm: React.FC<{ id: string; workOrderId: string; steps: WorkOrderS
       <Button type="submit" variant="outline" size="sm" disabled={name.trim() === '' || add.isPending}>{t('add', 'Add')}</Button>
       <Button variant="ghost" size="sm" onClick={onClose}>{t('cancel', 'Cancel')}</Button>
     </div>
-  </form>;
+  </FormPanel>;
 };
 
 /** Save this work order's list as a new template (FR-WCE-002): names in order with their owner roles, targets and checklist slots. */

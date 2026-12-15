@@ -35,11 +35,11 @@ test('site supervisor can open and reload the second page of assigned tasks', as
   await supervisor.signIn(page);
   await page.goto('/my-tasks');
   await expect(page.getByRole('link', { name: taskRows[0].name })).toBeVisible();
-  await expect(page.getByText('Showing 1–50 of 51')).toBeVisible();
+  await expect(page.getByText('Showing 1 to 50 of 51')).toBeVisible();
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page).toHaveURL(/page=2/);
   await expect(page.getByRole('link', { name: taskRows[50].name })).toBeVisible();
-  await expect(page.getByText('Showing 51–51 of 51')).toBeVisible();
+  await expect(page.getByText('Showing 51 to 51 of 51')).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/page=2/);
   await expect(page.getByRole('link', { name: taskRows[50].name })).toBeVisible();

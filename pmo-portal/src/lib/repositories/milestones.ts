@@ -1,4 +1,4 @@
-/** Milestone implementation, apart from work orders so the project list's delivery read loads no work-order or billing code. */
+/** Delivery milestones and task groups. Kept apart from work orders: the project list reads delivery figures without the work-order code. */
 import { listTaskGroups, createTaskGroup, updateTaskGroup, deleteTaskGroup } from '@/src/lib/db/taskGroups';
 import {
   listMilestones,

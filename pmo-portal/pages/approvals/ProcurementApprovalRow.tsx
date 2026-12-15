@@ -1,3 +1,4 @@
+import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
  * AC-IFW-PROC-01 / AC-IFW-PROC-02
@@ -139,7 +140,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 <Link
                   to={`/procurement/${row.id}`}
                   aria-label={t('approvalRow.open', 'Open procurement')}
-                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
                 >
                   {t('approvalRow.open', 'Open procurement')}
                 </Link>
@@ -168,6 +169,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 projectLegalName={detail.data.project?.name}
                 projectStatus={detail.data.project?.status}
                 captionInTooltip
+                flush
                 status={detail.data.status}
                 currency={detail.data.currency}
               />
@@ -181,9 +183,9 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                     {detail.data.items.map((item) => {
                       const lineTotal = item.amount ?? item.quantity * item.rate;
                       return (
-                        <li
+                        <EvidenceFrame as="li"
                           key={item.id}
-                          className="flex items-baseline justify-between gap-3 rounded-lg border border-border/70 px-3 py-2 text-control"
+                          className="flex items-baseline justify-between gap-3 text-control"
                         >
                           <span className="min-w-0 truncate">{item.name}</span>
                           <span className="shrink-0 tabular text-muted-foreground">
@@ -193,7 +195,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                               {money(lineTotal)}
                             </span>
                           </span>
-                        </li>
+                        </EvidenceFrame>
                       );
                     })}
                   </ul>
@@ -209,7 +211,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
             <Link
               to={`/procurement/${row.id}`}
               aria-label={t('approvalRow.open', 'Open procurement')}
-              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+              className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
             >
               {t('approvalRow.open', 'Open procurement')}
             </Link>

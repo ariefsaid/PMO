@@ -5,9 +5,8 @@ import { useTable, type ColumnDef } from '@tanstack/react-table';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
-import { Badge } from '@/src/components/reui/badge';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/src/components/shadcn/card';
-import { statusLabel, statusTone } from '@/src/lib/status/statusMap';
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
@@ -42,7 +41,7 @@ export const ProjectHealthTable: React.FC<{
       cell: ({ row }) => cell(row.original, row.index),
     });
     return [
-      column('project', t('home.colProject', 'Project'), 280, (row) => {
+      column('project', t('home.colProject', 'Project'), 240, (row) => {
         const name = projectDisplayName(row);
         const href = budgetLinkOnOverBudget && overBudget(row) ? `/projects/${row.id}/budget` : `/projects/${row.id}`;
         return (
@@ -52,7 +51,7 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }, true),
-      column('needs', t('home.healthColNeeds', 'Needs attention'), 250, (row) => {
+      column('needs', t('home.healthColNeeds', 'Needs attention'), 230, (row, rowIndex) => {
         const tasks = overdueTaskCount(row);
         const wrong = [
           tasks ? { key: 'tasks', red: true, text: t('home.mobileTasksOverdue', { count: tasks, defaultValue_one: '{{count}} task overdue', defaultValue_other: '{{count}} tasks overdue' }) } : null,
@@ -71,14 +70,14 @@ export const ProjectHealthTable: React.FC<{
                   <span className="whitespace-nowrap">
                     {index > 0 && <span aria-hidden className="text-muted-foreground">·&nbsp;</span>}
                     {/* Red marks the worst project only (the first row), as in the phone list. */}
-                    <span className={fact.red ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
+                    <span className={fact.red && rowIndex === 0 ? 'text-destructive-text' : 'text-foreground'}>{fact.text}</span>
                   </span>
                 </React.Fragment>
               ))}
           </span>
         );
       }),
-      column('budget', t('home.healthColBudget', 'Budget and delivery'), 340, (row) => {
+      column('budget', t('home.healthColBudget', 'Budget and delivery'), 300, (row) => {
         const deliveredPct = delivery?.[row.id] ?? null;
         const bullet = bulletFor(row, deliveredPct);
         const currency = row.budget_currency ?? row.currency;
@@ -95,12 +94,11 @@ export const ProjectHealthTable: React.FC<{
           </span>
         );
       }),
-      column('contract', t('home.healthColContract', 'Contract'), 120, (row) => (
+      column('contract', t('home.healthColContract', 'Contract'), 110, (row) => (
         row.contract_value == null ? null : <span className="tabular">{money(row.contract_value, row.currency)}</span>
       )),
-      column('status', t('home.colStatus', 'Status'), 170, (row) => {
-        const tone = statusTone('project', row.status);
-        return <Badge variant={tone === 'exception' ? 'destructive-light' : tone === 'waiting' ? 'warning-light' : tone === 'done' ? 'success-light' : 'primary-light'}>{statusLabel('project', row.status, ts)}</Badge>;
+      column('status', t('home.colStatus', 'Status'), 200, (row) => {
+        return <StatusPill record="project" state={row.status} />;
       }),
     ];
   }, [budgetLinkOnOverBudget, delivery, t, ts]);

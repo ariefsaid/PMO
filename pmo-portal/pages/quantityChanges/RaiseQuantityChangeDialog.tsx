@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
+import { FormSection } from '@/src/components/blocks/form';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useOverContract, useQuantityChangeMutations, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
@@ -131,8 +132,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
       {(!allocated.isError && !over.isError ? eligible : []).map((r) => {
         const e = errorFor(r);
         return (
-          <fieldset key={r.boq_item_id} className="space-y-2 rounded-lg border border-border p-3" data-testid="qcr-raise-line">
-            <legend className="px-1 font-medium text-foreground">{r.item_code} · {r.description}</legend>
+          <FormSection key={r.boq_item_id} framed legend={`${r.item_code} · ${r.description}`} className="space-y-2" data-testid="qcr-raise-line">
             <p className="text-muted-foreground">
               {t('raise.lineHelp', {
                 defaultValue: '{{kind}} {{figure}} against a contract quantity of {{contract}} {{unit}}',
@@ -146,7 +146,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
               <TextArea label={t('raise.reason', 'Reason')} value={lines[r.boq_item_id]?.reason ?? ''} maxLength={500}
                 onChange={(v) => setLine(r.boq_item_id, { reason: v })} error={e === 'required' ? errorText(e, r) : undefined} />
             )}
-          </fieldset>
+          </FormSection>
         );
       })}
       {chosen.length > 0 && <TextArea label={t('raise.note', 'Note for the approver')} value={note} maxLength={1000} onChange={setNote} />}

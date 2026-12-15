@@ -4,7 +4,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { Rail } from '../Rail';
@@ -85,8 +84,8 @@ describe('Rail navigation groups', () => {
     }
     expect(scrollRegion).not.toBeNull();
     for (const group of ['My work', 'Delivery', 'Sales', 'Finance']) {
-      const heading = screen.queryByRole('button', { name: group });
-      if (heading) expect(heading).toHaveAttribute('aria-expanded', 'true');
+      const heading = screen.queryByRole('group', { name: group });
+      if (heading) expect(heading.querySelector('[data-rail-group-label]')).not.toBeNull();
     }
   });
 
@@ -97,7 +96,7 @@ describe('Rail navigation groups', () => {
     try {
       renderRail('/contacts');
       expect(screen.getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('group', { name: 'Sales' })).toBeInTheDocument();
       // The reveal runs after paint (#3392), so the link is still brought into view — just later.
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
     } finally {
@@ -106,35 +105,12 @@ describe('Rail navigation groups', () => {
     }
   });
 
-  it('keeps the current group open even when this device saved it as collapsed', () => {
+  it('has no fold arrows: every group stays open and every item reachable, whatever this device saved', () => {
     localStorage.setItem('shell.navigation.collapsedGroups', JSON.stringify(['Delivery']));
     renderRail('/projects');
-    expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Delivery' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
-  });
-
-  it('collapses a group by keyboard and persists the choice on this device', async () => {
-    const first = renderRail();
-    const delivery = screen.getByRole('button', { name: 'Delivery' });
-    delivery.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(delivery).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('link', { name: 'Procurement' })).not.toBeInTheDocument();
-    expect(localStorage.getItem('shell.navigation.collapsedGroups')).toContain('Delivery');
-    first.unmount();
-    renderRail();
-    expect(screen.getByRole('button', { name: 'Delivery' })).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('collapses the current group when its header is clicked, so the chevron always works', async () => {
-    renderRail('/projects');
-    const delivery = screen.getByRole('button', { name: 'Delivery' });
-    expect(delivery).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(delivery);
-    expect(delivery).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
-    await userEvent.click(delivery);
-    expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Procurement' })).toBeInTheDocument();
   });
 
   it('keeps the full ordered groups available to an Engineer', () => {

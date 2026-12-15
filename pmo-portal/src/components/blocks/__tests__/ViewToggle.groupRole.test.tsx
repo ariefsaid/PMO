@@ -13,6 +13,14 @@ const opts = [
 ];
 
 describe('ViewToggle group semantics (W2-10)', () => {
+  it('wraps a segmented group while keeping its choices selectable', async () => {
+    const onChange = vi.fn();
+    render(<ViewToggle options={opts} value="count" onChange={onChange} ariaLabel="Basis" semantics="toggle" variant="segmented" wrap />);
+    expect(screen.getByRole('group', { name: 'Basis' })).toHaveClass('flex-wrap', 'h-auto');
+    await userEvent.click(screen.getByRole('button', { name: 'By value' }));
+    expect(onChange).toHaveBeenCalledWith('value');
+  });
+
   it('renders the requested segmented appearance while keeping tab interaction', async () => {
     const onChange = vi.fn();
     render(<ViewToggle options={opts} value="count" onChange={onChange} ariaLabel="View" variant="segmented" />);

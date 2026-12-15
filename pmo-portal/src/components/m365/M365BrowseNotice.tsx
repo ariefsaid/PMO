@@ -79,7 +79,7 @@ export function M365BrowseNotice({ code, onRetry, connection, linkedFolder = fal
         {code === 'NOT_CONNECTED' && (
           <Link
             to="/integrations"
-            className="touch-target inline-flex h-8 items-center rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent"
+            className="touch-target inline-flex h-8 items-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-accent"
           >
             {t('m365Documents.notice.openIntegrations', 'Open My integrations')}
           </Link>

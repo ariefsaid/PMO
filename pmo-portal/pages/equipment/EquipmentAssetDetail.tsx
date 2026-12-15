@@ -67,8 +67,8 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
   const rowId = (r: EquipmentAllocationRow) => `${r.month}|${r.project_id ?? 'pool'}|${r.basis}|${r.status}`;
   const rows = q.data?.rows ?? [];
   const columns: Column<EquipmentAllocationRow>[] = [
-    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'primary', rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
-    { key: 'project', header: t('equipment:allocations.project', 'Project'),
+    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'text', minSize: 120, rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
+    { key: 'project', header: t('equipment:allocations.project', 'Project'), maxSize: 200,
       cell: (r) => r.project_id ? projectName(r.project_id) : <span className="text-warning-foreground">{r.status === 'unallocated' ? t('equipment:allocations.unallocated', 'Unallocated: no approved usage this month') : '—'}</span> },
     { key: 'basis', header: t('equipment:allocations.basis', 'Basis'), cell: (r) => r.status === 'usage_only' ? <span className="text-muted-foreground">{t('equipment:allocations.usageOnly', 'Usage recorded; no costing set')}</span> : basisLabel(t, r.basis) },
     { key: 'units', header: t('equipment:allocations.units', 'Used'), align: 'num',
@@ -78,7 +78,7 @@ const AllocationsCard: React.FC<{ assetId: string; today: string; projectName: (
       } },
     { key: 'amount', header: t('equipment:allocations.amount', 'Amount'), align: 'num',
       cell: (r) => r.amount == null ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{money(Number(r.amount), r.project_id)}</span> },
-    { key: 'why', kind: 'actions', sortable: false, align: 'num', size: 48, minSize: 48, maxSize: 48, header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
+    { key: 'why', kind: 'actions', sortable: false, align: 'num', size: 56, minSize: 56, maxSize: 56, header: <span className="sr-only">{t('equipment:allocations.how', 'Calculation')}</span>,
       cell: (r) => r.status === 'usage_only' ? null : (
         <Button variant="ghost" size="sm" aria-expanded={open.has(rowId(r))}
           aria-label={t('equipment:allocations.howLabel', 'Show how this was calculated for {{month}}', { month: formatMonthYear(fromIso(r.month)) })}
@@ -195,7 +195,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   const q = useEquipmentUsageTotals({ assetId, ...rangeFor(today) });
   const rows = useMemo(() => q.data?.rows ?? [], [q.data]);
   const columns: Column<EquipmentUsageTotalRow>[] = [
-    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'primary', rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
+    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'text', minSize: 140, rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
     { key: 'project', header: t('equipment:allocations.project', 'Project'), cell: (r) => projectName(r.project_id) },
     { key: 'work', header: t('equipment:usage.kindWork', 'Work'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.work_units == null ? '—' : formatNumberMax2(Number(r.work_units))} {unitLabel(t, r.unit)}</span> },
     { key: 'standby', header: t('equipment:usage.kindStandby', 'Standby'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</span> },

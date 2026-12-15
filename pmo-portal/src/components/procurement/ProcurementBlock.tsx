@@ -16,7 +16,9 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Icon } from '@/src/components/blocks/Icon';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
+import type { Tone } from '@/src/components/blocks/tone';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton, useExport } from '@/src/components/export';
@@ -109,13 +111,20 @@ export interface ProcurementBlockProps {
   summaryExtra?: React.ReactNode;
 }
 
+const STAGE_ICON: Record<(typeof PROCUREMENT_STAGES)[number], { name: IconName; tone: Tone }> = {
+  Request: { name: 'doc', tone: 'info' },
+  Order: { name: 'cart', tone: 'accent' },
+  Receive: { name: 'inbox', tone: 'warning' },
+  Pay: { name: 'dollar', tone: 'positive' },
+};
+
 /** Stage figures and any additional figures share a single scrollable row. */
 export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: string; joined?: boolean }>> = ({ label, children, joined = false }) => (
   // Owner tidy ruling 2026-10-29: one surface level — the stage tiles are segments
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
-    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border [&>*]:bg-card`}>{children}</div>
+    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border sm:grid-flow-row! sm:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]! [&>*]:bg-card`}>{children}</div>
   </section>
 );
 
@@ -788,7 +797,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         key: 'next-step',
         header: t('projectDetail.procurement.table.nextStep', 'Next step'),
         kind: 'text',
-        size: 160,
+        // The step's words are long in Bahasa ("Minta penawaran atau pesan"): the column prefers room for one line, and
+        // the button wraps to two lines rather than push the table past its card when the page is tight.
+        size: 250,
         minSize: 140,
         cell: (row) => {
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
@@ -796,7 +807,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           const mine = canDecideRow(row);
           // The step this person takes is a button; a step that waits on someone else reads as grey text.
           return mine || row.status !== 'Requested'
-            ? <Button variant="outline" size="sm" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
+            ? <Button variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal py-1 text-left" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
             : <span className="text-muted-foreground">{next}</span>;
         },
         exportValue: (row) => nextStepText(row.status, canDecideRow(row), t),
@@ -937,7 +948,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   );
 
   const stageBand = isPending ? (
-        <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
+        <div className={projectId ? undefined : 'rounded-card border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
       ) : !isError && data && (
         <ProcurementStageBand joined={Boolean(summaryTarget)} label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
@@ -955,10 +966,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center overflow-x-auto px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`relative flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center py-1.5 pl-12 pr-3 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
+                  <span aria-hidden className={`absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4 ${ICON_TONE[STAGE_ICON[key].tone]}`}><Icon name={STAGE_ICON[key].name} /></span>
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-max min-w-full items-baseline gap-x-2 whitespace-nowrap">
+                  <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
                     <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}
@@ -1295,7 +1307,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">{t('procurement.noLineItems', 'No line items recorded.')}</p>
+                <ListState variant="empty" quiet title={t('procurement.noLineItems', 'No line items recorded.')} />
               )}
             </section>
           </div>

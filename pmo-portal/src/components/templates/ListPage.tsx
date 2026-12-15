@@ -172,6 +172,8 @@ export interface ListPageProps {
   searchConfig?: ListSearchConfig;
   /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
   viewsConfig?: ListViewsConfig<string>;
+  /** Draw the status views on their own row above the other controls, so the layout switch stays on the controls' row. */
+  viewsOwnRow?: boolean;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
   /** Active filters outside the shared chip builders. */
@@ -281,6 +283,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   searchConfig,
   viewsConfig,
+  viewsOwnRow = false,
   filterBuilder,
   activeFilterCount = 0,
   deferMobileFilterBuilder = false,
@@ -593,8 +596,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       <div data-testid="list-page-toolbar">
         {hasControls && (
           <Toolbar flat className={desktopToolbarClassName}>
-            <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-              {viewsConfig && renderViewPills()}
+            <div data-testid={desktopToolbarTestId} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 [&_[data-slot=button]]:h-8 [&_[data-slot=native-select]]:h-8">
+              {viewsConfig && (viewsOwnRow ? <div className="basis-full">{renderViewPills()}</div> : renderViewPills())}
               {renderSearchField('w-56 shrink-0')}
               {/* Floor at the slot's own fit-content width (the widest control inside, e.g. a longer
                   locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
@@ -725,7 +728,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   const content = (
-      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:53px]', !hasListChrome && BARE)}>
+      <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
@@ -774,7 +777,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           figuresLabel={extractNodeText(title) ?? ''}
           tiles={[]}
           figureBandAfterOnPhone={dashboardFiguresAfterOnPhone}
-          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-lg border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
+          figureBand={summaryInCard && (React.isValidElement(summaryInCard) ? summaryInCard : <div className="overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>)}
         >
           {content}
         </DashboardPage>

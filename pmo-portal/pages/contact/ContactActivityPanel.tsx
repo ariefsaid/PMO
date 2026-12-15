@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid } from '@/src/components/blocks/form';
+import { FormGrid, FormPanel } from '@/src/components/blocks/form';
 import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -262,7 +262,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
       )}
 
       {canLog && logFormOpen && (
-        <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-3 rounded-md border border-border bg-card p-3">
+        <FormPanel as="form" surface onSubmit={onSubmit} className="mt-5 flex flex-col gap-3">
           <FormGrid>
             <SelectField
               label={t('contactDetail.activity.type', 'Activity type')}
@@ -303,7 +303,7 @@ export const ContactActivityPanel: React.FC<ContactActivityPanelProps> = ({
               {t('contactDetail.activity.logAction', 'Log activity')}
             </Button>
           </div>
-        </form>
+        </FormPanel>
       )}
 
       {/* Edit activity modal — the ONE shared CRM activity edit form (PGA02-006/CROSS-69). */}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router';
+import { LinkedListTile } from '@/src/components/blocks/FramedList';
 import { useTranslation } from 'react-i18next';
 import type { MyDelivery } from '@/src/lib/repositories/myHome';
 import { MySection } from './MySection';
@@ -17,11 +17,11 @@ export const DeliveriesSection: React.FC<{ deliveries: MyDelivery[] }> = ({ deli
       <ul className="space-y-2">
         {deliveries.map((d) => (
           <li key={d.id}>
-            <Link to={`/stock/transfers/${d.id}`} className="block min-h-11 rounded-md border border-border p-3 text-control">
+            <LinkedListTile to={`/stock/transfers/${d.id}`}>
               <span className="font-medium">{d.number}</span>
               <span className="block text-muted-foreground">{t('myHome:deliveries.lines', { count: d.lineCount })}{d.description ? ` · ${d.description}` : ''}</span>
               <span className="block font-medium">{t('myHome:deliveries.open', 'Count and confirm')}</span>
-            </Link>
+            </LinkedListTile>
           </li>))}
       </ul>
     </MySection>

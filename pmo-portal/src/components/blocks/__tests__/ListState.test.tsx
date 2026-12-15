@@ -22,7 +22,7 @@ afterEach(() => {
 describe('ListState', () => {
   it('renders an inline empty message without losing its content', () => {
     render(<InlineEmptyState>No activity logged yet.</InlineEmptyState>);
-    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-dashed', 'text-center');
+    expect(screen.getByText('No activity logged yet.')).toHaveClass('border-border', 'text-center');
   });
   it('partial: announces an incomplete result and keeps its recovery action available', async () => {
     const onLoadMore = vi.fn();
@@ -188,6 +188,12 @@ describe('ListState', () => {
     const frame = screen.getByTestId('stock-header-region');
     expect(frame).toContainElement(screen.getByTestId('liststate-loading'));
     expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('loading: keeps a compact queue frame around its busy state', () => {
+    render(<ListState variant="loading" rows={2} framed="compact" frameTestId="queue" />);
+    expect(screen.getByTestId('queue')).toHaveClass('rounded-card', 'border-border/70');
+    expect(screen.getByTestId('liststate-loading')).toHaveClass('p-0');
   });
 
   it('loading: distinguishes the frame identifier from the skeleton identifier', () => {

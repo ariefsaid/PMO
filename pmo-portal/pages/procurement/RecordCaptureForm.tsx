@@ -558,7 +558,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           The status explains itself; retry re-reads the entitlement; the ONLY way out is the explicit
           clear, which switches this submission to the whole receipt (existing confirmation retained). */}
       {receiptBlockedByFeature && (
-        <div role="status" className="flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2">
+        <StatusNotice tone="warning" density="tight" role="status">
           <p className="text-sm font-medium text-warning-foreground">
             {t('procurement:odoo.receipt.fullUnavailable', 'Line quantities are kept, but they cannot be submitted while line-level receipts are unavailable. Clear them to receive everything still open.')}
           </p>
@@ -583,7 +583,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
               {t('procurement:odoo.receipt.clearAll', 'Clear quantities and receive all open items')}
             </Button>
           </div>
-        </div>
+        </StatusNotice>
       )}
 
       {/* Amount — hidden for kinds without a money field (e.g. Goods Receipt) */}

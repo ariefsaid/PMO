@@ -362,7 +362,7 @@
   "ledger": {
     "countLoaded": "{{count}} entri buku besar dimuat",
     "countLine": "{{count}} entri buku besar",
-    "showingLoaded": "Menampilkan {{from}}–{{to}} dari {{total}} yang dimuat",
+    "showingLoaded": "Menampilkan {{from}} sampai {{to}} dari {{total}} yang dimuat",
     "moreAvailable": "Ada entri lainnya",
     "title": "Buku stok",
     "columns": {

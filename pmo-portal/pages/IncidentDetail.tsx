@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
@@ -300,10 +301,10 @@ const IncidentDetail: React.FC = () => {
       >
 
       {knownTab === 'overview' && incident.escalated_at && incident.status !== 'Closed' && (
-        <div role="status" data-testid="incident-escalated" className="mb-4 rounded-lg border border-border bg-card p-3 text-control">
+        <StatusNotice tone="plain" density="inset" flow role="status" data-testid="incident-escalated" className="mb-4">
           <span className="font-semibold">{t('detail.escalated', 'Escalated')}</span>{' '}
           {t('detail.escalatedBody', 'This issue passed its due time on {{date}}; the person in charge and the project manager were told.', { date: formatDay(incident.due_at ?? incident.escalated_at) })}
-        </div>
+        </StatusNotice>
       )}
 
       {/* Body — the incident's fields (read-only; edit-in-modal). */}

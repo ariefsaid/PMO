@@ -185,16 +185,19 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
           </span>
         );
       },
+      // The tile sits beside the name and its second line, not above the second line.
+      lead: (p) => (
+        <span
+          aria-hidden
+          className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white"
+          style={{ background: projectIconColor() }}
+        >
+          {(projectDisplayName(p).trim().charAt(0) || '•').toUpperCase()}
+        </span>
+      ),
       cell: (p) => {
         return (
           <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              aria-hidden
-              className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white"
-              style={{ background: projectIconColor() }}
-            >
-              {(projectDisplayName(p).trim().charAt(0) || '•').toUpperCase()}
-            </span>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Link
                 to={`/projects/${p.id}`}

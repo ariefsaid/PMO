@@ -50,6 +50,8 @@ test('JOB-M7 the Executive sees who created and who changed the record, each wit
   await exec.signIn(page);
   await page.goto(`/projects/${projectId}`);
   // Read History before saving so the edit has to refresh an already-open read.
+  // The panel stacks below the body until the page is 72rem wide, and it loads when it nears the viewport: scroll to it.
+  await page.getByTestId('record-shell-side').scrollIntoViewIfNeeded();
   const activity = page.getByRole('region', { name: /Notes and activity|^Activity$/ });
   await expect(activity).toBeVisible({ timeout: 20_000 });
   await activity.getByRole('tab', { name: 'Changes', exact: true }).click();

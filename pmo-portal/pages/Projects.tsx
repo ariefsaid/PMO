@@ -401,7 +401,7 @@ const Projects: React.FC = () => {
             compactRows
             mobileCardTitle={mobileCardTitle}
             mobileCardDetails={mobileCardDetails}
-            cardBelow={1120}
+            cardBelow={900}
             rowKey={(p) => p.id}
             rowTarget={(p) => p.id}
             tableId="projects-list"

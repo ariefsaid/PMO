@@ -64,6 +64,8 @@ test('AC-CHG-019: a PM edits a project\'s client and end date and the History ta
 
   await page.goto(projectUrl);
   // #2057: a deal's Overview carries its notes and activity inline (no drawer doorway).
+  // The panel stacks below the body until the page is 72rem wide, and it loads when it nears the viewport: scroll to it.
+  await page.getByTestId('record-shell-side').scrollIntoViewIfNeeded();
   const activity = page.getByRole('region', { name: 'Notes and activity' });
   await expect(activity).toBeVisible({ timeout: 15_000 });
   await activity.getByRole('tab', { name: 'Changes', exact: true }).click();

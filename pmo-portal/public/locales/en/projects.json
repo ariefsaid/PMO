@@ -1,7 +1,7 @@
 {
   "listPage": {
     "loadedMoreAvailable": "{{count}} loaded, more available",
-    "showingRange": "Showing {{from}}–{{to}} of {{total}}"
+    "showingRange": "Showing {{from}} to {{to}} of {{total}}"
   },
   "coverage": {
     "hiddenNotLinked": "spending is not linked",

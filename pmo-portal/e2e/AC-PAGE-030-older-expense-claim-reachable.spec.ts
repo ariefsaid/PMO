@@ -58,12 +58,12 @@ test.afterEach(async () => {
 test('AC-PAGE-030 a claim older than the newest 200 is reached from the list by its numbered pages and opened', async ({ page }) => {
   await signIn(page, 'admin@acme.test');
   await page.goto('/expenses');
-  await expect(page.getByRole('status').filter({ hasText: /^Showing 1–50 of/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('status').filter({ hasText: /^Showing 1 to 50 of/ })).toBeVisible({ timeout: 20_000 });
 
   // Page 2 is the first step past the first screenful.
   await page.getByRole('navigation', { name: 'Pagination' }).getByRole('button', { name: 'Page 2' }).click();
   await expect(page).toHaveURL(/[?&]page=2\b/);
-  await expect(page.getByRole('status').filter({ hasText: /^Showing 51–100 of/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^Showing 51 to 100 of/ })).toBeVisible();
 
   // The oldest claim is on the last page; its number is the largest the pager offers.
   const pager = page.getByRole('navigation', { name: 'Pagination' });

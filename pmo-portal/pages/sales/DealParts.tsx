@@ -46,7 +46,7 @@ function useDealFigures(d: DealActions): Fig[] {
           const saved = kind === 'go' ? (d.cached?.go_probability ?? 0.1) : (d.cached?.get_probability ?? 0.25);
           if (Number(input) !== Math.round(saved * 100)) e.currentTarget.form?.requestSubmit();
         }} disabled={d.saving !== null}
-          className="h-9 w-20 rounded-[var(--radius-control)] border border-input bg-background px-2 text-sm tabular focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50" />
+          className="h-9 w-20 rounded-[var(--radius-control)] border border-border bg-background px-2 text-sm tabular focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50" />
         <span className="text-control font-normal text-muted-foreground">{d.saving === kind ? t('projectDetail.pipeline.statLoading', 'Loading…') : t('autoSave', 'Auto-save')}</span>
         {err && <span role="alert" className="w-full text-control text-destructive-text">{err}</span>}
       </form>

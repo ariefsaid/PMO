@@ -34,9 +34,9 @@ typography:
     fontWeight: 600
     lineHeight: 1.2
 rounded:
-  control-sm: "4px"
-  control: "6px"
-  panel: "8px"
+  control-sm: "8px"
+  control: "10px"
+  panel: "14px"
 spacing:
   group: "16px"
   content-inset: "16px"
@@ -46,7 +46,7 @@ components:
   primary-button:
     backgroundColor: "{colors.action}"
     textColor: "#ffffff"
-    rounded: "{rounded.panel}"
+    rounded: "{rounded.control}"
     height: "32px"
   panel:
     backgroundColor: "{colors.surface}"
@@ -135,7 +135,7 @@ reserved for floating overlays and use the theme tokens. A resting panel does no
 
 ## Shapes
 
-The established scale uses 4px and 6px control radii, 8px panels and a separate overlay radius.
+The established scale uses 8px and 10px control radii, 14px panels and a separate overlay radius.
 Keep nested surfaces on that scale. Use the tokenized 32px control height for compact desktop
 controls and the screen rules' larger touch targets on phones.
 
@@ -161,6 +161,17 @@ theme tokens for every component.
 ### Navigation
 - Keep the existing shell and navigation identity. A neutral selected state identifies the current
   route; icons remain distinct and accessible.
+
+### Shared layouts and feedback
+- Keep the page and sidebar on separate panels. Use an underline for section tabs and a
+  segmented control for alternate views of the same content.
+- Keep coloured icons on summary tiles. Join a list’s figure strip to the table and show
+  the label above the value and its context. Keep the value readable at phone width.
+- Use a light fill and a thin border for status badges. Include a label for the state.
+- Show a skeleton while loading activity. Once the request completes, show entries, an
+  empty message or a retry action. Preserve the page and the user’s position on failure.
+- Anchor menus to their triggers. Keep movement interruptible, respect reduced motion
+  and leave frequently repeated keyboard actions immediate.
 
 ## Do's and Don'ts
 

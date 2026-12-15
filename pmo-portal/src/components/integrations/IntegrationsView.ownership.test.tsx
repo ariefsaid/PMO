@@ -71,7 +71,7 @@ describe('AC-EAS-015 the read-only Integrations view renders both states with no
     vi.mocked(useIntegrations).mockReturnValue({ bindings: [], isPending: true, isError: false, isSuccess: false, error: null, refetch: vi.fn(), connect: { mutateAsync: vi.fn(), isPending: false, isError: false, isSuccess: true, isIdle: false, data: undefined, variables: undefined, failureCount: 0, failureReason: null, isPaused: false, mutate: vi.fn(), reset: vi.fn(), status: 'success', submittedAt: 0 }, disconnect: { mutateAsync: vi.fn(), isPending: false, isError: false, isSuccess: true, isIdle: false, data: undefined, variables: undefined, failureCount: 0, failureReason: null, isPaused: false, mutate: vi.fn(), reset: vi.fn(), status: 'success', submittedAt: 0 }, getBinding: vi.fn(() => undefined), getHealth: vi.fn().mockResolvedValue(null) } as any);
     wrapWithRole('Admin', <IntegrationsView />);
     const skeleton = screen.getByTestId('liststate-loading');
-    expect(skeleton.parentElement).toHaveClass('rounded-lg', 'border', 'border-border', 'bg-card');
+    expect(skeleton.parentElement).toHaveClass('rounded-card', 'border', 'border-border', 'bg-card');
   });
 
   it('AC-EAS-015 (b) an employed tier owning {clickup: tasks, erpnext: procurement} lists the tier + domains, no write affordance', () => {

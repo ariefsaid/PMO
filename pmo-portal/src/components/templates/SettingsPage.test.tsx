@@ -23,7 +23,9 @@ describe('SettingsPage', () => {
   it('names the page, lists each section in a nav, and keeps one save place', async () => {
     render(page());
     const heading = screen.getByRole('heading', { level: 1, name: 'Material request settings' });
-    expect(heading.closest('[data-slot="card"]')).toContainElement(screen.getByRole('tabpanel', { name: 'Approval chain' }));
+    // The title sits on the page and each section is its own single card (no frame around both).
+    expect(heading.closest('[data-slot="card"]')).toBeNull();
+    expect(screen.getByRole('tabpanel', { name: 'Approval chain' })).toHaveClass('bg-card');
     const nav = screen.getByRole('navigation', { name: 'On this page' });
     expect(await within(nav).findByRole('tab', { name: 'Approval chain' })).toBeInTheDocument();
     expect(within(nav).getByRole('tab', { name: 'Stand-ins' })).toBeInTheDocument();

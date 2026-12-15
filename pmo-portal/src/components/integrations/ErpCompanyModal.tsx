@@ -67,7 +67,7 @@ export const ErpCompanyModal: React.FC<ErpCompanyModalProps> = ({
     >
       <FormSection legend={t('integrations.organization.readiness.erpActivation.companyLabel', 'Company')}>
         {isCompaniesPending ? (
-          <div className="rounded-lg border border-border bg-card" data-testid="companies-loading">
+          <div className="rounded-card border border-border bg-card" data-testid="companies-loading">
             <p className="px-4 pt-4 text-sm text-muted-foreground" role="status">
               {t('integrations.organization.readiness.erpActivation.loading', 'Loading Companies…')}
             </p>
@@ -84,7 +84,7 @@ export const ErpCompanyModal: React.FC<ErpCompanyModalProps> = ({
             />
           </div>
         ) : companies.length === 0 ? (
-          <div className="rounded-lg border border-border bg-card" data-testid="companies-empty">
+          <div className="rounded-card border border-border bg-card" data-testid="companies-empty">
             <ListState
               variant="empty"
               title={t('integrations.organization.readiness.erpActivation.emptyTitle', 'No Companies found')}

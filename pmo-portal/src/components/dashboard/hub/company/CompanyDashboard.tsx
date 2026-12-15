@@ -511,7 +511,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
@@ -585,14 +585,17 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           >
             {healthCard}
             {finance ? owedCard : (
-              <DashboardPair>
+              <DashboardPair fit>
                 {owedCard}
                 <PurchasingCard counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />
               </DashboardPair>
             )}
             {lowerRows}
-            <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
-            <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
+            {/* Two short cards share one row: a card of two lines never spans the page. */}
+            <DashboardPair fit>
+              <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
+              <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
+            </DashboardPair>
             {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
             {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
           </DashboardPage>

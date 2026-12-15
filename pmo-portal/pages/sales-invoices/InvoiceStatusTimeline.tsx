@@ -1,3 +1,4 @@
+import { TimelineDot } from '@/src/components/blocks/ActivityTimeline';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
@@ -59,10 +60,7 @@ const InvoiceStatusTimeline: React.FC<{ invoice: SalesInvoiceRow; payments: Inco
       <h2 id="receivable-invoice-timeline" className="mb-2 text-sm font-semibold">{t('finance:receivables.timeline', 'Status timeline')}</h2>
       <ol className="relative space-y-3 pl-7 text-sm before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-px before:bg-border">
         {steps.map((step, index) => <li key={`${step.stage}-${index}`} data-stage={step.stage} data-state={step.state} className="relative flex min-h-4 items-start justify-between gap-3">
-          <span
-            aria-hidden="true"
-            className={`absolute -left-7 top-0.5 size-4 rounded-full border-2 ${step.state === 'done' ? 'border-[hsl(var(--success))] bg-[hsl(var(--success))]' : step.state === 'current' ? 'border-[hsl(var(--warning))] bg-[hsl(var(--warning))]' : 'border-muted-foreground bg-card'}`}
-          />
+          <TimelineDot placement="status" state={step.state} />
           {step.content}
         </li>)}
       </ol>

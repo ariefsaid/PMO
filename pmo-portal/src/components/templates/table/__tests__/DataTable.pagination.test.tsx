@@ -28,7 +28,7 @@ describe('DataTable pagination (#843)', () => {
   });
   it('names the visible range at the left and marks the current page', () => {
     renderPaged(1);
-    expect(screen.getByText('Showing 1–50 of 205')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 50 of 205')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
     expect(within(nav).getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('button', { name: 'Page 5' })).not.toHaveAttribute('aria-current');
@@ -37,11 +37,11 @@ describe('DataTable pagination (#843)', () => {
 
   it('shows the middle and last page ranges', () => {
     renderPaged(3);
-    expect(screen.getByText('Showing 101–150 of 205')).toBeInTheDocument();
+    expect(screen.getByText('Showing 101 to 150 of 205')).toBeInTheDocument();
   });
   it('shows a short last page', () => {
     renderPaged(5);
-    expect(screen.getByText('Showing 201–205 of 205')).toBeInTheDocument();
+    expect(screen.getByText('Showing 201 to 205 of 205')).toBeInTheDocument();
   });
 
   it('changes page from a number, Next and Previous', async () => {
@@ -80,7 +80,7 @@ describe('DataTable pagination (#843)', () => {
 
   it('shows no pager when everything fits on one page, only the count', () => {
     renderPaged(1, 12);
-    expect(screen.getByText('Showing 1–12 of 12')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 12 of 12')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
   });
 

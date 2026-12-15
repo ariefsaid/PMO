@@ -182,3 +182,8 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
     </div>
   );
 };
+
+/** A detailed step card, with the current step identified to assistive technology. */
+export const LifecycleStepCard: React.FC<React.HTMLAttributes<HTMLElement> & { current?: boolean }> = ({ current = false, className, ...props }) => (
+  <section aria-current={current ? 'step' : undefined} className={cn('relative min-w-0 rounded-md border bg-background/60 p-3', current ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border', className)} {...props} />
+);

@@ -19,9 +19,18 @@ export function useUnwrappedColumnWidths(
       const paddingByColumn = new Map<number, number>();
       for (const row of scroller.querySelectorAll('tbody tr')) {
         columns.forEach((column, index) => {
-          if (!column.unwrapped) return;
           const cell = row.children[index + offset] as HTMLElement | undefined;
           if (!cell || cell.tagName !== 'TD') return;
+          if (!column.unwrapped) {
+            // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
+            const inset = (parseFloat(getComputedStyle(cell).paddingLeft) || 0) + (parseFloat(getComputedStyle(cell).paddingRight) || 0);
+            for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button], [data-slot=progress-cell]')) {
+              if (index === 0 || control.closest('.sr-only')) continue;
+              const natural = Math.max(control.scrollWidth, control.offsetWidth);
+              if (natural > 0 && natural < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(natural + inset));
+            }
+            return;
+          }
           const lines = new Map<number, { left: number; right: number }>();
           const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -67,4 +76,9 @@ export function useUnwrappedColumnWidths(
     };
   }, [scrollerRef, columns, content, language, offset]);
   return widths;
+}
+
+/** The least width that keeps a header label on one line, with room for the sort mark. An estimate at the 14px header type. */
+export function headerMinWidth(label: string): number {
+  return Math.ceil(label.length * 7.6) + 48;
 }

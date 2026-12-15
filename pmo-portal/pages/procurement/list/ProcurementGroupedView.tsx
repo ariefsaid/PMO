@@ -1,3 +1,4 @@
+import { ListFrame } from '@/src/components/blocks/FramedList';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +51,7 @@ export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ 
   }), [rows, role]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card" aria-label={t('grouped.label', 'Procurements grouped by next step')}>
+    <ListFrame clip aria-label={t('grouped.label', 'Procurements grouped by next step')}>
       {sections.map(({ group, basis, totals }, index) => {
         const tooltip = t(role === 'Engineer' ? 'money.engineer' : basis === 'pay' ? 'money.pay' : 'money.mostReal',
           role === 'Engineer'
@@ -84,6 +85,6 @@ export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ 
           </section>
         );
       })}
-    </div>
+    </ListFrame>
   );
 };

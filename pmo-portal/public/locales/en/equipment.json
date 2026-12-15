@@ -96,6 +96,8 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "countLine_one": "{{count}} machine",
+    "countLine_other": "{{count}} machines",
     "loadedCount": "{{count}} machines loaded, more available",
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
     "noProof": "No proof",
@@ -539,6 +541,7 @@
     "title": "People",
     "error": "Couldn't load this person",
     "notFound": "This person was not found",
+    "openExpiring": "Open expiring documents",
     "notFoundSub": "They may have been archived, or you may not have access.",
     "active": "Active",
     "actions": "Person actions",

@@ -184,7 +184,7 @@ export function BudgetDraftReview() {
   };
 
   return (
-    <section aria-labelledby="budget-draft-review" className="mb-4 rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby="budget-draft-review" className="mb-4 rounded-card border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="budget-draft-review" className="text-base font-semibold">{t('draftReview.title', 'Review and activate drafts')}</h2>

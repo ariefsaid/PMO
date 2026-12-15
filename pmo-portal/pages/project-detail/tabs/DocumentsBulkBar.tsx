@@ -1,3 +1,4 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -34,7 +35,7 @@ const DocumentsBulkBar: React.FC<{
 }) => {
   const { t } = useTranslation('project');
   return (
-    <div role="group" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className="mb-3.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
+    <AttentionRow justify="start" role="group" aria-label={t('projectDetail.documents.bulk.ariaLabel', 'Selected document actions')} className="mb-3.5">
       <span className="mr-auto text-sm font-medium text-foreground">
         {t('projectDetail.documents.bulk.selected', '{{count}} selected', { count: selectedCount })}
       </span>
@@ -68,7 +69,7 @@ const DocumentsBulkBar: React.FC<{
       <Button variant="ghost" size="sm" onClick={onClearSelection}>
         {t('projectDetail.documents.bulk.clearSelection', 'Clear selection')}
       </Button>
-    </div>
+    </AttentionRow>
   );
 };
 

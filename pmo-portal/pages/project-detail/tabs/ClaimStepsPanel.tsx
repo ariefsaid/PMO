@@ -1,3 +1,4 @@
+import { FormPanel } from '@/src/components/blocks/form';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -78,7 +79,7 @@ const Panel: React.FC<ClaimStepsPanelProps> = ({ claimId, projectId, stages, ope
       {expanded ? t('projectDetail.billing.steps.hide', 'Hide step editor')
         : stages.length === 0 ? t('projectDetail.billing.steps.loadFirst', 'Load steps from a template') : t('projectDetail.billing.steps.edit', 'Edit steps')}
     </Button>
-    {expanded && <div className="mt-3 rounded-md border border-border p-3" role="group" aria-label={t('projectDetail.billing.steps.editorLabel', 'Edit billing steps')}>
+    {expanded && <FormPanel className="mt-3" role="group" aria-label={t('projectDetail.billing.steps.editorLabel', 'Edit billing steps')}>
       <p className="text-sm text-muted-foreground">{canEditList
         ? t('projectDetail.billing.steps.help', 'Changes apply to this claim only. Finished steps stay as they are.')
         : t('projectDetail.billing.steps.helpAssign', "Set who is responsible for a step and its target date. Finance or an Admin changes the list itself.")}</p>
@@ -124,7 +125,7 @@ const Panel: React.FC<ClaimStepsPanelProps> = ({ claimId, projectId, stages, ope
         <TextField label={t('projectDetail.billing.steps.newName', 'New step')} value={newName} onChange={setNewName} />
         <Button type="submit" variant="outline" size="sm" disabled={newName.trim() === '' || add.isPending}>{t('projectDetail.billing.steps.add', 'Add step')}</Button>
       </form>}
-    </div>}
+    </FormPanel>}
     {removing && <ReasonDialog open kind="return" maxLength={500} loading={remove.isPending} error={removeError}
       title={t('projectDetail.billing.steps.removeTitle', 'Remove {{step}}', { step: removing.name })}
       label={t('projectDetail.billing.steps.removeLabel', 'Reason')}
