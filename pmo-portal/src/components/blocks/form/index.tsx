@@ -4,5 +4,11 @@ export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionPr
 export { FormFooter } from './FormFooter';
 export type { FormFooterProps, FormFooterCustomProps } from './FormFooter';
 export { useEntityForm } from './useEntityForm';
-export type { UseEntityForm, UseEntityFormOptions, ValidateFn, FieldProps } from './useEntityForm';
+export type {
+  UseEntityForm,
+  UseEntityFormOptions,
+  ValidateFn,
+  FieldProps,
+  EntityFormSubmissionOutcome,
+} from './useEntityForm';
 export type { SubmitError } from './types';

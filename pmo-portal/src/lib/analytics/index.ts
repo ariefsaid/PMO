@@ -75,6 +75,13 @@ export function trackFormValidationFailed(
   reasonCode: string,
   module: string,
 ): void {
+  if (
+    !isKnownFormIdentifiers(formId, module)
+    || reasonCode !== 'validation'
+    || !Number.isInteger(fieldCount)
+    || fieldCount < 1
+    || fieldCount > 1_000
+  ) return;
   analyticsClient.capture('form_validation_failed', {
     form_id: formId,
     field_count: fieldCount,

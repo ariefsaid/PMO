@@ -23,6 +23,7 @@ import {
   trackSearchOutcome,
   trackSearchResultSelected,
   trackSearchRetried,
+  trackFormValidationFailed,
 } from './index';
 
 const config: AnalyticsConfig = {
@@ -69,6 +70,7 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
     for (const outcome of ['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const) {
       trackFormOutcome('company-form', 'companies', outcome);
     }
+    trackFormValidationFailed('company-form', 1, 'validation', 'companies');
 
     expect(eventSink.capture.mock.calls).toEqual([
       ['search_used', { search_surface: 'companies-list', result_count: 0, module: 'companies' }],
@@ -85,11 +87,12 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'recovered' }],
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'completed' }],
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'unexplained_exit' }],
+      ['form_validation_failed', { form_id: 'company-form', field_count: 1, reason_code: 'validation', module: 'companies' }],
     ]);
 
     const payload = JSON.stringify(eventSink.capture.mock.calls);
     expect(payload).not.toMatch(/typed-query-sentinel|record-content-sentinel|amount-sentinel|person-sentinel/);
-    expect(eventSink.capture).toHaveBeenCalledTimes(14);
+    expect(eventSink.capture).toHaveBeenCalledTimes(15);
   });
 
   it('reports invalid counts as unknown and drops unrecognized identifiers', async () => {
@@ -124,7 +127,11 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
       trackSearchRetried('companies-list', value);
       trackFormOutcome(value, 'companies', 'completed');
       trackFormOutcome('company-form', value, 'completed');
+      trackFormValidationFailed(value, 1, 'validation', 'companies');
+      trackFormValidationFailed('company-form', 1, 'validation', value);
     }
+    trackFormValidationFailed('company-form', 1, 'record-content-sentinel', 'companies');
+    trackFormValidationFailed('company-form', 1_001, 'validation', 'companies');
 
     expect(eventSink.capture).not.toHaveBeenCalled();
     for (const value of unrecognized) expect(JSON.stringify(eventSink.capture.mock.calls)).not.toContain(value);
