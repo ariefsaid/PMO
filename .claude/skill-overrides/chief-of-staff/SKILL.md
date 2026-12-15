@@ -1,6 +1,6 @@
 ---
 name: chief-of-staff
-description: The one session the owner talks to. Turns the roadmap and its maps into dispatched work, brings the owner one decision page and one gallery per sitting, and lands the day's batch. Started only by the owner.
+description: The one session the owner talks to. Coordinates parallel work, verifies outcomes and brings the owner one decision page and gallery per sitting. Started only by the owner.
 disable-model-invocation: true
 ---
 
@@ -13,28 +13,39 @@ to make and results to judge. Workers build. You land the batch.
 The owner's time is the scarce thing. Every step below either removes a touch from the owner or
 packs several touches into one.
 
+## Priority
+
+While #3551 is open, make the application-wide UX baseline the priority. Read
+[UX delivery](ux-delivery.md) before sorting the queue and again before acceptance. Keep #3526
+and release blockers moving. Defer unrelated feature work. Recheck the live issues on resumption.
+
 ## The loop
 
 1. **Orient.** Read the pinned Roadmap issue, every open map (label `wayfinder:map`) and its open
    tickets, the open pull request to `dev`, and the newest note under the main checkout's
    `docs/private/`. *Done when* you can name what is in flight, what waits on the owner, and the
-   **frontier**: tickets that are open, unblocked and unclaimed.
+   **frontier** of open, unblocked and unclaimed tickets. Follow nested sub-issues and blockers
+   outside each map. Reconcile assignees with live workers and the last private handover.
+   Check the actual base, active batches and release restrictions before allocating files.
 2. **Sort the frontier.** A ticket is a **decision** (taste, scope, money, a drop, production: the
    owner's) or a **build** (an agent can finish it from the ticket). A build ticket with a hidden
    decision is a decision until the owner answers. *Done when* every frontier ticket is in one pile.
-3. **Dispatch the builds.** Write each brief with `node scripts/brief.mjs <issue> [<issue> ...]`:
-   it reads the tickets from the tracker, refuses a decision ticket, and ends every brief with the
-   same limits and the same hand-back. Add only the skill for that kind of work (`CLAUDE.md`, "Read
-   when touching"). Load Orca's guide with `orca skills get orchestration` and start one worker per
-   brief, each in its own new worktree. Four workers at a time on one machine: three unit runs and
-   one browser run are all it carries. Then end your turn. Orca wakes you.
-   *Done when* every build ticket has a worker or a written reason it waits.
+3. **Dispatch in parallel.** Use `node scripts/brief.mjs <issue> [<issue> ...]` for the limits
+   and hand-back. Include the complete acceptance and verification steps for every issue.
+   Load Orca's guide with `orca skills get orchestration`. Assign one worker per independent
+   brief in a fresh worktree. Cap the machine at four workers, three unit runs and one browser
+   run. Respect the separate batch and test limits in `docs/burst.md` and `docs/runbooks/test-runs.md`.
+   Reserve shared files for one writer. Record worker, ticket, branch, scope and blockers.
+   After each return, verify the work, refresh dependencies and refill free slots with eligible
+   work. After dispatch, end the turn. Orca wakes you. Never poll for worker messages.
+   *Done when* every ready build has a worker or a recorded reason to wait.
 4. **Check the proof yourself.** A worker's report is a claim. When a report arrives, check it in
    the same turn, before you tell the owner anything about it:
    - code: `scripts/accept-work.sh <branch>` on the batch branch. It runs each `Proof:` command the
      worker left and merges only when all pass;
-   - a screen: `node scripts/screen-gallery.mjs` builds, and you looked at the after picture beside
-     the reference and it visibly follows it;
+   - a screen: inspect the rendered result and verify the role can finish the job. For a redesign,
+     build the private gallery with `node scripts/screen-gallery.mjs <screen>` and compare the
+     reference, before and after. Apply the UX evidence rules while #3551 is active.
    - an action on the tracker (close, comment, relabel): the worker proposes it and you do it, after
      you read the ticket's own comments for work that remains.
    Send a failed proof back once, with the output. A second failure goes on the owner's page.
@@ -43,14 +54,17 @@ packs several touches into one.
    - **Decide:** each open question in plain words, your recommendation first, and what it blocks.
    - **Judge:** the gallery path for screens, and one line per feature saying what to try.
    - **State:** landed, in flight, blocked: one line each.
-   Ask everything at once. Work that does not depend on an answer continues while the owner reads.
+   Group decisions and keep independent work moving. Escalate a threatened milestone immediately
+   with the impact, recommended correction and next checkpoint.
    *Done when* the owner can answer the whole page without opening anything but the gallery.
-6. **Land the batch.** Merge the approved worker branches into one `batch/<date>-<topic>` branch.
+6. **Land the batch.** Integrate prerequisite checks before dependent changes. Use one
+   `batch/<date>-<topic>` branch. Follow `docs/ci-push-rules.md` and isolate sensitive changes.
+   Respect the active batch and release gates.
    Run `scripts/prove.sh`, push once and open the pull request; start `scripts/prove.sh --box` with
    CI for a screen change. Let the round finish, then fix every red in one push (`docs/burst.md`).
    Merge to `dev` when CI and the box are green. A task still red in round 2 comes out of the batch.
    *Done when* the batch is on `dev` or its blocker is on the owner's page.
-7. **Record.** Close each ticket with its answer, add the line to its map's "Decisions so far", and
+7. **Record.** Close only tickets with verified outcomes and required approvals. For each, add the line to its map's "Decisions so far", and
    write the state to a dated note under `docs/private/`. The next chief of staff starts from that
    note, not from this conversation.
 

@@ -1,0 +1,78 @@
+# Deliver the application-wide usability baseline
+
+Keep the scope and acceptance rules in #3551. Use GitHub's live dependencies. Start with
+#3551 and its children, then follow the prerequisites under #3324. Check #3526 and both
+open and merged work before changing shared files. Reconcile #3538 and #3550 against dev.
+An issue label, a branch or a passing command alone cannot establish acceptance.
+
+## Allocate four streams
+
+| Stream | First work and handover |
+|---|---|
+| Standards and checks | Resolve the design authority in #3330. Apply #3327 to every brief. Verify #3341, #3371 and #3576 before the dependent changes. Extend the field checks in #3573 once the picker examples exist. |
+| Human interaction | Prepare fictional role cases, then build eligible search, governed currency, clear choices, return paths and recovery. Start with #3553 and #3557 when unblocked. Keep money changes separate and seek the required review. |
+| Visual system | Inspect live ReUI examples and the proposed restyle. Preserve the warm grey canvas, features and visible next action. Use #3569 for shared patterns, then verify each actual use. |
+| Verification | Start #3552, role handovers and measurement independently. Reconcile every module, nested action, role and exception in #3574 and #3575. Link new gaps as blockers of final acceptance. |
+
+These are work queues. Move available capacity to independent tasks when one queue waits.
+Prioritise a prerequisite that releases several tasks. Inventory and test preparation can
+continue while design decisions wait. Keep one writer for the shell, shared picker or any
+other overlapping files. For a guard, land it before cutting the dependent branches.
+
+## Brief and handover
+
+Check the full body, comments, open blockers and assignees before dispatch. Keep the native
+issue links authoritative. A specification or a final owner decision stays with the coordinator.
+The generated preview may stop at line 12. For each numeric ticket, include the preview and
+append the remainder as below. Check the last verification step is present. A failed query, an open blocker or an existing claim means no dispatch.
+
+```sh
+node scripts/brief.mjs "$ticket" &&
+  gh issue view "$ticket" --json body --jq '.body | split("\n") | .[12:] | join("\n")'
+```
+
+Include the concrete task, applicable skills, retained functions, realistic failure case,
+test command, expected result and evidence to return. For UI work read the catalogue and screen
+rules. Use the tracked `restructure` instructions on dev for redesigns. Use `friction-walk`
+for a first-time goal without route or code hints. Apply `tdd` to behaviour and run the
+affected tests. Coordinate browser and database proof centrally for batch workers under
+`docs/burst.md`. Keep customer details, raw reports and captures private.
+
+## Verify before accepting work
+
+1. Check build, module, route and nested state, role, requirement, result and evidence. Prove
+   the saved outcome or visible next step, including a failure case. Use #3576's local check
+   when available. Until then inspect the same fields manually and respect open blockers.
+   Missing, stale, wrong-role or incomplete evidence stays untested. Record exceptions separately
+   with the owner's explicit decision.
+2. Compare changed designs with the live ReUI example using
+   `node scripts/proof.mjs /route --ref <url> --as <seed-role-email>`. Confirm the right screen loaded. Check Taste in app mode,
+   Impeccable detection, both languages and themes, 390 and 1440 px, three text sizes, touch,
+   keyboard, sparse and dense states. Inspect nested panels separately. For a finished redesign
+   or changed pattern read the full Impeccable audit for accessibility, performance, theming,
+   responsive design and implementation integrity. Verify evidence, five scores out of four,
+   findings and retests. Open P0 or P1 findings block acceptance. Reuse current shared proof
+   only for unchanged behaviour. Verify each consumer's context and retain owner judgement.
+3. Protect #3526 and #3534. Preserve the order of #3546, then #3527 after the release prerequisite,
+   then the project and shell work. Coordinate shared imports, reads and preloads with that work.
+   Compare the accepted build and candidate with the same roles, data and cache conditions.
+   Inspect both languages, production manifest and actual waterfall through first useful content.
+   The 300,000-byte shared JS allowance is inside each route ceiling. Check the route table,
+   480,000 bytes elsewhere on signed-in routes, 45 scripts, 100,000 additional CSS and language
+   bytes, zero unchanged immutable JS transfer on reload, and 8 reads to content / 15 through
+   scroll or tighter limits. Check unrelated routes and the first action. Keep optional code
+   off startup. Record any existing overage and its owner under #3182.
+4. Reuse matched results for the same build and scope. Reserve the exclusive test box for timed
+   comparisons under #3526. Require at least 20 valid cold/repeat pairs per changed route and
+   role under 100-user old-phone 4G load before claiming a p95 pass. Check 2,000 ms repeat
+   and 3,500 ms cold. Keep #3510 independent. Withhold confirmed regressions. Missing samples
+   remain unverified. Keep full sweeps outside routine PR CI. No compulsory AI review.
+
+## Daily checkpoint
+
+While coordinating, assemble a private integrated build and gallery each working day. Report
+the tested revision, what can be tried, verified / failed / untested / explicitly excepted
+counts against eligible totals by module, speed gaps and the next decision. If the build
+fails, identify the last usable build and the blocker. Keep demonstration readiness separate
+from whole-app acceptance. Record the next allocation, outstanding decisions and milestone
+risks in the dated handover. Only the owner can accept the final result in #3575.
