@@ -26,17 +26,18 @@ export const refusal = (issue, { live = [] } = {}) =>
   : '';
 
 const SCREEN = `Minimal code on a screen means compose a vendored or shared component (\`docs/ui-catalog.md\`). A hand-written control, table or layout is the over-build.
+Test shared behaviour once and scan every use for binding, allowed data, role and stored value. The coordinator reuses one browser journey per role job and one comparison per screen type against live ReUI. Inspect individual exceptions only.
 Work that follows the shared rules needs no owner reply: build it, then hand it to the coordinator to verify. A removal needs the owner's words naming the feature. Keep the feature until then.`;
 
 /** What each kind of brief adds. Every kind states the same eight headings. */
 export const KINDS = {
-  field: { skills: '`tdd`; `docs/ux/screen-rules.md` for the field meaning.', evidence: 'A test that signs in as the role and fills the field, plus `UX-Evidence: <path>` (kind `visual`).', screen: true },
-  redesign: { skills: '`restructure`, `tdd`, `impeccable`.', evidence: 'A live ReUI reference (a https://reui.io/ link), the retained functions, the five Impeccable dimensions (accessibility, performance, theming, responsive, integrity) and `UX-Evidence: <path>` (kind `redesign`). The coordinator takes the before, after and phone pictures.', screen: true },
+  field: { skills: '`tdd`; `docs/ux/screen-rules.md` for the field meaning.', evidence: 'Test the shared field and its stored identity once. Supply the binding scan or focused exception evidence with `UX-Evidence: <path>` (kind `visual`).', screen: true },
+  redesign: { skills: '`restructure`, `tdd`, `impeccable`.', evidence: 'A live ReUI reference (a https://reui.io/ link), the retained functions, the five Impeccable dimensions (accessibility, performance, theming, responsive, integrity) and `UX-Evidence: <path>` (kind `redesign`). The coordinator captures the representative before, after and phone states once.', screen: true },
   analytics: { skills: '`tdd`.', evidence: 'A test that each event fires exactly once per action and carries no personal data or token. No screen review.', screen: false },
   nonvisual: { skills: '`tdd`.', evidence: 'The unit test and the \`Proof:\` command. No screen review.', screen: false },
 };
 
-const RUNTIME = 'Shared runtime code: list every import and consumer so the coordinator can run the #3526 checks.';
+const RUNTIME = 'Check bundle and read limits under #3526 and #3534. Reuse one 100-user campaign on the release candidate.';
 
 const checklist = (kind, runtime) => {
   const k = KINDS[kind];

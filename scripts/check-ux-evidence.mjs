@@ -69,16 +69,22 @@ function assetReasons(x) {
   const m = x.measured;
   if (gap && !m) return { why, gap };
   if (!m || typeof m !== 'object') return { why: [...why, 'assets_measurements_missing'], gap: null };
+  // Development checks still enforce costs. Only candidate evidence can earn a timing pass.
+  const timing = ['test', 'pairs', 'coldP95', 'repeatP95'];
+  const deferred = x.stage === 'development' && timing.every(k => !Object.hasOwn(m, k));
   const bad = [];
   const need = (name, ok, v) => { if (!ok(v)) bad.push(name); };
-  for (const k of ['pairs', 'scripts']) need(k, count, m[k]);
-  for (const k of ['coldP95', 'repeatP95']) need(k, amount, m[k]);
+  need('scripts', count, m.scripts);
+  if (!deferred) {
+    need('pairs', count, m.pairs);
+    for (const k of ['coldP95', 'repeatP95']) need(k, amount, m[k]);
+  }
   for (const k of ['shellJsBytes', 'totalJsBytes', 'cssLangBytes', 'reloadJsBytes']) need(k, count, m[k]);
   for (const mode of ['cold', 'repeat']) for (const point of ['content', 'scroll']) need(`reads.${mode}.${point}`, count, m.reads?.[mode]?.[point]);
   if (!m.reads || typeof m.reads !== 'object') bad.splice(bad.findIndex((n) => n.startsWith('reads.')), 4, 'reads');
   why.push(...[...new Set(bad)].map((n) => `assets_measured_invalid:${n}`));
   const t = m.test;
-  if (!(t && t.users === 100 && t.device === 'old-phone' && t.network === '4g')) why.push('assets_test_not_100_user_old_phone_4g');
+  if (!deferred && !(t && t.users === 100 && t.device === 'old-phone' && t.network === '4g')) why.push('assets_test_not_100_user_old_phone_4g');
   if (count(m.pairs) && m.pairs < LIMITS.minPairs) why.push('assets_sample_below_20_pairs');
   const ok = (k) => !bad.includes(k);
   if (ok('repeatP95') && m.repeatP95 > LIMITS.repeatP95) why.push('assets_repeat_p95_over_2000ms');
@@ -99,7 +105,7 @@ function assetReasons(x) {
     if (ok(`reads.${mode}.scroll`) && sc > LIMITS.readsScroll) why.push(`assets_reads_${mode}_scroll_over_15`);
     if (ok(`reads.${mode}.content`) && ok(`reads.${mode}.scroll`) && sc < c) why.push(`assets_reads_${mode}_scroll_below_content`);
   }
-  return { why, gap };
+  return { why, gap: deferred ? gap ?? 'Release candidate timing pending' : gap };
 }
 
 // Only a waiver of a named requirement needs the owner. A conforming claim carries no owner field.
@@ -114,6 +120,45 @@ function exceptionOk(e, c) {
 }
 // #3552 inventory entries name `surfaceId` and carry no state. Both read as a surface in its default state.
 const normExpected = (x) => ({ module: x?.module, surface: x?.surface ?? x?.surfaceId, state: x?.state ?? 'default', role: x?.role, requirement: x?.requirement });
+
+// Compare three independent records: tested source, expected inventory binding and observed use.
+// One diff covers all scanned paths. Split scans by shared behaviour to isolate stale groups.
+function addScannedUses(input, claims, results, env, problems, listed) {
+  const scan = input.scan;
+  if (!scan) return;
+  const rows = scan.rows;
+  if (!Array.isArray(rows) || !rows.length || blank(scan.revision) || typeof scan.evidence !== 'string'
+      || blank(scan.evidence) || !env.fileOk(scan.evidence)) {
+    problems.push('scan_missing_or_incomplete');
+    return;
+  }
+  const paths = [...new Set(rows.map(r => r?.file))];
+  if (paths.some(f => typeof f !== 'string' || blank(f)) || env.changed(scan.revision, paths)) {
+    problems.push('scan_files_missing_or_stale');
+    return;
+  }
+  const expected = new Map(input.expected.map(x => [keyOf(normExpected(x)), x.binding]));
+  const tested = claims.filter((c, i) => c.part && results[i].status === 'verified'
+    && ['visual', 'redesign'].includes(c.kind));
+  const covered = new Set(results.map(r => r.key.join('|')));
+  const fields = ['id', 'version', 'behaviour', 'source', 'stored', 'options'];
+  for (const row of rows) {
+    const use = normExpected(row);
+    const key = keyOf(use);
+    const binding = expected.get(key);
+    const matches = part => fields.every(k => typeof row[k] === 'string' && !blank(row[k]) && row[k] === part?.[k]);
+    const source = tested.find(c => c.role === use.role && c.requirement === use.requirement && matches(c.part));
+    if (!binding || !source || !matches(binding) || input.shared?.[row.id] !== row.version
+        || covered.has(key) || binding.file !== row.file) {
+      problems.push('scan_unproven_or_mismatched:' + key);
+      continue;
+    }
+    covered.add(key);
+    listed.add(row.file);
+    results.push({key: SCOPE.map(k => use[k]), ticket: source.ticket, status: 'verified',
+      via: 'scan', source: keyOf(source), reasons: []});
+  }
+}
 
 export function validate(input, env = {}) {
   const base = env.base ?? process.cwd();
@@ -152,10 +197,11 @@ export function validate(input, env = {}) {
     const status = excepted ? 'excepted' : why.length ? 'rejected' : gap ? 'unverified' : 'verified';
     return { key, ticket: c.ticket, status, reasons: excepted ? ['owner_exception:' + c.exception.decisionRef, ...why] : why, ...(gap ? { gap } : {}) };
   });
+  const listed = new Set(claims.flatMap((c) => c.files ?? []));
+  if (expected.length) addScannedUses(input, claims, results, e, problems, listed);
   const seen = new Set(results.map((r) => r.key.join('|')));
   const missing = expected.filter((x) => !seen.has(keyOf(x)))
     .map((x) => ({ key: SCOPE.map((k) => x[k]), status: 'rejected', reasons: ['missing_claim'] }));
-  const listed = new Set(claims.flatMap((c) => c.files ?? []));
   for (const f of env.changedFiles ?? []) if (!listed.has(f)) problems.push(`changed_file_unclaimed:${f}`);
   const regressions = (input.regressions ?? []).filter((r) => r.confirmed);
   const blocking = regressions.filter((r) => !r.knownBaseline).map((r) => ({ route: r.route, reason: 'confirmed_regression_blocks_shared_change' }));

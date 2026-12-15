@@ -44,7 +44,11 @@ cases. Generic skill guidance does not replace these project decisions.
    lower per-route limit; startup allows at most 45 scripts and 100,000 additional CSS and language
    bytes through first content. Confirm the current issue's other read and timing constraints for a
    runtime change. These budgets are not permission to defer visible content or drop a capability.
-7. **Review the evidence once, then fix what it shows.** Compare the first viewport and inner scroll
+7. **Review the evidence once, then fix what it shows.** Under #3551, test each shared
+   behaviour once, scan all bindings and check exceptions directly. The coordinator reuses one
+   browser journey per role job and one comparison with live ReUI per screen type. Check bundle
+   and read budgets in development and reserve one 100-user campaign for the release candidate.
+   Compare the first viewport and inner scroll
    region in sparse and busy states. Check both themes and languages, 390px and desktop, keyboard,
    focus, touch, loading, error, empty and restricted states as applicable. Run the Impeccable audit
    for a new or changed design. Inherited, unchanged consumers reuse current evidence and receive a
