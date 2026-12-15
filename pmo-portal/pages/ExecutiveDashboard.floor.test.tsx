@@ -51,6 +51,7 @@ const figureState = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => erpPurchasesState }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: state.role }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }) }));
 vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
   useCompanyFigures: () => figureState.result,
@@ -171,7 +172,7 @@ beforeEach(() => {
     todayPending: false, todayError: false, periodPending: false, periodError: false,
     todayRetry: vi.fn(), periodRetry: vi.fn(), trendRetry: vi.fn(),
     dashboard: { top_projects: [], attention_projects: [], projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [], pipeline_projected_margin: 0.2, on_hand_actual_coverage_count: 1, on_hand_actual_coverage_total: 1, active_delivery_projects: 2 },
-    dashboardPending: false, dashboardError: false, dashboardRetry: vi.fn(),
+    dashboardPending: false, dashboardError: false, dashboardRetry: vi.fn().mockResolvedValue(undefined),
     pipeline: { projects: [], stages: [] }, pipelinePending: false, pipelineError: false, pipelineRetry: vi.fn(),
     winRateRange: { key: 'test-period', from: new Date(2026, 0, 1), to: new Date(2026, 9, 27) },
     orgCurrency: 'USD', currencyPending: false, organizationToday: '2026-10-27', organizationDayPending: false,

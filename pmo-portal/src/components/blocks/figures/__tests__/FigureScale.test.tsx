@@ -7,12 +7,16 @@ import ts from 'typescript';
 import { Figure } from '../Figure';
 import { Funnel } from '../../Funnel';
 
+const moneyCalls = ['formatCurrency', 'formatExactMoney', 'formatTableMoney', 'formatTileMoney', 'money'];
+
 /** Inspect the money expression's own element, not unrelated headings in the same file. */
 function oversizedMoney(source: string): string[] {
+  // A matching expression's exact source text must occur in the file. Skip only the AST work.
+  if (!moneyCalls.some((name) => source.includes(name))) return [];
   const file = ts.createSourceFile('screen.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
   const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && /^(?:formatCurrency|formatExactMoney|formatTableMoney|formatTileMoney|money)$/.test(node.expression.getText(file))) {
+    if (ts.isCallExpression(node) && moneyCalls.includes(node.expression.getText(file))) {
       let parent: ts.Node | undefined = node.parent;
       while (parent && !ts.isJsxElement(parent) && !ts.isJsxSelfClosingElement(parent)) parent = parent.parent;
       if (parent && ts.isJsxElement(parent)) {
