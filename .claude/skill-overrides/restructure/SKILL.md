@@ -9,6 +9,11 @@ Compose the whole screen around the person's job, from library parts, toward the
 A calm screen is information-rich: less reading and fewer competing marks, with every useful fact
 and action still there.
 
+Use `DESIGN.md` for visual identity and tokens, `docs/ux/screen-rules.md` for required behaviour,
+`docs/ui-catalog.md` for the reusable library, and `docs/ux/screen-workflow.md` for the screen-owner
+sequence. This skill's whole-screen composition applies to a redesign; a focused correction to a
+known defect can stay focused. A shared visual pattern does not make every route import its code.
+
 ## Steps
 
 1. **Job.** Write one line: who arrives, what they need to do, how they know it is done. Quote the
