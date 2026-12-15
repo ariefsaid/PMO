@@ -2,7 +2,7 @@ import React from 'react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { makeTestQueryClient } from '@/test/testQueryClient';
@@ -74,4 +74,51 @@ it('preserves a draft while refreshing settings and after a transient refresh fa
   expect(h.settings).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText(stockEn.form.note)).toHaveValue('Fragile');
   expect(h.send).not.toHaveBeenCalled();
+});
+it('keeps the draft but blocks sending, with a retry, when a settings refresh fails', async () => {
+  h.settings.mockResolvedValueOnce({ mode: 'two_step' }).mockRejectedValueOnce(new Error('Failed to fetch'));
+  const client = mount();
+  await userEvent.type(await screen.findByLabelText(stockEn.form.note), 'Fragile');
+  await act(async () => { await client.invalidateQueries({ queryKey: ['stock-transfer-settings', 'o'] }); });
+  // The setting could not be read again, so the form keeps the draft and says so. Send waits for a revalidated setting.
+  expect(await screen.findByText(stockEn.transfers.settingsStale.title)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: stockEn.transfers.send })).toBeDisabled();
+  expect(screen.getByLabelText(stockEn.form.note)).toHaveValue('Fragile');
+  // Enter in a field is the same action: the form's submit must not open the confirmation either.
+  fireEvent.submit(screen.getByLabelText(stockEn.form.note).closest('form')!);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  h.settings.mockResolvedValue({ mode: 'two_step' });
+  await userEvent.click(screen.getByRole('button', { name: stockEn.actions.retry }));
+  await waitFor(() => expect(screen.queryByText(stockEn.transfers.settingsStale.title)).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: stockEn.transfers.send })).toBeEnabled();
+  expect(screen.getByLabelText(stockEn.form.note)).toHaveValue('Fragile');
+  expect(h.send).not.toHaveBeenCalled();
+});
+it('a permission refusal on refresh hides the form and starts no further list read', async () => {
+  h.settings.mockResolvedValueOnce({ mode: 'two_step' }).mockRejectedValueOnce({ code: '42501', message: 'permission denied for table organizations' });
+  const client = mount();
+  await screen.findByLabelText(stockEn.form.note);
+  const readsBefore = h.list.mock.calls.length;
+  await act(async () => { await client.invalidateQueries({ queryKey: ['stock-transfer-settings', 'o'] }); });
+  expect(await screen.findByRole('heading', { level: 1, name: "You don't have access to stock transfers" })).toBeInTheDocument();
+  expect(screen.queryByLabelText(stockEn.form.note)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: stockEn.transfers.send })).not.toBeInTheDocument();
+  expect(h.list.mock.calls.length).toBe(readsBefore);
+});
+it('a first settings read refused for permission is not reported as a connection problem', async () => {
+  h.settings.mockRejectedValue({ code: '42501', message: 'permission denied for table organizations' });
+  mount();
+  expect(await screen.findByRole('heading', { level: 1, name: "You don't have access to stock transfers" })).toBeInTheDocument();
+  expect(screen.queryByText(stockEn.states.errorTitle)).not.toBeInTheDocument();
+  expect(h.list).not.toHaveBeenCalled();
+});
+
+it('hides the draft and actions when a settings refresh reports an expired session', async () => {
+  h.settings.mockResolvedValueOnce({ mode: 'two_step' }).mockRejectedValueOnce({ status: 401 });
+  const client = mount();
+  await screen.findByLabelText(stockEn.form.note);
+  await act(async () => { await client.invalidateQueries({ queryKey: ['stock-transfer-settings', 'o'] }); });
+  expect(await screen.findByRole('button', { name: stockEn.actions.retry })).toBeInTheDocument();
+  expect(screen.queryByLabelText(stockEn.form.note)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: stockEn.transfers.send })).not.toBeInTheDocument();
 });

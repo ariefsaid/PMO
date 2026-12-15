@@ -53,7 +53,10 @@ function renderIt() {
 }
 
 describe('CommentsSection', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     list.mockReset().mockResolvedValue([mine, theirs]);
@@ -357,6 +360,81 @@ describe('CommentsSection', () => {
       await act(async () => { vi.advanceTimersByTime(4_999); });
       expect(screen.getAllByText(slow)).toHaveLength(2);
       await act(async () => { finishFirst([mine]); finishSecond([theirs]); });
+    });
+  });
+
+  describe('a new viewer or record', () => {
+    function mount(entityId = 'proj1') {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => (
+        <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>
+      );
+      const view = render(ui(entityId));
+      return { qc, show: (id: string) => view.rerender(ui(id)) };
+    }
+
+    it('a new viewer never sees the earlier viewer\'s cached comments, even before its own read returns', async () => {
+      const { show } = mount();
+      expect(await screen.findByText('Their note')).toBeVisible();
+      viewer.id = 'p2';
+      let finish: (rows: unknown[]) => void = () => undefined;
+      list.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      show('proj1');
+      // Nothing failed, so there is no retry to explain the absence: the earlier viewer's answer is simply unusable here.
+      expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+      await act(async () => { finish([theirs]); });
+      expect(await screen.findByText('Their note')).toBeVisible();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
+    it('binds the answer to the new viewer when both reads land on the same millisecond', async () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      const { show } = mount();
+      expect(await screen.findByText('My note')).toBeVisible();
+      viewer.id = 'p2';
+      list.mockResolvedValueOnce([theirs]);
+      show('proj1');
+      expect(await screen.findByText('Their note')).toBeVisible();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+      now.mockRestore();
+    });
+
+    it('a record switch clears a typed draft and the mention picked for the earlier record', async () => {
+      const user = userEvent.setup();
+      const { show } = mount();
+      await screen.findAllByTestId('comment-item');
+      const box = screen.getByRole('textbox');
+      await user.type(box, 'Scope note for @Pee');
+      await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+      expect(box).toHaveValue('Scope note for @Peer Person ');
+      list.mockResolvedValueOnce([theirs]);
+      show('proj2');
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Post comment' })).toBeDisabled();
+      await user.type(screen.getByRole('textbox'), 'New record note');
+      await user.click(screen.getByRole('button', { name: 'Post comment' }));
+      await waitFor(() => expect(create).toHaveBeenCalledWith({ entityType: 'project', entityId: 'proj2', body: 'New record note', mentions: [] }));
+    });
+
+    it('closes a pending delete confirmation on a record switch', async () => {
+      const { show } = mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+      show('proj2');
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    });
+
+    it('a new viewer starts with an empty composer', async () => {
+      const user = userEvent.setup();
+      const { show } = mount();
+      await screen.findAllByTestId('comment-item');
+      await user.type(screen.getByRole('textbox'), 'Draft for me only');
+      viewer.id = 'p2';
+      show('proj1');
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Post comment' })).toBeDisabled();
     });
   });
 });

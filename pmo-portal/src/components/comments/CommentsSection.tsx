@@ -27,24 +27,25 @@ export interface CommentsSectionProps {
  * Plain-text comments on a project or task (#790): newest last, author + relative time, `@` picks an
  * org member. RLS is the authority (readers of the parent read/post; only the author deletes).
  */
-export const CommentsSection: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
+export const CommentsSection: React.FC<CommentsSectionProps> = (props) => {
+  const { currentUser } = useAuth();
+  // A draft and a pending deletion belong to the same viewer and record as the list.
+  const key = JSON.stringify([currentUser?.org_id, currentUser?.id, props.entityType, props.entityId]);
+  return <CommentThread key={key} {...props} />;
+};
+
+const CommentThread: React.FC<CommentsSectionProps> = ({ entityType, entityId, hideTitle = false, hideComposer = false, firstContent = false }) => {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const comments = useComments(entityType, entityId);
   const { remove } = useCommentMutations(entityType, entityId);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
-  // The viewer who received the comments on screen. A later viewer never inherits them.
-  const viewerId = currentUser?.id;
-  const [received, setReceived] = useState({ at: comments.dataUpdatedAt, viewerId });
-  if (received.at !== comments.dataUpdatedAt) setReceived({ at: comments.dataUpdatedAt, viewerId });
   // A re-read of the same view failed for a passing reason (network, timeout, server): the comments this viewer
   // already received stay, with a retry beside them. A sign-in or permission refusal keeps nothing.
   const failure = comments.isError ? classifyReadError(comments.error) : null;
   const transientFailure = failure === 'network' || failure === 'server' || failure === 'timeout';
-  const keptAfterFailure = comments.isError && comments.data !== undefined
-    && received.at === comments.dataUpdatedAt && received.viewerId === viewerId
-    && transientFailure;
+  const keptAfterFailure = comments.isError && comments.data !== undefined && transientFailure;
   const failed = comments.isError && !keptAfterFailure;
   const retry = () => void comments.refetch();
   const loadError = t('comments.loadError', "Couldn't load comments. Try again shortly.");

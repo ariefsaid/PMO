@@ -309,6 +309,53 @@ describe('Approvals badge starts after the first screen\'s data', () => {
     expect(reads.started).toBe(2);
   });
 
+  it('opens at the 10 s ceiling on a settled error state with no visible heading', async () => {
+    // StockTransferDetail and StockDocumentDetail render ListState's error without a page heading.
+    mount(new QueryClient(), <div role="alert">The transfer could not be read. <button type="button">Retry</button></div>);
+    await advance(9900);
+    expect(reads.started).toBe(0);
+    await advance(200);
+    expect(reads.started).toBe(2);
+  });
+
+  it('opens at the 10 s ceiling on a settled empty state with no visible heading', async () => {
+    // StockTransferDetail's not-found state is an empty ListState with no page heading and no marker.
+    mount(new QueryClient(), <section data-testid="empty">No transfer found.</section>);
+    await advance(9900);
+    expect(reads.started).toBe(0);
+    await advance(200);
+    expect(reads.started).toBe(2);
+  });
+
+  it('keeps a no-heading screen closed past the ceiling while its opening read is still pending', async () => {
+    const client = new QueryClient();
+    void client.fetchQuery({ queryKey: ['no-heading-pending'], queryFn: () => new Promise<number>(() => undefined) });
+    mount(client, <div role="alert">The transfer could not be read.</div>);
+    await advance(10_500);
+    expect(reads.started).toBe(0);
+  });
+
+  it('holds a marked error screen past the ceiling and opens when its retry shows the result', async () => {
+    // StockTransferSend marks its settings error: only a ready marker releases a marked screen.
+    mount(new QueryClient(), <><h1>Send stock</h1><section data-testid="settings" data-first-content="error">Settings could not be read. <button type="button">Retry</button></section></>);
+    await advance(10_500);
+    expect(reads.started).toBe(0);
+    const settings = screen.getByTestId('settings');
+    act(() => { settings.dataset.firstContent = 'ready'; settings.textContent = 'Transfer form'; });
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
+  it('opens a no-heading screen that mounts after the ceiling fired during a slow route import', async () => {
+    mount(new QueryClient(), <div role="status" data-loading-feedback="route">Loading…</div>);
+    await advance(10_500);
+    expect(reads.started).toBe(0);
+    const main = screen.getByRole('main');
+    main.innerHTML = '<div role="alert">The document could not be read. <button type="button">Retry</button></div>';
+    await advance(50);
+    expect(reads.started).toBe(2);
+  });
+
   it('a bare render (no gate provider) is unchanged: reads start at once', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

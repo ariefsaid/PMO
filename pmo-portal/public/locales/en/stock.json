@@ -843,6 +843,14 @@
     "receiverNone": "Anyone who keeps the destination",
     "receiverHelp": "Name the person who will count it on arrival: a keeper of the destination, or a field account. You cannot name yourself.",
     "viewOnly": "You are viewing as another role, so nothing can be sent.",
+    "noAccess": {
+      "title": "You don't have access to stock transfers",
+      "sub": "Ask an Admin to check your stock role, then reload the page."
+    },
+    "settingsStale": {
+      "title": "Couldn't check whether two-step transfers are on",
+      "sub": "Sending is off until the check succeeds. Your draft is kept."
+    },
     "notFound": "Stock transfer not found",
     "detailTitle": "Stock transfer",
     "back": "Back to stock transfers",

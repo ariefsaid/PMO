@@ -11,10 +11,13 @@ import type {
 export function useComments(entityType: CommentEntityType, entityId: string, options?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const viewerId = currentUser?.id;
   return useQuery<CommentWithAuthor[]>({
-    queryKey: ['comments', orgId, entityType, entityId],
+    // The viewer is part of the key, so a cached answer read for one person never stands in for another person's.
+    // Invalidation and every observer still find these rows under the `comments` prefix.
+    queryKey: ['comments', orgId, viewerId, entityType, entityId],
     queryFn: () => repositories.comment.list(entityType, entityId),
-    enabled: Boolean(orgId) && Boolean(entityId) && options?.enabled !== false,
+    enabled: Boolean(orgId) && Boolean(viewerId) && Boolean(entityId) && options?.enabled !== false,
   });
 }
 

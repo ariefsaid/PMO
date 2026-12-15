@@ -5,8 +5,8 @@ import { AfterFirstDataContext } from './afterFirstDataContext';
 
 /**
  * Holds secondary reads until the opening screen's marked first content is ready, or an unmarked screen settles.
- * Unmarked screens have a MAX_WAIT_MS escape hatch: a section that waits on this gate and shows its own loading status would otherwise
- * keep the gate shut forever (work-order Billing and the Engineer home did, 14 Dec 2026).
+ * Marked routes must paint their ready result. Unmarked routes can settle without a
+ * heading after ten seconds, even when a gated section shows its own loading status.
  */
 const MAX_WAIT_MS = 10_000;
 export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -57,8 +57,10 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         return firstContent;
       }
-      if (!main?.querySelector('h1:not(.sr-only)')) return false;
+      // A route fallback has no screen to settle yet. A mounted empty or error screen may never have a heading.
+      if (!main || main.querySelector('[data-loading-feedback="route"]')) return false;
       if (expired) return !queryClient.isFetching();
+      if (!main.querySelector('h1:not(.sr-only)')) return false;
       const statuses = main?.querySelectorAll('[role="status"]') ?? [];
       return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
     };

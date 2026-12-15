@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -21,6 +22,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { classifyReadError } from '@/src/lib/analytics/openAttribution';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
 
@@ -36,10 +38,12 @@ const StockTransferSend: React.FC = () => {
   const settings = useTransferSettings();
   const { realRole, effectiveRole } = useEffectiveRole();
   const me = useAuth().currentUser?.id;
-  // A disabled or view-only screen never needs the form's lists. Keep draft state
-  // mounted during a settings refresh and use its last successful answer.
+  // Refusals hide the form. A transient refresh failure keeps the draft but blocks sending.
+  const settingsFailure = settings.isError ? classifyReadError(settings.error) : null;
+  const settingsDenied = settingsFailure === 'rls' || settingsFailure === 'auth';
+  const settingsStale = Boolean(settings.data) && settings.isError;
   const twoStep = settings.data?.mode === 'two_step';
-  const enabled = twoStep && realRole === effectiveRole;
+  const enabled = twoStep && realRole === effectiveRole && !settingsDenied;
   const warehouses = useStockWarehouses(false, { enabled });
   const keepers = useStockKeepers(enabled);
   const items = useStockItems(false, { enabled });
@@ -63,6 +67,7 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
+  if (confirming && (settingsStale || !enabled)) setConfirming(false);
   const mine = useMyStockLocations(enabled, { skipAdmin: true });
   const supervised = useMySupervisedSites(enabled);
   const kept = useKeptLocations(enabled);
@@ -85,7 +90,12 @@ const StockTransferSend: React.FC = () => {
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  if (!settings.data) {
+  if (settingsFailure === 'rls') return (
+    <div className="p-4">
+      <AccessDenied title={t('transfers.noAccess.title')} sub={t('transfers.noAccess.sub')} backTo="/stock/transfers" backLabel={t('transfers.back')} />
+    </div>
+  );
+  if (!settings.data || settingsFailure === 'auth' || (!twoStep && settingsStale)) {
     if (settings.isError) return (
       <div className="p-4" data-first-content="error">
         <ListState variant="error" titleAsPageHeading title={t('states.errorTitle')} sub={t('states.errorSub')}
@@ -112,6 +122,8 @@ const StockTransferSend: React.FC = () => {
   };
   /** A valid form asks once; a form with a missing field shows the field errors instead of the guard. */
   const askToSend = () => {
+    // The mode could not be confirmed again: the server would decide on a setting this screen cannot read.
+    if (settingsStale) return;
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length === 0) setConfirming(true);
@@ -128,6 +140,7 @@ const StockTransferSend: React.FC = () => {
   });
 
   const submit = async () => {
+    if (settingsStale) return;
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -145,6 +158,12 @@ const StockTransferSend: React.FC = () => {
     <div>
       <PageHeader title={t('transfers.sendTitle')} />
       <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); askToSend(); }} noValidate>
+        {settingsStale && (
+          <div id="transfer-settings-stale">
+            <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}
+              retryLabel={t('actions.retry')} onRetry={() => void settings.refetch()} />
+          </div>
+        )}
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
@@ -172,12 +191,12 @@ const StockTransferSend: React.FC = () => {
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
         <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} />
+          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} submitDescribedBy="transfer-settings-stale" />
         </MobileActionBar>
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog
-        open={confirming}
+        open={confirming && !settingsStale}
         title={t('transfers.sendConfirm.title', 'Send this transfer?')}
         description={<>
           <span className="block">{t('transfers.sendConfirm.where', 'From {{from}} to {{to}}', { from: placeName(from), to: placeName(to) })}</span>
