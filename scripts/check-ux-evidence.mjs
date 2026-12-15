@@ -17,7 +17,10 @@ const blank = (v) => v == null || (typeof v === 'string' && PLACEHOLDER.test(v))
 const DIMENSIONS = ['accessibility', 'performance', 'theming', 'responsive', 'integrity'];
 const REQUIRED = ['ticket', 'module', 'surface', 'state', 'role', 'requirement', 'result', 'evidence', 'revision'];
 // #3526 limits.
-export const LIMITS = { minPairs: 20, repeatP95: 2000, coldP95: 3500, shellJs: 300000, scripts: 45, cssLang: 100000, reloadJs: 0, readsRepeat: 8, readsCold: 15 };
+// #3526 limits. Fixed here: no field of the input can raise any of them.
+export const LIMITS = { minPairs: 20, repeatP95: 2000, coldP95: 3500, shellJs: 300000, totalJs: 480000, scripts: 45, cssLang: 100000, reloadJs: 0, readsContent: 8, readsScroll: 15 };
+// Per-route total JS ceilings (shared shell included), #3526 "Proposed JS ceiling". Any other route gets LIMITS.totalJs.
+export const ROUTE_CEILINGS = { procurement: 480000, tasks: 480000, activity: 400000, overview: 450000, contract: 480000, budget: 440000, orders: 460000, materials: 430000, documents: 440000, issues: 430000 };
 
 /** Default staleness test: has any listed file changed between the tested revision and the working tree? */
 export const gitChanged = (revision, files, cwd) => {
@@ -49,25 +52,54 @@ function redesignReasons(r, env) {
   return why;
 }
 
+const count = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const amount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const NO_ALLOWANCE = ['routeAllowance', 'allowance', 'ceiling', 'ceilingBytes', 'limits'];
+
 /** @returns {{why: string[], gap: string|null}} */
 function assetReasons(x) {
   if (!x) return { why: ['assets_missing'], gap: null };
   const why = [];
   for (const k of ['imports', 'consumers']) if (!Array.isArray(x[k]) || !x[k].length) why.push(`assets_${k}_missing`);
   if (blank(x.baseline) || blank(x.candidate)) why.push('assets_comparison_missing');
-  if (x.regression && x.regression !== 'none') why.push('assets_regression_unresolved');
-  if (!blank(x.outstanding)) return { why, gap: x.outstanding };
+  if (x.regression !== 'none') why.push('assets_regression_unresolved');
+  for (const k of NO_ALLOWANCE) if (k in x) why.push(`assets_allowance_not_accepted:${k}`);
+  // A recorded gap is never a pass. It stays unverified under #3182.
+  const gap = blank(x.outstanding) ? null : x.outstanding;
   const m = x.measured;
-  if (!m) return { why: [...why, 'assets_measurements_missing'], gap: null };
-  if (!(m.pairs >= LIMITS.minPairs)) why.push('assets_sample_below_20_pairs');
-  if (!(m.repeatP95 <= LIMITS.repeatP95)) why.push('assets_repeat_p95_over_2000ms');
-  if (!(m.coldP95 <= LIMITS.coldP95)) why.push('assets_cold_p95_over_3500ms');
-  if (!(m.shellJsBytes <= LIMITS.shellJs + (x.routeAllowance ?? 0))) why.push('assets_shell_js_over_ceiling');
-  if (!(m.scripts <= LIMITS.scripts)) why.push('assets_scripts_over_45');
-  if (!(m.cssLangBytes <= LIMITS.cssLang)) why.push('assets_css_lang_over_100000');
-  if (m.reloadJsBytes !== LIMITS.reloadJs) why.push('assets_unchanged_js_refetched');
-  if (!(m.readsRepeat <= LIMITS.readsRepeat) || !(m.readsCold <= LIMITS.readsCold)) why.push('assets_reads_over_8_15');
-  return { why, gap: null };
+  if (gap && !m) return { why, gap };
+  if (!m || typeof m !== 'object') return { why: [...why, 'assets_measurements_missing'], gap: null };
+  const bad = [];
+  const need = (name, ok, v) => { if (!ok(v)) bad.push(name); };
+  for (const k of ['pairs', 'scripts']) need(k, count, m[k]);
+  for (const k of ['coldP95', 'repeatP95']) need(k, amount, m[k]);
+  for (const k of ['shellJsBytes', 'totalJsBytes', 'cssLangBytes', 'reloadJsBytes']) need(k, count, m[k]);
+  for (const mode of ['cold', 'repeat']) for (const point of ['content', 'scroll']) need(`reads.${mode}.${point}`, count, m.reads?.[mode]?.[point]);
+  if (!m.reads || typeof m.reads !== 'object') bad.splice(bad.findIndex((n) => n.startsWith('reads.')), 4, 'reads');
+  why.push(...[...new Set(bad)].map((n) => `assets_measured_invalid:${n}`));
+  const t = m.test;
+  if (!(t && t.users === 100 && t.device === 'old-phone' && t.network === '4g')) why.push('assets_test_not_100_user_old_phone_4g');
+  if (count(m.pairs) && m.pairs < LIMITS.minPairs) why.push('assets_sample_below_20_pairs');
+  const ok = (k) => !bad.includes(k);
+  if (ok('repeatP95') && m.repeatP95 > LIMITS.repeatP95) why.push('assets_repeat_p95_over_2000ms');
+  if (ok('coldP95') && m.coldP95 > LIMITS.coldP95) why.push('assets_cold_p95_over_3500ms');
+  if (ok('shellJsBytes') && m.shellJsBytes > LIMITS.shellJs) why.push('assets_shell_js_over_300000');
+  if (ok('totalJsBytes')) {
+    const cap = Math.min(LIMITS.totalJs, ROUTE_CEILINGS[typeof x.route === 'string' ? x.route.toLowerCase() : ''] ?? LIMITS.totalJs);
+    if (m.totalJsBytes > cap) why.push(`assets_total_js_over_ceiling:${cap}`);
+    if (ok('shellJsBytes') && m.shellJsBytes > m.totalJsBytes) why.push('assets_shell_js_exceeds_total');
+  }
+  if (ok('scripts') && m.scripts > LIMITS.scripts) why.push('assets_scripts_over_45');
+  if (ok('cssLangBytes') && m.cssLangBytes > LIMITS.cssLang) why.push('assets_css_lang_over_100000');
+  if (ok('reloadJsBytes') && m.reloadJsBytes !== LIMITS.reloadJs) why.push('assets_unchanged_js_refetched');
+  // 8 reads through first content and 15 through scroll, for cold and for repeat alike.
+  for (const mode of ['cold', 'repeat']) {
+    const c = m.reads?.[mode]?.content, sc = m.reads?.[mode]?.scroll;
+    if (ok(`reads.${mode}.content`) && c > LIMITS.readsContent) why.push(`assets_reads_${mode}_content_over_8`);
+    if (ok(`reads.${mode}.scroll`) && sc > LIMITS.readsScroll) why.push(`assets_reads_${mode}_scroll_over_15`);
+    if (ok(`reads.${mode}.content`) && ok(`reads.${mode}.scroll`) && sc < c) why.push(`assets_reads_${mode}_scroll_below_content`);
+  }
+  return { why, gap };
 }
 
 // Only a waiver of a named requirement needs the owner. A conforming claim carries no owner field.

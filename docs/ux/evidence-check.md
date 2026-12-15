@@ -57,11 +57,39 @@ rejected whatever the total. The check does not judge the design. A person does 
 **No owner step for conforming work.** A claim with complete current evidence passes with no owner response,
 review field or signature. Only a waiver of an actual requirement needs the exception below.
 
-**Runtime assets.** Needs `imports`, `consumers`, `baseline`, `candidate`, `regression: "none"` and
-`measured` against the #3526 limits: 20 pairs, repeat p95 2,000 ms, cold p95 3,500 ms, 300,000 shell JS
-bytes (plus `routeAllowance`), 45 scripts, 100,000 CSS and language bytes, 0 refetched unchanged JS,
-8 repeat and 15 cold reads. Set `outstanding` instead of `measured` to record a gap: it is listed under
-#3182 as `unverified` and is never counted as verified. #3510 is not checked here.
+**Runtime assets** (`kind: "assets"`). Needs `imports`, `consumers`, `baseline`, `candidate`, `regression: "none"`,
+a `route` and `measured`. Limits are fixed in the script (#3526). No field of the input can raise one:
+`routeAllowance`, `allowance`, `ceiling`, `ceilingBytes` and `limits` are rejected.
+
+```json
+"assets": { "route": "procurement", "imports": ["src/lib/x.ts"], "consumers": ["/procurement"],
+  "baseline": "<release or revision>", "candidate": "<revision>", "regression": "none",
+  "measured": {
+    "test": { "users": 100, "device": "old-phone", "network": "4g" },
+    "pairs": 20, "coldP95": 3400, "repeatP95": 1900,
+    "shellJsBytes": 290000, "totalJsBytes": 470000, "scripts": 44, "cssLangBytes": 95000, "reloadJsBytes": 0,
+    "reads": { "cold": { "content": 8, "scroll": 15 }, "repeat": { "content": 8, "scroll": 15 } } } }
+```
+
+| Rule | Reason code |
+|---|---|
+| Not the 100-user old-phone 4G test | `assets_test_not_100_user_old_phone_4g` |
+| Fewer than 20 valid matched cold and repeat pairs | `assets_sample_below_20_pairs` |
+| A value is missing, null, a string, negative or not finite, or a count is not whole | `assets_measured_invalid:<field>` |
+| Useful content p95 over 2,000 ms repeat or 3,500 ms cold | `assets_repeat_p95_over_2000ms`, `assets_cold_p95_over_3500ms` |
+| Shared signed-in shell over 300,000 JS bytes (no allowance) | `assets_shell_js_over_300000` |
+| Total JS (shell included) over the route ceiling, or 480,000 for any other route | `assets_total_js_over_ceiling:<limit>` |
+| Shell bytes larger than the total | `assets_shell_js_exceeds_total` |
+| Over 45 scripts, or 100,000 CSS and language bytes together | `assets_scripts_over_45`, `assets_css_lang_over_100000` |
+| Unchanged immutable JS fetched again on reload | `assets_unchanged_js_refetched` |
+| Reads over 8 through first content or 15 through scroll, **cold and repeat alike** | `assets_reads_<cold or repeat>_<content or scroll>_over_<8 or 15>` |
+| Scroll reads below content reads (the count is cumulative) | `assets_reads_<mode>_scroll_below_content` |
+
+Route ceilings (total JS, shared shell included): procurement 480,000, tasks 480,000, activity 400,000,
+overview 450,000, contract 480,000, budget 440,000, orders 460,000, materials 430,000, documents 440,000,
+issues 430,000. An unlisted or missing `route` gets 480,000. Set `outstanding` (and omit `measured`) to
+record a gap: it is listed under #3182 as `unverified` and never counts as verified. If `measured` is
+also present it is still checked, and any failure rejects the claim. #3510 is not checked here.
 
 **Exception.** `exception: {accepted:true, approvedBy, reason, decisionRef, revision, scope:{surface,state,role,requirement}}`
 with the claim's revision and exactly the claim's scope waives a failed requirement (`requirement_failed`) and nothing else. Stale files, missing evidence, a wrong role,

@@ -92,29 +92,98 @@ test('an approved exception counts; an incomplete or old one does not', () => {
   assert.equal(run([claim({ result: 'failed', exception: { ...ex, scope: undefined } })]).ok, false);
 });
 
-const assets = (o = {}) => ({
-  imports: ['x.ts'], consumers: ['/projects'], baseline: 'b1', candidate: 'c1', regression: 'none',
-  measured: { pairs: 20, repeatP95: 1900, coldP95: 3400, shellJsBytes: 300000, scripts: 45, cssLangBytes: 100000, reloadJsBytes: 0, readsRepeat: 8, readsCold: 15 }, ...o,
+// The documented shape: docs/ux/evidence-check.md, "Runtime assets".
+const measured = (o = {}) => ({
+  test: { users: 100, device: 'old-phone', network: '4g' }, pairs: 20, coldP95: 3500, repeatP95: 2000,
+  shellJsBytes: 300000, totalJsBytes: 480000, scripts: 45, cssLangBytes: 100000, reloadJsBytes: 0,
+  reads: { cold: { content: 8, scroll: 15 }, repeat: { content: 8, scroll: 15 } }, ...o,
 });
-test('runtime assets: limits pass at the edge, fail past it, gaps stay visible under #3182', () => {
-  assert.equal(run([claim({ kind: 'assets', assets: assets() })]).ok, true);
-  const over = (m, why) => assert.ok(reasons(run([claim({ kind: 'assets', assets: assets({ measured: { ...assets().measured, ...m } }) })])).includes(why), why);
+const assets = (o = {}) => ({
+  route: 'procurement', imports: ['x.ts'], consumers: ['/projects'], baseline: 'b1', candidate: 'c1', regression: 'none', measured: measured(), ...o,
+});
+const assetClaim = (a) => claim({ kind: 'assets', assets: a });
+const assetReasons = (m, a = {}) => reasons(run([assetClaim(assets({ measured: measured(m), ...a }))]));
+
+test('runtime assets: the limits pass at the edge, fail past it', () => {
+  assert.equal(run([assetClaim(assets())]).ok, true);
+  const over = (m, why, a) => assert.ok(assetReasons(m, a).includes(why), why + ' ' + assetReasons(m, a));
   over({ pairs: 19 }, 'assets_sample_below_20_pairs');
   over({ repeatP95: 2001 }, 'assets_repeat_p95_over_2000ms');
   over({ coldP95: 3501 }, 'assets_cold_p95_over_3500ms');
-  over({ shellJsBytes: 300001 }, 'assets_shell_js_over_ceiling');
+  over({ shellJsBytes: 300001, totalJsBytes: 400000 }, 'assets_shell_js_over_300000');
   over({ scripts: 46 }, 'assets_scripts_over_45');
   over({ cssLangBytes: 100001 }, 'assets_css_lang_over_100000');
   over({ reloadJsBytes: 1 }, 'assets_unchanged_js_refetched');
-  over({ readsCold: 16 }, 'assets_reads_over_8_15');
-  assert.ok(reasons(run([claim({ kind: 'assets', assets: assets({ baseline: '' }) })])).includes('assets_comparison_missing'));
-  assert.ok(reasons(run([claim({ kind: 'assets', assets: assets({ regression: 'p95 up' }) })])).includes('assets_regression_unresolved'));
-  const gap = run([claim({ kind: 'assets', assets: assets({ measured: undefined, outstanding: 'old-phone run not done' }) })]);
-  assert.equal(gap.ok, true);
+  assert.ok(reasons(run([assetClaim(assets({ baseline: '' }))])).includes('assets_comparison_missing'));
+  assert.ok(reasons(run([assetClaim(assets({ regression: 'p95 up' }))])).includes('assets_regression_unresolved'));
+});
+
+test('the misclassified speed claims in invalid-speed-claims.log are rejected', () => {
+  assert.ok(assetReasons({ shellJsBytes: 310000 }).includes('assets_shell_js_over_300000'));
+  assert.ok(assetReasons({ totalJsBytes: 481000 }).includes('assets_total_js_over_ceiling:480000'));
+  assert.ok(assetReasons({ reads: { cold: { content: 12, scroll: 15 }, repeat: { content: 8, scroll: 15 } } }).includes('assets_reads_cold_content_over_8'));
+  assert.ok(assetReasons({ scripts: null }).includes('assets_measured_invalid:scripts'));
+  assert.ok(assetReasons({ shellJsBytes: -1 }).includes('assets_measured_invalid:shellJsBytes'));
+});
+
+test('total bytes are held to the project ceiling or 480000, and the shell is part of the total', () => {
+  assert.equal(run([assetClaim(assets({ route: 'activity', measured: measured({ totalJsBytes: 400000 }) }))]).ok, true);
+  assert.ok(assetReasons({ totalJsBytes: 400001 }, { route: 'activity' }).includes('assets_total_js_over_ceiling:400000'));
+  assert.ok(assetReasons({ totalJsBytes: 440001 }, { route: 'budget' }).includes('assets_total_js_over_ceiling:440000'));
+  assert.ok(assetReasons({ totalJsBytes: 480001 }, { route: 'a route with no entry' }).includes('assets_total_js_over_ceiling:480000'));
+  assert.ok(assetReasons({ totalJsBytes: 480001 }, { route: undefined }).includes('assets_total_js_over_ceiling:480000'));
+  assert.ok(assetReasons({ shellJsBytes: 250000, totalJsBytes: 249999 }).includes('assets_shell_js_exceeds_total'));
+});
+
+test('reads: 8 through first content and 15 through scroll, cold and repeat, never swapped', () => {
+  const r = (cold, repeat) => ({ reads: { cold, repeat } });
+  assert.ok(assetReasons(r({ content: 9, scroll: 15 }, { content: 8, scroll: 15 })).includes('assets_reads_cold_content_over_8'));
+  assert.ok(assetReasons(r({ content: 8, scroll: 16 }, { content: 8, scroll: 15 })).includes('assets_reads_cold_scroll_over_15'));
+  assert.ok(assetReasons(r({ content: 8, scroll: 15 }, { content: 9, scroll: 15 })).includes('assets_reads_repeat_content_over_8'));
+  assert.ok(assetReasons(r({ content: 8, scroll: 15 }, { content: 8, scroll: 16 })).includes('assets_reads_repeat_scroll_over_15'));
+  assert.ok(assetReasons(r({ content: 8, scroll: 7 }, { content: 8, scroll: 15 })).includes('assets_reads_cold_scroll_below_content'));
+  assert.ok(assetReasons({ reads: undefined }).includes('assets_measured_invalid:reads'));
+  assert.ok(assetReasons({ reads: { cold: 8, repeat: 8 } }).includes('assets_measured_invalid:reads.cold.content'));
+  assert.ok(assetReasons({ reads: { cold: { content: 1.5, scroll: 15 }, repeat: { content: 8, scroll: 15 } } }).includes('assets_measured_invalid:reads.cold.content'));
+});
+
+test('measured values must be finite non-negative numbers, counts whole', () => {
+  for (const [k, v] of [['pairs', '20'], ['pairs', 20.5], ['pairs', NaN], ['coldP95', -1], ['repeatP95', null], ['repeatP95', '1000'], ['shellJsBytes', undefined],
+    ['totalJsBytes', Infinity], ['scripts', 44.5], ['cssLangBytes', -5], ['reloadJsBytes', '0'], ['reloadJsBytes', undefined]]) {
+    assert.ok(assetReasons({ [k]: v }).includes(`assets_measured_invalid:${k}`), `${k}=${v}`);
+  }
+});
+
+test('a speed pass needs the 100-user old-phone 4G test and 20 valid matched pairs', () => {
+  const t = (o) => assetReasons({ test: { users: 100, device: 'old-phone', network: '4g', ...o } });
+  assert.ok(t({ users: 10 }).includes('assets_test_not_100_user_old_phone_4g'));
+  assert.ok(t({ users: '100' }).includes('assets_test_not_100_user_old_phone_4g'));
+  assert.ok(t({ device: 'desktop' }).includes('assets_test_not_100_user_old_phone_4g'));
+  assert.ok(t({ network: 'wifi' }).includes('assets_test_not_100_user_old_phone_4g'));
+  assert.ok(assetReasons({ test: undefined }).includes('assets_test_not_100_user_old_phone_4g'));
+  assert.ok(assetReasons({ pairs: 0 }).includes('assets_sample_below_20_pairs'));
+});
+
+test('no input grants extra allowance', () => {
+  for (const f of ['routeAllowance', 'allowance', 'ceiling', 'ceilingBytes', 'limits']) {
+    const out = reasons(run([assetClaim(assets({ [f]: 999999 }))]));
+    assert.ok(out.includes(`assets_allowance_not_accepted:${f}`), f);
+  }
+  assert.ok(assetReasons({ routeAllowance: 50000, ceilingBytes: 600000, shellJsBytes: 310000 }).includes('assets_shell_js_over_300000'));
+  assert.ok(assetReasons({ totalJsBytes: 520000 }, { ceiling: 600000 }).includes('assets_total_js_over_ceiling:480000'));
+});
+
+test('an outstanding gap stays unverified under #3182 and never earns a pass', () => {
+  const gap = run([assetClaim(assets({ measured: undefined, outstanding: 'old-phone run not done' }))]);
   assert.equal(gap.counts.verified, 0);
-  assert.deepEqual(gap.gaps.map((g) => g.ref), ['#3182']);
   assert.equal(gap.results[0].status, 'unverified');
+  assert.deepEqual(gap.gaps.map((g) => g.ref), ['#3182']);
   assert.equal(gap.unverified.length, 1);
+  const bad = run([assetClaim(assets({ measured: measured({ pairs: 3 }), outstanding: 'run not finished' }))]);
+  assert.equal(bad.counts.verified, 0);
+  assert.ok(reasons(bad).includes('assets_sample_below_20_pairs'));
+  assert.equal(bad.ok, false);
+  assert.equal(run([assetClaim(assets({ measured: undefined }))]).ok, false);
 });
 
 test('a confirmed regression in an unrelated route blocks; a known baseline miss is listed, not blocking', () => {
