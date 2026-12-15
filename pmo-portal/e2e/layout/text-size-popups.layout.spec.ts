@@ -1,11 +1,12 @@
 // @e2e-isolation: read-only — opens two menus on seeded routes at a chosen text size; no writes.
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, waitForFonts } from '../helpers';
 
 // The text size enlarges the page with CSS zoom; a menu's position must not be enlarged a second time.
 async function opensUnder(page: Page, trigger: Locator, menu: Locator) {
   await trigger.click();
   await expect(menu).toBeVisible();
+  await waitForFonts(page);
   const t = (await trigger.boundingBox())!;
   const m = (await menu.boundingBox())!;
   const view = page.viewportSize()!;

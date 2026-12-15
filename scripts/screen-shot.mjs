@@ -11,6 +11,7 @@
  * prints every open menu or dialog that reaches outside the window.
  * Run from the repo root, with the app's dev server already running for a localhost page.
  */
+import { checkLoginTarget } from './lib/screenshot-target.mjs';
 import { createRequire } from 'node:module';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
@@ -31,6 +32,7 @@ const [width, height] = size.split('x').map(Number);
 const target = new URL(url);
 const local = ['localhost', '127.0.0.1'].includes(target.hostname);
 
+if (local || passwordEnv) checkLoginTarget(target);
 const { chromium } = createRequire(APP + '/')('@playwright/test');
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width, height }, colorScheme: 'light', deviceScaleFactor: 1 })).newPage();
@@ -42,7 +44,10 @@ try {
       : /SEED_PASSWORD\s*=\s*['"]([^'"]+)['"]/.exec(readFileSync(APP + '/e2e/helpers.ts', 'utf8'))?.[1];
     if (!password) throw new Error(passwordEnv ? `${passwordEnv} is empty` : 'SEED_PASSWORD not found in pmo-portal/e2e/helpers.ts');
     await page.goto(target.origin + '/login');
+    await page.getByLabel(/email/i).waitFor();
+    checkLoginTarget(target, page.url());
     await page.getByLabel(/email/i).fill(as);
+    checkLoginTarget(target, page.url());
     await page.getByLabel(/password/i).fill(password);
     await page.keyboard.press('Enter');
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30000 });
@@ -55,11 +60,14 @@ try {
     await page.getByRole('button', { name }).filter({ visible: true }).first().click();
     await page.waitForTimeout(800);
   }
-  const outside = await page.evaluate(() => [...document.querySelectorAll('[role=menu],[role=dialog],[role=listbox]')].flatMap((e) => {
-    const r = e.getBoundingClientRect();
-    const off = r.width > 0 && (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight);
-    return off ? [`${e.getAttribute('role')} "${e.getAttribute('aria-label') ?? ''}" at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} reaches outside ${innerWidth}x${innerHeight}`] : [];
-  }));
+  const outside = await page.evaluate(() => {
+    const { document, innerWidth, innerHeight } = globalThis;
+    return [...document.querySelectorAll('[role=menu],[role=dialog],[role=listbox]')].flatMap((e) => {
+      const r = e.getBoundingClientRect();
+      const off = r.width > 0 && (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight);
+      return off ? [`${e.getAttribute('role')} "${e.getAttribute('aria-label') ?? ''}" at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} reaches outside ${innerWidth}x${innerHeight}`] : [];
+    });
+  });
   for (const line of outside) console.log(`OUTSIDE  ${line}`);
   mkdirSync(dirname(resolve(out)), { recursive: true });
   await page.screenshot({ path: out });

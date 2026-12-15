@@ -33,18 +33,25 @@ def git_calls(cmd):
         else:
             seg.append(t)
 
-def bypass(args):
-    sub, skip = None, False
+def git_operands(args):
+    skip = False
     for a in args:
         if skip: skip = False; continue
-        if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace"): skip = True; continue
-        if a.startswith("-"): continue
-        sub = a; break
+        if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--attr-source"): skip = True; continue
+        if not a.startswith("-"): yield a
+
+def bypass(args):
+    operands = list(git_operands(args))
+    sub = operands[0] if operands else None
+    if sub == "config":
+        if "--edit" in args or "-e" in args or operands[1:2] == ["edit"]: return True
+        if any(x in ("--remove-section", "--rename-section", "remove-section", "rename-section") for x in args) and any(x.lower() == "core" for x in operands): return True
     for i, a in enumerate(args):
         if a.startswith("--no-v"): return True
-        if "core.hooksPath" in a:
+        if "core.hookspath" in a.lower():
             # Setting or unsetting it skips the hooks; `git config [--get] core.hooksPath` only reads it.
             if "=" in a or any(x.startswith(("--unset", "--add", "--replace")) for x in args): return True
+            if sub == "config" and operands[1:2] == ["unset"]: return True
             if sub == "config" and any(not x.startswith("-") for x in args[i + 1:]): return True
     if sub == "commit":
         for a in args:
@@ -53,11 +60,7 @@ def bypass(args):
 
 def stash(args):
     # The stash list is shared by every worktree: a bare pop applies the stash of another session.
-    rest, skip = [], False
-    for a in args:
-        if skip: skip = False; continue
-        if a in ("-c", "-C", "--git-dir", "--work-tree", "--namespace"): skip = True; continue
-        if not a.startswith("-"): rest.append(a)
+    rest = list(git_operands(args))
     return bool(rest) and rest[0] == "stash" and (len(rest) < 2 or rest[1] not in ("list", "show"))
 
 calls = list(git_calls(cmd))
