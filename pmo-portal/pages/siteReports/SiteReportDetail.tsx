@@ -1,15 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
@@ -36,7 +36,7 @@ import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { dsrWaitingForText, useDsrValidationRoute } from '@/src/hooks/useDsrValidationRoute';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
-import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
+import type { DsrContractItem, DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 import {
   sameSiteReportContent, siteReportDiff, siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes,
   type SiteReportDiffKey, type SiteReportForm,
@@ -51,6 +51,8 @@ import SiteReportPeopleHours from './SiteReportPeopleHours';
 import { SiteReportStock } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'correct' | null;
@@ -58,6 +60,57 @@ type Dialog = 'return' | 'correct' | null;
 interface ProgressRow { key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined }
 type DsrReportDetailHours = { id: string; asset_name: string; quantity: number; unit: string };
 const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
+
+const loadContractItems = (workOrderId: string, query: string, offset: number) =>
+  repositories.dailySiteReport.searchContractItems({ workOrderId, query, offset });
+
+function ContractItemPicker({ scope, workOrderId, kind, value, selected, loadingName, label, placeholder, disabled, error, onChange }: {
+  scope: readonly unknown[];
+  workOrderId: string;
+  kind: 'progress' | 'consumable';
+  value: string;
+  selected?: DsrContractItem;
+  loadingName: boolean;
+  label: string;
+  placeholder: string;
+  disabled: boolean;
+  error?: string;
+  onChange: (item: DsrContractItem | null) => void;
+}) {
+  const { t } = useTranslation('siteReport');
+  const { rows, ...search } = useSiteReportPickerSearch(scope, !disabled, (query, offset) => loadContractItems(workOrderId, query, offset));
+  const unavailable = t('progress.itemUnavailable', 'Contract item unavailable');
+  const option = (item: DsrContractItem) => ({
+    value: item.id,
+    label: [item.item_code, item.description].filter(Boolean).join(' · ') || unavailable,
+  });
+  const selectedOption = selected ? option(selected) : value
+    ? { value, label: loadingName ? t('progress.loadingItem', 'Loading contract item…') : unavailable }
+    : null;
+
+  return (
+    <Combobox
+      searchSurface={kind === 'progress' ? 'site-report-progress-item-picker' : 'site-report-consumable-item-picker'}
+      module="site-reports"
+      label={label}
+      required={kind === 'progress'}
+      value={value || null}
+      selectedOption={selectedOption}
+      onChange={(id) => {
+        const item = rows.find((row) => row.id === id);
+        if (item) onChange(item);
+      }}
+      clearable
+      onClear={() => onChange(null)}
+      disabled={disabled}
+      error={error}
+      placeholder={placeholder}
+      noun={t('progress.itemNoun', 'contract item')}
+      searchPlaceholder={t('progress.searchItems', 'Search contract items')}
+      serverSearch={{ ...search, options: rows.map(option), moreLabel: t('progress.moreItems', 'Show more contract items') }}
+    />
+  );
+}
 
 /** "1 day", "2 days", "6.5 hours": the unit says the amount in plain words. */
 const equipmentUsed = (t: TFunction, quantity: number, unit: string): string =>
@@ -131,8 +184,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, project_manager_id: project?.project_manager_id ?? null, supervisesWorkOrder } };
   const editable = (report.status === 'draft' || report.status === 'returned')
     && (report.author_id === userId || can('create', 'dailySiteReport', ctx));
-  // The contract items and sections name the report's lines: a read-only report with no lines reads neither.
-  const hasLines = editable || detail.progress.length > 0 || detail.consumables.length > 0;
   const showsSections = editable || detail.progress.length > 0;
   const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
@@ -170,7 +221,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         ? dsrWaitingForText(knownRoute, t, waitingLabels)
         : null;
 
-  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: hasLines });
+  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
@@ -201,9 +252,41 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     return errors[key] === 'required' ? t('form.required', 'Required') : errors[key] === 'minutes' ? t('form.minutes', '1 to 1440 minutes') : t('form.positive', 'More than 0, up to 3 decimals');
   };
 
-  const itemsData = lookups.items.data;
-  const items = useMemo(() => itemsData ?? [], [itemsData]);
-  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const workOrderId = report.work_order_id;
+  const itemScope = ['daily-site-reports', currentUser?.org_id, userId, 'contract-item-search', workOrderId] as const;
+  const canReadItems = Boolean(currentUser?.org_id && workOrderId);
+  const needsFirstPage = editable || (stockOn && form.consumables.length > 0);
+  const firstPage = useSiteReportPickerPages(itemScope, '', canReadItems && needsFirstPage,
+    (query, offset) => loadContractItems(workOrderId, query, offset));
+  const firstItems = firstPage.data?.pages[0]?.rows;
+  const hasItemChoices = (firstItems?.length ?? 0) > 1 || (editable && lookupRecovery(firstPage).visible);
+
+  // Keep a picked item's label and unit as soon as it is selected, even when its search closes.
+  const [picked, setPicked] = useState<{ workOrderId: string; items: DsrContractItem[] }>({ workOrderId, items: [] });
+  const knownItems = new Map([
+    ...(firstPage.data?.pages.flatMap(({ rows }) => rows) ?? []),
+    ...(picked.workOrderId === workOrderId ? picked.items : []),
+  ].map((item) => [item.id, item] as const));
+  const selectedIds = [...new Set([
+    ...form.progress.map((line) => line.workOrderLineId),
+    ...(stockOn ? form.consumables.map((line) => line.workOrderLineId) : []),
+  ].filter((id): id is string => typeof id === 'string' && id !== '' && !knownItems.has(id)))].sort();
+  const selectedItems = useQuery({
+    queryKey: [...itemScope, 'selected', selectedIds],
+    queryFn: () => repositories.dailySiteReport.getContractItems(workOrderId, selectedIds),
+    enabled: canReadItems && selectedIds.length > 0 && (!needsFirstPage || !firstPage.isPending),
+    staleTime: 30_000,
+    placeholderData: (previous, previousQuery) =>
+      itemScope.every((part, index) => previousQuery?.queryKey[index] === part) ? previous : undefined,
+  });
+  const itemById = new Map([...(selectedItems.data ?? []).map((item) => [item.id, item] as const), ...knownItems]);
+  const rememberItem = (item: DsrContractItem | null) => {
+    if (item && !knownItems.has(item.id)) {
+      setPicked((previous) => ({ workOrderId, items: [...(previous.workOrderId === workOrderId ? previous.items : []), item] }));
+    }
+  };
+  const loadingItemName = canReadItems && (selectedItems.isPending || selectedItems.isPlaceholderData);
+  const itemNameRetry = lookupRecovery(selectedItems);
   const currency = detail.workOrder?.currency ?? 'XXX';
   const money = (v: string | number) => formatCurrency(Number(v), currency, { precision: 'minor' });
   const ratesReady = !revenue.isPending && !revenue.isError && revenue.data !== undefined;
@@ -475,12 +558,20 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             reason={report.returned_reason} />
         )}
 
+        {selectedIds.length > 0 && itemNameRetry.visible && (
+          <p role={itemNameRetry.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
+            {itemNameRetry.retrying
+              ? t('progress.loadingItem', 'Loading contract item…')
+              : t('progress.savedItemsError', "Couldn't load saved contract items.")}
+            <Button variant="ghost" size="sm" {...itemNameRetry.button}>{t('common:ui.listState.retry', 'Retry')}</Button>
+          </p>
+        )}
         <RecordSection title={t('progress.title', 'Progress')} data-testid="dsr-progress">
           {seeRevenue && ratesReady && lineRevenue.unratedCount > 0 && (
             <p className="text-foreground">{t('progress.unrated', { defaultValue: '{{count}} lines without a rate', count: lineRevenue.unratedCount })}</p>
           )}
           {form.progress.length === 0 && !editable && <p className="text-muted-foreground">{t('progress.none', 'No progress recorded')}</p>}
-          {editable && itemsData !== undefined && items.length === 0 && (
+          {editable && firstItems?.length === 0 && (
             <p className="text-foreground" data-testid="dsr-no-items">
               {project?.pm?.full_name
                 ? t('progress.noItemsAsk', { defaultValue: 'This work order has no items yet. Ask {{name}}.', name: project.pm.full_name })
@@ -492,14 +583,20 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               const saved = detail.progress[i];
               const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
               const item = itemById.get(line.workOrderLineId);
+              const unit = item?.unit || (saved && saved.work_order_line_id === line.workOrderLineId ? saved.unit : undefined);
               const hasSection = (sections.data ?? []).some(s => s.sectionId) || Boolean(line.sectionId);
               return (
                 <li key={i} className={`grid gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
                   {editable ? (
                     <>
-                      <SelectField label={t('progress.item', 'Contract item')} value={line.workOrderLineId} error={errText(`progress.${i}.item`)}
-                        onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, workOrderLineId: v } : p)) })}
-                        options={[{ value: '', label: t('progress.pickItem', 'Choose an item') }, ...items.map((it) => ({ value: it.id, label: `${it.item_code} · ${it.description}` }))]} />
+                      <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"
+                        label={t('progress.item', 'Contract item')} placeholder={t('progress.pickItem', 'Choose an item')}
+                        value={line.workOrderLineId} selected={item} loadingName={loadingItemName} disabled={!canReadItems}
+                        error={errText(`progress.${i}.item`)}
+                        onChange={(pickedItem) => {
+                          rememberItem(pickedItem);
+                          update({ progress: form.progress.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id ?? '' } : p) });
+                        }} />
                       {hasSection && <SelectField label={t('progress.section', 'Section')} value={line.sectionId ?? ''}
                         onChange={(v) => update({ progress: form.progress.map((p, j) => j === i ? { ...p, sectionId: v } : p) })}
                         options={[{ value: '', label: t('progress.outsideSections', 'Outside sections') },
@@ -510,7 +607,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                         ? <TextField label={t('progress.stage', 'Sub-stage')} value={line.subStage}
                           onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, subStage: v } : p)) })} />
                         : <span aria-hidden />}
-                      <TextField label={`${t('progress.quantity', 'Quantity')}${item ? ` (${item.unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
+                      <TextField label={`${t('progress.quantity', 'Quantity')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
                         onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                       <Button variant="ghost" onClick={() => update({ progress: form.progress.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>
                     </>
@@ -591,21 +688,28 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         {(editable || form.consumables.length > 0) && <RecordSection title={t('consumables.title', 'Consumables used')}>
           {form.consumables.length > 0 && <ul className="space-y-3">
-            {form.consumables.map((c, i) => (
-              <li key={i} className={stockOn && items.length > 1 ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
-                <MaterialItemCombobox label={t('consumables.item', 'Stock item')} mayAddMaterial={can('create', 'stockItem', ctx)} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
-                  onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })}
-                  />
-                <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
-                  onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
-                {stockOn && items.length > 1 && (
-                  <SelectField label={t('consumables.workItem', 'Used on contract item')} value={c.workOrderLineId ?? ''} disabled={!editable}
-                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, workOrderLineId: v || undefined } : p)) })}
-                    options={[{ value: '', label: t('consumables.anyItem', 'Not named') }, ...items.map((it) => ({ value: it.id, label: `${it.item_code} · ${it.description}` }))]} />
-                )}
-                {editable && <Button variant="ghost" onClick={() => update({ consumables: form.consumables.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>}
-              </li>
-            ))}
+            {form.consumables.map((c, i) => {
+              const showItemPicker = stockOn && (hasItemChoices || Boolean(c.workOrderLineId));
+              return (
+                <li key={i} className={showItemPicker ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
+                  <MaterialItemCombobox label={t('consumables.item', 'Stock item')} mayAddMaterial={can('create', 'stockItem', ctx)} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
+                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })} />
+                  <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
+                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
+                  {showItemPicker && (
+                    <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="consumable"
+                      label={t('consumables.workItem', 'Used on contract item')} placeholder={t('consumables.anyItem', 'Not named')}
+                      value={c.workOrderLineId ?? ''} selected={itemById.get(c.workOrderLineId ?? '')}
+                      loadingName={loadingItemName} disabled={!editable || !canReadItems}
+                      onChange={(pickedItem) => {
+                        rememberItem(pickedItem);
+                        update({ consumables: form.consumables.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id } : p) });
+                      }} />
+                  )}
+                  {editable && <Button variant="ghost" onClick={() => update({ consumables: form.consumables.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>}
+                </li>
+              );
+            })}
           </ul>}
           {editable && (
             <Button variant="outline" className="mt-3" onClick={() => update({ consumables: [...form.consumables, { stockItemId: '', quantity: '' }] })}>{t('consumables.add', 'Add consumable')}</Button>
