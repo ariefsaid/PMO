@@ -75,7 +75,10 @@ test('JOB-E1 a crane registered as rented from a vendor shows its terms and is o
 
   await page.goto('/equipment/availability');
   await page.getByRole('button', { name: 'Rental invoice check' }).click();
-  await expect(page.getByLabel('Rented machine').locator('option', { hasText: `${code} Mobile crane` })).toHaveCount(1, { timeout: 20_000 });
+  // The rented-machine field is a searchable picker now: the crane is offered when its search lists it once.
+  await page.getByRole('combobox', { name: 'Rented machine', exact: true }).click();
+  await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(code);
+  await expect(page.getByRole('listbox').getByRole('option', { name: exactly(`${code} · Mobile crane`) })).toHaveCount(1, { timeout: 20_000 });
 });
 
 test('JOB-E1 the equipment officer registers a rented crane with vendor and rate, puts it on a work order, and the work order lists it from that date', async ({ page }) => {

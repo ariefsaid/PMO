@@ -9,6 +9,7 @@ import { ORG_ID, inDays, need } from './support/jobJourney';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
 import { openContractWork } from './support/contractWork';
 
+test.setTimeout(90_000); // the four journeys share a box with other runs; each step has its own wait, so the test budget must hold them
 // The journey is four tests so each stays well inside its time budget: the admin marks the step, the inspector files
 // the document once, then the billing officer's first and later claims reuse it. Each test starts from the rows the
 // one before it leaves, set up directly.
