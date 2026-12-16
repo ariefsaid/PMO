@@ -5,7 +5,7 @@
  * calculation of AC-CSR-001: 70 / 50 / 20, 30 awaiting) while stock holds the material at zero value.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { SEED_PROJECT_ID, keeperOf, runSuffix, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
 
@@ -56,7 +56,7 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await page.getByRole('button', { name: 'New requisition' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Client reference').fill('CL-REQ-1');
-  await form.getByLabel(/^Item/).selectOption({ label: `${item.code} · ${item.name} (${unit.code})` });
+  await pickComboboxOption(form, page, /^Item/, exactly(item.name), item.code);
   await form.getByLabel(/Take-off quantity/).fill('100');
   await form.getByLabel(/Requested quantity/).fill('100');
   await form.getByRole('button', { name: 'Create requisition' }).click();
@@ -100,7 +100,7 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   const pick = page.getByRole('dialog');
   await pick.getByLabel(/Quantity collected/).fill('50');
   await pick.getByLabel(/Collected by/).fill('Driver Budi');
-  await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
+  await expect(pick.getByRole('combobox', { name: /Received at/ })).toContainText(site.name);
   await pick.getByRole('button', { name: 'Record pickup' }).click();
   await expect(pick).toBeHidden({ timeout: 20_000 });
 

@@ -13,7 +13,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { waitingReportLink } from './support/waitingReports';
 
@@ -86,14 +86,14 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   await signIn(page, 'engineer@acme.test');
   await page.goto('/site-reports');
   await page.getByRole('button', { name: 'New report' }).first().click();
-  await page.getByLabel('Project').selectOption({ label: tag });
-  await page.getByLabel('Work order').selectOption({ label: `${tag} pipe run` });
+  await pickComboboxOption(page, page, /^Project/, exactly(tag), tag);
+  await pickComboboxOption(page, page, /^Work order/, exactly(`${tag} pipe run`));
   await page.getByRole('button', { name: 'Start report' }).click();
   await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   const reportId = page.url().split('/').pop()!;
 
   await page.getByRole('button', { name: 'Add progress' }).click();
-  await page.getByLabel('Contract item').selectOption({ label: 'W-1 · Weld joints' });
+  await pickComboboxOption(page, page, /^Contract item/, /W-1 · Weld joints/);
   await page.getByLabel(/^Quantity/).fill('12.5');
   // The photo of the paper form (see header: the row stands in for the upload Storage-less CI cannot make).
   const photo = await admin!.from('dsr_photos').insert({ org_id: ORG_ID, report_id: reportId, kind: 'paper_form', file_path: `${ORG_ID}/${reportId}/00000000-0000-4000-8000-000000000013/form.jpg` });

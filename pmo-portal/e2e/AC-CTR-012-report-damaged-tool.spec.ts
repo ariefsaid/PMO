@@ -11,7 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, visibleToast } from './helpers';
+import { signIn, requireServiceRoleKey, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -71,7 +71,12 @@ test('AC-CTR-012 a field controller reports a damaged tool with a photo; the cre
   // theirs from the combobox.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/crews?view=tools');
-  await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+  const crewTrigger = page.getByRole('combobox', { name: /^Crew$/ });
+  await expect(crewTrigger).toBeVisible({ timeout: 15_000 });
+  // A controller with one crew, or whose page opened on this one, already shows it: picking it again changes nothing.
+  if (!((await crewTrigger.textContent()) ?? '').includes(`${run} crew`)) {
+    await pickComboboxOption(page, page, /^Crew$/, exactly(`${run} crew`), run);
+  }
   // On a phone the table is a list of cards, one per tool.
   const card = page.getByRole('listitem').filter({ hasText: toolName });
   await expect(card).toBeVisible({ timeout: 20_000 });
