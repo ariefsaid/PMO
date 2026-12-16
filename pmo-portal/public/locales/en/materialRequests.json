@@ -171,7 +171,8 @@
     "retry": "Try again",
     "restored": "Your unsaved request from {{time}} is back. Check it, then save or send it.",
     "startOver": "Start over",
-    "noWorkOrders": "This project has no open work order. Ask its project manager to issue one, or choose another project."
+    "noWorkOrders": "This project has no open work order. Ask its project manager to issue one, or choose another project.",
+    "warehousesError": "Couldn't load delivery locations"
   },
   "inbox": {
     "scope": "Material requests",
@@ -214,7 +215,9 @@
     "waiting": "Waiting for me",
     "waitingEmpty": "Nothing is waiting for you",
     "waitingError": "Couldn't load your approvals",
-    "waitingForYou": "Waiting for you"
+    "waitingForYou": "Waiting for you",
+    "workOrdersFilterError": "Couldn't load work-order filters",
+    "projectNamesError": "Couldn't load project names"
   },
   "nav": {
     "materialRequests": "Material requests"
@@ -325,7 +328,8 @@
     "minLeadError": "Couldn't load the earliest day",
     "minLeadDays": "Days ahead",
     "minLeadSaved": "Earliest day saved",
-    "saveMinLead": "Save earliest day"
+    "saveMinLead": "Save earliest day",
+    "signatureBlock": "Signature block"
   },
   "status": {
     "approved": "Approved",
