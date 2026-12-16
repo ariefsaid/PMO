@@ -781,3 +781,44 @@ describe('AC-UXS-011 Bahasa confirmations restate identity and amount', () => {
     await financeTestI18n.changeLanguage('en');
   });
 });
+
+describe('#3566 Back from a claim followed out of the approvals queue', () => {
+  const queue = (claim: unknown) => {
+    h.claim = claim;
+    as('eng', 'Engineer');
+    return render(
+      <MemoryRouter initialEntries={['/approvals?scope=all', { pathname: '/expenses/c1', state: { pmoRowReturn: true } }]} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it('a missing or forbidden claim offers a way back to the same queue entry', async () => {
+    queue(null);
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('queue at all pending')).toBeInTheDocument();
+  });
+
+  it('a claim opened directly (no queue state) still goes to the expense list', async () => {
+    h.claim = null;
+    as('eng', 'Engineer');
+    render(
+      <MemoryRouter initialEntries={['/approvals', '/expenses/c1']} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses" element={<p>expense list</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('expense list')).toBeInTheDocument();
+  });
+});
