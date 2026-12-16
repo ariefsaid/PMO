@@ -44,7 +44,7 @@ const pickScope = async (user: ReturnType<typeof userEvent.setup>, name: RegExp 
 
 describe('ProgressClaimModal', () => {
   it('searches the full order set and saves a Closed order by ID when its number is absent', async () => {
-    const orders = Array.from({ length: 105 }, (_, index) => ({
+    const orders: Array<Omit<(typeof WOS)[number], 'wo_number'> & { wo_number: string | null }> = Array.from({ length: 105 }, (_, index) => ({
       ...WOS[0], id: `ordinary-${index}`, title: `Ordinary order ${index}`, wo_number: `WO-${index}`,
     }));
     orders.push({ ...WOS[0], id: 'closed-id', title: 'Final commissioning', wo_number: null, status: 'Closed' });
