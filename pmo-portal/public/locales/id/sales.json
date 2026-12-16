@@ -1,4 +1,8 @@
 {
+  "classification": {
+    "serviceLineNoun": "lini layanan",
+    "sectorNoun": "sektor"
+  },
   "newProject": "Proyek baru",
   "goProbability": "% Go",
   "getProbability": "% Get",

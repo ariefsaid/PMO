@@ -1,4 +1,8 @@
 {
+  "classification": {
+    "serviceLineNoun": "service line",
+    "sectorNoun": "sector"
+  },
   "newProject": "New project",
   "goProbability": "% Go",
   "getProbability": "% Get",

@@ -694,7 +694,10 @@ const AssignPersonModal: React.FC<AssignPersonModalProps> = ({ rates, profiles, 
   return <EntityFormModal open title={t('rateCard.assignTitle', 'Assign a person to a rate')}
     submitLabel={t('rateCard.assign', 'Assign person')} onSubmit={handleSubmit} onClose={onClose} loading={loading} dirty={Boolean(lineKey || personId)} submitDisabled={profilesPending || !lineKey || !personId || !from}>
     <FormGrid>
-      <SelectField label={t('rateCard.line', 'Rate line')} value={lineKey} onChange={setLineKey} options={lineOptions} placeholder={t('rateCard.chooseLine', 'Choose a rate line')} required />
+      <Combobox label={t('rateCard.line', 'Rate line')} value={lineKey || null}
+        selectedOption={lineOptions.find((option) => option.value === lineKey) ?? null}
+        loadOptions={async () => lineOptions} onChange={setLineKey}
+        noun={t('rateCard.lineNoun', 'rate line')} placeholder={t('rateCard.chooseLine', 'Choose a rate line')} required />
       <Combobox searchSurface="person-picker" module="time_and_materials" label={t('rateCard.person', 'Person')} value={personId || null} selectedOption={personOption} onChange={(value) => setPersonId(value)}
         loadOptions={async () => personOptions} noun={t('rateCard.personNoun', 'person')} placeholder={t('rateCard.choosePerson', 'Choose an active person')} disabled={profilesPending} />
       <DateField label={t('rateCard.effectiveFrom', 'Effective from')} value={from} onChange={setFrom} required />
