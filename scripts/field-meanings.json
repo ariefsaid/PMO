@@ -74,6 +74,16 @@
       "kind": "search-select",
       "entity": "warehouse",
       "stores": "id"
+    },
+    "ExpenseFloatCombobox": {
+      "kind": "search-select",
+      "entity": "imprestFloat",
+      "stores": "id"
+    },
+    "ExpenseFloatField": {
+      "kind": "search-select",
+      "entity": "imprestFloat",
+      "stores": "id"
     }
   },
   "memberControls": [
@@ -287,6 +297,17 @@
       "codeKeys": [],
       "sources": [
         "useDocuments"
+      ]
+    },
+    "imprestFloat": {
+      "growing": true,
+      "keys": [
+        "imprestFloatId",
+        "floatId"
+      ],
+      "codeKeys": [],
+      "sources": [
+        "useExpenseFloatSearch"
       ]
     }
   },

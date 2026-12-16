@@ -2,23 +2,38 @@ import { fireEvent, render, screen, waitFor, within, act } from '@testing-librar
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
+import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
-const h = vi.hoisted(() => ({ transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as unknown[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
+const h = vi.hoisted(() => ({ transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as { float_id: string; custodian_name: string; project_name?: string; currency?: string | null; remaining?: number }[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1' } }) }));
 vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [{ value: 'adv-1', label: 'EXP-1 · Rp 1' }], isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }) }));
 const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }, { id: 'p2', name: 'Project two', short_name: null }]);
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
+const floatField = () => screen.findByRole('combobox', { name: 'Charge to site cash' });
+const pickFloat = (name: RegExp = /Cass Custodian/) => pickOption(floatField(), name);
 const pickProject = (id: string) => pickOption(screen.getByRole('combobox', { name: 'Project' }), id === 'p1' ? /North Terminal/ : /Project two/);
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: (...args: unknown[]) => { h.claimsArgs.push(args); return { data: { rows: h.claims } }; }, useExpenseClaimMutations: () => ({ create: { mutateAsync: h.create }, addLine: { mutateAsync: h.addLine }, transition: { mutateAsync: h.transition } }) }));
 vi.mock('@/src/hooks/useImprest', () => ({
-  useImprestFloatChoices: (...a: unknown[]) => { h.choicesArgs.push(a); return { data: h.choices }; },
   useImprestProcurementLimit: () => ({ data: h.limit }),
   useSetClaimFloat: () => ({ mutateAsync: h.setFloat }),
 }));
+vi.mock('@/src/lib/repositories/imprest', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/lib/repositories/imprest')>();
+  return { imprestRepository: {
+    ...actual.imprestRepository,
+    floatChoices: (project: string, category: string | null, read?: { query: string; offset: number } | { floatId: string }) => {
+      h.choicesArgs.push([project, category, read]);
+      if (!read) return Promise.resolve(h.choices);
+      if ('floatId' in read) return Promise.resolve(h.choices.filter((row) => row.float_id === read.floatId));
+      const hits = h.choices.filter((row) => row.custodian_name.toLowerCase().includes(read.query.toLowerCase()));
+      return Promise.resolve(hits.slice(read.offset, read.offset + 26));
+    },
+  } };
+});
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => h.orgCurrency }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: h.readiness, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseCapture', () => ({ useExpenseCapture: () => ({ capture: h.capture, cleanupUnlinkedAttachment: h.cleanup, recovery: null }) }));
@@ -30,7 +45,7 @@ afterEach(() => {
   act(() => { sonnerToast.dismiss(); });
 });
 
-const renderPage = () => render(<MemoryRouter initialEntries={['/expenses/new']}><ToastProvider><Routes><Route path="/expenses/new" element={<ExpenseClaimNew />} /></Routes></ToastProvider></MemoryRouter>);
+const renderPage = () => render(<QueryClientTestProvider><MemoryRouter initialEntries={['/expenses/new']}><ToastProvider><Routes><Route path="/expenses/new" element={<ExpenseClaimNew />} /></Routes></ToastProvider></MemoryRouter></QueryClientTestProvider>);
 describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
  beforeEach(() => { vi.clearAllMocks(); h.cleanup.mockResolvedValue(undefined); h.may.mockReturnValue(true); h.claims = []; h.readiness = 'ready'; h.choices = []; h.choicesArgs = []; h.limit = null; h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false }; h.adv.pending = false; h.adv.error = false; h.proj.pending = false; h.proj.error = false; h.setFloat.mockResolvedValue(undefined); h.create.mockResolvedValue({ id: 'claim-1' }); h.addLine.mockResolvedValue({}); h.capture.mockResolvedValue('claim-1'); });
  it('AC-002 #1325: new expense project options show the short name only', async () => { renderPage(); expect(await optionNames(screen.getByRole('combobox', { name: 'Project' }))).toEqual([expect.stringContaining('North Terminal'), expect.stringContaining('Project two')]); });
@@ -163,7 +178,7 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
  it('AC-EXP1-005 keeps the create permission gate unchanged', () => { h.may.mockReturnValue(false); renderPage(); expect(screen.getByText(/do not have permission/i)).toBeInTheDocument(); expect(h.create).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); });
  it('AC-EXP1-003 leaving an untouched page creates no claim or lines', () => { renderPage(); fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(h.navigate).toHaveBeenCalledWith('/expenses'); expect(h.create).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); expect(h.addLine).not.toHaveBeenCalled(); });
  it('holds navigation after entry until the user confirms discarding unsaved values', () => { renderPage(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Unsaved trip' } }); fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument(); expect(h.navigate).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole('button', { name: 'Keep editing' })); expect(h.navigate).not.toHaveBeenCalled(); expect(screen.getByLabelText(/Title/)).toHaveValue('Unsaved trip'); expect(h.create).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); });
- it('treats a float selection by itself as unsaved and keeps it after Keep editing', async () => { h.choices = [{ float_id: 'f1', project_name: 'Project One', custodian_name: 'Custodian', currency: 'IDR' }]; renderPage(); await pickProject('p1'); fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } }); expect(screen.getByLabelText(/Title/)).toHaveValue(''); fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument(); expect(h.navigate).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole('button', { name: 'Keep editing' })); expect(screen.getByLabelText('Charge to site cash')).toHaveValue('f1'); expect(h.navigate).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); });
+ it('treats a float selection by itself as unsaved and keeps it after Keep editing', async () => { h.choices = [{ float_id: 'f1', project_name: 'Project One', custodian_name: 'Custodian', currency: 'IDR' }]; renderPage(); await pickProject('p1'); await pickFloat(/Custodian/); expect(screen.getByLabelText(/Title/)).toHaveValue(''); fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument(); expect(h.navigate).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole('button', { name: 'Keep editing' })); expect(await floatField()).toHaveTextContent('Custodian'); expect(h.navigate).not.toHaveBeenCalled(); expect(h.capture).not.toHaveBeenCalled(); });
  it('suggests a title from the selected receipt until the claimant edits it', () => { renderPage(); fireEvent.change(screen.getByLabelText('Receipt (optional)'), { target: { files: [new File(['receipt'], 'site-visit.pdf', { type: 'application/pdf' })] } }); expect(screen.getByLabelText(/Title/)).toHaveValue('site-visit'); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Reviewed visit' } }); fireEvent.change(screen.getByLabelText('Receipt (optional)'), { target: { files: [new File(['receipt'], 'another.pdf', { type: 'application/pdf' })] } }); expect(screen.getByLabelText(/Title/)).toHaveValue('Reviewed visit'); });
  it('AC-EXP1-004 lands on the saved draft and cleans up an unconfirmed receipt when capture fails', async () => { h.capture.mockRejectedValueOnce(Object.assign(new Error('receipt upload failed'), { claimId: 'claim-1', draftSaved: true })); renderPage(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Travel expenses' } }); fireEvent.change(screen.getByLabelText('Receipt (optional)'), { target: { files: [new File(['receipt'], 'receipt.pdf', { type: 'application/pdf' })] } }); fireEvent.click(screen.getByRole('button', { name: 'Save draft' })); await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/expenses/claim-1', { replace: true })); expect(h.cleanup).toHaveBeenCalledTimes(1); expect(h.cleanup).toHaveBeenCalledWith({ beforeConfirmationOnly: true }); await waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toHaveTextContent(/receipt upload failed/i)); });
  it('AC-EXP1-004 prevents overlapping submissions until the capture request settles', async () => { let resolveCapture!: (claimId: string) => void; h.capture.mockImplementationOnce(() => new Promise((resolve) => { resolveCapture = resolve; })); renderPage(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Trip' } }); const saveButton = screen.getByRole('button', { name: 'Save draft' }); fireEvent.click(saveButton); fireEvent.click(saveButton); expect(h.capture).toHaveBeenCalledTimes(1); expect(saveButton).toBeDisabled(); resolveCapture('claim-1'); await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/expenses/claim-1', { replace: true })); });
@@ -249,10 +264,33 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(h.choicesArgs.at(-1)?.[0]).toBeUndefined();
     await pickProject('p1');
     expect(h.choicesArgs.at(-1)?.[0]).toBe('p1');
-    const field = screen.getByLabelText('Charge to site cash');
-    expect(within(field).getByRole('option', { name: /Cass Custodian/ })).toHaveValue('f1');
+    expect(await optionNames(await floatField())).toEqual([expect.stringContaining('Cass Custodian')]);
     await pickProject('p2');
     expect(h.choicesArgs.at(-1)?.[0]).toBe('p2');
+  });
+
+  it('searches beyond the first page and keeps the chosen float when the search changes', async () => {
+    h.choices = [
+      ...Array.from({ length: 25 }, (_, i) => ({ float_id: `first-${i}`, custodian_name: `Custodian ${i}` })),
+      { float_id: 'f26', custodian_name: 'Farther Site' },
+    ];
+    renderPage();
+    await pickProject('p1');
+    const field = await floatField();
+    fireEvent.click(field);
+    const search = await screen.findByPlaceholderText('Search by project or custodian');
+    expect(screen.queryByRole('option', { name: 'Farther Site' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show more site cash accounts' })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'farther' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Farther Site' }));
+    expect(h.choicesArgs).toContainEqual(['p1', null, { query: 'farther', offset: 0 }]);
+    expect(field).toHaveTextContent('Farther Site');
+    fireEvent.change(screen.getByLabelText('Budget category'), { target: { value: 'Vehicle' } });
+    await waitFor(() => expect(h.choicesArgs).toContainEqual(['p1', 'Vehicle', { floatId: 'f26' }]));
+    expect(field).toHaveTextContent('Farther Site');
+    fill('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.setFloat).toHaveBeenCalledWith({ claimId: 'claim-1', floatId: 'f26' }));
   });
 
   it('AC-IMP-084 settle against advance lists only advances on the chosen float, and only off-float ones when none is chosen', async () => {
@@ -260,8 +298,24 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage();
     await pickProject('p1');
     expect(screen.queryByLabelText('Settle against advance')).toBeNull(); // adv-1 is on f1, nothing is charged to f1 yet
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     expect(within(screen.getByLabelText('Settle against advance')).getByRole('option', { name: /EXP-1/ })).toHaveValue('adv-1');
+  });
+
+  it('clearing the float clears its linked advance before the draft is saved', async () => {
+    h.claims = [{ id: 'adv-1', kind: 'advance', imprest_float_id: 'f1' }];
+    renderPage();
+    await pickProject('p1');
+    await pickFloat();
+    fireEvent.change(screen.getByLabelText('Settle against advance'), { target: { value: 'adv-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear site cash' }));
+    expect(await floatField()).toHaveTextContent('Not charged to site cash');
+    expect(screen.queryByLabelText('Settle against advance')).toBeNull();
+    fill('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.capture).toHaveBeenCalled());
+    expect(h.capture.mock.calls[0][0].header.advanceId).toBeNull();
+    expect(h.setFloat).not.toHaveBeenCalled();
   });
 
   it('AC-IMP-084 the field is absent when the project has no float for the viewer', async () => {
@@ -275,7 +329,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage();
     await pickProject('p1');
     fireEvent.change(screen.getByLabelText('Budget category'), { target: { value: 'Vehicle' } });
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('700000');
     expect(screen.getByText(/500,000/)).toBeInTheDocument();
     expect(screen.getByText(/above this month's plan/i)).toBeInTheDocument();
@@ -288,7 +342,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage();
     await pickProject('p1');
     fireEvent.change(screen.getByLabelText('Budget category'), { target: { value: 'Vehicle' } });
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('100');
     const note = screen.getByRole('note');
     expect(note).toHaveTextContent(formatCurrency(500000, 'USD'));
@@ -299,16 +353,14 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     h.choices = [{ ...FLOATS[0], project_name: 'North Terminal' }, { ...FLOATS[0], float_id: 'f2', project_name: 'Depot', remaining: 1 }];
     renderPage();
     await pickProject('p1');
-    const field = screen.getByLabelText('Charge to site cash');
-    expect(within(field).getByRole('option', { name: 'North Terminal · Cass Custodian' })).toHaveValue('f1');
-    expect(within(field).getByRole('option', { name: 'Depot · Cass Custodian' })).toHaveValue('f2');
+    expect(await optionNames(await floatField())).toEqual(['North Terminal · Cass Custodian', 'Depot · Cass Custodian']);
   });
 
   it('AC-IMP-084 an amount above the org limit shows the limit hint', async () => {
     h.limit = 2000000;
     renderPage();
     await pickProject('p1');
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('2500000');
     expect(screen.getByText(/procurement limit/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '1500000' } });
@@ -322,7 +374,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage();
     await pickProject('p1');
     fireEvent.change(screen.getByLabelText('Budget category'), { target: { value: 'Vehicle' } });
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('200');
 
     const note = screen.getByRole('note');
@@ -335,7 +387,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
   it('AC-IMP-084 a chosen float is charged to the saved claim', async () => {
     renderPage();
     await pickProject('p1');
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('100000');
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.setFloat).toHaveBeenCalledWith({ claimId: 'claim-1', floatId: 'f1' }));
@@ -354,9 +406,9 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
   it('AC-IMP-084 changing the project drops the chosen float', async () => {
     renderPage();
     await pickProject('p1');
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     await pickProject('p2');
-    expect(screen.getByLabelText('Charge to site cash')).toHaveValue('');
+    expect(await floatField()).toHaveTextContent('Not charged to site cash');
     fill('100000');
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.navigate).toHaveBeenCalled());
@@ -367,7 +419,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     h.setFloat.mockRejectedValueOnce(Object.assign(new Error('float is not on this project'), { code: 'P0001' }));
     renderPage();
     await pickProject('p1');
-    fireEvent.change(screen.getByLabelText('Charge to site cash'), { target: { value: 'f1' } });
+    await pickFloat();
     fill('100000');
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/expenses/claim-1', { replace: true }));

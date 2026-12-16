@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { requireServiceRoleKey, SEED_PASSWORD } from './helpers';
+import { pickComboboxOption, requireServiceRoleKey, SEED_PASSWORD } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { roleJobUser } from './support/roleJobUser';
 import { orgToday } from './support/jobJourney';
@@ -126,9 +126,9 @@ test('JOB-PU10 the finance officer records two purchases against the advance and
   for (const [what, amount] of [['diesel', '500'], ['welding rods', '300']] as const) {
     await page.goto('/expenses/new');
     await page.getByRole('textbox', { name: /Title/ }).fill(`${tag} ${what}`);
-    await page.getByLabel('Project').selectOption({ label: tag });
+    await pickComboboxOption(page, page, /^Project$/, new RegExp(tag), tag);
     await page.getByLabel('Budget category').selectOption({ label: 'Vehicle' });
-    await page.getByLabel('Charge to site cash').selectOption({ index: 1 });
+    await pickComboboxOption(page, page, /^Charge to site cash$/, new RegExp(tag));
     await page.getByLabel(/^Date/).fill(orgToday());
     await page.getByLabel(/^Type/).selectOption('Travel');
     await page.getByLabel(/^Description/).fill(what);

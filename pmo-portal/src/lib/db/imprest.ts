@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import { likeContains } from '@/src/lib/postgrestLike';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
 import { throwInvokeError } from '@/src/lib/repositories/repositoryErrors';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
@@ -131,8 +131,23 @@ export async function getPlanUsage(floatId: string, month: string): Promise<Impr
   fail(error);
   return data ?? [];
 }
-export async function floatChoices(projectId: string, category: BudgetCategory | null): Promise<ImprestFloatChoice[]> {
-  const { data, error } = await supabase.rpc('imprest_float_choices', { p_project: projectId, p_category: category ?? undefined });
+export const FLOAT_CHOICE_PAGE_SIZE = 25;
+type FloatChoiceRead = { query: string; offset: number } | { floatId: string };
+
+/** Search and identity reads use the claimant-facing RPC so its project and custodian rules govern both. */
+export async function floatChoices(projectId: string, category: BudgetCategory | null, read?: FloatChoiceRead): Promise<ImprestFloatChoice[]> {
+  const choices = supabase.rpc('imprest_float_choices', { p_project: projectId, p_category: category ?? undefined });
+  if (read && 'floatId' in read) {
+    choices.eq('float_id', read.floatId).limit(1);
+  } else if (read) {
+    const term = read.query.trim();
+    if (term) {
+      const pattern = likeAny(term);
+      choices.or(`project_name.ilike.${pattern},custodian_name.ilike.${pattern}`);
+    }
+    choices.order('custodian_name').order('float_id').range(read.offset, read.offset + FLOAT_CHOICE_PAGE_SIZE);
+  }
+  const { data, error } = await choices;
   fail(error);
   return data ?? [];
 }
