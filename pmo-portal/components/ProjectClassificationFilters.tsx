@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { activeClassificationCount, AWARD_TYPES, BIDDING_ENTITIES, CLASSIFICATION_FILTER_KEYS, classificationValueLabel, classificationValueOptions } from '@/src/lib/projectClassification';
@@ -93,11 +93,26 @@ export default function ProjectClassificationFilters({ rows, value, onChange, op
   }, [resetToken]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const all = t('projectClassification.all', 'All');
-  const optionsFor = (field: 'service_line' | 'sector', selected?: string) =>
-    [{ value: '', label: all }, ...[...new Set([...rows.map((row) => row[field]), selected])]
+  const labelPicker = (field: 'service_line' | 'sector', key: 'serviceLine' | 'sector', label: string) => {
+    const selected = value[key] || null;
+    const options = [...new Set([...rows.map((row) => row[field]), selected])]
       .filter((option): option is string => Boolean(option))
       .sort((a, b) => a.localeCompare(b))
-      .map((option) => ({ value: option, label: option }))];
+      .map((option) => ({ value: option, label: option }));
+    const select = (next: string) => {
+      onChange({ [key]: next });
+      if (closeOnMobileSelect && !isDesktop) {
+        commitOpen(false);
+        focusTrigger();
+      }
+    };
+    const noun = field === 'sector'
+      ? t('sales:classification.sectorNoun', 'sector')
+      : t('sales:classification.serviceLineNoun', 'service line');
+    return <Combobox label={label} value={selected} selectedOption={selected ? { value: selected, label: selected } : null}
+      loadOptions={async () => options} onChange={select} placeholder={all} noun={noun}
+      clearable onClear={() => select('')} />;
+  };
   const labels: Record<keyof FilterValues, string> = {
     serviceLine: t('projectClassification.serviceLine', 'Service line'),
     sector: t('projectClassification.sector', 'Sector'),
@@ -108,10 +123,8 @@ export default function ProjectClassificationFilters({ rows, value, onChange, op
   const activeKeys = CLASSIFICATION_FILTER_KEYS.filter((key) => Boolean(value[key]));
   const fields = (
     <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <SelectField label={t('projectClassification.filterServiceLine', 'Filter by service line')} value={value.serviceLine ?? ''}
-        onChange={(serviceLine) => onChange({ serviceLine })} options={optionsFor('service_line', value.serviceLine)} />
-      <SelectField label={t('projectClassification.filterSector', 'Filter by sector')} value={value.sector ?? ''}
-        onChange={(sector) => onChange({ sector })} options={optionsFor('sector', value.sector)} />
+      {labelPicker('service_line', 'serviceLine', t('projectClassification.filterServiceLine', 'Filter by service line'))}
+      {labelPicker('sector', 'sector', t('projectClassification.filterSector', 'Filter by sector'))}
       <SelectField label={t('projectClassification.filterAwardType', 'Filter by award type')} value={value.awardType ?? ''}
         onChange={(awardType) => onChange({ awardType: (awardType || undefined) as AwardType | undefined })} options={[{ value: '', label: all }, ...classificationValueOptions(t, AWARD_TYPES)]} />
       <SelectField label={t('projectClassification.filterBiddingEntity', 'Filter by bidding entity')} value={value.biddingEntity ?? ''}
@@ -147,7 +160,8 @@ export default function ProjectClassificationFilters({ rows, value, onChange, op
         <div className="mt-2 flex w-full min-w-0 flex-wrap items-center gap-2">
           <ul aria-label={t('projectClassification.applied', 'Applied classifications')} className="flex min-w-0 flex-wrap gap-2">
             {activeKeys.map((key) => {
-              const selection = `${labels[key]}: ${classificationValueLabel(t, value[key]!)}`;
+              const selected = value[key]!;
+              const selection = `${labels[key]}: ${key === 'awardType' || key === 'biddingEntity' ? classificationValueLabel(t, selected) : selected}`;
               return (
                 <li key={key} className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-secondary px-2 py-1 text-sm text-muted-foreground">
                   <span className="min-w-0 break-words">{selection}</span>

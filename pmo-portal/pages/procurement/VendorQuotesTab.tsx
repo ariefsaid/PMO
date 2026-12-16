@@ -253,7 +253,7 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
             data-testid="add-quotation-form"
           >
             <div className="min-w-[200px] flex-1">
-              <Combobox
+              <Combobox searchSurface="vendor-picker" module="procurement"
                 label={t('procurement:vendorQuotes.supplier', 'Supplier')}
                 noun="vendor"
                 required

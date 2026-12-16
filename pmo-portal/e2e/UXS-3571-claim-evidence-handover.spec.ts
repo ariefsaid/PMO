@@ -40,9 +40,10 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     }).select('id').single());
     const claimId = claim.id;
 
-    // The Quality Inspector opens the Orders menu and attaches the approved report to their owned step.
+    // The Quality Inspector opens the Work order menu and attaches the approved report to their owned step.
     await quality.login(page);
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await page.getByRole('link', { name: 'Work order', exact: true }).click();
+    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
     await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
     await openWorkOrderArea(page, 'billing');
     const stepName = `${fixture.documentTitle} quality check`;
@@ -60,7 +61,8 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
 
     // A base Engineer can read a billing step but cannot attach claim evidence to it.
     await viewer.login(page);
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await page.getByRole('link', { name: 'Work order', exact: true }).click();
+    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
     await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
     await openWorkOrderArea(page, 'billing');
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });

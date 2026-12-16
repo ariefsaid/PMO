@@ -99,7 +99,8 @@ describe('FR-OPP-054 a bill whose payment Odoo has not yet shown', () => {
       invoices: [inv({ amount: 1000, tax_amount: 0, erp_state: 'posted', erp_read_at: READ, erp_outstanding_amount: 1000 })],
       payments: [{ id: 'y1', invoice_id: 'i1', amount: 1000, date: '2026-05-02', created_at: '2026-05-02T00:00:00Z', status: 'Posted', currency: 'IDR', erp_state: 'paid', erp_read_at: READ }],
     }));
-    const row = screen.getByRole('row', { name: /VI-1/ });
+    // The payment's own row now also names the bill it pays ("Pays bill VI-1"); this is the bill's row.
+    const row = screen.getAllByRole('row', { name: /VI-1/ }).find((r) => !/Pays bill/.test(r.textContent ?? ''))!;
     expect(row).toHaveTextContent('Payment sent, awaiting Odoo');
     expect(row).not.toHaveTextContent(/Paid/);
   });

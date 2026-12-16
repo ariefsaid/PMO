@@ -87,7 +87,7 @@ const Companies: React.FC = () => {
   // search applied SERVER-side, plus the exact matching total. The whole directory is no longer
   // loaded to filter it in the browser.
   const directory = useCompaniesPage({ type: filter, search: workingSet.q, page, pageSize: PAGE_SIZE });
-  const { openRecord } = useListReturn({ list: 'companies', contentReady: !directory.isPending && !directory.isError });
+  const { openRecord } = useListReturn({ list: 'companies', contentReady: !directory.isPending && !directory.isError && !directory.isPlaceholderData });
   const unfiltered = filter === 'All' && !workingSet.q.trim() && !riskFilter;
   // Even when the shell's gate was opened by a previous route, paint this list's rows first.
   const [hasShownRows, setHasShownRows] = useState(false);
@@ -122,8 +122,17 @@ const Companies: React.FC = () => {
       return true;
     });
   }, [rawPageRows, riskFilter]);
+  // A placeholder with no rows belongs to the previous search. Clearing it
+  // must not claim that an entire directory is empty.
+  const awaitingRows = Boolean(directory.isPlaceholderData) && pageRows.length === 0;
   const total = directory.data?.total ?? 0;
-  const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
+  // Another server page exists that the risk filter cannot see: its result is this page only.
+  const partialPage = Boolean(riskFilter) && total > rawPageRows.length;
+  // Known only when the filter saw every matching row; the whole-directory figure stays unknown
+  // until its own read answers.
+  const resultKnown = Boolean(directory.data) && !directory.isPending && !directory.isError && !directory.isPlaceholderData;
+  const matchCount = !resultKnown || partialPage ? undefined : riskFilter ? pageRows.length : total;
+  const directoryTotal = unfiltered ? total : totalCount.data;
   const clearAllFilters = () => {
     clearFilters();
     if (riskFilter) extraFilters.setFilter('risk', '', { replace: true });
@@ -136,9 +145,9 @@ const Companies: React.FC = () => {
   // Out-of-range correction (the AdminUsers ruling): a deletion or a narrowing filter can leave
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
-    if (!directory.data || pageRows.length > 0 || total === 0 || page <= 1) return;
+    if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || total === 0 || page <= 1) return;
     setPage(Math.max(1, Math.ceil(total / PAGE_SIZE)));
-  }, [directory.data, pageRows.length, total, page]);
+  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, total, page]);
 
   // Modal: null = closed; { company: null } = create; { company } = edit.
   const [formTarget, setFormTarget] = useState<{ company: CompanyListRow | null } | null>(null);
@@ -255,7 +264,7 @@ const Companies: React.FC = () => {
     ? 'loading'
     : directory.isError || !directory.data
       ? 'error'
-      : total === 0 && unfiltered
+      : !awaitingRows && total === 0 && unfiltered
         ? 'empty'
         : undefined;
 
@@ -338,9 +347,10 @@ const Companies: React.FC = () => {
 
   return (
     <ListPage
+      resultsPending={directory.isPlaceholderData}
       title={filter === 'Vendor' ? t('shell.nav.vendors', 'Suppliers') : t('companies.title', 'Companies')}
-      count={directory.data ? total : undefined}
-      countLine={directory.data ? (secondaryReady && unfiltered && clientCount.data && supplierCount.data
+      count={directory.data ? matchCount : undefined}
+      countLine={directory.data && matchCount !== undefined ? (secondaryReady && unfiltered && clientCount.data && supplierCount.data
         ? t('crm:companies.countSummaryDetailed', {
           count: total,
           defaultValue: '{{count}} companies, {{clients}}, {{suppliers}}, {{internal}}',
@@ -348,13 +358,15 @@ const Companies: React.FC = () => {
           suppliers: t('crm:companies.supplierCount', { count: supplierCount.data.total, defaultValue_one: '{{count}} supplier', defaultValue_other: '{{count}} suppliers' }),
           internal: t('crm:companies.internalCount', { count: total - clientCount.data.total - supplierCount.data.total, defaultValue: '{{count}} internal' }),
         })
-        : t('crm:companies.count', { count: total, defaultValue_one: '{{count}} company', defaultValue_other: '{{count}} companies' })) : undefined}
-      total={directory.data && !unfiltered ? directoryTotal : undefined}
+        : t('crm:companies.count', { count: matchCount, defaultValue_one: '{{count}} company', defaultValue_other: '{{count}} companies' })) : undefined}
+      total={resultKnown && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
-      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage }}
-      paginationTotal={total}
+      pagination={{ page, pageSize: PAGE_SIZE,
+        rangeLabel: partialPage ? (range) => t('crm:directoryRangeChecked', { ...range, defaultValue: 'Checked {{from}}–{{to}} of {{total}}' }) : undefined,
+        onPageChange: setPage }}
+      paginationTotal={!resultKnown ? undefined : riskFilter && !partialPage ? pageRows.length : total}
       // A server page holds PAGE_SIZE rows, except the last one (the range the old pager read).
-      paginationShown={Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
+      paginationShown={riskFilter && !partialPage ? pageRows.length : Math.max(0, Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE))}
       primaryAction={
         canCreate && state !== 'loading' && state !== 'empty' && (
           <Button variant="primary" onClick={() => setFormTarget({ company: null })}>
@@ -407,7 +419,7 @@ const Companies: React.FC = () => {
         ariaLabel: t('companies.search.ariaLabel', 'Search companies'),
         searchSurface: 'companies-list',
         module: 'companies',
-        resultCount: total,
+        resultCount: matchCount,
       } : undefined}
       filterBuilder={state !== 'loading' ? (
         <ListFilterChips
@@ -428,7 +440,9 @@ const Companies: React.FC = () => {
         ],
       } : undefined}
       columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
-      showing={state !== 'loading' ? { shown: riskFilter ? pageRows.length : total, total: directoryTotal } : undefined}
+      showing={!resultKnown ? undefined : partialPage
+        ? { shown: pageRows.length, total: rawPageRows.length, label: t('crm:companies.filters.pageScope', '{{count}} of {{total}} matched on this page', { count: pageRows.length, total: rawPageRows.length }) }
+        : directoryTotal !== undefined && matchCount !== undefined ? { shown: matchCount, total: directoryTotal } : undefined}
       exportImport={state !== 'loading' ? {
         /* One menu: every company matching the current filter/search, then bulk import (ADR-0027,
            role-gated via can('create','company')). The wizard stays mounted for its lifecycle (DD-BIMP-3). */
@@ -459,7 +473,7 @@ const Companies: React.FC = () => {
       {/* Body */}
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
       {ownership.mode === 'external' && may('delete', 'company') && <p className="mb-3 text-sm text-muted-foreground">{t('crm:deleteManaged', 'Records managed in ERP can be archived here.')}</p>}
-      {state === 'loading' && (
+      {(state === 'loading' || (state === undefined && awaitingRows)) && (
         <ListState variant="loading" shape="table" columns={6} rows={6} framed />
       )}
 
@@ -484,7 +498,7 @@ const Companies: React.FC = () => {
         />
       )}
 
-      {state === undefined && (
+      {state === undefined && !awaitingRows && (
         <>
           <DataTable<CompanyListRow>
             mobileCardTitle={(c) => <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><span className="min-w-0 [&_.truncate]:whitespace-normal">{columns[0].cell(c)}</span>{columns[1].cell(c)}</span>}
@@ -508,7 +522,8 @@ const Companies: React.FC = () => {
             rowLabel={(c) => `Open ${companyDisplayName(c)}`}
             rowMenu={canRowWrite ? rowMenu : undefined}
             state={pageRows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('companies.table.emptyTitle', 'No companies match your filters')}
+            emptyTitle={partialPage ? t('crm:companies.filters.pageMissTitle', 'No match on this page') : t('companies.table.emptyTitle', 'No companies match your filters')}
+            emptySub={partialPage ? t('crm:companies.filters.pageMissSub', 'Other pages of this directory may still match. Use the page controls, or clear the filters.') : undefined}
             emptyActionVariant="outline"
             emptyAction={{ label: t('companies.table.clearFilters', 'Clear filters'), onClick: clearAllFilters }}
             tableId="companies-table"

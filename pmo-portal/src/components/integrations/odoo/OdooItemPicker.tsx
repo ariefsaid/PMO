@@ -32,7 +32,7 @@ export function OdooItemPicker({ label, purpose, value, selectedLabel, onChange,
   const options = useMemo(() => rows.map((r) => ({ value: r.external_id, label: r.name, sub: r.code ?? undefined })), [rows]);
 
   return (
-    <Combobox
+    <Combobox searchSurface="erp-item-picker" module="administration"
       label={label}
       value={value}
       selectedOption={value ? { value, label: selectedLabel ?? value } : null}

@@ -129,6 +129,8 @@ function renderSection(opts: {
   userId?: string;
   documents?: ProjectDocumentRow[];
   folderDoc?: ProjectDocumentRow | null;
+  isPending?: boolean;
+  isError?: boolean;
 } = {}) {
   const {
     role = 'Engineer',
@@ -136,6 +138,8 @@ function renderSection(opts: {
     userId = 'user-pa',
     documents = [],
     folderDoc = null,
+    isPending = false,
+    isError = false,
   } = opts;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const user = {
@@ -158,8 +162,8 @@ function renderSection(opts: {
                 projectId={PROJ_ID}
                 documents={documents}
                 folderDoc={folderDoc}
-                isPending={false}
-                isError={false}
+                isPending={isPending}
+                isError={isError}
                 onRetry={vi.fn()}
               />
             </MemoryRouter>
@@ -169,6 +173,27 @@ function renderSection(opts: {
     </QueryClientProvider>,
   );
 }
+
+describe('work order DocumentsSection — totals while the read is pending or failed', () => {
+  it('a successful empty answer still reports zero documents', () => {
+    renderSection({ documents: [] });
+    expect(screen.getByText('0 documents')).toBeInTheDocument();
+  });
+
+  it('a pending read withholds the count, the range and the total', () => {
+    renderSection({ documents: [], isPending: true });
+    expect(screen.queryByText('0 documents')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+
+  it('a failed read withholds the count, the range and the total', () => {
+    renderSection({ documents: [], isError: true });
+    expect(screen.queryByText('0 documents')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+});
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');

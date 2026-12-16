@@ -26,6 +26,7 @@ export type AnalyticsEventName =
   | 'coming_soon_clicked'
   | 'form_validation_failed'
   | 'form_outcome'
+  | 'form_retried'
   | 'save_failed'
   | 'bulk_import_failed'
   | 'empty_state_seen'

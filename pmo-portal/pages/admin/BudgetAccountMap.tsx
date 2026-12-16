@@ -568,7 +568,7 @@ const MapFormModal: React.FC<MapFormModalProps> = ({ target, hasAccounts, allRow
     >
       <FormSection legend={t('admin.budgetMap.form.legend', 'Account')}>
         <FormGrid>
-          <Combobox
+          <Combobox searchSurface="erp-account-picker" module="administration"
             id={field.id}
             label={t('admin.budgetMap.columns.erpAccount', 'ERP account')}
             required

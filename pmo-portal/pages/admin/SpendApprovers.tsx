@@ -1,14 +1,15 @@
 import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Combobox,
-  SelectField,
-  TextField,
+  NumberField,
   type ComboboxOption,
 } from '@/src/components/blocks/fields';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { FormGrid, FormSection, useEntityForm } from '@/src/components/blocks/form';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
@@ -24,7 +25,9 @@ import { repositories } from '@/src/lib/repositories';
 import { spendApprovalSettingsRepository } from '@/src/lib/repositories/spendApprovalSettings';
 import { hasLeft } from '@/src/lib/assignablePeople';
 import { useProjectOptions } from '@/src/hooks/useFkOptions';
-import type { ProfileRow } from '@/src/lib/db/profiles';
+import { searchSpendApproverPeople } from '@/src/lib/db/spendApproverPeople';
+import { usePagedPickerSearch } from '@/src/hooks/usePagedPickerSearch';
+import { Constants } from '@/src/lib/supabase/database.types';
 import type { SpendApproverRow } from '@/src/lib/db/spendApprovers';
 import { formatMoneyInputValue } from '@/src/lib/format';
 
@@ -34,6 +37,8 @@ import { formatMoneyInputValue } from '@/src/lib/format';
  * overhead set. Any one listed approver decides (DD-APR-1). Admin-only writes, gated on
  * can('manage','orgAccounting') — UX only; the spend_approvers RLS is the authority (ADR-0016).
  */
+const approverRoles = Constants.public.Enums.user_role.filter((role) => can('transition', 'procurement', { realRole: role }));
+
 const SpendApprovers: React.FC = () => {
   const { t } = useTranslation();
   const may = usePermission();
@@ -81,8 +86,7 @@ const SpendApprovers: React.FC = () => {
     onSuccess: invalidate,
   });
 
-  // Who the standard role rules reach: same predicate that offers the Approve button (ADR-0070).
-  // Shares the Add modal's query key, so opening the modal does not refetch.
+  // Who the standard role rules reach: same predicate the add picker applies on the server (ADR-0070).
   const { data: people, isError: peopleError, refetch: peopleRefetch } = useQuery({
     queryKey: ['org-profiles', orgId],
     queryFn: () => repositories.profile.listOrgProfiles(),
@@ -91,7 +95,7 @@ const SpendApprovers: React.FC = () => {
   });
   const eligible = useMemo(
     () =>
-      (people ?? []).filter((p) => p.status === 'active' && can('transition', 'procurement', { realRole: p.role as never })),
+      (people ?? []).filter((p) => p.status === 'active' && approverRoles.includes(p.role)),
     [people],
   );
 
@@ -327,7 +331,6 @@ const SpendApprovers: React.FC = () => {
       {adding && (
         <AddApproverModal
           mode={adding}
-          eligible={eligible}
           submitError={saveError}
           onClose={() => setAdding(null)}
           onSubmit={async (profileId, projectId, minAmount) => {
@@ -373,25 +376,26 @@ interface AddValues {
 
 interface AddApproverModalProps {
   mode: 'org' | 'project';
-  /** OE04-005: the parent's already-computed eligible profiles — the same list its route
-   * notes explain, so the picker can never disagree with the explanation. */
-  eligible: ProfileRow[];
   /** #559: owned by the parent (which owns the mutation), rendered here. */
   submitError: SubmitError | null;
   onClose: () => void;
   onSubmit: (profileId: string, projectId: string | null, minAmount: number | null) => Promise<void>;
 }
 
-const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, submitError, onClose, onSubmit }) => {
+const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
-  // UX mirror of the RLS rank floor (ADR-0070), mapped from the parent's eligibility — the
-  // modal does not re-query or re-filter (OE04-005).
-  const personOptions = useMemo(
-    () => eligible.map((p) => ({ value: p.id, label: p.full_name })),
-    [eligible],
+  const orgId = useAuth().currentUser?.org_id;
+  const [person, setPerson] = useState<ComboboxOption | null>(null);
+  const { rows, ...peopleSearch } = usePagedPickerSearch(
+    ['spend-approver-people', orgId], Boolean(orgId),
+    (query, offset) => searchSpendApproverPeople({ query, offset, roles: approverRoles }),
   );
+  const personOptions = rows.map(personOption);
   const projectQuery = useProjectOptions();
   const projectOptions = projectQuery.data;
+  // Tier amounts are in the organisation currency (said in the tier setting help); never a guessed fallback.
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const loadProjects = useCallback(
     async (): Promise<ComboboxOption[]> => projectOptions ?? [],
     [projectOptions],
@@ -453,7 +457,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
             />
           )}
           {mode === 'project' && (
-            <Combobox
+            <Combobox searchSurface="project-picker" module="administration"
               label={t('admin.spendApprovers.form.project', 'Project')}
               noun="project"
               placeholder={t('admin.spendApprovers.form.projectPlaceholder', 'Select a project…')}
@@ -462,19 +466,26 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
               loadOptions={loadProjects}
             />
           )}
-          <SelectField
+          <Combobox searchSurface="person-picker" module="administration"
             id="spend-approver-person"
             label={t('admin.spendApprovers.form.person', 'Person')}
+            noun={t('administration:admin.spendApprovers.form.personNoun', 'person')}
+            nounPlural={t('administration:admin.spendApprovers.form.personNounPlural', 'people')}
             value={form.values.profileId}
-            onChange={(v) => form.setValue('profileId', v)}
-            options={personOptions}
+            selectedOption={person}
+            onChange={(id, option) => {
+              setPerson(option);
+              form.setValue('profileId', id);
+            }}
             placeholder={t('admin.spendApprovers.form.personPlaceholder', 'Select a person…')}
+            serverSearch={{ ...peopleSearch, options: personOptions, moreLabel: t('administration:admin.spendApprovers.form.morePeople', 'Show more people') }}
           />
-          <TextField
+          <NumberField
             id="spend-approver-min-amount"
             label={t('administration:admin.spendApprovers.tiers.fromAmount', 'From amount (optional)')}
             helper={t('administration:admin.spendApprovers.tiers.fromAmountHelp', 'Leave empty for the base tier. Used only while choosing the approver by amount is on.')}
             inputMode="decimal"
+            prefix={currency}
             value={form.values.minAmount}
             onChange={(v) => form.setValue('minAmount', v)}
             error={form.errors.minAmount}

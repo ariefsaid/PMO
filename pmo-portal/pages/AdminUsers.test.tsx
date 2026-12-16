@@ -316,11 +316,13 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'new.person@example.com');
     await userEvent.selectOptions(within(dialog).getByLabelText(/access level/i), 'Finance');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     await waitFor(() =>
       expect(mutations.invite.mutateAsync).toHaveBeenCalledWith({
+        fullName: 'Nia Baru',
         email: 'new.person@example.com',
         role: 'Finance',
         pOrgId: null,
@@ -337,6 +339,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'existing@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /already in your workspace/i);
@@ -348,6 +351,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /could not confirm the invitation/i);
@@ -372,6 +376,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'pending@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /invitation email sent, account setup incomplete/i);
@@ -394,6 +399,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /the invitation was not sent/i);
@@ -407,6 +413,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /this address can't be invited/i);
@@ -422,6 +429,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('status', headline);
@@ -433,6 +441,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'someone@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /already being invited/i);
@@ -447,6 +456,7 @@ describe('Admin Users — invite affordance (FR-INV-004/005/006)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
     const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
     await userEvent.type(within(dialog).getByLabelText(/email/i), 'one.more@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: /invite user/i }));
     const toast = await findToastAnnouncement('alert', /no seats left/i);
@@ -553,6 +563,7 @@ describe('Admin Users — dialog error scoping (role confirm retry, no stale sub
     mutations.invite.mutateAsync.mockRejectedValueOnce(new AppError('duplicate', 'DUPLICATE_EMAIL'));
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /Invite user/i }));
+    await userEvent.type(screen.getByLabelText(/Full name/i), 'Renata Halloway');
     await userEvent.type(screen.getByLabelText(/Email/i), 'renata@meridian.example');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Invite user/i }));
     await findToastAnnouncement('alert', /already in your workspace/i);

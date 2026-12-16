@@ -1,13 +1,16 @@
 /** The Odoo setup steps (FR-ODC-110, plan S5-T6). A tier-keyed list: ERPNext's activity-type and budget-category steps never appear here. */
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { sendsFinished } from '@/src/lib/adapterSeam/odoo/sendsFinished';
 import React, { useState } from 'react';
 import { useMasterRecords, useOdooConnection, useOdooConfigProposal, useOdooConnectStatus, useOdooEmploy, useOdooJournalProposal, useOdooSetup, type JournalCandidate } from '@/src/hooks/useOdoo';
 import { useSetDeskJournal } from '@/src/hooks/useJournals';
+import { useAuth } from '@/src/auth/useAuth';
+import { usePagedPickerSearch } from '@/src/hooks/usePagedPickerSearch';
+import { searchOdooDeskJournals } from '@/src/lib/repositories/odooDeskJournalChoices';
 import { useOdooCan } from './useOdooCan';
 import { odooErrorMessage } from './odooErrors';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
@@ -84,9 +87,17 @@ function JournalDefault({ proposal, canSet }: { proposal: ReturnType<typeof useO
 /** #895 owner ruling 4: the general Odoo journal manual journals post to. Admin only; `set_desk_journal` re-checks the journal. */
 function DeskJournal({ savedId }: { savedId: string }) {
   const { t } = useTranslation();
+  const orgId = useAuth().currentUser?.org_id;
   const save = useSetDeskJournal();
-  const journals = useMasterRecords({ kind: 'journal', journalType: 'general', page: 1, pageSize: 100 });
-  const [picked, setPicked] = useState('');
+  // A saved journal can be outside the first page, or no longer active.
+  const journals = useMasterRecords({
+    kind: 'journal', journalType: 'general', page: 1, pageSize: 1,
+    ...(savedId ? { externalIds: [savedId], includeInactive: true } : {}),
+  });
+  const { rows: options, ...search } = usePagedPickerSearch(
+    ['odoo', 'desk-journal-search', orgId], Boolean(orgId && !savedId), searchOdooDeskJournals,
+  );
+  const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const [failed, setFailed] = useState(false);
   const rows = journals.data?.rows ?? [];
   const saved = rows.find((r) => r.external_id === savedId);
@@ -96,21 +107,28 @@ function DeskJournal({ savedId }: { savedId: string }) {
   }
   const submit = async () => {
     setFailed(false);
-    try { await save.mutateAsync(picked); } catch { setFailed(true); }
+    if (!picked) return;
+    try { await save.mutateAsync(picked.value); } catch { setFailed(true); }
   };
   return (
-    <span className="inline-flex flex-wrap items-end gap-2">
-      <SelectField
+    <div className="inline-flex flex-wrap items-end gap-2">
+      <Combobox searchSurface="odoo-desk-journal-picker" module="administration"
         label={t('administration:odoo.checklist.deskJournal', 'Desk journal')}
         hideLabel
-        value={picked}
-        onChange={setPicked}
+        noun={t('administration:odoo.checklist.journalNoun', 'journal')}
+        value={picked?.value ?? null}
+        selectedOption={picked}
+        onChange={(_id, option) => setPicked(option)}
         placeholder={t('administration:odoo.checklist.journalChoose', 'Choose a journal')}
-        options={rows.map((r) => ({ value: r.external_id, label: r.name }))}
+        serverSearch={{
+          ...search,
+          options: options.map(({ id, name }) => ({ value: id, label: name })),
+          moreLabel: t('administration:odoo.checklist.moreJournals', 'Show more journals'),
+        }}
       />
       <Button size="sm" variant="outline" disabled={!picked} loading={save.isPending} onClick={() => { void submit(); }}>{t('administration:odoo.checklist.journalSave', 'Save')}</Button>
       {failed && <span role="alert" className="text-control text-destructive-text">{t('administration:odoo.checklist.journalFailed', 'The journal could not be saved. Try again.')}</span>}
-    </span>
+    </div>
   );
 }
 

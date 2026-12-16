@@ -101,7 +101,7 @@ export function InvoiceProjectModal({
       }}
     >
       <FormGrid>
-        <Combobox
+        <Combobox searchSurface="project-picker" module="salesInvoices"
           label={t('invoiceProject.project', 'Project')}
           required
           id={form.fieldProps('projectId').id}

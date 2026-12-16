@@ -419,6 +419,19 @@ describe('ExpenseClaimDetail', () => {
     expect(dialog).toHaveTextContent(money(700, 'IDR'));
     expect(dialog).toHaveTextContent(`Up to ${money(250, 'IDR')} is outstanding.`);
     expect(dialog).toHaveTextContent('Amount returned');
+    expect(within(dialog).getByLabelText(/Amount returned/).parentElement).toHaveTextContent('IDR');
+  });
+
+  it('shows the claim\'s own currency beside Amount returned, not the organisation default', async () => {
+    h.claim = { ...base, currency: 'USD', kind: 'advance', claim_number: 'ADV-2610060001', title: 'Travel advance', amount: 700, status: 'Paid' };
+    h.outstanding = 250;
+    as('f2', 'Finance');
+    renderAt();
+    await userEvent.click(screen.getByRole('button', { name: 'Record cash returned' }));
+    const dialog = screen.getByRole('dialog');
+    const amount = within(dialog).getByLabelText(/Amount returned/);
+    expect(amount.parentElement).toHaveTextContent('USD');
+    expect(amount).toBeEnabled();
   });
 
   it('AC-UWC-004 retains claim edit prefill and sends the existing line-derived update patch', async () => {
@@ -779,5 +792,46 @@ describe('AC-UXS-011 Bahasa confirmations restate identity and amount', () => {
     view.unmount();
 
     await financeTestI18n.changeLanguage('en');
+  });
+});
+
+describe('#3566 Back from a claim followed out of the approvals queue', () => {
+  const queue = (claim: unknown) => {
+    h.claim = claim;
+    as('eng', 'Engineer');
+    return render(
+      <MemoryRouter initialEntries={['/approvals?scope=all', { pathname: '/expenses/c1', state: { pmoRowReturn: true } }]} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it('a missing or forbidden claim offers a way back to the same queue entry', async () => {
+    queue(null);
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('queue at all pending')).toBeInTheDocument();
+  });
+
+  it('a claim opened directly (no queue state) still goes to the expense list', async () => {
+    h.claim = null;
+    as('eng', 'Engineer');
+    render(
+      <MemoryRouter initialEntries={['/approvals', '/expenses/c1']} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses" element={<p>expense list</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('expense list')).toBeInTheDocument();
   });
 });

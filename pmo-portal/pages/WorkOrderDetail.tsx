@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
@@ -191,14 +192,6 @@ const WorkOrderDetail: React.FC = () => {
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost');
   const decision = useWorkOrderDecision(wo.data ?? null);
 
-  const allocationOptions = useMemo(
-    () => (allocations.data ?? []).map((a) => {
-      const item = (boq.data ?? []).find((b) => b.id === a.boq_item_id);
-      return { value: a.id, label: item ? `${item.item_code} · ${item.description}` : a.boq_item_id };
-    }),
-    [allocations.data, boq.data],
-  );
-
   const surveyLines = useMemo(
     () => (allocations.data ?? []).flatMap((a) => {
       const item = (boq.data ?? []).find((b) => b.id === a.boq_item_id);
@@ -218,7 +211,7 @@ const WorkOrderDetail: React.FC = () => {
     tasks: t('pageIndex.tasks', 'Tasks'),
   };
   const backLabel = t('back', 'Work orders');
-  const goBack = () => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders');
+  const goBack = useQueueBack(() => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders'));
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
   // The register slice waits for the two reads that name its linked documents (settled, success or error), then reads only
@@ -470,7 +463,7 @@ const WorkOrderDetail: React.FC = () => {
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />

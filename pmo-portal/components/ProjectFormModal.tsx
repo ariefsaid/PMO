@@ -1,4 +1,5 @@
 import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassificationOptions';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
 import type { ProjectClassification } from '@/src/lib/projectClassification';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -316,12 +317,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const inactiveLabel = t('projects:projectForm.inactive', 'Inactive');
   const managerOption = (m: (typeof managers)[number]): ComboboxOption => ({
     value: m.id,
-    label: m.full_name,
-    initials: initialsOf(m.full_name),
+    label: personLabel(m),
+    searchTerms: personSearchTerms(m),
+    initials: initialsOf(personLabel(m)),
     ...(hasLeft(m) ? { sub: inactiveLabel } : {}),
   });
   const currentManagerId = form.values.pmId;
   const currentManager = managers.find((m) => m.id === currentManagerId) ?? null;
+  const currentManagerLabel = pmLabel?.trim() || (currentManager && personLabel(currentManager));
   const currentDeputy = managers.find((m) => m.id === form.values.deputyId) ?? null;
 
   const loadManagers = async (): Promise<ComboboxOption[]> => {
@@ -489,7 +492,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             error={shortNameConflict ? shortNameDuplicate : undefined}
           />
 
-          <Combobox
+          <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.client.label', 'Client company')}
             required
             value={form.values.clientId}
@@ -517,7 +520,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
           {/* #758: optional end customer (the company the work is ultimately for). NOT required;
               lists the org's companies; clearable back to null. Sits directly after Client. */}
-          <Combobox
+          <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.endCustomer.label', 'End customer')}
             helper={t('projects:projectForm.endCustomer.helper', 'Optional. The company the work is finally for; leave empty when it is the client.')}
             value={form.values.endClientId}
@@ -542,12 +545,12 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             nounPlural={t('projects:projectForm.endCustomer.nounPlural', 'companies')}
           />
 
-          {people.manager && <Combobox
+          {people.manager && <Combobox searchSurface="person-picker" module="projects"
             label={t('projectForm.pm.label', 'Project manager')}
             value={form.values.pmId}
             selectedOption={
-              form.values.pmId && pmLabel
-                ? { value: form.values.pmId, label: pmLabel, initials: initialsOf(pmLabel), ...(currentManager && hasLeft(currentManager) ? { sub: inactiveLabel } : {}) }
+              form.values.pmId && currentManagerLabel
+                ? { value: form.values.pmId, label: currentManagerLabel, initials: initialsOf(currentManagerLabel), ...(currentManager && hasLeft(currentManager) ? { sub: inactiveLabel } : {}) }
                 : null
             }
             onChange={(v, opt) => {
@@ -559,7 +562,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             noun={t('projectForm.pm.noun', 'manager')}
           />}
 
-          {people.deputy && <Combobox
+          {people.deputy && <Combobox searchSurface="person-picker" module="projects"
             label={t('projects:projectForm.deputy.label', 'Deputy manager')}
             value={form.values.deputyId}
             selectedOption={

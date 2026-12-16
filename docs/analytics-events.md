@@ -88,6 +88,7 @@ the non-search-used UI producers are still pending central integration.
 | `search_result_selected` | Count chosen results without identifying which result | `search_surface`, `module` |
 | `search_retried` | Count each repeated lookup attempt | `search_surface`, `module` |
 | `form_outcome` | Distinguish draft saves, cancellation, recovery, completion and unexplained exit | `form_surface`, `module`, `outcome` (`draft_saved`\|`cancelled`\|`recovered`\|`completed`\|`unexplained_exit`) |
+| `form_retried` | Count each repeated save or send after a shown failure | `form_surface`, `module` |
 
 `search_used` remains the existing debounced intent signal and event/property names are unchanged.
 `result_count: 0` means a known zero-result lookup; `result_count: null` means the caller has no count or the count is outside the safe bound.

@@ -2,9 +2,9 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useToast } from '@/src/components/blocks/Toast';
-import { useIssuableProjects } from '@/src/hooks/useStock';
 import { useProjectWorkOrdersForStock } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useReservationRefresh } from '@/src/hooks/useStockReservations';
 import { stockReservationsRepository as repo } from '@/src/lib/repositories/stockReservations';
@@ -23,7 +23,7 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
   const errorText = useStockErrorText();
   const refresh = useReservationRefresh();
   const requestId = useRef(crypto.randomUUID());
-  const projects = useIssuableProjects();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const [projectId, setProjectId] = useState('');
   const [workOrderId, setWorkOrderId] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -35,6 +35,7 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
   const workOrders = useProjectWorkOrdersForStock(projectId || undefined);
   const wos = (workOrders.data ?? []).filter((w) => w.status === 'Draft' || w.status === 'Issued');
 
+  const woOption = (w: { id: string; wo_number?: string | null; title?: string | null }) => ({ value: w.id, label: woLabel(w), wrapLabel: true });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -55,10 +56,11 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
     <EntityFormModal open title={t('reservations.form.title')} submitLabel={t('reservations.form.submit')} onSubmit={submit} onClose={onClose} loading={saving} dirty submitError={submitError}>
       <FormGrid>
         <p className="text-sm text-muted-foreground">{`${itemLabel} · ${warehouseLabel}`}</p>
-        <SelectField id="reservation-project" label={t('reservations.form.project')} value={projectId} placeholder={t('reservations.form.projectPlaceholder')}
-          onChange={(v) => { setProjectId(v); setWorkOrderId(''); }} options={(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))} />
-        <SelectField id="reservation-work-order" label={t('reservations.form.workOrder')} required value={workOrderId} placeholder={t('reservations.form.workOrderPlaceholder')}
-          error={errors.workOrder} onChange={(v) => { setWorkOrderId(v); setErrors((e) => ({ ...e, workOrder: '' })); }} options={wos.map((w) => ({ value: w.id, label: woLabel(w) }))} />
+        <ProjectSearchField id="reservation-project" label={t('reservations.form.project')} statuses={['Ongoing Project']} value={projectId} selected={pickedProject} noneLabel={t('reservations.form.projectPlaceholder')}
+          onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }} />
+        <Combobox searchSurface="work-order-picker" module="stock" id="reservation-work-order" label={t('reservations.form.workOrder')} required value={workOrderId || null} selectedOption={wos.filter((w) => w.id === workOrderId).map(woOption)[0] ?? null}
+          placeholder={t('reservations.form.workOrderPlaceholder')} noun="work order" error={errors.workOrder} disabled={!projectId}
+          onChange={(v) => { setWorkOrderId(v); setErrors((e) => ({ ...e, workOrder: '' })); }} loadOptions={() => Promise.resolve(wos.map(woOption))} />
         <TextField id="reservation-quantity" label={t('reservations.form.quantity')} required inputMode="decimal" value={quantity} error={errors.quantity}
           helper={freeQty === undefined ? undefined : t('reservations.form.free', { qty: formatQuantity(freeQty, getNumberLocale()), unit: unitCode ?? '' })}
           onChange={(v) => { setQuantity(v); setErrors((e) => ({ ...e, quantity: '' })); }} />

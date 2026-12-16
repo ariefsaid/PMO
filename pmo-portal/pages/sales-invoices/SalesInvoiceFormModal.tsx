@@ -236,7 +236,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
       )}
       <FormSection legend={t('financeCopy.invoiceDetails', 'Invoice details')}>
         <FormGrid>
-          <Combobox
+          <Combobox searchSurface="customer-picker" module="salesInvoices"
             id={customerField.id}
             label={t('financeCopy.customer', "Customer")}
             required
@@ -253,7 +253,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
             loadOptions={loadCustomers}
             noun="customer"
           />
-          <Combobox
+          <Combobox searchSurface="project-picker" module="salesInvoices"
             id={projectField.id}
             label={t('financeCopy.project', "Project")}
             required={native}
@@ -316,7 +316,7 @@ export const SalesInvoiceFormModal: React.FC<SalesInvoiceFormModalProps> = ({
                     />
                   )}
                   {erpItems.connected ? (
-                    <Combobox
+                    <Combobox searchSurface="erp-item-picker" module="salesInvoices"
                       id={`sales-invoice-line-${index}-item`}
                       label={t('financeCopy.erpItem', 'ERP item')}
                       hideLabel={wide}

@@ -99,6 +99,12 @@ export interface LedgerRow {
   voided?: { at: string; reason: string; byName: string | null } | null;
   /** #1671 — vendor-invoice rows only: the purchase order the bill was captured against (a purchase may have several). */
   poId?: string | null;
+  /**
+   * Payment rows only: the supplier bill this payment was recorded against, from the stored `payments.invoice_id` and nothing else (never inferred from an amount).
+   * `named` = the bill is one of this purchase's bills the viewer may read, `label` is its VI number and supplier reference; `none` = the payment carries no bill link (an older payment);
+   * `unavailable` = a link is stored but its bill cannot be shown here.
+   */
+  paidBill?: { kind: 'named'; label: string } | { kind: 'none' } | { kind: 'unavailable' };
   taxRate?: number | null;
   taxBaseNumerator?: number;
   taxBaseDenominator?: number;
@@ -457,8 +463,12 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
 
   // ── 7. Payments ───────────────────────────────────────────────────────────
   for (const pay of detail.payments ?? []) {
-    rows.push(
-      makeRow(
+    const bill = pay.invoice_id ? (detail.invoices ?? []).find((vi) => vi.id === pay.invoice_id) : undefined;
+    const paidBill: NonNullable<LedgerRow['paidBill']> = !pay.invoice_id ? { kind: 'none' }
+      : bill ? { kind: 'named', label: [bill.vi_number, bill.reference_number].filter(Boolean).join(' · ') }
+        : { kind: 'unavailable' };
+    rows.push({
+      ...makeRow(
         'Payment',
         pay.id,
         pay.date,
@@ -470,7 +480,8 @@ export function buildLedgerRows(detail: ProcurementDetail): LedgerRow[] {
         pay.currency,
         (pay as unknown as { files?: EmbeddedFileRow[] }).files,
       ),
-    );
+      paidBill: paidBill.kind === 'named' && !paidBill.label ? { kind: 'unavailable' } : paidBill,
+    });
   }
 
   // ── Odoo facts (#1505 P8): attached by record id, only where the mirror holds a fact ──

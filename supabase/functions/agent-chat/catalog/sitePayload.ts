@@ -9,7 +9,7 @@ export function buildSitePayload(name: string, args: Values, requestId: string):
     p_client_request_id: requestId,
   };
   if (name === 'save_site_report_draft') return { p: {
-    id: args.report ?? null, client_request_id: requestId, work_order_id: args.workOrder, work_date: args.workDate,
+    id: args.report ?? null, ...(args.report && args.expectedRevision ? { expected_revision: args.expectedRevision } : {}), client_request_id: requestId, work_order_id: args.workOrder, work_date: args.workDate,
     variant_id: args.variant ?? null, start_time: args.startTime || null, end_time: args.endTime || null,
     weather_id: args.weather ?? null, weather_note: args.weatherNote ?? null, note: args.note ?? null,
     ...(args.crew !== undefined ? { crew_id: args.crew } : {}), ...(args.person !== undefined ? { person_id: args.person } : {}), ...(args.area !== undefined ? { area_id: args.area } : {}),

@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** AC-MPN-008: loading, empty, error and filled states; progress comes from the database read; controls follow the database's write answer. */
 const h = vi.hoisted(() => ({
-  canManage: true,
+  canManage: true, linksEnabled: vi.fn(), peopleEnabled: vi.fn(),
   needs: { data: undefined as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
   progressErr: false, linksErr: false, refetchProgress: vi.fn(), refetchLinks: vi.fn(),
-  progressPending: false,
+  progressPending: false, linksPending: false, retryingProject: false,
+  pos: { data: [{ id: 'd1', code: 'WLD', name: 'Welder' }] as unknown[] | undefined, isError: false, refetch: vi.fn() },
+  proj: { data: [{ id: 'pr1', name: 'Site One' }] as unknown[] | undefined, isError: false, refetch: vi.fn() },
+  ppl: { data: [{ id: 'p1', name: 'Worker One' }, { id: 'p2', name: 'Worker Two' }] as unknown[] | undefined, isError: false, refetch: vi.fn() },
   progress: [{ need_id: 'n1', asked: 3, linked: 2, filled: 1, in_progress: 1, open_count: 1 }] as unknown[],
   links: [{ id: 'l1', need_id: 'n1', person_id: 'p1' }] as unknown[],
   link: vi.fn().mockResolvedValue(undefined), unlink: vi.fn().mockResolvedValue(undefined), update: vi.fn().mockResolvedValue(undefined),
@@ -17,13 +20,16 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useManpowerNeeds', () => ({
   useManpowerNeeds: () => h.needs,
   useManpowerProgress: () => ({ data: h.progressErr || h.progressPending ? undefined : h.progress, isPending: h.progressPending, isError: h.progressErr, refetch: h.refetchProgress }),
-  useManpowerLinks: () => ({ data: h.linksErr ? undefined : h.links, isError: h.linksErr, refetch: h.refetchLinks }),
+  useManpowerLinks: (enabled = true) => {
+    h.linksEnabled(enabled);
+    return { isPending: h.linksPending, data: h.linksErr || h.linksPending ? undefined : h.links, isError: h.linksErr, refetch: h.refetchLinks };
+  },
   useCanManageManpower: () => ({ data: h.canManage }),
   useManpowerMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: h.update }, link: { mutateAsync: h.link }, unlink: { mutateAsync: h.unlink } }),
 }));
-vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [{ id: 'd1', code: 'WLD', name: 'Welder' }], isSuccess: true }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'pr1', name: 'Site One' }] }) }));
-vi.mock('@/src/hooks/usePeople', () => ({ usePeople: () => ({ data: [{ id: 'p1', name: 'Worker One' }, { id: 'p2', name: 'Worker Two' }] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => h.pos }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => h.retryingProject ? { isPending: true, isFetching: true, isFetched: true } : h.proj }));
+vi.mock('@/src/hooks/usePeople', () => ({ usePeople: (_status: string, enabled = true) => { h.peopleEnabled(enabled); return h.ppl; } }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: [] }), useCrewWorkOrders: () => ({ data: [] }) }));
 import { ManpowerNeeds } from './ManpowerNeeds';
 
@@ -35,9 +41,14 @@ const view = (opened = true) => render(<MemoryRouter initialEntries={[opened ? '
 
 describe('AC-MPN-008 manpower needs', () => {
   beforeEach(() => {
+    h.linksEnabled.mockClear(); h.peopleEnabled.mockClear();
+    h.linksPending = false; h.retryingProject = false;
     h.canManage = true; h.progressErr = false; h.linksErr = false; h.refetchProgress.mockClear(); h.refetchLinks.mockClear();
     h.progress = [{ need_id: 'n1', asked: 3, linked: 2, filled: 1, in_progress: 1, open_count: 1 }];
     h.needs = { data: [need()], isPending: false, isError: false, refetch: vi.fn() };
+    h.pos = { data: [{ id: 'd1', code: 'WLD', name: 'Welder' }], isError: false, refetch: vi.fn() };
+    h.proj = { data: [{ id: 'pr1', name: 'Site One' }], isError: false, refetch: vi.fn() };
+    h.ppl = { data: [{ id: 'p1', name: 'Worker One' }, { id: 'p2', name: 'Worker Two' }], isError: false, refetch: vi.fn() };
     h.link.mockClear(); h.unlink.mockClear(); h.update.mockClear();
   });
 
@@ -61,6 +72,39 @@ describe('AC-MPN-008 manpower needs', () => {
     expect(screen.getByText('No manpower needs yet')).toBeInTheDocument();
     expect(screen.getByText(/project manager or the people team records/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Record a need/ })).not.toBeInTheDocument();
+  });
+
+  it('requests people and their links only when a row opens, keeping progress independent', async () => {
+    h.linksPending = true;
+    view(false);
+    expect(h.linksEnabled).not.toHaveBeenCalledWith(true);
+    expect(h.peopleEnabled).not.toHaveBeenCalledWith(true);
+    const row = screen.getByRole('row', { name: /Welder/ });
+    expect(row).not.toHaveTextContent('—');
+    await userEvent.click(screen.getByRole('button', { name: 'Open the need for Welder' }));
+    expect(h.linksEnabled).toHaveBeenLastCalledWith(true);
+    expect(h.peopleEnabled).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText('Nobody linked yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark as met' })).toBeDisabled();
+  });
+
+  it('does not surface a stale drawer error in the list or offer an unrelated retry', () => {
+    h.linksErr = true;
+    h.ppl = { data: undefined, isError: true, refetch: vi.fn() };
+    view(false);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('row', { name: /Welder/ })).not.toHaveTextContent('—');
+  });
+
+  it('keeps a direct link useful before the linked people arrive without allowing premature closure', () => {
+    h.progress = [{ need_id: 'n1', asked: 3, linked: 3, filled: 3, in_progress: 0, open_count: 0 }];
+    h.linksPending = true;
+    view();
+    expect(h.linksEnabled).toHaveBeenCalledWith(true);
+    expect(h.peopleEnabled).toHaveBeenCalledWith(true);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).not.toHaveTextContent('—');
+    expect(screen.getByRole('button', { name: 'Mark as met' })).toBeDisabled();
   });
 
   it('a row scans the counts and opens the need in the side drawer', async () => {
@@ -115,6 +159,7 @@ describe('AC-MPN-008 manpower needs', () => {
   it('a failed links read shows Retry and does not offer the add-person list', async () => {
     h.linksErr = true;
     view();
+    expect(screen.queryByText('Nobody linked yet')).not.toBeInTheDocument();
     expect(screen.queryByText('Link a person')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(h.refetchLinks).toHaveBeenCalled();
@@ -146,5 +191,73 @@ describe('AC-MPN-008 manpower needs', () => {
     view();
     expect(screen.getByText('Worker One')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Unlink|Mark as met|Cancel need|Record a need/ })).not.toBeInTheDocument();
+  });
+
+  describe('names still loading or failed', () => {
+    const read = (label: string) => Array.from(screen.getByTestId('manpower-need-n1').querySelectorAll('dt')).find((d) => d.textContent === label)?.nextElementSibling?.textContent;
+
+    it('while positions and projects load, rows and figures show and nothing claims the record is gone', () => {
+      h.pos = { data: undefined, isError: false, refetch: vi.fn() };
+      h.proj = { data: undefined, isError: false, refetch: vi.fn() };
+      view();
+      expect(screen.queryByText(/no longer listed/)).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('no longer listed');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Loading…');
+      expect([read('Asked'), read('Filled')]).toEqual(['3', '1']);
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    });
+
+    it('a failed position lookup offers one Retry that rereads only that lookup', async () => {
+      h.pos = { data: undefined, isError: true, refetch: vi.fn() };
+      view();
+      expect(screen.queryByText(/no longer listed/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.pos.refetch).toHaveBeenCalledTimes(1);
+      expect(h.proj.refetch).not.toHaveBeenCalled();
+      expect(h.ppl.refetch).not.toHaveBeenCalled();
+      expect(h.refetchProgress).not.toHaveBeenCalled();
+      expect(h.needs.refetch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the people list usable during an unrelated project failure and retries only the project', async () => {
+      h.proj = { data: undefined, isError: true, refetch: vi.fn() };
+      view();
+      expect(screen.getByText('Worker One')).toBeVisible();
+      expect(screen.getByRole('combobox', { name: 'Link a person' })).toBeEnabled();
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent("Couldn't load project names");
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.proj.refetch).toHaveBeenCalledTimes(1);
+      expect(h.ppl.refetch).not.toHaveBeenCalled();
+      expect(h.refetchLinks).not.toHaveBeenCalled();
+    });
+
+    it('keeps the project retry visible while the read runs', () => {
+      h.retryingProject = true;
+      view();
+      expect(screen.getByRole('button', { name: /Updating/ })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('waits for linked people before declaring the list empty or offering someone new', () => {
+      h.linksPending = true;
+      view();
+      expect(screen.queryByText('Nobody linked yet')).not.toBeInTheDocument();
+      expect(screen.queryByText('Link a person')).not.toBeInTheDocument();
+    });
+
+    it('a failed people lookup shows no dash for a linked person, offers no add-person list, and retries once', async () => {
+      h.ppl = { data: undefined, isError: true, refetch: vi.fn() };
+      view();
+      expect(screen.queryByText('Link a person')).not.toBeInTheDocument();
+      expect(screen.queryByText('Nobody linked yet')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.ppl.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a position missing from a successful read still says it is no longer listed', () => {
+      h.pos = { data: [], isError: false, refetch: vi.fn() };
+      view(false);
+      expect(screen.getByRole('row', { name: /Position no longer listed/ })).toBeInTheDocument();
+    });
   });
 });

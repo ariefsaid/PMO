@@ -23,3 +23,18 @@ describe('My tasks reopen', () => {
     expect(task.listByAssignee).toHaveBeenCalledTimes(1);
   });
 });
+
+it('leaves exhausted task reads to manual retry without fetching every page again', async () => {
+  task.listByAssignee.mockReset().mockRejectedValue(new Error('Service unavailable'));
+  const defaults = queryClient.getDefaultOptions();
+  const client = new QueryClient({ defaultOptions: { queries: { ...defaults.queries, retryDelay: 0 } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const tasks = renderHook(() => useMyTasks(), { wrapper });
+  await waitFor(() => expect(tasks.result.current.isError).toBe(true));
+  expect(task.listByAssignee).toHaveBeenCalledTimes(1);
+
+  task.listByAssignee.mockResolvedValueOnce([{ id: 'recovered' }]);
+  await tasks.result.current.refetch();
+  await waitFor(() => expect(tasks.result.current.data).toEqual([{ id: 'recovered' }]));
+  expect(task.listByAssignee).toHaveBeenCalledTimes(2);
+});

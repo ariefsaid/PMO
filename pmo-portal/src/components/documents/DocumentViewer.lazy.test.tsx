@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 
 const moduleLoad = vi.hoisted(() => ({ body: 0 }));
 vi.mock('./DocumentViewerBody', () => {
@@ -10,8 +10,12 @@ vi.mock('./DocumentViewerBody', () => {
 });
 
 import { DocumentViewerProvider } from './DocumentViewerProvider';
+import { loadDocumentViewer } from './viewerDialogCode';
 import { Harness } from './Harness';
 import { target } from './testkit';
+
+// The dialog code is present, as on every preview after a session's first (the first: DocumentViewer.cold.test.tsx).
+beforeAll(async () => { await loadDocumentViewer(); });
 
 it('keeps the immediate loading dialog mounted while the preview code loads', async () => {
   let signal: AbortSignal | undefined;

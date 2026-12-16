@@ -2,7 +2,10 @@ import { supabase } from '@/src/lib/supabase/client';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
-import { readOrgColumnsStrict } from './orgSettingsBatch';
+import { getLeaveSettings, type LeaveSettings } from './leaveSettings';
+
+export { getLeaveSettings };
+export type { LeaveSettings };
 
 /**
  * Leave and sick requests (#2708, migrations 1240-1242). Every write is an RPC; the database owns the rules:
@@ -16,7 +19,6 @@ const fail = (error: { message: string; code?: string } | null): void => {
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
 
 export interface LeaveType { id: string; name: string; archived_at: string | null }
-export interface LeaveSettings { enabled: boolean; approver_role: string | null }
 export interface LeaveRequestRow {
   id: string;
   person_id: string;
@@ -42,12 +44,6 @@ export interface LeaveRequestRow {
   waiting_for_names: string[];
 }
 export interface LeaveRequestInput { person_id: string; leave_type_id: string; start_date: string; end_date: string; reason?: string | null }
-
-export async function getLeaveSettings(): Promise<LeaveSettings> {
-  const { data, error } = await readOrgColumnsStrict<{ leave_requests_enabled: boolean | null; leave_approver_role: string | null }>(['leave_requests_enabled', 'leave_approver_role']);
-  fail(error);
-  return { enabled: data?.leave_requests_enabled === true, approver_role: data?.leave_approver_role ?? null };
-}
 
 export async function setLeaveSettings(s: LeaveSettings): Promise<void> {
   const { error } = await supabase.rpc('set_leave_settings', { p_enabled: s.enabled, p_approver_role: nullableArg(s.approver_role) });

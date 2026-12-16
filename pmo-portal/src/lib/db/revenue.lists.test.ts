@@ -227,6 +227,22 @@ describe('db/revenue listIncomingPayments — same cap, same fix', () => {
     expect(h.state.calls.map((c) => c.range)).toEqual([[0, 999], [1000, 1999]]);
   });
 
+  it('preserves distinct raw customer IDs even when their names are the same on different pages', async () => {
+    h.state.pages.incoming_payments = [
+      [{ ...paymentRows(1)[0], customer_id: 'cust-1' }, ...paymentRows(999, 1)],
+      [{ ...paymentRows(1, 1000)[0], customer_id: 'cust-2' }],
+    ];
+
+    const rows = await listIncomingPayments();
+
+    expect(rows[0]).toMatchObject({ customer_id: 'cust-1', customer_name: 'Acme Co' });
+    expect(rows[1000]).toMatchObject({ customer_id: 'cust-2', customer_name: 'Acme Co' });
+    expect(h.state.calls.map((call) => [call.table, call.range])).toEqual([
+      ['incoming_payments', [0, 999]], ['incoming_payments', [1000, 1999]],
+    ]);
+    expect(h.state.calls.every((call) => call.eq.length === 0)).toBe(true);
+  });
+
   it('pages on a STABLE order (an id tiebreaker)', async () => {
     h.state.pages.incoming_payments = [paymentRows(1000), []];
 

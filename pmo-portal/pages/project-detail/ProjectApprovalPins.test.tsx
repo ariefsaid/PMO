@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { AppError } from '@/src/lib/appError';
 
 const PROJECT = 'p-1';
@@ -52,15 +53,18 @@ it('waits for the approver directory and retries before judging a saved pin', as
   h.users.isError = false;
   h.users.data = [{ id: 'u6', full_name: 'Fin Two', role: 'Finance', status: 'active' }];
   view.rerender(<ProjectApprovalPins projectId={PROJECT} managerId="u-pm" />);
-  expect(screen.getByLabelText('Step 3: Stock')).toHaveValue('u6');
+  expect(screen.getByRole('combobox', { name: 'Step 3: Stock' })).toHaveTextContent('Fin Two');
 });
 afterEach(cleanup);
 
 it('AC-MRQ-016 the project manager pins a step to an active member who holds its role, and only those are offered', async () => {
   mount();
-  const select = screen.getByLabelText('Step 3: Stock') as HTMLSelectElement;
-  expect(Array.from(select.options).map((o) => o.value)).toEqual(['', 'u5', 'u6']);
-  fireEvent.change(select, { target: { value: 'u6' } });
+  const select = screen.getByRole('combobox', { name: 'Step 3: Stock' });
+  const offered = await optionNames(select);
+  expect(offered).toHaveLength(2);
+  expect(offered[0]).toMatch(/^Fin One/);
+  expect(offered[1]).toMatch(/^Fin Two/);
+  await pickOption(select, /^Fin Two/);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.setPin.mutateAsync).toHaveBeenCalledWith({ projectId: PROJECT, position: 3, approverId: 'u6' }));
 });
@@ -68,7 +72,7 @@ it('AC-MRQ-016 the project manager pins a step to an active member who holds its
 it('AC-MRQ-020 choosing "Anyone with the role" clears the pin', async () => {
   h.pins.data = [{ position: 3, role: 'Finance', approverId: 'u6' }];
   mount();
-  fireEvent.change(screen.getByLabelText('Step 3: Stock'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: /clear/i }));
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.setPin.mutateAsync).toHaveBeenCalledWith({ projectId: PROJECT, position: 3, approverId: null }));
 });
@@ -76,7 +80,7 @@ it('AC-MRQ-020 choosing "Anyone with the role" clears the pin', async () => {
 it('AC-MRQ-016 a pin whose role no longer matches the chain step shows as unpinned', () => {
   h.pins.data = [{ position: 3, role: 'Engineer', approverId: 'u4' }];
   mount();
-  expect((screen.getByLabelText('Step 3: Stock') as HTMLSelectElement).value).toBe('');
+  expect(screen.getByRole('combobox', { name: 'Step 3: Stock' })).toHaveTextContent('Anyone with the role');
 });
 
 it('AC-MRQ-016 someone who is neither Admin nor the manager sees the pins read-only, with no controls', () => {
@@ -97,7 +101,7 @@ it('AC-MRQ-016 a view-as session gets no controls', () => {
 it('AC-MRQ-017 the server\'s refusal is shown as a plain sentence', async () => {
   h.setPin.mutateAsync.mockRejectedValue(new AppError('MRQ_PIN_INVALID: the approver must be an active member who holds the step\'s role', 'P0001'));
   mount();
-  fireEvent.change(screen.getByLabelText('Step 3: Stock'), { target: { value: 'u5' } });
+  await pickOption(screen.getByRole('combobox', { name: 'Step 3: Stock' }), /^Fin One/);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('alert')).toHaveTextContent("Choose an active member who holds this step's role.");
 });
@@ -132,7 +136,7 @@ it('no chain set: nothing to pin, the panel stays out of the way', () => {
   expect(container.firstChild).toBeNull();
 });
 
-it('AC-RTD-007 a step naming a built-in role offers only the people who fill it, and keeps a pin recorded for that role', () => {
+it('AC-RTD-007 a step naming a built-in role offers only the people who fill it, and keeps a pin recorded for that role', async () => {
   h.chain.data = [{ id: 's2', position: 2, role: 'Project Manager', jobRole: 'construction_manager', label: 'Site check' }];
   h.users.data = [
     { id: 'c1', full_name: 'Con One', role: 'Project Manager', built_in_role: 'construction_manager', status: 'active' },
@@ -142,7 +146,10 @@ it('AC-RTD-007 a step naming a built-in role offers only the people who fill it,
   ];
   h.pins.data = [{ position: 2, role: 'Project Manager', jobRole: 'construction_manager', approverId: 'c1' }];
   mount();
-  const select = screen.getByLabelText('Step 2: Site check') as HTMLSelectElement;
-  expect(Array.from(select.options).map((o) => o.value)).toEqual(['', 'c1', 'c3']);
-  expect(select.value).toBe('c1');
+  const select = screen.getByRole('combobox', { name: 'Step 2: Site check' });
+  expect(select).toHaveTextContent('Con One');
+  const offered = await optionNames(select);
+  expect(offered).toHaveLength(2);
+  expect(offered[0]).toMatch(/^Con One/);
+  expect(offered[1]).toMatch(/^Plain PM/);
 });

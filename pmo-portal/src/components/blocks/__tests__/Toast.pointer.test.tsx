@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import { toast as sonnerToast } from 'sonner';
 import { ToastProvider, useToast, type ToastKind } from '../Toast';
+import { loadSonner } from '../toastLibrary';
 
 /**
  * #2502 — a notice may be painted over a control, but it never TAKES the control from the person:
@@ -28,6 +29,9 @@ const show = (title: string, sub?: string, kind?: ToastKind) => {
   act(() => vi.advanceTimersByTime(1));
 };
 const sonnerToasts = () => document.querySelectorAll<HTMLElement>('[data-sonner-toast]');
+
+// The library loads on the first notice (#3534); these tests read its elements synchronously.
+beforeAll(async () => { await loadSonner(); });
 
 describe('Toast never takes the pointer from the page', () => {
   beforeEach(() => vi.useFakeTimers());

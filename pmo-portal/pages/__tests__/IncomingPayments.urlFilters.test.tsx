@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -67,7 +68,7 @@ const renderPage = (initialEntry = '/incoming-payments') => render(
       <MemoryRouter initialEntries={[initialEntry]}>
         <ToastProvider>
           <LocationProbe />
-          <IncomingPayments />
+          <IncomingPayments embedded={initialEntry.startsWith('/finance/receivables')} />
         </ToastProvider>
       </MemoryRouter>
     </ImpersonationProvider>
@@ -95,4 +96,94 @@ describe('R2 — incoming payments search lives in the URL', () => {
     fireEvent.change(search, { target: { value: 'Acme' } });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=Acme');
   });
+});
+
+const sameNameReceipt = (): IncomingPaymentRow => ({
+  ...receipt(), id: 'ip-2', customer_id: 'cust-2', pmo_number: 'RCV-2610070002',
+});
+
+const filters = () => within(screen.getByTestId('incoming-payments-filters'));
+
+it('offers separately selectable customer identities when company names are the same', async () => {
+  h.payments.data = [receipt(), sameNameReceipt()];
+  const user = userEvent.setup();
+  renderPage('/finance/receivables/payments?q=Acme&status=Paid&from=2026-10-01');
+
+  await user.click(screen.getByRole('button', { name: 'Add filter' }));
+  await user.click(await screen.findByRole('option', { name: 'Customer' }));
+  await user.click(await screen.findByRole('option', { name: 'is', exact: true }));
+
+  const choices = await screen.findAllByRole('option', { name: /Acme Energy/ });
+  expect(choices).toHaveLength(2);
+  await user.click(screen.getByRole('option', { name: /Acme Energy.*RCV-2610070002/ }));
+
+  const scope = new URLSearchParams(screen.getByTestId('location-probe').getAttribute('data-search') ?? '');
+  expect(Object.fromEntries(scope)).toEqual({ q: 'Acme', status: 'Paid', from: '2026-10-01', customer: 'cust-2' });
+  expect(filters().getByText('Acme Energy · receipt RCV-2610070002')).toBeInTheDocument();
+  expect(screen.getByText('RCV-2610070002')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070001')).not.toBeInTheDocument();
+});
+
+it('reopens a Receivables customer identity and keeps receipts from only that customer', () => {
+  const customerId = '00000000-0000-4000-8000-000000000002';
+  h.payments.data = [receipt(), { ...sameNameReceipt(), customer_id: customerId }];
+  renderPage(`/finance/receivables/payments?customer=${customerId}`);
+
+  expect(filters().getByText('Acme Energy · receipt RCV-2610070002')).toBeInTheDocument();
+  expect(screen.getByText('RCV-2610070002')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070001')).not.toBeInTheDocument();
+});
+
+it('reopens a legacy name when it identifies one customer', () => {
+  h.payments.data = [receipt(), { ...sameNameReceipt(), customer_name: 'Another Company' }];
+  renderPage('/finance/receivables?view=payments&customer=Acme+Energy');
+
+  expect(filters().getByText('Acme Energy')).toBeInTheDocument();
+  expect(screen.getByText('RCV-2610070001')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070002')).not.toBeInTheDocument();
+});
+
+it('keeps all customers matching a legacy name until a person chooses one', async () => {
+  h.payments.data = [
+    receipt(),
+    sameNameReceipt(),
+    { ...receipt(), id: 'ip-3', customer_id: 'cust-3', customer_name: 'Another Company', pmo_number: 'RCV-2610070003' },
+  ];
+  const user = userEvent.setup();
+  renderPage('/incoming-payments?customer=Acme+Energy');
+
+  const legacy = 'Acme Energy · all matching customers';
+  expect(filters().getByText(legacy)).toBeInTheDocument();
+  expect(screen.getByText('RCV-2610070001')).toBeInTheDocument();
+  expect(screen.getByText('RCV-2610070002')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070003')).not.toBeInTheDocument();
+  await user.click(filters().getByText(legacy));
+  await user.click(await screen.findByRole('option', { name: 'Acme Energy · receipt RCV-2610070001' }));
+
+  expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?customer=cust-1');
+  expect(screen.getByText('RCV-2610070001')).toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070002')).not.toBeInTheDocument();
+});
+
+it('can clear an unavailable customer scope without showing its identifier', async () => {
+  const absentId = '00000000-0000-4000-8000-000000000099';
+  const user = userEvent.setup();
+  renderPage(`/finance/receivables/payments?customer=${absentId}&q=Acme`);
+
+  expect(filters().getByText('Customer unavailable')).toBeInTheDocument();
+  expect(screen.queryByText(absentId)).not.toBeInTheDocument();
+  expect(screen.queryByText('RCV-2610070001')).not.toBeInTheDocument();
+  await user.click(filters().getByRole('button', { name: 'Customer filter options', exact: true }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Remove filter' }));
+
+  expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=Acme');
+  expect(screen.getByText('RCV-2610070001')).toBeInTheDocument();
+});
+
+it('keeps same-named identities in separate customer groups', () => {
+  h.payments.data = [receipt(), sameNameReceipt()];
+  renderPage('/finance/receivables/payments?group=customer');
+
+  expect(screen.getByRole('button', { name: /Acme Energy · receipt RCV-2610070001/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Acme Energy · receipt RCV-2610070002/ })).toBeInTheDocument();
 });

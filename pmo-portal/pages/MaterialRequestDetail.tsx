@@ -1,6 +1,7 @@
 import { RequestBorrowingNotice } from '@/src/components/stock/RequestBorrowingNotice';
 import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ROW_RETURN_STATE_KEY, useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { cn } from '@/src/lib/ui/cn';
@@ -10,7 +11,7 @@ import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
-import { SelectField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -49,6 +50,9 @@ const MaterialRequestDetailPage: React.FC = () => {
   const { t: tc } = useTranslation('common');
   const { requestId } = useParams();
   const navigate = useNavigate();
+  const returnState = useLocation().state as Record<string, unknown> | null;
+  const fromQueue = Boolean(returnState?.[ROW_RETURN_STATE_KEY]);
+  const back = useQueueBack(() => navigate('/material-requests'));
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const may = usePermission();
@@ -87,7 +91,9 @@ const MaterialRequestDetailPage: React.FC = () => {
     <div>
       <ListState variant="error" title={q.isError ? t('detail.error', "Couldn't load this request") : t('detail.notFound', 'Request not found')}
         retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
-      <Link to="/material-requests" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{t('detail.backToList', 'Back to material requests')}</Link>
+      <Link to={fromQueue ? '/approvals' : '/material-requests'} onClick={(event) => {
+        if (fromQueue && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); back(); }
+      }} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{fromQueue ? t('detail.backToApprovals', 'Back to approvals') : t('detail.backToList', 'Back to material requests')}</Link>
     </div>
   );
 
@@ -120,8 +126,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
   const retrySourceOptions = sourceWarehouses
-    .filter((w) => may('create', 'stockDocument', { record: { isKeeper: myLocations.keeps(w.id) } }))
-    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
+    .filter((w) => may('create', 'stockDocument', { record: { isKeeper: myLocations.keeps(w.id) } }));
   // The retry RPC refuses both the author and anyone who is not a source-warehouse keeper or Admin.
   const canRetryTransfer = req.status === 'approved' && (!req.transferDocumentId || req.transferCancelled) &&
     req.createdBy !== currentUser?.id && retrySourceOptions.length > 0;
@@ -160,9 +165,9 @@ const MaterialRequestDetailPage: React.FC = () => {
 
   return (
     <RecordShell
-      parentInBreadcrumb
+      parentInBreadcrumb={!fromQueue}
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
-      back={{ label: t('form.back', 'Material requests'), onBack: () => navigate('/material-requests'), className: 'hidden max-[920px]:block' }}
+      back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
         meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
         mobileActionsPersistent
@@ -239,8 +244,8 @@ const MaterialRequestDetailPage: React.FC = () => {
       <ConfirmDialog open={dialog?.kind === 'approve'} title={t('detail.approveTitle', 'Approve this step')} confirmLabel={t('detail.approve', 'Approve')}
         description={needsSource
           ? (retrySourceOptions.length > 0
-            ? <SelectField label={t('detail.sourceOptional', 'Warehouse the material leaves from (optional)')} value={source} onChange={setSource} fullWidth
-                options={[{ value: '', label: t('detail.leaveToKeeper', 'Leave it to the stock keeper') }, ...retrySourceOptions]} helper={t('detail.sourceHelp', 'Leave this empty and the stock keeper chooses the warehouse and sends the stock. If you choose one, the transfer is created as a draft.')} />
+            ? <WarehouseField label={t('detail.sourceOptional', 'Warehouse the material leaves from (optional)')} value={source} onChange={setSource} warehouses={retrySourceOptions}
+                clearable placeholder={t('detail.leaveToKeeper', 'Leave it to the stock keeper')} helper={t('detail.sourceHelp', 'Leave this empty and the stock keeper chooses the warehouse and sends the stock. If you choose one, the transfer is created as a draft.')} />
             : t('detail.finalBody', 'Approving records your decision. The stock keeper chooses the warehouse and sends the stock.'))
           : t('detail.approveBody', 'Approve step {{n}} of {{number}}.', { n: open?.position, number: req.number })}
         loading={m.decide.isPending} error={dialogError} onCancel={close} onConfirm={() => void decide('approve')} />
@@ -252,8 +257,8 @@ const MaterialRequestDetailPage: React.FC = () => {
         onCancel={close} onConfirm={() => void run(() => m.cancel.mutateAsync({ id: req.id }), t('detail.withdrawn', 'Request withdrawn'))} />
       <ConfirmDialog open={dialog?.kind === 'retry'} title={waitingOnKeeper ? t('detail.chooseAndSend', 'Choose warehouse and send') : t('detail.retry', 'Create the transfer again')}
         confirmLabel={waitingOnKeeper ? t('detail.chooseAndSend', 'Choose warehouse and send') : t('detail.retry', 'Create the transfer again')}
-        description={<SelectField label={t('detail.source', 'Warehouse the material leaves from')} required value={source} onChange={setSource} fullWidth
-          options={[{ value: '', label: t('detail.chooseSource', 'Choose a warehouse') }, ...retrySourceOptions]} />}
+        description={<WarehouseField label={t('detail.source', 'Warehouse the material leaves from')} required value={source} onChange={setSource} warehouses={retrySourceOptions}
+          placeholder={t('detail.chooseSource', 'Choose a warehouse')} />}
         confirmDisabled={!source} loading={m.retryTransfer.isPending} error={dialogError} onCancel={close}
         onConfirm={() => void run(() => m.retryTransfer.mutateAsync({ id: req.id, sourceWarehouseId: source }), t('detail.retried', 'Transfer draft created'))} />
     </RecordShell>

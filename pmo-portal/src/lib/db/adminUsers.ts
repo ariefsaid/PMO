@@ -278,6 +278,8 @@ export async function assignUserManager(id: string, managerId: string | null): P
 }
 
 export interface InviteUserInput {
+  /** #3486: saved on the new profile, so the person can be found by name in every user picker. */
+  fullName: string;
   email: string;
   role: UserRole;
   /** Operator-only: target a specific org (server-validated). Ignored for a non-Operator caller. */
@@ -300,7 +302,7 @@ export type InviteOutcome = 'sent' | 'already_invited' | 'resent';
 export async function inviteUser(input: InviteUserInput): Promise<InviteOutcome> {
   const { data, error } = await invokeWithTimeout(
     supabase.functions.invoke<{ error?: string; already_invited?: boolean; invite_resent?: boolean }>('admin-invite-user', {
-      body: { email: input.email, role: input.role, p_org_id: input.pOrgId ?? null },
+      body: { email: input.email, full_name: input.fullName, role: input.role, p_org_id: input.pOrgId ?? null },
     }),
   );
   if (error) {

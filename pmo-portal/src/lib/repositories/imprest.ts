@@ -11,7 +11,7 @@ export const imprestRepository: ImprestRepository = {
   getPosition: (floatId) => wrap(() => dal.getPosition(floatId)),
   getPositions: (floatIds) => wrap(() => dal.getPositions(floatIds)),
   getPlanUsage: (floatId, month) => wrap(() => dal.getPlanUsage(floatId, month)),
-  floatChoices: (projectId, category) => wrap(() => dal.floatChoices(projectId, category)),
+  floatChoices: (projectId, category, read) => wrap(() => read ? dal.floatChoices(projectId, category, read) : dal.floatChoices(projectId, category)),
   listPlans: (floatId) => wrap(() => dal.listPlans(floatId)),
   listPlanLines: (planId) => wrap(() => dal.listPlanLines(planId)),
   getOpenRequests: (floatId) => wrap(() => dal.getOpenRequests(floatId)),

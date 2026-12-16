@@ -109,7 +109,7 @@ export default function OrgWithholdingAccount() {
                       : undefined,
                   };
             return <div key={key} className="space-y-1.5">
-              <Combobox
+              <Combobox searchSurface="erp-account-picker" module="administration"
                 label={label}
                 value={d.draft || null}
                 selectedOption={selectedOption}

@@ -1,85 +1,201 @@
-// @e2e-isolation: self-isolated — owns its Admin, planner, engineer and project manager logins, one on-demand task template, a project, a work order and the tasks created from it; all deleted in finally.
-/** JOB-TT2 (#3194, AC-TTPL-004) — a planner (Engineer access level, not a manager) sets up a work order's usual group of
- *  tasks in one step: Tasks ▸ Create ▸ Create from template, picks the template and the work order, and sees the group with
- *  its subtask, the order between tasks, owners by name and computed dates. The Admin's template is set up as an Admin
- *  would, through the save the Administration screen uses. */
-import { test, expect } from '@playwright/test';
-import { need, ok, ORG_ID, runId, serviceClient } from './support/jobFixtures';
-import { roleJobUser } from './support/roleJobUser';
+// @e2e-isolation: self-isolated — owns a disposable organisation, its logins, projects, records, templates and copied tasks; removes them in finally.
+import { expect, test } from '@playwright/test';
+import { need, ok, runId, serviceClient } from './support/jobFixtures';
+import { jobRoleUser } from './support/jobRole';
+import { removeJobOrganization } from './support/jobRoleUser';
+import { managedProject } from './support/managedProject';
 import { seedSession } from './support/seedSession';
 
 test.setTimeout(180_000);
 
-test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', async ({ page }) => {
+test('AC-TTPL-004 a planner finds the valve handover template and creates the right work order’s tasks', async ({ page }) => {
   const db = serviceClient('JOB-TT2');
+  const orgId = crypto.randomUUID();
   const run = runId('tt2');
-  const templateName = `${run} mobilisation`;
-  const admin = await roleJobUser(db, 'administrator', `${run}-admin`, 'Admin');
-  const planner = await roleJobUser(db, 'planner', `${run}-planner`);
-  const responsible = await roleJobUser(db, 'engineer', `${run}-responsible`);
-  // Owners come from record fields, not a job role: a role owner resolves only when one person holds it, and parallel
-  // journeys create planners of their own.
-  const manager = await roleJobUser(db, 'project_manager', `${run}-pm`);
-  let project = ''; let order = ''; let templateId = '';
+  const logins: Awaited<ReturnType<typeof jobRoleUser>>[] = [];
+  const login = async (jobRole: string, displayName: string) => {
+    const actor = await jobRoleUser({ service: db, org: orgId, jobRole, run: `${run}-${jobRole}`, displayName });
+    logins.push(actor);
+    return actor;
+  };
+
+  const projectName = 'Harbour Pump Station';
+  const templateName = 'Valve handover';
+  const similarTemplate = 'Valve handover inspection';
+  const purchaseTemplate = 'Valve purchase follow-up';
+  const orderTitle = 'Valve bank, 50%_complete';
+  const targetCode = 'WO-410';
+  const targetLabel = `${targetCode} · ${orderTitle}`;
+  const similarLabel = `WO-411 · ${orderTitle}`;
+  const taskName = 'Check valve alignment';
+  const subtaskName = 'Record gasket size';
+  const followUpName = 'Release the valve bank';
+  const older = '2026-01-01T09:00:00Z';
+  const newer = '2026-02-01T09:00:00Z';
+
   try {
-    project = need('project', await db.from('projects').insert({ org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', project_manager_id: manager.id }).select('id').single()).id;
-    const woNumber = `WO-${run}`;
-    order = need('order', await db.from('work_orders').insert({
-      org_id: ORG_ID, project_id: project, title: `${run} pipe rack`, wo_number: woNumber, status: 'Draft', order_value: 0, tax_treatment: 'exclusive', tax_amount: 0,
+    ok('organisation', await db.from('organizations').insert({
+      id: orgId, name: `Harbour Works ${run}`, default_currency: 'USD', built_in_roles_enabled: true,
+    }));
+    const admin = await login('administrator', 'Marina Hart');
+    const planner = await login('planner', 'Ellis Reed');
+    const responsible = await login('engineer', 'Sofia Chen');
+    const manager = await login('project_manager', 'Morgan Lee');
+
+    const project = (name: string) => managedProject(manager.id, {
+      org_id: orgId, name, status: 'Ongoing Project', currency: 'USD',
+    });
+    const projectId = need('project', await db.from('projects').insert(project(projectName)).select('id').single()).id;
+    const otherProjectId = need('other project', await db.from('projects').insert(project('Harbour Intake')).select('id').single()).id;
+    const order = (wo_number: string, title: string, created_at: string, project_id = projectId) => ({
+      org_id: orgId, project_id, wo_number, title, created_at, status: 'Draft', currency: 'USD',
+      order_value: 0, tax_treatment: 'exclusive', tax_amount: 0,
       responsible_person_id: responsible.id, start_date: '2026-12-01',
-    }).select('id').single()).id;
-    // The Admin's template, saved through set_task_template as the Administration screen does.
+    });
+    const orderId = need('valve work order', await db.from('work_orders')
+      .insert(order(targetCode, orderTitle, older)).select('id').single()).id;
+    ok('nearby and later work orders', await db.from('work_orders').insert([
+      order('WO-411', orderTitle, older),
+      order('WO-412', 'Valve bank, 50Xacomplete', older),
+      order('WO-510', orderTitle, newer, otherProjectId),
+      ...Array.from({ length: 25 }, (_, i) => order(`WO-${700 + i}`, `Service line inspection ${i + 1}`, newer)),
+    ]));
+    const purchase = need('valve purchase', await db.from('procurements').insert({
+      org_id: orgId, project_id: projectId, code: 'PR-410', title: orderTitle,
+      requested_by_id: planner.id, status: 'Draft', total_value: 0,
+    }).select('code').single());
+    const purchaseLabel = purchase.code ? `${purchase.code} · ${orderTitle}` : orderTitle;
+    const catalogue = need('template catalogue', await db.from('task_templates').insert([
+      ...Array.from({ length: 25 }, (_, i) => ({
+        org_id: orgId, name: `Access handover ${String(i + 1).padStart(2, '0')}`, record_type: 'work_order',
+      })),
+      { org_id: orgId, name: similarTemplate, record_type: 'work_order' },
+      { org_id: orgId, name: purchaseTemplate, record_type: 'purchase' },
+      { org_id: orgId, name: 'Valve handover retired', record_type: 'work_order', archived_at: older },
+    ]).select('id, name'));
+    ok('catalogue template tasks', await db.from('task_template_items').insert(catalogue.map((entry) => ({
+      org_id: orgId, template_id: entry.id, position: 1, name: entry.name, owner_kind: 'none',
+    }))));
+
+    // The Admin saves the actual template through the same action as Administration.
     const asAdmin = await seedSession(admin.email, admin.password);
-    const saved = await asAdmin.rpc('set_task_template', { p_id: null, p_payload: {
+    const templateId = need('saved template', await asAdmin.rpc('set_task_template', { p_id: null, p_payload: {
       name: templateName, record_type: 'work_order', auto_event: null, items: [
-        { key: 'a', parent_key: null, name: `${run} mobilise crew`, description: null, owner: { kind: 'field', field: 'responsible_person' }, timing: { anchor: 'start', start_offset_days: 0, duration_days: 2 }, depends_on: [] },
-        { key: 'b', parent_key: 'a', name: `${run} site permit`, description: null, owner: { kind: 'none' }, timing: null, depends_on: [] },
-        { key: 'c', parent_key: null, name: `${run} first coat`, description: null, owner: { kind: 'field', field: 'project_manager' }, timing: { anchor: 'start', start_offset_days: 3, duration_days: 1 }, depends_on: ['a'] },
-      ] } });
-    templateId = need('template', saved) as string;
+        { key: 'a', parent_key: null, name: taskName, description: null, owner: { kind: 'field', field: 'responsible_person' }, timing: { anchor: 'start', start_offset_days: 0, duration_days: 2 }, depends_on: [] },
+        { key: 'b', parent_key: 'a', name: subtaskName, description: null, owner: { kind: 'none' }, timing: null, depends_on: [] },
+        { key: 'c', parent_key: null, name: followUpName, description: null, owner: { kind: 'field', field: 'project_manager' }, timing: { anchor: 'start', start_offset_days: 3, duration_days: 1 }, depends_on: ['a'] },
+      ],
+    } }));
 
     await planner.signIn(page);
-    await page.goto(`/projects/${project}/tasks`);
+    await page.getByRole('link', { name: 'Projects', exact: true }).click();
+    await page.getByTestId('projects-table-container').getByRole('link', { name: projectName, exact: true }).click();
+    await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
     await page.getByRole('button', { name: 'Create options' }).click();
     await page.getByRole('menuitem', { name: 'Create from template' }).click();
+
     const dialog = page.getByRole('dialog', { name: 'Create from template' });
-    await dialog.getByLabel(/^Template/).selectOption({ label: `${templateName} · Work order` });
-    await dialog.getByLabel(/^Work order/).selectOption({ label: `${woNumber} · ${run} pipe rack` });
-    // The preview shows who and when before anything is created.
+    const templatePicker = dialog.getByRole('combobox', { name: 'Template', exact: true });
+    const options = page.getByRole('option');
+    const option = (name: string) => page.getByRole('option', { name, exact: true });
+    const create = dialog.getByRole('button', { name: 'Create tasks' });
+
+    await templatePicker.click();
+    await expect(options).toHaveCount(25);
+    await expect(option(`${templateName} · Work order`)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show more templates' }).click();
+    await expect(option(`${templateName} · Work order`)).toBeVisible();
+    await option(`${purchaseTemplate} · Purchase`).click();
+
+    const purchasePicker = dialog.getByRole('combobox', { name: 'Purchase', exact: true });
+    await purchasePicker.click();
+    await expect(options).toHaveText([purchaseLabel]);
+    await option(purchaseLabel).click();
+    await expect(purchasePicker).toHaveText(purchaseLabel);
+    await expect(create).toBeEnabled();
+    await expect(dialog.getByRole('region', { name: 'Will create' })).toContainText(purchaseTemplate);
+
+    await templatePicker.click();
+    await page.getByRole('combobox', { name: 'Search templates', exact: true }).fill(templateName);
+    await expect(options).toHaveText([`${templateName} · Work order`, `${similarTemplate} · Work order`]);
+    await option(`${templateName} · Work order`).click();
+    await expect(templatePicker).toHaveText(`${templateName} · Work order`);
+    await expect(purchasePicker).toHaveCount(0);
+    await expect(create).toBeDisabled();
+
+    const workOrderPicker = dialog.getByRole('combobox', { name: 'Work order', exact: true });
+    await workOrderPicker.click();
+    await expect(options).toHaveCount(25);
+    await expect(option(targetLabel)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show more records' }).click();
+    await expect(option(targetLabel)).toBeVisible();
+
+    const recordSearch = page.getByRole('combobox', { name: 'Search records', exact: true });
+    // The comma belongs to the title, and the percent and underscore belong to its literal text.
+    await recordSearch.fill(', 50%_complete');
+    await expect(options).toHaveCount(2);
+    await expect(option(targetLabel)).toBeVisible();
+    await expect(option(similarLabel)).toBeVisible();
+    await option(targetLabel).click();
+    await expect(workOrderPicker).toHaveText(targetLabel);
+
     const preview = dialog.getByRole('region', { name: 'Will create' });
-    await expect(preview.getByRole('listitem').nth(0)).toContainText(`${run}-responsible`, { timeout: 15_000 });
-    await expect(preview.getByRole('listitem').nth(1)).toContainText('Needs an owner');
-    await dialog.getByRole('button', { name: 'Create tasks' }).click();
+    const lines = preview.getByRole('listitem');
+    await expect(lines).toHaveCount(3);
+    await expect(lines.nth(0)).toContainText(taskName);
+    await expect(lines.nth(0)).toContainText('Sofia Chen');
+    await expect(lines.nth(0)).toContainText('3 Dec');
+    await expect(lines.nth(1)).toContainText(subtaskName);
+    await expect(lines.nth(1)).toContainText('Needs an owner');
+    await expect(lines.nth(2)).toContainText('Morgan Lee');
+    await expect(lines.nth(2)).toContainText('5 Dec');
+    await expect(lines.nth(2)).toContainText('after 1');
+    await create.click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-    // The group, its tasks, owners by name and computed dates are on the Tasks tab.
+    const groupName = `${targetCode}: ${templateName}`;
     await page.getByTestId('tasks-toolbar-row').getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByText(`${woNumber}: ${templateName}`).first()).toBeVisible({ timeout: 20_000 });
-    for (const task of ['mobilise crew', 'site permit', 'first coat']) {
-      await expect(page.getByRole('button', { name: `Open task ${run} ${task}` })).toBeVisible();
+    await expect(page.getByText(groupName, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    for (const name of [taskName, subtaskName, followUpName]) {
+      await expect(page.getByRole('button', { name: `Open task ${name}`, exact: true })).toBeVisible();
     }
-    const first = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: `Open task ${run} mobilise crew` }) });
-    await expect(first).toContainText(`${run}-responsible`);
-    // A parent's date column rolls up its subtasks (the permit subtask has no timing), so the date is read on the leaf: start 1 Dec + 3, takes 1 day.
-    const coat = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: `Open task ${run} first coat` }) });
-    await expect(coat).toContainText(`${run}-pm`);
-    await expect(coat).toContainText('5 Dec');
-    // The order between the copies: the coat starts after the crew is mobilised.
-    await page.getByRole('button', { name: `Open task ${run} first coat` }).click();
-    await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} mobilise crew`);
+    const taskRow = (name: string) => page.getByRole('row').filter({
+      has: page.getByRole('button', { name: `Open task ${name}`, exact: true }),
+    });
+    await expect(taskRow(taskName)).toContainText('Sofia Chen');
+    await expect(taskRow(followUpName)).toContainText('Morgan Lee');
+    await expect(taskRow(followUpName)).toContainText('5 Dec');
 
-    // The subtask sits under its parent's copy, inside the group.
-    const tasks = need('tasks', await db.from('tasks').select('id, name, parent_task_id, task_group_id, work_order_id').eq('project_id', project));
-    const byName = (n: string) => tasks.find((x) => x.name === `${run} ${n}`)!;
-    expect(byName('site permit').parent_task_id).toBe(byName('mobilise crew').id);
-    expect(new Set(tasks.map((x) => x.task_group_id)).size).toBe(1);
-    expect(tasks.every((x) => x.work_order_id === order)).toBe(true);
+    const group = need('stored group', await db.from('task_groups')
+      .select('id, name, source_template_id, source_record_id, work_order_id, procurement_id, progress_claim_id')
+      .eq('project_id', projectId).single());
+    expect(group).toMatchObject({
+      name: groupName, source_template_id: templateId, source_record_id: orderId,
+      work_order_id: orderId, procurement_id: null, progress_claim_id: null,
+    });
+    const tasks = need('stored tasks', await db.from('tasks')
+      .select('id, name, parent_task_id, task_group_id, work_order_id, assignee_id, start_date, end_date').eq('project_id', projectId));
+    expect(tasks).toHaveLength(3);
+    const task = tasks.find((row) => row.name === taskName)!;
+    const followUp = tasks.find((row) => row.name === followUpName)!;
+    expect(task).toMatchObject({ assignee_id: responsible.id, start_date: '2026-12-01', end_date: '2026-12-03' });
+    expect(tasks.find((row) => row.name === subtaskName)).toMatchObject({ parent_task_id: task.id });
+    expect(followUp).toMatchObject({ assignee_id: manager.id, start_date: '2026-12-04', end_date: '2026-12-05' });
+    expect(tasks.every((row) => row.work_order_id === orderId && row.task_group_id === group.id)).toBe(true);
+    expect(need('stored prerequisite', await db.from('task_dependencies').select('depends_on_id').eq('task_id', followUp.id).single()).depends_on_id)
+      .toBe(task.id);
+
+    await page.getByRole('button', { name: `Open task ${followUpName}`, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`[?&]open=${followUp.id}(?:&|$)`));
+    await page.reload();
+    const savedTask = page.getByRole('dialog', { name: followUpName });
+    await expect(savedTask.getByText('Depends on').locator('..')).toContainText(taskName);
+    await expect(savedTask.getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', `/tasks/${followUp.id}`);
   } finally {
-    if (project) ok('tasks cleanup', await db.from('tasks').delete().eq('project_id', project));
-    if (project) ok('groups cleanup', await db.from('task_groups').delete().eq('project_id', project));
-    if (order) ok('order cleanup', await db.from('work_orders').delete().eq('id', order));
-    if (project) ok('project cleanup', await db.from('projects').delete().eq('id', project));
-    if (templateId) ok('template cleanup', await db.from('task_templates').delete().eq('id', templateId));
-    for (const person of [planner, responsible, manager, admin]) await person.cleanup();
+    try {
+      removeJobOrganization(orgId);
+    } finally {
+      for (const actor of logins) await actor.cleanup();
+    }
   }
 });

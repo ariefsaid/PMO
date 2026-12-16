@@ -13,7 +13,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, SEED_PASSWORD } from './helpers';
+import { signIn, pickComboboxOption, requireServiceRoleKey, SEED_PASSWORD } from './helpers';
 import { prepareImprestTopUp, prepareOutOfPlanClaim } from './support/imprestJourneySetup';
 import { orgToday } from './support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -394,9 +394,9 @@ test('AC-IMP-090 the Engineer submits a claim above the remaining plan', async (
   await signIn(page, 'engineer@acme.test');
   await page.goto('/expenses/new');
   await page.getByRole('textbox', { name: /Title/ }).fill(`${tag} out of plan`);
-  await page.getByLabel('Project').selectOption({ label: tag });
+  await pickComboboxOption(page, page, /^Project$/, new RegExp(tag), tag);
   await page.getByLabel('Budget category').selectOption({ label: 'Vehicle' });
-  await page.getByLabel('Charge to site cash').selectOption({ index: 1 });
+  await pickComboboxOption(page, page, /^Charge to site cash$/, new RegExp(tag));
   await page.getByLabel(/^Date/).fill(orgToday());
   await page.getByLabel(/^Type/).selectOption('Travel');
   await page.getByLabel(/^Description/).fill('Truck hire');

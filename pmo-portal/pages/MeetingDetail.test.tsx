@@ -55,12 +55,6 @@ vi.mock('@/src/hooks/useMeetings', () => ({
 }));
 
 const projectPickerRead = vi.hoisted(() => vi.fn());
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: (enabled: boolean) => {
-    projectPickerRead(enabled);
-    return { data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false };
-  },
-}));
 
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: () => profilesState,
@@ -100,6 +94,7 @@ vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     // #2106: the minutes' action items now resolve through one batched read from the page's provider.
     task: { listByIds: vi.fn().mockResolvedValue([]), get: vi.fn().mockResolvedValue(null) },
+    project: { searchPickerOptions: projectPickerRead },
     profile: {
       listOrgProfiles: vi.fn().mockResolvedValue([
         { id: 'author-1', full_name: 'Ari Author' },
@@ -349,11 +344,30 @@ it('does not start meeting secondary reads for a record that is still loading', 
   expect(readEnabled).toEqual({ attendees: false, grants: false, actions: false });
 });
 
-it('keeps project choices idle until the author opens Edit details', async () => {
+it('#3553: project search reads nothing until the author opens the picker in Edit details, then searches by text', async () => {
+  projectPickerRead.mockImplementation(async ({ query }: { query: string }) => ({
+    rows: [{ id: 'p9', name: 'Quay Wall', short_name: null, code: 'QW-9' }].filter((r) => !query || r.name.toLowerCase().includes(query.toLowerCase())),
+    hasMore: false,
+  }));
+  const user = userEvent.setup();
   renderPage('Engineer');
-  expect(projectPickerRead).toHaveBeenLastCalledWith(false);
-  await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
-  expect(projectPickerRead).toHaveBeenLastCalledWith(true);
+  await user.click(await screen.findByRole('button', { name: 'Edit details' }));
+  expect(projectPickerRead).not.toHaveBeenCalled();
+  expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Harbour Upgrade');
+  await user.click(screen.getByRole('combobox', { name: 'Project' }));
+  await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'quay');
+  await user.click(await screen.findByRole('option', { name: /Quay Wall/ }));
+  await user.click(screen.getByTestId('meeting-header-save'));
+  await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1', patch: expect.objectContaining({ project_id: 'p9' }) })));
+});
+
+it('#3553: the saved project can be cleared to no project in Edit details', async () => {
+  const user = userEvent.setup();
+  renderPage('Engineer');
+  await user.click(await screen.findByRole('button', { name: 'Edit details' }));
+  await user.click(screen.getByRole('button', { name: 'Clear project' }));
+  await user.click(screen.getByTestId('meeting-header-save'));
+  await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ patch: expect.objectContaining({ project_id: null }) })));
 });
 
 describe('MeetingDetail — unsaved minutes navigation guard', () => {
@@ -948,12 +962,12 @@ describe('MeetingDetail — states', () => {
     expect(screen.getByRole('link', { name: 'Harbour' })).toHaveAttribute('title', 'Harbour Upgrade');
   });
 
-  it('AC-002 #1325: meeting header project selector shows the short name only on the selected project id', async () => {
+  it('AC-002 #1325 #3553: meeting header project picker shows the saved project by the name a person reads', async () => {
+    meetingState.data = { ...baseMeeting, project: { ...baseMeeting.project, short_name: 'North Terminal' } };
     renderPage('Engineer');
     await userEvent.click(screen.getByTestId('meeting-header-edit'));
-    const select = screen.getByLabelText(/Project/);
-    expect(select).toHaveValue('p1');
-    expect(within(select).getByRole('option', { name: 'North Terminal' })).toHaveValue('p1');
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('North Terminal');
+    expect(projectPickerRead).not.toHaveBeenCalled();
   });
 
   it('AC-MTG1-005: inline header edits show Save/Cancel only when dirty and Cancel restores values', async () => {
@@ -1174,3 +1188,38 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
     expect(screen.getByText('Putri Peer')).toBeInTheDocument();
   });
 });
+
+  it('a search that matches no action item explains the search instead of the empty advice', async () => {
+    actionItemsState.data = [
+      { id: 't1', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
+    ];
+    renderPage('Engineer', 'actionitems');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matches for the current search or filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/Type \/action in the minutes/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByRole('link', { name: 'Order the flange samples' })).toBeInTheDocument();
+  });
+
+  it('keeps phone editing and recovery in the record, clear of the archive menu', async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = ((media: string) => ({
+      media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as typeof window.matchMedia;
+    try {
+      renderPage('Engineer');
+      const header = within(screen.getByTestId('record-header'));
+      await userEvent.click(header.getByRole('button', { name: 'Edit details' }));
+      const title = header.getByLabelText(/Title/);
+      expect(title).toHaveFocus();
+      await userEvent.type(title, ' revised');
+      expect(header.getByTestId('meeting-header-save')).toBeEnabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(header.getByTestId('meeting-header-cancel'));
+      expect(header.getByRole('button', { name: 'Edit details' })).toHaveFocus();
+      expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      window.matchMedia = previous;
+    }
+  });

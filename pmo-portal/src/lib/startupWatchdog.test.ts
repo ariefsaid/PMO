@@ -149,6 +149,19 @@ describe('#3258 start-up watchdog in index.html', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves failed optional preloads to the mounted app without losing a draft', () => {
+    install();
+    document.getElementById('root')!.replaceChildren(document.createElement('main'));
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = '/assets/MinutesEditor-abc.js';
+    document.head.appendChild(link);
+    link.dispatchEvent(new Event('error'));
+    link.remove();
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('pmo_chunk_reloaded')).toBeNull();
+  });
+
   it('ignores a script from another site that fails, such as a blocked analytics script', () => {
     install();
     const script = document.createElement('script');

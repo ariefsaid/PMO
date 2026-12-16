@@ -94,8 +94,9 @@ describe('AC-OPP-081 OdooJournalSelect', () => {
     render(<OdooJournalSelect value="" onChange={onChange} />);
     expect(h.seen[0]).toMatchObject({ kind: 'journal' });
     const select = screen.getByRole('combobox', { name: 'Pay from' });
-    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['Default journal', 'Bank BCA', 'Petty cash']);
-    await userEvent.selectOptions(select, '9');
+    await userEvent.click(select);
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Bank BCA', 'Petty cash']);
+    await userEvent.click(screen.getByRole('option', { name: 'Bank BCA' }));
     expect(onChange).toHaveBeenCalledWith('9');
   });
 

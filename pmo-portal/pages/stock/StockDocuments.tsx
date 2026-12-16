@@ -75,8 +75,10 @@ const StockDocuments: React.FC = () => {
       .filter((r) => !values.project || (r.project?.name ?? '') === values.project)
       .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
   }, [loaded, values.project, deferredSearch, t]);
-  const total = q.total;
-  const matchingTotal = !values.project && !deferredSearch.trim() ? total : !q.hasNextPage ? rows.length : undefined;
+  const clientFiltered = Boolean(values.project || deferredSearch.trim());
+  const ready = !q.isPending && !q.isError && search === deferredSearch;
+  const matchingTotal = !ready ? undefined
+    : !clientFiltered ? q.total : !q.hasNextPage ? rows.length : undefined;
 
   const columns: Column<StockDocumentListRow>[] = useMemo(() => [
     {
@@ -125,6 +127,8 @@ const StockDocuments: React.FC = () => {
   // replacing the register with a page-level error.
   const state: 'loading' | 'empty' | 'error' | undefined =
     q.isError && !q.isFetchNextPageError ? 'error' : q.isPending ? 'loading' : rows.length === 0 && !q.hasNextPage ? 'empty' : undefined;
+  // R7: with more pages unread, an empty loaded set is not a final no-match, nor a total of zero.
+  const partialEmpty = rows.length === 0 && Boolean(q.hasNextPage);
   const filtered = Boolean(kind || status || values.warehouse || values.project || search.trim());
 
   const projects = [...new Set(loaded.map((r) => r.project?.name).filter((n): n is string => Boolean(n)))].sort();
@@ -138,8 +142,8 @@ const StockDocuments: React.FC = () => {
   return (
     <ListPage sectionNavigation={<StockTabs />}
       title={t('documents.title')}
-      count={!q.isPending && !q.isError ? matchingTotal : undefined}
-      countLine={!q.isPending && !q.isError && matchingTotal === undefined && q.hasNextPage ? t('documents.loadedCount', { count: rows.length, defaultValue: '{{count}} documents loaded, more available' }) : undefined}
+      count={matchingTotal}
+      countLine={ready && matchingTotal === undefined && q.hasNextPage ? t('documents.loadedCount', { count: loaded.length, defaultValue: '{{count}} documents loaded, more available' }) : undefined}
       primaryAction={canMove && (
         <Menu.Root modal={false}>
           <Menu.Trigger render={<Button variant="primary" />}>
@@ -178,7 +182,7 @@ const StockDocuments: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('documents.search', 'Search document number'),
         ariaLabel: t('documents.search', 'Search document number'),
-        module: 'stock', searchSurface: 'stock-documents', resultCount: rows.length,
+        module: 'stock', searchSurface: 'stock-documents', resultCount: matchingTotal,
       }}
       filterBuilder={<ListFilterChips defs={filterDefs} values={values} onChange={(next) => setFilters(next)} testId="stock-documents-filters" />}
       groupConfig={{
@@ -193,7 +197,7 @@ const StockDocuments: React.FC = () => {
       }}
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('documents.title')} /> }}
-      showing={{ shown: rows.length, total: total ?? rows.length }}
+      showing={matchingTotal === undefined ? undefined : { shown: rows.length, total: matchingTotal }}
     >
       {q.countError && <ListState variant="error" title={t("stock:documents.countUnavailable", "Document count unavailable")} retryLabel={t('actions.retry')} onRetry={() => void q.retryCount()} />}
       {state === 'loading' && <ListState variant="loading" rows={6} framed />}
@@ -209,25 +213,18 @@ const StockDocuments: React.FC = () => {
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`) : statusLabel('stockDocument', r.status, tStatus))}
             groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t(filtered ? 'documents.states.noMatch' : 'documents.states.empty')}
-            emptySub={t(filtered ? 'documents.states.noMatchSub' : 'documents.states.emptySub')}
-            total={total}
+            emptyTitle={partialEmpty ? t('documents.states.noMatchYet') : t(filtered ? 'documents.states.noMatch' : 'documents.states.empty')}
+            emptySub={partialEmpty ? t('documents.states.noMatchYetSub') : t(filtered ? 'documents.states.noMatchSub' : 'documents.states.emptySub')}
+            total={matchingTotal}
             hasMore={Boolean(q.hasNextPage)}
             isLoadingMore={q.isFetchingNextPage}
+            loadMoreError={q.isFetchNextPageError ? {
+              title: t('documents.loadMoreFailed', "Couldn't load more documents"),
+              sub: t('states.errorSub'),
+              retryLabel: t('actions.retry'),
+            } : undefined}
             onLoadMore={() => void q.fetchNextPage()}
             loadMoreLabel={t('documents.loadMore')} />
-          {q.isFetchNextPageError && (
-            /* C1: a failed next page must not leave the register looking complete. */
-            <div className="mt-3">
-              <ListState
-                variant="error"
-                title={t('documents.loadMoreFailed', "Couldn't load more documents")}
-                sub={t('states.errorSub')}
-                retryLabel={t('actions.retry')}
-                onRetry={() => void q.fetchNextPage()}
-              />
-            </div>
-          )}
         </>
       )}
     </ListPage>

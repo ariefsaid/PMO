@@ -49,6 +49,8 @@
     "requested": "Requested",
     "retryLoad": "Try again",
     "backToList": "Back to material requests",
+    "backToApprovals": "Back to approvals",
+    "approvals": "Approvals",
     "noPlanReason": "No plan yet: {{reason}}"
   },
   "deliveryNote": {
@@ -100,10 +102,21 @@
     "editTitle": "Edit request",
     "item": "Item",
     "items": "Items",
+    "unitsError": "Couldn't load units",
+    "plansError": "Couldn't load planned quantities",
+    "unitsLoading": "Loading units…",
+    "unitUnavailable": "Unit unavailable. Retry above the items.",
+    "unitMissing": "Unit unavailable for this item.",
     "itemsError": "Couldn't load stock items",
     "neededBy": "Needed by",
     "neededByRequired": "Choose the date you need it.",
     "noDestination": "This project has no site, yard or staging location yet. The stock keeper must add one before this can be delivered.",
+    "loadingSection": "Loading {{section}}…",
+    "projectPlaceholder": "Choose a project",
+    "sectionsError": "Couldn't load {{section}} choices",
+    "savedSectionMissing": "Saved {{section}} unavailable",
+    "sectionPlanError": "Couldn't load the {{section}} plan",
+    "loadingSectionPlan": "Loading the {{section}} plan…",
     "noSection": "No {{section}}",
     "note": "Note (optional)",
     "overPlan": "Over plan",
@@ -145,7 +158,8 @@
       "plan": "Plan",
       "prior": "Requested before",
       "total": "New total",
-      "sectionPlan": "{{section}} plan"
+      "sectionPlan": "{{section}} plan",
+      "sectionOver": "Over {{section}} plan"
     },
     "savedReason": "Saved reason",
     "noPlan": {
@@ -153,7 +167,9 @@
       "label": "No plan yet",
       "link": "Plan from the usage standard",
       "reason": "Why do you need this without a plan?"
-    }
+    },
+    "retry": "Try again",
+    "sectionPlanError": "Couldn't read the {{section}} plan. Your entries are kept."
   },
   "inbox": {
     "scope": "Material requests",
@@ -161,6 +177,9 @@
     "label": "Material requests awaiting you",
     "errorTitle": "Couldn't load material requests awaiting you",
     "errorSub": "Other approvals are unaffected.",
+    "loadingDetails": "Loading request details…",
+    "missingDetails": "Some request details are unavailable.",
+    "refreshFailed": "Could not update request details.",
     "step": "Step {{n}}: {{label}}",
     "standingIn": "standing in",
     "neededBy": "Needed by {{date}}",
@@ -255,6 +274,7 @@
     "chainSavedSub": "Requests already sent keep their steps.",
     "chainSub": "Steps are taken in this order. A change applies to new requests only.",
     "chooseStandIn": "Choose a colleague",
+    "unnamedPerson": "Unnamed person",
     "cutoff": "Daily cut-off",
     "cutoffError": "Couldn't load the cut-off",
     "cutoffSaved": "Cut-off saved",

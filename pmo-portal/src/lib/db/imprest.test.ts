@@ -16,7 +16,11 @@ const h = vi.hoisted(() => {
   builder.delete = () => { calls.deleted++; return builder; };
   builder.or = chain('or' as never); builder.ilike = (...a: unknown[]) => { calls.ilike.push(a); return builder; }; builder.then = (resolve: (v: unknown) => unknown) => resolve(byTable[current] ?? result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); current = t; return builder; });
-  const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
+  const rpc = vi.fn((n: string, a?: unknown) => {
+    calls.rpc.push([n, a]);
+    current = '';
+    return n === 'imprest_float_choices' ? builder : Promise.resolve(result.value);
+  });
   const invoke = vi.fn();
   return { from, rpc, calls, result, byTable, invoke };
 });
@@ -222,6 +226,25 @@ describe('AC-IMP-080 reads', () => {
     h.result.value = { data: [], error: null };
     expect(await dal.getPosition('f1')).toBeNull();
   });
+  it('searches a stable 25-row window plus one on the existing claimant choice RPC', async () => {
+    h.result.value = { data: Array.from({ length: 26 }, (_, i) => ({ float_id: `f${i}` })), error: null };
+    expect(await dal.floatChoices('p1', 'Vehicle', { query: ' 50%_ ', offset: 25 })).toHaveLength(26);
+    expect(h.calls.rpc).toEqual([['imprest_float_choices', { p_project: 'p1', p_category: 'Vehicle' }]]);
+    expect(h.calls.or).toEqual(['project_name.ilike."%50\\\\%\\\\_%",custodian_name.ilike."%50\\\\%\\\\_%"']);
+    expect(h.calls.order).toEqual(['custodian_name', 'float_id']);
+    expect(h.calls.range).toEqual([[25, 50]]);
+    expect(h.calls.from).toEqual([]);
+  });
+
+  it('resolves the saved id in the same project and category through a one-row read', async () => {
+    h.result.value = { data: [{ float_id: 'f1', currency: 'USD' }], error: null };
+    expect(await dal.floatChoices('p1', null, { floatId: 'f1' })).toEqual([{ float_id: 'f1', currency: 'USD' }]);
+    expect(h.calls.eq).toEqual([['float_id', 'f1']]);
+    expect(h.calls.limit).toEqual([1]);
+    expect(h.calls.or).toEqual([]);
+    expect(h.calls.from).toEqual([]);
+  });
+
   it('#1635 floatChoices returns the RPC row with the float currency and project name, no second read', async () => {
     h.calls.from.length = 0;
     const rows = [{ float_id: 'f1', custodian_name: 'Cass', remaining: 5, currency: 'USD', project_name: 'Harbour' }];

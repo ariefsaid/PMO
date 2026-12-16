@@ -1,8 +1,11 @@
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
+import { usePermission } from '@/src/auth/usePermission';
 import React, { useMemo, useState } from 'react';
+import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Combobox, DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -10,17 +13,19 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip, FormLine } from '@/src/components/blocks/form';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
+import { useProjectIdentityById } from '@/src/hooks/useProjectIdentities';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
-import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
-import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
@@ -35,22 +40,28 @@ const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantit
  * 44px targets. The plan figures are advisory; mrq_submit re-checks them and the cut-off server-side.
  */
 const MaterialRequestNewPage: React.FC = () => {
+  const may = usePermission();
   const { t } = useTranslation('materialRequests');
   const { toast } = useToast();
   const navigate = useNavigate();
   const { requestId } = useParams();
   const refusal = useRefusalText();
   const existing = useMaterialRequest(requestId);
-  const { data: projects } = useProjectPickerOptions();
-  const { data: items, isPending: itemsPending, isError: itemsError, refetch: refetchItems } = useStockItems();
-  const { data: units } = useStockUnits();
-  const { data: warehouses, isPending: warehousesPending, isError: warehousesError, refetch: refetchWarehouses } = useStockWarehouses();
-  const warehousesReady = !warehousesPending && !warehousesError && warehouses !== undefined;
+  const [projectId, setProjectId] = useState('');
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
+  // The chosen project's own record (its manager decides who may plan), by one narrow read of that id; no project list.
+  const projectRecord = useProjectIdentityById(projectId || undefined, Boolean(projectId));
+  const unitRead = useStockUnits();
+  const { data: units } = unitRead;
+  const unitRetry = lookupRecovery(unitRead);
+  const warehouseRead = useStockWarehouses(false, { enabled: Boolean(projectId) });
+  const { data: warehouses } = warehouseRead;
+  const warehouseRetry = lookupRecovery(warehouseRead);
+  const warehousesReady = !warehouseRead.isPending && !warehouseRead.isError && warehouses !== undefined;
   const wholeByUnit = useMemo(() => new Map((units ?? []).map((u) => [u.id, u.whole_only])), [units]);
   const m = useMaterialRequestMutations();
   const terms = useTerms();
 
-  const [projectId, setProjectId] = useState('');
   const [workOrderId, setWorkOrderId] = useState('');
   const [sectionId, setSectionId] = useState('');
   // Dates are the organisation's calendar days (the cut-off is judged in the organisation's zone), never the browser's or UTC's.
@@ -90,10 +101,15 @@ const MaterialRequestNewPage: React.FC = () => {
   const workOrders = useProjectWorkOrders(projectId);
   // Where the delivery goes: one location is picked by the server; with several the requester must choose (#2608).
   const locations = useMemo(() => (warehousesReady ? warehouses : []).filter((w) => ['site', 'yard', 'staging'].includes(w.kind) && !w.archived_at && w.project_id === projectId)
-    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), [warehouses, warehousesReady, projectId]);
-  const destination = locations.length > 1 ? (locations.some((o) => o.value === toWarehouseId) ? toWarehouseId : '') : '';
+    , [warehouses, warehousesReady, projectId]);
+  const destination = locations.length > 1 ? (locations.some((o) => o.id === toWarehouseId) ? toWarehouseId : '') : '';
   const itemIds = lines.map((l) => l.itemId).filter(Boolean);
+  // Only the items on the form are read (for their unit and whole-unit rule); the picker searches the rest on the server.
+  const itemRead = useStockItemsByIds(itemIds);
+  const { data: items } = itemRead;
+  const itemRetry = lookupRecovery(itemRead);
   const plans = useLinePlans(workOrderId || undefined, itemIds, requestId);
+  const planRetry = lookupRecovery(plans);
   const usage = useUsageThresholds();
   const planOf = (itemId: string) => plans.data?.find((p) => p.itemId === itemId);
   // #2576: an optional live section of the work order, with its own allocation checked beside the work order's plan.
@@ -102,12 +118,16 @@ const MaterialRequestNewPage: React.FC = () => {
   const sectionPlanOf = (itemId: string) => sectionPlans.data?.find((p) => p.itemId === itemId);
   const sectionOptions = (sections.data ?? []).map((x) => ({ value: x.id, label: `${x.code} · ${x.name}` }));
   const sectionWord = terms.section.toLowerCase();
+  const sectionRetry = lookupRecovery(sections);
+  const allocationRetry = lookupRecovery(sectionPlans);
+  const sectionBusy = sections.isPending || sectionRetry.retrying;
+  const missingSection = sectionId && !sectionOptions.some((o) => o.value === sectionId);
+  const loadingSection = t('form.loadingSection', 'Loading {{section}}…', { section: sectionWord });
+  const showAllocation = Boolean(workOrderId && sectionId && itemIds.length);
 
-  const projectOptions = useMemo(() => (projects ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })), [projects]);
   const woOptions = useMemo(() => (workOrders.data ?? []).filter((w) => w.status === 'Issued' || w.status === 'Draft')
     .map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title })), [workOrders.data]);
   const unitName = (unitId: string) => units?.find((u) => u.id === unitId)?.code ?? '';
-  const itemOptions = useMemo(() => (items ?? []).filter((i) => !i.archived_at).map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` })), [items]);
 
   const planReady = !plans.isPending && !plans.isError;
   const errors = draftLineErrors(lines.map((l) => {
@@ -125,13 +145,16 @@ const MaterialRequestNewPage: React.FC = () => {
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';
     return undefined;
   });
-  const complete = warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
+  // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
+  const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
+  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
 
   const patch = (key: string, p: Partial<FormLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
   const save = async (submit: boolean) => {
+    if (error) trackFormRetried('material-request-form', 'material-requests');
     setTouched(true); setError(null);
-    if (!complete) return;
+    if (!complete) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
     try {
       const id = await m.saveDraft.mutateAsync({
         id: requestId ?? null,
@@ -139,9 +162,11 @@ const MaterialRequestNewPage: React.FC = () => {
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity), overPlanReason: l.reason.trim() || null })),
         clientRequestId: requestId ? undefined : clientRequestId,
       });
+      trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
         catch (err) { setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+        trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
       navigate(`/material-requests/${id}`);
@@ -162,23 +187,36 @@ const MaterialRequestNewPage: React.FC = () => {
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <div className="space-y-4">
-        <Combobox label={t('form.project', 'Project')} required noun={t('form.projectNoun', 'project')} value={projectId || null}
-          selectedOption={projectOptions.find((o) => o.value === projectId) ?? null} loadOptions={() => Promise.resolve(projectOptions)}
-          onChange={(v) => { setProjectId(v); setWorkOrderId(''); }} />
-        <Combobox label={t('form.workOrder', 'Work order')} required noun={t('form.workOrderNoun', 'work order')} value={workOrderId || null}
+        <ProjectSearchField label={t('form.project', 'Project')} required value={projectId} selected={pickedProject}
+          noneLabel={t('form.projectPlaceholder', 'Choose a project')}
+          onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }} />
+        <Combobox searchSurface="work-order-picker" module="material-requests" label={t('form.workOrder', 'Work order')} required noun={t('form.workOrderNoun', 'work order')} value={workOrderId || null}
           disabled={!projectId} helper={!projectId ? t('form.chooseProject', 'Choose a project to see its work orders.') : undefined}
           statusOverride={workOrders.isPending && projectId ? 'loading' : workOrders.isError ? 'error' : undefined} onRetry={() => void workOrders.refetch()}
           selectedOption={woOptions.find((o) => o.value === workOrderId) ?? null} loadOptions={() => Promise.resolve(woOptions)}
           onChange={(v) => { setWorkOrderId(v); setSectionId(''); }} />
-        {sectionOptions.length > 0 && (
-          <SelectField label={terms.section} value={sectionId} onChange={setSectionId} fullWidth
-            options={[{ value: '', label: t('form.noSection', 'No {{section}}', { section: sectionWord }) }, ...sectionOptions]} />
+        {workOrderId && sectionRetry.visible && (
+          <ListState variant="error" quiet title={t('form.sectionsError', "Couldn't load {{section}} choices", { section: sectionWord })}
+            onRetry={sectionRetry.button.onClick} retrying={sectionRetry.retrying} />
         )}
-        {projectId && warehousesPending && <ListState variant="loading" rows={1} />}
-        {projectId && warehousesError && <ListState variant="error" title={t('form.warehousesError', "Couldn't load delivery locations")} onRetry={() => void refetchWarehouses()} />}
+        {workOrderId && sections.isPending && !sectionRetry.visible && !sectionId && (
+          <span className="sr-only" role="status">{loadingSection}</span>
+        )}
+        {workOrderId && ((sections.isPending && !sectionRetry.visible) || sectionOptions.length > 0 || sectionId) && (
+          <SelectField label={terms.section} value={sectionId} onChange={setSectionId} fullWidth disabled={sectionBusy}
+            options={[
+              { value: '', label: sectionBusy && !sectionId ? loadingSection : t('form.noSection', 'No {{section}}', { section: sectionWord }) },
+              ...(missingSection ? [{ value: sectionId, disabled: true,
+                label: sectionBusy ? loadingSection : t('form.savedSectionMissing', 'Saved {{section}} unavailable', { section: sectionWord }),
+              }] : []),
+              ...sectionOptions,
+            ]} />
+        )}
+        {projectId && warehouseRead.isPending && !warehouseRetry.visible && <ListState variant="loading" rows={1} />}
+        {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', "Couldn't load delivery locations")} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
         {projectId && warehousesReady && locations.length > 1 && (
-          <SelectField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} fullWidth
-            options={[{ value: '', label: t('form.chooseDestination', 'Choose a location') }, ...locations]}
+          <WarehouseField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} warehouses={locations}
+            placeholder={t('form.chooseDestination', 'Choose a location')}
             error={touched && !destination ? t('form.destinationRequired', 'This project has several locations. Choose where the material goes.') : undefined} />
         )}
         {projectId && warehousesReady && locations.length === 0 && (
@@ -189,31 +227,52 @@ const MaterialRequestNewPage: React.FC = () => {
 
         <fieldset className="space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
-          {itemsPending && <ListState variant="loading" rows={2} />}
-          {itemsError && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={() => void refetchItems()} />}
+          {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
+          {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
+          {itemIds.length > 0 && unitRetry.visible && (
+            <ListState variant="error" title={t('form.unitsError', "Couldn't load units")} onRetry={unitRetry.button.onClick} retrying={unitRetry.retrying} />
+          )}
+          {workOrderId && itemIds.length > 0 && planRetry.visible && (
+            <ListState variant="error" title={t('form.plansError', "Couldn't load planned quantities")} onRetry={planRetry.button.onClick} retrying={planRetry.retrying} />
+          )}
+          {showAllocation && (allocationRetry.visible ? (
+            <div data-testid="mrq-section-plan-error">
+            <ListState variant="error" quiet title={t('form.sectionPlanError', "Couldn't load the {{section}} plan", { section: sectionWord })}
+              onRetry={allocationRetry.button.onClick} retrying={allocationRetry.retrying} />
+            </div>
+          ) : sectionPlans.isPending && (
+            <p role="status" className="text-control text-muted-foreground">{t('form.loadingSectionPlan', 'Loading the {{section}} plan…', { section: sectionWord })}</p>
+          ))}
           {lines.map((l, i) => {
             const p = planOf(l.itemId);
             const sp = sectionPlanOf(l.itemId);
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
             const err = touched ? errors[i] : undefined;
             const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
+            const q = quantityOf(l.quantity);
+            const exceeds = (prior: number, plan: number) => Math.round((prior + q) * 1000) > Math.round(plan * 1000);
+            const orderOver = Boolean(p) && exceeds(p!.priorQty, p!.planQty);
+            const sectionOver = Boolean(sp) && sp!.sectionPlanQty !== null && exceeds(sp!.sectionPriorQty ?? 0, sp!.sectionPlanQty);
             const overPlan = Boolean(st?.overPlan) && !noPlan;
             const item = items?.find((x) => x.id === l.itemId);
+            const unit = item ? unitName(item.unit_id) : '';
+            const unitHint = !item || unit ? undefined
+              : unitRetry.visible ? t('form.unitUnavailable', 'Unit unavailable. Retry above the items.')
+              : unitRead.isPending ? t('form.unitsLoading', 'Loading units…') : t('form.unitMissing', 'Unit unavailable for this item.');
             return (
               <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
-                <SelectField label={t('form.item', 'Item')} required value={l.itemId} onChange={(v) => patch(l.key, { itemId: v })}
-                  error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined}
-                  options={[{ value: '', label: t('form.chooseItem', 'Choose an item') }, ...itemOptions]} fullWidth />
-                <TextField label={t('form.quantity', 'Quantity{{unit}}', { unit: item ? ` (${unitName(item.unit_id)})` : '' })} required inputMode="decimal"
+                <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
+                  error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
+                <TextField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required inputMode="decimal" helper={unitHint && <span role="status">{unitHint}</span>}
                   value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
                   error={touched && extraErrors[i] === 'quantityDecimals' ? t('form.quantityDecimals', 'Use at most three decimals.')
                     : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
                     : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
-                {l.itemId && (plans.isPending ? <p className="text-control text-muted-foreground">…</p> : p
-                  ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={item ? unitName(item.unit_id) : ''}
-                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={overPlan} noPlan={noPlan ? { project: projects?.find((x) => x.id === projectId) ?? null } : null}
+                {l.itemId && (p || workOrderId) && !planRetry.visible && (plans.isPending ? <ListState variant="loading" rows={1} /> : p
+                  ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={unit}
+                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={orderOver && !noPlan} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
                     source={p.planSource ? t(`form.planSource.${p.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p.planSource]) : undefined}
-                    section={sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0 } : null} />
+                    section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} />
                   : <p className="text-control text-muted-foreground" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>)}
                 {l.itemId && p && !plans.isPending && <UsageWarning line={{ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity) }} thresholds={usage.thresholds} />}
                 {/* A reason already typed stays visible (and editable) even before the plan figures load, so a returned request never looks like it lost it. */}

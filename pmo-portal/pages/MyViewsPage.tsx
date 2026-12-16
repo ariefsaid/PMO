@@ -38,6 +38,8 @@ const MyViewsPage: React.FC = () => {
   const { data, isPending, isError, refetch } = useUserViews();
   const { archive } = useUserViewMutations();
   const rows = React.useMemo(() => data ?? [], [data]);
+  // A count or total is a fact only after a successful answer; pending or failed reads withhold them.
+  const answered = !isPending && !isError && data !== undefined;
   const { values, setFilters } = useUrlFilters(['q', 'view', 'scope']);
   const search = values.q ?? '';
   const view = values.view === 'mine' || values.view === 'shared' ? values.view : 'all';
@@ -149,13 +151,13 @@ const MyViewsPage: React.FC = () => {
   return (
     <ListPage
       title={t('financeCopy.myViews', "My Views")}
-      count={data ? filteredRows.length : undefined}
+      count={answered ? filteredRows.length : undefined}
       primaryAction={<Button variant="primary" onClick={() => navigate('/views/new')}>
         <Icon name="plus" />{t('financeCopy.newView', "New View")}</Button>}
       headerSecondaryActions={showAIComposer && <Button variant="outline" onClick={() => setAIComposerOpen(true)} aria-label={t('financeCopy.composeViewWithAI', "Compose view with AI")}>
         <Icon name="views" />{t('financeCopy.composeWithAI', "Compose with AI")}</Button>}
       searchConfig={{ value: search, onChange: setSearch, placeholder: t('viewBuilder:list.search.placeholder', 'Search views…'),
-        ariaLabel: t('viewBuilder:list.search.label', 'Search views'), searchSurface: 'my-views-list', module: 'views', resultCount: filteredRows.length }}
+        ariaLabel: t('viewBuilder:list.search.label', 'Search views'), searchSurface: 'my-views-list', module: 'views', resultCount: answered ? filteredRows.length : undefined }}
       viewsConfig={{
         options: [
           { value: 'all', label: t('viewBuilder:list.views.all', 'All views') },
@@ -175,7 +177,7 @@ const MyViewsPage: React.FC = () => {
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
         onChange: (next) => setGroupBy(next as typeof groupBy), options: groupOptions }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={!isPending && !isError ? { shown: filteredRows.length, total: rows.length } : undefined}
+      showing={answered ? { shown: filteredRows.length, total: rows.length } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={filteredRows} columns={columns} entity={t('financeCopy.myViews', 'My Views')} /> }}
     >
       {isError ? (

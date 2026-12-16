@@ -3,10 +3,10 @@
  * a plain reason when the directory is empty or was last read more than a day ago, so a pick is never made from nothing or from a
  * list nobody has refreshed. Ceiling: one page of 100 taxes (a company has far fewer purchase taxes); search arrives if that bites.
  */
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField } from '@/src/components/blocks/fields';
 import { useMasterRecords, useMasterSummary } from '@/src/hooks/useOdoo';
 import { formatRelativeTime } from '@/src/lib/relativeTime';
 import type { MirrorKind, MasterRecord } from '@/src/lib/repositories/types';
@@ -60,15 +60,22 @@ export const OdooJournalSelect: React.FC<{ value: string; onChange: (id: string)
   const disabled = state !== 'ready' || payable.length === 0;
   const reason = state === 'stale' ? t('odoo.journal.staleReason', 'The journal list was last read {{age}}; refresh the Odoo connection first.', { age: formatRelativeTime(asOf) })
     : state === 'empty' || (state === 'ready' && payable.length === 0) ? t('odoo.journal.emptyReason', 'No payment journals have been read from Odoo yet.') : undefined;
+  const options = useMemo(() => payable.map((r) => ({ value: r.external_id, label: r.name })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadOptions = useCallback(async () => options, [options]);
   return (
-    <SelectField
+    <Combobox
       id={id}
       label={label ?? t('odoo.journal.label', 'Pay from')}
-      value={value}
-      onChange={onChange}
+      noun="journal"
+      value={value || null}
+      selectedOption={value ? options.find((o) => o.value === value) ?? null : null}
+      onChange={(next) => onChange(next)}
+      clearable
+      onClear={() => onChange('')}
+      placeholder={t('odoo.journal.default', 'Default journal')}
+      loadOptions={loadOptions}
       disabled={disabled}
       helper={reason}
-      options={[{ value: '', label: t('odoo.journal.default', 'Default journal') }, ...payable.map((r) => ({ value: r.external_id, label: r.name }))]}
     />
   );
 };

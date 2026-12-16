@@ -5,7 +5,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -243,6 +243,7 @@ const AdjustForm: React.FC<{
   });
   const f = { item: form.fieldProps('itemId'), qty: form.fieldProps('qty'), reason: form.fieldProps('reason') };
   const choices = (items.data ?? []).filter((i) => !existing.has(i.id) || i.id === line?.itemId);
+  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
   const summary = (['itemId', 'qty', 'reason'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -256,8 +257,8 @@ const AdjustForm: React.FC<{
       submitLabel={t('plan.form.submit', 'Save')} onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty}
       submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <SelectField id={f.item.id} label={t('plan.form.item', 'Item')} required value={f.item.value} onChange={f.item.onChange} onBlur={f.item.onBlur} error={f.item.error}
-          disabled={Boolean(line)} placeholder={t('plan.form.itemPlaceholder', 'Choose an item')} options={choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))} />
+        <Combobox searchSurface="stock-item-picker" module="workOrders" id={f.item.id} label={t('plan.form.item', 'Item')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
+          disabled={Boolean(line)} placeholder={t('plan.form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.qty.id} label={line ? t('plan.form.qtyAdjust', 'Planned quantity (generated: {{gen}})', { gen: qty(line.generatedQty) }) : t('plan.form.qty', 'Planned quantity')} required inputMode="decimal"
           value={f.qty.value} onChange={f.qty.onChange} onBlur={f.qty.onBlur} error={f.qty.error} />
         <TextArea id={f.reason.id} label={t('plan.form.reason', 'Why is this different from the standards?')} required maxLength={500} rows={2}

@@ -6,7 +6,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { DateField } from '@/src/components/blocks/fields';
@@ -19,10 +19,14 @@ const update = (drafts: SubtaskDraft[], key: string, fn: (d: SubtaskDraft) => Su
     return [{ ...d, children: update(d.children, key, fn) }];
   });
 
-export function SubtaskDraftsEditor({ drafts, onChange, people, existing, autoFocusFirst }: {
+export function SubtaskDraftsEditor({ drafts, onChange, people, peopleStatus, onRetryPeople, existing, autoFocusFirst }: {
   drafts: SubtaskDraft[];
   onChange: (next: SubtaskDraft[]) => void;
-  people: { value: string; label: string }[];
+  /** The same searchable person options the parent task form's assignee picker reads (#3551). */
+  people: ComboboxOption[];
+  /** The person read is still loading or failed: the picker says so instead of showing an empty list. */
+  peopleStatus?: 'loading' | 'error';
+  onRetryPeople?: () => void;
   /** Names of the task's subtasks that already exist (edit), listed above the new rows. */
   existing: string[];
   autoFocusFirst?: boolean;
@@ -79,13 +83,20 @@ export function SubtaskDraftsEditor({ drafts, onChange, people, existing, autoFo
           </Tooltip>
         </div>
         <div className="col-span-2 grid grid-cols-2 gap-2">
-          <SelectField
+          <Combobox searchSurface="person-picker" module="tasks"
             label={t('projectDetail.tasks.form.assignee', 'Assignee')}
             hideLabel
-            value={d.assigneeId}
+            value={d.assigneeId || null}
+            selectedOption={people.find((o) => o.value === d.assigneeId) ?? null}
+            loadOptions={async () => people}
+            statusOverride={peopleStatus}
+            onRetry={onRetryPeople}
+            clearable
+            onClear={() => onChange(update(drafts, d.key, (x) => ({ ...x, assigneeId: '' })))}
             onChange={(assigneeId) => onChange(update(drafts, d.key, (x) => ({ ...x, assigneeId })))}
-            options={people}
             placeholder={t('projectDetail.tasks.subtasks.assigneePlaceholder', 'Assignee')}
+            searchPlaceholder={t('projectDetail.tasks.form.searchPeople', 'Search people…')}
+            noun="person"
           />
           <DateField
             label={t('projectDetail.tasks.form.dueDate', 'Due date')}

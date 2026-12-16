@@ -1,4 +1,4 @@
-import { useHasTimesheetApprovalWork } from '@/src/hooks/useTimesheetApproval';
+import { useHasTimesheetApprovalWork } from '@/src/hooks/useHasTimesheetApprovalWork';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
 
 // This narrow shell entry keeps the full waiting-list feature on the Approvals route.

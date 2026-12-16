@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppError } from '@/src/lib/appError';
+import { pickOption } from '@/src/test/pickCombobox';
 import { M365DefaultLibraryCard } from '../M365DefaultLibraryCard';
 
 vi.unmock('../M365DefaultLibraryCard');
@@ -56,8 +57,7 @@ beforeEach(() => {
 async function chooseLibrary() {
   await userEvent.click(screen.getByRole('button', { name: 'Choose default library' }));
   const dialog = await screen.findByRole('dialog');
-  await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Synthetic site' })).toBeInTheDocument());
-  await userEvent.selectOptions(within(dialog).getByLabelText(/^Site/), 's1');
+  await pickOption(within(dialog).getByRole('combobox', { name: /^Site/ }), 'Synthetic site');
   await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Synthetic library' })).toBeInTheDocument());
   await userEvent.selectOptions(within(dialog).getByLabelText(/^Library/), 'd1');
   return dialog;
@@ -108,9 +108,42 @@ describe('M365DefaultLibraryCard choose', () => {
     const dialog = await chooseLibrary();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save default' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not save the default library.');
-    expect(within(dialog).getByLabelText(/^Site/)).toHaveValue('s1');
+    expect(within(dialog).getByRole('combobox', { name: /^Site/ })).toHaveTextContent('Synthetic site');
     expect(within(dialog).getByLabelText(/^Library/)).toHaveValue('d1');
     expect(screen.queryByText(/org_m365_document_settings/)).not.toBeInTheDocument();
+  });
+
+  it('searches Microsoft sites on the server via browseSites, pages further results, and keeps a site chosen beyond page one', async () => {
+    const nextPage = { path: '/sites', query: { search: '*', '$top': '100', '$skiptoken': 'p2' } };
+    mock.browseSites.mockImplementation(async (search?: string, next?: unknown) => {
+      if (next) return { value: [{ id: 's2', name: 'Page Two Site', web_url: 'https://x.invalid/s2' }], next: null };
+      if (search === 'harb') return { value: [{ id: 's-harb', name: 'Harbour Operations', web_url: 'https://x.invalid/harb' }], next: null };
+      return { value: [{ id: 's1', name: 'Synthetic site', web_url: 'https://x.invalid' }], next: nextPage };
+    });
+    view();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Choose default library' }));
+    const dialog = await screen.findByRole('dialog');
+    const siteCombo = within(dialog).getByRole('combobox', { name: /^Site/ });
+    await user.click(siteCombo);
+    await screen.findByRole('option', { name: 'Synthetic site' });
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('option', { name: 'Page Two Site' })).toBeInTheDocument();
+    expect(mock.browseSites).toHaveBeenCalledWith(undefined, nextPage);
+
+    const searchBox = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(searchBox, 'harb');
+    expect(await screen.findByRole('option', { name: 'Harbour Operations' })).toBeInTheDocument();
+    expect(mock.browseSites).toHaveBeenLastCalledWith('harb');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(siteCombo).toHaveTextContent('Harbour Operations');
+
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Synthetic library' })).toBeInTheDocument());
+    await user.selectOptions(within(dialog).getByLabelText(/^Library/), 'd1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save default' }));
+    await waitFor(() => expect(mock.setDefault).toHaveBeenCalledWith({
+      site_id: 's-harb', site_name: 'Harbour Operations', drive_id: 'd1', drive_name: 'Synthetic library',
+    }));
   });
 
   it('AC-M365DOC-056 a disconnected Admin cannot browse (choose disabled with a hint)', () => {

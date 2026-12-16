@@ -101,7 +101,7 @@ const AssignmentFormModal: React.FC<{ classes: LabourClass[]; onClose: () => voi
     onSubmit={(e) => { e.preventDefault(); if (problem) return; setErr(null);
       onSave(input).catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
     <FormGrid>
-      <Combobox label={t('labourCost.assignments.person', 'Person')} value={workerId} required
+      <Combobox searchSurface="person-picker" module="administration" label={t('labourCost.assignments.person', 'Person')} value={workerId} required
         selectedOption={options.find((o) => o.value === workerId) ?? null}
         onChange={(v) => setWorkerId(v)} loadOptions={async () => options}
         statusOverride={peopleQ.isError ? 'error' : peopleQ.isPending ? 'loading' : undefined} onRetry={() => void peopleQ.refetch()}

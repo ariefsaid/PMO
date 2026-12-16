@@ -5,6 +5,8 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Icon } from '@/src/components/blocks/Icon';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -37,7 +39,11 @@ const CrewsPage: React.FC = () => {
   const target = useAttendanceTarget(maySeeRate);
   const rateOffered = maySeeRate && target.data !== null && target.data !== undefined;
   const { values, setFilter } = useUrlFilters(['view']);
-  const view: View = values.view === 'roster' || values.view === 'attendance' || values.view === 'tools' || values.view === 'manpower' || (values.view === 'rate' && rateOffered)
+  // A direct ?view=rate link waits for the target's answer instead of mounting the crew register; a confirmed null
+  // or an ineligible role still falls back to it.
+  const targetRetry = lookupRecovery(target);
+  const rateWaiting = values.view === 'rate' && maySeeRate && target.data === undefined && (target.isPending || target.isError);
+  const view: View = rateWaiting ? 'rate' : values.view === 'roster' || values.view === 'attendance' || values.view === 'tools' || values.view === 'manpower' || (values.view === 'rate' && rateOffered)
     ? values.view as View
     : 'crews';
   const [creating, setCreating] = useState(false);
@@ -65,13 +71,18 @@ const CrewsPage: React.FC = () => {
     >
       <CheckInRequests />
       <div id={tabPanelId('crews', view)} role="tabpanel" aria-labelledby={tabId('crews', view)}>
+        {rateWaiting && !targetRetry.visible && <ListState variant="loading" rows={4} />}
+        {rateWaiting && targetRetry.visible && (
+          <ListState variant="error" title={t('crews:rate.error', "Couldn't load the attendance rate")} retryLabel={t('crews:retry', 'Retry')}
+            retrying={targetRetry.retrying} onRetry={targetRetry.button.onClick} />
+        )}
         {view === 'crews' && <CrewList onCount={setCrewCount} creating={creating} onCreate={() => setCreating(true)} onCloseCreate={() => setCreating(false)} />}
         {view === 'crews' && <CrewLoans />}
         {view === 'roster' && <><WorkOrderRoster /><CheckInSettings /></>}
         {view === 'attendance' && <AttendanceTick />}
         {view === 'tools' && <CrewTools />}
         {view === 'manpower' && <ManpowerNeeds />}
-        {view === 'rate' && <AttendanceRate />}
+        {view === 'rate' && !rateWaiting && <AttendanceRate />}
       </div>
     </ListPage>
   );

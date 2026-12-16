@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { optionNames } from '@/src/test/pickCombobox';
 import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -25,7 +26,7 @@ import { CrewList } from './CrewList';
 const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe('crew master', () => {
-  it('#3404 does not offer a field controller who has left, keeping the people who still work here', () => {
+  it('#3404 does not offer a field controller who has left, keeping the people who still work here', async () => {
     const saved = h.users;
     h.users = [
       { id: 'u1', full_name: 'Field user', email: null, status: 'active' },
@@ -33,9 +34,9 @@ describe('crew master', () => {
     ] as typeof h.users;
     try {
       render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-      const options = within(screen.getByRole('dialog')).getByLabelText('Field controller').querySelectorAll('option');
-      expect([...options].map((o) => o.textContent)).toContain('Field user');
-      expect([...options].map((o) => o.textContent)).not.toContain('Gone Gus');
+      const names = (await optionNames(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Field controller' }))).join(' | ');
+      expect(names).toContain('Field user');
+      expect(names).not.toContain('Gone Gus');
     } finally { h.users = saved; }
   });
   it('keeps a named role with invalid headcount until corrected before creating the crew', async () => {
@@ -75,14 +76,13 @@ describe('crew master', () => {
     try {
       h.role = 'Engineer'; h.jobRole = 'hr_officer';
       const { unmount } = render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-      const picker = screen.getByRole('combobox', { name: 'Field controller' });
-      expect(within(picker).getByRole('option', { name: 'Field user' })).toBeInTheDocument();
-      expect(within(picker).getByRole('option', { name: 'No field controller' })).toBeInTheDocument();
-      expect(within(picker).queryByRole('option', { name: 'Signed-in user' })).toBeNull();
+      const names = (await optionNames(screen.getByRole('combobox', { name: 'Field controller' }))).join(' | ');
+      expect(names).toContain('Field user');
+      expect(names).not.toContain('Signed-in user');
       unmount();
       h.role = 'Project Manager'; h.jobRole = null;
       render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
-      expect(within(screen.getByRole('combobox', { name: 'Field controller' })).getByRole('option', { name: 'Signed-in user' })).toBeInTheDocument();
+      expect((await optionNames(screen.getByRole('combobox', { name: 'Field controller' }))).join(' | ')).toContain('Signed-in user');
     } finally {
       h.users = users;
     }

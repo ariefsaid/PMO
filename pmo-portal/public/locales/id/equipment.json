@@ -56,6 +56,10 @@
     "deleteConfirm": "Hapus aset",
     "deleteTitle": "Hapus aset ini?",
     "deleted": "Aset dihapus",
+    "noLoadedMatch": "Tidak ada aset yang cocok di data termuat",
+    "noLoadedMatchSub": "Masih ada aset lain yang bisa dicari. Muat lebih banyak untuk terus mencari.",
+    "noMatch": "Tidak ada aset yang cocok",
+    "noMatchSub": "Ubah atau hapus pencarian dan filter.",
     "empty": "Belum ada aset",
     "emptySub": "Tambahkan mesin yang dipakai kru untuk mencatat jam kerja.",
     "error": "Aset peralatan tidak dapat dimuat",
@@ -63,6 +67,7 @@
     "externalRef": "Referensi ERP",
     "inUse": "Aset ini dipakai oleh entri pemakaian atau penetapan biaya. Arsipkan saja.",
     "loadMore": "Muat lebih banyak",
+    "loadMoreFailed": "Gagal memuat aset berikutnya",
     "name": "Nama",
     "new": "Aset baru",
     "newTitle": "Aset peralatan baru",
@@ -260,7 +265,7 @@
     "files": "Berkas",
     "noDownDays": "Tidak ada hari rusak pada periode ini",
     "statusCol": "Keadaan",
-    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain.",
+    "loadedScope": "{{count}} mesin pada halaman yang dimuat. Pencarian mencakup semua mesin sewa.",
     "countLine_one": "{{count}} mesin"
   },
   "basis": {
@@ -425,7 +430,6 @@
     "approveWeek": "Setujui seminggu",
     "approveWeekDone": "{{count}} disetujui",
     "assetFilter": "Tampilkan peralatan",
-    "assetNoun": "peralatan",
     "cancel": "Batal",
     "cardTitle": "Pemakaian",
     "confirmApproveBody": "Ini akan menyetujui entri pemakaian peralatan yang dicatat.",
@@ -530,6 +534,7 @@
     "actions": "Aksi",
     "edit": "Ubah",
     "editLabel": "Ubah {{name}}",
+    "backToList": "Kembali ke daftar",
     "archive": "Arsipkan",
     "archiveLabel": "Arsipkan {{name}}",
     "archiveTitle": "Arsipkan dokumen",
@@ -634,5 +639,17 @@
   "block": {
     "groupBy": "Kelompokkan menurut",
     "groupNone": "Tanpa pengelompokan"
+  },
+  "assetSearch": {
+    "noun": "mesin",
+    "placeholder": "Cari berdasarkan nama atau kode…",
+    "more": "Tampilkan mesin lain",
+    "loadingName": "Memuat mesin…",
+    "missing": "Mesin tidak tersedia",
+    "nameError": "Nama mesin belum dimuat",
+    "nameErrorHelp": "Nama mesin ini tidak dapat dimuat.",
+    "retry": "Coba lagi",
+    "found_one": "{{count}} mesin ditemukan",
+    "found_other": "{{count}} mesin ditemukan"
   }
 }

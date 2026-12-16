@@ -55,11 +55,11 @@ select is((select rate from public.dsr_report_revenue((select v from ids where k
 
 -- the report's own area overrides: South has no rate -> the contract rate; then North's again
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'north'), 'work_order_id', '21320000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-10', 'area_id', '21320000-0000-0000-0000-000000000a02', 'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '21320000-0000-0000-0000-000000000011', 'quantity', 10))))$$,
+  'work_date', '2026-03-10', 'area_id', '21320000-0000-0000-0000-000000000a02', 'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '21320000-0000-0000-0000-000000000011', 'quantity', 10)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'north'))))$$,
   'AC-ARA-004 the report names its own area');
 select is((select rate from public.dsr_report_revenue((select v from ids where k = 'north'))), 5::numeric, 'AC-ARA-004 the report area (no rate there) overrides the work order area');
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'north'), 'work_order_id', '21320000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-10', 'area_id', '21320000-0000-0000-0000-000000000a03'))$$, '23503', null, 'AC-ARA-004 another organisation''s area is refused');
+  'work_date', '2026-03-10', 'area_id', '21320000-0000-0000-0000-000000000a03', 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'north'))))$$, '23503', null, 'AC-ARA-004 another organisation''s area is refused');
 
 select throws_ok($$select public.set_boq_item_area_rate('21320000-0000-0000-0000-0000000000f1', '21320000-0000-0000-0000-000000000a03', 9)$$, '23503', null, 'AC-ARA-002 another organisation''s area is refused');
 select throws_ok($$select public.set_boq_item_area_rate('21320000-0000-0000-0000-0000000000f1', '21320000-0000-0000-0000-000000000a02', 0)$$, '22023', null, 'AC-ARA-002 a rate must be positive');

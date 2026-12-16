@@ -15,12 +15,10 @@ import type { AgeingBuckets } from '@/src/lib/finance/financePosition';
 import { BarList, ChartCard, MonthColumns, type BarRow, type ChartTone } from '@/src/components/dashboard/charts';
 import { WinRateCard } from '@/src/components/dashboard/WinRateCard';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
+import { CardLink } from './CardLink';
 import { openPipelineStages, stageCurrencyState } from './pipelineStages';
 
-const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-export const CardLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
-  <Link to={to} className={linkClass}><span>{children}</span><Icon name="chev" className="size-4" /></Link>
-);
+export { CardLink };
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
 const cnJoin = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(' ');

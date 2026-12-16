@@ -231,15 +231,19 @@ describe('DataTable grid engine', () => {
     expect(setItem.mock.calls.filter(([key]) => key === STORAGE_KEY)).toHaveLength(2);
   });
 
-  it('speaks Bahasa in its group toggle and resize handle, with no English default left', async () => {
+  it('speaks Bahasa in its group toggle, resize handle and scroll controls', async () => {
     desktop();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(280);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
     i18nextTest.addResourceBundle('id', 'ui', uiId, true, true);
     await act(async () => { await i18nextTest.changeLanguage('id'); });
     renderGrid({ groupBy: (row) => row.phase });
     const toggles = [screen.getByRole('button', { name: /Build/ }), screen.getByRole('button', { name: /Design/ })];
     for (const toggle of toggles) expect(toggle).toHaveAttribute('title', 'Tutup grup');
     expect(screen.getByRole('separator', { name: 'Ubah lebar kolom Project' })).toBeInTheDocument();
-    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group', 'Resize Project column'];
+    expect(screen.getByRole('button', { name: 'Gulir kolom ke kiri' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gulir kolom ke kanan' })).toBeInTheDocument();
+    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group', 'Resize Project column', 'Scroll columns left', 'Scroll columns right'];
     for (const label of english) {
       expect(screen.queryByText(label)).toBeNull();
       expect(screen.queryByRole('button', { name: label })).toBeNull();
@@ -248,5 +252,28 @@ describe('DataTable grid engine', () => {
     await userEvent.click(toggles[0]);
     expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
     expect(toggles[0]).toHaveAttribute('title', 'Buka grup');
+  });
+});
+
+describe('DataTable grid fitting with the pinned row menu', () => {
+  it('lets a figure column with a declared minimum give width back so the table fits before it scrolls', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(520);
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe() { this.callback([], this as unknown as ResizeObserver); }
+      disconnect() {}
+      unobserve() {}
+    });
+    const cols: Column<Row>[] = [
+      { key: 'name', header: 'Project', cell: row => row.name, size: 240, minSize: 200 },
+      { key: 'spent', header: 'Spent', kind: 'money', cell: () => '$1,780,000', size: 160, minSize: 112 },
+      { key: 'share', header: '% used', kind: 'percent', cell: () => '104%', size: 176, minSize: 128 },
+    ];
+    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={cols} rowKey={row => row.id} rowMenu={() => [{ label: 'Open', onClick: () => {} }]} />);
+    const widths = ['Project', 'Spent', '% used'].map((name) => Number(screen.getByRole('separator', { name: `Resize ${name} column` }).getAttribute('aria-valuenow')));
+    // The grid reserves one 40 px track for the pinned menu, leaving 480 px for data.
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(480);
+    expect(widths[1]).toBeGreaterThanOrEqual(112);
+    expect(widths[2]).toBeGreaterThanOrEqual(128);
   });
 });

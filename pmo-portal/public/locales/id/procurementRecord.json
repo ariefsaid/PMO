@@ -188,6 +188,8 @@
     "dueDate": "Tanggal jatuh tempo",
     "supplierReference": "Referensi supplier",
     "files": "berkas",
+    "paysBill": "Membayar tagihan {{bill}}",
+    "paysBillUnavailable": "Tagihan tidak dapat ditampilkan",
     "submitted": "Diajukan untuk persetujuan",
     "approved": "Disetujui",
     "returnedRejected": "Dikembalikan atau ditolak",

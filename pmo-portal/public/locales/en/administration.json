@@ -1,5 +1,7 @@
 {
-  "allSettings": { "readOnly": "View only. Open a setting to see who can change it." },
+  "allSettings": {
+    "readOnly": "View only. Open a setting to see who can change it."
+  },
   "fxListCountLine": "{{count}} exchange rates",
   "fxListLoadedCount": "{{count}} exchange rates loaded, more available",
   "integrationsPersonal": {
@@ -108,6 +110,8 @@
       "journalNone": "No bank or cash journal has been read from Odoo yet.",
       "journalProposed": "Proposed: {{name}}",
       "journalAccept": "Accept {{name}}",
+      "journalNoun": "journal",
+      "moreJournals": "Show more journals",
       "journalChoose": "Choose a journal",
       "journalSave": "Save",
       "journalFailed": "The journal could not be saved. Try again.",
@@ -268,6 +272,10 @@
       "waitSends": "Wait until every record has reached Odoo."
     },
     "projectLink": {
+      "planNoun": "analytic plan",
+      "accountNoun": "cost account",
+      "morePlans": "Show more analytic plans",
+      "moreAccounts": "Show more cost accounts",
       "title": "Odoo cost account",
       "loadFailed": "The Odoo link could not be loaded",
       "retry": "Retry",
@@ -734,7 +742,8 @@
         "profileCreateFailed": "Invitation email sent, account setup incomplete",
         "profileCreateFailedDetail": "{{email}} received the invitation email, but their member record was not created, so they are not in the member list yet. Invite the same address again: the pending invitation link is re-sent and the member record is attempted once more. If it fails the same way, tell your Operator.",
         "unconfirmed": "Could not confirm the invitation",
-        "unconfirmedDetail": "We could not confirm whether the invitation email went out — no answer came back from the server. What you typed is still here: check the address, then invite the same person again. If the first invite landed, you will be told it is already invited instead of getting a second email. If it keeps failing, tell your Operator."
+        "unconfirmedDetail": "We could not confirm whether the invitation email went out — no answer came back from the server. What you typed is still here: check the address, then invite the same person again. If the first invite landed, you will be told it is already invited instead of getting a second email. If it keeps failing, tell your Operator.",
+        "badName": "Enter the person's full name, up to 200 characters."
       },
       "statusError": {
         "seatLimit": "Your plan has no seats left",
@@ -766,9 +775,19 @@
         "clear": "Clear"
       },
       "viewSettings": "View settings",
-      "columnsLabel": "Columns"
+      "columnsLabel": "Columns",
+      "inviteForm": {
+        "fullName": "Full name",
+        "fullNameRequired": "Full name is required.",
+        "fullNameTooLong": "Use {{max}} characters or fewer."
+      }
     },
     "spendApprovers": {
+      "form": {
+        "personNoun": "person",
+        "personNounPlural": "people",
+        "morePeople": "Show more people"
+      },
       "tiers": {
         "switch": "Choose the approver by amount",
         "on": "The approver is chosen by amount.",
@@ -1027,7 +1046,7 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",
@@ -1281,7 +1300,10 @@
       "multiplier": "Use a number from 1 to 5.",
       "dayHours": "Use 1 to 24 hours.",
       "monthHours": "Use 1 to 744 hours."
-    }
+    },
+    "unnamedPerson": "Unnamed person",
+    "searchPerson": "Search by name, email or role",
+    "personNoun": "person"
   },
   "performanceIndices": {
     "title": "Cost and schedule performance",

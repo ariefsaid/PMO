@@ -93,8 +93,8 @@ vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks');
 vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
-  ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
-    <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
+  ClientMaterialSection: ({ workOrderId }: { workOrderId: string }) =>
+    <div data-testid="client-material-stub" data-wo={workOrderId} />,
 }));
 vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
   WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
@@ -647,10 +647,10 @@ describe('WorkOrderDetail', () => {
     expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
   });
-  it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', async () => {
+  it('FR-CSR-018 mounts the Client material section even if the complete allocation read fails, for a role that may view it', async () => {
+    h.alloc = q(undefined, { isError: true });
     const { unmount } = await renderPage('material');
     expect(screen.getByTestId('client-material-stub').getAttribute('data-wo')).toBe('w1');
-    expect(screen.getByTestId('client-material-stub').textContent).toBe('A1 · Pipe');
     unmount();
     h.canBilling = false;
     await renderPage('material');

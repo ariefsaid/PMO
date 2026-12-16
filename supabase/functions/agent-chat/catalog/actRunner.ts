@@ -33,7 +33,10 @@ export async function runCatalogAction(a: CatalogAction, args: Record<string, un
     const rpc = asRpc(ctx.supabase);
     if (!rpc) return { error: 'act: rpc is not available in this context' };
     const { data, error } = await rpc.rpc(a.target, payload);
-    if (error) return { refused: true, message: (error as { message?: string }).message ?? 'The database refused this change.', code: (error as { code?: string }).code };
+    const code = (error as { code?: string } | null)?.code;
+    // A report that changed after this change was prepared is never overwritten or replayed: nothing was saved, the person prepares it again from the current report.
+    if (error && code === 'DS002') return { refused: true, message: 'This site report changed after the change was prepared. Nothing was saved. Prepare the change again to see the current report.', code };
+    if (error) return { refused: true, message: (error as { message?: string }).message ?? 'The database refused this change.', code };
     return { ok: true, id: typeof data === 'string' ? data : (data as { id?: string } | null)?.id ?? null, link: a.link };
   }
   if (a.kind === 'insert') {

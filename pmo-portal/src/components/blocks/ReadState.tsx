@@ -56,10 +56,7 @@ export function ReadState<T>({
   children,
 }: ReadStateProps<T>): React.ReactNode {
   const phase = resolveReadState(query, { isEmpty });
-  const isRefreshing = query.isFetching === true
-    && phase.status !== 'loading'
-    && !(phase.status === 'ready' && phase.refreshError !== null);
-  const updatingStatus = isRefreshing
+  const updatingStatus = query.isFetching
     ? <p role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</p>
     : null;
 
@@ -91,6 +88,7 @@ export function ReadState<T>({
         quiet={quiet}
         titleAsPageHeading={!isRefresh && titleAsPageHeading}
         onRetry={onRetry}
+        retrying={query.isFetching}
       />
     );
     return wrapError ? wrapError(node) : node;

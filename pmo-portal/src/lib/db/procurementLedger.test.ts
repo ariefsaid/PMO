@@ -846,3 +846,36 @@ describe('#1671 vendor bill void — ledger projection', () => {
     expect(rows[0]).not.toHaveProperty('voided');
   });
 });
+
+describe('the payment row names the supplier bill it was recorded against (stored link only)', () => {
+  const bill = (id: string, vi: string, ref: string | null, amount: number) => ({
+    id, org_id: 'org-1', procurement_id: 'proc-1', vi_number: vi, status: 'Scheduled', invoice_date: '2026-05-10', created_at: '2026-05-10T08:00:00Z', po_id: null, reference_number: ref, amount,
+  }) as unknown as VIRow;
+  const pay = (invoiceId: string | null, amount = 300000) => ({
+    id: 'pay-1', org_id: 'org-1', procurement_id: 'proc-1', pay_number: 'PAY-001', reference_number: null, status: 'Scheduled', date: '2026-05-14', amount, invoice_id: invoiceId, created_at: '2026-05-14T08:00:00Z',
+  }) as PayRow;
+  const paymentOf = (detail: ProcurementDetail) => buildLedgerRows(detail).find((r) => r.type === 'Payment')!;
+
+  it('names the chosen bill by its VI number and supplier reference, and keeps the payment\'s own number and amount', () => {
+    const row = paymentOf(makeDetail({ invoices: [bill('vi-a', 'VI-1', 'INV-A', 450000), bill('vi-b', 'VI-2', 'INV-B', 450000)], payments: [pay('vi-b')] }));
+    expect(row.paidBill).toEqual({ kind: 'named', label: 'VI-2 · INV-B' });
+    expect(row.systemNumber).toBe('PAY-001');
+    expect(row.amount).toBe(300000);
+  });
+
+  it('does not guess a link from the amount: two bills of the same amount, the stored one is named', () => {
+    const row = paymentOf(makeDetail({ invoices: [bill('vi-a', 'VI-1', 'INV-A', 300000), bill('vi-b', 'VI-2', 'INV-B', 300000)], payments: [pay('vi-a', 300000)] }));
+    expect(row.paidBill).toEqual({ kind: 'named', label: 'VI-1 · INV-A' });
+  });
+
+  it('a payment with no stored bill link reads as no link, not as unavailable', () => {
+    const row = paymentOf(makeDetail({ invoices: [bill('vi-a', 'VI-1', 'INV-A', 450000)], payments: [pay(null)] }));
+    expect(row.paidBill).toEqual({ kind: 'none' });
+  });
+
+  it('a stored link whose bill cannot be shown here reads as unavailable and never shows the raw id', () => {
+    const row = paymentOf(makeDetail({ invoices: [bill('vi-a', 'VI-1', 'INV-A', 450000)], payments: [pay('vi-from-another-purchase')] }));
+    expect(row.paidBill).toEqual({ kind: 'unavailable' });
+    expect(JSON.stringify(row.paidBill)).not.toContain('vi-from-another-purchase');
+  });
+});

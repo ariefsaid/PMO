@@ -85,6 +85,7 @@
     "person": "Person",
     "allProjects": "All projects",
     "allPeople": "All people",
+    "unnamedPerson": "Unnamed person",
     "clearFilters": "Clear filters",
     "errorTitle": "Couldn't load timesheets",
     "errorSub": "Check your connection and try again.",

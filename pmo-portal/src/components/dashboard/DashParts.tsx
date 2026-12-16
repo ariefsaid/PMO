@@ -5,6 +5,7 @@ import { Card, CardHead } from '@/src/components/blocks/Card';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { cn } from '@/src/lib/ui/cn';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
@@ -32,6 +33,9 @@ export interface WaitRow {
   tone: DashTone;
 }
 
+/** A person's own task rows (added by `DashboardWaitsOnYou`) are a separate list, never part of a group count. */
+export const isPersonalRow = (row: WaitRow): boolean => row.id.startsWith('my-');
+
 const Chevron = () => <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />;
 
 /**
@@ -43,6 +47,8 @@ export const WaitsOnYou: React.FC<{
   pending?: boolean;
   error?: boolean;
   onRetry: () => void;
+  errorTitle?: string;
+  retrying?: boolean;
   /** Overrides the shared title ("Waits on you"). */
   title?: string;
   emptyLabel?: string;
@@ -66,12 +72,24 @@ export const WaitsOnYou: React.FC<{
   waiting?: boolean;
   /** A new read identity restarts the slow-wait message while this region stays pending. */
   readKey?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey }) => {
-  const badge = count && count !== linkCount ? count : undefined;
+  /** False while any read behind the groups is pending or failed: the group counts then read "at least", never as a final figure. */
+  queueComplete?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, errorTitle, retrying, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey, queueComplete = true }) => {
+  const badge = queueComplete && count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
+  const failure = error && <ListState variant="error" quiet
+    title={errorTitle ?? t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} retrying={retrying} />;
   const held = band ? 1 : skeletonRows;
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
+  // Decisions (the approval items in `lead`) and follow-up work (the other rows) are shown as two groups when both exist; a person's
+  // own tasks stay a third, always-visible list. With one group only, the plain list below is already the compact, intentional shape.
+  const personal = rows.filter(isPersonalRow);
+  const work = rows.filter((row) => !isPersonalRow(row));
+  const split = !band && !pending && !error && Boolean(lead) && (linkCount ?? 0) > 0 && work.length > 0;
+  if (split) {
+    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, count: badge, decisions: linkCount as number, complete: queueComplete }} />;
+  }
   return (
     <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
@@ -84,7 +102,7 @@ export const WaitsOnYou: React.FC<{
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} />
-          : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
+          : error && rows.length === 0 && !lead ? failure
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : (
                 <ul className={cn('divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
@@ -93,8 +111,75 @@ export const WaitsOnYou: React.FC<{
                 </ul>
               )}
         {(rows.length > 0 || lead) && (error
-          ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
+          ? failure
           : pending && !lead ? <ListState variant="loading" shape="items" rows={1} waiting={waiting} readKey={readKey} /> : null)}
+      </div>
+    </Card>
+  );
+};
+
+const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({ value, atLeast }) => {
+  const { t } = useTranslation('dashboard');
+  return (
+    <span className="rounded-full bg-muted px-1.5 text-control font-medium leading-5 text-foreground tabular" data-testid="group-count">
+      {value === undefined ? <><span aria-hidden>…</span><span className="sr-only">{t('home.groupUnknown', 'count not available yet')}</span></>
+        : atLeast ? <><span aria-hidden>{value}+</span><span className="sr-only">{t('home.groupAtLeast', { count: value, defaultValue: 'at least {{count}}' })}</span></>
+          : value}
+    </span>
+  );
+};
+
+/**
+ * The split queue (ReUI Tabs with count badges, example c-tabs-7: https://reui.io/components/tabs/c-tabs-7). Two parallel groups, labelled as
+ * what the person does (decide / follow up) and not as unique people or jobs: one record may fit both, so the groups add up to entries, not to
+ * distinct jobs. The summary line says what each count is. Arrow keys move between the two tabs and Enter or Space opens one.
+ */
+const WaitGroups: React.FC<{
+  title?: string; testId: string; className?: string; plain: boolean; actions?: React.ReactNode; lead: React.ReactNode;
+  work: WaitRow[]; personal: WaitRow[]; count?: number; decisions: number; complete: boolean;
+}> = ({ title, testId, className, plain, actions, lead, work, personal, count, decisions, complete }) => {
+  const { t } = useTranslation('dashboard');
+  const followUp = work.every((row) => typeof row.count === 'number') ? work.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
+  const [tab, setTab] = React.useState<'decide' | 'follow'>('decide');
+  const name = title ?? t('home.waits', 'Waits on you');
+  const mine = personal.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
+  const total = complete && count !== undefined && followUp !== undefined ? count : undefined;
+  return (
+    <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
+        <span className="inline-flex flex-col items-start gap-y-1">
+          <span className="whitespace-nowrap">{name}</span>
+          {total !== undefined ? <span data-testid="waits-count" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">{t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })}</span> : null}
+        </span>
+      </CardHead>
+      <div className="flex flex-col px-[var(--panel-inset)] pb-2">
+        <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
+          {complete && followUp !== undefined
+            ? (mine > 0
+              ? t('home.queueStripMine', { decisions, followUp, mine, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up · {{mine}} your own' })
+              : t('home.queueStrip', { decisions, followUp, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up' }))
+            : <span className="text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</span>}
+        </p>
+        {complete && followUp !== undefined && (
+          <details data-testid="waits-howcounted" className="pb-1 text-control text-muted-foreground">
+            <summary className="w-fit cursor-pointer font-medium text-primary-text">{t('home.howCounted', 'How this is counted')}</summary>
+            <p className="pt-1">{t('home.howCountedBody', 'Each entry is one line in a list below. A record that fits two lists is one entry in each.')}</p>
+          </details>
+        )}
+        <Tabs value={tab} onValueChange={(value) => setTab(value as 'decide' | 'follow')}>
+          <TabsList variant="line" aria-label={name} className="h-auto w-full justify-start gap-3 border-b border-border">
+            <TabsTrigger value="decide" className="min-h-11 flex-none px-2">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>
+            <TabsTrigger value="follow" className="min-h-11 flex-none px-2">{t('home.groupFollowUp', 'Follow-up work')}<GroupCount value={followUp} atLeast={!complete} /></TabsTrigger>
+          </TabsList>
+          <TabsContent value="decide"><ul className="divide-y divide-border">{lead}</ul></TabsContent>
+          <TabsContent value="follow"><ul className="divide-y divide-border">{work.map((row) => <WaitItem key={row.id} row={row} />)}</ul></TabsContent>
+        </Tabs>
+        {personal.length > 0 && (
+          <section aria-label={t('home.groupPersonal', 'Your own tasks')} className="mt-2 border-t border-border pt-2">
+            <h3 className="text-control font-semibold">{t('home.groupPersonal', 'Your own tasks')}</h3>
+            <ul className="divide-y divide-border">{personal.map((row) => <WaitItem key={row.id} row={row} />)}</ul>
+          </section>
+        )}
       </div>
     </Card>
   );
@@ -156,18 +241,22 @@ export const DashboardWaitsOnYou: React.FC<{
   overdueOnly?: boolean;
   skeletonRows?: number;
   tasksEnabled?: boolean;
+  /** The PM dashboard refreshes its project and personal tasks together. */
+  retryTasksWithQueue?: boolean;
   waiting?: boolean;
   readKey?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, waiting, readKey }) => {
+  /** False while any shared read behind the groups is pending or failed (the caller knows its sources). */
+  queueComplete?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
 
-  const taskRows = useMemo<WaitRow[]>(() => {
+  const taskRows = useMemo(() => {
     const open = (tasks.data ?? []).filter((task) => task.status !== 'Done');
     const overdueCount = open.filter((task) => task.end_date !== null && task.end_date < today).length;
     const dueTodayCount = open.filter((task) => task.end_date === today).length;
-    const next: WaitRow[] = [];
+    const next: (WaitRow & { count: number })[] = [];
 
     if (overdueCount > 0) {
       next.push({
@@ -190,10 +279,22 @@ export const DashboardWaitsOnYou: React.FC<{
     return next;
   }, [tasks.data, today, t]);
 
+  // With no cached rows a manual retry changes error to pending. isFetched
+  // distinguishes that retry from the initial load so the button keeps focus.
+  const taskRetrying = tasksEnabled && tasks.fetchStatus === 'fetching'
+    && (tasks.isError || (tasks.isPending && tasks.isFetched));
+  const taskError = tasksEnabled && tasks.isError;
   const retry = () => {
-    onRetry?.();
-    void tasks.refetch();
+    if (error) onRetry?.();
+    if (taskError || (tasksEnabled && error && retryTasksWithQueue)) void tasks.refetch({ cancelRefetch: false });
   };
+  // The supplied total covers the shared queue only. An unknown or partial
+  // source cannot be treated as zero when the personal rows are added.
+  const complete = tasksEnabled && !tasks.isPending && !taskError && !pending && !error
+    && rows.every((row) => typeof row.count === 'number');
+  const total = count !== undefined && complete
+    ? taskRows.reduce((sum, row) => sum + row.count, count)
+    : undefined;
   const rowsWithTasks = [...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
   const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';
   const readWaiting = waiting ?? pending;
@@ -205,7 +306,9 @@ export const DashboardWaitsOnYou: React.FC<{
       pending={pending || (tasks.isPending && rows.length === 0 && !lead)}
       waiting={readWaiting || taskWaiting}
       readKey={readKey}
-      error={error || (tasks.isError && rows.length === 0 && !lead)}
+      error={error || taskError || taskRetrying}
+      errorTitle={taskError && !error ? t('hub.engineer.tasksError', "Couldn't load your tasks") : undefined}
+      retrying={taskRetrying}
       onRetry={retry}
       title={title}
       emptyLabel={emptyLabel}
@@ -214,10 +317,11 @@ export const DashboardWaitsOnYou: React.FC<{
       actions={actions}
       className={className}
       plain={plain}
-      count={count}
+      count={total}
       linkCount={linkCount}
       band={band}
       skeletonRows={skeletonRows}
+      queueComplete={queueComplete !== false && complete}
     />
   );
 };

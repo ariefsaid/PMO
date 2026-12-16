@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField, personOption, personText } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { RosterWorker, SafetyDayDetail, SafetyFitnessCheck } from '@/src/lib/db/safetyDays';
-import { workerName } from './partHelpers';
+import { workerIdentity } from './partHelpers';
 
 /** Fitness check (FR-DSF-002/004): per rostered worker or named visitor, fit / not fit with a note; the check type is a client list. */
 export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWorker[]; editable: boolean; seePeople: boolean }> = ({ detail, roster, editable, seePeople }) => {
@@ -25,6 +25,10 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
   const typeLabel = (id: string | null) => types.data?.find((x) => x.id === id)?.label;
   const resultLabel = (r: SafetyFitnessCheck['result']) => t(`fitness.result.${r}`, { fit: 'Fit', not_fit: 'Not fit', not_checked: 'Not checked' }[r]);
   const pickable = roster.filter((w) => !detail.fitness.some((f) => f.worker_id === w.worker_id));
+  const unnamed = t('fitness.worker', 'Worker');
+  const options = useMemo(() => pickable.map((w) => personOption(workerIdentity(w), unnamed)), [pickable, unnamed]);
+  /** A saved row keeps the same words the option showed: name, then crew. A worker the viewer's roster no longer holds stays a plain "Worker". */
+  const savedWorker = (id: string | null) => { const w = roster.find((x) => x.worker_id === id); return w ? personText(workerIdentity(w), unnamed) : unnamed; };
   const canAdd = (workerId || visitor.trim()) && (result !== 'not_fit' || note.trim());
 
   const add = async () => {
@@ -48,12 +52,12 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
         {detail.fitness.map((f) => (
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="safety-fitness-row">
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-medium">{f.visitor_name ?? workerName(roster, f.worker_id, t('fitness.worker', 'Worker'))}</span>
+              <span className="font-medium">{f.visitor_name ?? savedWorker(f.worker_id)}</span>
               {typeLabel(f.check_type_id) && <span className="text-muted-foreground">{typeLabel(f.check_type_id)}</span>}
               <span>{resultLabel(f.result)}</span>
               {f.note && <span className="text-muted-foreground">{f.note}</span>}
             </span>
-            {editable && <Button variant="ghost" size="sm" aria-label={`${t('form.remove', 'Remove')} ${f.visitor_name ?? workerName(roster, f.worker_id, '')}`} onClick={() => void m.deleteFitness.mutateAsync(f.id).catch(fail)}>{t('form.remove', 'Remove')}</Button>}
+            {editable && <Button variant="ghost" size="sm" aria-label={`${t('form.remove', 'Remove')} ${f.visitor_name ?? savedWorker(f.worker_id)}`} onClick={() => void m.deleteFitness.mutateAsync(f.id).catch(fail)}>{t('form.remove', 'Remove')}</Button>}
           </li>
         ))}
       </ul>
@@ -64,8 +68,11 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
         )}
         <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
           {seePeople && pickable.length > 0 && (
-            <SelectField label={t('fitness.pickWorker', 'Worker on the roster')} value={workerId} onChange={setWorkerId}
-              options={[{ value: '', label: t('fitness.pickWorkerNone', 'Choose a worker') }, ...pickable.map((w) => ({ value: w.worker_id, label: w.display_name }))]} />
+            <Combobox searchSurface="person-picker" module="safety" label={t('fitness.pickWorker', 'Worker on the roster')} value={workerId || null}
+              selectedOption={workerId ? options.find((o) => o.value === workerId) ?? null : null}
+              onChange={setWorkerId} clearable onClear={() => setWorkerId('')}
+              loadOptions={() => Promise.resolve(options)} placeholder={t('fitness.pickWorkerNone', 'Choose a worker')}
+              searchPlaceholder={t('fitness.pickWorkerSearch', 'Search by name, crew or code')} noun={t('fitness.workerNoun', 'worker')} />
           )}
           {!workerId && <TextField label={t('fitness.visitor', 'Or a named visitor')} value={visitor} onChange={setVisitor} />}
           {(types.data?.length ?? 0) > 0 && (

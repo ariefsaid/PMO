@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import enProcurement from '@/public/locales/en/procurement.json';
 import idProcurement from '@/public/locales/id/procurement.json';
+import { pickOption } from '@/src/test/pickCombobox';
 import type { PoVariationWithLines } from '@/src/lib/db/subcontracts';
 
 const h = vi.hoisted(() => ({
@@ -119,7 +120,7 @@ describe('PoVariationsList', () => {
     h.workOrders = { data: [{ id: 'wo1', wo_number: 'WO-1', title: 'Fit-out', status: 'Active' }], isPending: false, isError: false, refetch: vi.fn() };
     renderList();
     const row = await screen.findByTestId('po-variation-var-1');
-    await user.selectOptions(within(row).getByLabelText('Client work order'), 'not-passed');
+    await pickOption(within(row).getByLabelText('Client work order'), /Not passed on/);
     await user.click(within(row).getByRole('button', { name: 'Save link' }));
     expect(await within(row).findByText('Give a reason this variation was not passed on.')).toBeInTheDocument();
     expect(h.mutations.linkVariation.mutateAsync).not.toHaveBeenCalled();

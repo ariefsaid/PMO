@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   useTable,
   type ColumnDef,
@@ -15,6 +15,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from '@/src/lib/ui/cn';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
@@ -65,6 +66,7 @@ export interface DataTableGridProps<Row> {
 }
 
 const ROW_MENU_COLUMN = '__row-menu';
+const ROW_MENU_WIDTH = 40;
 
 const INTERACTIVE = 'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]';
 
@@ -184,29 +186,77 @@ export function DataTableGrid<Row>({
   // Fit flexible columns to the scroller, retaining room for unwrapped figures and dates.
   // When those columns need more space, the table scrolls within its card.
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerId = useId();
   const [available, setAvailable] = useState<number>();
+  const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
+  const updateScrollEdges = useCallback((scroller: HTMLDivElement) => {
+    const { clientWidth, scrollWidth, scrollLeft } = scroller;
+    const max = scrollWidth - clientWidth;
+    const overflowing = clientWidth > 0 && max > 1;
+    const left = overflowing && scrollLeft > 0.5;
+    const right = overflowing && max - scrollLeft > 0.5;
+    setScrollEdges((current) => current.left === left && current.right === right ? current : { left, right });
+  }, []);
+
   useEffect(() => {
     const element = scrollerRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || undefined));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    if (!element) return;
+    const update = () => {
+      setAvailable(element.clientWidth || undefined);
+      updateScrollEdges(element);
+    };
+    const onScroll = () => updateScrollEdges(element);
+    const tableElement = element.querySelector('table');
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    observer?.observe(element);
+    if (tableElement) observer?.observe(tableElement);
+    if (!observer) window.addEventListener('resize', update);
+    element.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', update);
+      element.removeEventListener('scroll', onScroll);
+    };
+  }, [updateScrollEdges]);
+
+  const scrollColumns = (direction: -1 | 1) => {
+    const element = scrollerRef.current;
+    if (!element) return;
+    const pinned = Array.from(element.querySelectorAll<HTMLElement>('thead th[data-pinned]'))
+      .reduce((width, header) => width + header.offsetWidth, 0);
+    // Advance at most the uncovered viewport width so a pinned column never causes us to skip cells.
+    const step = Math.max(1, element.clientWidth - pinned);
+    const max = element.scrollWidth - element.clientWidth;
+    element.scrollLeft = Math.max(0, Math.min(max, element.scrollLeft + direction * step));
+    updateScrollEdges(element);
+  };
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
-  const fittedSize = useMemo(() => {
-    // A figure or date column with no set size takes what its content and header need, not the 190 px
-    // a text column starts from, so the name column keeps the width the figures do not use.
-    const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? (col.kind === 'date' || isNumericColumn(col) ? 96 : 190), contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
-    const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
-      ? base[index]
-      : Math.min(base[index], Math.max(columnMinSize(col) ?? 120, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''))));
-    // Reserve room for the row menu and table chrome when fitting the flexible columns.
-    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
-    const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
+  const fittedSizing = useMemo(() => {
+    const tracks = columns.map((col) => {
+      const unwrapped = col.kind === 'date' || isNumericColumn(col);
+      const declaredMin = columnMinSize(col);
+      const minSize = Math.max(declaredMin ?? 120, contentWidths[col.key]
+        ?? headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''));
+      const declaredMax = columnMaxSize(col);
+      const maxSize = declaredMax === undefined ? undefined : Math.max(declaredMax, minSize);
+      const saved = columnSizing[col.key];
+      const preferred = saved ?? columnDefaultSize(col) ?? (unwrapped ? 96 : 190);
+      const base = Math.min(maxSize ?? Infinity, Math.max(minSize, preferred));
+      // A saved width consumes space before flexible defaults are fitted. Figures and dates without
+      // an explicit minimum also keep their preferred width.
+      const shrinkable = saved === undefined && (!unwrapped || declaredMin !== undefined);
+      return { base, minSize, maxSize, slack: shrinkable ? base - minSize : 0 };
+    });
+    // ReUI's table width is the sum of these tracks and the pinned action track. Its filler only uses spare space.
+    const total = tracks.reduce((sum, track) => sum + track.base, rowMenu ? ROW_MENU_WIDTH : 0);
+    const room = tracks.reduce((sum, track) => sum + track.slack, 0);
     const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
-    return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
-  }, [columns, rowMenu, available, contentWidths]);
+    return tracks.map(({ base, minSize, maxSize, slack }) => ({
+      size: Math.max(minSize, Math.floor(base - slack * factor)), minSize, maxSize,
+    }));
+  }, [columns, columnSizing, rowMenu, available, contentWidths]);
 
   // Cached cells call the newest handler, not the one from the pass that painted them.
   const latest = useRef({ onActivate });
@@ -240,17 +290,16 @@ export function DataTableGrid<Row>({
       const title = col.label ?? spoken;
       const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
-      const minSize = Math.max(columnMinSize(col) ?? 120, contentWidths[col.key] ?? 0, headerMinWidth(title));
-      const maxSize = columnMaxSize(col);
+      const { size, minSize, maxSize } = fittedSizing[colIndex];
       return {
         id: col.key,
         accessorFn: (datum) => datum,
         enableSorting: sortableColumn(col),
         enablePinning: colIndex === 0,
         enableResizing: true,
-        size: fittedSize.get(col.key),
+        size,
         minSize,
-        ...(maxSize !== undefined ? { maxSize: Math.max(maxSize, minSize) } : {}),
+        ...(maxSize !== undefined ? { maxSize } : {}),
         meta: {
           headerTitle: title,
           headerAriaLabel: spoken || title,
@@ -258,7 +307,7 @@ export function DataTableGrid<Row>({
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
           cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip!', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap' : 'whitespace-normal!'),
-          fillWidth: colIndex === fillIndex,
+          fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
         },
         header: ({ column }) => (hint
           // A header's own hover hint (its definition) stays on the library header.
@@ -319,10 +368,10 @@ export function DataTableGrid<Row>({
         enableResizing: false,
         enableHiding: false,
         // 40px: the hand-built table's row-menu column, so both engines fit the same track.
-        size: 40,
-        minSize: 40,
-        maxSize: 40,
-        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: 'px-2' },
+        size: ROW_MENU_WIDTH,
+        minSize: ROW_MENU_WIDTH,
+        maxSize: ROW_MENU_WIDTH,
+        meta: { headerTitle: t('table.actions', { ns: 'projects', defaultValue: 'Actions' }), cellClassName: 'px-1.5' },
         header: () => <span className="sr-only">{t('table.actions', { ns: 'projects', defaultValue: 'Actions' })}</span>,
         cell: ({ row }) => {
           if (row.original.kind !== 'row') return null;
@@ -338,7 +387,7 @@ export function DataTableGrid<Row>({
       if (typeof def.cell === 'function') def.cell = stableRenderer(`${def.id}:cell`, def.cell);
     }
     return defs;
-  }, [columns, fittedSize, contentWidths, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
+  }, [columns, columnSizing, fittedSizing, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache, fillIndex]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -397,9 +446,33 @@ export function DataTableGrid<Row>({
         width: 'fixed',
       }}
     >
+      {(scrollEdges.left || scrollEdges.right) && (
+        <div className="flex justify-end gap-1 border-b border-border bg-card px-[var(--table-cell-inset)] py-1 print:hidden">
+          {([
+            { direction: -1, available: scrollEdges.left, label: t('ui:table.grid.scrollLeft', 'Scroll columns left') },
+            { direction: 1, available: scrollEdges.right, label: t('ui:table.grid.scrollRight', 'Scroll columns right') },
+          ] as const).map(({ direction, available: canScroll, label }) => (
+            <Button
+              key={direction}
+              variant="outline"
+              iconOnly
+              title={label}
+              aria-label={label}
+              aria-controls={scrollerId}
+              aria-disabled={!canScroll}
+              className="aria-disabled:opacity-50"
+              onClick={() => { if (canScroll) scrollColumns(direction); }}
+            >
+              <ChevronRightIcon aria-hidden="true" className={direction === -1 ? 'rotate-180' : undefined} />
+            </Button>
+          ))}
+        </div>
+      )}
       {/* Native horizontal overflow keeps wide tables reachable; normal lists grow with the page. */}
-      <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
+      <div id={scrollerId} ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
+        // PMO theme tokens are HSL channels. ReUI needs resolved colors to mask cells that scroll under a pin.
+        '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>td[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:h-10 [&_th]:whitespace-nowrap [&_tbody_tr[data-row-id^=group]>td]:h-10',
         // One row height per table: two lines when the first cell carries a name and a second line, else one.

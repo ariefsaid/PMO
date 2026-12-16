@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Breadcrumb, type BreadcrumbPart } from './Breadcrumb';
 import { NotificationBell } from './NotificationBell';
-import { AccountMenu } from './AccountMenu';
+import { DeferredAccountMenu } from './DeferredAccountMenu';
 
 interface ContextBarProps {
   breadcrumb: BreadcrumbPart[];
   onOpenPalette: () => void;
+  /** Start loading the palette code early: the search button was hovered or focused. */
+  onWarmPalette?: () => void;
   /** Tablet-width entry to the same full navigation drawer used by phone More. */
   onOpenMore?: () => void;
   moreOpen?: boolean;
@@ -21,6 +23,7 @@ interface ContextBarProps {
 export const ContextBar: React.FC<ContextBarProps> = React.memo(function ContextBar({
   breadcrumb,
   onOpenPalette,
+  onWarmPalette,
   onOpenMore,
   moreOpen = false,
   beforeBell,
@@ -30,7 +33,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
   return (
     <header
       className="z-30 flex items-center gap-3 rounded-t-[var(--shell-radius)] border border-border bg-[hsl(var(--surface-panel))] px-4"
-      style={{ height: 'var(--header-h)', gridArea: 'header' }}
+      style={{ minHeight: 'var(--header-h)', gridArea: 'header' }}
     >
       <Breadcrumb parts={breadcrumb} className="min-w-0 flex-1 overflow-hidden" />
 
@@ -52,6 +55,8 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
         aria-label={t('shell.contextBar.openCommandPalette', 'Open command palette')}
         aria-keyshortcuts="Meta+K Control+K"
         onClick={onOpenPalette}
+        onPointerEnter={onWarmPalette}
+        onFocus={onWarmPalette}
         className="touch-target cmdk-trigger max-[639px]:hidden flex h-8 min-h-8 min-w-[250px] pointer-coarse:min-h-11 items-center gap-2 rounded-lg border border-border hover:border-border bg-card px-3 text-control text-muted-foreground transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-[0_0_0_3px_hsl(var(--primary)/0.06)] max-[1101px]:min-w-8 max-[1101px]:w-9 pointer-coarse:max-[1101px]:min-w-11 max-[1101px]:justify-center max-[1101px]:px-0 [&_svg]:size-[15px]"
       >
         <Icon name="search" />
@@ -72,7 +77,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
       {/* The one responsive account menu owns identity, profile, theme, role-preview,
           legal and sign-out at every width (AC-ACCT-001). */}
       {/* From 1101px the sidebar foot carries the account menu; the bar keeps it below that. */}
-      <AccountMenu className="min-[1101px]:hidden" />
+      <DeferredAccountMenu className="min-[1101px]:hidden" />
     </header>
   );
 });

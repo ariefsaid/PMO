@@ -8,6 +8,9 @@
       "projects": "Proyek",
       "timesheets": "Timesheet",
       "finance": "Keuangan"
-    }
+    },
+    "railLoading": "Memuat navigasi…",
+    "railFailed": "Navigasi gagal dimuat.",
+    "railRetry": "Coba lagi"
   }
 }

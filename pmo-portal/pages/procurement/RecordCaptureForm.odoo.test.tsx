@@ -42,6 +42,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 import { queryClient } from '@/src/lib/queryClient';
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+import { pickCombobox } from '@/src/test/pickCombobox';
 
 const odoo = () => setTaskOwnership([{ domain: 'procurement', externalTier: 'odoo' }]);
 const featuresReady = () => { orgFeatures.state = { data: { procurement_full: true }, isLoading: false, isError: false, refetch: vi.fn() }; };
@@ -112,8 +113,8 @@ describe('payment form on an Odoo-owned org', () => {
     odoo();
     const onCreate = vi.fn(async () => undefined);
     render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Pay from' }), '9');
+    await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
+    await pickCombobox(userEvent, screen.getByRole('combobox', { name: 'Pay from' }), 'Bank BCA');
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: 'inv-1', journalId: '9' }));
   });
@@ -122,17 +123,18 @@ describe('payment form on an Odoo-owned org', () => {
     odoo();
     const onCreate = vi.fn(async (_input: unknown) => undefined);
     render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     expect(onCreate.mock.calls[0][0]).not.toHaveProperty('journalId');
   });
 
-  it('FR-OPP-044 a bill that needs attention is listed but cannot be chosen, and says to check it in Odoo', () => {
+  it('FR-OPP-044 a bill that needs attention is listed but cannot be chosen, and says to check it in Odoo', async () => {
     odoo();
     render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={vi.fn()} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
-    const option = screen.getByRole('option', { name: /VI-2.*check in Odoo first/i }) as HTMLOptionElement;
-    expect(option.disabled).toBe(true);
-    expect((screen.getByRole('option', { name: /VI-1/ }) as HTMLOptionElement).disabled).toBe(false);
+    await userEvent.click(screen.getByRole('combobox', { name: /Links to invoice/i }));
+    const option = await screen.findByRole('option', { name: /VI-2.*check in Odoo first/i });
+    expect(option).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: /VI-1/ })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('a PMO-owned org shows no journal choice', () => {
@@ -147,7 +149,7 @@ describe('AC-OPP-080 an action fails honestly while Odoo is unreachable', () => 
     odoo();
     const onCreate = vi.fn().mockRejectedValue(Object.assign(new Error('The external system could not be reached'), { code: 'external-unreachable' }));
     render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={[{ id: 'inv-1', reference_number: 'INV-1', vi_number: 'VI-1', invoice_date: '2026-01-02', erp_outstanding_amount: 500 }] as never} /></ToastProvider>);
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     const formError = await screen.findByTestId('record-capture-error');
     expect(formError).toHaveTextContent('Odoo is unreachable, try again.');

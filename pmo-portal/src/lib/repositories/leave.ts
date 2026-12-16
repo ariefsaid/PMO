@@ -1,11 +1,12 @@
 /** repositories/leave.ts (#2708) — the seam over leave requests (ADR-0017). Errors keep their Postgres code via `wrap`. */
 import * as leave from '@/src/lib/db/leave';
 import { wrap } from './repositoryErrors';
+import { leaveSettingsRepository } from './leaveSettings';
 
 export type { LeaveType, LeaveSettings, LeaveRequestRow, LeaveRequestInput, LeaveStatus } from '@/src/lib/db/leave';
 
 export const leaveRepository = {
-  settings: () => wrap(() => leave.getLeaveSettings()),
+  settings: leaveSettingsRepository.settings,
   setSettings: (s: leave.LeaveSettings) => wrap(() => leave.setLeaveSettings(s)),
   types: () => wrap(() => leave.listLeaveTypes()),
   createType: (name: string) => wrap(() => leave.createLeaveType(name)),

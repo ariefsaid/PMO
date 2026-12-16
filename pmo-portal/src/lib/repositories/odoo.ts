@@ -1,13 +1,11 @@
 /** Odoo repository (#1504 S5): the directory mirror read and the connection read. The browser never talks to Odoo; setup verbs go through `external-set-company`. */
 import { supabase } from '@/src/lib/supabase/client';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { wrap } from './repositoryErrors';
 import { erpSetupRequest } from './integrations';
 import { odooPaymentRef, odooRevenueDocumentRef } from '@/src/lib/adapterSeam/odoo/purchase/anchors';
 import type { ConnectionRecord } from '@/src/lib/adapterSeam/odoo/connectionState';
 import type { MirrorKind, ListMasterInput, MasterRecord, OdooConnectionRead, OdooRepository, PurchaseCommand, PurchaseCommandKind, RevenueCommand, RevenueCommandKind, OdooCreditNote } from './contracts/odoo';
-
-// ilike pattern inside a double-quoted PostgREST value: commas and parens are then literal. LIKE wildcards get a `\` escape, then `\` and `"` are escaped for the quoting.
-const likeAny = (s: string) => `"%${s.replace(/[\\%_]/g, '\\$&').replace(/[\\"]/g, '\\$&')}%"`;
 
 const COMMAND_KINDS: ReadonlySet<string> = new Set<PurchaseCommandKind>(['purchase-order', 'goods-receipt', 'purchase-invoice', 'payment']);
 const DAY_MS = 86_400_000;

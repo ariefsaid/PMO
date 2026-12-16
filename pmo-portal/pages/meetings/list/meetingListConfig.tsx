@@ -95,13 +95,14 @@ export function meetingFilterDefs(
   projectOptions: Array<{ value: string; label: string }>,
   projectFilter: string,
   projectsLoaded: boolean,
+  unresolvedLabel = '…',
 ): ListFilterDef[] {
   const options = [...projectOptions];
   if (projectFilter && !options.some((o) => o.value === projectFilter)) {
     options.push({
       value: projectFilter,
       // Until the projects have loaded the choice may yet resolve, so it is not called unavailable.
-      label: projectsLoaded ? t('meetings.filters.unavailableProject', 'Unavailable project') : '…',
+      label: projectsLoaded ? t('meetings.filters.unavailableProject', 'Unavailable project') : unresolvedLabel,
     });
   }
   return [

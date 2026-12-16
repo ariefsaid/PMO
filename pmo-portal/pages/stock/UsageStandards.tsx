@@ -1,13 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ExportButton } from '@/src/components/export';
@@ -63,6 +64,14 @@ const UsageStandards: React.FC = () => {
   const lookupsFailed = items.isError || units.isError;
   const state: 'loading' | 'empty' | 'error' | undefined = list.isError || lookupsFailed ? 'error'
     : list.isPending || items.isPending || units.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+  // Retry only a read that failed and is idle; a press while it runs sends nothing (#3546).
+  const inflight = useRef(new Set<string>());
+  const retry = (key: string, r: { isError: boolean; isFetching?: boolean; refetch: () => unknown }) => {
+    if (!r.isError || r.isFetching || inflight.current.has(key)) return;
+    inflight.current.add(key);
+    void Promise.resolve(r.refetch()).finally(() => inflight.current.delete(key));
+  };
+  const countsFailed = counts.isError && !list.isError && !lookupsFailed;
   const filtered = Boolean(values.item || values.unit || values.archived || search.trim());
 
   const errorCopy = (err: unknown, operation: 'create' | 'update' | 'archive'): SubmitError => {
@@ -93,7 +102,7 @@ const UsageStandards: React.FC = () => {
         const n = counts.data[r.id] ?? 0;
         return n === 0
           ? <span className="text-warning-foreground">{t('columns.matchesNone', 'No lines')}</span>
-          : <span className="tabular-nums">{t('columns.matchesLines', '{{n}} lines', { n })}</span>;
+          : <span className="tabular-nums">{t('columns.matchesLines', n === 1 ? '{{count}} line' : '{{count}} lines', { count: n })}</span>;
       } },
       { key: 'status', header: t('columns.status', 'Status'), cell: (r) => (r.archivedAt ? <StatusPill variant="neutral">{t('archivedBadge', 'Archived')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('active', 'Active')}</span>) },
     ];
@@ -135,7 +144,7 @@ const UsageStandards: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('filters.item', 'Item'),
         ariaLabel: t('filters.item', 'Item'),
-        module: 'stock', searchSurface: 'stock-usage-standards', resultCount: rows.length,
+        module: 'stock', searchSurface: 'stock-usage-standards', resultCount: state === 'loading' || state === 'error' ? undefined : rows.length,
       }}
       filterBuilder={<ListFilterChips
         defs={filterDefs}
@@ -156,6 +165,10 @@ const UsageStandards: React.FC = () => {
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('title', 'Usage standards')} /> }}
       showing={{ shown: rows.length, total: list.data?.total ?? rows.length }}
     >
+      {countsFailed && (
+        <ListState variant="error" quiet title={t('countsFailed.title', 'Match counts could not be loaded')} sub={t('countsFailed.sub', 'You can still review the standards below.')}
+          retryLabel={t('countsFailed.retry', 'Retry match counts')} retrying={counts.isFetching} onRetry={() => retry('counts', counts)} />
+      )}
       <DataTable<UsageStandardRow>
         rows={rows}
         columns={columns}
@@ -166,7 +179,7 @@ const UsageStandards: React.FC = () => {
         state={state}
         total={state === undefined ? list.data?.total : undefined}
         pagination={{ page, pageSize: USAGE_STANDARDS_PAGE_SIZE, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
-        onRetry={() => { void list.refetch(); void counts.refetch(); void items.refetch(); void units.refetch(); }}
+        onRetry={() => { retry('list', list); retry('items', items); retry('units', units); }}
         emptyTitle={filtered ? t('emptyFiltered', 'No standards match these filters') : t('empty', 'No usage standards yet')}
         emptySub={filtered ? undefined : t('emptySub', 'Add one, for example welding rod per dia-inch welded.')}
         rowMenu={canEdit || canArchive ? rowMenu : undefined}
@@ -228,6 +241,7 @@ const StandardForm: React.FC<{
     validate, idPrefix: 'usage-standard-form', requiredFields: ['itemId', 'workUnit', 'qtyPerUnit'], module: 'stock',
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };
+  const itemChoices = items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
   const chosen = items.find((i) => i.id === form.values.itemId);
   const summary = (['itemId', 'workUnit', 'boqCodePrefix', 'qtyPerUnit', 'marginPct'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
@@ -243,9 +257,9 @@ const StandardForm: React.FC<{
       submitLabel={isEdit ? t('form.submitEdit', 'Save changes') : t('form.submitNew', 'Add standard')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <SelectField id={f.item.id} label={t('form.item', 'Consumable')} required value={f.item.value} onChange={f.item.onChange} onBlur={f.item.onBlur} error={f.item.error}
+        <Combobox searchSurface="stock-item-picker" module="stock" id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
           disabled={isEdit} helper={isEdit ? t('form.itemLocked', 'To change the item, archive this standard and add a new one.') : undefined}
-          placeholder={t('form.itemPlaceholder', 'Choose an item')} options={items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))} />
+          placeholder={t('form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.unit.id} label={t('form.workUnit', 'Unit of work')} required helper={t('form.workUnitHelp', 'Matched to the contract line unit, ignoring case and spaces.')}
           value={f.unit.value} onChange={f.unit.onChange} onBlur={f.unit.onBlur} error={f.unit.error} fullWidth />
         <TextField id={f.prefix.id} label={t('form.prefix', 'Contract line code starts with (optional)')} helper={t('form.prefixHelp', 'Leave empty to apply to every contract line with this unit.')}

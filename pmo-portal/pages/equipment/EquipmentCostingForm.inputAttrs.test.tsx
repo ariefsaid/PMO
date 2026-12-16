@@ -13,6 +13,9 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   usePreviewCosting: () => h.preview,
   useSaveCosting: () => h.save,
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({
+  useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }),
+}));
 
 const asset = { id: 'a1', code: 'EX-200', name: 'Excavator 200', default_unit: 'hours', org_id: 'o1' } as unknown as EquipmentAssetRow;
 const current = {

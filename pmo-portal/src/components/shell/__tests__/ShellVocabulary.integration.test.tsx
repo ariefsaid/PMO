@@ -47,8 +47,11 @@ vi.mock('@/src/components/shell', async (importOriginal) => ({
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
 import { ShellChrome } from '@/App';
 
-// The palette loads on first open; warm it so the cold jsdom import is not inside findByRole's 1 s.
-beforeAll(async () => { await import('@/src/components/shell/CommandPalette'); }, 60_000);
+// The app preloads the desktop rail on entry. This vocabulary test mounts ShellChrome directly.
+// RailSlot tests cover a cold import, including focus and recovery.
+beforeAll(async () => {
+  await Promise.all([import('@/src/components/shell/Rail'), import('@/src/components/shell/CommandPalette')]);
+}, 60_000);
 
 const LocationProbe = () => { const loc = useLocation(); return <output data-testid="location">{loc.pathname + loc.search}</output>; };
 /** `App` mounts a QueryClientProvider above the shell (#2699's price-visibility sync reads the cache). */
@@ -64,7 +67,7 @@ describe('UXS-006 localized shell vocabulary', () => {
     await i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', resources: { en: { common: en }, id: { common: id } } });
     const user = userEvent.setup();
     render(withQueryClient(<I18nextProvider i18n={i18n}><MemoryRouter><AgentRuntimeProvider><ShellChrome /><LocationProbe /></AgentRuntimeProvider></MemoryRouter></I18nextProvider>));
-    const rail = screen.getByRole('navigation', { name: /primary navigation|navigasi utama/i });
+    const rail = await screen.findByRole('navigation', { name: /primary navigation|navigasi utama/i });
     expect(within(rail).getByRole('link', { name: /^Tugas Saya/ })).toBeVisible();
     expect(within(rail).queryByRole('link', { name: 'Supplier' })).not.toBeInTheDocument();
     expect(document.querySelector('#rail-my-tasks-hint')).toBeNull();

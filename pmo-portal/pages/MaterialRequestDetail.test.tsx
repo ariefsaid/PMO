@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
@@ -45,6 +46,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (on = true)
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [{ id: 'u-author', full_name: 'Eli Engineer' }, { id: 'u-approver', full_name: 'Pia Manager' }, { id: 'u-away', full_name: 'Finn Away' }] }),
 }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
@@ -78,6 +80,29 @@ describe('material request detail', () => {
     h.waiting = { data: [{ requestId: 'r1', stepPosition: 2, role: 'Project Manager', label: 'Check 2', actingFor: null, submittedAt: '2026-11-19T08:05:00Z' }] };
     h.req = { data: request(), isPending: false, isError: false, refetch: vi.fn() };
     h.decide.mutateAsync = vi.fn().mockResolvedValue(undefined);
+  });
+
+  it('returns to approvals through the record Back action when opened from that queue', async () => {
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
+  });
+
+  it('keeps the queue destination when the opened request is unavailable', async () => {
+    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('link', { name: 'Back to approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
   });
 
   it('AC-MRQ recovery offers retry and a list destination when a request is absent', async () => {
@@ -200,7 +225,7 @@ describe('material request detail', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const confirm = screen.getAllByRole('button', { name: 'Approve' }).at(-1)!;
     expect(confirm).toBeEnabled();
-    await userEvent.selectOptions(screen.getByLabelText(/Warehouse the material leaves from/), 'w1');
+    await pickOption(screen.getByLabelText(/Warehouse the material leaves from/), /Main/);
     await userEvent.click(confirm);
     expect(h.decide.mutateAsync).toHaveBeenCalledWith({ id: 'r1', position: 3, decision: 'approve', reason: undefined, sourceWarehouseId: 'w1' });
   });

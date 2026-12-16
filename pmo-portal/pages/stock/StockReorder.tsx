@@ -1,11 +1,13 @@
 import { InsetSection } from '@/src/components/blocks/RecordSection';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -67,6 +69,7 @@ const StockReorder: React.FC = () => {
 
   const item = (items.data ?? []).find((i) => i.id === itemId);
   const unitCode = stockUnitCode((units.data ?? []).find((u) => u.id === item?.unit_id)?.code ?? '', t);
+  const suggestionRetry = lookupRecovery(suggestion);
   const s = suggestion.data;
   const q = (v: string) => formatQuantity(v, loc);
 
@@ -111,7 +114,10 @@ const StockReorder: React.FC = () => {
       .filter((r) => !warehouseId || r.warehouseId === warehouseId)
       .filter((r) => !text || `${r.itemCode} ${r.itemName} ${r.warehouseCode}`.toLowerCase().includes(text));
   }, [loaded, warehouseId, search]);
-  const state: 'loading' | 'empty' | 'error' | undefined = worklist.isError ? 'error' : worklist.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+  const retry = lookupRecovery(worklist);
+  const state: 'loading' | 'empty' | 'error' | undefined = retry.visible ? 'error' : worklist.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+
+  const unknown = state === 'loading' || state === 'error';
 
   const columns: Column<BelowReorderRow>[] = useMemo(() => {
     const cols: Column<BelowReorderRow>[] = [
@@ -160,7 +166,7 @@ const StockReorder: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('reorder.worklist.columns.item'),
         ariaLabel: t('reorder.worklist.columns.item'),
-        module: 'stock', searchSurface: 'stock-reorder', resultCount: rows.length,
+        module: unknown ? undefined : 'stock', searchSurface: unknown ? undefined : 'stock-reorder', resultCount: unknown ? undefined : rows.length,
       }}
       filterBuilder={<ListFilterChips
         defs={filterDefs}
@@ -179,14 +185,14 @@ const StockReorder: React.FC = () => {
       }}
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
-      showing={{ shown: rows.length, total: loaded.length }}
+      showing={unknown ? undefined : { shown: rows.length, total: loaded.length }}
     >
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
       <h2 className="mb-2 text-base font-semibold">{t('reorder.worklist.title')}</h2>
       {state === 'loading' && <ListState variant="loading" rows={4} framed />}
       {state === 'error' && (
-        <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void worklist.refetch()} />
+        <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} retrying={retry.retrying} onRetry={retry.button.onClick} />
       )}
       {state === 'empty' && <ListState variant="empty" icon="folder" title={t('reorder.worklist.emptyTitle')} sub={t('reorder.worklist.emptySub')} />}
       {state === undefined && (
@@ -208,17 +214,18 @@ const StockReorder: React.FC = () => {
         {(!itemId || !warehouseId) && <p className="mb-3 text-control text-muted-foreground">{t('reorder.panel.pick')}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <ItemPicker label={t('reorder.panel.item')} value={itemId || null} onChange={(v) => pick(v, warehouseId)} />
-          <SelectField
+          <WarehouseField
             label={t('reorder.panel.warehouse')}
             value={warehouseId}
             onChange={(v) => pick(itemId, v)}
-            options={(warehouses.data ?? []).map(whOption)}
+            warehouses={warehouses.data ?? []}
+            clearable
             placeholder={t('reorder.panel.warehousePlaceholder')}
           />
         </div>
 
-        {itemId && warehouseId && suggestion.isPending && <div className="mt-3"><ListState variant="loading" rows={2} /></div>}
-        {itemId && warehouseId && suggestion.isError && (
+        {itemId && warehouseId && suggestion.isPending && !suggestionRetry.visible && <div className="mt-3"><ListState variant="loading" rows={2} /></div>}
+        {itemId && warehouseId && suggestionRetry.visible && (
           <div className="mt-3">
             {/* C1: a failed suggestion is a read that can be re-run, not a bare sentence. */}
             <ListState
@@ -226,7 +233,7 @@ const StockReorder: React.FC = () => {
               title={t('reorder.panel.suggestionFailed', "Couldn't load the reorder suggestion")}
               sub={t('states.errorSub')}
               retryLabel={t('actions.retry')}
-              onRetry={() => void suggestion.refetch()}
+              retrying={suggestionRetry.retrying} onRetry={suggestionRetry.button.onClick}
             />
           </div>
         )}

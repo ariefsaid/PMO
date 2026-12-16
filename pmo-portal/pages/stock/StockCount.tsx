@@ -8,6 +8,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Combobox, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -334,10 +335,10 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           <div data-testid="stock-count-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid>
-              <SelectField label={t('form.warehouse')} required value={warehouseId} onChange={handleWarehouseChange}
-                options={usable.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.warehouse} />
+              <WarehouseField label={t('form.warehouse')} required value={warehouseId} onChange={handleWarehouseChange}
+                warehouses={usable} placeholder={t('form.warehousePlaceholder')} error={errors.warehouse} />
               {kind === 'count' && countProjectId && (
-                <Combobox
+                <Combobox searchSurface="work-order-picker" module="stock"
                   id="stock-count-work-order"
                   label={t('count.workOrder')}
                   value={workOrderId || null}

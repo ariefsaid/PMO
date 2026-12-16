@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
@@ -7,7 +8,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -16,6 +17,7 @@ import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
 import { useImprestFloatPages, useImprestPositions, useEstablishFloat } from '@/src/hooks/useImprest';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useUsers } from '@/src/hooks/useUsers';
 import { FLOAT_PAGE_SIZE, getPosition, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
@@ -72,6 +74,9 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const { toast } = useToast();
   const navigate = useNavigate();
   const establish = useEstablishFloat();
+  // The establishing RPC stamps the organisation's default currency, so that is the limit's unit; never a guessed fallback.
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const { data: projects } = useProjectPickerOptions();
   const { data: users, isPending: usersPending, isError: usersError, refetch: refetchUsers } = useUsers();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -91,7 +96,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   // Finance members, plus the chosen project's manager (the server's eligibility rule, DD-IMP-7).
   const managerId = (projects ?? []).find((p) => p.id === form.values.projectId)?.project_manager_id ?? null;
   const custodianOptions = useMemo(
-    () => offerablePeople(users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => ({ value: u.id, label: u.full_name })),
+    () => offerablePeople(users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => personOption(u)),
     [users, managerId],
   );
   const projectField = form.fieldProps('projectId');
@@ -118,11 +123,11 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       submitLabel={t('imprest:establish.submit', 'Set up site cash')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} submitError={submitError}>
       <FormGrid>
-        <Combobox id={projectField.id} label={t('imprest:establish.project', 'Project')} required noun={t('imprest:establish.projectNoun', 'project')}
+        <Combobox searchSurface="project-picker" module="imprest" id={projectField.id} label={t('imprest:establish.project', 'Project')} required noun={t('imprest:establish.projectNoun', 'project')}
           value={projectField.value || null} selectedOption={projectOptions.find((o) => o.value === projectField.value) ?? null}
           loadOptions={() => Promise.resolve(projectOptions)}
           onChange={(value) => { form.setValues({ projectId: value, custodianId: '' }); }} error={projectField.error} />
-        <Combobox id={custodianField.id} label={t('imprest:establish.custodian', 'Custodian')} required noun={t('imprest:establish.custodianNoun', 'custodian')}
+        <Combobox searchSurface="person-picker" module="imprest" id={custodianField.id} label={t('imprest:establish.custodian', 'Custodian')} required noun={t('imprest:establish.custodianNoun', 'custodian')}
           value={custodianField.value || null} selectedOption={custodianOptions.find((o) => o.value === custodianField.value) ?? null}
           disabled={!form.values.projectId}
           helper={!form.values.projectId ? t('imprest:establish.chooseProjectFirst', 'Choose a project to see eligible custodians.') : undefined}
@@ -131,7 +136,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           emptyMessage={(query) => query ? undefined : t('imprest:establish.noEligibleCustodians', 'No eligible custodians: add a Finance user or assign a project manager.')}
           loadOptions={() => Promise.resolve(custodianOptions)}
           onChange={(value) => form.setValue('custodianId', value)} error={custodianField.error} />
-        <TextField label={t('imprest:establish.amount', 'Limit')} required inputMode="decimal" {...amountField} />
+        <NumberField label={t('imprest:establish.amount', 'Limit')} required inputMode="decimal" prefix={currency} {...amountField} />
       </FormGrid>
     </EntityFormModal>
   );
@@ -152,7 +157,7 @@ const ImprestFloatsPage: React.FC = () => {
   const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);
   const custodiansQuery = useUsers();
   const custodianOptions = useMemo(() => (custodiansQuery.data ?? [])
-    .map((person) => ({ value: person.id, label: person.full_name }))
+    .map((person) => personOption(person))
     .sort((a, b) => a.label.localeCompare(b.label)), [custodiansQuery.data]);
   const filters = useMemo(() => ({
     ...(search.trim() ? { search: search.trim() } : {}),

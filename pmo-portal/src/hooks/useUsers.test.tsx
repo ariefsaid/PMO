@@ -100,9 +100,9 @@ describe('useUserMutations', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useUserMutations(), { wrapper: wrap(client) });
     await act(async () => {
-      await result.current.invite.mutateAsync({ email: 'new@example.com', role: 'Engineer' });
+      await result.current.invite.mutateAsync({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' });
     });
-    expect(profile.inviteUser).toHaveBeenCalledWith({ email: 'new@example.com', role: 'Engineer' });
+    expect(profile.inviteUser).toHaveBeenCalledWith({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['users'] });
   });
 
@@ -122,7 +122,7 @@ describe('useUserMutations', () => {
   it.each([
     ['updateRole', (m: ReturnType<typeof useUserMutations>) => m.updateRole.mutateAsync({ id: 'u2', role: 'Project Manager' })],
     ['assignManager', (m: ReturnType<typeof useUserMutations>) => m.assignManager.mutateAsync({ id: 'u2', managerId: null })],
-    ['invite', (m: ReturnType<typeof useUserMutations>) => m.invite.mutateAsync({ email: 'n@x.com', role: 'Engineer' })],
+    ['invite', (m: ReturnType<typeof useUserMutations>) => m.invite.mutateAsync({ fullName: 'Nia Baru', email: 'n@x.com', role: 'Engineer' })],
     ['setStatus', (m: ReturnType<typeof useUserMutations>) => m.setStatus.mutateAsync({ id: 'u2', status: 'disabled', orgId: 'org-1' })],
   ])('%s refetches the assignee and project-manager pickers', async (_name, run) => {
     const client = freshClient();

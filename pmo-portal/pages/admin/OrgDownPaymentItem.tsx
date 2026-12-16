@@ -93,7 +93,7 @@ export default function OrgDownPaymentItem() {
                 }}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
               </div>
             )}
-            <Combobox
+            <Combobox searchSurface="erp-item-picker" module="administration"
               label={t('uxs11.downPaymentItemLabel', 'Down payment item')}
               value={draft || null}
               selectedOption={selected}

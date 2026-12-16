@@ -351,6 +351,7 @@
     "paidShare": "{{percent}} paid"
   },
   "common": {
+    "remove": "Remove",
     "loading": "Loading…",
     "retry": "Retry"
   },

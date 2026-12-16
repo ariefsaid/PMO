@@ -12,12 +12,10 @@ import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format'
 import type { BudgetCategory, ExpenseClaimInput, ExpenseKind, ExpenseLineInput, ExpenseType } from '@/src/lib/db/expenseClaims';
 import { RECEIPT_INPUT_ACCEPT } from '@/src/lib/db/expenseReceipts';
 import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadiness';
-import { floatChoiceOptions } from '@/src/lib/imprest/floatDisplay';
-import { useImprestFloatChoices } from '@/src/hooks/useImprest';
+import { ExpenseFloatField } from './ExpenseFloatField';
 import { expenseTypeLabel } from './expenseLabels';
 import { AdvanceLoadNotice } from './AdvanceLoadNotice';
-import { ProjectLoadNotice } from './ProjectLoadNotice';
-import type { ProjectLoad } from './useProjectChoices';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import type { OwnAdvanceOptions } from './useOwnAdvanceOptions';
 import { DateField } from '@/src/components/blocks/fields';
 
@@ -82,12 +80,9 @@ export interface ExpenseCaptureRecoveryView {
 
 export interface ExpenseClaimFormModalProps {
   kind: ExpenseKind;
-  projectOptions: { value: string; label: string }[];
   advanceOptions: { value: string; label: string }[];
   /** Load state of `advanceOptions`: a NEW claim is not saved while it is pending or failed (unknown is not "no advance"). */
   advanceLoad: Pick<OwnAdvanceOptions, 'isPending' | 'isError' | 'refetch'>;
-  /** Load state of `projectOptions`; while unresolved the project choice cannot be saved. */
-  projectLoad: ProjectLoad;
   categoryPrecedents?: ExpenseCategoryPrecedent[];
   captureRecovery?: ExpenseCaptureRecoveryView | null;
   initial?: ExpenseClaimFormInitial;
@@ -97,7 +92,7 @@ export interface ExpenseClaimFormModalProps {
 }
 
 export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
-  kind, projectOptions, projectLoad, advanceOptions, advanceLoad, categoryPrecedents = [], captureRecovery = null, initial, onClose, onOpenSavedDraft, onSubmit,
+  kind, advanceOptions, advanceLoad, categoryPrecedents = [], captureRecovery = null, initial, onClose, onOpenSavedDraft, onSubmit,
 }) => {
   const { t } = useTranslation();
   const validate = useMemo(
@@ -146,17 +141,6 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
   const amountField = form.fieldProps('amount');
   const advanceField = form.fieldProps('advanceId');
   const floatField = form.fieldProps('imprestFloatId');
-  // #1515: an advance is charged to a site float on creation; a Draft can be moved to another float or released in edit.
-  const floatChoices = useImprestFloatChoices(
-    kind === 'advance' || initial ? form.values.projectId || undefined : undefined, (form.values.budgetCategory || null) as BudgetCategory | null,
-  ).data;
-  const floatOptions = useMemo(() => {
-    const options = floatChoiceOptions(floatChoices ?? []);
-    if (initial?.imprestFloatId && !options.some((o) => o.value === initial.imprestFloatId)) {
-      options.unshift({ value: initial.imprestFloatId, label: t('imprest:form.currentFloat', 'The site cash it is charged to') });
-    }
-    return options;
-  }, [floatChoices, initial?.imprestFloatId, t]);
   const expenseDateField = form.fieldProps('expenseDate');
   const expenseTypeField = form.fieldProps('expenseType');
   const expenseDescriptionField = form.fieldProps('expenseDescription');
@@ -194,11 +178,10 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
   const recoveryPending = Boolean(captureRecovery?.draftSaved && captureRecovery.phase !== 'complete');
 
   const advancesNotReady = kind === 'claim' && !initial && (advanceLoad.isPending || advanceLoad.isError);
-  const projectsNotReady = projectLoad.isPending || projectLoad.isError;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (advancesNotReady || projectsNotReady) return;
+    if (advancesNotReady) return;
     void form.handleSubmit(async (values) => {
       const input: ExpenseClaimInput = {
         kind,
@@ -251,7 +234,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
       onClose={() => { if (!recoveryPending) onClose(); }}
       loading={form.isSubmitting}
       dirty={form.isDirty || receiptFile !== null}
-      submitDisabled={!form.isComplete || advancesNotReady || projectsNotReady}
+      submitDisabled={!form.isComplete || advancesNotReady}
       errorSummary={errorSummary}
       submitError={saveError}
     >
@@ -338,21 +321,20 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
           <TextField id={titleField.id} label={t('expenses.form.title.label', 'Title')} required value={titleField.value}
             onChange={(value) => { setTitleManuallyEdited(true); titleField.onChange(value); }} onBlur={titleField.onBlur} error={titleField.error}
             placeholder={t('expenses.form.title.placeholder', 'e.g. Site visit, week 41')} fullWidth disabled={recoveryPending} />
-          <SelectField id={projectField.id} label={t('expenses.form.project.label', 'Project')} value={projectField.value}
-            disabled={recoveryPending}
+          <ProjectSearchField id={projectField.id} label={t('expenses.form.project.label', 'Project')} value={projectField.value}
+            noneLabel={t('expenses.form.project.none', 'Overhead (no project)')} disabled={recoveryPending}
             onChange={(v) => {
+              if (v === projectField.value) return;
               projectField.onChange(v);
               form.setValue('imprestFloatId', '');
               if (!categoryManuallyEdited) {
                 const precedent = categoryPrecedents.find((item) => item.projectId === v);
                 form.setValue('budgetCategory', precedent?.budgetCategory ?? '');
               }
-            }} onBlur={projectField.onBlur}
-            options={[{ value: '', label: t('expenses.form.project.none', 'Overhead (no project)') }, ...projectOptions]} />
-          <ProjectLoadNotice projects={projectLoad} />
+            }} />
           <SelectField id={categoryField.id} label={t('expenses.form.category.label', 'Budget category')} value={categoryField.value}
             disabled={recoveryPending}
-            onChange={(v) => { setCategoryManuallyEdited(true); categoryField.onChange(v); form.setValue('imprestFloatId', ''); }} onBlur={categoryField.onBlur} options={categoryOptions}
+            onChange={(v) => { setCategoryManuallyEdited(true); categoryField.onChange(v); }} onBlur={categoryField.onBlur} options={categoryOptions}
             helper={t('expenses.form.category.helper', "Decides who approves: spend within the project's budget for this category goes to the project's approver.")} />
           {!initial && !categoryManuallyEdited && currentCategoryPrecedent && (
             <p className="col-span-full text-control text-muted-foreground" role="note">
@@ -363,11 +345,9 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
             <TextField id={amountField.id} label={t('expenses.form.amount.label', 'Amount')} required inputMode="decimal"
               value={amountField.value} onChange={amountField.onChange} onBlur={amountField.onBlur} error={amountField.error} />
           )}
-          {(kind === 'advance' || initial) && floatOptions.length > 0 && (
-            <SelectField id={floatField.id} label={t('imprest:form.chargeToFloat', 'Charge to site cash')} value={floatField.value}
-              onChange={(v) => floatField.onChange(v)} onBlur={floatField.onBlur} disabled={recoveryPending}
-              options={[{ value: '', label: t('imprest:form.noFloat', 'Not charged to site cash') }, ...floatOptions]}
-              helper={t('imprest:form.helper', 'Cash paid out of site cash held by the custodian.')} />
+          {(kind === 'advance' || initial) && (projectField.value || floatField.value) && (
+            <ExpenseFloatField key={projectField.value} id={floatField.id} project={projectField.value} category={(categoryField.value || null) as BudgetCategory | null}
+              value={floatField.value} onChange={floatField.onChange} disabled={recoveryPending} />
           )}
           {kind === 'claim' && <AdvanceLoadNotice advances={advanceLoad} />}
           {kind === 'claim' && advanceOptions.length > 0 && (

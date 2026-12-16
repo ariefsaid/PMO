@@ -8,7 +8,9 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -17,7 +19,7 @@ import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useIssuableProjects, useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrdersForStock, useReturnable, useWoTransferRefresh } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useTransferSettings } from '@/src/hooks/useStockTransfers';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -27,6 +29,7 @@ import { stockWorkOrderTransferRepository } from '@/src/lib/repositories/stockWo
 
 interface LineState { key: number; itemId: string; quantity: string }
 const PROJECT_KINDS = new Set(['site', 'yard', 'staging']);
+const itemOption = (r?: { itemId: string; itemCode: string; itemName: string; unitCode: string }) => (r ? { value: r.itemId, label: `${r.itemCode} - ${r.itemName}`, sub: r.unitCode, wrapLabel: true } : null);
 const woLabel = (w: { wo_number?: string | null; title?: string | null; id: string }): string => [w.wo_number, w.title].filter(Boolean).join(' - ') || w.id;
 
 /** Move leftover from one work order to another: a return from the first and an issue to the second, one document (#2691). Off until an Admin turns it on. */
@@ -40,7 +43,7 @@ const StockWorkOrderTransfer: React.FC = () => {
   const settings = useTransferSettings();
   const orgId = useAuth().currentUser?.org_id ?? '';
   const { realRole, effectiveRole } = useEffectiveRole();
-  const projects = useIssuableProjects();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const warehouses = useStockWarehouses(false);
   const requestId = useRef(crypto.randomUUID());
   const nextKey = useRef(2);
@@ -65,6 +68,7 @@ const StockWorkOrderTransfer: React.FC = () => {
     () => (warehouses.data ?? []).filter((w) => PROJECT_KINDS.has(w.kind) && (w as { project_id?: string | null }).project_id === projectId && (isAdmin || mine.keeps(w.id))),
     [warehouses.data, projectId, isAdmin, mine],
   );
+  const woOption = (w: { id: string; wo_number?: string | null; title?: string | null }) => ({ value: w.id, label: woLabel(w), wrapLabel: true });
   const held = useMemo(() => new Map((returnable.data ?? []).map((r) => [r.itemId, r])), [returnable.data]);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const toName = wos.find((w) => w.id === to);
@@ -121,22 +125,26 @@ const StockWorkOrderTransfer: React.FC = () => {
       <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (validate()) setConfirm(true); }} noValidate>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         <FormGrid>
-          <SelectField label={t('workOrderTransfer.project')} required value={projectId} onChange={(v) => { setProjectId(v); setFrom(''); setTo(''); setLocation(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
-            options={(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))} placeholder={t('workOrderTransfer.projectPlaceholder')} error={errors.project} />
-          <SelectField label={t('workOrderTransfer.from')} required value={from} onChange={(v) => { setFrom(v); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
-            options={wos.map((w) => ({ value: w.id, label: woLabel(w) }))} placeholder={t('workOrderTransfer.woPlaceholder')} error={errors.from} />
-          <SelectField label={t('workOrderTransfer.to')} required value={to} onChange={setTo}
-            options={wos.filter((w) => w.id !== from).map((w) => ({ value: w.id, label: woLabel(w) }))} placeholder={t('workOrderTransfer.woPlaceholder')} error={errors.to} />
-          <SelectField label={t('workOrderTransfer.location')} required value={location} onChange={setLocation} helper={t('workOrderTransfer.locationHelp')}
-            options={places.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.location} />
+          <ProjectSearchField label={t('workOrderTransfer.project')} required statuses={['Ongoing Project']} value={projectId} selected={pickedProject}
+            onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setFrom(''); setTo(''); setLocation(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
+            noneLabel={t('workOrderTransfer.projectPlaceholder')} error={errors.project} />
+          <Combobox searchSurface="work-order-picker" module="stock" label={t('workOrderTransfer.from')} required value={from || null} selectedOption={wos.filter((w) => w.id === from).map(woOption)[0] ?? null}
+            onChange={(v) => { setFrom(v); if (v === to) setTo(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
+            loadOptions={() => Promise.resolve(wos.map(woOption))} placeholder={t('workOrderTransfer.woPlaceholder')} noun="work order" error={errors.from} />
+          <Combobox searchSurface="work-order-picker" module="stock" label={t('workOrderTransfer.to')} required value={to || null} selectedOption={wos.filter((w) => w.id === to).map(woOption)[0] ?? null}
+            onChange={setTo} loadOptions={() => Promise.resolve(wos.filter((w) => w.id !== from).map(woOption))} placeholder={t('workOrderTransfer.woPlaceholder')} noun="work order" error={errors.to} />
+          <WarehouseField label={t('workOrderTransfer.location')} required value={location} onChange={setLocation} helper={t('workOrderTransfer.locationHelp')}
+            warehouses={places} placeholder={t('form.warehousePlaceholder')} error={errors.location} />
         </FormGrid>
         {from && returnable.data && returnable.data.length === 0 && <p role="status" className="text-sm">{t('workOrderTransfer.nothingHeld')}</p>}
         <ul className="space-y-3">{lines.map((l, i) => {
           const h = l.itemId ? held.get(l.itemId) : undefined;
           return (
             <FramedListItem inset key={l.key} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
-              <SelectField label={`${t('form.item')} ${i + 1}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })}
-                options={(returnable.data ?? []).map((r) => ({ value: r.itemId, label: `${r.itemCode} - ${r.itemName}` }))} placeholder={t('workOrderTransfer.itemPlaceholder')}
+              <Combobox searchSurface="stock-item-picker" module="stock" label={`${t('form.item')} ${i + 1}`} required value={l.itemId || null}
+                selectedOption={itemOption(held.get(l.itemId)) ?? (l.itemId && returnable.data ? { value: l.itemId, label: t('workOrderTransfer.itemGone'), wrapLabel: true } : null)} onChange={(v) => setLine(l.key, { itemId: v })}
+                loadOptions={() => Promise.resolve((returnable.data ?? []).flatMap((r) => itemOption(r) ?? []))}
+                placeholder={t('workOrderTransfer.itemPlaceholder')} noun="item"
                 helper={h ? t('workOrderTransfer.available', { qty: formatQuantity(h.quantity, loc), unit: h.unitCode }) : undefined} error={errors[`item${l.key}`]} />
               <TextField label={`${t('form.quantity')} ${i + 1}`} required inputMode="decimal" value={l.quantity} onChange={(v) => setLine(l.key, { quantity: v })} error={errors[`qty${l.key}`]} />
               {lines.length > 1 && <Button variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine')}</Button>}

@@ -1,0 +1,846 @@
+{
+  "schema": "field-meanings/v1",
+  "about": "Declared meaning for the local field check (scripts/check-field-bindings.mjs, rules in docs/ux/field-bindings.md). A component name or a label never makes a use valid. Meaning comes from the stored key, the options source and the value the option stores.",
+  "controls": {
+    "SelectField": {
+      "kind": "native-select"
+    },
+    "select": {
+      "kind": "native-select"
+    },
+    "Combobox": {
+      "kind": "search-select"
+    },
+    "TextField": {
+      "kind": "free-text"
+    },
+    "input": {
+      "kind": "free-text"
+    },
+    "TextArea": {
+      "kind": "narrative"
+    },
+    "textarea": {
+      "kind": "narrative"
+    },
+    "NumberField": {
+      "kind": "number"
+    },
+    "DateField": {
+      "kind": "date"
+    },
+    "ItemPicker": {
+      "kind": "search-select",
+      "entity": "item",
+      "stores": "id"
+    },
+    "MaterialItemCombobox": {
+      "kind": "search-select",
+      "entity": "item",
+      "stores": "id"
+    },
+    "ProjectSearchField": {
+      "kind": "search-select",
+      "entity": "project",
+      "stores": "id"
+    },
+    "WorkOrderPicker": {
+      "kind": "search-select",
+      "entity": "workOrder",
+      "stores": "id"
+    },
+    "MicrosoftDocumentPicker": {
+      "kind": "external-reference"
+    },
+    "OdooItemPicker": {
+      "kind": "external-reference"
+    },
+    "CrewChoice": {
+      "kind": "search-select",
+      "entity": "crew",
+      "stores": "id"
+    },
+    "CompanyChoice": {
+      "kind": "search-select",
+      "entity": "company",
+      "stores": "id"
+    },
+    "DocumentChoice": {
+      "kind": "search-select",
+      "entity": "document",
+      "stores": "id"
+    },
+    "WarehouseField": {
+      "kind": "search-select",
+      "entity": "warehouse",
+      "stores": "id"
+    },
+    "ExpenseFloatCombobox": {
+      "kind": "search-select",
+      "entity": "imprestFloat",
+      "stores": "id"
+    },
+    "ExpenseFloatField": {
+      "kind": "search-select",
+      "entity": "imprestFloat",
+      "stores": "id"
+    }
+  },
+  "memberControls": [
+    {
+      "file": "pmo-portal/src/components/shadcn/menu.tsx",
+      "export": "Menu",
+      "member": "RadioGroup",
+      "option": "RadioItem",
+      "kind": "radio-group"
+    }
+  ],
+  "nativeInputTypesNotText": [
+    "checkbox",
+    "radio",
+    "file",
+    "range",
+    "hidden",
+    "submit",
+    "button",
+    "color",
+    "date",
+    "time",
+    "datetime-local",
+    "month",
+    "week",
+    "number"
+  ],
+  "entities": {
+    "project": {
+      "growing": true,
+      "keys": [
+        "projectId",
+        "project"
+      ],
+      "codeKeys": [
+        "projectCode"
+      ],
+      "sources": [
+        "useProjects",
+        "useProjectPickerOptions",
+        "useProjectsPage",
+        "useIssuableProjects",
+        "useProjectSearch"
+      ]
+    },
+    "item": {
+      "growing": true,
+      "keys": [
+        "itemId",
+        "stockItemId",
+        "item",
+        "materialId"
+      ],
+      "codeKeys": [
+        "itemCode",
+        "sku",
+        "materialCode",
+        "stockItemCode"
+      ],
+      "sources": [
+        "useStockItems",
+        "useStockItemsPage",
+        "useStockItemSearch",
+        "useStockItemsByIds"
+      ]
+    },
+    "warehouse": {
+      "growing": true,
+      "keys": [
+        "warehouseId",
+        "fromWarehouseId",
+        "toWarehouseId",
+        "locationId",
+        "warehouse",
+        "toWarehouse",
+        "fromWarehouse"
+      ],
+      "codeKeys": [
+        "warehouseCode",
+        "locationCode"
+      ],
+      "sources": [
+        "useStockWarehouses",
+        "useKeptLocations",
+        "useMyStockLocations",
+        "useMySupervisedSites"
+      ]
+    },
+    "workOrder": {
+      "growing": true,
+      "keys": [
+        "workOrderId",
+        "woId",
+        "workOrder"
+      ],
+      "codeKeys": [
+        "workOrderNumber",
+        "workOrderCode",
+        "woNumber"
+      ],
+      "sources": [
+        "useProjectWorkOrders",
+        "useWorkOrders",
+        "useAllWorkOrders",
+        "useOpenWorkOrdersForHome"
+      ]
+    },
+    "workItem": {
+      "growing": true,
+      "keys": [
+        "boqItemId",
+        "workItemId",
+        "workOrderLineId",
+        "allocationId"
+      ],
+      "codeKeys": [
+        "boqItemCode",
+        "workItemCode"
+      ],
+      "sources": [
+        "useIssuableWorkItems"
+      ]
+    },
+    "company": {
+      "growing": true,
+      "keys": [
+        "companyId",
+        "vendorId",
+        "clientId",
+        "supplierId",
+        "vendorCompanyId"
+      ],
+      "codeKeys": [
+        "companyCode",
+        "vendorCode",
+        "clientCode"
+      ],
+      "sources": [
+        "useCompanies",
+        "useCompaniesPage",
+        "useCompanyOptions",
+        "useClientCompanies"
+      ]
+    },
+    "person": {
+      "growing": true,
+      "keys": [
+        "personId",
+        "userId",
+        "assigneeId",
+        "receiverId",
+        "receiver",
+        "workerId",
+        "approverId",
+        "profileId",
+        "responsibleId",
+        "managerId",
+        "projectManagerId"
+      ],
+      "codeKeys": [
+        "employeeCode",
+        "personCode",
+        "employeeNumber"
+      ],
+      "sources": [
+        "useAssignableProfiles",
+        "useProjectManagers",
+        "useUsers",
+        "usePeople",
+        "useManagedPeople",
+        "useCrewWorkers",
+        "useProfiles"
+      ]
+    },
+    "crew": {
+      "growing": true,
+      "keys": [
+        "crewId",
+        "crew"
+      ],
+      "codeKeys": [
+        "crewCode"
+      ],
+      "sources": [
+        "useCrews",
+        "useWorkOrderCrews"
+      ]
+    },
+    "section": {
+      "growing": false,
+      "boundedBy": "parent work order",
+      "keys": [
+        "sectionId",
+        "section"
+      ],
+      "codeKeys": [
+        "sectionCode"
+      ],
+      "sources": [
+        "useLiveSections",
+        "useWorkOrderSections",
+        "useSectionStages"
+      ]
+    },
+    "document": {
+      "growing": true,
+      "keys": [
+        "documentId",
+        "document"
+      ],
+      "codeKeys": [],
+      "sources": [
+        "useDocuments"
+      ]
+    },
+    "imprestFloat": {
+      "growing": true,
+      "keys": [
+        "imprestFloatId",
+        "floatId"
+      ],
+      "codeKeys": [],
+      "sources": [
+        "useExpenseFloatSearch"
+      ]
+    }
+  },
+  "currency": {
+    "keys": [
+      "currency",
+      "currencyCode",
+      "currencyId",
+      "baseCurrency",
+      "paymentCurrency"
+    ]
+  },
+  "narrative": {
+    "keys": [
+      "note",
+      "notes",
+      "reason",
+      "comment",
+      "comments",
+      "remarks",
+      "description",
+      "details",
+      "message",
+      "title",
+      "name",
+      "address",
+      "phone",
+      "email",
+      "summary",
+      "body",
+      "text",
+      "label",
+      "subject",
+      "explanation"
+    ]
+  },
+  "external": {
+    "keys": [
+      "reference",
+      "clientReference",
+      "externalRef",
+      "externalReference",
+      "manifestNumber",
+      "invoiceNumber",
+      "vendorInvoiceNumber",
+      "poNumber",
+      "taxNumber",
+      "npwp",
+      "heatNumber",
+      "serialNumber",
+      "url",
+      "link",
+      "documentUrl"
+    ]
+  },
+  "bounded": {
+    "keys": [
+      "status",
+      "kind",
+      "type",
+      "priority",
+      "severity",
+      "slipType",
+      "direction",
+      "category",
+      "unit",
+      "role"
+    ]
+  },
+  "bindings": [
+    {
+      "file": "pmo-portal/pages/work-order-detail/InspectionsSection.tsx",
+      "key": "kind",
+      "freeText": true,
+      "reason": "third_party_inspections.test_kind is a plain text column (at most 100 characters, no enum or lookup table in the schema): a narrative test description."
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/SurveyModal.tsx",
+      "key": "role",
+      "freeText": true,
+      "reason": "A survey participant may have no account; the role is their external job title (customer representative, supervisor, surveyor), typed data stored with the name, not a PMO role."
+    },
+    {
+      "file": "pmo-portal/pages/procurement/LinePlanTable.tsx",
+      "key": "workOrderId",
+      "resolves": {
+        "entity": "workOrder",
+        "stores": "id"
+      },
+      "reason": "The options are the order's own project work orders, passed in by the parent and already bounded by that project (lineWorkOrderChoices adds only a held cancelled one); the option value is the work order id and the empty choice means same as the request."
+    },
+    {
+      "file": "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx",
+      "key": "poId",
+      "resolves": {
+        "entity": "purchaseOrder",
+        "stores": "id"
+      },
+      "reason": "The options are now a server-searched page of subcontract purchase orders (searchSubcontractPos, narrowed for a project manager to their managed projects); the option value is the purchase order id."
+    },
+    {
+      "file": "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx",
+      "key": "boqItemId",
+      "resolves": {
+        "entity": "workItem",
+        "stores": "id"
+      },
+      "reason": "The options are the contract (BOQ) items of the one chosen purchase order from getPoPosition, so the list is bounded by that order; the option value is the BOQ item id."
+    },
+    {
+      "file": "pmo-portal/pages/ProfileSettings.tsx",
+      "key": "languageChoice",
+      "preference": "language",
+      "expect": {
+        "control": "pmo-portal/src/components/blocks/fields/index.ts",
+        "kind": "native-select",
+        "optionSource": "languageOptions",
+        "writer": "setLanguageChoice",
+        "state": {
+          "type": "LocaleChoice"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/pages/ProfileSettings.tsx",
+          "type": "LocaleChoice"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/pages/ProfileSettings.tsx",
+      "key": "textDraft",
+      "preference": "text-size",
+      "expect": {
+        "control": "pmo-portal/src/components/blocks/fields/index.ts",
+        "kind": "native-select",
+        "optionSource": "inline",
+        "writer": "setTextDraft",
+        "state": {
+          "initial": "textSize",
+          "hook": "useTextSize"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTextSize.ts",
+          "type": "TextSize"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/src/components/shell/AccountMenu.tsx",
+      "key": "theme",
+      "preference": "theme",
+      "expect": {
+        "control": "pmo-portal/src/components/shadcn/menu.tsx",
+        "kind": "radio-group",
+        "optionSource": "inline",
+        "writer": "setTheme",
+        "state": {
+          "hook": "useTheme"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTheme.ts",
+          "type": "Theme"
+        }
+      },
+      "mount": {
+        "file": "pmo-portal/src/components/shell/DeferredAccountMenu.tsx",
+        "export": "DeferredAccountMenu",
+        "loads": "AccountMenu"
+      }
+    },
+    {
+      "file": "pmo-portal/src/components/shell/AccountMenu.tsx",
+      "key": "textSize",
+      "preference": "text-size",
+      "expect": {
+        "control": "pmo-portal/src/components/shadcn/menu.tsx",
+        "kind": "radio-group",
+        "optionSource": "TEXT_SIZES",
+        "writer": "setTextSize",
+        "state": {
+          "hook": "useTextSize"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTextSize.ts",
+          "type": "TextSize"
+        }
+      },
+      "mount": {
+        "file": "pmo-portal/src/components/shell/DeferredAccountMenu.tsx",
+        "export": "DeferredAccountMenu",
+        "loads": "AccountMenu"
+      }
+    },
+    {
+      "file": "pmo-portal/src/components/equipment/AssetSearchField.tsx",
+      "key": "value",
+      "assetPicker": "shared",
+      "expect": {
+        "owner": "AssetSearchField"
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/EquipmentUsage.tsx",
+      "key": "assetFilter",
+      "assetPicker": "register",
+      "expect": {
+        "owner": "EquipmentUsagePage",
+        "value": "assetFilter",
+        "onChange": "(v) => setAssetFilter(v)",
+        "module": "equipment",
+        "flow": [
+          "setFilter('asset', next ?? '')",
+          "useEquipmentUsage({ from: weekStart, to: weekEnd, ...(assetFilter ? { assetId: assetFilter } : {}) })"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/EquipmentUsage.tsx",
+      "key": "assetId",
+      "assetPicker": "register",
+      "expect": {
+        "owner": "EquipmentUsagePage",
+        "value": "draftRow.assetId",
+        "onChange": "(v) => setDraftRow((d) => ({ ...d, assetId: v }))",
+        "module": "equipment",
+        "required": true,
+        "flow": [
+          "setAdded((rows) => [...rows, { assetId: draftRow.assetId!, projectId: draftRow.projectId!, kind: draftRow.kind, attribution: draftRow.attribution }])",
+          "save.mutateAsync(input)"
+        ],
+        "destination": {
+          "variable": "input",
+          "type": "UsageInput",
+          "key": "asset_id",
+          "value": "row.assetId"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/RentalInvoiceCheck.tsx",
+      "key": "asset",
+      "assetPicker": "rented",
+      "expect": {
+        "owner": "RentalInvoiceCheck",
+        "value": "asset || null",
+        "onChange": "(v) => { clear(); setAsset(v ?? ''); }",
+        "module": "equipment",
+        "rentedOnly": true,
+        "flow": [
+          "check.mutateAsync({ assetId: asset, from, to, invoice: amount, reason: includeReason ? reason : undefined })"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/WorkOrderEquipmentSection.tsx",
+      "key": "picked",
+      "assetPicker": "unassigned",
+      "expect": {
+        "owner": "WorkOrderEquipmentSection",
+        "value": "picked",
+        "onChange": "(assetId) => setPicked(assetId)",
+        "module": "workOrders",
+        "excludeIds": "takenIds",
+        "scopeFlow": [
+          "const q = useWorkOrderEquipment(workOrderId);",
+          "const rows = useMemo(() => q.data?.rows ?? [], [q.data]);",
+          "const takenIds = useMemo(() => rows.map((row) => row.asset_id), [rows]);"
+        ],
+        "flow": [
+          "assign.mutateAsync({ work_order_id: workOrderId, asset_id: picked })"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/AdministrationDocumentCategories.tsx",
+      "key": "hidden",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "CategoryCard",
+        "value": "''",
+        "writer": "(key) => { if (key) setHidden((h) => [...h, key]); }",
+        "input": "jobRoleOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "filter": "jobRoleOptions.filter((o) => o.value !== 'administrator' && !hidden.includes(o.value))",
+        "flow": [
+          "onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/MaterialRequestSettings.tsx",
+      "key": "jobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "ChainEditor",
+        "value": "s.jobRole ?? ''",
+        "writer": "(v) => { const base = baseLevelOf(v); edit(i, base ? { jobRole: v, role: base } : { jobRole: null }); }",
+        "input": "jobRoleOptions",
+        "tiers": [
+          "manager",
+          "officer"
+        ],
+        "flow": [
+          "m.setChain.mutateAsync(steps)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin/OrderJobRolesSection.tsx",
+      "key": "pick",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "OrderJobRolesSection",
+        "value": "pick",
+        "writer": "setPick",
+        "input": "allOptions",
+        "tiers": [
+          "manager",
+          "officer"
+        ],
+        "filter": "useMemo(() => allOptions.filter((o) => !current.includes(o.value)), [allOptions, current])",
+        "flow": [
+          "setKeys([...current, pick])",
+          "save.mutateAsync(current)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx",
+      "key": "ownerJobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "WorkOrderCloseoutTemplate",
+        "value": "row.ownerJobRole",
+        "writer": "(v) => update(row.key, { ownerJobRole: v })",
+        "input": "ownerOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "flow": [
+          "r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/CloseoutSection.tsx",
+      "key": "ownerJobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "CloseoutBody",
+        "value": "item.ownerJobRole ?? ''",
+        "writer": "(ownerRole) => { setRefusal(null); void assignOwner.mutateAsync({ itemId: item.id, ownerRole }).catch(explain); }",
+        "input": "ownerOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin-users/UserForms.tsx",
+      "key": "value",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "RoleFormModal",
+        "value": "builtInField.value",
+        "writer": "(v) => builtInField.onChange(v)",
+        "input": "builtInOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "anchor": true,
+        "flow": [
+          "form.fieldProps('builtIn')",
+          "onSubmitBuiltIn(user, values.builtIn === '' ? null : values.builtIn)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/ImprestFloats.tsx",
+      "key": "project",
+      "readFilter": {
+        "owner": "ImprestFloatsPage",
+        "source": "useProjectPickerOptions",
+        "sourceFile": "pmo-portal/src/hooks/useProjects.ts",
+        "entity": "project",
+        "stores": "id",
+        "local": "projectId",
+        "options": "projectOptions.map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError }))",
+        "sourceCall": "const projectsQuery = useProjectPickerOptions();",
+        "optionFlow": [
+          "const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);"
+        ],
+        "read": [
+          "useImprestFloatPages(page, filters)",
+          "projectId ? { projectId } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/MaterialRequests.tsx",
+      "key": "workOrderId",
+      "readFilter": {
+        "owner": "MaterialRequestsPage",
+        "source": "useAllWorkOrders",
+        "sourceFile": "pmo-portal/src/hooks/useWorkOrders.ts",
+        "entity": "workOrder",
+        "stores": "id",
+        "local": "workOrderId",
+        "options": "workOrderOptions.map((option) => ({ ...option, disabled: workOrdersQuery.isPending || workOrdersQuery.isError }))",
+        "sourceCall": "const workOrdersQuery = useAllWorkOrders(view === 'all');",
+        "optionFlow": [
+          "const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({ value: workOrder.id, label: [workOrder.wo_number, workOrder.title].filter(Boolean).join(' · ') })), [workOrdersQuery.data]);"
+        ],
+        "read": [
+          "useMaterialRequestPages(filter, page, view === 'all')",
+          "workOrderId ? { workOrderId } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/TimesheetReview.tsx",
+      "key": "project",
+      "readFilter": {
+        "owner": "TimesheetReviewPage",
+        "source": "useProjectPickerOptions",
+        "sourceFile": "pmo-portal/src/hooks/useProjects.ts",
+        "entity": "project",
+        "stores": "id",
+        "local": "projectId",
+        "options": "projectOptions.filter((option) => option.value).map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError }))",
+        "sourceCall": "const projectsQuery = useProjectPickerOptions();",
+        "optionFlow": [
+          "const projectOptions = useMemo(() => { const projects = projectsQuery.data ?? []; return [{ value: '', label: t('timesheets:review.allProjects', 'All projects') }, ...projects.map((p) => ({ value: p.id, label: projectDisplayName(p) }))]; }, [projectsQuery.data, t]);"
+        ],
+        "read": [
+          "projectId && !sheet.entries.some((e) => e.project_id === projectId)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/stock/StockOnHand.tsx",
+      "key": "warehouse",
+      "readFilter": {
+        "owner": "StockOnHand",
+        "source": "useStockWarehouses",
+        "sourceFile": "pmo-portal/src/hooks/useStock.ts",
+        "entity": "warehouse",
+        "stores": "id",
+        "local": "warehouseId",
+        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))",
+        "sourceCall": "const warehouses = useStockWarehouses(false);",
+        "read": [
+          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !belowOnly)",
+          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, belowOnly)"
+        ]
+      }
+    }
+  ],
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source. A bounded choice binds the caller’s tiers and key destination to a verified finite catalogue and its option builder. Read filters name the renderer, allowed option source, selected value and read destination separately from record writes.",
+  "numeric": {
+    "keys": [
+      "quantity",
+      "qty",
+      "amount",
+      "price",
+      "rate",
+      "hours",
+      "minutes",
+      "percent",
+      "percentage",
+      "weight",
+      "count",
+      "length",
+      "width",
+      "height",
+      "budget",
+      "cost",
+      "value",
+      "total",
+      "startTime",
+      "endTime",
+      "time",
+      "on",
+      "date",
+      "dueDate"
+    ]
+  },
+  "assetPicker": {
+    "file": "pmo-portal/src/components/equipment/AssetSearchField.tsx",
+    "component": "AssetSearchField",
+    "control": "pmo-portal/src/components/blocks/fields/index.ts",
+    "hook": {
+      "file": "pmo-portal/src/hooks/useEquipmentAssetSearch.ts",
+      "name": "useEquipmentAssetSearch"
+    },
+    "repository": {
+      "index": "pmo-portal/src/lib/repositories/index.ts",
+      "file": "pmo-portal/src/lib/repositories/equipment.ts",
+      "export": "equipmentRepository"
+    },
+    "source": {
+      "file": "pmo-portal/src/lib/db/equipment.ts",
+      "method": "searchAssetPickerOptions",
+      "table": "equipment_assets"
+    }
+  },
+  "boundedChoiceSources": {
+    "job-role": {
+      "file": "pmo-portal/src/hooks/useJobRoleOptions.ts",
+      "hook": "useJobRoleOptions",
+      "control": "pmo-portal/src/components/blocks/fields/index.ts",
+      "nativeSelect": "pmo-portal/src/components/blocks/fields/SelectField.tsx",
+      "catalog": "pmo-portal/src/auth/builtInRoles.ts",
+      "entries": "BUILT_IN_ROLES",
+      "groups": "BUILT_IN_ROLE_TIERS",
+      "options": "[{ value: '', label: none }, ...tiers.flatMap((tier) => [{ value: `__${tier}`, label: tierLabel[tier], disabled: true }, ...BUILT_IN_ROLES.filter((role) => role.tier === tier).map((role) => ({ value: role.key, label: roleName(role.key) }))])]"
+    }
+  },
+  "readFilterRenderer": {
+    "chips": "pmo-portal/pages/lists/ListFilterChips.tsx",
+    "page": "pmo-portal/src/components/templates/ListPage.tsx",
+    "filters": "pmo-portal/src/components/reui/filters/filters.tsx",
+    "editor": "pmo-portal/src/components/reui/filters/filters-editors.tsx",
+    "host": "pmo-portal/src/components/reui/filters/filters-chip.tsx",
+    "options": "pmo-portal/src/components/reui/filters/filters-lib.tsx"
+  }
+}

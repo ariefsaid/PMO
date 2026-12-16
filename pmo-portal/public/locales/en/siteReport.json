@@ -79,7 +79,15 @@
     "title": "Site report",
     "version": "Version {{n}}",
     "needsPhotoAuthor": "Add a photo of the paper form before you send. The validator cannot accept the report without it.",
-    "sections": "Report sections"
+    "sections": "Report sections",
+    "restored": "Your unsaved changes were restored on this device.",
+    "restoredStale": "Your unsaved changes were restored, but this report changed since you started. Check the values before you save.",
+    "saveFailed": "Not saved. Your changes are kept on this device. Try again.",
+    "retrySave": "Try again",
+    "discard": "Discard changes",
+    "discardTitle": "Discard unsaved changes",
+    "discardBody": "The changes you made since the last save are removed from this device. The saved draft and its photos stay.",
+    "discardConfirm": "Discard"
   },
   "equipment": {
     "add": "Add usage",
@@ -102,7 +110,9 @@
     "minutes": "1 to 1440 minutes",
     "positive": "More than 0, up to 3 decimals",
     "remove": "Remove",
-    "required": "Required"
+    "required": "Required",
+    "fixTitle": "Check the marked fields",
+    "fixDetail": "Correct the fields marked in red, then save again."
   },
   "history": {
     "corrected": "Correction started",
@@ -136,6 +146,11 @@
   "list": {
     "loadedCount": "{{count}} reports loaded, more available",
     "allStatuses": "All statuses",
+    "allReports": "All reports",
+    "noMatches": "No reports match these filters",
+    "showAll": "Show all reports",
+    "emptyPage": "No reports on this page",
+    "firstPage": "First page",
     "empty": "No site reports yet",
     "error": "Couldn't load reports",
     "next": "Next",
@@ -174,9 +189,23 @@
     "noCrew": "No crew",
     "person": "Person (when no crew applies)",
     "noPerson": "No person",
+    "loadingProjects": "Loading projects…",
+    "unavailable": "Unavailable",
+    "projectsError": "Couldn't load projects.",
+    "noProjects": "No projects available",
+    "loadingWorkOrders": "Loading work orders…",
+    "searchWorkOrders": "Search work orders",
+    "moreWorkOrders": "Show more work orders",
+    "loadingWorkOrder": "Loading work order…",
+    "workOrderUnavailable": "Work order unavailable",
+    "workOrderNoun": "work order",
+    "workOrdersError": "Couldn't load work orders.",
+    "noWorkOrders": "No open work orders",
     "loadingPeople": "Loading people…",
     "peopleError": "Couldn't load people.",
-    "retryPeople": "Retry"
+    "retryPeople": "Retry",
+    "startOver": "Start over",
+    "loadingCrew": "Loading crew…"
   },
   "newReport": "New report",
   "note": {
@@ -261,6 +290,12 @@
     "noItemsAsk": "This work order has no items yet. Ask {{name}}.",
     "noRate": "No rate",
     "none": "No progress recorded",
+    "searchItems": "Search contract items",
+    "moreItems": "Show more contract items",
+    "loadingItem": "Loading contract item…",
+    "itemUnavailable": "Contract item unavailable",
+    "savedItemsError": "Couldn't load saved contract items.",
+    "itemNoun": "contract item",
     "pickItem": "Choose an item",
     "quantity": "Quantity",
     "stage": "Sub-stage",
@@ -338,7 +373,12 @@
     "personHelp": "A report names a crew or a person, not both. Clear the crew to name a person.",
     "area": "Rate area",
     "areaDefault": "The work order's area",
-    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area."
+    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area.",
+    "crewGone": "Saved crew (no longer on the list)",
+    "personGone": "Saved person (no longer on the list)",
+    "crewSearch": "Search by crew code or name",
+    "personSearch": "Search by name or staff code",
+    "unnamedPerson": "Unnamed person"
   },
   "woSection": {
     "title": "Site reports",
@@ -360,5 +400,28 @@
     "noMatchTitle": "No site reports match these filters",
     "noMatchSub": "Try a different status or clear the search.",
     "clearFilters": "Clear filters"
+  },
+  "conflict": {
+    "toastTitle": "Not saved: the report changed",
+    "toastDetail": "Someone saved a newer version. Your changes are kept. Choose what to do.",
+    "title": "This report changed while you were editing",
+    "differs": "Different in the saved version: {{parts}}.",
+    "same": "The saved version has the same content as yours.",
+    "keepMine": "Keep mine, then save over theirs",
+    "useTheirs": "Use the saved version",
+    "later": "Decide later",
+    "part": {
+      "startTime": "start time",
+      "endTime": "end time",
+      "weatherId": "weather",
+      "weatherNote": "weather note",
+      "note": "note",
+      "crewId": "crew",
+      "personId": "person",
+      "areaId": "area",
+      "progress": "progress",
+      "idle": "idle time",
+      "consumables": "consumables"
+    }
   }
 }

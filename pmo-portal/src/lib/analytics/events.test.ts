@@ -113,6 +113,7 @@ describe('search and form outcome events have facade producers', () => {
     ['search_result_selected', 'trackSearchResultSelected'],
     ['search_retried', 'trackSearchRetried'],
     ['form_outcome', 'trackFormOutcome'],
+    ['form_retried', 'trackFormRetried'],
   ])('%s -> %s', (event, producer) => {
     expect(EVENT_PRODUCERS[event as keyof typeof EVENT_PRODUCERS]).toEqual({ producer, kind: 'facade' });
   });

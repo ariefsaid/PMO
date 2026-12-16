@@ -8,6 +8,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { TimesheetWithEntries } from '@/src/lib/db/timesheets';
 import type { EntryUpsert } from '@/src/lib/timesheet-edit';
+import { pickOption } from '@/src/test/pickCombobox';
 import Timesheets from './Timesheets';
 
 const repositoryMocks = vi.hoisted(() => ({
@@ -138,7 +139,7 @@ function renderPage() {
 
 async function enterHours() {
   const user = userEvent.setup();
-  await user.selectOptions(await screen.findByLabelText(/add a project/i), 'pQ');
+  await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
   await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
   return user;
 }

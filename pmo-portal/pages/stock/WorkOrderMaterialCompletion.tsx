@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -26,11 +26,32 @@ const WorkOrderMaterialCompletion: React.FC = () => {
   const validId = Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
   const wo = useWorkOrder(validId ? id : undefined);
   const q = useWorkOrderMaterialCompletion(id, validId);
+  // A retry is one request per failed read. The ref blocks a second press before the state update lands (#3551).
+  const [retryingId, setRetryingId] = useState<string>();
+  const retryBusy = useRef<string | undefined>(undefined);
+  const retrying = Boolean(id && retryingId === id);
+  const retry = () => {
+    if (!id || !validId || retryBusy.current === id) return;
+    // Only a failed read that is not already fetching repeats. The completion read never starts without a valid order.
+    const reads: Promise<unknown>[] = [];
+    if (wo.isError && !wo.isFetching) reads.push(wo.refetch());
+    if (q.isError && !q.isFetching) reads.push(q.refetch());
+    if (reads.length === 0) return;
+    retryBusy.current = id;
+    setRetryingId(id);
+    void Promise.allSettled(reads).finally(() => {
+      if (retryBusy.current !== id) return;
+      retryBusy.current = undefined;
+      setRetryingId(undefined);
+    });
+  };
   const loc = getNumberLocale();
   const back = () => navigate(id ? `/work-orders/${id}` : '/projects');
   const notFound = <AccessDenied variant="notFound" title={t('materialCompletion.notFound')} sub={t('materialCompletion.notFoundSub')} backLabel={t('materialCompletion.backToOrders')} onBack={() => navigate('/work-orders')} />;
-  const error = <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => { void wo.refetch(); void q.refetch(); }} />;
+  const error = <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retry} retrying={retrying} />;
   if (!validId) return notFound;
+  // Keep the error on screen while its retry runs, so Retry stays mounted and keeps keyboard focus.
+  if (retrying) return error;
   if (wo.isPending) return <ListState variant="loading" rows={4} />;
   if (wo.isError) return error;
   if (!wo.data) return notFound;

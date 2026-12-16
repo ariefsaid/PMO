@@ -39,9 +39,6 @@ vi.mock('@/src/hooks/useExpenseClaims', async () => {
 vi.mock('@/src/hooks/usePermission', () => ({
   usePermission: () => () => true,
 }));
-vi.mock('../expenses/useProjectChoices', () => ({
-  useProjectChoices: () => ({ options: [] }),
-}));
 vi.mock('../expenses/useOwnAdvanceOptions', () => ({
   useOwnAdvanceOptions: () => ({ options: [] }),
 }));

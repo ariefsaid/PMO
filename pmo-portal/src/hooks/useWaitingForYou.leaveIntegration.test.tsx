@@ -11,7 +11,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/lib/repositories/leave', () => ({
-  leaveRepository: { settings: h.leaveSettings, visible: h.leaveVisible },
+  leaveRepository: { visible: h.leaveVisible },
+}));
+vi.mock('@/src/lib/repositories/leaveSettings', () => ({
+  leaveSettingsRepository: { settings: h.leaveSettings },
 }));
 vi.mock('@/src/lib/repositories/orgSwitches', () => ({
   orgSwitchKey: (orgId: string | undefined, key: string) => ['org-setting', orgId, key],

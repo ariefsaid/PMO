@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { toast as sonnerToast } from 'sonner';
 import { ToastProvider, useToast, type ToastKind } from '../Toast';
+import { loadSonner } from '../toastLibrary';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 
 let fire: (title: string, sub?: string, kind?: ToastKind) => void;
@@ -22,6 +23,9 @@ const show = (title: string, sub?: string, kind?: ToastKind) => {
 };
 
 const sonnerToasts = () => document.querySelectorAll<HTMLElement>('[data-sonner-toast]');
+
+// The library loads on the first notice (#3534); these tests read its elements synchronously.
+beforeAll(async () => { await loadSonner(); });
 
 describe('Toast accessibility and timing', () => {
   beforeEach(() => vi.useFakeTimers());

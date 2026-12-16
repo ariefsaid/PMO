@@ -13,6 +13,8 @@ import {
   getProjectVatEditability,
   listProjectIdentity,
   listProjectPickerOptions,
+  searchProjectPickerOptions,
+  listProjectIdentitiesByIds,
   listProjectNumbers,
   proposeProjectNumber,
 } from '@/src/lib/db/projects';
@@ -35,6 +37,8 @@ export const projectRepository: ProjectRepository = {
   getWithRefs: (id) => wrap(() => getProject(id)),
   listPipelineStageConfig: () => wrap(() => listPipelineStageConfig()),
   listPickerOptions: () => wrap(() => listProjectPickerOptions()),
+  searchPickerOptions: (input) => wrap(() => searchProjectPickerOptions(input)),
+  identitiesByIds: (ids) => wrap(() => listProjectIdentitiesByIds(ids)),
   listIdentity: () => wrap(() => listProjectIdentity()),
   listNumbers: (ids) => wrap(() => listProjectNumbers(ids)),
   get: (id) => wrap(() => getOpportunity(id)),

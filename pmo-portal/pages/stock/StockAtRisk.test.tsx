@@ -18,6 +18,9 @@ let realRole: Role = 'Project Manager';
 let effectiveRole: Role | null = null;
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: effectiveRole ?? realRole }) }));
 
+const { trackSearchUsed } = vi.hoisted(() => ({ trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/src/lib/analytics')>()), trackSearchUsed }));
+
 import StockAtRisk from './StockAtRisk';
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -168,5 +171,51 @@ describe('StockAtRisk (#2694)', () => {
     reports.atRisk.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('No location holds stock')).toBeInTheDocument();
+  });
+
+  describe('#3546 unknown source never reads as zero', () => {
+    const SHOWING = /showing \d+ of \d+/i;
+    const SCOPE_NO_COST = /your role does not display value or cover/i;
+
+    it('withholds range, counts, scope and search result count while loading', async () => {
+      reports.atRisk.mockReturnValue(new Promise(() => {}));
+      renderPage();
+      expect(await screen.findByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ locations?/)).not.toBeInTheDocument();
+      expect(screen.queryByText(SCOPE_NO_COST)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Stock value per location compared/)).not.toBeInTheDocument();
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Location' }), 'x');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(trackSearchUsed).not.toHaveBeenCalled();
+    });
+
+    it('withholds the same figures on failure and sends one request for a double retry', async () => {
+      reports.atRisk.mockRejectedValue(new AppError('boom', '500'));
+      renderPage();
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+ locations?/)).not.toBeInTheDocument();
+      expect(screen.queryByText(SCOPE_NO_COST)).not.toBeInTheDocument();
+      reports.atRisk.mockClear();
+      reports.atRisk.mockReturnValue(new Promise(() => {}));
+      retry.focus();
+      await userEvent.click(retry);
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      expect(reports.atRisk).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+    });
+
+    it('reports a confirmed empty result and a settled list with their real figures', async () => {
+      reports.atRisk.mockResolvedValue([]);
+      const { unmount } = renderPage();
+      expect(await screen.findByText('No location holds stock')).toBeInTheDocument();
+      unmount();
+      reports.atRisk.mockResolvedValue([row()]);
+      renderPage();
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(screen.getAllByText('1 location').length).toBeGreaterThan(0);
+    });
   });
 });

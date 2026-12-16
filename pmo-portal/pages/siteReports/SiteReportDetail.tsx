@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { ReasonDialog } from '@/src/components/blocks/dialogs';
+import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -34,11 +36,14 @@ import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { dsrWaitingForText, useDsrValidationRoute } from '@/src/hooks/useDsrValidationRoute';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
-import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
+import type { DsrContractItem, DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 import {
-  siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes, type SiteReportForm,
+  sameSiteReportContent, siteReportDiff, siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes,
+  type SiteReportDiffKey, type SiteReportForm,
 } from './siteReportForm';
 import { missingPartsFrom } from './emptyReport';
+import { useSiteReportDraft } from './useSiteReportDraft';
+import { dsrKeys } from '@/src/hooks/useDailySiteReports';
 import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportWho } from './SiteReportWho';
 import { SiteCheckpoints } from './SiteCheckpoints';
@@ -46,6 +51,8 @@ import SiteReportPeopleHours from './SiteReportPeopleHours';
 import { SiteReportStock } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'correct' | null;
@@ -53,6 +60,57 @@ type Dialog = 'return' | 'correct' | null;
 interface ProgressRow { key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined }
 type DsrReportDetailHours = { id: string; asset_name: string; quantity: number; unit: string };
 const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
+
+const loadContractItems = (workOrderId: string, query: string, offset: number) =>
+  repositories.dailySiteReport.searchContractItems({ workOrderId, query, offset });
+
+function ContractItemPicker({ scope, workOrderId, kind, value, selected, loadingName, label, placeholder, disabled, error, onChange }: {
+  scope: readonly unknown[];
+  workOrderId: string;
+  kind: 'progress' | 'consumable';
+  value: string;
+  selected?: DsrContractItem;
+  loadingName: boolean;
+  label: string;
+  placeholder: string;
+  disabled: boolean;
+  error?: string;
+  onChange: (item: DsrContractItem | null) => void;
+}) {
+  const { t } = useTranslation('siteReport');
+  const { rows, ...search } = useSiteReportPickerSearch(scope, !disabled, (query, offset) => loadContractItems(workOrderId, query, offset));
+  const unavailable = t('progress.itemUnavailable', 'Contract item unavailable');
+  const option = (item: DsrContractItem) => ({
+    value: item.id,
+    label: [item.item_code, item.description].filter(Boolean).join(' · ') || unavailable,
+  });
+  const selectedOption = selected ? option(selected) : value
+    ? { value, label: loadingName ? t('progress.loadingItem', 'Loading contract item…') : unavailable }
+    : null;
+
+  return (
+    <Combobox
+      searchSurface={kind === 'progress' ? 'site-report-progress-item-picker' : 'site-report-consumable-item-picker'}
+      module="site-reports"
+      label={label}
+      required={kind === 'progress'}
+      value={value || null}
+      selectedOption={selectedOption}
+      onChange={(id) => {
+        const item = rows.find((row) => row.id === id);
+        if (item) onChange(item);
+      }}
+      clearable
+      onClear={() => onChange(null)}
+      disabled={disabled}
+      error={error}
+      placeholder={placeholder}
+      noun={t('progress.itemNoun', 'contract item')}
+      searchPlaceholder={t('progress.searchItems', 'Search contract items')}
+      serverSearch={{ ...search, options: rows.map(option), moreLabel: t('progress.moreItems', 'Show more contract items') }}
+    />
+  );
+}
 
 /** "1 day", "2 days", "6.5 hours": the unit says the amount in plain words. */
 const equipmentUsed = (t: TFunction, quantity: number, unit: string): string =>
@@ -91,7 +149,18 @@ const SiteReportDetail: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
-  return <SiteReportRecord detail={query.data} />;
+  return <SiteReportScope detail={query.data} />;
+};
+
+/** A new org, user or report remounts the record, so no page state (errors, dialogs, a conflict) crosses scopes. */
+const SiteReportScope: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
+  const { currentUser } = useAuth();
+  return <SiteReportRecord key={`${currentUser?.org_id ?? ''}:${currentUser?.id ?? ''}:${detail.report.id}`} detail={detail} />;
+};
+
+const isStaleRefusal = (err: unknown) => {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  return e?.code === 'DS002' || (typeof e?.message === 'string' && e.message.includes('DSR_STALE'));
 };
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
@@ -115,8 +184,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, project_manager_id: project?.project_manager_id ?? null, supervisesWorkOrder } };
   const editable = (report.status === 'draft' || report.status === 'returned')
     && (report.author_id === userId || can('create', 'dailySiteReport', ctx));
-  // The contract items and sections name the report's lines: a read-only report with no lines reads neither.
-  const hasLines = editable || detail.progress.length > 0 || detail.consumables.length > 0;
   const showsSections = editable || detail.progress.length > 0;
   const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
@@ -154,29 +221,72 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         ? dsrWaitingForText(knownRoute, t, waitingLabels)
         : null;
 
-  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: hasLines });
-  const stock = useQuery({ queryKey: ['daily-site-reports', 'stock-items'], queryFn: () => repositories.stock.master.listItems(false), enabled: editable || detail.consumables.length > 0 });
+  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
   const stockOn = useDsrStockSettings().data?.enabled === true;
 
-  const [form, setForm] = useState<SiteReportForm>(() => siteReportFormFromDetail(detail));
-  const [dirty, setDirty] = useState(false);
+  const qc = useQueryClient();
+  const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
   const [showErrors, setShowErrors] = useState(false);
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** The server's newer version when a save was refused because the report changed since the draft began. */
+  const [conflict, setConflict] = useState<{ theirs: SiteReportForm; revision: string | null; keys: SiteReportDiffKey[] } | null>(null);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const lastFresh = useRef<DsrReportDetail | null>(null);
+  const staleHit = useRef(false);
+  const formRef = useRef(form);
+  formRef.current = form;
+  const [focusInvalid, setFocusInvalid] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
-  useEffect(() => { if (!dirty) setForm(siteReportFormFromDetail(detail)); }, [detail, dirty]);
+  // After a refused save the first marked field takes focus, so the correction starts where the problem is.
+  useEffect(() => {
+    if (focusInvalid > 0) document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusInvalid]);
   const errors = validateSiteReportForm(form);
-  const update = (patch: Partial<SiteReportForm>) => { setForm((f) => ({ ...f, ...patch })); setDirty(true); };
   const errText = (key: string) => {
     if (!showErrors || !errors[key]) return undefined;
     return errors[key] === 'required' ? t('form.required', 'Required') : errors[key] === 'minutes' ? t('form.minutes', '1 to 1440 minutes') : t('form.positive', 'More than 0, up to 3 decimals');
   };
 
-  const itemsData = lookups.items.data;
-  const items = useMemo(() => itemsData ?? [], [itemsData]);
-  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const workOrderId = report.work_order_id;
+  const itemScope = ['daily-site-reports', currentUser?.org_id, userId, 'contract-item-search', workOrderId] as const;
+  const canReadItems = Boolean(currentUser?.org_id && workOrderId);
+  const needsFirstPage = editable || (stockOn && form.consumables.length > 0);
+  const firstPage = useSiteReportPickerPages(itemScope, '', canReadItems && needsFirstPage,
+    (query, offset) => loadContractItems(workOrderId, query, offset));
+  const firstItems = firstPage.data?.pages[0]?.rows;
+  const hasItemChoices = (firstItems?.length ?? 0) > 1 || (editable && lookupRecovery(firstPage).visible);
+
+  // Keep a picked item's label and unit as soon as it is selected, even when its search closes.
+  const [picked, setPicked] = useState<{ workOrderId: string; items: DsrContractItem[] }>({ workOrderId, items: [] });
+  const knownItems = new Map([
+    ...(firstPage.data?.pages.flatMap(({ rows }) => rows) ?? []),
+    ...(picked.workOrderId === workOrderId ? picked.items : []),
+  ].map((item) => [item.id, item] as const));
+  const selectedIds = [...new Set([
+    ...form.progress.map((line) => line.workOrderLineId),
+    ...(stockOn ? form.consumables.map((line) => line.workOrderLineId) : []),
+  ].filter((id): id is string => typeof id === 'string' && id !== '' && !knownItems.has(id)))].sort();
+  const selectedItems = useQuery({
+    queryKey: [...itemScope, 'selected', selectedIds],
+    queryFn: () => repositories.dailySiteReport.getContractItems(workOrderId, selectedIds),
+    enabled: canReadItems && selectedIds.length > 0 && (!needsFirstPage || !firstPage.isPending),
+    staleTime: 30_000,
+    placeholderData: (previous, previousQuery) =>
+      itemScope.every((part, index) => previousQuery?.queryKey[index] === part) ? previous : undefined,
+  });
+  const itemById = new Map([...(selectedItems.data ?? []).map((item) => [item.id, item] as const), ...knownItems]);
+  const rememberItem = (item: DsrContractItem | null) => {
+    if (item && !knownItems.has(item.id)) {
+      setPicked((previous) => ({ workOrderId, items: [...(previous.workOrderId === workOrderId ? previous.items : []), item] }));
+    }
+  };
+  const loadingItemName = canReadItems && (selectedItems.isPending || selectedItems.isPlaceholderData);
+  const itemNameRetry = lookupRecovery(selectedItems);
   const currency = detail.workOrder?.currency ?? 'XXX';
   const money = (v: string | number) => formatCurrency(Number(v), currency, { precision: 'minor' });
   const ratesReady = !revenue.isPending && !revenue.isError && revenue.data !== undefined;
@@ -184,8 +294,19 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   // Saved lines carry the server's rate (live for a draft, frozen once validated); the exact total is summed here.
   const lineRevenue = dsrReportRevenue(detail.progress.map((l) => ({ quantity: l.quantity, rate: rateByLine.get(l.id)?.rate ?? null })));
 
-  const run = async (work: () => Promise<unknown>, success: string) => {
-    try { await work(); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
+  const run = async (work: () => Promise<unknown>, success: string, recover?: () => Promise<boolean>) => {
+    try { await work(); setConflict(null); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
+      // The reply may have been lost after the server did the work: read the report before calling it a failure.
+      if (recover && await recover()) { toast(success, detail.workOrder?.label ?? '', 'success'); return true; }
+      if (isStaleRefusal(err)) {
+        staleHit.current = true;
+        const fresh = lastFresh.current ?? await readReport();
+        if (fresh) {
+          setConflict({ theirs: siteReportFormFromDetail(fresh), revision: fresh.report.updated_at ?? null, keys: siteReportDiff(form, siteReportFormFromDetail(fresh)) });
+        }
+        toast(t('conflict.toastTitle', 'Not saved: the report changed'), t('conflict.toastDetail', 'Someone saved a newer version. Your changes are kept. Choose what to do.'), 'warning');
+        return false;
+      }
       const missing = missingPartsFrom(err);
       if (missing) {
         const words = { progress: t('empty.progress', 'progress'), hours: t('empty.hours', 'start and end time'), photo: t('empty.photo', 'a photo') };
@@ -202,21 +323,85 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       return false;
     }
   };
-  const save = async () => {
+  const readReport = async () => {
+    try {
+      const fresh = await qc.fetchQuery({ queryKey: dsrKeys.detail(currentUser?.org_id, report.id), queryFn: () => repositories.dailySiteReport.get(report.id), staleTime: 0 });
+      lastFresh.current = fresh;
+      return fresh;
+    } catch { return null; }
+  };
+  /**
+   * A reply may be lost after the server did the work. The write counts as done only when the server's report holds
+   * the contents this screen sent (and, for a send, is sent). A report someone else changed does not count.
+   */
+  const confirmWrite = (needSent: boolean) => async () => {
+    const fresh = await readReport();
+    if (!fresh) return false;
+    if (needSent && fresh.report.status !== 'submitted') return false;
+    return sameSiteReportContent(siteReportFormFromDetail(fresh), form);
+  };
+  const settle = (fresh: DsrReportDetail, sent: SiteReportForm) => {
+    // Typing that began while the save ran is not the saved text: keep it, based on the new revision.
+    if (formRef.current !== sent) rebase(fresh.report.updated_at ?? null); else markSaved(fresh.report.updated_at ?? null);
+  };
+  const openConflict = (fresh: DsrReportDetail) => {
+    const theirs = siteReportFormFromDetail(fresh);
+    rebase(null);
+    setConflict({ theirs, revision: fresh.report.updated_at ?? null, keys: siteReportDiff(formRef.current, theirs) });
+  };
+  const saveNow = async (recover?: () => Promise<boolean>) => {
     setShowErrors(true);
-    if (Object.keys(errors).length > 0) return false;
-    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id })), t('toast.saved', 'Draft saved'));
-    if (ok) setDirty(false);
+    if (Object.keys(errors).length > 0) {
+      toast(t('form.fixTitle', 'Check the marked fields'), t('form.fixDetail', 'Correct the fields marked in red, then save again.'), 'warning');
+      setFocusInvalid((n) => n + 1);
+      trackFormValidationFailed('site-report-detail', Object.keys(errors).length, 'validation', 'site-reports');
+      return false;
+    }
+    setSaveFailed(null);
+    staleHit.current = false;
+    const sent = form;
+    // Without a known revision no write is made: read the report first. Contents equal to this form mean an earlier save already landed;
+    // anything else is somebody's later version and goes to the compare choices. The draft stays until one of the two is settled.
+    if (!revision) {
+      const fresh = await readReport();
+      if (!fresh) { setSaveFailed(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.')); return false; }
+      if (sameSiteReportContent(siteReportFormFromDetail(fresh), sent)) { toast(t('toast.saved', 'Draft saved'), detail.workOrder?.label ?? '', 'success'); settle(fresh, sent); return true; }
+      openConflict(fresh);
+      return false;
+    }
+    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id, expectedRevision: revision })), t('toast.saved', 'Draft saved'), recover ?? confirmWrite(false));
+    if (ok) {
+      const fresh = await readReport();
+      if (!fresh) { rebase(null); setSaveFailed(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.')); }
+      else if (sameSiteReportContent(siteReportFormFromDetail(fresh), sent)) settle(fresh, sent);
+      else openConflict(fresh);
+    } else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
     return ok;
   };
-  const submit = async () => {
+  const save = (recover?: () => Promise<boolean>, quiet = false) => {
+    // A second tap while a save is in flight joins it: one write, one result.
+    if (inFlight.current) return inFlight.current;
+    if (saveFailed) trackFormRetried('site-report-detail', 'site-reports');
+    // The server confirmed the save (written, or read back equal): only then a draft counts as saved. A submit's own save is not a second draft.
+    const p = saveNow(recover).then((ok) => { if (ok && !quiet) trackFormOutcome('site-report-detail', 'site-reports', 'draft_saved'); return ok; }).finally(() => { inFlight.current = null; });
+    inFlight.current = p;
+    return p;
+  };
+  const submitting = useRef<Promise<void> | null>(null);
+  const submit = () => {
+    if (submitting.current) return submitting.current;
+    const p = submitNow().finally(() => { submitting.current = null; });
+    submitting.current = p;
+    return p;
+  };
+  const submitNow = async () => {
     // A sent report is locked, photos included, so a report without the paper-form photo is not sent: the author adds it first.
     if (!detail.photos.some((p) => p.kind === 'paper_form')) {
       toast(t('toast.needsPhotoFirst', 'Not sent: add a photo of the paper form first'), t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.'), 'warning');
       return;
     }
-    if (!(await save())) return;
-    await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'));
+    if (!(await save(confirmWrite(true), true))) return;
+    if (await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmWrite(true))) trackFormOutcome('site-report-detail', 'site-reports', 'completed');
   };
   const withdraw = () => run(() => m.withdraw.mutateAsync(report.id), t('toast.withdrawn', 'Report taken back. You can edit it again.'));
   const validate = () => run(() => m.validate.mutateAsync(report.id), t('toast.validated', 'Report validated'));
@@ -336,18 +521,57 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
+        {editable && (restored || saveFailed || dirty || conflict) && (
+          <div className="space-y-2" data-testid="dsr-draft-notice">
+            {conflict && (
+              <div role="alert" className="space-y-2" data-testid="dsr-conflict">
+                <p className="font-medium text-foreground">{t('conflict.title', 'This report changed while you were editing')}</p>
+                <p className="text-muted-foreground">{conflict.keys.length > 0
+                  ? t('conflict.differs', { defaultValue: 'Different in the saved version: {{parts}}.', parts: conflict.keys.map((k) => t(`conflict.part.${k}`, k)).join(', ') })
+                  : t('conflict.same', 'The saved version has the same content as yours.')}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => { rebase(conflict.revision); setConflict(null); }} data-testid="dsr-conflict-keep">{t('conflict.keepMine', 'Keep mine, then save over theirs')}</Button>
+                  <Button variant="outline" size="sm" onClick={() => { discard(); setConflict(null); setShowErrors(false); setSaveFailed(null); }} data-testid="dsr-conflict-theirs">{t('conflict.useTheirs', 'Use the saved version')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConflict(null)}>{t('conflict.later', 'Decide later')}</Button>
+                </div>
+              </div>
+            )}
+            {restored && (
+              <p role="status" className="text-foreground" data-testid="dsr-restored">
+                {restored.stale
+                  ? t('detail.restoredStale', 'Your unsaved changes were restored, but this report changed since you started. Check the values before you save.')
+                  : t('detail.restored', 'Your unsaved changes were restored on this device.')}
+              </p>
+            )}
+            {saveFailed && (
+              <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive-text" data-testid="dsr-save-failed">
+                <span>{saveFailed}</span>
+                <Button variant="outline" size="sm" onClick={() => void save()} loading={m.save.isPending}>{t('detail.retrySave', 'Try again')}</Button>
+              </p>
+            )}
+            {dirty && <Button variant="ghost" size="sm" onClick={() => setConfirmDiscard(true)}>{t('detail.discard', 'Discard changes')}</Button>}
+          </div>
+        )}
         {report.status === 'returned' && (
           <DecisionNotice tone="returned" data-testid="dsr-returned"
             title={<>{t('status:siteReport.returned', 'Returned')}{lastReturn ? ` · ${formatDay(lastReturn.at)}` : ''}</>}
             reason={report.returned_reason} />
         )}
 
+        {selectedIds.length > 0 && itemNameRetry.visible && (
+          <p role={itemNameRetry.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
+            {itemNameRetry.retrying
+              ? t('progress.loadingItem', 'Loading contract item…')
+              : t('progress.savedItemsError', "Couldn't load saved contract items.")}
+            <Button variant="ghost" size="sm" {...itemNameRetry.button}>{t('common:ui.listState.retry', 'Retry')}</Button>
+          </p>
+        )}
         <RecordSection title={t('progress.title', 'Progress')} data-testid="dsr-progress">
           {seeRevenue && ratesReady && lineRevenue.unratedCount > 0 && (
             <p className="text-foreground">{t('progress.unrated', { defaultValue: '{{count}} lines without a rate', count: lineRevenue.unratedCount })}</p>
           )}
           {form.progress.length === 0 && !editable && <p className="text-muted-foreground">{t('progress.none', 'No progress recorded')}</p>}
-          {editable && itemsData !== undefined && items.length === 0 && (
+          {editable && firstItems?.length === 0 && (
             <p className="text-foreground" data-testid="dsr-no-items">
               {project?.pm?.full_name
                 ? t('progress.noItemsAsk', { defaultValue: 'This work order has no items yet. Ask {{name}}.', name: project.pm.full_name })
@@ -359,14 +583,20 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               const saved = detail.progress[i];
               const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
               const item = itemById.get(line.workOrderLineId);
+              const unit = item?.unit || (saved && saved.work_order_line_id === line.workOrderLineId ? saved.unit : undefined);
               const hasSection = (sections.data ?? []).some(s => s.sectionId) || Boolean(line.sectionId);
               return (
                 <li key={i} className={`grid gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
                   {editable ? (
                     <>
-                      <SelectField label={t('progress.item', 'Contract item')} value={line.workOrderLineId} error={errText(`progress.${i}.item`)}
-                        onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, workOrderLineId: v } : p)) })}
-                        options={[{ value: '', label: t('progress.pickItem', 'Choose an item') }, ...items.map((it) => ({ value: it.id, label: `${it.item_code} · ${it.description}` }))]} />
+                      <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"
+                        label={t('progress.item', 'Contract item')} placeholder={t('progress.pickItem', 'Choose an item')}
+                        value={line.workOrderLineId} selected={item} loadingName={loadingItemName} disabled={!canReadItems}
+                        error={errText(`progress.${i}.item`)}
+                        onChange={(pickedItem) => {
+                          rememberItem(pickedItem);
+                          update({ progress: form.progress.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id ?? '' } : p) });
+                        }} />
                       {hasSection && <SelectField label={t('progress.section', 'Section')} value={line.sectionId ?? ''}
                         onChange={(v) => update({ progress: form.progress.map((p, j) => j === i ? { ...p, sectionId: v } : p) })}
                         options={[{ value: '', label: t('progress.outsideSections', 'Outside sections') },
@@ -377,7 +607,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                         ? <TextField label={t('progress.stage', 'Sub-stage')} value={line.subStage}
                           onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, subStage: v } : p)) })} />
                         : <span aria-hidden />}
-                      <TextField label={`${t('progress.quantity', 'Quantity')}${item ? ` (${item.unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
+                      <TextField label={`${t('progress.quantity', 'Quantity')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
                         onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                       <Button variant="ghost" onClick={() => update({ progress: form.progress.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>
                     </>
@@ -458,21 +688,28 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         {(editable || form.consumables.length > 0) && <RecordSection title={t('consumables.title', 'Consumables used')}>
           {form.consumables.length > 0 && <ul className="space-y-3">
-            {form.consumables.map((c, i) => (
-              <li key={i} className={stockOn && items.length > 1 ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
-                <SelectField label={t('consumables.item', 'Stock item')} value={c.stockItemId} disabled={!editable} error={errText(`consumables.${i}.item`)}
-                  onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })}
-                  options={[{ value: '', label: t('consumables.pickItem', 'Choose an item') }, ...(stock.data ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))]} />
-                <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
-                  onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
-                {stockOn && items.length > 1 && (
-                  <SelectField label={t('consumables.workItem', 'Used on contract item')} value={c.workOrderLineId ?? ''} disabled={!editable}
-                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, workOrderLineId: v || undefined } : p)) })}
-                    options={[{ value: '', label: t('consumables.anyItem', 'Not named') }, ...items.map((it) => ({ value: it.id, label: `${it.item_code} · ${it.description}` }))]} />
-                )}
-                {editable && <Button variant="ghost" onClick={() => update({ consumables: form.consumables.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>}
-              </li>
-            ))}
+            {form.consumables.map((c, i) => {
+              const showItemPicker = stockOn && (hasItemChoices || Boolean(c.workOrderLineId));
+              return (
+                <li key={i} className={showItemPicker ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
+                  <MaterialItemCombobox label={t('consumables.item', 'Stock item')} mayAddMaterial={can('create', 'stockItem', ctx)} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
+                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })} />
+                  <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
+                    onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
+                  {showItemPicker && (
+                    <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="consumable"
+                      label={t('consumables.workItem', 'Used on contract item')} placeholder={t('consumables.anyItem', 'Not named')}
+                      value={c.workOrderLineId ?? ''} selected={itemById.get(c.workOrderLineId ?? '')}
+                      loadingName={loadingItemName} disabled={!editable || !canReadItems}
+                      onChange={(pickedItem) => {
+                        rememberItem(pickedItem);
+                        update({ consumables: form.consumables.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id } : p) });
+                      }} />
+                  )}
+                  {editable && <Button variant="ghost" onClick={() => update({ consumables: form.consumables.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>}
+                </li>
+              );
+            })}
           </ul>}
           {editable && (
             <Button variant="outline" className="mt-3" onClick={() => update({ consumables: [...form.consumables, { stockItemId: '', quantity: '' }] })}>{t('consumables.add', 'Add consumable')}</Button>
@@ -524,6 +761,15 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {narrow && decisionActions.length > 0 && <MobileDecisionBar actions={decisionActions} label={t('actions.label', 'Report actions')} />}
 
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={t('detail.discardTitle', 'Discard unsaved changes')}
+        description={t('detail.discardBody', 'The changes you made since the last save are removed from this device. The saved draft and its photos stay.')}
+        confirmLabel={t('detail.discardConfirm', 'Discard')}
+        tone="destructive"
+        onConfirm={() => { discard(); setShowErrors(false); setSaveFailed(null); setConfirmDiscard(false); }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
       <ReasonDialog
         open={dialog === 'return'}
         kind="return"

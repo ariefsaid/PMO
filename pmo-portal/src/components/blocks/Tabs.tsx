@@ -372,8 +372,11 @@ export function SectionNavigation({ items, ariaLabel, children }: {
       const track = el.getBoundingClientRect();
       if (track.right > track.left) {
         const bounds = Array.from(el.children, (child) => child.getBoundingClientRect());
-        const leftPartial = bounds.find((rect) => rect.left < track.left + 44 && rect.right > track.left + 44);
-        const rightPartial = bounds.find((rect) => rect.left < track.right - 44 && rect.right > track.right - 44);
+        // Scrolling rounds to a device pixel. A fractional overlap at the cue edge
+        // must not turn the arrow into a mask over the entire selected link.
+        const crosses = (edge: number) => bounds.find((rect) => rect.left < edge - 1 && rect.right > edge + 1);
+        const leftPartial = crosses(track.left + 44);
+        const rightPartial = crosses(track.right - 44);
         const left = Math.max(44, Math.ceil((leftPartial?.right ?? track.left + 44) - track.left));
         const right = Math.max(44, Math.ceil(track.right - (rightPartial?.left ?? track.right - 44)));
         setCueWidths((current) => current.left === left && current.right === right ? current : { left, right });

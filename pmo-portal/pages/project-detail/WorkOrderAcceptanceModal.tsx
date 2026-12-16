@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { useTranslation } from 'react-i18next';
-import { statusLabel } from '@/src/lib/status/statusMap';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { NumberField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -75,13 +75,6 @@ const WorkOrderAcceptanceModal: React.FC<WorkOrderAcceptanceModalProps> = ({
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
   const woLabel = workOrder.wo_number ? `${workOrder.wo_number} — ${workOrder.title}` : workOrder.title;
-  const docOptions = [
-    { value: '', label: t('projectTabs:contractQuantities.workOrders.acceptances.form.noDocument', 'None yet') },
-    ...eligibleDocs.map((d) => ({
-      value: d.id,
-      label: `${d.code ? `${d.code} · ` : ''}${d.title} (${statusLabel('document', d.status, t)}${d.revision ? `, ${t('projectDetail.billing.evidence.revision', 'rev {{revision}}', { revision: d.revision })}` : ''})`,
-    })),
-  ];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,8 +145,9 @@ const WorkOrderAcceptanceModal: React.FC<WorkOrderAcceptanceModalProps> = ({
         <FormGrid>
           <DateField id="bast-date" label={t('projectTabs:contractQuantities.workOrders.acceptances.form.date', 'BAST date')} required
             value={date} onChange={setDate} error={errors.date} />
-          <SelectField id="bast-document" label={t('projectTabs:contractQuantities.workOrders.acceptances.form.document', 'Signed BAST document')}
-            value={documentId} onChange={setDocumentId} options={docOptions}
+          <DocumentChoice id="bast-document" label={t('projectTabs:contractQuantities.workOrders.acceptances.form.document', 'Signed BAST document')}
+            value={documentId} onChange={setDocumentId} documents={eligibleDocs} optional
+            placeholder={t('projectTabs:contractQuantities.workOrders.acceptances.form.noDocument', 'None yet')}
             helper={eligibleDocs.length === 0
               ? t('projectTabs:contractQuantities.workOrders.acceptances.form.noEligibleDocument', 'Upload and issue the signed BAST in the project register first. It is needed to confirm.')
               : t('projectTabs:contractQuantities.workOrders.acceptances.form.documentHelp', 'From this project’s register: issued or approved, with a file. It is needed to confirm.')} />

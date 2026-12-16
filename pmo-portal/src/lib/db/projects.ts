@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
@@ -262,6 +263,52 @@ export async function listProjectPickerOptions(client: typeof supabase = supabas
       .order('id', { ascending: true })
       .range(from, to),
   );
+}
+
+/** One type-ahead page of a project picker; small so each keystroke reads a bounded page, never the catalogue. */
+export const PROJECT_SEARCH_PAGE_SIZE = 25;
+
+/**
+ * Server-searched, paged project picker read (#3553): the same active, unarchived scope as
+ * `listProjectPickerOptions`, narrowed on the SERVER by name, short name or code before the range, so a
+ * match beyond page one is found without downloading the list. Order is name then id (a total order, so an
+ * OFFSET page cannot repeat or skip a row). One extra row is read to learn `hasMore` without a count.
+ * RLS decides which projects are readable; a read error throws and is never an empty page.
+ */
+export async function searchProjectPickerOptions(
+  input: { query: string; offset: number; statuses?: readonly ProjectStatus[]; anyStage?: boolean },
+  client: typeof supabase = supabase,
+): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }> {
+  const term = input.query.trim();
+  // `anyStage` keeps a picker whose original source was the whole project identity list (every stage, archived too).
+  let q = client.from('projects').select(PROJECT_PICKER_COLUMNS);
+  if (!input.anyStage) q = q.in('status', input.statuses?.length ? input.statuses : ACTIVE_PROJECT_STATUSES).is('archived_at', null);
+  if (term) {
+    const pattern = likeAny(term);
+    q = q.or(`name.ilike.${pattern},short_name.ilike.${pattern},code.ilike.${pattern}`);
+  }
+  const { data, error } = await q.order('name', { ascending: true }).order('id', { ascending: true })
+    .range(input.offset, input.offset + PROJECT_SEARCH_PAGE_SIZE);
+  if (error) throw toAppError(error);
+  const rows = (data ?? []) as ProjectPickerOption[];
+  return { rows: rows.slice(0, PROJECT_SEARCH_PAGE_SIZE), hasMore: rows.length > PROJECT_SEARCH_PAGE_SIZE };
+}
+
+/** What a closed picker needs to name a project it was handed by id: no code, status or joins. */
+export type ProjectIdentity = Pick<ProjectRow, 'id' | 'name' | 'short_name' | 'project_manager_id'>;
+
+/**
+ * Display identities of the named projects only (a saved choice, or the sites a few warehouses point to): one
+ * `in` read, bounded by the ids asked for and capped at 100 of them. No stage or archive filter, so a closed or
+ * archived project a record still points to keeps its name; RLS decides readability, and an id the reader cannot
+ * read is simply absent from the answer. A read error throws and is never an empty answer.
+ */
+export async function listProjectIdentitiesByIds(ids: readonly string[], client: typeof supabase = supabase): Promise<ProjectIdentity[]> {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (unique.length === 0) return [];
+  const { data, error } = await client.from('projects').select('id,name,short_name,project_manager_id').in('id', unique).limit(unique.length);
+  if (error) throw toAppError(error);
+  return (data ?? []) as ProjectIdentity[];
 }
 
 /**

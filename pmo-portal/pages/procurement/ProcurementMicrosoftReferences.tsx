@@ -1,9 +1,9 @@
 import { RecordFolderAction } from '@/src/components/m365/RecordFolderAction';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -49,7 +49,8 @@ type Confirm = { kind: 'unlink' | 'clear'; row: ProcurementDocumentRow };
  * link is not repeated here. Works for overhead cases with no project and at any stage. It never
  * changes a money transition or a ledger total.
  */
-export function ProcurementMicrosoftReferences({ procurementId, requestNumber, createdAt, targets = [] }: ProcurementMicrosoftReferencesProps) {
+const NO_TARGETS: NonNullable<ProcurementMicrosoftReferencesProps['targets']> = [];
+export function ProcurementMicrosoftReferences({ procurementId, requestNumber, createdAt, targets = NO_TARGETS }: ProcurementMicrosoftReferencesProps) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { currentUser } = useAuth();
@@ -66,6 +67,9 @@ export function ProcurementMicrosoftReferences({ procurementId, requestNumber, c
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [attachTo, setAttachTo] = useState('');
+  // The same targets as before (this purchase's own); the empty choice, 'This purchase', is the cleared state.
+  const targetOptions = useMemo(() => targets.map((x) => ({ value: x.value, label: x.label })), [targets]);
+  const loadTargetOptions = useCallback(async () => targetOptions, [targetOptions]);
   /** A picked item waiting for its "Attach to" answer (asked only when the purchase has something to attach to). */
   const [picked, setPicked] = useState<MicrosoftReferenceInput | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
@@ -261,15 +265,17 @@ export function ProcurementMicrosoftReferences({ procurementId, requestNumber, c
         description={(
           <>
             <span className="mb-3 block break-words">{picked?.name}</span>
-            <SelectField
+            <Combobox
               id="proc-case-attach-to"
               label={t('procurement:documents.attachTo', 'Attach to')}
-              value={attachTo}
-              onChange={setAttachTo}
-              options={[
-                { value: '', label: t('procurement:documents.thisPurchase', 'This purchase') },
-                ...targets.map((x) => ({ value: x.value, label: x.label })),
-              ]}
+              noun="item"
+              value={attachTo || null}
+              selectedOption={attachTo ? targetOptions.find((o) => o.value === attachTo) ?? null : null}
+              onChange={(next) => setAttachTo(next)}
+              clearable
+              onClear={() => setAttachTo('')}
+              placeholder={t('procurement:documents.thisPurchase', 'This purchase')}
+              loadOptions={loadTargetOptions}
             />
             {attachError && <span role="alert" className="mt-2 block text-destructive-text">{attachError}</span>}
           </>

@@ -24,7 +24,6 @@ import {
   useMeetingActionItems,
   useMeetingMutations,
 } from '@/src/hooks/useMeetings';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -58,8 +57,6 @@ const MeetingDetail: React.FC = () => {
   const attendeesQuery = useMeetingAttendees(meetingId, secondaryReady);
   const grantsQuery = useMeetingGrants(meetingId, secondaryReady);
   const actionItemsQuery = useMeetingActionItems(meetingId, secondaryReady);
-  const [headerEditing, setHeaderEditing] = useState(false);
-  const { data: projects } = useProjectPickerOptions(headerEditing);
   const { archive, restore, remove, createActionItem } = useMeetingMutations();
   const meeting = query.data ?? null;
   const minutesRef = useRef<MeetingMinutesHandle>(null);
@@ -203,8 +200,6 @@ const MeetingDetail: React.FC = () => {
       header={
       <MeetingHeader
         meeting={meeting}
-        projects={projects ?? []}
-        onEditingChange={setHeaderEditing}
         canEdit={canEdit}
         canArchive={canArchive}
         canDelete={canDelete}

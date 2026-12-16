@@ -53,7 +53,8 @@ const ContactDetail: React.FC = () => {
   // The record's second collection (map #3277 rule 6): the minuted meetings this person attended. The
   // read is the same one the activity feed unions in (DD-MTG-6), RLS-scoped to what the viewer may see.
   const meetings = useContactMeetings(contactId);
-  const meetingRows = meetings.data ?? [];
+  // The tab count is unknown until the history answers: undefined hides the count (#3546).
+  const meetingCount = meetings.hasNextPage || meetings.isError ? undefined : meetings.data?.length;
   // PGA02-004: the company directory backs this page's company field and the edit form's company
   // select — its loading/error state is consumed, not discarded.
   const { data: companyData, isPending: companiesPending, isError: companiesError, refetch: refetchCompanies } = useCompanyOptions();
@@ -181,7 +182,7 @@ const ContactDetail: React.FC = () => {
   type ContactTab = 'overview' | 'meetings';
   const tabs: { value: ContactTab; label: string; count?: number }[] = [
     { value: 'overview', label: t('crm:contactRecord.tabs.overview', 'Overview') },
-    { value: 'meetings', label: t('crm:contactRecord.meetings.title', 'Meetings'), count: meetingRows.length },
+    { value: 'meetings', label: t('crm:contactRecord.meetings.title', 'Meetings'), count: meetingCount },
   ];
   const knownTab: ContactTab = tabs.some((item) => item.value === tabParam) ? (tabParam as ContactTab) : 'overview';
   const goTab = (next: string) => navigate(`/contacts/${contact.id}${next === 'overview' ? '' : `/${next}`}`);

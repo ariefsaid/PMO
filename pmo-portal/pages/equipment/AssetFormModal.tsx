@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -113,8 +114,9 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
         {!editing && <SelectField label={t('equipment:assets.ownership', 'Owned or rented')} value={form.values.ownership} onChange={(v) => form.setValue('ownership', v)}
           options={[{ value: 'owned', label: t('equipment:assets.owned', 'Owned') }, { value: 'rented', label: t('equipment:assets.rented', 'Rented') }]} />}
         {rented && <>
-          <SelectField label={t('equipment:availability.vendor', 'Vendor')} required value={form.values.vendor} error={f('vendor').error} onChange={(v) => form.setValue('vendor', v)}
-            options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name }))]} />
+          <CompanyChoice label={t('equipment:availability.vendor', 'Vendor')} required value={form.values.vendor} error={f('vendor').error} onChange={(v) => form.setValue('vendor', v)}
+            companies={vendors.data ?? []} noun="vendor" placeholder={t('equipment:availability.choose', 'Choose…')}
+            status={vendors.isPending ? 'loading' : vendors.isError ? 'error' : undefined} onRetry={() => void vendors.refetch()} />
           <CurrencyAmountField required label={t('equipment:availability.rate', 'Rate')} governing={governing} chosen={chosen} onChoose={setChosen} text={currencyText} {...f('rate')} />
           <SelectField label={t('equipment:availability.basis', 'Rate basis')} value={form.values.basis} onChange={(v) => form.setValue('basis', v)}
             options={[{ value: 'hour', label: t('equipment:availability.hour', 'Hour') }, { value: 'day', label: t('equipment:assets.perDay', 'Per day') }, { value: 'month', label: t('equipment:assets.perMonth', 'Per month') }]} />

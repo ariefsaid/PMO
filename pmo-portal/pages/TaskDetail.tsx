@@ -68,7 +68,8 @@ const TaskDetail: React.FC = () => {
 
   const { data: milestones } = useMilestones(projectId);
   const { data: taskGroups } = useTaskGroups(projectId);
-  const { data: workOrders } = useProjectWorkOrders(projectId);
+  const workOrdersQuery = useProjectWorkOrders(projectId);
+  const workOrders = workOrdersQuery.data;
 
   const {
     create,
@@ -327,6 +328,10 @@ const TaskDetail: React.FC = () => {
           milestones={milestones ?? []}
           taskGroups={activeTaskGroups}
           workOrders={workOrders ?? []}
+          workOrdersStatus={
+            workOrdersQuery.isError && !workOrders ? 'error' : workOrdersQuery.isLoading ? 'loading' : workOrdersQuery.isSuccess ? 'ready' : undefined
+          }
+          onRetryWorkOrders={() => void workOrdersQuery.refetch()}
           canStructure={canStructure}
           canLinkWorkOrder={canLinkWorkOrder}
           pendingPushState={pendingPush}

@@ -1,11 +1,24 @@
 // @e2e-isolation: self-isolated — own project, sections, report and disposable job-role logins; cleanup removes all fixture rows.
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { serviceClient, ORG_ID } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupAll } from './support/jobFixtures';
-import { signIn } from './helpers';
+import { pickComboboxOption, signIn, visibleToast } from './helpers';
 import { revealDeferredSlots } from './support/contractWork';
+
+function primaryNavigation(page: Page) {
+  return page.getByRole('navigation', { name: 'Primary navigation' });
+}
+
+async function openFixtureWorkOrder(page: Page, workOrder: { title: string; workOrderId: string }) {
+  await primaryNavigation(page).locator('a[href="/work-orders"]').click();
+  await page.getByLabel('Search by number, title or project', { exact: true }).fill(workOrder.title);
+  await page.getByRole('link', { name: new RegExp(`^Open .*${workOrder.title}$`) })
+    .and(page.locator(`a[href="/work-orders/${workOrder.workOrderId}"]`)).click();
+  // Reach the deferred scope sections as a person does by scrolling the work order.
+  await revealDeferredSlots(page);
+}
 
 async function removePaperPhotos(db: ReturnType<typeof serviceClient>, reportId: string) {
   if (!reportId) return;
@@ -31,12 +44,10 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     const boq = await db.from('boq_items').insert({ org_id: ORG_ID, project_id: wo.projectId, item_code: run, description: 'Measured work', unit: 'm', quantity: 100, rate: 5 }).select('id').single();
     if (boq.error) throw boq.error;
     boqId = boq.data.id;
-    const line = await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: wo.workOrderId, boq_item_id: boqId, quantity: 100 });
+    const line = await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: wo.workOrderId, boq_item_id: boqId, quantity: 100 }).select('id').single();
     if (line.error) throw line.error;
     await planner.signIn(page);
-    await page.goto(`/work-orders/${wo.workOrderId}`);
-    // The first deferred slot is now the zero-height site-location slot (never visible), so scroll until every slot has mounted.
-    await revealDeferredSlots(page);
+    await openFixtureWorkOrder(page, wo);
     for (const code of ['A', 'B']) {
       await page.getByRole('button', { name: /add section/i }).click();
       await page.getByRole('dialog').getByRole('textbox', { name: 'Code', exact: true }).fill(code);
@@ -46,35 +57,51 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
       await expect(page.getByTestId(`wo-section-${code}`)).toContainText(`${code} · Front ${code}`);
     }
     await recorder.signIn(page);
-    await page.goto('/site-reports');
+    await primaryNavigation(page).getByRole('link', { name: 'Site reports', exact: true }).click();
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByRole('combobox', { name: 'Project', exact: true }).selectOption({ label: `${run} site` });
-    await page.getByRole('combobox', { name: 'Work order', exact: true }).selectOption({ label: wo.title });
-    await page.getByRole('button', { name: 'Start report' }).click();
+    const newReport = page.getByRole('dialog', { name: 'New report', exact: true });
+    const projectName = `${run} site`;
+    await pickComboboxOption(newReport, page, /^Project$/, new RegExp(`^${projectName}`), projectName);
+    await pickComboboxOption(newReport, page, /^Work order$/, new RegExp(`${wo.title}$`), wo.title);
+    await newReport.getByRole('button', { name: 'Start report', exact: true }).click();
+    await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/i);
+    reportId = new URL(page.url()).pathname.split('/').pop()!;
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: `${run} · Measured work` });
+    const contractItemLabel = `${run} · Measured work`;
+    const progress = page.getByTestId('dsr-progress');
+    await pickComboboxOption(progress, page, /^Contract item$/, new RegExp(`^${contractItemLabel}$`), run);
+    const contractItem = progress.getByRole('combobox', { name: 'Contract item', exact: true });
+    await expect(contractItem).toHaveText(contractItemLabel);
     const sectionPicker = page.getByLabel('Section', { exact: true });
     await sectionPicker.selectOption({ label: 'A · Front A' });
     const sectionAId = await sectionPicker.inputValue();
     expect(sectionAId).not.toBe('');
-    await page.getByLabel(/^Quantity/).fill('12.5');
-    reportId = page.url().split('/').pop()!;
+    const quantity = page.getByLabel(/^Quantity/);
+    await quantity.fill('12.5');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: png });
-    await expect(page.getByTestId('dsr-photos').getByText('paper-form.png', { exact: true })).toBeVisible();
+    const paperPhoto = page.getByTestId('dsr-photos').getByText('paper-form.png', { exact: true });
+    await expect(paperPhoto).toBeVisible();
     await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(visibleToast(page, 'Draft saved')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel('Section', { exact: true })).toHaveValue(sectionAId);
+    await expect(contractItem).toHaveText(contractItemLabel);
+    const savedProgress = await db.from('dsr_progress_lines').select('work_order_line_id').eq('report_id', reportId).single();
+    if (savedProgress.error) throw savedProgress.error;
+    expect(savedProgress.data.work_order_line_id).toBe(line.data.id);
+    await expect(sectionPicker).toHaveValue(sectionAId);
+    await expect(quantity).toHaveValue('12.5');
+    await expect(paperPhoto).toBeVisible();
     await page.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted');
     await signIn(page, 'pm@acme.test');
-    await page.goto(`/site-reports/${reportId}`);
+    await openFixtureWorkOrder(page, wo);
+    await page.getByTestId('wo-site-reports').locator(`a[href="/site-reports/${reportId}"]`).click();
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted');
     await page.getByRole('button', { name: 'Validate', exact: true }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated');
     await planner.signIn(page);
-    await page.goto(`/work-orders/${wo.workOrderId}`);
-    // The first deferred slot is now the zero-height site-location slot (never visible), so scroll until every slot has mounted.
-    await revealDeferredSlots(page);
+    await openFixtureWorkOrder(page, wo);
     const sectionA = page.getByTestId('wo-section-A');
     const sectionB = page.getByTestId('wo-section-B');
     const remainder = page.getByTestId('wo-section-remainder');

@@ -16,7 +16,7 @@ const { master, profile, project, reports } = vi.hoisted(() => ({
     createWarehouse: vi.fn(), updateWarehouse: vi.fn(), archive: vi.fn(), setKeeper: vi.fn(),
   },
   profile: { listOrgProfiles: vi.fn() },
-  project: { listIdentity: vi.fn() },
+  project: { listIdentity: vi.fn(), searchPickerOptions: vi.fn() },
   reports: { onHand: vi.fn() },
 }));
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ isOwnershipCacheSynced: () => true, routeDomainWrite: () => 'pmo', subscribeOwnershipCache: () => () => {} }));
@@ -67,6 +67,7 @@ beforeEach(() => {
   }
   profile.listOrgProfiles.mockResolvedValue([]);
   project.listIdentity.mockResolvedValue([{ id: 'pr1', name: 'Tower A' }]);
+  project.searchPickerOptions.mockResolvedValue({ rows: [{ id: 'pr1', name: 'Tower A', short_name: null, code: 'TA-1' }], hasMore: false });
   reports.onHand.mockResolvedValue([]);
 });
 
@@ -127,7 +128,10 @@ describe('stock setup floor controls', () => {
     await userEvent.type(within(dialog).getByLabelText(/^Code/), 'SITE-B');
     await userEvent.type(within(dialog).getByLabelText(/^Name/), 'North yard');
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Kind' }), 'site');
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Site project' }), 'pr1');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Site project' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Tower A/ }));
+    // The source this picker replaced was the whole identity list: every stage, archived too.
+    expect(project.searchPickerOptions).toHaveBeenCalledWith(expect.objectContaining({ anyStage: true }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create warehouse' }));
     await waitFor(() => expect(master.createWarehouse).toHaveBeenCalledWith({ code: 'SITE-B', name: 'North yard', kind: 'site', projectId: 'pr1', coverValue: null }));
   });
