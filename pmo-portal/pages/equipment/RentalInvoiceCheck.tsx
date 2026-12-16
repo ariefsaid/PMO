@@ -9,7 +9,6 @@ import { TextField } from '@/src/components/blocks/fields';
 import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
-import { ListState } from '@/src/components/blocks/ListState';
 import { useRentalCheck } from '@/src/hooks/useEquipmentAvailability';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -48,7 +47,6 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     try { const url = await repositories.equipmentAvailability.proofUrl(path); setProofLinks((previous) => ({ ...previous, [path]: url })); }
     catch (error) { setProblem(classifyMutationError(error).headline); }
   };
-  if (!assets.length) return <ListState variant="empty" title={t('equipment:availability.noRentedOnPage', 'No rented equipment on this page')} />;
   return <RecordSection headingId="eav-check-h" title={t('equipment:availability.checkHeading', 'Rental invoice check')}>
     <p className="mb-3 text-muted-foreground">{t('equipment:availability.loadedScope', '{{count}} machines on the loaded pages. The search lists every rented machine.', { count: assets.length })}</p>
     {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
