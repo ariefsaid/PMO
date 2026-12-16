@@ -9,7 +9,7 @@
 create table public.missing_material_requests (
   org_id       uuid not null references public.organizations(id),
   request_id   uuid not null,
-  requested_by uuid not null references auth.users(id),
+  requested_by uuid not null,
   return_path  text,
   created_at   timestamptz not null default now(),
   primary key (org_id, request_id)

@@ -16,6 +16,7 @@ select dblink_connect('ror_b', format('dbname=%s user=%s password=postgres host=
 select dblink_exec('ror_setup', $clean$
 delete from notifications where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from material_request_answers where org_id = '30102000-0000-0000-0000-0000000000a1';
+delete from missing_material_requests where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from stock_items where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from stock_units where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from profiles where org_id = '30102000-0000-0000-0000-0000000000a1';
@@ -91,6 +92,7 @@ select is(pg_temp.count_of($q$select count(*) from notifications where metadata-
 select dblink_exec('ror_setup', $clean$
 delete from notifications where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from material_request_answers where org_id = '30102000-0000-0000-0000-0000000000a1';
+delete from missing_material_requests where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from stock_items where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from stock_units where org_id = '30102000-0000-0000-0000-0000000000a1';
 delete from profiles where org_id = '30102000-0000-0000-0000-0000000000a1';

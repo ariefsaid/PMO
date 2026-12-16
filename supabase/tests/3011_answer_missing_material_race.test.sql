@@ -17,6 +17,7 @@ select dblink_connect('amm_b', format('dbname=%s user=%s password=postgres host=
 select dblink_exec('amm_setup', $clean$
 delete from notifications where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from material_request_answers where org_id = '30101000-0000-0000-0000-0000000000a1';
+delete from missing_material_requests where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from stock_items where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from stock_units where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from profiles where org_id = '30101000-0000-0000-0000-0000000000a1';
@@ -96,6 +97,7 @@ select is(pg_temp.count_of($q$select (select count(*) from notifications where m
 select dblink_exec('amm_setup', $clean$
 delete from notifications where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from material_request_answers where org_id = '30101000-0000-0000-0000-0000000000a1';
+delete from missing_material_requests where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from stock_items where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from stock_units where org_id = '30101000-0000-0000-0000-0000000000a1';
 delete from profiles where org_id = '30101000-0000-0000-0000-0000000000a1';
