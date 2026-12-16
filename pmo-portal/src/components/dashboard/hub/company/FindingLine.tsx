@@ -77,7 +77,8 @@ export const FindingLine: React.FC<{
         ? t('home.findingOffTrackOf', { count: offTrack.count, total: offTrack.total, defaultValue_one: '{{count}} of {{total}} active projects off track', defaultValue_other: '{{count}} of {{total}} active projects off track' })
         : t('home.findingOffTrackAtLeast', { count: offTrack.count, defaultValue_one: 'At least {{count}} project off track', defaultValue_other: 'At least {{count}} projects off track' });
     // An exception opens the Project health rows on Home (each opens its project; that card keeps "All projects").
-    clauses.push({ key: 'ops', to: offTrack.count === 0 ? '/projects' : '#project-health', text, tone: offTrack.count === 0 ? 'clear' : 'bad', owner: tx('ownerPm', 'Project managers act'), detail: offTrack.worst ? tx('worst', { name: offTrack.worst, defaultValue: 'Worst: {{name}}' }) : undefined });
+    clauses.push({ key: 'ops', to: offTrack.count === 0 ? '/projects' : '#project-health', text, tone: offTrack.count === 0 ? 'clear' : 'bad', owner: tx('ownerPm', 'Project managers act'), // The card also lists other projects needing attention, so the row says where its set sits (#3585 baseline gap 1).
+    detail: offTrack.count === 0 ? undefined : [offTrack.worst ? tx('worst', { name: offTrack.worst, defaultValue: 'Worst: {{name}}' }) : null, tx('listedInHealth', 'listed first in Project health')].filter(Boolean).join(' · ') });
   }
   if (clauses.length === 0) {
     if (!failed) return null;

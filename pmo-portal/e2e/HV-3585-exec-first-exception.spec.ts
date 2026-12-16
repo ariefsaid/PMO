@@ -64,6 +64,13 @@ for (const width of [1440, 390]) {
       await expect(health).toBeFocused();
       await expect(health).toBeInViewport();
       await expect(health.getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
+      // Count equals destination: the row's number equals the leading Project health rows that show an off-track fact.
+      const offTrackText = (await offTrack.textContent()) ?? '';
+      const count = Number(offTrackText.match(/\d+/)?.[0]);
+      const facts = await health.getByTestId('health-wrong').allTextContents();
+      const offTrackFact = /\d+ (tasks?|phases?|invoices?) (overdue|late)|Over budget/;
+      const leading = facts.findIndex((text) => !offTrackFact.test(text));
+      expect(leading === -1 ? facts.length : leading).toBe(count);
       const project = health.getByRole('link').filter({ hasNotText: 'All projects' }).first();
       const projectHref = await project.getAttribute('href');
       expect(projectHref).toMatch(/^\/projects\/[0-9a-f-]+(\/budget)?$/);

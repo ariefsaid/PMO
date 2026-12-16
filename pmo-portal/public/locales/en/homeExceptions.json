@@ -10,5 +10,6 @@
   "worst": "Worst: {{name}}",
   "orderTitle": "How this is ordered",
   "orderRule": "Decisions that wait on you come first, because only you can clear them. Overdue client invoices come next, because the cash is already late. Off-track projects follow. Facts with nothing wrong come last, without a number.",
-  "orderIncomplete": "What waits on you did not load, so this order may be incomplete."
+  "orderIncomplete": "What waits on you did not load, so this order may be incomplete.",
+  "listedInHealth": "listed first in Project health"
 }

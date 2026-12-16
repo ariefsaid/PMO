@@ -30,7 +30,7 @@ describe('FindingLine ranks the exceptions (#3585)', () => {
     expect(rows[1]).not.toHaveTextContent('Start here');
     expect(rows[1]).toHaveTextContent('Finance follows up');
     expect(rows[2]).toHaveTextContent('Project managers act');
-    expect(rows[2]).toHaveTextContent('Worst: Harbor Logistics');
+    expect(rows[2]).toHaveTextContent('Worst: Harbor Logistics · listed first in Project health');
   });
 
   it('each exception opens its scoped queue; off track opens the Project health rows on Home', () => {
