@@ -75,7 +75,7 @@ import { roleHasCapability } from '@/src/auth/builtInRoles';
 import { UserRole } from './types';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { TOOLTIP_OPEN_DELAY_MS } from '@/src/components/blocks/Tooltip';
+import { TOOLTIP_OPEN_DELAY_MS } from '@/src/components/blocks/tooltipDelay';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import { EnvBadge } from '@/src/components/EnvBadge';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
