@@ -596,6 +596,32 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(screen.getByTestId('dsr-restored')).toHaveTextContent('changed since you started');
   });
 
+  it('submits a restored draft whose save already reached the server using the new revision', async () => {
+    h.detail = make('draft');
+    const first = renderPage();
+    await editQuantity('12');
+    first.unmount();
+
+    const savedRevision = '2026-03-10T11:00:00Z';
+    h.detail = withQuantity('draft', 12, { updated_at: savedRevision });
+    h.m.save.mutateAsync.mockImplementation(async (input) => {
+      if (input.expectedRevision !== savedRevision) throw stale();
+      return 'r1';
+    });
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
+    h.m.submit.mutateAsync.mockResolvedValue('r1');
+
+    renderPage();
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1'));
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: savedRevision }));
+    expect(screen.queryByTestId('dsr-conflict')).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('a deliberate discard clears this report copy only', async () => {
     h.detail = make('draft');
     window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
