@@ -152,7 +152,8 @@ describe('LinePlanPanel: when and for what each line is needed, in one table', (
   it('AC-WPL-011 offers "same as the request" naming its work order, then the open work orders only', async () => {
     renderPanel();
     const labels = await optionNames(screen.getByRole('combobox', { name: 'Work order for Cable' }));
-    expect(labels).toEqual(['Same as the request (WO-2)', 'WO-1', 'WO-2']);
+    expect(labels).toEqual(['WO-1', 'WO-2']);
+    expect(screen.getByRole('combobox', { name: 'Work order for Cable' })).toHaveTextContent('Same as the request (WO-2)');
   });
 
   it('AC-WPL-011 a line on another work order than the request carries a note, never a block', () => {
@@ -164,7 +165,7 @@ describe('LinePlanPanel: when and for what each line is needed, in one table', (
   it('AC-WPL-011 saves only changed lines, grouped by what they name; "same as the request" clears the line', async () => {
     renderPanel();
     await pickOption(screen.getByRole('combobox', { name: 'Work order for Cable' }), 'WO-1');
-    await pickOption(screen.getByRole('combobox', { name: 'Work order for Pipe' }), /^Same as the request/);
+    await userEvent.click(within(rowOf('Pipe')).getByRole('button', { name: /clear work order/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.setAttribution).toHaveBeenCalledTimes(2));
     expect(h.setAttribution).toHaveBeenCalledWith('procurement_item', ['l1'], { workOrderId: 'w1', disciplineId: null });
