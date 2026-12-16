@@ -151,6 +151,8 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   // The first step waits on the Finance role: it is a pointer in Finance's needs-you list.
   await page.keyboard.press('Escape');
   await page.goto('/');
+  // The home Waits panel opens on "To decide"; a billing step is follow-up work.
+  await page.getByRole('tab', { name: /^(Follow-up work|Tindak lanjut)/i }).click();
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toBeVisible({ timeout: 15_000 });
 
   // Completing the step clears the pointer; nothing else is written for that.
@@ -161,6 +163,7 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   await expect(claim2).toContainText('1 of 2 complete', { timeout: 15_000 });
   await page.keyboard.press('Escape');
   await page.goto('/');
+  await page.getByRole('tab', { name: /^(Follow-up work|Tindak lanjut)/i }).click();
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toHaveCount(0, { timeout: 15_000 });
 
   await openContractWork(page, `/projects/${projectId}/contract`);
