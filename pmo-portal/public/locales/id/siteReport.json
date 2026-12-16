@@ -295,6 +295,7 @@
     "moreItems": "Tampilkan lebih banyak item kontrak",
     "loadingItem": "Memuat item kontrak…",
     "itemUnavailable": "Item kontrak tidak tersedia",
+    "savedItemsError": "Gagal memuat item kontrak yang tersimpan.",
     "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
     "quantity": "Jumlah",

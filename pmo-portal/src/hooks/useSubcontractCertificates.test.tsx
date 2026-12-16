@@ -38,12 +38,13 @@ it('the certificate list, view, PO options, open backcharges and rate lines read
   const pos = renderHook(() => useSubcontractPos(), { wrapper: wrapper() });
   await waitFor(() => expect(pos.result.current.data).toEqual([{ po_id: 'po1' }]));
 
-  const idleBack = renderHook(() => useOpenBackcharges(undefined, 'p1'), { wrapper: wrapper() });
+  const scope = { vendorId: 'v1', projectId: 'p1', currency: 'IDR', workOrderId: 'wo1' };
+  const idleBack = renderHook(() => useOpenBackcharges(undefined), { wrapper: wrapper() });
   expect(idleBack.result.current.fetchStatus).toBe('idle');
   h.openBackcharges.mockResolvedValue([{ id: 'bc1' }]);
-  const back = renderHook(() => useOpenBackcharges('v1', 'p1'), { wrapper: wrapper() });
+  const back = renderHook(() => useOpenBackcharges(scope), { wrapper: wrapper() });
   await waitFor(() => expect(back.result.current.data).toEqual([{ id: 'bc1' }]));
-  expect(h.openBackcharges).toHaveBeenCalledWith('v1', 'p1');
+  expect(h.openBackcharges).toHaveBeenCalledWith(scope);
 
   h.rateLines.mockResolvedValue([{ id: 'r1' }]);
   const rates = renderHook(() => useRateLines('v1'), { wrapper: wrapper() });

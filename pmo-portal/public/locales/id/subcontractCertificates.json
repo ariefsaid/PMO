@@ -30,6 +30,9 @@
     "short": "Terverifikasi {{verified}} dari {{needed}} yang dibutuhkan"
   },
   "chooseBackcharge": "Pilih salah satu",
+  "backchargeNoun": "potongan",
+  "moreBackcharges": "Tampilkan lebih banyak potongan",
+  "noAvailableBackcharges": "Tidak ada potongan yang memenuhi syarat untuk sertifikat ini.",
   "chooseItem": "Pilih item",
   "choosePo": "Pilih purchase order",
   "clearFilter": "Tampilkan semua",

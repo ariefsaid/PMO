@@ -9,7 +9,7 @@ import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -57,7 +57,7 @@ const SubcontractCertificateDetail: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', "Couldn't load this certificate")} onRetry={() => void query.refetch()} /></>);
   if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
-  return <CertificateRecord view={query.data} backLabel={backLabel} onBack={goBack} />;
+  return <CertificateRecord key={query.data.certificate.id} view={query.data} backLabel={backLabel} onBack={goBack} />;
 };
 
 const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; onBack: () => void }> = ({ view, backLabel, onBack }) => {
@@ -70,13 +70,17 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const vendors = useVendorOptions();
   const errorText = useCertificateErrorText();
   const m = useCertificateMutations();
-  const open = useOpenBackcharges(c.vendor_company_id, c.project_id);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [include, setInclude] = useState('');
+  const [backchargeQuery, setBackchargeQuery] = useState('');
+  const [visibleBackcharges, setVisibleBackcharges] = useState(100);
   const viewOnly = realRole !== effectiveRole;
   const ctx = { realRole, currentUserId: userId, record: { viewOnly, project_manager_id: project?.project_manager_id ?? null, prepared_by: c.prepared_by, submitted_by: c.submitted_by } };
   const editable = (c.status === 'draft' || c.status === 'returned') && can('prepare', 'subcontractCertificate', ctx);
+  const open = useOpenBackcharges(editable ? {
+    vendorId: c.vendor_company_id, projectId: c.project_id, currency: c.currency, workOrderId: c.work_order_id,
+  } : undefined);
   const mayPrepare = can('prepare', 'subcontractCertificate', ctx);
   const mayApprove = c.status === 'submitted' && can('approve', 'subcontractCertificate', ctx);
   const mayReturn = c.status === 'submitted' && can('return', 'subcontractCertificate', ctx);
@@ -173,7 +177,28 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   ];
 
   const includedIds = new Set(d.backcharges.map((b) => b.id));
-  const freeBackcharges = (open.data ?? []).filter((b) => !includedIds.has(b.id) && (b.claimed_by_certificate_id === null) && b.currency === c.currency);
+  const backchargeOptions = (open.data ?? []).filter((backcharge) =>
+    !includedIds.has(backcharge.id) && backcharge.claimed_by_certificate_id === null &&
+    backcharge.archived_at === null && backcharge.vendor_company_id === c.vendor_company_id &&
+    backcharge.project_id === c.project_id && backcharge.currency === c.currency &&
+    (backcharge.work_order_id === null || backcharge.work_order_id === c.work_order_id),
+  ).map((backcharge) => {
+    const reason = t(`subcontractCertificates:backchargeReason.${backcharge.reason_code}`, BACKCHARGE_REASON_DEFAULT[backcharge.reason_code] ?? backcharge.reason_code);
+    return {
+      value: backcharge.id,
+      label: [reason, money(backcharge.amount), backcharge.reason_text].filter(Boolean).join(' · '),
+      wrapLabel: true,
+    };
+  });
+  const labelCounts = new Map<string, number>();
+  for (const option of backchargeOptions) labelCounts.set(option.label, (labelCounts.get(option.label) ?? 0) + 1);
+  const options = backchargeOptions.map((option) => (labelCounts.get(option.label) ?? 0) > 1
+    ? { ...option, label: `${option.label} · ${option.value}` }
+    : option);
+  const selectedBackcharge = options.find((option) => option.value === include) ?? null;
+  const readState = open.isPending || (open.isError && open.isFetching) ? 'loading' : open.isError ? 'error' : 'ready';
+  const searchText = backchargeQuery.trim().toLowerCase();
+  const matches = options.filter((option) => option.label.toLowerCase().includes(searchText));
 
   return (
     <div className="max-sm:pb-[var(--mobile-action-bar-height,0px)]">
@@ -229,12 +254,34 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
           {d.backcharges.length === 0
             ? <p className="text-sm text-muted-foreground">{t('subcontractCertificates:noBackcharges', 'No backcharges in this certificate.')}</p>
             : <DataTable embedded accessibleName={t('subcontractCertificates:section.backcharges', 'Backcharges')} columns={backchargeColumns} rows={d.backcharges} rowKey={(b) => b.id} tableId="subcontract-certificate-backcharges" />}
-          {editable && freeBackcharges.length > 0 && (
-            <div className="mt-3 flex items-end gap-2 print:hidden">
-              <SelectField label={t('subcontractCertificates:includeBackcharge', 'Include a recorded backcharge')} value={include} onChange={setInclude}
-                options={[{ value: '', label: t('subcontractCertificates:chooseBackcharge', 'Choose one') },
-                  ...freeBackcharges.map((b) => ({ value: b.id, label: `${t(`subcontractCertificates:backchargeReason.${b.reason_code}`, BACKCHARGE_REASON_DEFAULT[b.reason_code] ?? b.reason_code)} · ${money(b.amount)}` }))]} />
-              <Button variant="outline" disabled={!include} onClick={() => void run(() => m.setBackcharge.mutateAsync({ certificateId: c.id, backchargeId: include, include: true }), t('subcontractCertificates:toast.included', 'Backcharge included')).then((ok) => { if (ok) setInclude(''); })}>{t('subcontractCertificates:include', 'Include')}</Button>
+          {editable && (
+            <div className="mt-3 flex flex-wrap items-end gap-2 print:hidden">
+              <Combobox
+                className="min-w-0 grow"
+                label={t('subcontractCertificates:includeBackcharge', 'Include a recorded backcharge')}
+                noun={t('subcontractCertificates:backchargeNoun', 'backcharge')}
+                placeholder={t('subcontractCertificates:chooseBackcharge', 'Choose one')}
+                value={selectedBackcharge?.value ?? null}
+                selectedOption={selectedBackcharge}
+                emptyMessage={(query) => query.trim() ? undefined : t('subcontractCertificates:noAvailableBackcharges', 'No eligible backcharges for this certificate.')}
+                serverSearch={{
+                  status: readState,
+                  options: matches.slice(0, visibleBackcharges),
+                  onQueryChange: (query) => { setBackchargeQuery(query); setVisibleBackcharges(100); },
+                  onRetry: () => { if (!open.isFetching) void open.refetch(); },
+                  hasMore: matches.length > visibleBackcharges,
+                  onLoadMore: () => setVisibleBackcharges((count) => count + 100),
+                  moreLabel: t('subcontractCertificates:moreBackcharges', 'Show more backcharges'),
+                }}
+                onChange={setInclude}
+                clearable
+                onClear={() => setInclude('')}
+                disabled={m.setBackcharge.isPending}
+              />
+              <Button variant="outline" disabled={!selectedBackcharge || readState !== 'ready' || open.isFetching || m.setBackcharge.isPending} onClick={() => {
+                if (!selectedBackcharge || readState !== 'ready' || open.isFetching || m.setBackcharge.isPending) return;
+                void run(() => m.setBackcharge.mutateAsync({ certificateId: c.id, backchargeId: selectedBackcharge.value, include: true }), t('subcontractCertificates:toast.included', 'Backcharge included')).then((ok) => { if (ok) setInclude(''); });
+              }}>{t('subcontractCertificates:include', 'Include')}</Button>
             </div>
           )}
         </RecordSection>

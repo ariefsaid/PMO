@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -35,7 +35,7 @@ const EVIDENCE_STATUSES = new Set(['Issued', 'Approved']);
 const ClaimEvidenceModal: React.FC<ClaimEvidenceModalProps> = ({ documents, attachedDocumentIds, earlierDocumentIds = [], sourcePending = false, sourceError = null, onRetry, onClose, onAttach, onError }) => {
   const { t } = useTranslation('project');
   const { toast } = useToast();
-  const [choice, setChoice] = useState('');
+  const [choice, setChoice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const [completed, setCompleted] = useState<string[]>([]);
@@ -45,14 +45,12 @@ const ClaimEvidenceModal: React.FC<ClaimEvidenceModalProps> = ({ documents, atta
   const eligible = documents.filter((d) => EVIDENCE_STATUSES.has(d.status) && Boolean(d.file_path) && !attachedDocumentIds.includes(d.id) && !completed.includes(d.id));
   const earlier = eligible.filter((d) => earlierDocumentIds.includes(d.id));
   const [unticked, setUnticked] = useState<string[]>([]);
-  const toAttach = [...earlier.filter((d) => !unticked.includes(d.id)).map((d) => d.id), ...(choice && !earlierDocumentIds.includes(choice) ? [choice] : [])];
-  const options = [
-    { value: '', label: '—' },
-    ...eligible.filter((d) => !earlier.some((e) => e.id === d.id)).map((d) => ({
-      value: d.id,
-      label: label(d),
-    })),
-  ];
+  const options = eligible.filter((d) => !earlierDocumentIds.includes(d.id)).map((d) => ({
+    value: d.id,
+    label: label(d),
+  }));
+  const selected = options.find((option) => option.value === choice) ?? null;
+  const toAttach = [...earlier.filter((d) => !unticked.includes(d.id)).map((d) => d.id), ...(selected ? [selected.value] : [])];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,9 +102,20 @@ const ClaimEvidenceModal: React.FC<ClaimEvidenceModalProps> = ({ documents, atta
                 ))}
               </fieldset>
             )}
-            {options.length > 1 && (
-              <SelectField id="evidence-document" label={t('projectDetail.billing.evidence.document', 'Evidence document')}
-                value={choice} onChange={setChoice} options={options} />
+            {options.length > 0 && (
+              <Combobox
+                // Local results are cached between opens. Refresh only when the eligible labels or IDs change.
+                key={JSON.stringify(options)}
+                id="evidence-document"
+                label={t('projectDetail.billing.evidence.document', 'Evidence document')}
+                noun={t('projectDetail.billing.evidence.documentNoun', 'document')}
+                value={selected?.value ?? null}
+                selectedOption={selected}
+                loadOptions={async () => options}
+                onChange={setChoice}
+                clearable
+                onClear={() => setChoice(null)}
+              />
             )}
           </>
         )}

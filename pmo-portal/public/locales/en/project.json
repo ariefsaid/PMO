@@ -354,6 +354,7 @@
         "subtitle": "A claim becomes one invoice. Attach the evidence before raising it.",
         "recoverRest": "Recover the rest of the down payment with this claim",
         "scope": "Bills",
+        "scopeNoun": "work order",
         "scopeContract": "Lines with no work order",
         "title": "New billing claim",
         "prefill": "Start from the {{month}} assessment",
@@ -397,7 +398,8 @@
         "title": "Attach billing evidence",
         "revision": "rev {{revision}}",
         "earlier": "Used on earlier claims of this work order",
-        "document": "Evidence document"
+        "document": "Evidence document",
+        "documentNoun": "document"
       },
       "stages": {
         "title": "Billing stages",

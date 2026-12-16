@@ -9,7 +9,7 @@ import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
+import type { DsrContractItem, DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 
 const load = (lng: 'en' | 'id', ns: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/${ns}.json`), 'utf8'));
 function makeI18n(lng: 'en' | 'id') {
@@ -48,6 +48,10 @@ const h = vi.hoisted(() => ({
   pm: 'pm' as string | null,
   pmName: 'Rina Wati' as string | null,
   noItems: false,
+  stockOn: false,
+  searchItems: vi.fn(),
+  getItems: vi.fn(),
+  allItemsRead: vi.fn(),
   getReport: vi.fn(),
   route: null as unknown,
   routeError: false,
@@ -76,11 +80,14 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
   },
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
-  useDsrLookups: () => ({
-    idle: { data: [{ id: 'ir1', label: 'Weather' }] }, weather: { data: [{ id: 'wx1', label: 'Rain' }] },
-    items: { data: h.noItems ? [] : [{ id: 'l1', boq_item_id: 'b1', item_code: 'W-1', description: 'Weld', unit: 'm', catalogue_item_id: 'cat1' }, { id: 'l2', boq_item_id: 'b2', item_code: 'X-9', description: 'Unpriced', unit: 'ea', catalogue_item_id: null }] },
-    hours: { data: { peopleHours: h.peopleHours, equipment: h.equipment } },
-  }),
+  useDsrLookups: (_workOrderId: string, _reportId: string, need: { items: boolean }) => {
+    if (need.items) h.allItemsRead();
+    return {
+      idle: { data: [{ id: 'ir1', label: 'Weather' }] }, weather: { data: [{ id: 'wx1', label: 'Rain' }] },
+      items: { data: need.items && !h.noItems ? ITEMS : [] },
+      hours: { data: { peopleHours: h.peopleHours, equipment: h.equipment } },
+    };
+  },
   useDailySiteReportMutations: () => h.m,
   dsrKeys: { detail: (org: string | undefined, id: string | undefined) => ['daily-site-reports', org, 'detail', id] },
 }));
@@ -110,14 +117,27 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
     return { rows, total: rows.length };
   },
   listUnits: async () => [{ id: 'u1', code: 'm' }],
-} }, dailySiteReport: { photoUrl: vi.fn(), get: (id: string) => h.getReport(id) } } }));
+} }, dailySiteReport: {
+  photoUrl: vi.fn(), get: (id: string) => h.getReport(id),
+  searchContractItems: (input: { workOrderId: string; query: string; offset: number }) => h.searchItems(input),
+  getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
+} } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
+vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
+  useDsrStockSettings: () => ({ data: { enabled: h.stockOn } }),
+}));
 
 import SiteReportDetail from './SiteReportDetail';
 import { siteReportFormFromDetail } from './siteReportForm';
+
+const ITEMS: DsrContractItem[] = [
+  { id: 'l1', boq_item_id: 'b1', item_code: 'W-1', description: 'Weld', unit: 'm', catalogue_item_id: 'cat1' },
+  { id: 'l2', boq_item_id: 'b2', item_code: 'X-9', description: 'Unpriced', unit: 'ea', catalogue_item_id: null },
+];
 
 const make = (status: string, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => ({
   report: {
@@ -161,6 +181,14 @@ beforeEach(() => {
   h.revenue = [{ line_id: 'pl1', rate: 5, rate_source: 'catalogue', amount: 50, frozen: false }, { line_id: 'pl2', rate: null, rate_source: null, amount: null, frozen: false }];
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset());
   h.getReport.mockReset();
+  h.allItemsRead.mockClear();
+  h.stockOn = false;
+  h.searchItems.mockReset().mockImplementation(async ({ query }: { query: string }) => ({
+    rows: h.noItems ? [] : ITEMS.filter((item) => `${item.item_code} ${item.description}`.toLowerCase().includes(query.toLowerCase())),
+    hasMore: false,
+  }));
+  h.getItems.mockReset().mockImplementation(async (_workOrderId: string, ids: readonly string[]) =>
+    ITEMS.filter(({ id }) => ids.includes(id)));
   window.localStorage.clear();
 });
 
@@ -209,20 +237,98 @@ describe('site report record — walk fixes', () => {
     expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   });
 
-  it('JOB-DSR-SCOPE: a work order with no items says so and names the project manager', () => {
+  it('JOB-DSR-SCOPE: a work order with no items says so and names the project manager', async () => {
     h.detail = make('draft'); h.noItems = true;
     renderPage();
-    expect(screen.getByTestId('dsr-no-items')).toHaveTextContent('This work order has no items yet. Ask Rina Wati.');
+    expect(await screen.findByTestId('dsr-no-items')).toHaveTextContent('This work order has no items yet. Ask Rina Wati.');
+  });
+
+  it('finds a contract item outside the first page and saves its ID with the existing quantity and section', async () => {
+    const detail = make('draft');
+    detail.progress = [{ ...detail.progress[0]!, section_id: 'section-a' }];
+    h.detail = detail;
+    const target = { ...ITEMS[1]!, id: 'late-line', item_code: 'V-26', description: 'Late valve' };
+    const firstPage = [ITEMS[1]!, ...Array.from({ length: 24 }, (_, i) => ({
+      ...ITEMS[1]!, id: `line-${i}`, item_code: `X-${i + 10}`,
+    }))];
+    h.searchItems.mockImplementation(async ({ query }: { query: string }) =>
+      query === 'Late valve' ? { rows: [target], hasMore: false } : { rows: firstPage, hasMore: true });
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    renderPage();
+    const progress = within(screen.getByTestId('dsr-progress'));
+    const picker = progress.getByRole('combobox', { name: 'Contract item' });
+    const user = userEvent.setup();
+    await user.click(picker);
+    const popup = within(await screen.findByRole('dialog', { name: 'Contract item', exact: true }));
+    const search = await popup.findByRole('combobox', { name: 'Search contract items' });
+    await user.type(search, 'Late valve');
+    const match = await popup.findByRole('option', { name: 'V-26 · Late valve' });
+    expect(h.searchItems).toHaveBeenCalledWith({ workOrderId: 'w1', query: 'Late valve', offset: 0 });
+    expect(h.allItemsRead).not.toHaveBeenCalled();
+    expect(h.getItems).toHaveBeenCalledWith('w1', ['l1']);
+    expect(picker).toHaveTextContent('W-1 · Weld');
+    expect(popup.queryByRole('option', { name: 'W-1 · Weld' })).not.toBeInTheDocument();
+    await user.click(match);
+    expect(picker).toHaveTextContent('V-26 · Late valve');
+    expect(progress.getByRole('textbox', { name: 'Quantity (ea)' })).toHaveValue('10');
+    expect(progress.getByLabelText('Section')).toHaveValue('section-a');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      expectedRevision: detail.report.updated_at,
+      progress: [expect.objectContaining({ workOrderLineId: 'late-line', quantity: '10', sectionId: 'section-a' })],
+    }));
+  });
+
+  it('retries naming a saved item and keeps its quantity and draft note through the failed read', async () => {
+    const detail = make('draft');
+    h.detail = { ...detail, progress: [detail.progress[0]!] };
+    h.searchItems.mockResolvedValue({ rows: ITEMS.slice(1), hasMore: false });
+    h.getItems.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([ITEMS[0]]);
+    renderPage();
+    const progress = within(screen.getByTestId('dsr-progress'));
+    const picker = progress.getByRole('combobox', { name: 'Contract item' });
+    const failure = await screen.findByText("Couldn't load saved contract items.", { selector: '[role="alert"]' }, { timeout: 10_000 });
+    expect(picker).toHaveTextContent('Contract item unavailable');
+    const note = screen.getByRole('textbox', { name: 'Note', exact: true });
+    await userEvent.type(note, 'Checked on site');
+    await userEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(picker).toHaveTextContent('W-1 · Weld'), { timeout: 10_000 });
+    expect(h.getItems.mock.calls).toEqual([['w1', ['l1']], ['w1', ['l1']]]);
+    expect(progress.getByRole('textbox', { name: 'Quantity (m)' })).toHaveValue('10');
+    expect(note).toHaveValue('Checked on site');
+  });
+
+  it('names a linked consumable item outside the first page and clears only the optional link', async () => {
+    h.stockOn = true;
+    const savedItem = { ...ITEMS[0]!, id: 'saved-line', item_code: 'S-18', description: 'Saved item' };
+    h.detail = { ...make('draft'), consumables: [{
+      id: 'c1', stock_item_id: 'si1', position: 1, quantity: 1, unit: 'm', work_order_line_id: savedItem.id,
+    }] };
+    h.getItems.mockResolvedValue([savedItem]);
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    renderPage();
+    const picker = await screen.findByRole('combobox', { name: 'Used on contract item' });
+    await waitFor(() => expect(picker).toHaveTextContent('S-18 · Saved item'));
+    expect(h.getItems).toHaveBeenCalledWith('w1', ['saved-line']);
+    await userEvent.click(within(picker.closest('li')!).getByRole('button', { name: 'Clear contract item' }));
+    expect(picker).toHaveTextContent('Not named');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      consumables: [{ stockItemId: 'si1', quantity: '1' }],
+    }));
   });
 
   it('#3557 a consumable is found by its specification and unit, and the chosen item is the one stored', async () => {
     h.detail = { ...make('draft'), consumables: [{ id: 'c1', stock_item_id: 'si1', quantity: 1, work_order_line_id: null } as never] };
     renderPage();
-    const picker = await screen.findByRole('combobox', { name: /Stock item/ });
-    await userEvent.click(picker);
-    await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'black');
-    expect(screen.queryByRole('option', { name: /galvanised/ })).toBeNull();
-    await userEvent.click(await screen.findByRole('option', { name: /4 in black/ }));
+    const user = userEvent.setup();
+    const picker = await screen.findByRole('combobox', { name: 'Stock item', exact: true });
+    await user.click(picker);
+    const popup = within(await screen.findByRole('dialog', { name: 'Stock item', exact: true }));
+    await user.type(await popup.findByRole('combobox', { name: /search/i }), 'black');
+    const material = await popup.findByRole('option', { name: /4 in black/ }, { timeout: 10_000 });
+    expect(popup.queryByRole('option', { name: /galvanised/ })).toBeNull();
+    await user.click(material);
     expect(screen.getByRole('combobox', { name: /Stock item/ })).toHaveTextContent('Steel pipe');
     h.m.save.mutateAsync.mockResolvedValue('r1');
     await userEvent.click(screen.getByRole('button', { name: /Save/ }));
@@ -273,11 +379,11 @@ describe('site report record', () => {
     expect(await screen.findByText('Not sent: add a photo of the paper form first')).toBeInTheDocument();
   });
 
-  it('F1-3 a sub-stage is asked only for an item priced from the catalogue: on a hand-priced line it can only remove the rate', () => {
+  it('F1-3 a sub-stage is asked only for an item priced from the catalogue: on a hand-priced line it can only remove the rate', async () => {
     h.detail = make('draft');
     renderPage();
     // two progress lines: W-1 (catalogue item) offers the field, X-9 (priced by hand) does not
-    expect(screen.getAllByLabelText('Sub-stage')).toHaveLength(1);
+    expect(await screen.findAllByLabelText('Sub-stage')).toHaveLength(1);
   });
 
   it('AC-DSR-005 the author is never offered Validate, even as Admin', () => {
@@ -296,11 +402,16 @@ describe('site report record', () => {
     expect(within(amounts[1]).getByText('No rate')).toBeInTheDocument();
   });
 
-  it('a read-only report lists progress as a table with code, name, quantity, unit and amount', () => {
+  it('a read-only report names its progress from saved IDs and keeps code, quantity, unit and amount', async () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
     const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    const welded = (await within(table).findByRole('cell', { name: 'Weld', exact: true })).closest('tr')!;
     for (const name of ['Code', 'Name', 'Quantity', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    expect(within(welded).getByRole('cell', { name: 'm', exact: true })).toBeInTheDocument();
+    expect(h.getItems).toHaveBeenCalledWith('w1', ['l1', 'l2']);
+    expect(h.searchItems).not.toHaveBeenCalled();
+    expect(h.allItemsRead).not.toHaveBeenCalled();
   });
 
   it('a read-only report shows work time and weather as plain facts, not inputs', () => {
@@ -668,15 +779,22 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 15, { updated_at: '2026-03-10T11:00:00Z' }));
     const { container } = renderPage();
     await editQuantity('15');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     // The live regions belong to this render. Sonner can replay notices from earlier renders.
     const announcements = within(container);
-    expect(await announcements.findByText(/Update failed.*Failed to fetch/i, {
-      selector: '[role="alert"][aria-live="assertive"]',
-    })).toBeInTheDocument();
-    expect(announcements.getByText(/^Draft saved\b/, {
-      selector: '[role="status"][aria-live="polite"]',
-    })).toBeInTheDocument();
+    const polite = container.querySelector('[role="status"][aria-live="polite"]')!;
+    const draftAnnouncements: string[] = [];
+    // The draft notice can expire while the separate submit refusal is still being announced.
+    const observer = new MutationObserver(() => draftAnnouncements.push(polite.textContent ?? ''));
+    observer.observe(polite, { childList: true, characterData: true, subtree: true });
+    try {
+      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(await announcements.findByText(/Update failed.*Failed to fetch/i, {
+        selector: '[role="alert"][aria-live="assertive"]',
+      })).toBeInTheDocument();
+      expect(draftAnnouncements).toEqual(expect.arrayContaining([expect.stringMatching(/^Draft saved\b/)]));
+    } finally {
+      observer.disconnect();
+    }
     expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
     expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1');
     expect(h.getReport).toHaveBeenCalledTimes(2);

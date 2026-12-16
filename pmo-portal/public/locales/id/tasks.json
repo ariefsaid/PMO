@@ -233,6 +233,7 @@
     "applyRefused": "Tidak ada tugas yang dibuat"
   },
   "detail": {
+    "loadingTitle": "Tugas",
     "notFoundTitle": "Tugas tidak ditemukan",
     "notFoundHint": "Tugas ini tidak ada atau Anda tidak memiliki izin untuk melihatnya.",
     "backToTasks": "Kembali ke tugas",

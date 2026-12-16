@@ -17,7 +17,7 @@ import { I18nextProvider } from 'react-i18next';
 import viewBuilderEn from '../../../public/locales/en/viewBuilder.json';
 import viewBuilderId from '../../../public/locales/id/viewBuilder.json';
 import type { UserViewRow } from '@/src/lib/db/userViews';
-import type { PanelSpec } from '@/src/lib/viewspec/types';
+import type { PanelSpec, ValidationErrorCode } from '@/src/lib/viewspec/types';
 
 // ── Hoisted mocks ─────────────────────────────────────────────────────────────
 // IMPORTANT: mockUseAuth must return a STABLE currentUser object reference.
@@ -458,6 +458,47 @@ describe('ViewBuilderPage — guard states', () => {
 });
 
 describe('ViewBuilderPage — compile-before-save', () => {
+  it('rejects an invalid composed span before create and saves after the author clears it', async () => {
+    const { compileCompositionSpec } = await vi.importActual<typeof import('@/src/lib/viewspec/compiler')>(
+      '@/src/lib/viewspec/compiler',
+    );
+    mockCompile.mockImplementation(compileCompositionSpec);
+    renderCreate([{ ...PANEL_A, layout: { colSpan: 5, rowSpan: 2 } }]);
+    await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'Panel spans');
+    await userEvent.click(screen.getByRole('button', { name: /save view/i }));
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/set the column span to a whole number from 1 to 4 or leave it blank/i);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit panel 1' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: /column span/i }));
+    await userEvent.click(screen.getByRole('button', { name: /update panel/i }));
+    await userEvent.click(screen.getByRole('button', { name: /save view/i }));
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
+      spec: { version: 1, panels: [{ ...PANEL_A, layout: { rowSpan: 2 } }] },
+    }));
+  });
+
+  it('rejects an invalid stored span before update', async () => {
+    const { compileCompositionSpec } = await vi.importActual<typeof import('@/src/lib/viewspec/compiler')>(
+      '@/src/lib/viewspec/compiler',
+    );
+    mockCompile.mockImplementation(compileCompositionSpec);
+    mockUseUserView.mockReturnValue({
+      data: {
+        id: 'v1', name: 'Saved name', description: null, scope: 'private',
+        spec: { version: 1, panels: [{ ...PANEL_A, layout: { colSpan: null } }] },
+        archived_at: null, org_id: 'org1', user_id: 'u1', created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-28T00:00:00Z',
+      },
+      isPending: false,
+      isError: false,
+    });
+    renderEdit('v1');
+    await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), ' edited');
+    await userEvent.click(screen.getByRole('button', { name: /update view/i }));
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/set the column span to a whole number from 1 to 4 or leave it blank/i);
+  });
+
   it('C10 ViewBuilderPage.tsx:233: refuses an oversized composition before calling create', async () => {
     const tooManyPanels = Array.from({ length: 21 }, (_, index) => ({ ...PANEL_A, id: `panel-${index}` }));
     renderCreate(tooManyPanels);
@@ -816,7 +857,11 @@ describe('ViewBuilderPage — AI Composer wiring', () => {
 });
 
 describe('C4: a refused save speaks Indonesian', () => {
-  it('the validation remedy comes from the viewBuilder catalogue', async () => {
+  it.each<[ValidationErrorCode, RegExp]>([
+    ['UNKNOWN_COLUMN', /Ada panel yang memakai kolom yang tidak ada di aplikasi/],
+    ['INVALID_LIMIT', /isi batas jumlah baris dengan bilangan bulat dari 1 sampai 500 atau biarkan kosong/],
+    ['INVALID_COLUMN_SPAN', /isi lebar kolom dengan bilangan bulat dari 1 sampai 4 atau biarkan kosong/],
+  ])('the %s remedy comes from the viewBuilder catalogue', async (code, remedy) => {
     const i18n = i18next.createInstance();
     await i18n.init({
       lng: 'id',
@@ -829,7 +874,7 @@ describe('C4: a refused save speaks Indonesian', () => {
       },
     });
     mockCompile.mockImplementation(() => {
-      throw new ValidationError('UNKNOWN_COLUMN', 'status');
+      throw new ValidationError(code);
     });
     render(
       <I18nextProvider i18n={i18n}>
@@ -842,7 +887,7 @@ describe('C4: a refused save speaks Indonesian', () => {
     );
     await userEvent.type(screen.getByRole('textbox', { name: /view name/i }), 'My View');
     await userEvent.click(screen.getByRole('button', { name: /save view/i }));
-    expect(screen.getByText(/Ada panel yang memakai kolom yang tidak ada di aplikasi/)).toBeInTheDocument();
-    expect(screen.queryByText(/UNKNOWN_COLUMN/)).toBeNull();
+    expect(screen.getByText(remedy)).toBeInTheDocument();
+    expect(screen.queryByText(code)).toBeNull();
   });
 });
