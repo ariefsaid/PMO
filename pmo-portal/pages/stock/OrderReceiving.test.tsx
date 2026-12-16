@@ -103,7 +103,7 @@ describe('receive against order workflow', () => {
     const picker = screen.getByRole('combobox', { name: 'Purchase order' });
     await user.click(picker);
     expect(await screen.findByRole('option', { name: /PO-7.*North wing supplies/ })).toBeVisible();
-    expect(await screen.findByRole('option', { name: 'Site equipment', exact: true })).toBeVisible();
+    expect(await screen.findByRole('option', { name: /^Site equipment$/ })).toBeVisible();
     await user.click(screen.getByRole('option', { name: /PO-7.*South wing supplies/ }));
     expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=south');
     expect(screen.getByLabelText('Counted quantity · Goods (pc)')).toHaveValue('');
