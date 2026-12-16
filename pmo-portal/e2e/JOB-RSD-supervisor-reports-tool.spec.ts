@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
-import { visibleToast } from './helpers';
+import { visibleToast, pickComboboxOption, exactly } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -31,7 +31,7 @@ test('JOB-RSD the site supervisor reports a tool for a crew that names no field 
     await supervisor.signIn(page);
     await page.goto('/crews?view=tools');
     // The shared Crew control is a combobox driven by value (as JOB-F22 drives it).
-    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    await pickComboboxOption(page, page, /^Crew/, exactly(`${run} ground crew`), `${run} ground crew`);
     const toolRow = page.getByRole('row', { name: new RegExp(`${run} hammer`) });
     await expect(toolRow).toBeVisible({ timeout: 20_000 });
     await toolRow.getByRole('button', { name: 'Report a problem' }).click();

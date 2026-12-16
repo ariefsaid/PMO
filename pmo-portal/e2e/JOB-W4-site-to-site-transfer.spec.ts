@@ -1,10 +1,11 @@
 // @e2e-isolation: self-isolated — creates its own disposable material coordinator login, item and two site locations per run, and deletes all owned rows in finally.
 /** JOB-W4 — the material coordinator moves 6 of 10 units from site B to site C: site B reads 4, site C reads 6, and the all-locations view shows both. */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, label } from './support/jobStock';
+import { chooseItem } from './support/jobStock';
 
 test.setTimeout(150_000);
 
@@ -34,8 +35,8 @@ test('JOB-W4 material coordinator transfers between sites: 4 at the sender, 6 at
     // 1. Material coordinator sends 6 from site B to site C.
     await coordinator.signIn(page);
     await page.goto('/stock/new/transfer');
-    await page.getByLabel('From warehouse').selectOption({ label: label(siteB) });
-    await page.getByLabel('To warehouse').selectOption({ label: label(siteC) });
+    await pickComboboxOption(page, page, /^From warehouse/, exactly(siteB.name), siteB.code);
+    await pickComboboxOption(page, page, /^To warehouse/, exactly(siteC.name), siteC.code);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('6');
     await page.getByRole('button', { name: 'Post stock transfer' }).click();

@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — owns its engineer login, project, work order, contract line (a unique work unit no other standard matches), stock item and usage standard; archives the standard and deletes its own rows in finally.
 // JOB-RR1130-C3 (role rights, 2877): the Engineer adds a usage standard on the Usage standards screen, then generates the work order's consumable plan from it.
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { runSuffix } from './support/stockFixture';
@@ -27,7 +28,7 @@ test('JOB-RR1130-C3 an Engineer adds a usage standard and generates the consumab
     await page.goto('/stock/usage-standards');
     await page.getByRole('button', { name: 'New standard' }).click();
     const form = page.getByRole('dialog');
-    await form.getByLabel(/Consumable/).selectOption(itemId!);
+    await pickComboboxOption(form, page, /Consumable/, exactly(`${run} welding rod`), `ROD-${suffix}`);
     await form.getByLabel(/Unit of work/).fill(unit);
     await form.getByLabel(/Quantity per unit of work/).fill('2');
     await form.getByRole('button', { name: 'Add standard' }).click();
