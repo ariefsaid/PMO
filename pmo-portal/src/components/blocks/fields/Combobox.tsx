@@ -15,6 +15,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 import { FieldError } from '@/src/components/blocks/form';
 import { formControlShell } from '@/src/components/shadcn/input';
+import { searchWords } from '@/src/lib/searchWords';
 import { trackSearchResultSelected, trackSearchRetried } from '@/src/lib/analytics';
 import { searchOutcomeOf, useSearchOutcomeOnce } from '@/src/lib/analytics/searchProducers';
 
@@ -220,12 +221,13 @@ export const Combobox: React.FC<ComboboxProps> = ({
   // sides so "new york" matches it (#684).
   const normalizeForSearch = (s: string) => s.toLowerCase().replace(/_/g, ' ');
 
+  // #3581: every typed word must appear somewhere in the name, its line or its extra terms, in any order
+  // ("spk-118 basement", "cement 50 kg"). One word behaves as before. Same word rule as the server searches.
   const filter = useCallback((o: ComboboxOption, query: string) => {
-    const q = normalizeForSearch(query.trim());
-    if (!q) return true;
-    return normalizeForSearch(o.label).includes(q)
-      || !!(o.sub && normalizeForSearch(o.sub).includes(q))
-      || !!o.searchTerms?.some((term) => normalizeForSearch(term).includes(q));
+    const words = searchWords(normalizeForSearch(query));
+    if (!words.length) return true;
+    const haystack = [o.label, o.sub ?? '', ...(o.searchTerms ?? [])].map(normalizeForSearch);
+    return words.every((word) => haystack.some((text) => text.includes(word)));
   }, []);
 
   // How many options match the query in TOTAL (not just the rendered page), so the

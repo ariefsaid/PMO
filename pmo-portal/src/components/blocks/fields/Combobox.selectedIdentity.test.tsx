@@ -58,3 +58,22 @@ describe('Combobox: the chosen record keeps what tells it apart', () => {
     expect(screen.getByRole('combobox', { name: 'Item' }).textContent).toMatch(/^Portland cement/);
   });
 });
+
+describe('Combobox: local search by words (#3581)', () => {
+  const WORK_ORDERS: ComboboxOption[] = [
+    { value: 'w1', label: 'SPK-118 · Basement slab pour' },
+    { value: 'w2', label: 'SPK-121 · Level 3 slab pour' },
+  ];
+  it('matches every typed word in any order, across the name and its line', async () => {
+    render(<Picker options={[...WORK_ORDERS, ...CEMENT]} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Item' }));
+    const search = await screen.findByRole('combobox', { name: /^search /i });
+    await userEvent.type(search, 'spk-118 basement');
+    expect(await screen.findByRole('option', { name: /Basement/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Level 3/ })).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'cement 50 kg');
+    expect(await screen.findByRole('option', { name: /50 kg/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /40 kg/ })).toBeNull();
+  });
+});

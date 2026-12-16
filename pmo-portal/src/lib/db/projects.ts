@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { likeAny } from '@/src/lib/postgrestLike';
+import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
@@ -283,15 +283,14 @@ export async function searchProjectPickerOptions(
   // `anyStage` keeps a picker whose original source was the whole project identity list (every stage, archived too).
   let q = client.from('projects').select(PROJECT_PICKER_COLUMNS);
   if (!input.anyStage) q = q.in('status', input.statuses?.length ? input.statuses : ACTIVE_PROJECT_STATUSES).is('archived_at', null);
-  if (term) {
-    const pattern = likeAny(term);
-    q = q.or(`name.ilike.${pattern},short_name.ilike.${pattern},code.ilike.${pattern}`);
-  }
+  // #3581: every typed word must match the name, short name or code ("kemang tower" finds "Kemang Office Tower").
+  for (const filter of searchWordFilters(term, ['name', 'short_name', 'code'])) q = q.or(filter);
   const { data, error } = await q.order('name', { ascending: true }).order('id', { ascending: true })
     .range(input.offset, input.offset + PROJECT_SEARCH_PAGE_SIZE);
   if (error) throw toAppError(error);
   const rows = (data ?? []) as ProjectPickerOption[];
-  return { rows: rows.slice(0, PROJECT_SEARCH_PAGE_SIZE), hasMore: rows.length > PROJECT_SEARCH_PAGE_SIZE };
+  const page = rankSearchRows(rows.slice(0, PROJECT_SEARCH_PAGE_SIZE), term, (r) => r.code, (r) => [r.name, r.short_name]);
+  return { rows: page, hasMore: rows.length > PROJECT_SEARCH_PAGE_SIZE };
 }
 
 /** What a closed picker needs to name a project it was handed by id: no code, status or joins. */
