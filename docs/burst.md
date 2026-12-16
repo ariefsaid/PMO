@@ -54,8 +54,10 @@ Reserve the test box exclusively for timed comparisons as described in
 
 ## Limits
 - Start at eight tasks per batch. Raise it only after a batch lands in one CI round.
-- One strong model diagnoses and integrates; the cheapest capable model builds (Haiku, then
-  Sonnet, then Opus). Choose both before the burst and keep them.
+- One coordinator owns diagnosis and integration. Distribute independent tasks across available
+  providers according to capability, capacity and cost. Reassign a stalled task only after
+  preserving its work and confirming its previous writer has stopped. Batch size limits what
+  ships together. It does not limit the number of workers preparing independent changes.
 - Sign-in, permission, RLS, tenancy and money changes ship alone, outside a batch.
 - No burst in the day before a release.
 - Spare quota goes to work that cannot break a release (friction walks, audits that file issues),

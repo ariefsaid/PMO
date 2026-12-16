@@ -5,7 +5,7 @@ Keep the scope and acceptance rules in #3551. Use GitHub's live dependencies. St
 open and merged work before changing shared files. Reconcile #3538 and #3550 against dev.
 An issue label, a branch or a passing command alone cannot establish acceptance.
 
-## Allocate four streams
+## Allocate independent work across streams
 
 | Stream | First work and handover |
 |---|---|
@@ -14,7 +14,9 @@ An issue label, a branch or a passing command alone cannot establish acceptance.
 | Visual system | Follow the #3330 screen-owner workflow, inspect live ReUI examples and compare the proposed restyle. Preserve the warm grey canvas, features and visible next action. Use #3569 for shared patterns, then scan all uses and inspect exceptions. Keep heavy code route-scoped under #3526 and #3534. |
 | Verification | Start #3552, role handovers and measurement independently. Reconcile every module, nested action, role and exception in #3574 and #3575. Link new gaps as blockers of final acceptance. |
 
-These are work queues. Move available capacity to independent tasks when one queue waits.
+Each queue can use multiple workers. Divide independent changes by file owner and
+verification by role or control. Give each job one owner and a specific result to return.
+Move available capacity to independent tasks when one queue waits.
 Prioritise a prerequisite that releases several tasks. Inventory and test preparation can
 continue while design decisions wait. Keep one writer for the shell, shared picker or any
 other overlapping files. For a guard, land it before cutting the dependent branches.
