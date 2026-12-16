@@ -3,18 +3,42 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00' }));
+const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>> }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useRentalCheck: () => ({
   data: { rental_amount: '30000.00', deduction: '3000.00', expected_amount: '27000.00', difference: h.diff, currency: 'IDR', unproven_days: h.unproven ? ['2026-09-22'] : [], included_unproven_reason: null,
     days: [{ date: '2026-09-21', status: 'broken', proven: true, deducted: true, proofs: [{ id: 'p1', file_name: 'ticket.pdf', file_path: 'org/a/p/ticket.pdf' }] }] },
   mutateAsync: h.mutate, reset: h.reset, isPending: false,
 }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { equipmentAvailability: { proofUrl: h.proofUrl } } }));
+vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
+  const React = await import('react');
+  return {
+    useEquipmentAssetSearch: () => {
+      const [query, setQuery] = React.useState('');
+      return {
+        rows: h.searchPages[query] ?? h.searchPages[''] ?? [], status: 'ready',
+        onQueryChange: (q: string) => setQuery(q), onOpenChange: () => undefined,
+        onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined,
+      };
+    },
+  };
+});
+vi.mock('@/src/hooks/useEquipmentAssetIdentities', () => ({
+  useEquipmentAssetIdentityById: () => ({ data: undefined, isError: false, isFetching: false, refetch: () => undefined }),
+}));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import RentalInvoiceCheck from './RentalInvoiceCheck';
 
-beforeEach(() => { vi.clearAllMocks(); h.unproven = false; h.diff = '500.00'; h.proofUrl.mockResolvedValue('https://example.test/proof'); h.mutate.mockResolvedValue(undefined); });
+beforeEach(() => {
+  vi.clearAllMocks(); h.unproven = false; h.diff = '500.00'; h.proofUrl.mockResolvedValue('https://example.test/proof'); h.mutate.mockResolvedValue(undefined);
+  h.searchPages = { '': [{ id: 'a', code: 'EQU-1', name: 'Machine' }] };
+});
 const renderCheck = () => render(<RentalInvoiceCheck assets={[{ id: 'a', code: 'EQU-1', name: 'Machine' }]} today="2026-09-30" monthFrom="2026-09-01" statusLabel={() => 'Broken'} />);
+const pickMachine = async (option: RegExp | string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Rented machine' }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
 
 describe('rental invoice check', () => {
   it('shows read-only currency amounts in whole units', () => {
@@ -62,7 +86,7 @@ describe('rental invoice check', () => {
   });
   it('requires a reason before including unproven downtime', async () => {
     h.unproven = true; renderCheck();
-    await userEvent.selectOptions(screen.getByLabelText('Rented machine'), 'a');
+    await pickMachine(/EQU-1 · Machine/);
     const include = screen.getByRole('button', { name: 'Include unproven days' });
     expect(include).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Reason to include unproven days'), 'Vendor confirmed');
@@ -76,20 +100,26 @@ describe('rental invoice check', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
-  it('clears the selected invoice when the equipment page changes', async () => {
+  it('ux3551 a rented machine past the loaded pages stays chosen, named and keeps its check state', async () => {
+    h.searchPages = { '': [{ id: 'a', code: 'EQU-1', name: 'Machine' }], far: [{ id: 'a-far', code: 'EQU-FAR', name: 'Far machine' }] };
     const view = renderCheck();
-    await userEvent.selectOptions(screen.getByLabelText('Rented machine'), 'a');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Rented machine' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'far');
+    await userEvent.click(await screen.findByRole('option', { name: /EQU-FAR · Far machine/ }));
+    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('EQU-FAR · Far machine');
     h.reset.mockClear();
+    // The loaded pages change (the parent re-reads its register) — the chosen machine is not on either of them.
     view.rerender(<RentalInvoiceCheck assets={[{ id: 'b', code: 'EQU-2', name: 'Other' }]} today="2026-09-30" monthFrom="2026-09-01" statusLabel={() => 'Broken'} />);
-    expect(h.reset).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Check invoice' })).toBeDisabled();
+    expect(h.reset).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: 'Rented machine' })).toHaveTextContent('EQU-FAR · Far machine');
+    expect(screen.getByRole('button', { name: 'Check invoice' })).toBeEnabled();
   });
 
 
   describe('#2618 invoice amount is read in the viewer\'s number convention', () => {
     const run = async (typed: string) => {
       renderCheck();
-      await userEvent.selectOptions(screen.getByLabelText('Rented machine'), 'a');
+      await pickMachine(/EQU-1 · Machine/);
       await userEvent.type(screen.getByLabelText('Vendor invoice amount'), typed);
       await userEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
     };
@@ -118,4 +148,4 @@ describe('rental invoice check', () => {
   });
 });
 
-it("identifies the loaded scope of rental machine choices", () => { renderCheck(); expect(screen.getByText(/1 machines from the loaded equipment pages/)).toBeInTheDocument(); });
+it('ux3551 says how many machines are loaded and that the search reaches past them', () => { renderCheck(); expect(screen.getByText(/1 machines on the loaded pages/)).toBeInTheDocument(); expect(screen.getByText(/search lists every rented machine/)).toBeInTheDocument(); });

@@ -1,4 +1,5 @@
 /** #3097 (first part): the machines on a work order are a record, and each shows the client's reference and pass status. */
+/** ux3551: the machine picker searches the register on the server, so a machine past any page count is reachable. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,19 +7,34 @@ import userEvent from '@testing-library/user-event';
 const h = vi.hoisted(() => ({
   canEdit: true,
   rows: { data: { rows: [] as unknown[], truncated: false }, isPending: false, isError: false, refetch: vi.fn() },
-  assets: [] as Array<{ id: string; code: string; name: string }>,
+  searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>>,
+  loadMore: vi.fn(),
   assign: vi.fn().mockResolvedValue(undefined),
   unassign: vi.fn().mockResolvedValue(undefined),
-  more: vi.fn(),
-  hasNextPage: false,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useWorkOrderEquipment: () => h.rows,
-  useEquipmentAssetPages: () => ({ data: { pages: [{ rows: h.assets, truncated: h.hasNextPage }] }, hasNextPage: h.hasNextPage, isFetchingNextPage: false, fetchNextPage: h.more }),
   useAssignEquipmentToWorkOrder: () => ({ mutateAsync: h.assign, isPending: false }),
   useUnassignEquipmentFromWorkOrder: () => ({ mutateAsync: h.unassign, isPending: false }),
+}));
+vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
+  const React = await import('react');
+  return {
+    useEquipmentAssetSearch: () => {
+      const [query, setQuery] = React.useState('');
+      return {
+        rows: h.searchPages[query] ?? h.searchPages[''] ?? [], status: 'ready',
+        onQueryChange: (q: string) => setQuery(q), onOpenChange: () => undefined,
+        onRetry: () => undefined, hasMore: false, onLoadMore: h.loadMore,
+      };
+    },
+  };
+});
+vi.mock('@/src/hooks/useEquipmentAssetIdentities', () => ({
+  useEquipmentAssetIdentityById: () => ({ data: undefined, isError: false, isFetching: false, refetch: () => undefined }),
 }));
 
 import { WorkOrderEquipmentSection } from './WorkOrderEquipmentSection';
@@ -33,11 +49,10 @@ const mount = (status = 'Issued') => render(<WorkOrderEquipmentSection workOrder
 beforeEach(() => {
   h.canEdit = true;
   h.rows = { data: { rows: [], truncated: false }, isPending: false, isError: false, refetch: vi.fn() };
-  h.assets = [{ id: 'a1', code: 'EX-1', name: 'Excavator' }, { id: 'a2', code: 'RD-2', name: 'Roller' }];
+  h.searchPages = { '': [{ id: 'a1', code: 'EX-1', name: 'Excavator' }, { id: 'a2', code: 'RD-2', name: 'Roller' }] };
   h.assign = vi.fn().mockResolvedValue(undefined);
   h.unassign = vi.fn().mockResolvedValue(undefined);
-  h.more = vi.fn();
-  h.hasNextPage = false;
+  h.loadMore = vi.fn();
 });
 
 describe('#3097 the machines on a work order', () => {
@@ -65,25 +80,35 @@ describe('#3097 the machines on a work order', () => {
 
   it('AC-WOEQ-002 a Project Manager puts a machine on the order', async () => {
     mount();
-    await userEvent.selectOptions(screen.getByLabelText('Machine to put on this work order'), 'a2');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
+    await userEvent.click(await screen.findByRole('option', { name: /RD-2 · Roller/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Put on order' }));
     await waitFor(() => expect(h.assign).toHaveBeenCalledWith({ work_order_id: 'w1', asset_id: 'a2' }));
     expect(await screen.findByText('Machine put on the work order')).toBeInTheDocument();
   });
 
-  it('AC-WOEQ-002 a machine past the loaded register pages is one click away, not silently missing', async () => {
-    h.hasNextPage = true;
+  it('ux3551 a machine the loaded register pages never carried is found by typing its name', async () => {
+    h.searchPages = { '': [{ id: 'a1', code: 'EX-1', name: 'Excavator' }], roll: [{ id: 'a-far', code: 'RD-FAR', name: 'Roller far away' }] };
     mount();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more machines' }));
-    expect(h.more).toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
+    await screen.findByRole('option', { name: /EX-1 · Excavator/ });
+    // The register search answers the typed text on the server: the far machine arrives without a Load more click.
+    await user.type(screen.getByRole('combobox', { name: /^search /i }), 'roll');
+    const far = await screen.findByRole('option', { name: /Roller far away/ });
+    await user.click(far);
+    expect(screen.getByRole('combobox', { name: 'Machine to put on this work order' })).toHaveTextContent('RD-FAR · Roller far away');
+    await user.click(screen.getByRole('button', { name: 'Put on order' }));
+    await waitFor(() => expect(h.assign).toHaveBeenCalledWith({ work_order_id: 'w1', asset_id: 'a-far' }));
   });
 
-  it('AC-WOEQ-002 the machines already on the order are not offered again', () => {
+  it('AC-WOEQ-002 the machines already on the order are not offered again', async () => {
     h.rows = { ...h.rows, data: { rows: [row()], truncated: false } };
     mount();
-    const picker = screen.getByLabelText('Machine to put on this work order');
-    const offered = within(picker).getAllByRole('option').map((option) => option.textContent);
-    expect(offered).toEqual(['Choose a machine', 'RD-2 · Roller']);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Machine to put on this work order' }));
+    const offered = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(offered).toEqual(['RD-2 · Roller']);
+    expect(offered.join(' ')).not.toContain('Excavator');
   });
 
   it('AC-WOEQ-002 an Engineer reads the list but cannot put a machine on it', () => {

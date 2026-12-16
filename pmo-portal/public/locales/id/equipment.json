@@ -265,7 +265,7 @@
     "files": "Berkas",
     "noDownDays": "Tidak ada hari rusak pada periode ini",
     "statusCol": "Keadaan",
-    "loadedScope": "{{count}} mesin dari halaman peralatan yang dimuat. Muat halaman peralatan berikutnya untuk mencari mesin lain.",
+    "loadedScope": "{{count}} mesin pada halaman yang dimuat. Pencarian mencakup semua mesin sewa.",
     "countLine_one": "{{count}} mesin"
   },
   "basis": {
@@ -430,7 +430,6 @@
     "approveWeek": "Setujui seminggu",
     "approveWeekDone": "{{count}} disetujui",
     "assetFilter": "Tampilkan peralatan",
-    "assetNoun": "peralatan",
     "cancel": "Batal",
     "cardTitle": "Pemakaian",
     "confirmApproveBody": "Ini akan menyetujui entri pemakaian peralatan yang dicatat.",
@@ -640,5 +639,17 @@
   "block": {
     "groupBy": "Kelompokkan menurut",
     "groupNone": "Tanpa pengelompokan"
+  },
+  "assetSearch": {
+    "noun": "mesin",
+    "placeholder": "Cari berdasarkan nama atau kode…",
+    "more": "Tampilkan mesin lain",
+    "loadingName": "Memuat mesin…",
+    "missing": "Mesin tidak tersedia",
+    "nameError": "Nama mesin belum dimuat",
+    "nameErrorHelp": "Nama mesin ini tidak dapat dimuat.",
+    "retry": "Coba lagi",
+    "found_one": "{{count}} mesin ditemukan",
+    "found_other": "{{count}} mesin ditemukan"
   }
 }

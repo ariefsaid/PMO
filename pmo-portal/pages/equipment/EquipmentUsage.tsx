@@ -8,7 +8,8 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
-import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -179,10 +180,8 @@ const EquipmentUsagePage: React.FC = () => {
   const assetById = useMemo(() => new Map<string, EquipmentAssetRow>(assets.map((a) => [a.id, a])), [assets]);
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const userName = useMemo(() => new Map((usersQ.data ?? []).map((u) => [u.id, u.full_name])), [usersQ.data]);
-  const assetOptions = useMemo(() => assets.map((a) => {
-    const down = downStatus.get(a.id);
-    return { value: a.id, label: `${a.code} · ${a.name}`, ...(down ? { sub: statusLabel(t, down) } : {}) };
-  }), [assets, downStatus, t]);
+  // The picker's per-machine line (a live down status) is resolved from the page's own status reads.
+  const assetSub = (a: { id: string }) => { const down = downStatus.get(a.id); return down ? statusLabel(t, down) : undefined; };
   const assetName = (id: string) => assetById.get(id)?.name ?? '—';
   const projectName = (id: string) => { const p = projectById.get(id); return p ? projectDisplayName(p) : '—'; };
 
@@ -427,9 +426,9 @@ const EquipmentUsagePage: React.FC = () => {
       <Button variant="outline" size="sm" aria-label={t('equipment:usage.nextWeek', 'Next week')} onClick={() => setWeekStart(addDays(weekStart, 7))}><Icon name="chev" /></Button>
       <Button variant="ghost" size="sm" onClick={() => setWeekStart(mondayOf(today))}>{t('equipment:usage.thisWeek', 'This week')}</Button>
       <div className="w-64">
-        <Combobox label={t('equipment:usage.assetFilter', 'Show equipment')} noun={t('equipment:usage.assetNoun', 'equipment')} value={assetFilter}
-          selectedOption={assetOptions.find((o) => o.value === assetFilter) ?? null} loadOptions={() => Promise.resolve(assetOptions)}
-          onChange={(v) => setAssetFilter(v)} clearable onClear={() => setAssetFilter(null)} placeholder={t('equipment:usage.allAssets', 'All equipment')} compact hideLabel />
+        <AssetSearchField label={t('equipment:usage.assetFilter', 'Show equipment')} value={assetFilter}
+          selected={assetFilter ? assetById.get(assetFilter) ?? null : null} onChange={(v) => setAssetFilter(v)}
+          noneLabel={t('equipment:usage.allAssets', 'All equipment')} compact hideLabel />
       </div>
     </div>
   );
@@ -477,9 +476,8 @@ const EquipmentUsagePage: React.FC = () => {
               {!adding
                 ? <Button variant="outline" onClick={() => setAdding(true)}><Icon name="plus" />{t('equipment:usage.addRow', 'Add row')}</Button>
                 : <div className="flex flex-wrap items-end gap-2 rounded-card border border-border p-3">
-                  <div className="w-64"><Combobox label={t('equipment:usage.rowAsset', 'Equipment')} required noun={t('equipment:usage.assetNoun', 'equipment')}
-                    value={draftRow.assetId} selectedOption={assetOptions.find((o) => o.value === draftRow.assetId) ?? null}
-                    loadOptions={() => Promise.resolve(assetOptions)} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} /></div>
+                  <div className="w-64"><AssetSearchField label={t('equipment:usage.rowAsset', 'Equipment')} required
+                    value={draftRow.assetId} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} subFor={assetSub} /></div>
                   <div className="w-64"><ProjectSearchField label={t('equipment:usage.rowProject', 'Project')} required noneLabel={t('equipment:usage.projectPlaceholder', 'Choose a project')}
                     value={draftRow.projectId ?? ''} selected={draftRow.projectId ? projectById.get(draftRow.projectId) ?? null : null} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>
                   <div className="w-36"><SelectField label={t('equipment:usage.rowKind', 'Kind')} value={draftRow.kind} onChange={(v) => setDraftRow((d) => ({ ...d, kind: v as Kind }))}

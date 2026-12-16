@@ -1,5 +1,9 @@
 {
-  "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "created": "Asset added" },
+  "recordActivity": {
+    "title": "Activity",
+    "description": "Dates available on this record.",
+    "created": "Asset added"
+  },
   "recordFrame": {
     "allocations": "Usage and costs assigned to projects.",
     "costing": "Current costing and its history.",
@@ -262,7 +266,7 @@
     "files": "Files",
     "noDownDays": "No down days in this period",
     "statusCol": "Status",
-    "loadedScope": "{{count}} machines from the loaded equipment pages. Load the next equipment page to find more machines."
+    "loadedScope": "{{count}} machines on the loaded pages. The search lists every rented machine."
   },
   "basis": {
     "actual_cost": "Actual cost by usage",
@@ -426,7 +430,6 @@
     "approveWeek": "Approve week",
     "approveWeekDone": "{{count}} approved",
     "assetFilter": "Show equipment",
-    "assetNoun": "equipment",
     "cancel": "Cancel",
     "cardTitle": "Usage",
     "confirmApproveBody": "This will approve the logged equipment usage entry.",
@@ -636,5 +639,17 @@
   "block": {
     "groupBy": "Group by",
     "groupNone": "No grouping"
+  },
+  "assetSearch": {
+    "noun": "machine",
+    "placeholder": "Search by name or code…",
+    "more": "Show more machines",
+    "loadingName": "Loading machine…",
+    "missing": "Machine not available",
+    "nameError": "Machine name not loaded",
+    "nameErrorHelp": "Couldn't load this machine's name.",
+    "retry": "Retry",
+    "found_one": "{{count}} machine found",
+    "found_other": "{{count}} machines found"
   }
 }
