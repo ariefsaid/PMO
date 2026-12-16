@@ -100,7 +100,7 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   const pick = page.getByRole('dialog');
   await pick.getByLabel(/Quantity collected/).fill('50');
   await pick.getByLabel(/Collected by/).fill('Driver Budi');
-  await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
+  await expect(pick.getByRole('combobox', { name: /Received at/ })).toContainText(site.name);
   await pick.getByRole('button', { name: 'Record pickup' }).click();
   await expect(pick).toBeHidden({ timeout: 20_000 });
 

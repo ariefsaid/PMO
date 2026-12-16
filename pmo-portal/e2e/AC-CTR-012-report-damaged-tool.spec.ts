@@ -71,7 +71,12 @@ test('AC-CTR-012 a field controller reports a damaged tool with a photo; the cre
   // theirs from the combobox.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/crews?view=tools');
-  await pickComboboxOption(page, page, /^Crew$/, exactly(`${run} crew`), run);
+  const crewTrigger = page.getByRole('combobox', { name: /^Crew$/ });
+  await expect(crewTrigger).toBeVisible({ timeout: 15_000 });
+  // A controller with one crew, or whose page opened on this one, already shows it: picking it again changes nothing.
+  if (!((await crewTrigger.textContent()) ?? '').includes(`${run} crew`)) {
+    await pickComboboxOption(page, page, /^Crew$/, exactly(`${run} crew`), run);
+  }
   // On a phone the table is a list of cards, one per tool.
   const card = page.getByRole('listitem').filter({ hasText: toolName });
   await expect(card).toBeVisible({ timeout: 20_000 });
