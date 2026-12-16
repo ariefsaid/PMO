@@ -257,7 +257,7 @@ const AdjustForm: React.FC<{
       submitLabel={t('plan.form.submit', 'Save')} onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty}
       submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <Combobox id={f.item.id} label={t('plan.form.item', 'Item')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
+        <Combobox searchSurface="stock-item-picker" module="workOrders" id={f.item.id} label={t('plan.form.item', 'Item')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
           disabled={Boolean(line)} placeholder={t('plan.form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.qty.id} label={line ? t('plan.form.qtyAdjust', 'Planned quantity (generated: {{gen}})', { gen: qty(line.generatedQty) }) : t('plan.form.qty', 'Planned quantity')} required inputMode="decimal"
           value={f.qty.value} onChange={f.qty.onChange} onBlur={f.qty.onBlur} error={f.qty.error} />

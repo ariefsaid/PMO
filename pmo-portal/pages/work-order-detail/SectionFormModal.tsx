@@ -81,7 +81,7 @@ export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOr
         <TextField label={t('code', 'Code')} required spellCheck={false} maxLength={20} {...form.fieldProps('code')} />
         <TextField label={t('name', 'Name')} required maxLength={120} {...form.fieldProps('name')} />
         <TextField label={t('note', 'Location or scope')} maxLength={500} {...form.fieldProps('note')} />
-        <Combobox label={t('foreman', 'Foreman')} value={foreman || null} clearable
+        <Combobox searchSurface="person-picker" module="workOrders" label={t('foreman', 'Foreman')} value={foreman || null} clearable
           selectedOption={foreman ? { value: foreman, label: foremanNames.get(foreman) ?? foreman, sub: inactiveForemanIds?.has(foreman) ? t('foremanInactive', 'Inactive') : undefined } : null}
           loadOptions={loadOptions} placeholder={t('foremanPlaceholder', 'No foreman')}
           searchPlaceholder={t('foremanSearch', 'Search users')} onChange={(value) => form.setValue('foreman', value)}

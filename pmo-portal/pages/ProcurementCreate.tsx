@@ -481,7 +481,7 @@ export default function ProcurementCreate() {
                 error={errors.title}
                 fullWidth
               />
-              <Combobox
+              <Combobox searchSurface="project-picker" module="procurement"
                 label={t('project', 'Project')}
                 noun="project"
                 emptyMessage={(query) => query ? undefined : t('references.noProjects', 'No projects available. You can continue without a project or ask an administrator to add one.')}
@@ -492,7 +492,7 @@ export default function ProcurementCreate() {
                 loadOptions={async () => projects}
                 disabled={saving || Boolean(attempt) || projectQuery.isPending || projectQuery.isError || projectQuery.data === undefined}
               />
-              <Combobox
+              <Combobox searchSurface="vendor-picker" module="procurement"
                 label={t('supplier', 'Supplier')}
                 noun="supplier"
                 emptyMessage={(query) => query ? undefined : t('references.noSuppliers', 'No suppliers available. A supplier is optional; ask an administrator to add one if needed.')}

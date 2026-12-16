@@ -68,7 +68,7 @@ export const FitnessPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
         )}
         <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (canAdd) void add(); }}>
           {seePeople && pickable.length > 0 && (
-            <Combobox label={t('fitness.pickWorker', 'Worker on the roster')} value={workerId || null}
+            <Combobox searchSurface="person-picker" module="safety" label={t('fitness.pickWorker', 'Worker on the roster')} value={workerId || null}
               selectedOption={workerId ? options.find((o) => o.value === workerId) ?? null : null}
               onChange={setWorkerId} clearable onClear={() => setWorkerId('')}
               loadOptions={() => Promise.resolve(options)} placeholder={t('fitness.pickWorkerNone', 'Choose a worker')}

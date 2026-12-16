@@ -156,7 +156,7 @@ export const InviteFormModal: React.FC<{
         />
         {builtInEnabled ? (
           <>
-            <Combobox
+            <Combobox searchSurface="job-role-picker" module="administration"
               id={builtInField.id}
               label={t('administration:admin.users.builtIn.label', 'Job role')}
               required
@@ -382,7 +382,7 @@ export const ManagerFormModal: React.FC<{
       dirty={form.isDirty}
     >
       <FormSection legend={t('admin.users.managerForm.legend', 'Reporting line')}>
-        <Combobox
+        <Combobox searchSurface="person-picker" module="administration"
           label={t('admin.users.managerForm.label', 'Manager')}
           noun={t('admin.users.managerForm.noun', 'person')}
           value={managerId}

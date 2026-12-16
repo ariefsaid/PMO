@@ -138,7 +138,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
                 <TextField label={t('journals:form.creditIn', 'Credit ({{currency}})', { currency })} inputMode="decimal" value={line.credit} onChange={(v) => setLine(index, { credit: v })} />
               </div>
               <div className="mt-2 grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <Combobox id={`journal-line-${n}-project`} label={t('journals:form.project', 'Project')} noun={t('journals:form.projectNoun', 'project')}
+                <Combobox searchSurface="project-picker" module="journals" id={`journal-line-${n}-project`} label={t('journals:form.project', 'Project')} noun={t('journals:form.projectNoun', 'project')}
                   value={line.projectId || null} selectedOption={projectOptions.find((o) => o.value === line.projectId) ?? null}
                   statusOverride={projectsPending ? 'loading' : projectsError ? 'error' : undefined}
                   loadOptions={() => Promise.resolve(projectOptions)} clearable onClear={() => setLine(index, { projectId: '' })}

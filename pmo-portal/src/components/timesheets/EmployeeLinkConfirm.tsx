@@ -247,7 +247,7 @@ export const EmployeeLinkConfirm: React.FC<EmployeeLinkConfirmProps> = ({
               </div>
               {canConfirm && needsProfileChoice && (profileOptions?.length ?? 0) > 0 && erp !== null && (
                 <div className="mt-2 max-w-sm">
-                  <Combobox
+                  <Combobox searchSurface="app-user-picker" module="timesheets"
                     label={t('approvals.employeeLinks.uxs30.profileLabel', 'PMO user to attribute hours to')}
                     value={selectedProfile?.value ?? null}
                     selectedOption={selectedProfile ? (comboboxOptionsById.get(selectedProfile.value) ?? { value: selectedProfile.value, label: profileName(selectedProfile) }) : null}
@@ -330,7 +330,7 @@ export const EmployeeLinkConfirm: React.FC<EmployeeLinkConfirmProps> = ({
                 {t('approvals.employeeLinks.uxs30.staleProfile', 'The selected employee is no longer available. Choose another active employee before confirming.')}
               </div>
               {(profileOptions?.length ?? 0) > 0 && <div className="mt-2 max-w-sm">
-                <Combobox
+                <Combobox searchSurface="app-user-picker" module="timesheets"
                   label={t('approvals.employeeLinks.uxs30.profileLabel', 'PMO user to attribute hours to')}
                   value={pendingActiveProfile?.value ?? null}
                   selectedOption={pendingActiveProfile

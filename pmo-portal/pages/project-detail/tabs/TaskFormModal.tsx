@@ -346,7 +346,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             placeholder={t('projectDetail.tasks.form.namePlaceholder', 'e.g. Survey the site')}
             fullWidth
           />
-          <Combobox
+          <Combobox searchSurface="person-picker" module="tasks"
             label={t('projectDetail.tasks.form.assignee', 'Assignee')}
             value={assigneeField.value || null}
             selectedOption={selectedAssignee}
@@ -406,7 +406,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           />
           </>}
           {milestones.length > 0 && (
-            <Combobox
+            <Combobox searchSurface="task-phase-picker" module="tasks"
               label={t('projectDetail.tasks.form.milestone', 'Phase')}
               value={milestoneId}
               selectedOption={selectedMilestone}
@@ -418,7 +418,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             />
           )}
           {canStructure && taskGroups.length > 0 && (
-            <Combobox
+            <Combobox searchSurface="task-group-picker" module="tasks"
               label={t('projectDetail.tasks.form.taskGroup', 'Task group')}
               value={taskGroupId}
               selectedOption={taskGroups.map((g) => ({ value: g.id, label: g.name })).find((o) => o.value === taskGroupId) ?? null}
@@ -430,7 +430,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             />
           )}
           {!fixedWorkOrderId && (canStructure || canLinkWorkOrder) && (
-            <Combobox
+            <Combobox searchSurface="work-order-picker" module="tasks"
               label={tTasks('proof.workOrder')}
               value={workOrderId}
               selectedOption={selectedWorkOrder}
@@ -521,7 +521,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           )}
           {depCandidates.length > 0 && (
             <div className="mt-2.5">
-              <Combobox
+              <Combobox searchSurface="task-picker" module="tasks"
                 label={t('projectDetail.tasks.form.addDependency', 'Add a dependency')}
                 value={depPick}
                 loadOptions={async () => depCandidates}

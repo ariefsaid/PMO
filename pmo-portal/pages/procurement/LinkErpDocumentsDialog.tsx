@@ -151,7 +151,7 @@ export const LinkErpDocumentsDialog: React.FC<LinkErpDocumentsDialogProps> = ({ 
           <button type="button" className="underline" onClick={() => void refetchPurchases()}>{t('erpLinks.retry', 'Retry')}</button>
         </div>
       )}
-      <Combobox
+      <Combobox searchSurface="purchase-picker" module="procurement"
         label={t('erpLinks.purchase', 'Purchase')}
         noun={t('erpLinks.purchaseNoun', 'open purchase')}
         value={target}

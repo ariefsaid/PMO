@@ -138,7 +138,7 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
               fullWidth
               placeholder={tc('headerEdit.titlePlaceholder', 'Procurement title')}
             />
-            <Combobox
+            <Combobox searchSurface="project-picker" module="procurement"
               label={tc('project', 'Project')}
               statusOverride={projects.isError ? 'error' : projects.isPending ? 'loading' : undefined}
               onRetry={() => void projects.refetch()}
@@ -154,7 +154,7 @@ export const ProcurementHeaderEdit: React.FC<ProcurementHeaderEditProps> = ({
               onChange={(v) => form.setValue('projectId', v)}
               loadOptions={loadProjects}
             />
-            <Combobox
+            <Combobox searchSurface="vendor-picker" module="procurement"
               label={tc('supplier', 'Supplier')}
               statusOverride={vendors.isError ? 'error' : vendors.isPending ? 'loading' : undefined}
               onRetry={() => void vendors.refetch()}

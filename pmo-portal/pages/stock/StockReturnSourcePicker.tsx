@@ -55,7 +55,7 @@ export const StockReturnSourcePicker: React.FC<Props> = ({ label, projectId, val
 
   return (
     <div>
-      <Combobox label={label} required value={value || null} disabled={disabled} selectedOption={selectedOption}
+      <Combobox searchSurface="issue-line-picker" module="stock" label={label} required value={value || null} disabled={disabled} selectedOption={selectedOption}
         error={error ?? (stale || missing ? t('form.sourceStale', 'This issue line is no longer available to return. Choose another.') : undefined)}
         placeholder={!projectId ? t('form.pickProjectFirst') : t('form.citePlaceholder')} searchPlaceholder={t('form.citeSearch', 'Search by material, issue number or code')} noun={t('form.citeNoun', 'issue line')}
         onChange={(v) => { const r = rows.find((x) => x.id === v); if (r) { setPicked(r); onChange(v, r); } }}

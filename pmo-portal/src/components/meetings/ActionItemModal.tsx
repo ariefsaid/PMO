@@ -106,7 +106,7 @@ const ActionItemModal: React.FC<ActionItemModalProps> = ({
               {t('projectDetail.tasks.form.peopleLoadFailed', 'People could not be loaded; you can still save and assign later.')}
             </p>
           )}
-          <Combobox
+          <Combobox searchSurface="person-picker" module="meetings"
             label={t('meetingDetail.minutes.ownerLabel', 'Owner')}
             value={assigneeField.value || null}
             selectedOption={selectedAssignee}

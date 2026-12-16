@@ -381,7 +381,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
                     {t('rateCard.notMapped', 'Not mapped')}
                   </p>}
                   {canManageRates
-                    ? <Combobox
+                    ? <Combobox searchSurface="sales-item-picker" module="time_and_materials"
                       label={t('rateCard.salesItemFor', 'Sales item for {{label}}', { label: line.label })}
                       value={line.sales_item_code}
                       selectedOption={selectedSalesItem}
@@ -695,7 +695,7 @@ const AssignPersonModal: React.FC<AssignPersonModalProps> = ({ rates, profiles, 
     submitLabel={t('rateCard.assign', 'Assign person')} onSubmit={handleSubmit} onClose={onClose} loading={loading} dirty={Boolean(lineKey || personId)} submitDisabled={profilesPending || !lineKey || !personId || !from}>
     <FormGrid>
       <SelectField label={t('rateCard.line', 'Rate line')} value={lineKey} onChange={setLineKey} options={lineOptions} placeholder={t('rateCard.chooseLine', 'Choose a rate line')} required />
-      <Combobox label={t('rateCard.person', 'Person')} value={personId || null} selectedOption={personOption} onChange={(value) => setPersonId(value)}
+      <Combobox searchSurface="person-picker" module="time_and_materials" label={t('rateCard.person', 'Person')} value={personId || null} selectedOption={personOption} onChange={(value) => setPersonId(value)}
         loadOptions={async () => personOptions} noun={t('rateCard.personNoun', 'person')} placeholder={t('rateCard.choosePerson', 'Choose an active person')} disabled={profilesPending} />
       <DateField label={t('rateCard.effectiveFrom', 'Effective from')} value={from} onChange={setFrom} required />
       <FieldError>{error}</FieldError>

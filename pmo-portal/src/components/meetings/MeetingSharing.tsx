@@ -147,7 +147,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
           </ul>
         )}
         <div className="mt-3 max-w-md">
-          <Combobox
+          <Combobox searchSurface="person-picker" module="meetings"
             label={t('meetingDetail.share.addLabel', 'Share with a named person')}
             value={null}
             onChange={(_value, option) => void shareWith(option.value, option.label)}

@@ -257,7 +257,7 @@ const StandardForm: React.FC<{
       submitLabel={isEdit ? t('form.submitEdit', 'Save changes') : t('form.submitNew', 'Add standard')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <Combobox id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
+        <Combobox searchSurface="stock-item-picker" module="stock" id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
           disabled={isEdit} helper={isEdit ? t('form.itemLocked', 'To change the item, archive this standard and add a new one.') : undefined}
           placeholder={t('form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.unit.id} label={t('form.workUnit', 'Unit of work')} required helper={t('form.workUnitHelp', 'Matched to the contract line unit, ignoring case and spaces.')}

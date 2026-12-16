@@ -128,10 +128,10 @@ const StockWorkOrderTransfer: React.FC = () => {
           <ProjectSearchField label={t('workOrderTransfer.project')} required statuses={['Ongoing Project']} value={projectId} selected={pickedProject}
             onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setFrom(''); setTo(''); setLocation(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
             noneLabel={t('workOrderTransfer.projectPlaceholder')} error={errors.project} />
-          <Combobox label={t('workOrderTransfer.from')} required value={from || null} selectedOption={wos.filter((w) => w.id === from).map(woOption)[0] ?? null}
+          <Combobox searchSurface="work-order-picker" module="stock" label={t('workOrderTransfer.from')} required value={from || null} selectedOption={wos.filter((w) => w.id === from).map(woOption)[0] ?? null}
             onChange={(v) => { setFrom(v); if (v === to) setTo(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
             loadOptions={() => Promise.resolve(wos.map(woOption))} placeholder={t('workOrderTransfer.woPlaceholder')} noun="work order" error={errors.from} />
-          <Combobox label={t('workOrderTransfer.to')} required value={to || null} selectedOption={wos.filter((w) => w.id === to).map(woOption)[0] ?? null}
+          <Combobox searchSurface="work-order-picker" module="stock" label={t('workOrderTransfer.to')} required value={to || null} selectedOption={wos.filter((w) => w.id === to).map(woOption)[0] ?? null}
             onChange={setTo} loadOptions={() => Promise.resolve(wos.filter((w) => w.id !== from).map(woOption))} placeholder={t('workOrderTransfer.woPlaceholder')} noun="work order" error={errors.to} />
           <WarehouseField label={t('workOrderTransfer.location')} required value={location} onChange={setLocation} helper={t('workOrderTransfer.locationHelp')}
             warehouses={places} placeholder={t('form.warehousePlaceholder')} error={errors.location} />
@@ -141,7 +141,7 @@ const StockWorkOrderTransfer: React.FC = () => {
           const h = l.itemId ? held.get(l.itemId) : undefined;
           return (
             <FramedListItem inset key={l.key} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
-              <Combobox label={`${t('form.item')} ${i + 1}`} required value={l.itemId || null}
+              <Combobox searchSurface="stock-item-picker" module="stock" label={`${t('form.item')} ${i + 1}`} required value={l.itemId || null}
                 selectedOption={itemOption(held.get(l.itemId)) ?? (l.itemId && returnable.data ? { value: l.itemId, label: t('workOrderTransfer.itemGone'), wrapLabel: true } : null)} onChange={(v) => setLine(l.key, { itemId: v })}
                 loadOptions={() => Promise.resolve((returnable.data ?? []).flatMap((r) => itemOption(r) ?? []))}
                 placeholder={t('workOrderTransfer.itemPlaceholder')} noun="item"

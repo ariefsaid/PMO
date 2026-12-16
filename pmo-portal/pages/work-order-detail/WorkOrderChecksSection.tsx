@@ -79,7 +79,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
                 <span className="min-w-0 text-foreground">{task.name}</span>
                 <span className="justify-self-end sm:order-last"><StatusPill record="task" state={task.status} /></span>
                 {canAdd && !task.assignee_id && task.status !== 'Done' ? (
-                  <Combobox label={<span className="sr-only">{t('checks.ownerFor', 'Owner of {{name}}', { name: task.name })}</span>} value={null} selectedOption={null}
+                  <Combobox searchSurface="person-picker" module="workOrders" label={<span className="sr-only">{t('checks.ownerFor', 'Owner of {{name}}', { name: task.name })}</span>} value={null} selectedOption={null}
                     loadOptions={async () => options} placeholder={t('checks.chooseOwner', 'Choose owner')}
                     onChange={(v) => { if (v) update.mutate({ id: task.id, patch: { assignee_id: v } }, { onError: fail }); }} />
                 ) : <span className="text-muted-foreground">{ownerName(task.assignee_id, task.assignee?.full_name) ?? t('openTasks.unassigned', 'Unassigned')}</span>}
@@ -92,7 +92,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
       {canAdd && (
         <form className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem_11rem_auto] sm:items-end" onSubmit={add}>
           <TextField label={t('checks.name', 'Check')} value={name} onChange={setName} maxLength={200} />
-          <Combobox label={t('checks.owner', 'Owner')} value={ownerId} selectedOption={options.find((o) => o.value === ownerId) ?? null}
+          <Combobox searchSurface="person-picker" module="workOrders" label={t('checks.owner', 'Owner')} value={ownerId} selectedOption={options.find((o) => o.value === ownerId) ?? null}
             loadOptions={async () => options} placeholder={t('openTasks.unassigned', 'Unassigned')} onChange={(v) => setOwnerId(v || null)} />
           <DateField label={t('checks.due', 'Due')} value={due} onChange={setDue} />
           <Button type="submit" variant="outline" disabled={!name.trim() || create.isPending}>{t('checks.add', 'Add check')}</Button>

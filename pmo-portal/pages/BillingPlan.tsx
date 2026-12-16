@@ -196,7 +196,7 @@ const BillingPlan: React.FC = () => {
       </InsetSection>
 
       <div className="mb-4 max-w-sm">
-        <Combobox
+        <Combobox searchSurface="project-picker" module="billing"
           label={t('billingPlan.filterProject', 'Project')}
           value={projectId}
           selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}

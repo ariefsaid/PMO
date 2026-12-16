@@ -787,7 +787,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
 
         {/* Filters appear once there is an order to filter. */}
         {rows.length > 0 && <div className="flex flex-wrap items-end gap-2 px-[var(--panel-inset)] pt-4">
-          <Combobox
+          <Combobox searchSurface="order-filter-picker" module="workOrders"
             label={t('projectDetail.workOrders.filter.orders', 'Order')}
             noun="order"
             value={orderFilter === 'all' ? null : orderFilter}

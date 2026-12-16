@@ -171,7 +171,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
             </div>
             {canLink ? <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
               <div className="min-w-56 flex-1">
-                <Combobox id={`variation-link-${variation.id}`} label={t('subcontract.variations.linkLabel', 'Client work order')} noun="work order"
+                <Combobox searchSurface="work-order-picker" module="procurement" id={`variation-link-${variation.id}`} label={t('subcontract.variations.linkLabel', 'Client work order')} noun="work order"
                   value={selection || null} selectedOption={workOrderOptions.find((o) => o.value === selection) ?? null}
                   placeholder={t('subcontract.variations.chooseWorkOrder', 'Choose a work order')}
                   onChange={(value) => setLinkChoices((state) => ({ ...state, [variation.id]: value }))}

@@ -284,7 +284,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           <div className="mt-4 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
             {canRecord ? (
               <div className="w-full sm:max-w-sm">
-                <Combobox key={state.followers.length} id="attendance-add-follower" label={t('crews:addFollower', 'Add someone from another crew')} value={null}
+                <Combobox searchSurface="person-picker" module="crews" key={state.followers.length} id="attendance-add-follower" label={t('crews:addFollower', 'Add someone from another crew')} value={null}
                   loadOptions={async () => addable} onChange={(v) => follow(v)} disabled={busy}
                   statusOverride={peopleStatus} onRetry={() => void failedLookup?.refetch()}
                   placeholder={t('crews:addFollowerPlaceholder', 'Choose a person')}

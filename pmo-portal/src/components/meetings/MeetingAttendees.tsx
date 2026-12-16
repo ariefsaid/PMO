@@ -122,7 +122,7 @@ const MeetingAttendees: React.FC<MeetingAttendeesProps> = ({ meetingId, canEdit,
             {canEdit && (
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
-                  <Combobox
+                  <Combobox searchSurface="person-picker" module="meetings"
                     label={t('meetingDetail.attendees.addMember', 'Add attendee')}
                     value={null}
                     onChange={(_value, option) => void addMember(option)}

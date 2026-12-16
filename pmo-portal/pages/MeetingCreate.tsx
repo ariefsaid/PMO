@@ -194,7 +194,7 @@ const MeetingCreate: React.FC = () => {
         ))}
       </ul>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="min-w-0 flex-1"><Combobox label={t('meetingDetail.attendees.addMember', 'Add attendee')} value={null} onChange={(_value, option) => setMembers((existing) => [...existing, option])} loadOptions={loadMembers} placeholder={t('meetingDetail.attendees.addMemberPlaceholder', 'Pick an organisation member…')} noun={t('meetingDetail.attendees.memberNoun', 'member')} /></div>
+        <div className="min-w-0 flex-1"><Combobox searchSurface="person-picker" module="meetings" label={t('meetingDetail.attendees.addMember', 'Add attendee')} value={null} onChange={(_value, option) => setMembers((existing) => [...existing, option])} loadOptions={loadMembers} placeholder={t('meetingDetail.attendees.addMemberPlaceholder', 'Pick an organisation member…')} noun={t('meetingDetail.attendees.memberNoun', 'member')} /></div>
         <div className="flex min-w-0 flex-1 items-end gap-2"><div className="min-w-0 flex-1"><TextField id="meeting-create-guest" label={t('meetingDetail.attendees.guestLabel', 'External guest')} value={guestName} onChange={setGuestName} /></div><Button type="button" variant="outline" disabled={!guestName.trim() || guestAlreadyAdded} onClick={() => { const next = guestName.trim(); if (!next || guests.some((guest) => guest.trim().toLocaleLowerCase() === next.toLocaleLowerCase())) return; setGuests((existing) => [...existing, next]); setGuestName(''); }}>{t('meetingDetail.attendees.addGuest', 'Add')}</Button></div>
         {guestAlreadyAdded && <p role="status" className="text-sm text-muted-foreground">{tCreate('duplicateGuest', 'This guest is already on the list.')}</p>}
       </div>

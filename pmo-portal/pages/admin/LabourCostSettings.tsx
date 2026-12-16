@@ -205,7 +205,7 @@ const RateFormModal: React.FC<{ classes: LabourClass[]; refusals: Record<string,
         options={[{ value: 'role', label: t('labourCost.subjectRole', 'A role') }, { value: 'person', label: t('labourCost.subjectPerson', 'One person') },
           { value: 'class', label: t('labourCost.subjectClass', 'A labour class (people with no login)') }]} />
       {subjectKind === 'class' ? null : subjectKind === 'person'
-        ? <Combobox label={t('labourCost.person', 'Person')} value={personId || null} onChange={setPersonId} clearable onClear={() => setPersonId('')}
+        ? <Combobox searchSurface="person-picker" module="administration" label={t('labourCost.person', 'Person')} value={personId || null} onChange={setPersonId} clearable onClear={() => setPersonId('')}
             loadOptions={() => Promise.resolve(personOptions)} statusOverride={users.isError ? 'error' : users.data ? undefined : 'loading'} onRetry={() => void users.refetch()}
             placeholder={t('labourCost.choosePerson', 'Choose a person')} searchPlaceholder={t('labourCost.searchPerson', 'Search by name, email or role')} noun={t('labourCost.personNoun', 'person')} />
         : <SelectField label={t('labourCost.role', 'Role')} value={roleKey} onChange={setRoleKey} fullWidth required

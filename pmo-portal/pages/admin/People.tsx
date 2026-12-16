@@ -93,12 +93,12 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
         <TextField label={t('administration:people.code', 'Person code')} required={Boolean(person)} spellCheck={false}
           placeholder={person ? undefined : t('administration:people.codeAuto', 'Assigned if left blank')} {...form.fieldProps('code')} />
         <TextField label={t('administration:people.jobTitle', 'Job title')} {...form.fieldProps('job_title')} />
-        <Combobox label={t('administration:people.user', 'App user (optional)')} value={linked || null} clearable
+        <Combobox searchSurface="app-user-picker" module="people" label={t('administration:people.user', 'App user (optional)')} value={linked || null} clearable
           selectedOption={linked ? { value: linked, label: profileNames.get(linked) ?? linked } : null}
           loadOptions={loadOptions} placeholder={t('administration:people.userPlaceholder', 'Not an app user')}
           searchPlaceholder={t('administration:people.userSearch', 'Search users')}
           onChange={(value) => form.setValue('profile_id', value)} />
-        <Combobox label={t('administration:people.manager', 'Direct manager (optional)')} value={form.values.manager_id || null} clearable
+        <Combobox searchSurface="person-picker" module="people" label={t('administration:people.manager', 'Direct manager (optional)')} value={form.values.manager_id || null} clearable
           selectedOption={form.values.manager_id ? { value: form.values.manager_id, label: profileNames.get(form.values.manager_id) ?? form.values.manager_id } : null}
           loadOptions={loadManagers} placeholder={t('administration:people.managerPlaceholder', 'No manager set')}
           searchPlaceholder={t('administration:people.managerSearch', 'Search users')}

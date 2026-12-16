@@ -126,7 +126,7 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
               const balance = balanceOf(r.invoiceId);
               return (
                 <li key={r.key} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_11rem_auto] sm:items-end">
-                  <Combobox
+                  <Combobox searchSurface="sales-invoice-picker" module="incomingPayments"
                     id={`apply-invoice-${r.key}`}
                     label={t('finance:receipts.apply.invoiceCol', 'Invoice')}
                     value={r.invoiceId || null}

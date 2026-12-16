@@ -58,7 +58,7 @@ export const ReservationForm: React.FC<Props> = ({ itemId, itemLabel, warehouseI
         <p className="text-sm text-muted-foreground">{`${itemLabel} · ${warehouseLabel}`}</p>
         <ProjectSearchField id="reservation-project" label={t('reservations.form.project')} statuses={['Ongoing Project']} value={projectId} selected={pickedProject} noneLabel={t('reservations.form.projectPlaceholder')}
           onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }} />
-        <Combobox id="reservation-work-order" label={t('reservations.form.workOrder')} required value={workOrderId || null} selectedOption={wos.filter((w) => w.id === workOrderId).map(woOption)[0] ?? null}
+        <Combobox searchSurface="work-order-picker" module="stock" id="reservation-work-order" label={t('reservations.form.workOrder')} required value={workOrderId || null} selectedOption={wos.filter((w) => w.id === workOrderId).map(woOption)[0] ?? null}
           placeholder={t('reservations.form.workOrderPlaceholder')} noun="work order" error={errors.workOrder} disabled={!projectId}
           onChange={(v) => { setWorkOrderId(v); setErrors((e) => ({ ...e, workOrder: '' })); }} loadOptions={() => Promise.resolve(wos.map(woOption))} />
         <TextField id="reservation-quantity" label={t('reservations.form.quantity')} required inputMode="decimal" value={quantity} error={errors.quantity}

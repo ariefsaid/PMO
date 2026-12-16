@@ -133,7 +133,7 @@ const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, peopleRe
             )}
           {canLink && (
             <div className="mt-4">
-              <Combobox id={`manpower-link-${need.id}`} label={t('crews:manpower.linkPerson', 'Link a person')} value={null}
+              <Combobox searchSurface="person-picker" module="crews" id={`manpower-link-${need.id}`} label={t('crews:manpower.linkPerson', 'Link a person')} value={null}
                 loadOptions={async () => linkable} onChange={(v) => void run(() => link.mutateAsync({ needId: need.id, personId: v }), t('crews:manpower.linked', 'Person linked'))}
                 noun={t('crews:personNoun', 'person')} nounPlural={t('crews:personNounPlural', 'people')} />
             </div>

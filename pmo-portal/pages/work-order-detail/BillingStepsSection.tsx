@@ -162,7 +162,7 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
           </Button>
         </div>}
         {canAct && <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <Combobox label={t('person', 'Person on this step')} placeholder={t('personNone', 'No one named')} noun="person" clearable onClear={() => void run(() => assign.mutateAsync({ stepId: step.id, personId: null }))}
+          <Combobox searchSurface="person-picker" module="workOrders" label={t('person', 'Person on this step')} placeholder={t('personNone', 'No one named')} noun="person" clearable onClear={() => void run(() => assign.mutateAsync({ stepId: step.id, personId: null }))}
             value={step.assigneeId ?? null} selectedOption={personChoices.find((o) => o.value === step.assigneeId) ?? null}
             onChange={(v) => void run(() => assign.mutateAsync({ stepId: step.id, personId: v || null }))}
             loadOptions={() => Promise.resolve(personChoices)} />

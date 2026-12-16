@@ -221,7 +221,7 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
               />
               {/* Contact selector: shown only when there are multiple contacts. Title and email tell two people with one name apart. */}
               {contactList.length > 1 && (
-                <Combobox
+                <Combobox searchSurface="contact-picker" module="companies"
                   label={t('companyDetail.activity.contact', 'Contact')}
                   value={selectedContactId || null}
                   selectedOption={contactOptions.find((o) => o.value === selectedContactId) ?? null}

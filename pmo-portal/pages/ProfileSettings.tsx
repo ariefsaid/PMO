@@ -335,7 +335,7 @@ const ProfileSettings: React.FC = () => {
             />
           </SettingRow>
           <SettingRow label={t('profileSettings.timezone.label', 'Timezone')}>
-            <Combobox
+            <Combobox searchSurface="timezone-picker" module="auth"
               label={t('profileSettings.timezone.label', 'Timezone')}
               hideLabel
               value={timezoneChoice}

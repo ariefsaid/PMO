@@ -319,9 +319,9 @@ const StandInEditor: React.FC = () => {
       <SettingRow label={t('settings.addStandIn', 'Add stand-in')}>
         <div className="grid w-full gap-3">
           {error && <FormErrorStrip>{error}</FormErrorStrip>}
-          {isAdmin && <Combobox label={t('settings.delegator', 'Person who is away')} value={delegator || null} selectedOption={people.find((p) => p.value === delegator) ?? null}
+          {isAdmin && <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.delegator', 'Person who is away')} value={delegator || null} selectedOption={people.find((p) => p.value === delegator) ?? null}
             onChange={setDelegator} loadOptions={() => Promise.resolve(people)} noun="person" />}
-          <Combobox label={t('settings.standInPerson', 'Stand-in')} required value={standIn || null} selectedOption={people.find((p) => p.value === standIn) ?? null}
+          <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.standInPerson', 'Stand-in')} required value={standIn || null} selectedOption={people.find((p) => p.value === standIn) ?? null}
             onChange={setStandIn} loadOptions={() => Promise.resolve(people.filter((p) => p.value !== delegator))}
             placeholder={t('settings.chooseStandIn', 'Choose a colleague')} noun="person" />
           <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />

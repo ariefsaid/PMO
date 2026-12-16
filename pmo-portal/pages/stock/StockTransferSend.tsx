@@ -182,7 +182,7 @@ const StockTransferSend: React.FC = () => {
               <WarehouseField label={t('form.fromWarehouse')} required value={from} onChange={(v) => { setFrom(v); if (v && v === to) { setTo(''); setReceiver(null); } }} warehouses={sources} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
               <WarehouseField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} warehouses={destinations} excludeId={from} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
-            <Combobox label={t('transfers.receiver')} noun="person" value={receiverValue || null}
+            <Combobox searchSurface="person-picker" module="stock" label={t('transfers.receiver')} noun="person" value={receiverValue || null}
               selectedOption={receiverValue ? receiverChoices.find((o) => o.value === receiverValue) ?? null : null}
               onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')}
               loadOptions={() => Promise.resolve(receiverChoices)} />

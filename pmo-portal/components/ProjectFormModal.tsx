@@ -491,7 +491,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             error={shortNameConflict ? shortNameDuplicate : undefined}
           />
 
-          <Combobox
+          <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.client.label', 'Client company')}
             required
             value={form.values.clientId}
@@ -519,7 +519,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
           {/* #758: optional end customer (the company the work is ultimately for). NOT required;
               lists the org's companies; clearable back to null. Sits directly after Client. */}
-          <Combobox
+          <Combobox searchSurface="company-picker" module="projects"
             label={t('projectForm.endCustomer.label', 'End customer')}
             helper={t('projects:projectForm.endCustomer.helper', 'Optional. The company the work is finally for; leave empty when it is the client.')}
             value={form.values.endClientId}
@@ -544,7 +544,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             nounPlural={t('projects:projectForm.endCustomer.nounPlural', 'companies')}
           />
 
-          {people.manager && <Combobox
+          {people.manager && <Combobox searchSurface="person-picker" module="projects"
             label={t('projectForm.pm.label', 'Project manager')}
             value={form.values.pmId}
             selectedOption={
@@ -561,7 +561,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             noun={t('projectForm.pm.noun', 'manager')}
           />}
 
-          {people.deputy && <Combobox
+          {people.deputy && <Combobox searchSurface="person-picker" module="projects"
             label={t('projects:projectForm.deputy.label', 'Deputy manager')}
             value={form.values.deputyId}
             selectedOption={

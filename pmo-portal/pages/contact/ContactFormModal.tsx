@@ -217,7 +217,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             />
           ) : (
             <div>
-              <Combobox
+              <Combobox searchSurface="company-picker" module="contacts"
                 id={companyField.id}
                 label={t('contacts.form.company.label', 'Company')}
                 required

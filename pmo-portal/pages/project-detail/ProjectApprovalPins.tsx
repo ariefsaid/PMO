@@ -86,7 +86,7 @@ export function ProjectApprovalPins({ projectId, managerId }: { projectId: strin
             <li key={s.id} className="space-y-1.5">
               {canManage ? (
                 <>
-                  <Combobox label={stepName} value={value || null} onChange={(v) => setPending((p) => ({ ...p, [s.position]: v }))}
+                  <Combobox searchSurface="person-picker" module="projects" label={stepName} value={value || null} onChange={(v) => setPending((p) => ({ ...p, [s.position]: v }))}
                     clearable onClear={() => setPending((p) => ({ ...p, [s.position]: '' }))} noun="person"
                     placeholder={t('projectDetail.approvalPins.anyone', 'Anyone with the role')}
                     selectedOption={stepPeople(s).find((o) => o.value === value) ?? null}

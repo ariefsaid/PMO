@@ -108,7 +108,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
           noneLabel={t('raise.pickProject', 'Choose a project')} />
       )}
       {!presetWorkOrderId && (
-        <Combobox label={t('raise.workOrder', 'Work order')} required noun="work order" value={workOrderId || null} disabled={!projectId}
+        <Combobox searchSurface="work-order-picker" module="workOrders" label={t('raise.workOrder', 'Work order')} required noun="work order" value={workOrderId || null} disabled={!projectId}
           selectedOption={workOrderOptions.find((o) => o.value === workOrderId) ?? null}
           onChange={(v) => { setWorkOrderId(v); setLines({}); }} loadOptions={() => Promise.resolve(workOrderOptions)}
           placeholder={t('raise.pickWorkOrder', 'Choose a work order')} />

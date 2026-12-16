@@ -338,7 +338,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
               <WarehouseField label={t('form.warehouse')} required value={warehouseId} onChange={handleWarehouseChange}
                 warehouses={usable} placeholder={t('form.warehousePlaceholder')} error={errors.warehouse} />
               {kind === 'count' && countProjectId && (
-                <Combobox
+                <Combobox searchSurface="work-order-picker" module="stock"
                   id="stock-count-work-order"
                   label={t('count.workOrder')}
                   value={workOrderId || null}

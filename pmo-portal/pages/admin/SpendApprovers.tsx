@@ -454,7 +454,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
             />
           )}
           {mode === 'project' && (
-            <Combobox
+            <Combobox searchSurface="project-picker" module="administration"
               label={t('admin.spendApprovers.form.project', 'Project')}
               noun="project"
               placeholder={t('admin.spendApprovers.form.projectPlaceholder', 'Select a project…')}

@@ -55,7 +55,7 @@ const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v:
   const q = useIssuableWorkItems(projectId || undefined);
   const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}`, wrapLabel: true }));
   return (
-    <Combobox
+    <Combobox searchSurface="work-item-picker" module="stock"
       label={label}
       noun="work item"
       required

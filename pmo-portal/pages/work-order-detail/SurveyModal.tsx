@@ -122,7 +122,7 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
       dirty={surveyed !== '' || quality !== '' || note !== '' || docIds.length > 0 || people.some((p) => p.name !== '')}>
       <FormSection legend={t('title', 'Surveys')}>
         <FormGrid>
-          <Combobox id="survey-line" label={t('form.line', 'Contract line')} required value={boqItemId || null}
+          <Combobox searchSurface="contract-line-picker" module="workOrders" id="survey-line" label={t('form.line', 'Contract line')} required value={boqItemId || null}
             selectedOption={lineOption(lines.find((l) => l.id === boqItemId))}
             onChange={setBoqItemId} loadOptions={() => Promise.resolve(lines.map((l) => lineOption(l)!))}
             placeholder={t('form.linePlaceholder', 'Choose a line')} noun="line" disabled={correcting !== null} error={errors.line} />

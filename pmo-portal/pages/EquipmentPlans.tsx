@@ -201,9 +201,9 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
                     <p className="mb-3 font-semibold">{t('line.title', 'Line {{n}}', { n: i + 1 })}</p>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <div className="sm:col-span-2"><TextField label={t('line.description', 'What is needed')} value={l.description} onChange={(v) => patch(l.id, { description: v })} error={errors[`${l.id}.description`]} fullWidth /></div>
-                      <Combobox label={t('line.vendor', 'Vendor')} noun="vendor" value={l.vendorId} selectedOption={(vendors.data ?? []).find((o) => o.value === l.vendorId) ?? null}
+                      <Combobox searchSurface="vendor-picker" module="equipment" label={t('line.vendor', 'Vendor')} noun="vendor" value={l.vendorId} selectedOption={(vendors.data ?? []).find((o) => o.value === l.vendorId) ?? null}
                         onChange={(v) => patch(l.id, { vendorId: v })} loadOptions={async () => vendors.data ?? []} error={errors[`${l.id}.vendor`]} disabled={vendors.isPending} />
-                      <Combobox label={t('line.workOrder', 'Work order')} noun="work order" value={l.workOrderId || null} selectedOption={woChoices.find((o) => o.value === l.workOrderId) ?? null}
+                      <Combobox searchSurface="work-order-picker" module="equipment" label={t('line.workOrder', 'Work order')} noun="work order" value={l.workOrderId || null} selectedOption={woChoices.find((o) => o.value === l.workOrderId) ?? null}
                         placeholder={t('line.noWorkOrder', 'No work order')} clearable onClear={() => patch(l.id, { workOrderId: '' })}
                         onChange={(v) => patch(l.id, { workOrderId: v })} loadOptions={() => Promise.resolve(woChoices)} />
                       <SelectField label={t('line.category', 'Category')} value={l.categoryId} onChange={(v) => patch(l.id, { categoryId: v })} options={categoryOptions(l.categoryId)} fullWidth />
@@ -289,7 +289,7 @@ const EquipmentPlansPage: React.FC = () => {
       <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<EquipmentNavigation />} title={t('title', 'Monthly equipment plan')}
         help={settings.data?.enabled ? <HelpPopover subject={t('title', 'Monthly equipment plan')}><p>{t('intro', 'Plan the equipment and services a project needs for the month.')}</p></HelpPopover> : undefined}
         filters={settings.data?.enabled ? <div className="flex flex-wrap items-end gap-3">
-          <div className="w-72"><Combobox label={t('project', 'Project')} noun="project" placeholder={t('chooseProject', 'Choose a project')} value={projectId}
+          <div className="w-72"><Combobox searchSurface="project-picker" module="equipment" label={t('project', 'Project')} noun="project" placeholder={t('chooseProject', 'Choose a project')} value={projectId}
             selectedOption={(projects.data ?? []).find((o) => o.value === projectId) ?? null} onChange={setProjectId} loadOptions={async () => projects.data ?? []} disabled={projects.isPending} /></div>
           <div className="w-44"><SelectField label={t('month', 'Month')} value={month} onChange={setMonth} options={months.some((o) => o.value === month) ? months : [...months, { value: month, label: month }]} /></div>
         </div> : undefined}

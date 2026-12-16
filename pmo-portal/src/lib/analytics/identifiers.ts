@@ -5,15 +5,45 @@
 export const SEARCH_SURFACE_MODULES = {
   'billing-board': 'finance',
   'command-palette': 'shell',
-  'company-picker': 'companies',
+  'app-user-picker': ['people', 'timesheets'],
+  'company-picker': ['companies', 'contacts', 'projects'],
+  'contact-picker': 'companies',
+  'contract-line-picker': 'workOrders',
   'crew-picker': 'crews',
   'crew-work-order-picker': 'workOrders',
+  'customer-picker': ['incomingPayments', 'salesInvoices'],
+  'discipline-picker': 'workOrders',
   'document-picker': 'billing',
+  'equipment-picker': 'equipment',
+  'erp-account-picker': 'administration',
+  'erp-company-picker': 'administration',
+  'erp-item-picker': ['administration', 'procurement', 'projects', 'salesInvoices', 'workOrders'],
+  'erp-project-picker': 'administration',
+  'erp-record-picker': 'administration',
+  'issue-line-picker': 'stock',
+  'job-role-picker': 'administration',
   'material-item-picker': 'stock',
-  'project-picker': 'projects',
+  'order-filter-picker': 'workOrders',
+  'person-picker': ['administration', 'approvals', 'crews', 'incidents', 'material-requests', 'meetings', 'people', 'projects', 'safety', 'stock', 'tasks', 'time_and_materials', 'workOrders'],
+  'pipeline-stage-picker': 'sales',
+  'project-picker': ['administration', 'billing', 'equipment', 'incidents', 'journals', 'procurement', 'projects', 'salesInvoices', 'workOrders'],
+  'purchase-picker': ['finance', 'journals', 'procurement'],
+  'rate-item-picker': 'projects',
+  'sales-invoice-picker': 'incomingPayments',
+  'sales-item-picker': 'time_and_materials',
   'site-person-picker': 'people',
-  'stock-item-picker': 'stock',
+  'stock-item-picker': ['stock', 'workOrders'],
+  'task-group-picker': 'tasks',
+  'task-list-picker': 'administration',
+  'task-phase-picker': 'tasks',
+  'task-picker': 'tasks',
+  'timezone-picker': 'auth',
+  'vendor-picker': ['crews', 'equipment', 'procurement'],
   'warehouse-picker': 'stock',
+  'work-item-picker': 'stock',
+  'work-order-area-picker': 'workOrders',
+  'work-order-group-picker': 'workOrders',
+  'work-order-picker': ['equipment', 'incidents', 'material-requests', 'procurement', 'stock', 'tasks', 'workOrders'],
   'companies-list': 'companies',
   'contacts-list': 'contacts',
   'equipment-assets': 'equipment',
@@ -46,7 +76,7 @@ export const SEARCH_SURFACE_MODULES = {
   'work-order-quantity-changes': 'workOrders',
   'work-order-site-reports': 'workOrders',
   'work-orders-list': 'work-orders',
-} as const;
+} as const satisfies Record<string, string | readonly string[]>;
 
 const KNOWN_MODULES = new Set([
   'administration', 'approvals', 'auth', 'billing', 'budget', 'budget-account-map', 'calendar',
@@ -82,9 +112,9 @@ export function resolveSearchIdentifiers(
   module: string,
 ): { searchSurface: string; module: string } | undefined {
   if (!Object.hasOwn(SEARCH_SURFACE_MODULES, searchSurface)) return undefined;
-  const expectedModule = SEARCH_SURFACE_MODULES[searchSurface as keyof typeof SEARCH_SURFACE_MODULES];
-  if (expectedModule !== module) return undefined;
-  return { searchSurface, module: expectedModule };
+  const allowed: string | readonly string[] = SEARCH_SURFACE_MODULES[searchSurface as keyof typeof SEARCH_SURFACE_MODULES];
+  if (typeof allowed === 'string' ? allowed !== module : !allowed.includes(module)) return undefined;
+  return { searchSurface, module };
 }
 
 /** Form outcomes accept only known static form prefixes and app module ids. */

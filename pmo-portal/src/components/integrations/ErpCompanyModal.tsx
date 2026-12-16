@@ -92,7 +92,7 @@ export const ErpCompanyModal: React.FC<ErpCompanyModalProps> = ({
             />
           </div>
         ) : (
-          <Combobox
+          <Combobox searchSurface="erp-company-picker" module="administration"
             label={t('integrations.organization.readiness.erpActivation.companyLabel', 'Company')}
             value={selectedCompany}
             onChange={(value) => {

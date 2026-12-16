@@ -186,7 +186,7 @@ const MaterialRequestNewPage: React.FC = () => {
         <ProjectSearchField label={t('form.project', 'Project')} required value={projectId} selected={pickedProject}
           noneLabel={t('form.projectPlaceholder', 'Choose a project')}
           onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }} />
-        <Combobox label={t('form.workOrder', 'Work order')} required noun={t('form.workOrderNoun', 'work order')} value={workOrderId || null}
+        <Combobox searchSurface="work-order-picker" module="material-requests" label={t('form.workOrder', 'Work order')} required noun={t('form.workOrderNoun', 'work order')} value={workOrderId || null}
           disabled={!projectId} helper={!projectId ? t('form.chooseProject', 'Choose a project to see its work orders.') : undefined}
           statusOverride={workOrders.isPending && projectId ? 'loading' : workOrders.isError ? 'error' : undefined} onRetry={() => void workOrders.refetch()}
           selectedOption={woOptions.find((o) => o.value === workOrderId) ?? null} loadOptions={() => Promise.resolve(woOptions)}

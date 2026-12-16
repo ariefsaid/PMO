@@ -269,7 +269,7 @@ const SettingsCard: React.FC = () => {
         {settingsRetry.visible && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} retrying={settingsRetry.retrying} onRetry={retry(settingsRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         {usersRetry.visible && <ListState variant="error" title={t('crewTools:peopleError', "Couldn't load the people list")} retrying={usersRetry.retrying} onRetry={retry(usersRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
-          <Combobox id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue === '' ? null : coordValue}
+          <Combobox searchSurface="person-picker" module="crews" id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue === '' ? null : coordValue}
             selectedOption={coordValue === '' ? null : options.find((o) => o.value === coordValue) ?? null}
             onChange={setCoordinator} clearable onClear={() => setCoordinator('')} noun="person"
             loadOptions={() => Promise.resolve(options.filter((o) => o.value !== '' && o.value !== UNRESOLVED))}

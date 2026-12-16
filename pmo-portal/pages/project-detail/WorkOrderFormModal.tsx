@@ -293,7 +293,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
         <FormGrid>
           {needsProject && project && (
             <div className="col-span-full">
-              <Combobox
+              <Combobox searchSurface="project-picker" module="workOrders"
                 id={projectField.id}
                 label={t('projectDetail.workOrderForm.project', 'Project')}
                 noun="project"
@@ -357,7 +357,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             error={endField.error}
           />
           {showAreas && (
-            <Combobox
+            <Combobox searchSurface="work-order-area-picker" module="workOrders"
               id={areaField.id}
               label={t('projectDetail.workOrderForm.area', 'Area')}
               noun="area"
@@ -371,7 +371,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             />
           )}
           {showGroups && (
-            <Combobox
+            <Combobox searchSurface="work-order-group-picker" module="workOrders"
               id={groupField.id}
               label={t('projectDetail.workOrderForm.group', 'Group')}
               noun="group"

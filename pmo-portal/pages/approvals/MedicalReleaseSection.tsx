@@ -53,7 +53,7 @@ const OpenReleaseForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       onSubmit={(e) => void send(e)} onClose={onClose} loading={create.isPending} dirty={Boolean(personId || note)}
       submitDisabled={!personId || !date} submitError={error}>
       <FormGrid>
-        <Combobox label={t('crews:leave.person', 'Person')} required value={personId || null} selectedOption={picked}
+        <Combobox searchSurface="person-picker" module="approvals" label={t('crews:leave.person', 'Person')} required value={personId || null} selectedOption={picked}
           onChange={(v, o) => { setPersonId(v); setPicked(o); }}
           placeholder={t('crews:release.pickPerson', 'Choose a person')} searchPlaceholder={t('crews:release.searchPerson', 'Search by name or staff code')}
           noun={t('crews:release.personNoun', 'person')}

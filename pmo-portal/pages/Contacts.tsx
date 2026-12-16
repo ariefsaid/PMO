@@ -337,7 +337,7 @@ const Contacts: React.FC = () => {
       filterBuilder={
         state !== 'loading' && (
           <div className="flex flex-wrap items-center gap-2">
-            <Combobox
+            <Combobox searchSurface="company-picker" module="contacts"
               compact
               hideLabel
               label={t('contacts.filters.companyLabel', 'Filter by company')}
