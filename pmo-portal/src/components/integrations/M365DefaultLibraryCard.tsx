@@ -1,19 +1,19 @@
 import { LinkExistingRecordFolders } from '@/src/components/m365/LinkExistingRecordFolders';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { browseDrives, browseSites } from '@/src/lib/m365/graphClient';
+import { browseDrives, browseSites, type GraphReadRequest, type GraphSite } from '@/src/lib/m365/graphClient';
 import { useDocumentLinkPermissions } from '@/src/components/m365/DocumentLinkPermissions';
 import { useMicrosoftDocuments, useSetDefaultLibrary } from '@/src/hooks/useMicrosoftDocuments';
 
@@ -161,12 +161,46 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const form = useEntityForm<{ site: string; drive: string }>({ initialValues: { site: '', drive: '' }, requiredFields: ['site', 'drive'] });
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickedSite, setPickedSite] = useState<GraphSite | null>(null);
+  const [siteOpen, setSiteOpen] = useState(false);
+  const [typedSite, setTypedSite] = useState('');
+  const [siteSearch, setSiteSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSiteSearch(typedSite.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typedSite]);
 
-  const sites = useQuery({
-    queryKey: ['m365-default-sites', orgId, userId],
-    queryFn: async () => (await browseSites()).value,
+  const sites = useInfiniteQuery({
+    queryKey: ['m365-default-sites', orgId, userId, siteSearch],
+    queryFn: ({ pageParam }) => (pageParam ? browseSites(undefined, pageParam) : siteSearch ? browseSites(siteSearch) : browseSites()),
+    initialPageParam: null as GraphReadRequest | null,
+    getNextPageParam: (last, pages) => {
+      if (!last.next || pages.length >= 100) return undefined;
+      const nextKey = JSON.stringify(last.next);
+      for (let i = 0; i < pages.length - 1; i += 1) {
+        if (JSON.stringify(pages[i]?.next) === nextKey) return undefined;
+      }
+      return last.next;
+    },
+    enabled: siteOpen,
     retry: false,
   });
+  const siteRows = useMemo(() => {
+    const seen = new Set<string>();
+    return (sites.data?.pages.flatMap((p) => p.value) ?? []).filter((s) => !seen.has(s.id) && seen.add(s.id));
+  }, [sites.data]);
+  const siteOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of siteRows) counts.set(s.name, (counts.get(s.name) ?? 0) + 1);
+    return siteRows.map((s) => ({
+      value: s.id,
+      label: s.name,
+      sub: (counts.get(s.name) ?? 0) > 1 ? s.web_url : undefined,
+      wrapLabel: true,
+    }));
+  }, [siteRows]);
+  const siteSettled = typedSite.trim() === siteSearch;
+  const siteStatus: 'loading' | 'ready' | 'error' = sites.isError ? 'error' : sites.isPending || !siteSettled ? 'loading' : 'ready';
   const siteId = form.values.site;
   const drives = useQuery({
     queryKey: ['m365-default-drives', orgId, userId, siteId],
@@ -175,7 +209,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     retry: false,
   });
 
-  const site = sites.data?.find((s) => s.id === siteId) ?? null;
+  const site = (pickedSite && pickedSite.id === siteId ? pickedSite : null) ?? siteRows.find((s) => s.id === siteId) ?? null;
   const drive = drives.data?.find((d) => d.id === form.values.drive) ?? null;
 
   async function submit(event: React.FormEvent) {
@@ -209,15 +243,29 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
       submitError={submitError}
     >
       <FormGrid>
-        <SelectField
+        <Combobox
           label={t('m365Documents.defaultLibrary.site', 'Site')}
           required
-          fullWidth
-          value={form.values.site}
-          onChange={(value) => form.setValues({ site: value, drive: '' })}
-          options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
-          placeholder={sites.isPending ? t('m365Documents.defaultLibrary.loading', 'Loading…') : t('m365Documents.defaultLibrary.pickSite', 'Select a site')}
-          disabled={sites.isPending}
+          noun={t('m365Documents.defaultLibrary.site', 'Site').toLowerCase()}
+          className="col-span-full"
+          value={form.values.site || null}
+          selectedOption={site ? { value: site.id, label: site.name } : null}
+          onChange={(value) => {
+            const chosen = siteRows.find((s) => s.id === value) ?? null;
+            if (chosen) setPickedSite(chosen);
+            form.setValues({ site: value, drive: '' });
+          }}
+          placeholder={t('m365Documents.defaultLibrary.pickSite', 'Select a site')}
+          serverSearch={{
+            options: siteOptions,
+            status: siteStatus,
+            onQueryChange: setTypedSite,
+            onOpenChange: setSiteOpen,
+            onRetry: () => void sites.refetch(),
+            hasMore: Boolean(sites.hasNextPage),
+            onLoadMore: () => { if (!sites.isFetchingNextPage) void sites.fetchNextPage(); },
+            moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
+          }}
         />
         <SelectField
           label={t('m365Documents.defaultLibrary.library', 'Library')}
