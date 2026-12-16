@@ -6,7 +6,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -65,9 +65,8 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   await page.goto('/subcontract-certificates?view=rates');
   await page.getByRole('button', { name: 'Set a rate' }).first().click();
   const rateDialog = page.getByRole('dialog', { name: 'Set a rate' });
-  await rateDialog.getByLabel('Subcontract purchase order').selectOption({ value: poId });
-  await expect(rateDialog.getByLabel('Contract item')).toContainText(`A-${suffix}`, { timeout: 15_000 });
-  await rateDialog.getByLabel('Contract item').selectOption({ value: boqItemId });
+  await pickComboboxOption(rateDialog, page, /^Subcontract purchase order/, exactly(`PO-${suffix}`), `PO-${suffix}`);
+  await pickComboboxOption(rateDialog, page, /^Contract item/, exactly(`A-${suffix}`));
   await rateDialog.getByLabel(/^Rate/).fill('10');
   await rateDialog.getByLabel('From month').fill('2026-03');
   await rateDialog.getByRole('button', { name: 'Save rate' }).click();
@@ -79,7 +78,7 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   await page.goto('/subcontract-certificates');
   await page.getByRole('button', { name: 'New certificate' }).first().click();
   const newDialog = page.getByRole('dialog', { name: 'New certificate' });
-  await newDialog.getByLabel('Subcontract purchase order').selectOption({ value: poId });
+  await pickComboboxOption(newDialog, page, /^Subcontract purchase order/, exactly(`PO-${suffix}`), `PO-${suffix}`);
   await newDialog.getByLabel('Month').fill('2026-03');
   await newDialog.getByRole('button', { name: 'Prepare certificate' }).click();
   await expect(page).toHaveURL(/\/subcontract-certificates\/[0-9a-f-]{36}$/, { timeout: 15_000 });

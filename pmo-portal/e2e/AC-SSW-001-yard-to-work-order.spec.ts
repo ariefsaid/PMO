@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
@@ -115,8 +115,8 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   await captures(page, 'staging-location', page.getByText(staging.code, { exact: true }));
 
   await page.goto('/stock/new/transfer');
-  await page.getByLabel('From warehouse').selectOption({ label: label(central) });
-  await page.getByLabel('To warehouse').selectOption({ label: label(yard) });
+  await pickComboboxOption(page, page, /^From warehouse/, exactly(central.name), central.code);
+  await pickComboboxOption(page, page, /^To warehouse/, exactly(yard.name), yard.code);
   await chooseWorkOrder(page, number);
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('6');
@@ -134,8 +134,8 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   await captures(page, 'posted-transfer-paper', page.getByRole('button', { name: 'Delivery note', exact: true }));
 
   await page.goto('/stock/new/transfer');
-  await page.getByLabel('From warehouse').selectOption({ label: label(yard) });
-  await page.getByLabel('To warehouse').selectOption({ label: label(staging) });
+  await pickComboboxOption(page, page, /^From warehouse/, exactly(yard.name), yard.code);
+  await pickComboboxOption(page, page, /^To warehouse/, exactly(staging.name), staging.code);
   await chooseWorkOrder(page, number);
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('4');
@@ -144,9 +144,9 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   await attachAndPost(page, 'Staging handover');
 
   await page.goto('/stock/new/issue');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: label(staging) });
-  await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-  await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(staging.name), staging.code);
+  await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
   await chooseWorkOrder(page, number);
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('3');
