@@ -35,7 +35,9 @@
       "empty": "Nothing here yet",
       "allRowsLoaded": "All records loaded",
       "rowActions": "Row actions",
-      "resizeColumn": "Resize {{column}} column"
+      "resizeColumn": "Resize {{column}} column",
+      "scrollLeft": "Scroll columns left",
+      "scrollRight": "Scroll columns right"
     }
   },
   "listPage": {
