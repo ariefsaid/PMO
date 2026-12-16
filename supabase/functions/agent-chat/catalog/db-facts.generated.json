@@ -58215,6 +58215,17 @@
     },
     {
       "schema": "public",
+      "name": "search_receiving_orders",
+      "arguments": "p_query text DEFAULT NULL::text, p_offset integer DEFAULT 0, p_order_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_query",
+        "p_offset",
+        "p_order_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "seed_document_categories",
       "arguments": "p_org uuid",
       "argumentNames": [
