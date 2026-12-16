@@ -12,6 +12,8 @@ import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -85,6 +87,41 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
   );
 };
 
+type ExtraRead = Parameters<typeof lookupRecovery>[0] & { isEnabled: boolean; isLoading: boolean };
+type Extras = { key: 'leave' | 'release'; failed: boolean; loading: boolean; retrying: boolean; refetch: () => void }[];
+/** #3546: leave and release are additive markers. A read that is on its way or failed must not look like a clear day.
+ *  A disabled or restricted read is neither loading nor failed, so it stays silent. */
+const extraReads = (leave: ExtraRead, holds: ExtraRead): Extras => ([['leave', leave], ['release', holds]] as const)
+  .filter(([, q]) => q.isEnabled !== false)
+  .map(([key, q]) => {
+    const recovery = lookupRecovery(q);
+    return { key, failed: recovery.visible, loading: q.isLoading, retrying: recovery.retrying, refetch: recovery.button.onClick };
+  })
+  .filter((e) => e.failed || e.loading);
+
+const ExtrasNotice: React.FC<{ extras: Extras }> = ({ extras }) => {
+  const { t } = useTranslation('crews');
+  if (extras.length === 0) return null;
+  const failed = extras.filter((e) => e.failed);
+  const what = (list: Extras) => list.length === 2 ? t('crews:rosterExtras.both', 'leave and medical release') : t(`crews:rosterExtras.${list[0].key}`, list[0].key === 'leave' ? 'leave' : 'medical release');
+  const retrying = failed.length > 0 && failed.every((e) => e.retrying);
+  const retry = () => { if (!retrying) failed.forEach((e) => e.refetch()); };
+  return (
+    <StatusNotice tone="warning" role="status" flow className="flex flex-wrap items-center gap-3" data-testid="roster-extras-notice">
+      <span>
+        {failed.length > 0
+          ? t('crews:rosterExtras.failed', "Couldn't load {{what}}. Check availability before assigning work.", { what: what(failed) })
+          : t('crews:rosterExtras.loading', 'Checking {{what}}…', { what: what(extras) })}
+      </span>
+      {failed.length > 0 && (
+        <Button variant="outline" size="sm" aria-disabled={retrying || undefined} aria-busy={retrying || undefined} onClick={retry}>
+          {t('crews:rosterExtras.retry', 'Retry {{what}}', { what: what(failed) })}
+        </Button>
+      )}
+    </StatusNotice>
+  );
+};
+
 /** One rostered crew on the date: its people and standard-role headcount against placed (FR-CRW-007). */
 const RosterCrewCard: React.FC<{ crew: RosterCrew; onLeave: ReadonlySet<string>; releaseHolds?: ReadonlyMap<string, ReleaseState> }> = ({ crew, onLeave, releaseHolds }) => {
   const { t } = useTranslation('crews');
@@ -152,9 +189,12 @@ export const WorkOrderRoster: React.FC = () => {
   const roster = useWorkOrderRoster(workOrderId, date);
   const placements = useWorkOrderCrews(workOrderId);
   // #2708: an additive marker. Empty while leave requests are off or nobody is on approved leave, so the roster is unchanged.
-  const onLeave = new Set(useLeaveOnDate(workOrderId ? date : null).data ?? []);
+  const leaveQuery = useLeaveOnDate(workOrderId ? date : null);
+  const onLeave = new Set(leaveQuery.data ?? []);
   // A person whose medical release is not approved is shown as such; the database refuses to roster them on those days.
-  const releaseHolds = useReleaseHolds(workOrderId ? date : null).data;
+  const holdsQuery = useReleaseHolds(workOrderId ? date : null);
+  const releaseHolds = holdsQuery.data;
+  const extras = extraReads(leaveQuery, holdsQuery);
   const crews = useCrews();
   const { endRoster } = useCrewMutations();
   const [rostering, setRostering] = useState(false);
@@ -201,8 +241,11 @@ export const WorkOrderRoster: React.FC = () => {
           )}
         >
           {(rows) => (
-            <div className="grid gap-6 xl:grid-cols-2">
-              {rows.map((c) => <RosterCrewCard key={c.crew_id} crew={c} onLeave={onLeave} releaseHolds={releaseHolds} />)}
+            <div className="space-y-4">
+              <ExtrasNotice extras={extras} />
+              <div className="grid gap-6 xl:grid-cols-2">
+                {rows.map((c) => <RosterCrewCard key={c.crew_id} crew={c} onLeave={onLeave} releaseHolds={releaseHolds} />)}
+              </div>
             </div>
           )}
         </ReadState>

@@ -54,6 +54,9 @@
     "required": "Require proof of completion",
     "workOrder": "Work order",
     "noWorkOrder": "No work order",
+    "workOrderLoadingLink": "Loading work order…",
+    "workOrderLoadFailedLink": "Work order could not be loaded",
+    "workOrderUnavailableLink": "Linked work order unavailable",
     "refused": {
       "count": "A task holds at most 10 proof attachments.",
       "size": "That file is larger than 15 MB.",

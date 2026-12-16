@@ -25,9 +25,19 @@ const { moveTask, calendarState } = vi.hoisted(() => {
       tasks: [baseTask] as TaskFixture[],
       milestones: [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }] as Array<{ id: string; projectId: string; name: string; targetDate: string }>,
       milestonesError: false,
-      projectsError: false,
       today: '2026-11-10',
       refetch: vi.fn(),
+      /** Separate refetch spies: a phase retry must call only the leg that failed. */
+      projectsRefetch: vi.fn(),
+      milestonesRefetch: vi.fn(),
+      projectsError: false,
+      projectsFetching: false,
+      noProjects: false,
+      milestonesFetching: false,
+      /** The milestone read has no data yet (in flight, not failed). */
+      milestonesLoading: false,
+      /** Every id list the milestone read was rendered with, so a test can see a disabled read. */
+      milestoneIds: [] as string[][],
       tasksError: false,
       tasksFetching: false,
       /** Every argument `useCalendarTasks` was rendered with, so a test can count the request keys. */
@@ -42,14 +52,25 @@ vi.mock('@/src/hooks/useOwnershipCacheSync', () => ({ useOwnershipCacheSynced: (
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => calendarState.today }));
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeTaskWrite: () => 'internal' }));
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: () => ({ data: calendarState.projectsError ? undefined : [{ id: 'p1' }], isError: calendarState.projectsError, isPending: false, isFetching: false, refetch: calendarState.refetch }),
-  useProjectsMilestoneDates: () => ({
-    data: calendarState.milestonesError ? undefined : calendarState.milestones,
-    isError: calendarState.milestonesError,
-    isPending: false,
-    isFetching: false,
-    refetch: calendarState.refetch,
+  useProjectPickerOptions: () => ({
+    data: calendarState.projectsError || calendarState.projectsFetching ? undefined : calendarState.noProjects ? [] : [{ id: 'p1' }],
+    isError: calendarState.projectsError,
+    isPending: calendarState.projectsFetching,
+    isFetched: calendarState.projectsRefetch.mock.calls.length > 0,
+    isFetching: calendarState.projectsFetching,
+    refetch: calendarState.projectsRefetch,
   }),
+  useProjectsMilestoneDates: (ids: string[]) => {
+    calendarState.milestoneIds.push(ids);
+    return {
+      data: calendarState.milestonesError || calendarState.milestonesLoading ? undefined : calendarState.milestones,
+      isError: calendarState.milestonesError,
+      isPending: calendarState.milestonesLoading,
+      isFetched: calendarState.milestonesRefetch.mock.calls.length > 0,
+      isFetching: calendarState.milestonesFetching,
+      refetch: calendarState.milestonesRefetch,
+    };
+  },
 }));
 vi.mock('@/src/hooks/useWorkCalendar', () => ({
   useCalendarTasks: (window: { from: string; to: string } | null) => {
@@ -89,6 +110,13 @@ const resetReads = () => {
   calendarState.tasksFetching = false;
   calendarState.taskWindows.length = 0;
   calendarState.refetch.mockClear();
+  calendarState.projectsRefetch.mockClear();
+  calendarState.milestonesRefetch.mockClear();
+  calendarState.noProjects = false;
+  calendarState.projectsFetching = false;
+  calendarState.milestonesFetching = false;
+  calendarState.milestonesLoading = false;
+  calendarState.milestoneIds.length = 0;
 };
 
 /** The distinct task-read keys the page asked for (one key = one request). */
@@ -177,7 +205,7 @@ describe('Calendar — C5 unknown never shown as nothing', () => {
     expect(screen.queryByText('Handover')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(calendarState.refetch).toHaveBeenCalled());
+    await waitFor(() => expect(calendarState.milestonesRefetch).toHaveBeenCalledTimes(1));
   });
 
   it('a failed project read is named too — the phases hang off that read', () => {
@@ -363,7 +391,8 @@ describe('Calendar scope and empty month', () => {
 
   it('keeps the empty month line, its My Tasks link, and a 44px tap area that does not grow the line', () => {
     calendarState.tasks = [];
-    calendarState.milestones = [];
+    calendarState.noProjects = true;
+    calendarState.milestonesLoading = true;
     renderPage();
     expect(screen.getByText('No tasks or phases due in November 2026')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'My Tasks' });
@@ -418,6 +447,116 @@ describe('Calendar — move 3: the day number leads the cell, today is marked', 
     expect(dayNumber(10)).toHaveClass('outline-2', 'outline-offset-2', 'outline-primary');
     expect(dayNumber(10).className).not.toContain('ring-2');
     expect(dayNumber(11)).not.toHaveClass('outline-offset-2');
+  });
+});
+
+// Phase retry (#3546 calendar row): the phase reads are a chain, so Retry re-runs only the leg that
+// failed. A disabled milestone read (no project ids yet) is never run by hand, and a pending or failed
+// phase read never shows the empty-month line.
+describe('Calendar — phase retry re-runs only the failed leg', () => {
+  beforeEach(() => {
+    calendarState.tasks = [{
+      id: 't1', name: 'Pour slab', status: 'To Do', project_id: 'p1', project_name: 'Tower A',
+      start_date: null, end_date: '2026-11-12', assignee_id: null, assignee_name: null, created_by: null,
+    }];
+    calendarState.milestones = [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }];
+    calendarState.today = '2026-11-10';
+    calendarState.projectsError = false;
+    calendarState.milestonesError = false;
+    resetReads();
+    HTMLElement.prototype.scrollTo = vi.fn();
+    may.mockReturnValue(true);
+    moveTask.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('a failed project list retries only the project list, never the disabled milestone read', () => {
+    calendarState.projectsError = true;
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(calendarState.projectsRefetch).toHaveBeenCalledTimes(1);
+    expect(calendarState.milestonesRefetch).not.toHaveBeenCalled();
+    expect(calendarState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('a failed milestone read retries only the milestone read', () => {
+    calendarState.milestonesError = true;
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(calendarState.milestonesRefetch).toHaveBeenCalledTimes(1);
+    expect(calendarState.projectsRefetch).not.toHaveBeenCalled();
+    expect(calendarState.refetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['projects', 'milestones'] as const)('keeps Retry focused when %s changes from error to pending', (leg) => {
+    calendarState[`${leg}Error`] = true;
+    const { rerender } = renderPage();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    calendarState[`${leg}Error`] = false;
+    calendarState[`${leg}Fetching`] = true;
+    calendarState.milestonesLoading = true;
+    rerender(renderTree());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(retry);
+    expect(calendarState[`${leg}Refetch`]).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second activation while the retry runs sends no extra request and keeps focus on Retry', () => {
+    calendarState.projectsError = true;
+    const { rerender } = renderPage();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+
+    calendarState.projectsFetching = true;
+    rerender(renderTree());
+    const during = screen.getByRole('button', { name: 'Retry' });
+    expect(during).toBe(retry);
+    expect(during).toHaveAttribute('aria-disabled', 'true');
+    expect(during).toHaveAttribute('aria-busy', 'true');
+    expect(document.activeElement).toBe(during);
+    fireEvent.click(during);
+    expect(calendarState.projectsRefetch).toHaveBeenCalledTimes(1);
+    expect(calendarState.milestonesRefetch).not.toHaveBeenCalled();
+  });
+
+  it('a retry that is still pending never shows an empty month, and the working tasks stay visible', () => {
+    calendarState.projectsError = true;
+    calendarState.tasks = [];
+    calendarState.projectsFetching = true;
+    renderPage();
+    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
+  });
+
+  it('a milestone read still in flight never shows an empty month', () => {
+    calendarState.tasks = [];
+    calendarState.milestonesLoading = true;
+    calendarState.milestonesFetching = true;
+    renderPage();
+    expect(screen.queryByText(/No tasks or phases due/)).not.toBeInTheDocument();
+  });
+
+  it.each(['pending', 'error'])('never calls the agenda empty while phases are %s', (phase) => {
+    calendarState.tasks = [];
+    calendarState.milestonesError = phase === 'error';
+    calendarState.milestonesLoading = phase === 'pending';
+    calendarState.milestonesFetching = phase === 'pending';
+    renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: 'Agenda' }));
+    expect(screen.queryByText('Nothing due in this period')).not.toBeInTheDocument();
+    if (phase === 'error') expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    else expect(screen.getByText('Loading events')).toBeInTheDocument();
+  });
+
+  it('a known empty project list still reports an empty month without waiting on milestones', () => {
+    calendarState.tasks = [];
+    calendarState.noProjects = true;
+    calendarState.milestonesLoading = true;
+    renderPage();
+    expect(screen.getByText('No tasks or phases due in November 2026')).toBeInTheDocument();
   });
 });
 

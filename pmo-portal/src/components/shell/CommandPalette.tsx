@@ -197,6 +197,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const showError = error || referenceError;
   const showLoading = loading || loadingMore || (searchSettled && debouncedQuery.length >= 2 && referenceSearch.isFetching);
 
+  // A first retry changes the query from error to pending. Keep the button in
+  // place for keyboard users until the results can take input again.
+  const [retryFocused, setRetryFocused] = useState(false);
+  const canRetry = Boolean((error && onRetry) || (referenceError && !referenceSearch.isFetching));
+  const keepRetry = retryFocused && showLoading;
+  useEffect(() => {
+    if (retryFocused && (!open || (!showError && !showLoading))) {
+      setRetryFocused(false);
+      if (open) inputRef.current?.focus();
+    }
+  }, [open, retryFocused, showError, showLoading]);
+
   // Debounce the query before the record/reference search reacts so typing across a large
   // record index stays smooth (ui-ux-pro-max debounce-throttle). Static commands filter live.
   useEffect(() => {
@@ -421,15 +433,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 className="max-h-[380px] overflow-y-auto p-1.5"
               >
                 {/* A record list failed — keep module nav working, offer a retry. */}
-                {showError && (
-                  <div className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-[7px] border border-border bg-destructive/10 px-2.5 py-2 text-control text-destructive-text">
-                    <span>{t('shell.palette.recordsError', "Couldn't load records.")}</span>
-                    {(onRetry || referenceError) && (
+                {(showError || keepRetry) && (
+                  <div role={showError ? 'alert' : 'status'} className={cn(
+                    'mx-1 mt-1 flex items-center justify-between gap-2 rounded-[7px] border border-border px-2.5 py-2 text-control',
+                    showError && 'bg-destructive/10 text-destructive-text',
+                  )}>
+                    <span>{showError ? t('shell.palette.recordsError', "Couldn't load records.") : t('ui.listState.loading', 'Loading…')}</span>
+                    {(canRetry || keepRetry || referenceError) && (
                       <button
                         type="button"
+                        // aria-disabled (not disabled) keeps keyboard focus on Retry while it runs.
+                        aria-disabled={!canRetry || undefined}
+                        onFocus={() => setRetryFocused(true)}
+                        onBlur={() => setRetryFocused(false)}
+                        // cmdk's root Enter handler would preventDefault and select a row instead.
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') event.stopPropagation();
+                        }}
                         onClick={() => {
-                          onRetry?.();
-                          if (referenceError) void referenceSearch.refetch();
+                          if (!canRetry) return;
+                          if (error) onRetry?.();
+                          if (referenceError && !referenceSearch.isFetching) void referenceSearch.refetch({ cancelRefetch: false });
                         }}
                         className="rounded-[5px] border border-border bg-background px-2 py-0.5 text-control font-semibold text-foreground hover:bg-accent"
                       >
@@ -440,7 +464,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 )}
 
                 <Command.Empty>
-                  {!showAskAi && !showLoading && searchSettled && (
+                  {!showAskAi && !showLoading && !showError && searchSettled && (
                     <div className="px-2.5 py-8 text-center text-control text-muted-foreground">
                       {t('shell.palette.noResults', 'No results for “{{query}}”', { query })}
                     </div>

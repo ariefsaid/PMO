@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
-import type { DsrDraftInput, DsrListFilter, DsrPhoto, DsrReport } from '@/src/lib/db/dailySiteReports';
+import type { DsrDraftInput, DsrListFilter, DsrPhoto, DsrReport, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
 /** #1522 daily site report hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the report family. */
 const root = (orgId: string | undefined) => ['daily-site-reports', orgId] as const;
@@ -24,13 +24,23 @@ export function useDailySiteReports(filter: DsrListFilter, page: number) {
   return useQuery({ queryKey: dsrKeys.list(orgId, filter, page), queryFn: () => repo().list(filter, page), enabled: Boolean(orgId) });
 }
 
-export function useDailySiteReportStatusCounts(crewId: string) {
+/** Only a complete first page across every status can answer all four tabs for this crew. */
+export function useDailySiteReportStatusCounts(
+  crewId: string, page: number, status: DsrStatus | undefined,
+  list: { rows: readonly { status: DsrStatus }[]; hasMore: boolean } | undefined,
+) {
   const orgId = useOrg();
-  return useQuery({
+  const partial = page > 0 || status !== undefined || list?.hasMore;
+  const remote = useQuery({
     queryKey: [...root(orgId), 'status-counts', crewId] as const,
     queryFn: () => repo().countByStatus(crewId ? { crewId } : {}),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId && partial),
   });
+  if (!orgId || !list) return { data: undefined };
+  if (partial) return { data: remote.data };
+  const data = { draft: 0, submitted: 0, returned: 0, validated: 0 };
+  for (const row of list.rows) data[row.status]++;
+  return { data };
 }
 
 export function useDailySiteReport(id: string | undefined) {

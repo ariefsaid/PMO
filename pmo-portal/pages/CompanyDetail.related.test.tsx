@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
@@ -212,6 +213,16 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
     expect(screen.getByText(/no related projects yet/i)).toBeInTheDocument();
   });
 
+  it('a search that matches no related project explains the search, not the empty advice', async () => {
+    projectsState.data = [{ id: 'p-1', name: 'Meridian Solar Phase 1', status: 'Ongoing Project', client: { name: 'Meridian Steelworks' }, pm: { full_name: 'Diego PM' } }];
+    renderPage('co-client-1', 'projects');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matches for the current search or filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/no related projects yet/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByRole('link', { name: /Meridian Solar Phase 1/i })).toBeInTheDocument();
+  });
+
   it('AC-IFW-COMPANY-01: procurement card is ABSENT for a Client company', () => {
     detailState.data = clientCompany;
     renderPage('co-client-1');
@@ -333,5 +344,59 @@ describe('CompanyDetail — customer collections (AC-S36-003)', () => {
     expect(screen.queryByRole('heading', { name: 'Customer collections' })).not.toBeInTheDocument();
     expect(collectionsHook.useCompanyCollections).not.toHaveBeenCalled();
     expect(screen.getByText(/^Procurement$/i)).toBeInTheDocument();
+  });
+});
+
+// #3546: the Related projects and Procurement tab counts answer only a known read.
+describe('CompanyDetail related tab counts answer only known reads (#3546)', () => {
+  it('shows no Related projects count while the project read is pending', () => {
+    projectsState.data = undefined as unknown as Record<string, unknown>[];
+    projectsState.isPending = true;
+    renderPage('co-client-1');
+    expect(screen.getByRole('tab', { name: /^Related projects$/ })).toBeInTheDocument();
+  });
+
+  it('shows no Related projects count when the project read failed', () => {
+    projectsState.data = undefined as unknown as Record<string, unknown>[];
+    projectsState.isPending = false;
+    projectsState.isError = true;
+    renderPage('co-client-1');
+    expect(screen.getByRole('tab', { name: /^Related projects$/ })).toBeInTheDocument();
+  });
+
+  it('shows zero Related projects for a confirmed empty answer', () => {
+    projectsState.data = [];
+    renderPage('co-client-1');
+    expect(screen.getByRole('tab', { name: 'Related projects 0' })).toBeInTheDocument();
+  });
+
+  it('shows the Related projects count when the read is populated', () => {
+    projectsState.data = [{ id: 'p-1', name: 'Meridian Solar Phase 1', status: 'Ongoing Project', client: { name: 'Meridian Steelworks' }, pm: { full_name: 'Diego PM' } }];
+    renderPage('co-client-1');
+    expect(screen.getByRole('tab', { name: 'Related projects 1' })).toBeInTheDocument();
+  });
+
+  it('shows no Procurement count while the procurement read is pending for a Vendor', () => {
+    detailState.data = vendorCompany;
+    procurementsState.data = undefined as unknown as Record<string, unknown>[];
+    procurementsState.isPending = true;
+    renderPage('co-vendor-1');
+    expect(screen.getByRole('tab', { name: /^Procurement$/ })).toBeInTheDocument();
+  });
+
+  it('shows no Procurement count when the procurement read failed for a Vendor', () => {
+    detailState.data = vendorCompany;
+    procurementsState.data = undefined as unknown as Record<string, unknown>[];
+    procurementsState.isPending = false;
+    procurementsState.isError = true;
+    renderPage('co-vendor-1');
+    expect(screen.getByRole('tab', { name: /^Procurement$/ })).toBeInTheDocument();
+  });
+
+  it('shows zero Procurement for a Vendor with a confirmed empty answer', () => {
+    detailState.data = vendorCompany;
+    procurementsState.data = [];
+    renderPage('co-vendor-1');
+    expect(screen.getByRole('tab', { name: 'Procurement 0' })).toBeInTheDocument();
   });
 });

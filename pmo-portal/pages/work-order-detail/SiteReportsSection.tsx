@@ -27,6 +27,8 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
   const navigate = useNavigate();
   const list = useDailySiteReports({ workOrderId }, 0);
   const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
+  /** Counts and ranges stay unknown until the read answers, so a pending or failed read never reads as zero. */
+  const settled = !list.isPending && !list.isError;
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<ListFilterValues>({});
   const [group, setGroup] = useState<'none' | 'status'>('none');
@@ -91,7 +93,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
       embedded
       title={t('woSection.title', 'Site reports')}
       description={t('workOrders:recordFrame.reports', 'Daily reports for this work order.')}
-      count={rows.length}
+      count={settled ? rows.length : undefined}
       headerSecondaryActions={<Link to="/site-reports" className="text-control text-primary-text hover:underline">{t('woSection.open', 'Open reports')}</Link>}
       searchConfig={{
         value: search,
@@ -100,7 +102,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
         ariaLabel: t('woSection.search.ariaLabel', 'Search site reports'),
         searchSurface: 'work-order-site-reports',
         module: 'workOrders',
-        resultCount: filtered.length,
+        resultCount: settled ? filtered.length : undefined,
       }}
       filterBuilder={defs.length > 0
         ? <ListFilterChips defs={defs} values={filters} onChange={setFilters} testId="wo-site-reports-filter-chips" />
@@ -118,7 +120,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
       exportImport={{
         content: <ExportButton rows={filtered} columns={columns} entity={t('woSection.title', 'Site reports')} disabled={filtered.length === 0} />,
       }}
-      showing={{ shown: filtered.length, total: rows.length }}
+      showing={settled ? { shown: filtered.length, total: rows.length } : undefined}
       desktopToolbarTestId="wo-site-reports-toolbar"
       mobileToolbarTestId="wo-site-reports-mobile-toolbar"
     >

@@ -21,6 +21,11 @@ const h = vi.hoisted(() => ({
   metricIds: [] as string[],
   statusRange: [] as string[],
   assetsError: false,
+  continuationError: false,
+  refreshError: false,
+  refetchAssets: vi.fn(),
+  hasNext: false,
+  fetchNext: vi.fn(),
   statusError: false,
   orgToday: '',
   provenRows: [] as { asset_id: string; proven: boolean }[],
@@ -31,7 +36,7 @@ const h = vi.hoisted(() => ({
 // The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
 vi.mock('./EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipment', () => ({
-  useEquipmentAssetPages: () => ({ data: { pages: [{ rows: h.assets, truncated: !!h.nextAssets.length }, ...(h.nextAssets.length ? [{ rows: h.nextAssets, truncated: false }] : [])] }, isPending: false, isError: h.assetsError, refetch: vi.fn(), hasNextPage: false }),
+  useEquipmentAssetPages: () => ({ data: { pages: [{ rows: h.assets, truncated: !!h.nextAssets.length }, ...(h.nextAssets.length ? [{ rows: h.nextAssets, truncated: false }] : [])] }, isPending: false, isError: h.assetsError || h.continuationError || h.refreshError, isFetchNextPageError: h.continuationError, refetch: h.refetchAssets, hasNextPage: h.hasNext, isFetchingNextPage: false, fetchNextPage: h.fetchNext }),
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => h.orgToday || new Date().toISOString().slice(0, 10) }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
@@ -69,8 +74,8 @@ beforeEach(() => {
   h.changeRate = vi.fn().mockResolvedValue(undefined);
   h.workingHours = vi.fn().mockResolvedValue(undefined);
   h.proof = vi.fn().mockResolvedValue(undefined);
-  h.nextAssets = [];
-  h.assetsError = false; h.statusError = false; h.statusRows = []; h.provenRows = []; h.latestRows = []; h.flagRows = [];
+  h.nextAssets = []; h.continuationError = false; h.hasNext = false; h.fetchNext = vi.fn().mockResolvedValue({ data: undefined });
+  h.refreshError = false; h.refetchAssets = vi.fn(); h.assetsError = false; h.statusError = false; h.statusRows = []; h.provenRows = []; h.latestRows = []; h.flagRows = [];
   h.assets = [asset('a1', 'EQU-1'), asset('a2', 'EQU-2'), asset('a3', 'EQU-3', 'rented')];
 });
 
@@ -294,3 +299,48 @@ describe('Equipment availability screen', () => {
 it("asks before changing the date with an unsaved status", async () => { renderPage(); await userEvent.selectOptions(screen.getByRole("combobox", {name: "Status of EQU-1"}), "broken"); const date = screen.getByLabelText("Status date"); await userEvent.clear(date); expect(screen.getByRole("button", {name: /keep editing/i})).toBeInTheDocument(); await userEvent.click(screen.getByRole("button", {name: /keep editing/i})); expect(screen.getByRole("combobox", {name: "Status of EQU-1"})).toHaveValue("broken"); });
 
 it("offers a rented machine from a later loaded equipment page", async () => { h.assets = Array.from({length: 200}, (_, i) => asset(String(i), String(i), "owned")); h.role = "Finance"; h.nextAssets = [asset("later-rental", "EQU-300", "rented")]; renderPage(); await userEvent.click(screen.getByRole("button", {name: "Rental invoice check"})); expect(screen.getByText("later-rental")).toBeInTheDocument(); });
+
+describe('Equipment availability next-page failure', () => {
+  const failNext = () => { h.assets = Array.from({ length: 50 }, (_, i) => asset(`n${i}`, `EQU-N${i}`)); h.hasNext = true; h.continuationError = true; };
+  it('keeps the loaded page usable and explains the interrupted continuation', () => {
+    failNext(); renderPage();
+    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'EQU-N0' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Status of EQU-N0' })).toBeInTheDocument();
+  });
+  it('retries the next page once on activation, ignores a repeat while it runs, and keeps focus on Retry', async () => {
+    failNext(); let done: (v: unknown) => void = () => {};
+    h.fetchNext = vi.fn(() => new Promise((r) => { done = r; }));
+    renderPage(); h.fetchNext.mockClear();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus(); await userEvent.click(retry); await userEvent.keyboard('{Enter}');
+    expect(h.fetchNext).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveFocus();
+    done({ data: undefined });
+  });
+  it('retries a failed refresh without requesting another page', async () => {
+    h.refreshError = true;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.refetchAssets).toHaveBeenCalledTimes(1);
+    expect(h.fetchNext).not.toHaveBeenCalled();
+  });
+  it('finishes the requested page transition when a retry succeeds', async () => {
+    failNext();
+    h.continuationError = false;
+    h.fetchNext = vi.fn().mockResolvedValueOnce({isError:true, data:{pages:[{rows:h.assets}]}});
+    const view = renderPage();
+    const rerender = () => view.rerender(<MemoryRouter><ToastProvider><EquipmentAvailabilityPage /></ToastProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    h.continuationError = true;
+    rerender();
+    const next = [asset('later', 'EQU-LATER')];
+    h.fetchNext.mockResolvedValueOnce({isError:false, data:{pages:[{rows:h.assets},{rows:next}]}});
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    h.continuationError = false; h.nextAssets = next; h.hasNext = false;
+    rerender();
+    expect(screen.getByRole('link',{name:'EQU-LATER'})).toBeInTheDocument();
+    expect(h.fetchNext).toHaveBeenCalledTimes(2);
+  });
+  it('does not retry by itself', () => { failNext(); renderPage(); expect(h.fetchNext).not.toHaveBeenCalled(); });
+});

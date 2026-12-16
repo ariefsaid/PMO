@@ -12,7 +12,7 @@ import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 
 const { master, reports, reorder } = vi.hoisted(() => ({
-  master: { listWarehouses: vi.fn(), listKeepers: vi.fn() },
+  master: { listWarehouses: vi.fn(), listMyDefaultKept: vi.fn(), listKeepers: vi.fn() },
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
@@ -76,6 +76,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   master.listWarehouses.mockResolvedValue([{ id: 'w1', code: 'SITE-A', name: 'Site A', kind: 'site', archived_at: null }]);
   master.listKeepers.mockResolvedValue([]);
+  master.listMyDefaultKept.mockResolvedValue([]);
   reports.onHand.mockResolvedValue([row]);
   reorder.worklist.mockResolvedValue([]);
 });
@@ -198,6 +199,92 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([row]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('CEM')).toBeInTheDocument();
+  });
+
+  describe('#3546 retry contacts only the failed, idle, active reads', () => {
+    const calls = () => ({ onHand: reports.onHand.mock.calls.length, wh: master.listWarehouses.mock.calls.length, keepers: master.listKeepers.mock.calls.length, worklist: reorder.worklist.mock.calls.length });
+    const failedScreen = async (path: string, role: Role = 'Engineer') => {
+      realRole = role; effectiveRole = null;
+      renderAt(path);
+      expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument());
+      const before = calls();
+      await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+      return before;
+    };
+
+    it('keeps retry focused and leaves a successful default location read alone', async () => {
+      let finish!: (rows: never[]) => void;
+      const waiting = new Promise<never[]>((resolve) => { finish = resolve; });
+      master.listKeepers.mockRejectedValueOnce(new AppError('offline')).mockReturnValueOnce(waiting);
+      renderPage('Engineer');
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      await userEvent.click(retry);
+      await waitFor(() => expect(master.listKeepers).toHaveBeenCalledTimes(2));
+      expect(master.listMyDefaultKept).toHaveBeenCalledTimes(1);
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.keyboard('{Enter}');
+      expect(master.listKeepers).toHaveBeenCalledTimes(2);
+      finish([]);
+      expect(await screen.findByText('CEM')).toBeInTheDocument();
+    });
+
+    it('does not report visible rows under a failed warehouse lookup', async () => {
+      master.listWarehouses.mockRejectedValueOnce(new AppError('offline'));
+      renderPage('Engineer');
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText(/Showing 1 of 1/i)).not.toBeInTheDocument();
+      await userEvent.click(retry);
+      expect(await screen.findByText('CEM')).toBeInTheDocument();
+    });
+
+    it('a failed warehouse lookup retries only the warehouses', async () => {
+      master.listWarehouses.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/');
+      await waitFor(() => expect(calls().wh).toBe(b.wh + 1));
+      expect(calls()).toEqual({ ...b, wh: b.wh + 1 });
+      expect(await screen.findByText('CEM')).toBeInTheDocument();
+    });
+
+    it('a failed list retries only the list, and a disabled worklist is never called', async () => {
+      reports.onHand.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/');
+      await waitFor(() => expect(calls().onHand).toBe(b.onHand + 1));
+      expect(calls()).toEqual({ ...b, onHand: b.onHand + 1 });
+      expect(reorder.worklist).not.toHaveBeenCalled();
+    });
+
+    it('mixed failures retry each failed read once and leave healthy ones alone', async () => {
+      reports.onHand.mockRejectedValueOnce(new AppError('boom'));
+      master.listKeepers.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/');
+      await waitFor(() => expect(calls().onHand).toBe(b.onHand + 1));
+      expect(calls().keepers).toBe(b.keepers + 1);
+      expect(calls().wh).toBe(b.wh);
+      expect(reorder.worklist).not.toHaveBeenCalled();
+    });
+
+    it('below-reorder on: a failed worklist retries the worklist only', async () => {
+      reorder.worklist.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/?belowReorder=1');
+      await waitFor(() => expect(calls().worklist).toBe(b.worklist + 1));
+      expect(calls()).toEqual({ ...b, worklist: b.worklist + 1 });
+    });
+
+    it('below-reorder on: a healthy worklist is not re-read when the list fails', async () => {
+      reports.onHand.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/?belowReorder=1');
+      await waitFor(() => expect(calls().onHand).toBe(b.onHand + 1));
+      expect(calls().worklist).toBe(b.worklist);
+    });
+
+    it('an Admin keeps nothing to look up, so retry never asks the keeper lists', async () => {
+      reports.onHand.mockRejectedValueOnce(new AppError('boom'));
+      const b = await failedScreen('/', 'Admin');
+      await waitFor(() => expect(calls().onHand).toBe(b.onHand + 1));
+      expect(calls().keepers).toBe(b.keepers);
+    });
   });
 
   it('AC-STK-020 value columns follow the DATA: absent when the response has no value key, present when it does', async () => {

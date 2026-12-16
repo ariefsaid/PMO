@@ -84,7 +84,12 @@
   "settingsError": "Pengaturan koordinator tidak dapat dimuat",
   "replacement": "Pengganti",
   "noReplacement": "Tidak ada tugas",
-  "taskStatus": {"todo": "Belum dikerjakan", "progress": "Dikerjakan", "done": "Selesai", "blocked": "Terhambat"},
+  "taskStatus": {
+    "todo": "Belum dikerjakan",
+    "progress": "Dikerjakan",
+    "done": "Selesai",
+    "blocked": "Terhambat"
+  },
   "kitTitle": "Paket alat standar",
   "kitApply": "Tambah paket standar",
   "kitApplied_one": "{{count}} alat ditambahkan dari paket",
@@ -98,5 +103,12 @@
   "kitQty": "Jumlah",
   "kitRemove": "Hapus",
   "kitRemoved": "Dihapus dari paket",
-  "kitError": "Paket tidak dapat dimuat"
+  "kitError": "Paket tidak dapat dimuat",
+  "settingsUnavailable": "Tidak tersedia",
+  "settingsLoading": "Memuat…",
+  "coordinatorInactive": "{{name}} (tidak aktif)",
+  "nameLoading": "Memuat nama…",
+  "nameUnavailable": "Nama tidak tersedia",
+  "personNotFound": "Orang tidak ditemukan",
+  "peopleError": "Daftar orang tidak dapat dimuat"
 }

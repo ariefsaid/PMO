@@ -262,7 +262,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         gridTemplateColumns: assistantDocked
           ? `var(--rail-w) minmax(0, 1fr) ${assistantPrefs.width}px`
           : 'var(--rail-w) minmax(0, 1fr)',
-        gridTemplateRows: 'var(--header-h) 1fr',
+        gridTemplateRows: 'auto minmax(0, 1fr)',
         gridTemplateAreas: assistantDocked
           ? '"rail header assistant" "rail main assistant"'
           : '"rail header" "rail main"',

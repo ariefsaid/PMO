@@ -1,4 +1,5 @@
 {
+  "directoryRangeChecked": "Checked {{from}}–{{to}} of {{total}}",
   "companyContactLabel": "Contact",
   "mappingUnavailable": "Company mappings could not be loaded. Try again later.",
   "mappingLoading": "Checking company mappings…",
@@ -67,6 +68,10 @@
     },
     "meetings": {
       "title": "Meetings",
+      "loadMore": "Load more meetings",
+      "partial": "No matches in the meetings loaded so far",
+      "noMatch": "No meetings match your search",
+      "moreError": "Older meetings could not be loaded.",
       "allMeetings": "All meetings",
       "col": {
         "title": "Meeting",
@@ -94,6 +99,9 @@
     "count_other": "{{count}} companies",
     "columns": {"contacts": "Contacts", "projects": "Active projects", "reference": "Reference", "address": "Address", "paymentTerms": "Payment terms", "days_one": "{{count}} day", "days_other": "{{count}} days"},
     "filters": {
+      "pageScope": "{{count}} of {{total}} matched on this page",
+      "pageMissTitle": "No match on this page",
+      "pageMissSub": "Other pages of this directory may still match. Use the page controls, or clear the filters.",
       "riskActive": "Active / clear",
       "supplyRisk": "Supply risk"
     },
@@ -106,6 +114,9 @@
   },
   "contacts": {
     "filters": {
+      "pageScope": "{{count}} of {{total}} matched on this page",
+      "pageMissTitle": "No match on this page",
+      "pageMissSub": "Other pages of this directory may still match. Use the page controls, or clear the filters.",
       "hasEmail": "Has email",
       "noEmail": "Missing email",
       "title": "Job title"

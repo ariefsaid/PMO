@@ -144,6 +144,8 @@ export interface ListPageProps {
   count?: number;
   /** A descriptive count line in the card header, using the same count as the list. */
   countLine?: React.ReactNode;
+  /** Previous results are still on screen while the next query loads. Keep search editable. */
+  resultsPending?: boolean;
   /** Total count before filters. */
   total?: number | string;
   /**
@@ -269,8 +271,9 @@ export const ListPage: React.FC<ListPageProps> = ({
   helpSubject,
   description,
   headerSubtitle,
-  count,
+  count: resultCount,
   countLine,
+  resultsPending = false,
   total,
   primaryAction,
   sectionNavigation,
@@ -319,6 +322,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   className,
 }) => {
   const { t } = useTranslation(['common', 'ui']);
+  const count = resultsPending ? undefined : resultCount;
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterDrawerRequested, setFilterDrawerRequested] = useState(false);
@@ -433,7 +437,7 @@ export const ListPage: React.FC<ListPageProps> = ({
         onChange={(e) => searchConfig.onChange(e.target.value)}
         searchSurface={searchConfig.searchSurface}
         module={searchConfig.module}
-        resultCount={searchConfig.resultCount}
+        resultCount={resultsPending ? undefined : searchConfig.resultCount}
         containerClassName={containerClassName}
       />
     ) : null;
@@ -464,7 +468,16 @@ export const ListPage: React.FC<ListPageProps> = ({
       );
     }
     if (!compact && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle')) {
-      return <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2"><ViewToggle options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange} ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics} />{viewsConfig.savedViewsSlot}</div>;
+      return (
+        <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2">
+          <ViewToggle
+            options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange}
+            ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics}
+            className={isWideAssembled ? undefined : 'h-auto flex-wrap gap-x-3 group-data-[orientation=horizontal]/tabs:h-auto [&>button]:min-h-11 [&>button]:px-0'}
+          />
+          {viewsConfig.savedViewsSlot}
+        </div>
+      );
     }
     return (
       <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
@@ -473,7 +486,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             size="sm"
             value={viewsConfig.value}
             onChange={(e) => viewsConfig.onChange(e.target.value)}
-            className="shrink-0 font-medium max-sm:max-w-36"
+            className="min-w-0 max-w-full font-medium"
           >
             {viewsConfig.options.map((o) => (
               <option key={o.value} value={o.value} data-testid={o.testId} aria-label={o.ariaLabel}>{[(o.count ?? (o.value === viewsConfig.value ? count : undefined)) === undefined ? o.label : `${o.label} ${o.count ?? count}`, o.detail].filter(Boolean).join(' · ')}</option>
@@ -567,20 +580,27 @@ export const ListPage: React.FC<ListPageProps> = ({
         </MobileToolbarDisclosure>
         </ListFilterCountContext.Provider>
       ) : null;
-      // Options joins the control row, so the status tabs keep the full width and are never covered.
+      // A count arriving in the tab strip must not push Options onto another line.
+      // Keep the compact select layout for longer lists and menus.
+      const inlineTabs = viewsConfig && viewsConfig.options.length <= 3
+        && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle');
+      const optionsBySearch = Boolean(searchConfig && inlineTabs && hasOptions);
       const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
             {hasControlRow && (
               <Toolbar flat className="flex-wrap items-center">
-                {viewsConfig && <div data-testid="list-page-mobile-views" className="shrink-0">{renderViewPills(viewsConfig.options.length > 3)}</div>}
                 {searchConfig && (
-                  <div data-testid="list-page-mobile-search-row" className="order-first min-w-0 basis-full">
-                    {renderSearchField('w-full min-w-0')}
+                  <div data-testid="list-page-mobile-search-row" className="flex min-w-0 basis-full flex-wrap items-center gap-2">
+                    {renderSearchField(optionsBySearch ? 'min-w-0 flex-[1_1_8rem]' : 'w-full min-w-0')}
+                    {optionsBySearch && optionsMenu}
                   </div>
                 )}
-                {optionsMenu}
+                {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
+                  {renderViewPills(viewsConfig.options.length > 3)}
+                </div>}
+                {!optionsBySearch && optionsMenu}
               </Toolbar>
             )}
             {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
@@ -710,7 +730,13 @@ export const ListPage: React.FC<ListPageProps> = ({
     forceFrame || description || (!dashboard && summaryInCard) || banner || (isAssembled ? hasAssembledToolbar : hasLegacyToolbar)
     || bulkBar || showing || showingFooterText || hasPager,
   );
-  const headerCount = countLine ?? (count !== undefined && extractNodeText(title) ? `${count} ${extractNodeText(title).toLocaleLowerCase()}` : undefined);
+  const headerCount = resultsPending
+    ? <span role="status">{t('ui:listPage.updatingResults', 'Updating results…')}</span>
+    : countLine ?? (count === undefined || !extractNodeText(title) ? undefined
+      : count === 1 ? t('ui:listPage.singleResult', '1 result')
+      : searchConfig?.value.trim() && searchConfig.resultCount === count
+        ? t('ui:listPage.searchResults', { count, defaultValue: '{{count}} results' })
+        : `${count} ${extractNodeText(title).toLocaleLowerCase()}`);
   const header = !hideHeader && (
     <PageHeader
       framed={!dashboard && hasListChrome}
@@ -742,13 +768,13 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         {bulkBar}
 
-        <ListFooterContext.Provider value={{ frameHasPager: hasPager, registerTableFooter }}>
+        <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
             <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : children}</ListSummaryTargetContext.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 
-        {showingFooterText && (
+        {!resultsPending && showingFooterText && (
           <p
             data-testid={isWideAssembled ? 'list-page-showing' : mobileCountTestId}
             aria-live="polite"
@@ -757,7 +783,7 @@ export const ListPage: React.FC<ListPageProps> = ({
             {showingFooterText}
           </p>
         )}
-        {hasPager && pagination && (
+        {!resultsPending && hasPager && pagination && (
           <PaginationFooter
             pagination={pagination}
             total={paginationTotal as number}

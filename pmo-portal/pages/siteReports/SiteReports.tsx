@@ -57,7 +57,9 @@ const SiteReports: React.FC = () => {
   const list = useDailySiteReports(filter, page);
   const queueData = useDsrValidationQueue(mayValidate).data;
   const queue = useMemo(() => new Map((queueData ?? []).map((q) => [q.report_id, q])), [queueData]);
-  const counts = useDailySiteReportStatusCounts(crewId).data;
+  const reports = list.isError ? undefined : list.data;
+  const totals = useDailySiteReportStatusCounts(crewId, page, status, reports);
+  const counts = reports ? totals.data : undefined;
   const stockOn = useDsrStockSettings().data?.enabled === true;
   const stockFlags = useDsrStockFlags((list.data?.rows ?? []).filter((r) => r.status === 'validated').map((r) => r.id), stockOn).data;
 
@@ -65,6 +67,12 @@ const SiteReports: React.FC = () => {
     const next = new URLSearchParams(params);
     if (value === null || value === '') next.delete(key); else next.set(key, value);
     if (key !== 'page') next.delete('page');
+    setParams(next);
+  };
+
+  const showAll = () => {
+    const next = new URLSearchParams(params);
+    for (const key of ['crew', 'status', 'page']) next.delete(key);
     setParams(next);
   };
 
@@ -79,14 +87,14 @@ const SiteReports: React.FC = () => {
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
   const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0)) : undefined;
-  const exactTotal = list.data?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * DSR_PAGE_SIZE
-    ? undefined : totalInView ?? (list.data && !list.data.hasMore ? page * DSR_PAGE_SIZE + list.data.rows.length : undefined);
+  const exactTotal = reports?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * DSR_PAGE_SIZE
+    ? undefined : totalInView ?? (reports && !reports.hasMore ? page * DSR_PAGE_SIZE + reports.rows.length : undefined);
 
   return (
     <ListPage
       title={t('title', 'Site reports')}
       count={exactTotal}
-      countLine={exactTotal === undefined && list.data ? t('list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
+      countLine={exactTotal === undefined && reports ? t('list.loadedCount', { count: reports.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
       primaryAction={mayEnter ? <Button variant="primary" onClick={() => setNewOpen(true)}>{t('newReport', 'New report')}</Button> : null}
       headerSecondaryActions={<CrewsLink />}
       // The read is one bounded page with `hasMore`: there is no export-everything read yet (exception 2).
@@ -131,8 +139,16 @@ const SiteReports: React.FC = () => {
         ) : list.isError ? (
           <ListState variant="error" title={t('list.error', "Couldn't load reports")} onRetry={() => void list.refetch()} />
         ) : list.data.rows.length === 0 ? (
-          <ListState variant="empty" icon="reports" title={t('list.empty', 'No site reports yet')}
-            action={mayEnter ? { label: t('newReport', 'New report'), onClick: () => setNewOpen(true) } : undefined} />
+          page > 0 ? (
+            <ListState variant="empty" icon="reports" title={t('list.emptyPage', 'No reports on this page')}
+              action={{ label: t('list.firstPage', 'First page'), onClick: () => setParam('page', null) }} />
+          ) : status || crewId ? (
+            <ListState variant="empty" icon="reports" title={t('list.noMatches', 'No reports match these filters')}
+              action={{ label: t('list.showAll', 'Show all reports'), onClick: showAll }} />
+          ) : (
+            <ListState variant="empty" icon="reports" title={t('list.empty', 'No site reports yet')}
+              action={mayEnter ? { label: t('newReport', 'New report'), onClick: () => setNewOpen(true) } : undefined} />
+          )
         ) : (
           <>
             <div data-testid="dsr-list">

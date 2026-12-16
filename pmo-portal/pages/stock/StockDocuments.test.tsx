@@ -148,3 +148,56 @@ it('1201 a first page that is not full is the whole set: its length is the total
   expect(documents.count).not.toHaveBeenCalled();
   expect(screen.queryByText('Document count unavailable')).not.toBeInTheDocument();
 });
+
+describe('R7 a search with no loaded matches while more pages exist', () => {
+  const fullPage = () => Array.from({ length: 50 }, (_, i) => doc(i + 1, { id: `d${i + 1}`, number: `ISS-${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
+  const search = async (text: string) => { await userEvent.type(await screen.findByRole('searchbox'), text); };
+
+  it('says no match so far, not a final no-match, and keeps the next-page control', async () => {
+    documents.count.mockResolvedValue(51);
+    documents.list.mockResolvedValueOnce(fullPage());
+    documents.list.mockResolvedValueOnce([doc(51, { number: 'ZZZ-51', occurred_on: '2026-09-30' })]);
+    renderPage();
+    await screen.findByText('ISS-1');
+    await search('ZZZ');
+    expect(await screen.findByText('No matches in the documents loaded so far')).toBeInTheDocument();
+    expect(screen.queryByText('No documents match')).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('50 documents loaded, more available');
+    expect(screen.queryByText(/Showing 0/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('ZZZ-51')).toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 result');
+    expect(screen.queryByText(/of 51/)).toBeNull();
+    expect(screen.queryByText('No matches in the documents loaded so far')).not.toBeInTheDocument();
+  });
+
+  it('after the last page, no match is final', async () => {
+    documents.count.mockResolvedValue(51);
+    documents.list.mockResolvedValueOnce(fullPage());
+    documents.list.mockResolvedValueOnce([doc(51, { number: 'ISS-51', occurred_on: '2026-09-30' })]);
+    renderPage();
+    await screen.findByText('ISS-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('ISS-51');
+    await search('ZZZ');
+    expect(await screen.findByText('No documents match')).toBeInTheDocument();
+    expect(screen.queryByText('No matches in the documents loaded so far')).not.toBeInTheDocument();
+  });
+
+  it('a failed count shows no total or range with the provisional wording', async () => {
+    documents.count.mockRejectedValue(new Error('offline'));
+    documents.list.mockResolvedValue(fullPage());
+    renderPage();
+    await screen.findByText('ISS-1');
+    await search('ZZZ');
+    expect(await screen.findByText('No matches in the documents loaded so far')).toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0/)).not.toBeInTheDocument();
+    expect(screen.getByText('Document count unavailable')).toBeInTheDocument();
+  });
+
+  it('a genuinely empty register still says there are no documents', async () => {
+    documents.list.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('No stock documents yet')).toBeInTheDocument();
+  });
+});

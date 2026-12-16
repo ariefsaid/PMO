@@ -88,6 +88,7 @@ const SHARED_ROUTE_MODULES = [
   'src/hooks/useTasks.ts',
   'src/lib/classifyMutationError.ts',
   'src/lib/dashboardConstants.ts',
+  'src/lib/lookupRecovery.ts',
   'src/lib/status/statusMap.ts',
   'src/lib/status/statusVariants.ts',
   'src/lib/stockFormat.ts',

@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -22,6 +22,35 @@ import { uncoveredLoanDays } from '@/src/lib/crewLoanCoverage';
 import { useCrewErrorText } from './crewErrors';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+type Lookup = { isLoading?: boolean; isError?: boolean; isFetching?: boolean; refetch: () => Promise<unknown> };
+
+/** Pending, failed or genuinely empty feedback for one lookup in the lend form. Retry repeats only that read, once at a
+ *  time, and puts focus back on the field the read feeds. */
+const LookupNote: React.FC<{ testId: string; tone: 'status' | 'alert'; text: string; retry?: Lookup; focusId: string }> = ({ testId, tone, text, retry, focusId }) => {
+  const { t } = useTranslation('crews');
+  const inFlight = useRef(false);
+  const busy = !!retry?.isFetching;
+  return (
+    <p role={tone} data-testid={testId} className={`sm:col-span-2 text-sm ${tone === 'alert' ? 'text-destructive-text' : 'text-muted-foreground'}`}>
+      {text}
+      {retry && (
+        <Button variant="outline" size="sm" className="ml-2" aria-disabled={busy || undefined}
+          onClick={(event) => {
+            const button = event.currentTarget;
+            if (busy || inFlight.current) return;
+            inFlight.current = true;
+            void retry.refetch().finally(() => {
+              inFlight.current = false;
+              if (document.activeElement === button) document.getElementById(focusId)?.focus();
+            });
+          }}>
+          {busy ? t('crews:loans.retrying', 'Retrying…') : t('crews:retry', 'Retry')}
+        </Button>
+      )}
+    </p>
+  );
+};
+
 /** Lend a worker from their home crew to another crew for a period (FR-LOAN-001/002). */
 const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[] }> = ({ onClose, allowedCrewIds }) => {
   const { t } = useTranslation('crews');
@@ -56,8 +85,10 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   const people = useMemo(() => {
     const seen = new Set<string>();
     return (members.data ?? []).filter((m) => (!m.valid_to || m.valid_to >= today) && !seen.has(m.worker_id) && seen.add(m.worker_id))
-      .map((m) => ({ value: m.worker_id, label: workers.data?.find((w) => w.id === m.worker_id)?.display_name ?? '—' }));
-  }, [members.data, workers.data, today]);
+      .map((m) => ({ value: m.worker_id, label: workers.data?.find((w) => w.id === m.worker_id)?.display_name
+        ?? (workers.isLoading ? t('crews:loans.nameLoading', 'Loading name…') : t('crews:loans.nameUnavailable', 'Name unavailable')) }));
+  }, [members.data, workers.data, workers.isLoading, today, t]);
+  const retryable = (q: Lookup) => (q.isError ? q : undefined);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -78,12 +109,23 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
       <FormGrid>
         <SelectField label={t('crews:loans.homeCrew', 'Home crew')} required value={form.values.home}
           onChange={(v) => { form.setValue('home', v); form.setValue('worker', ''); if (form.values.host === v) form.setValue('host', ''); }}
-          options={crewOptions()} />
+          options={crewOptions()} id="crew-loan-home-crew" />
+        {crews.isLoading && <LookupNote testId="loan-crews-status" tone="status" text={t('crews:loans.crewsLoading', 'Loading crews…')} focusId="crew-loan-home-crew" />}
+        {crews.isError && <LookupNote testId="loan-crews-status" tone="alert" text={t('crews:loans.crewsError', "Crews couldn't be loaded.")} retry={crews} focusId="crew-loan-home-crew" />}
+        {!crews.isLoading && !crews.isError && crews.data && live.length === 0 && (
+          <LookupNote testId="loan-crews-status" tone="status" text={t('crews:loans.crewsNone', 'No crews to choose from')} focusId="crew-loan-home-crew" />)}
         <SelectField label={t('crews:person', 'Person')} required value={form.values.worker} onChange={(v) => form.setValue('worker', v)}
-          disabled={!form.values.home}
+          disabled={!form.values.home} id="crew-loan-person"
           options={[{ value: '', label: t('crews:loans.choosePerson', 'Choose a person') }, ...people]} />
+        {form.values.home && members.isLoading && <LookupNote testId="loan-people-status" tone="status" text={t('crews:loans.membersLoading', 'Loading people…')} focusId="crew-loan-person" />}
+        {form.values.home && members.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.membersError', "People in this crew couldn't be loaded.")} retry={members} focusId="crew-loan-person" />}
+        {form.values.home && !members.isError && workers.isError && <LookupNote testId="loan-people-status" tone="alert" text={t('crews:loans.namesError', "Names couldn't be loaded.")} retry={retryable(workers)} focusId="crew-loan-person" />}
+        {form.values.home && !members.isLoading && !members.isError && members.data && people.length === 0 && (
+          <LookupNote testId="loan-people-status" tone="status" text={t('crews:loans.membersNone', 'No one is on this crew right now')} focusId="crew-loan-person" />)}
         <SelectField label={t('crews:loans.hostCrew', 'Host crew')} required value={form.values.host} onChange={(v) => form.setValue('host', v)}
-          options={crewOptions(form.values.home)} />
+          options={crewOptions(form.values.home)} id="crew-loan-host-crew" />
+        {form.values.host && hostSchedule.isLoading && <LookupNote testId="loan-schedule-status" tone="status" text={t('crews:loans.scheduleLoading', 'Checking the host crew’s work orders…')} focusId="crew-loan-host-crew" />}
+        {form.values.host && hostSchedule.isError && <LookupNote testId="loan-schedule-status" tone="alert" text={t('crews:loans.scheduleError', "The host crew's work orders couldn't be checked, so days without cover can't be shown.")} retry={hostSchedule} focusId="crew-loan-host-crew" />}
         {uncovered.length > 0 && (
           <p role={hostNeverScheduled ? 'alert' : 'status'} data-testid="loan-host-coverage"
             className={`sm:col-span-2 text-sm ${hostNeverScheduled ? 'text-destructive-text' : 'text-warning-foreground'}`}>

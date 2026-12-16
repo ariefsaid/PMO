@@ -58,25 +58,50 @@ const EquipmentAvailabilityScreen: React.FC = () => {
   const [dirty, setDirty] = useState(false);
   const [pageSize, setPageSize] = useState(50);
   const pages = assets.data?.pages ?? [];
+  // A failed first read hides the list; a failed later page keeps the loaded pages and offers Retry for that page only.
+  const firstReadFailed = assets.isError && !assets.data;
+  const nextPageFailed = assets.isFetchNextPageError;
+  const refreshFailed = assets.isError && !firstReadFailed && !nextPageFailed;
   const loaded = pages.flatMap((page) => page.rows);
   const assetPage = Math.min(requestedAssetPage, Math.max(0, Math.ceil(loaded.length / pageSize) - 1));
   const rows = loaded.slice(assetPage * pageSize, (assetPage + 1) * pageSize);
   const lastRequested = useRef('');
+  const retrying = useRef(false);
+  const targetPage = useRef<number | null>(null);
+  const [retryInProgress, setRetryInProgress] = useState(false);
+  useEffect(() => { targetPage.current = null; }, [requestedAssetPage, pageSize, dirty]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = assets;
   useEffect(() => {
     const key = `${requestedAssetPage}:${pageSize}:${loaded.length}`;
-    if ((requestedAssetPage + 1) * pageSize > loaded.length && hasNextPage && !isFetchingNextPage && !dirty && lastRequested.current !== key) {
+    if ((requestedAssetPage + 1) * pageSize > loaded.length && hasNextPage && !isFetchingNextPage && !dirty && !assets.isError && lastRequested.current !== key) {
       lastRequested.current = key;
       void fetchNextPage();
     }
-  }, [requestedAssetPage, pageSize, loaded.length, hasNextPage, isFetchingNextPage, fetchNextPage, dirty]);
+  }, [requestedAssetPage, pageSize, loaded.length, hasNextPage, isFetchingNextPage, fetchNextPage, dirty, assets.isError]);
+  // Continue only the page requested by this view. A change of page, page size or edit cancels the move.
+  const readNext = async (retry: boolean) => {
+    if (dirty || retrying.current || assets.isFetchingNextPage) return;
+    retrying.current = true;
+    if (retry) setRetryInProgress(true);
+    try {
+      const result = await assets.fetchNextPage();
+      const index = targetPage.current;
+      if (index !== null && !result.isError && result.data && result.data.pages.reduce((n, p) => n + p.rows.length, 0) > index * pageSize) {
+        setAssetPage(index);
+        setMetricAssets([]);
+      }
+    } finally {
+      retrying.current = false;
+      if (retry) setRetryInProgress(false);
+    }
+  };
   const goToPage = async (next: number) => {
     const index = next - 1;
-    if (dirty || assets.isFetchingNextPage) return;
+    if (dirty || retrying.current || assets.isFetchingNextPage) return;
     if (index * pageSize < loaded.length) { setAssetPage(index); setMetricAssets([]); return; }
     if (!assets.hasNextPage) return;
-    const result = await assets.fetchNextPage();
-    if (result.data && result.data.pages.flatMap((page) => page.rows).length > index * pageSize) { setAssetPage(index); setMetricAssets([]); }
+    targetPage.current = index;
+    await readNext(false);
   };
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -128,23 +153,29 @@ const EquipmentAvailabilityScreen: React.FC = () => {
 
   return (
     <ListPage sectionNavigation={<EquipmentNavigation />} title={t('equipment:availability.title', 'Availability')} help={help}
-      count={!assets.isPending && !assets.isError && !assets.hasNextPage ? loaded.length : undefined}
-      countLine={assets.isPending || assets.isError ? undefined : assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : t('equipment:availability.countLine', { count: loaded.length, defaultValue_one: '{{count}} machine', defaultValue_other: '{{count}} machines' })}
+      count={!assets.isPending && !firstReadFailed && !assets.hasNextPage ? loaded.length : undefined}
+      countLine={assets.isPending || firstReadFailed ? undefined : assets.hasNextPage ? t('equipment:availability.loadedCount', { count: loaded.length, defaultValue: '{{count}} machines loaded, more available' }) : t('equipment:availability.countLine', { count: loaded.length, defaultValue_one: '{{count}} machine', defaultValue_other: '{{count}} machines' })}
       filters={canCheck ? <ViewToggle semantics="toggle" ariaLabel={t('equipment:availability.views', 'Availability views')} value={view} onChange={setView}
         options={[{ value: 'status', label: t('equipment:availability.statusHeading', 'Equipment status') }, { value: 'check', label: t('equipment:availability.checkHeading', 'Rental invoice check') }]} /> : undefined}>
       <RecordStack>
       {problem && <p role="alert" className="text-destructive-text">{problem}</p>}
       {assets.isPending && <ListState variant="loading" shape="table" rows={4} />}
-      {assets.isError && <ListState variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")} onRetry={() => void assets.refetch()} />}
+      {firstReadFailed && <ListState variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")} onRetry={() => void assets.refetch()} />}
+      {refreshFailed && <ListState quiet variant="error" title={t('equipment:availability.assetsError', "Couldn't load equipment")}
+        retrying={assets.isFetching} onRetry={() => void assets.refetch()} />}
+      {(nextPageFailed || retryInProgress) && !dirty && (
+        <ListState quiet variant="error" title={t('equipment:assets.loadMoreFailed', "Couldn't load more assets")}
+          retrying={retryInProgress || assets.isFetchingNextPage} onRetry={() => void readNext(true)} />
+      )}
       {!assets.isPending && !assets.isError && rows.length === 0 && (
         <ListState variant="empty" title={t('equipment:availability.empty', 'No equipment yet')}
           sub={t('equipment:availability.emptySub', 'Add equipment from the Equipment screen, then set its daily status here.')} />
       )}
-      {statusView && !assets.isError && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} />}
+      {statusView && !firstReadFailed && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} />}
 
-      {!assets.isPending && !assets.isError && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={pageSize} shown={rows.length}
+      {!assets.isPending && !firstReadFailed && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={pageSize} shown={rows.length}
         total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * pageSize < loaded.length || Boolean(assets.hasNextPage)}
-        disabled={dirty || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)}
+        disabled={dirty || retryInProgress || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)}
         onPageSizeChange={(size) => { setPageSize(size); setAssetPage(0); setMetricAssets([]); }} />}
 
       {statusView && canMetrics && rows.length > 0 && (

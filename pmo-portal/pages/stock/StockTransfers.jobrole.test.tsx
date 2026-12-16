@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
 }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({
-  useIsTwoStep: () => true,
+  useTransferSettings: () => ({ isPending: false, isError: false, isFetching: false, data: { mode: 'two_step' }, refetch: vi.fn() }),
   useStockTransfers: () => ({ isPending: false, isError: false, data: h.rows, refetch: vi.fn() }),
   useProofStatus: () => ({ data: [] }),
 }));

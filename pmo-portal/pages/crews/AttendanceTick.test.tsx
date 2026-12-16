@@ -7,13 +7,24 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
+type ReadFixture = {
+  data: unknown[] | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isFetching?: boolean;
+  isFetched?: boolean;
+  refetch: ReturnType<typeof vi.fn>;
+};
+
 const h = vi.hoisted(() => ({
   role: 'Engineer' as string,
   uid: 'fc1',
   reports: [] as string[],
-  roster: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
-  day: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  roster: { data: undefined, isPending: false, isError: false, refetch: vi.fn() } as ReadFixture,
+  day: { data: [], isPending: false, isError: false, refetch: vi.fn() } as ReadFixture,
   awaiting: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  placements: { isError: false, isPending: false, refetch: vi.fn() },
+  workers: { isError: false, isPending: false, refetch: vi.fn() },
   workerReads: [] as Array<{ ids: string[]; enabled: boolean }>, placementReads: [] as Array<{ date: string; enabled: boolean }>,
   record: vi.fn(), upload: vi.fn(), generate: vi.fn(), decide: vi.fn(), clear: vi.fn(),
 }));
@@ -24,12 +35,14 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useManagedPeople: () => ({ data: h.reports }),
   useCrewWorkersByIds: (ids: string[], enabled = true) => {
     h.workerReads.push({ ids: [...ids], enabled });
+    if (h.workers.isPending || h.workers.isError) return h.workers;
     return { data: [
       { id: 'v1', display_name: 'Vendor One' }, { id: 'v2', display_name: 'Ended Placement' }, { id: 'v3', display_name: 'No Placement' }, { id: 'w2', display_name: 'Budi' },
     ].filter((w) => ids.includes(w.id)), isPending: false };
   },
   useCrewPlacementsOn: (date: string, enabled = true) => {
     h.placementReads.push({ date, enabled });
+    if (h.placements.isPending || h.placements.isError) return h.placements;
     return { data: [
       { id: 'm1', crew_id: 'c9', worker_id: 'v1', valid_from: '2026-01-01', valid_to: null },
       { id: 'm2', crew_id: 'c9', worker_id: 'v2', valid_from: '2026-01-01', valid_to: '2026-11-01' },
@@ -76,6 +89,8 @@ describe('attendance tick screen (#2528)', () => {
       }],
       isPending: false, isError: false, refetch: vi.fn(),
     };
+    h.placements = { isPending: false, isError: false, refetch: vi.fn() };
+    h.workers = { isPending: false, isError: false, refetch: vi.fn() };
     h.day = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     h.awaiting = { data: [], isPending: false, isError: false, refetch: vi.fn() };
     h.record = vi.fn().mockResolvedValue(6);
@@ -83,6 +98,59 @@ describe('attendance tick screen (#2528)', () => {
     h.generate = vi.fn().mockResolvedValue({ mode: 'timesheet', timesheet_id: 't', changed: true });
     h.decide = vi.fn().mockResolvedValue(5);
     h.clear = vi.fn().mockResolvedValue(1);
+  });
+
+  const attendance = () => (
+    <MemoryRouter initialEntries={['/crews?view=attendance&wo=wo1&date=2026-11-18']}>
+      <ToastProvider><AttendanceTick /></ToastProvider>
+    </MemoryRouter>
+  );
+
+  it.each(['roster', 'day', 'both'])('recovers only failed attendance reads (%s) and leaves later refreshes alone', async (failure) => {
+    const user = userEvent.setup();
+    const roster = h.roster;
+    const day = h.day;
+    const failed = { data: undefined, isPending: false, isError: true, isFetched: true };
+    if (failure !== 'day') h.roster = { ...roster, ...failed };
+    if (failure !== 'roster') h.day = { ...day, ...failed };
+    const view = render(attendance());
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await user.click(retry);
+    const pending = { isPending: true, isError: false, isFetching: true };
+    if (failure !== 'day') h.roster = { ...h.roster, ...pending };
+    if (failure !== 'roster') h.day = { ...h.day, ...pending };
+    view.rerender(attendance());
+    expect(retry).toHaveFocus();
+    expect(screen.queryByTestId('liststate-loading')).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(roster.refetch).toHaveBeenCalledTimes(failure === 'day' ? 0 : 1);
+    expect(day.refetch).toHaveBeenCalledTimes(failure === 'roster' ? 0 : 1);
+    h.day = day;
+    h.roster = roster;
+    view.rerender(attendance());
+    expect(screen.getByRole('button', { name: 'Save attendance' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    h.day = { ...day, isFetching: true, isFetched: true };
+    h.roster = { ...roster, isFetching: true, isFetched: true };
+    view.rerender(attendance());
+    expect(screen.queryByText("Couldn't load the roster")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('names the failed attendance day while the roster is still loading', () => {
+    h.roster = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+    h.day = { data: undefined, isPending: false, isError: true, isFetching: false, refetch: vi.fn() };
+    renderAt();
+    expect(screen.getByText("Couldn't load attendance for this day")).toBeInTheDocument();
+    expect(screen.queryByTestId('liststate-loading')).toBeNull();
+  });
+
+  it('#3546 a genuine empty roster still reports that no crew serves the day, with no error', () => {
+    h.roster = { data: [], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
+    h.day = { data: [], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
+    renderAt();
+    expect(screen.getByText('No crew serves this work order that day')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the roster")).toBeNull();
   });
 
   it('#1126 the day defaults to the organisation\'s day, not the browser\'s', async () => {
@@ -350,6 +418,34 @@ describe('attendance tick screen (#2528)', () => {
     expect(rows).toHaveLength(7);
     expect(rows[6]).toMatchObject({ worker_id: 'v1', status: 'present', hours: 8, followed_crew_id: 'c1' });
     expect(rows.slice(0, 6).some((r: Record<string, unknown>) => 'followed_crew_id' in r)).toBe(false);
+  });
+
+  it.each(['placements', 'workers'] as const)('keeps the search open while retrying only failed %s', async (source) => {
+    const user = userEvent.setup();
+    const lookup = h[source];
+    lookup.isError = true;
+    const view = () => <MemoryRouter initialEntries={['/crews?view=attendance&wo=wo1&date=2026-11-18']}>
+      <ToastProvider><AttendanceTick /></ToastProvider>
+    </MemoryRouter>;
+    const { rerender } = render(view());
+    expect(screen.queryByText(/Nobody else is placed/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: /Add someone from another crew/ }));
+    const input = await screen.findByRole('combobox', { name: /Search people/ });
+    await user.type(input, 'Vend');
+    await user.click(await screen.findByRole('button', { name: /Retry/ }));
+    expect(lookup.refetch).toHaveBeenCalledTimes(1);
+    expect(h[source === 'workers' ? 'placements' : 'workers'].refetch).not.toHaveBeenCalled();
+    lookup.isError = false;
+    lookup.isPending = true;
+    rerender(view());
+    expect(screen.queryByText(/Nobody else is placed/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('combo-loading')).toBeInTheDocument();
+    lookup.isPending = false;
+    rerender(view());
+    await screen.findByRole('option', { name: /Vendor One/ });
+    expect(input).toHaveValue('Vend');
+    expect(input).toHaveFocus();
+    expect(h.record).not.toHaveBeenCalled();
   });
 
   it('#1128 the screen reads the placements of the chosen day and the names of those people only', async () => {

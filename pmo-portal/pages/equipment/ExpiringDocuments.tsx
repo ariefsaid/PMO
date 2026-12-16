@@ -1,5 +1,5 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
@@ -22,9 +22,27 @@ const RenewDocument: React.FC<{ row: ExpiringDocumentRow; onClose: () => void }>
   const { t } = useTranslation();
   const docs = useSubjectDocuments(row.subject_kind, row.subject_id);
   const doc = (docs.data ?? []).find((d) => d.id === row.id);
-  if (docs.isError) return <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void docs.refetch()} />;
-  if (docs.isPending) return <ListState variant="loading" />;
-  if (!doc) return <ListState variant="empty" title={t("equipment:expiry.recordNotFound", "Record not found")} />;
+  // Retry repeats only this document read. The error panel stays mounted while the retry runs, so focus stays on Retry;
+  // a second press during the run sends nothing.
+  const [retrying, setRetrying] = useState(false);
+  const inFlight = useRef(false);
+  const retry = () => {
+    if (inFlight.current || docs.isFetching) return;
+    inFlight.current = true;
+    setRetrying(true);
+    void Promise.resolve(docs.refetch()).finally(() => { inFlight.current = false; setRetrying(false); });
+  };
+  // Closing the renewal unmounts this view, so a late success cannot reopen the form.
+  const back = <Button autoFocus variant="outline" size="sm" onClick={onClose}>{t('equipment:expiryEdit.backToList', 'Back to list')}</Button>;
+  if (docs.isError || retrying) return (
+    <div className="space-y-3">
+      <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={retry}
+        retrying={retrying || docs.isFetching} />
+      {back}
+    </div>
+  );
+  if (docs.isPending) return <div className="space-y-3"><ListState variant="loading" />{back}</div>;
+  if (!doc) return <div className="space-y-3"><ListState variant="empty" title={t("equipment:expiry.recordNotFound", "Record not found")} />{back}</div>;
   return <ExpiryDocumentForm kind={row.subject_kind} subjectId={row.subject_id} doc={doc} renew onClose={onClose} />;
 };
 
@@ -36,6 +54,7 @@ const ExpiringDocumentsPage: React.FC = () => {
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const mayRenew = (d: ExpiringDocumentRow) => may('edit', 'expiryDocument', { record: { kind: d.subject_kind, viewOnly: realRole !== effectiveRole } });
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [renewing, setRenewing] = useState<ExpiringDocumentRow | null>(null);
   const { data, isPending, isError, refetch } = useExpiringDocuments();
   const [params, setParams] = useSearchParams();
@@ -73,7 +92,7 @@ const ExpiringDocumentsPage: React.FC = () => {
     { key: 'where', header: t('equipment:expiry.location', 'Kept at'), cell: (d) => (d.location_note ? <span>{d.location_note}</span> : null) },
     { key: 'actions', kind: 'actions', header: <span className="sr-only">{t('equipment:expiryEdit.actions', 'Actions')}</span>,
       cell: (d) => mayRenew(d)
-        ? <Button variant="outline" size="sm" aria-label={t('equipment:expiry.renewLabel', 'Renew {{type}} of {{name}}', { type: d.type_name, name: d.subject_name })} onClick={() => setRenewing(d)}>{t('equipment:expiryEdit.renew', 'Renew')}</Button>
+        ? <Button variant="outline" size="sm" aria-label={t('equipment:expiry.renewLabel', 'Renew {{type}} of {{name}}', { type: d.type_name, name: d.subject_name })} onClick={(e) => { opener.current = e.currentTarget; setRenewing(d); }}>{t('equipment:expiryEdit.renew', 'Renew')}</Button>
         : d.subject_kind === 'person' && !d.is_medical
           ? <RecordRenewalAction doc={{ id: d.id, subject_name: d.subject_name, type_name: d.type_name, expires_on: d.expires_on }} />
           : null },
@@ -105,7 +124,11 @@ const ExpiringDocumentsPage: React.FC = () => {
             accessibleName={t('equipment:expiry.title', 'Expiring documents')}
             groupBy={(d) => (d.days_left < 0 ? 'expired' : 'due')} groupLabel={groupName} />
       )}
-      {renewing && <RenewDocument row={renewing} onClose={() => setRenewing(null)} />}
+      {renewing && <RenewDocument key={renewing.id} row={renewing} onClose={() => {
+        setRenewing(null);
+        if (opener.current?.isConnected) opener.current.focus();
+        opener.current = null;
+      }} />}
     </ListPage>
   );
 };

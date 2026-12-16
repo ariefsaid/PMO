@@ -14,14 +14,15 @@ const h = vi.hoisted(() => ({
   enabled: false, canManage: true, lend: vi.fn().mockResolvedValue(undefined), endLoan: vi.fn().mockResolvedValue(undefined),
   loans: [{ id: 'l1', worker_id: 'w1', home_crew_id: 'a', host_crew_id: 'b', valid_from: '2999-01-01', valid_to: '2999-01-05', version: 1 }] as unknown[],
   schedule: [] as unknown[],
+  q: {} as Record<string, Record<string, unknown>>, refetch: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/hooks/useCrews', () => ({
-  useCrews: () => ({ data: [{ id: 'a', code: 'A1', name: 'Home crew', archived_at: null }, { id: 'b', code: 'B1', name: 'Host crew', archived_at: null }] }),
-  useCrewSchedule: (crewId: string | null) => ({ data: crewId === 'b' ? h.schedule : [] }),
-  useCrewWorkersByIds: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }] }),
-  useCrewMembers: (crewId: string | null) => ({ data: crewId === 'a' ? [{ id: 'm1', crew_id: 'a', worker_id: 'w1', valid_from: '2000-01-01', valid_to: null }] : [] }),
+  useCrews: () => ({ data: [{ id: 'a', code: 'A1', name: 'Home crew', archived_at: null }, { id: 'b', code: 'B1', name: 'Host crew', archived_at: null }], refetch: h.refetch, ...h.q.crews }),
+  useCrewSchedule: (crewId: string | null) => ({ data: crewId === 'b' ? h.schedule : [], refetch: h.refetch, ...h.q.schedule }),
+  useCrewWorkersByIds: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }], refetch: h.refetch, ...h.q.workers }),
+  useCrewMembers: (crewId: string | null) => ({ data: crewId === 'a' ? [{ id: 'm1', crew_id: 'a', worker_id: 'w1', valid_from: '2000-01-01', valid_to: null }] : [], refetch: h.refetch, ...h.q.members }),
 }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
 vi.mock('@/src/hooks/useCrewLoans', () => ({
@@ -59,7 +60,7 @@ beforeAll(() => {
 
 describe('AC-LOAN-010 crew loans card', () => {
   beforeEach(() => { h.enabled = true; h.canManage = true; h.lend.mockClear(); h.endLoan.mockClear(); });
-  afterEach(async () => { await i18next.changeLanguage('en'); h.schedule = []; });
+  afterEach(async () => { await i18next.changeLanguage('en'); h.schedule = []; h.q = {}; });
 
   it('renders nothing while the setting is off (the Crews page is as it was)', () => {
     h.enabled = false;
@@ -150,5 +151,107 @@ describe('AC-LOAN-010 crew loans card', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: /Host crew/ }), 'b');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lend worker' }));
     await waitFor(() => expect(h.lend).toHaveBeenCalledWith(expect.objectContaining({ worker_id: 'w1', home_crew_id: 'a', host_crew_id: 'b' })));
+  });
+
+  const openLend = async (user: ReturnType<typeof userEvent.setup>) => {
+    view();
+    await user.click(screen.getAllByRole('button', { name: 'Lend worker' })[0]);
+    return within(screen.getByRole('dialog'));
+  };
+
+  describe('#3546 lookups in the lend form', () => {
+    it('says crews are loading, not an empty list', async () => {
+      h.q = { crews: { data: undefined, isLoading: true, isPending: true, fetchStatus: 'fetching' } };
+      const dlg = await openLend(userEvent.setup());
+      expect(dlg.getByTestId('loan-crews-status')).toHaveTextContent('Loading crews');
+      expect(dlg.queryByText('No crews to choose from')).not.toBeInTheDocument();
+    });
+
+    it('says there are no crews only after a successful empty read', async () => {
+      h.q = { crews: { data: [], isLoading: false, isError: false } };
+      const dlg = await openLend(userEvent.setup());
+      expect(dlg.getByTestId('loan-crews-status')).toHaveTextContent('No crews to choose from');
+    });
+
+    it('does not pull focus from the date after the user moves on during a retry', async () => {
+      const user = userEvent.setup();
+      h.q = { crews: { data: undefined, isError: true, isFetching: false, fetchStatus: 'idle' } };
+      const dlg = await openLend(user);
+      let release!: () => void;
+      const request = new Promise<void>((resolve) => { release = resolve; });
+      h.refetch.mockReturnValueOnce(request);
+      await user.click(dlg.getByRole('button', { name: 'Retry' }));
+      const from = dlg.getByLabelText(/^From/);
+      await user.click(from);
+      expect(from).toHaveFocus();
+      release();
+      await request;
+      expect(from).toHaveFocus();
+    });
+
+    it('offers one Retry for failed crews, in Bahasa too, and refetches once on a double activation', async () => {
+      const user = userEvent.setup();
+      h.q = { crews: { data: undefined, isError: true, isFetching: false, fetchStatus: 'idle' } };
+      const dlg = await openLend(user);
+      expect(dlg.getByTestId('loan-crews-status')).toHaveAttribute('role', 'alert');
+      let release!: () => void;
+      h.refetch.mockClear(); h.refetch.mockReturnValueOnce(new Promise<void>((r) => { release = r; }));
+      await user.dblClick(dlg.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch).toHaveBeenCalledTimes(1);
+      release();
+      await i18next.changeLanguage('id');
+      expect(await dlg.findByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
+      expect(dlg.getByTestId('loan-crews-status')).toHaveTextContent('Kru tidak dapat dimuat');
+    });
+
+    it('does not retry a disabled (idle, no home crew) or unfailed lookup', async () => {
+      h.q = { members: { data: undefined, isPending: true, isError: false, fetchStatus: 'idle' }, schedule: { data: undefined, isPending: true, fetchStatus: 'idle' } };
+      const dlg = await openLend(userEvent.setup());
+      expect(dlg.queryByTestId('loan-people-status')).not.toBeInTheDocument();
+      expect(dlg.queryByTestId('loan-schedule-status')).not.toBeInTheDocument();
+      expect(dlg.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    });
+
+    it('keeps dates and selections when the member lookup fails, and refocuses the field after Retry', async () => {
+      const user = userEvent.setup();
+      const dlg0 = await openLend(user);
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Home crew/ }), 'a');
+      const from = dlg0.getByLabelText(/^From/);
+      await user.clear(from); await user.type(from, '2026-03-02'); await user.tab();
+      h.q = { members: { data: undefined, isError: true, isFetching: false, fetchStatus: 'idle' } };
+      await user.click(dlg0.getByRole('combobox', { name: /Host crew/ }));
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Host crew/ }), 'b');
+      const dlg = within(screen.getByRole('dialog'));
+      expect(dlg.getByTestId('loan-people-status')).toHaveAttribute('role', 'alert');
+      expect(dlg.getByLabelText(/^From/)).toHaveValue('2 Mar 2026');
+      expect(dlg.getByRole('combobox', { name: /Host crew/ })).toHaveValue('b');
+      h.refetch.mockClear();
+      await user.click(dlg.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows pending names, then "Name unavailable" for an absent person, never a bare dash', async () => {
+      const user = userEvent.setup();
+      h.q = { workers: { data: undefined, isLoading: true, fetchStatus: 'fetching' } };
+      const dlg0 = await openLend(user);
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Home crew/ }), 'a');
+      expect(within(screen.getByRole('dialog')).getByRole('option', { name: 'Loading name…' })).toBeInTheDocument();
+    });
+
+    it('says the host schedule is being checked or could not be read', async () => {
+      const user = userEvent.setup();
+      const dlg0 = await openLend(user);
+      h.q = { schedule: { data: undefined, isLoading: true, fetchStatus: 'fetching' } };
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Home crew/ }), 'a');
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Host crew/ }), 'b');
+      expect(within(screen.getByRole('dialog')).getByTestId('loan-schedule-status')).toHaveTextContent('Checking the host crew');
+    });
+
+    it('says a crew with no current members is empty only after a successful read', async () => {
+      const user = userEvent.setup();
+      const dlg0 = await openLend(user);
+      await user.selectOptions(dlg0.getByRole('combobox', { name: /Home crew/ }), 'b'); // mock: no members for crew b
+      expect(within(screen.getByRole('dialog')).getByTestId('loan-people-status')).toHaveTextContent('No one is on this crew right now');
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -192,7 +193,10 @@ const MyTasks: React.FC = () => {
     else params.delete('page');
     return params;
   }, options);
-  const { data: tasks, isPending, isError, refetch } = useMyTasks();
+  const taskRead = useMyTasks();
+  const { data: tasks, isPending, isError } = taskRead;
+  const retry = lookupRecovery(taskRead);
+  const loaded = Boolean(tasks) && !isPending && !isError;
   const { updateStatus } = useMyTaskMutations();
   const { toast } = useToast();
 
@@ -470,10 +474,10 @@ const MyTasks: React.FC = () => {
     <ListPage
       title={t('shell.nav.myTasks', 'My Tasks')}
       count={tasks && !isPending && !isError ? visibleTasks.length : undefined}
-      total={hasActiveFilters && !isPending ? tasks?.length : undefined}
+      total={hasActiveFilters && loaded ? tasks?.length : undefined}
       summary={summary}
       searchConfig={{ value: search, onChange: setSearch, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
-        ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: visibleTasks.length }}
+        ariaLabel: t('myTasks.searchLabel', 'Search your tasks'), searchSurface: 'my-tasks-list', module: 'tasks', resultCount: loaded ? visibleTasks.length : undefined }}
       viewsConfig={{ options: viewOptions, value: queue, onChange: setQueue, ariaLabel: t('myTasks.queueLabel', 'Task status'), semantics: 'toggle' }}
       filterBuilder={filterBuilder}
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy, onChange: (value) => { setGroupBy(value as typeof groupBy); setPage(1); }, options: groupOptions }}
@@ -481,9 +485,10 @@ const MyTasks: React.FC = () => {
       showing={tasks && !isPending && !isError ? { shown: pageRows.length, total: visibleTasks.length } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
     >
-      {isPending && <ListState variant="loading" shape="table" columns={5} rows={5} />}
-      {isError && <ListState variant="error" title={t('myTasks.error.title', "Couldn't load your tasks")}
-        sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')} onRetry={() => refetch()} />}
+      {isPending && !retry.visible && <ListState variant="loading" shape="table" columns={5} rows={5} />}
+      {retry.visible && <ListState variant="error" title={t('myTasks.error.title', "Couldn't load your tasks")}
+        sub={t('myTasks.error.sub', 'Something went wrong fetching your assigned tasks.')}
+        retrying={retry.retrying} onRetry={retry.button.onClick} />}
       {!isPending && !isError && tasks && tasks.length === 0 && <ListState variant="empty" icon="check"
         title={t('myTasks.empty.title', 'No tasks assigned to you')}
         sub={t('myTasks.empty.sub', 'When tasks are assigned to you they will appear here across all your projects.')} />}

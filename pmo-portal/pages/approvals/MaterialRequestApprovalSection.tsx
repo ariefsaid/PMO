@@ -17,7 +17,7 @@ const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | und
   return (
     <li className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
       <span className="min-w-0">
-        <Link to={`/material-requests/${step.requestId}`} className="block font-semibold text-primary-text hover:underline">{request?.number ?? '—'}</Link>
+        <Link to={`/material-requests/${step.requestId}`} className="block font-semibold text-primary-text hover:underline">{request?.number ?? t('inbox.open', 'Open request')}</Link>
         <span className="block text-control text-muted-foreground">
           {t('inbox.step', 'Step {{n}}: {{label}}', { n: step.stepPosition, label: step.label })}
           {step.actingFor && <span className="ml-2">{t('inbox.standingIn', 'standing in')}</span>}
@@ -43,10 +43,10 @@ export const MaterialRequestApprovalSection: React.FC = () => {
   const { data, isPending, isError, refetch } = useWaitingForMe();
   // every row's header in one read (a step is per request and position; a request appears once)
   const ids = React.useMemo(() => [...new Set((data ?? []).map((s) => s.requestId))], [data]);
-  const headers = useMaterialRequestHeaders(ids).data;
+  const headers = useMaterialRequestHeaders(ids);
   // Every row shows its project's name from this list. Asking once a step is waiting starts it with the headers, not after the rows have drawn.
   useProjectPickerOptions(ids.length > 0);
-  const byId = React.useMemo(() => new Map((headers ?? []).map((h) => [h.id, h])), [headers]);
+  const byId = React.useMemo(() => new Map((headers.data ?? []).map((h) => [h.id, h])), [headers.data]);
   const visibleData = (data ?? []).filter((step) => {
     const request = byId.get(step.requestId);
     return matchesApprovalSearch(search, request?.number, request?.workOrder?.wo_number, request?.workOrder?.title, step.label, step.stepPosition);
@@ -60,13 +60,40 @@ export const MaterialRequestApprovalSection: React.FC = () => {
       </div>
     );
   }
-  if (visibleData.length === 0) return null;
+  // A search by request number or work order cannot exclude a row until its header arrives.
+  if (!ids.length) return null;
+  const incomplete = ids.some((id) => !byId.has(id));
+  const failed = headers.isError || (incomplete && !headers.isPending);
+  if (!visibleData.length && !incomplete && !failed) return null;
+
+  const label = t('inbox.label', 'Material requests awaiting you');
+  const uncertainCount = Boolean(search.trim()) && (incomplete || failed);
   return (
-    <section aria-label={t('inbox.label', 'Material requests awaiting you')} className="mb-4">
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">{t('inbox.heading', 'Material requests awaiting you ({{count}})', { count: visibleData.length })}</h2>
-      <Card>
-        <ul className="divide-y divide-border">{visibleData.map((step) => <Row key={`${step.requestId}:${step.stepPosition}`} step={step} request={byId.get(step.requestId)} />)}</ul>
-      </Card>
+    <section aria-label={label} className="mb-4">
+      <h2 className="mb-2 text-control font-semibold text-muted-foreground">
+        {uncertainCount ? label : t('inbox.heading', 'Material requests awaiting you ({{count}})', { count: visibleData.length })}
+      </h2>
+      {headers.isPending && (
+        <p role="status" className="py-2 text-control text-muted-foreground">{t('inbox.loadingDetails', 'Loading request details…')}</p>
+      )}
+      {failed && (
+        <ListState
+          variant="error"
+          quiet
+          title={incomplete
+            ? t('inbox.missingDetails', 'Some request details are unavailable.')
+            : t('inbox.refreshFailed', 'Could not update request details.')}
+          retrying={headers.isFetching}
+          onRetry={() => void headers.refetch({ cancelRefetch: false })}
+        />
+      )}
+      {visibleData.length > 0 && (
+        <Card>
+          <ul className="divide-y divide-border">
+            {visibleData.map((step) => <Row key={`${step.requestId}:${step.stepPosition}`} step={step} request={byId.get(step.requestId)} />)}
+          </ul>
+        </Card>
+      )}
     </section>
   );
 };

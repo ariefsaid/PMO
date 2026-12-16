@@ -56,7 +56,11 @@
     "none": "None",
     "workOrder": "Work order",
     "noWorkOrder": "No SPK",
-    "unavailable": "SPK unavailable"
+    "unavailable": "SPK unavailable",
+    "loading": "Loading SPK…",
+    "notFound": "SPK not found",
+    "loadFailed": "Couldn't load SPK names.",
+    "retry": "Retry"
   },
   "pager": {
     "label": "Pages",
@@ -114,7 +118,11 @@
     "tabs": {
       "label": "Issue sections",
       "overview": "Overview"
-    }
+    },
+    "workOrderUnavailable": "Work order unavailable",
+    "workOrderLoading": "Loading work order…",
+    "workOrderNotFound": "Work order not found",
+    "workOrderRetry": "Retry work order"
   },
   "form": {
     "section": "What happened",

@@ -5,20 +5,22 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 
 /** #2596 FR-DSF-011..013: hidden figures say why and never read 0; a count opens the rows behind it. */
-const h = vi.hoisted(() => ({ summary: null as unknown, kinds: [] as unknown[], enabled: { data: true as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() } }));
+const h = vi.hoisted(() => ({ summary: null as unknown, kinds: [] as unknown[], enabled: { data: true as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() },
+  pickerEnabled: vi.fn(),
+  projects: { data: [{ id: 'p1', name: 'Pipeline' }] as unknown, isPending: false, isError: false, isFetching: false, refetch: vi.fn() }, summaryArgs: [] as unknown[] }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.enabled }));
 vi.mock('@/src/hooks/useSafetyTargets', () => ({ useSafetyTargets: () => ({ data: { workedMinutes: 1800, safeMinutes: null, lostTimeIncidents: 0 }, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
-  useSafetySummary: () => ({ data: h.summary, isPending: false, isError: false, refetch: vi.fn() }),
+  useSafetySummary: (...a: unknown[]) => { h.summaryArgs.push(a[0]); return { data: h.summary, isPending: false, isError: false, refetch: vi.fn() }; },
   useSafetySummaryDetail: (kind: string | null) => { h.kinds.push(kind); return { data: [{ date: '2026-03-12', work_order_id: 'w1', ref_id: null, label: '3' }], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Pipeline' }] }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (enabled = true) => { h.pickerEnabled(enabled); return h.projects; } }));
 
 import SafetySummary from './SafetySummary';
 
 const base = { month: '2026-03-01', timezone: 'Asia/Jakarta', projectId: null, workedMinutes: 1200, safeMinutes: 600, lostTimeIncidents: 1, recordableIncidents: 0, nearMisses: 2, toolboxTalks: 4, completeDays: 3, daysWithoutRecord: 1, hidden: {} };
 const renderAt = (url = '/safety') => render(<MemoryRouter initialEntries={[url]}><SafetySummary /></MemoryRouter>);
-beforeEach(() => { h.enabled.data = true; h.enabled.isError = false; h.summary = base; h.kinds.length = 0; });
+beforeEach(() => { h.enabled.data = true; h.enabled.isError = false; h.summary = base; h.kinds.length = 0; h.summaryArgs.length = 0; h.projects.data = [{ id: 'p1', name: 'Pipeline' }]; h.projects.isPending = false; h.projects.isError = false; h.projects.isFetching = false; Object.assign(h.projects, { isFetched: false }); h.projects.refetch = vi.fn(); });
 
 describe('SafetySummary', () => {
   it('retries a failed module setting instead of saying safety is disabled', async () => {
@@ -89,5 +91,83 @@ describe('SafetySummary', () => {
     expect(screen.queryByRole('combobox', { name: 'Project' })).toBeNull();
     expect(screen.queryByTestId('safety-drill-daysWithoutRecord')).toBeNull();
     expect(screen.getByTestId('safety-figure-workedMinutes')).toBeInTheDocument();
+  });
+
+  describe('project filter states', () => {
+    it('says the projects are loading and keeps a chosen project unambiguous', async () => {
+      const view = renderAt();
+      await userEvent.selectOptions(screen.getByLabelText('Project'), 'p1');
+      h.projects.data = undefined; h.projects.isPending = true;
+      view.rerender(<MemoryRouter initialEntries={['/safety']}><SafetySummary /></MemoryRouter>);
+      const select = screen.getByLabelText('Project') as HTMLSelectElement;
+      expect(select).toHaveAccessibleDescription(/Loading projects/);
+      expect(select).toHaveValue('p1');
+      expect(within(select).getByRole('option', { name: 'Loading project…' })).toBeInTheDocument();
+      expect(screen.getByTestId('safety-figures')).toBeInTheDocument();
+    });
+    it('on failure names the problem, offers Retry for the project query only, and keeps the figures', async () => {
+      h.projects.data = undefined; h.projects.isError = true;
+      renderAt();
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the projects");
+      expect(screen.getByTestId('safety-figure-workedMinutes')).toBeInTheDocument();
+      const retry = screen.getByRole('button', { name: /retry/i });
+      await userEvent.click(retry);
+      expect(h.projects.refetch).toHaveBeenCalledTimes(1);
+    });
+    it('sends one request for a second Retry activation during the same retry and keeps focus', async () => {
+      h.projects.data = undefined; h.projects.isError = true; h.projects.isFetching = true;
+      renderAt();
+      const retry = screen.getByRole('button', { name: /retry/i });
+      retry.focus();
+      await userEvent.click(retry);
+      expect(h.projects.refetch).not.toHaveBeenCalled();
+      expect(retry).toHaveFocus();
+    });
+    it('keeps a selected project visible by its known name, and as unavailable when the lookup succeeded without it', async () => {
+      const view = renderAt();
+      await userEvent.selectOptions(screen.getByLabelText('Project'), 'p1');
+      expect(screen.getByRole('option', { name: 'Pipeline' })).toBeInTheDocument();
+      h.projects.data = [{ id: 'p2', name: 'Other' }];
+      view.rerender(<MemoryRouter initialEntries={['/safety']}><SafetySummary /></MemoryRouter>);
+      const select = screen.getByLabelText('Project') as HTMLSelectElement;
+      expect(within(select).getByRole('option', { name: 'Project not in the list' })).toBeInTheDocument();
+    });
+    it('does not start the picker request in the figures-only client view', () => {
+      renderAt('/safety?view=client');
+      expect(h.pickerEnabled).toHaveBeenLastCalledWith(false);
+    });
+
+    it('retains keyboard focus as retry returns to pending and permits just one read', async () => {
+      Object.assign(h.projects, { data: undefined, isError: true, isFetched: true });
+      const view = renderAt();
+      const retry = screen.getByRole('button', { name: /retry/i });
+      await userEvent.click(retry);
+      Object.assign(h.projects, { isPending: true, isError: false, isFetching: true });
+      view.rerender(<MemoryRouter initialEntries={['/safety']}><SafetySummary /></MemoryRouter>);
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.keyboard('{Enter}');
+      expect(h.projects.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('can retry a refresh without discarding the selected name or marking it invalid', async () => {
+      const view = renderAt();
+      await userEvent.selectOptions(screen.getByLabelText('Project'), 'p1');
+      h.projects.isError = true;
+      view.rerender(<MemoryRouter initialEntries={['/safety']}><SafetySummary /></MemoryRouter>);
+      expect(screen.getByLabelText('Project')).toHaveDisplayValue('Pipeline');
+      expect(screen.getByLabelText('Project')).not.toHaveAttribute('aria-invalid', 'true');
+      await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+      expect(h.summaryArgs.at(-1)).toBe('p1');
+      expect(h.projects.refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('client view adds no project control, error or retry when the project read fails', () => {
+      h.projects.data = undefined; h.projects.isError = true;
+      renderAt('/safety?view=client');
+      expect(screen.queryByLabelText('Project')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    });
   });
 });

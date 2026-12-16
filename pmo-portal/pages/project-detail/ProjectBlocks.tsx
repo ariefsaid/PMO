@@ -481,6 +481,8 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
   const tasks = useTasks(projectId);
   // #2807: a phase's task count reads each piece of work once (a parent is a roll-up of its subtasks).
   const countedProjectTasks = useMemo(() => countedTasks(tasks.data ?? []), [tasks.data]);
+  // Task-derived figures (task counts, blocked links) stay unknown until the task read has answered.
+  const tasksKnown = !tasks.isPending && !tasks.isError && tasks.data !== undefined;
   const manage = may('edit', 'project') && (
     <BlockAction onClick={() => setManaging((m) => !m)} expanded={managing}>
       {managing ? t('projectDetail.delivery.doneManaging', 'Done') : t('projectDetail.delivery.manage', 'Update phases')}
@@ -494,8 +496,14 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
     </span>
   );
   if (managing) return <Block id="pd-delivery" title={title} action={manage}><MilestoneStrip projectId={projectId} /></Block>;
-  if (q.isPending || tasks.isPending) return <Block id="pd-delivery" title={title}><ListState variant="loading" rows={3} /></Block>;
-  if (q.isError || tasks.isError) return <Block id="pd-delivery" title={title}><ListState variant="error" title={t('projectDetail.delivery.error', "Couldn't load the phase timeline")} onRetry={() => { void q.refetch(); void tasks.refetch(); }} /></Block>;
+  if (q.isPending) return <Block id="pd-delivery" title={title}><ListState variant="loading" rows={3} /></Block>;
+  // Retry asks again only for a failed read that is not already running, so a second press adds no request.
+  const retryFailed = () => {
+    if (q.isError && !q.isFetching) void q.refetch();
+    if (tasks.isError && !tasks.isFetching) void tasks.refetch();
+  };
+  // Without phases there is nothing to show; a task failure alone keeps the phases (below).
+  if (q.isError || !q.data) return <Block id="pd-delivery" title={title}><ListState variant="error" title={t('projectDetail.delivery.error', "Couldn't load the phase timeline")} onRetry={retryFailed} /></Block>;
   const all = q.data ?? [];
   if (all.length === 0) {
     return (
@@ -531,6 +539,9 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
             : t('projectDetail.delivery.allPhasesDone', 'All phases complete')}
         </Headline>
         <Sub>{phasesDone}</Sub>
+        {tasks.isError
+          ? <ListState variant="error" quiet title={t('projectDetail.delivery.tasksError', "Couldn't load task counts. Phase progress is shown without them.")} onRetry={retryFailed} />
+          : !tasksKnown && <p role="status" className="py-2 text-control text-muted-foreground">{t('projectDetail.delivery.tasksPending', 'Counting phase tasks…')}</p>}
         {/* One row grid with the Budget block: name, figures, then the bar column (fixed width) at the right edge. */}
         <div role="table" aria-label={title} className="mt-4 text-sm">
           <div role="row" className={cn(PHASE_GRID, 'max-md:sr-only border-b border-border/70 pb-2 text-control text-muted-foreground')}>
@@ -554,7 +565,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
               <div role="row" key={milestone.id} className={cn(PHASE_GRID, 'border-b border-border/70 py-2.5 last:border-b-0')}>
                 <span role="cell" className={cn('min-w-0 break-words text-foreground max-md:col-span-1', milestone.id === current?.id ? 'font-medium' : 'font-normal')}>
                   {milestone.name}
-                  {blockingTasks.length > 0 && <span className="mt-0.5 flex flex-wrap gap-x-3">{blockingTasks.map((task) => <Link key={task.id} to={`/projects/${projectId}/tasks?open=${encodeURIComponent(task.id)}`} className="font-medium text-primary-text hover:underline">{task.name}</Link>)}</span>}
+                  {tasksKnown && blockingTasks.length > 0 && <span className="mt-0.5 flex flex-wrap gap-x-3">{blockingTasks.map((task) => <Link key={task.id} to={`/projects/${projectId}/tasks?open=${encodeURIComponent(task.id)}`} className="font-medium text-primary-text hover:underline">{task.name}</Link>)}</span>}
                 </span>
                 <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:col-span-2 max-md:row-start-2 max-md:inline">
                   {milestone.target_date ? <>{cue(t('projectDetail.delivery.colDue', 'Due'))}{formatDayYear(milestone.target_date)}</> : '—'}
@@ -563,7 +574,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
                   {lateDays === null ? '—' : t('projectDetail.delivery.lateByDays', '{{count}} days', { count: lateDays })}
                 </span>
                 <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">{t('projectDetail.delivery.weightPct', '{{pct}}%', { pct: String(weightShare) })}</span>
-                <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">{t('projectDetail.delivery.tasksOf', '{{done}} of {{total}}', { done: doneTasks, total: phaseTasks.length || milestone.task_count })}</span>
+                <span role="cell" className="tabular-nums text-muted-foreground md:text-right max-md:hidden">{tasksKnown ? t('projectDetail.delivery.tasksOf', '{{done}} of {{total}}', { done: doneTasks, total: phaseTasks.length || milestone.task_count }) : '—'}</span>
                 {/* N3: a block tooltip trigger spans the cell, so the bar keeps its full track on phone. */}
                 <span role="cell" className="min-w-0 max-md:col-start-2 max-md:row-start-1">
                   <Tooltip block content={t('projectDetail.delivery.phaseProgressTooltip', 'Manual phase progress when set; otherwise done phase tasks divided by the phase task count. Source: the project phase plan.')}>
@@ -579,7 +590,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
                   {[
                     lateDays === null ? null : t('projectDetail.delivery.phaseLate', '{{count}} days late', { count: lateDays }),
                     t('projectDetail.milestones.weightShare', '{{pct}}% of project', { pct: String(weightShare) }),
-                    t('projectDetail.milestones.taskCount', '{{done}} of {{total}} tasks', { done: doneTasks, total: phaseTasks.length || milestone.task_count }),
+                    tasksKnown ? t('projectDetail.milestones.taskCount', '{{done}} of {{total}} tasks', { done: doneTasks, total: phaseTasks.length || milestone.task_count }) : null,
                   ].filter(Boolean).join(' · ')}
                 </span>
               </div>

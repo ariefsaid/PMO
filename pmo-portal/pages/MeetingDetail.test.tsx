@@ -55,10 +55,14 @@ vi.mock('@/src/hooks/useMeetings', () => ({
 }));
 
 const projectPickerRead = vi.hoisted(() => vi.fn());
+const pickerState = vi.hoisted(() => ({
+  data: undefined as Array<{ id: string; name: string; short_name?: string | null }> | undefined,
+  isPending: false, isError: false, isFetching: false, isFetched: false, refetch: vi.fn(),
+}));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjectPickerOptions: (enabled: boolean) => {
     projectPickerRead(enabled);
-    return { data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false };
+    return pickerState;
   },
 }));
 
@@ -295,6 +299,8 @@ const renderRoutedWithBreadcrumb = (role: Role = 'Engineer') => {
 beforeEach(() => {
   readEnabled.attendees = undefined; readEnabled.grants = undefined; readEnabled.actions = undefined;
   projectPickerRead.mockClear();
+  Object.assign(pickerState, { data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false, isError: false, isFetching: false, isFetched: false });
+  pickerState.refetch.mockReset();
   meetingState.data = { ...baseMeeting };
   meetingState.isPending = false;
   meetingState.isError = false;
@@ -354,6 +360,83 @@ it('keeps project choices idle until the author opens Edit details', async () =>
   expect(projectPickerRead).toHaveBeenLastCalledWith(false);
   await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
   expect(projectPickerRead).toHaveBeenLastCalledWith(true);
+});
+
+const live = (role: 'status' | 'alert', re: RegExp) => screen.queryAllByRole(role).find((el) => re.test(el.textContent ?? ''));
+describe('meeting header project field (#3546)', () => {
+  const openEdit = async () => { renderPage('Engineer'); await userEvent.click(await screen.findByRole('button', { name: 'Edit details' })); return screen.getByLabelText('Project') as HTMLSelectElement; };
+  const shown = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent;
+
+  it('keeps the saved project selected from the meeting while choices load', async () => {
+    Object.assign(pickerState, { data: undefined, isPending: true, isFetching: true });
+    const select = await openEdit();
+    expect(shown(select)).toBe('Harbour Upgrade');
+    expect(live('status', /Loading projects/)).toBeDefined();
+  });
+
+  it('keeps the saved project and offers one retry of the project read when it fails', async () => {
+    Object.assign(pickerState, { data: undefined, isPending: false, isError: true });
+    const select = await openEdit();
+    expect(shown(select)).toBe('Harbour Upgrade');
+    expect(live('alert', /Projects could not be loaded/)).toBeDefined();
+    const retry = screen.getByRole('button', { name: 'Retry projects' });
+    await userEvent.click(retry);
+    expect(pickerState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the same focused retry while the failed project read goes back to pending', async () => {
+    Object.assign(pickerState, { data: undefined, isError: true, isFetched: true });
+    const view = renderPage('Engineer');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+    const retry = screen.getByRole('button', { name: 'Retry projects' });
+    await userEvent.click(retry);
+    Object.assign(pickerState, { isError: false, isPending: true, isFetching: true });
+    view.rerender(pageTree('Engineer'));
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(retry);
+    expect(pickerState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a second Retry activation while the project read runs', async () => {
+    Object.assign(pickerState, { data: undefined, isError: true, isFetching: true });
+    await openEdit();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry projects' }));
+    expect(pickerState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('shows a saved project the list omits, without a raw id or No project', async () => {
+    pickerState.data = [{ id: 'p2', name: 'Other Site' }];
+    const select = await openEdit();
+    expect(shown(select)).toBe('Harbour Upgrade');
+    expect(live('status', /projects/i)).toBeUndefined();
+  });
+
+  it('a link with no matching meeting project reads Project unavailable, never the raw id', async () => {
+    meetingState.data = { ...baseMeeting, project_id: 'p9-uuid', project: null };
+    const select = await openEdit();
+    expect(shown(select)).toBe('Project unavailable');
+    expect(select.value).toBe('p9-uuid');
+    expect(screen.queryByText('p9-uuid')).not.toBeInTheDocument();
+  });
+
+  it('choosing another project drops the saved label; explicit No project stays', async () => {
+    pickerState.data = [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }, { id: 'p2', name: 'Other Site' }];
+    const select = await openEdit();
+    await userEvent.selectOptions(select, 'p2');
+    expect(shown(select)).toBe('Other Site');
+    await userEvent.selectOptions(select, '');
+    expect(shown(select)).toBe('No project');
+  });
+
+  it('a meeting without a project and a loaded empty list reads No project with no status', async () => {
+    meetingState.data = { ...baseMeeting, project_id: null, project: null };
+    pickerState.data = [];
+    const select = await openEdit();
+    expect(shown(select)).toBe('No project');
+    expect(live('status', /projects/i)).toBeUndefined();
+    expect(live('alert', /Projects could not/)).toBeUndefined();
+  });
 });
 
 describe('MeetingDetail — unsaved minutes navigation guard', () => {
@@ -835,6 +918,18 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
     expect(screen.getByText('Project manager')).toBeInTheDocument();
   });
 
+  it('a search that matches no action item explains the search instead of the empty advice', async () => {
+    actionItemsState.data = [
+      { id: 't1', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
+    ];
+    renderPage('Engineer', 'actionitems');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matches for the current search or filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/Type \/action in the minutes/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByRole('link', { name: 'Order the flange samples' })).toBeInTheDocument();
+  });
+
   it('does not link a project-less action item to this meeting, but links project tasks', () => {
     actionItemsState.data = [
       { id: 't1', name: 'Project-less task', project_id: null, meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
@@ -954,6 +1049,29 @@ describe('MeetingDetail — states', () => {
     const select = screen.getByLabelText(/Project/);
     expect(select).toHaveValue('p1');
     expect(within(select).getByRole('option', { name: 'North Terminal' })).toHaveValue('p1');
+  });
+
+  it('keeps phone editing and recovery in the record, clear of the archive menu', async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = ((media: string) => ({
+      media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as typeof window.matchMedia;
+    try {
+      renderPage('Engineer');
+      const header = within(screen.getByTestId('record-header'));
+      await userEvent.click(header.getByRole('button', { name: 'Edit details' }));
+      const title = header.getByLabelText(/Title/);
+      expect(title).toHaveFocus();
+      await userEvent.type(title, ' revised');
+      expect(header.getByTestId('meeting-header-save')).toBeEnabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(header.getByTestId('meeting-header-cancel'));
+      expect(header.getByRole('button', { name: 'Edit details' })).toHaveFocus();
+      expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      window.matchMedia = previous;
+    }
   });
 
   it('AC-MTG1-005: inline header edits show Save/Cancel only when dirty and Cancel restores values', async () => {

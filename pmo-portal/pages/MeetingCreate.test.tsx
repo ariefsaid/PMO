@@ -13,7 +13,8 @@ const { mutations, permission, projectsState, editorConfig, editorSuspend } = vi
   editorSuspend: { promise: null as Promise<void> | null },
   /** The picker read's rows, in whatever order the reader returns them (C18 order is the page's). */
   projectsState: {
-    data: [] as Array<{ id: string; name: string; short_name?: string | null }>,
+    data: [] as Array<{ id: string; name: string; short_name?: string | null }> | undefined,
+    isPending: false, isError: false, isFetching: false, refetch: vi.fn(),
   },
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
@@ -34,7 +35,7 @@ vi.mock('@/src/hooks/useOrgProfilesLoader', async () => {
   return { useOrgProfilesLoader: () => () => repositories.profile.listOrgProfiles() };
 });
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => permission.allowed }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: projectsState.data }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => projectsState }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { profile: { listOrgProfiles: vi.fn().mockResolvedValue([{ id: 'u2', full_name: 'Sam Member' }]) } } }));
@@ -64,12 +65,46 @@ const Probe = () => {
 const renderPage = (path = '/meetings/new') => render(<ToastProvider><MemoryRouter initialEntries={[path]}><Probe /><Link to="/meetings">Meetings</Link><MeetingCreate /></MemoryRouter></ToastProvider>);
 
 beforeEach(() => {
-  projectsState.data = [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }];
+  Object.assign(projectsState, { data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false, isError: false, isFetching: false });
+  projectsState.refetch.mockReset();
   Object.values(mutations).forEach((mutation) => { mutation.mutateAsync.mockReset().mockResolvedValue(undefined); mutation.isPending = false; });
   mutations.create.mutateAsync.mockResolvedValue({ id: 'meeting-new' });
   permission.allowed = true;
   editorConfig.tasksExternal = null;
   editorSuspend.promise = null;
+});
+
+const live = (role: 'status' | 'alert', re: RegExp) => screen.queryAllByRole(role).find((el) => re.test(el.textContent ?? ''));
+describe('new meeting project field (#3546)', () => {
+  it('says projects are loading while the choices are pending', () => {
+    Object.assign(projectsState, { data: undefined, isPending: true, isFetching: true });
+    renderPage();
+    expect(live('status', /Loading projects/)).toBeDefined();
+    expect(screen.getByLabelText('Project')).toHaveValue('');
+  });
+
+  it('announces a failed read and retries just that read once', async () => {
+    Object.assign(projectsState, { data: undefined, isError: true });
+    renderPage();
+    expect(live('alert', /Projects could not be loaded/)).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry projects' }));
+    expect(projectsState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a second Retry activation while the project read runs', async () => {
+    Object.assign(projectsState, { data: undefined, isError: true, isFetching: true });
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry projects' }));
+    expect(projectsState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('a loaded empty list shows no status or error', () => {
+    projectsState.data = [];
+    renderPage();
+    expect(live('status', /projects/i)).toBeUndefined();
+    expect(live('alert', /Projects could not/)).toBeUndefined();
+    expect(screen.getByLabelText('Project')).toHaveValue('');
+  });
 });
 
 describe('AC-MTG1-001 one-page meeting creation', () => {

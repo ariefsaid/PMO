@@ -10,20 +10,24 @@ import enRefusals from '../../public/locales/en/refusals.json';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 
+type Q = { data?: unknown; isPending?: boolean; isError?: boolean; fetchStatus?: string; refetch?: () => void };
+const ITEMS = [{ id: 'i1', code: 'CBL', name: 'Cable', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'PIP', name: 'Pipe', unit_id: 'u1', archived_at: null }];
 const h = vi.hoisted(() => ({
   allocations: [] as Array<{ id: string; sectionId: string; itemId: string; quantity: string }>,
   set: vi.fn(),
   plan: 100,
+  alloc: {} as Q, items: {} as Q, units: {} as Q, plans: {} as Q,
+  refetch: { alloc: vi.fn(), items: vi.fn(), units: vi.fn(), plans: vi.fn() },
 }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
-  useSectionAllocations: () => ({ data: h.allocations, isPending: false }),
+  useSectionAllocations: () => ({ data: h.allocations, isPending: false, refetch: h.refetch.alloc, ...h.alloc }),
   useSetAllocation: () => ({ mutateAsync: h.set, isPending: false }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ data: [{ id: 'i1', code: 'CBL', name: 'Cable', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'PIP', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
-  useStockUnits: () => ({ data: [{ id: 'u1', code: 'm' }] }),
+  useStockItems: () => ({ data: ITEMS, refetch: h.refetch.items, ...h.items }),
+  useStockUnits: () => ({ data: [{ id: 'u1', code: 'm' }], refetch: h.refetch.units, ...h.units }),
 }));
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useLinePlans: (_w: unknown, ids: string[]) => ({ data: ids.map((itemId) => ({ itemId, planQty: h.plan, priorQty: 0 })), isPending: false }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useLinePlans: (_w: unknown, ids: string[]) => ({ data: ids.map((itemId) => ({ itemId, planQty: h.plan, priorQty: 0 })), isPending: false, refetch: h.refetch.plans, ...h.plans }) }));
 
 import { SectionMaterialModal } from './SectionMaterialModal';
 
@@ -36,7 +40,7 @@ async function mount() {
   return render(<I18nextProvider i18n={i18n}><ToastProvider><SectionMaterialModal workOrderId="w1" section={section} onClose={vi.fn()} /></ToastProvider></I18nextProvider>);
 }
 
-beforeEach(() => { h.allocations = []; h.set.mockReset(); h.set.mockResolvedValue(undefined); h.plan = 100; });
+beforeEach(() => { h.alloc = {}; h.items = {}; h.units = {}; h.plans = {}; Object.values(h.refetch).forEach((f) => f.mockReset()); h.allocations = []; h.set.mockReset(); h.set.mockResolvedValue(undefined); h.plan = 100; });
 
 describe('SectionMaterialModal (FR-WOS-013)', () => {
   it('lists this section\'s allocations only and offers items not yet planned', async () => {
@@ -90,4 +94,100 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(h.set).toHaveBeenCalledWith({ sectionId: 's1', itemId: 'i1', quantity: null });
   });
+
+  describe('read feedback (#3546)', () => {
+    const waiting: Q = { data: undefined, isPending: true, fetchStatus: 'fetching' };
+    const failed: Q = { data: undefined, isPending: false, isError: true, fetchStatus: 'idle' };
+
+    it('says loading, not "No planned material yet", while allocations are pending', async () => {
+      h.alloc = waiting;
+      await mount();
+      expect(screen.getByText('Loading planned material…')).toBeTruthy();
+      expect(screen.queryByTestId('wos-allocations-empty')).toBeNull();
+    });
+
+    it('says the plan could not be loaded when allocations fail, keeps the draft, and retries only that read once', async () => {
+      h.alloc = failed;
+      await mount();
+      expect(screen.queryByTestId('wos-allocations-empty')).toBeNull();
+      expect(screen.getByTestId('wos-material-read-failed').textContent).toContain('Planned material could not be loaded.');
+      await userEvent.selectOptions(screen.getByLabelText('Item'), 'i1');
+      await userEvent.type(screen.getByLabelText('Planned quantity'), '7');
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch.alloc).toHaveBeenCalledTimes(1);
+      expect(h.refetch.items).not.toHaveBeenCalled();
+      expect(h.refetch.plans).not.toHaveBeenCalled();
+      expect(h.set).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Item')).toHaveValue('i1');
+      expect(screen.getByLabelText('Planned quantity')).toHaveValue('7');
+    });
+
+    it('ignores Retry while the read is already fetching', async () => {
+      h.alloc = { ...failed, fetchStatus: 'fetching' };
+      await mount();
+      const retry = screen.getByRole('button', { name: 'Updating…' });
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(retry);
+      expect(h.refetch.alloc).not.toHaveBeenCalled();
+    });
+
+    it('reports a genuine empty result as no planned material', async () => {
+      await mount();
+      expect(screen.getByTestId('wos-allocations-empty')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    });
+
+    it('keeps healthy rows and tells an unconfirmed item name and unit from a missing label', async () => {
+      h.allocations = [{ id: 'a1', sectionId: 's1', itemId: 'i1', quantity: '60.000' }];
+      h.items = { data: undefined, isPending: true, fetchStatus: 'fetching' };
+      const { unmount } = await mount();
+      expect(screen.getByTestId('wos-allocations').textContent).toContain('60.000');
+      expect(screen.getByTestId('wos-allocations').textContent).toContain('Loading item…');
+      expect(screen.getByTestId('wos-allocations').textContent).not.toContain('—');
+      unmount();
+      h.items = {}; h.units = failed;
+      await mount();
+      expect(screen.getByTestId('wos-allocations').textContent).toContain('60.000 unit unavailable');
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch.units).toHaveBeenCalledTimes(1);
+      expect(h.refetch.alloc).not.toHaveBeenCalled();
+    });
+
+    it('retries every failed idle source together and leaves healthy and fetching ones alone', async () => {
+      h.items = failed; h.units = failed; h.alloc = { data: [], isPending: false, isError: true, fetchStatus: 'fetching' };
+      await mount();
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch.items).toHaveBeenCalledTimes(1);
+      expect(h.refetch.units).toHaveBeenCalledTimes(1);
+      expect(h.refetch.alloc).not.toHaveBeenCalled();
+    });
+
+    it('explains a failed work-order plan only once an item is chosen, and retries just the plan', async () => {
+      h.plans = { data: undefined, isPending: false, isError: true, fetchStatus: 'idle' };
+      await mount();
+      expect(screen.queryByTestId('wos-material-read-failed')).toBeNull();
+      await userEvent.selectOptions(screen.getByLabelText('Item'), 'i1');
+      expect(screen.getByTestId('wos-material-read-failed').textContent).toContain('The work-order plan could not be loaded.');
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(h.refetch.plans).toHaveBeenCalledTimes(1);
+      expect(h.refetch.alloc).not.toHaveBeenCalled();
+    });
+
+    it('says the plan is loading while it is pending for a chosen item', async () => {
+      h.plans = { data: undefined, isPending: true, fetchStatus: 'fetching' };
+      await mount();
+      await userEvent.selectOptions(screen.getByLabelText('Item'), 'i1');
+      expect(screen.getByText('Loading the work-order plan…')).toBeTruthy();
+    });
+  });
+});
+
+it('keeps the quantity and names an unavailable item and unit after a successful lookup', async () => {
+  h.allocations = [{ id: 'a1', sectionId: 's1', itemId: 'no-longer-listed', quantity: '60.000' }];
+  await mount();
+  const row = screen.getByTestId('wos-allocations');
+  expect(row).toHaveTextContent('Item unavailable');
+  expect(row).toHaveTextContent('60.000 unit unavailable');
+  expect(row).not.toHaveTextContent('no-longer-listed');
+  expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

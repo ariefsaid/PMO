@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { ToolbarRow } from '@/src/components/templates/ToolbarRow';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -48,11 +49,24 @@ const SafetySummary: React.FC = () => {
   const [month, setMonth] = useState(thisMonth());
   const [project, setProject] = useState('');
   const [open, setOpen] = useState<SafetyFigureKey | null>(null);
-  const projects = useProjectPickerOptions();
+  const projects = useProjectPickerOptions(!client && enabled.data !== false);
   const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : null;
   const summary = useSafetySummary(project || null, monthDate);
   const targets = useSafetyTargets();
   const detail = useSafetySummaryDetail(open ? DETAIL_KIND[open] ?? null : null, project || null, monthDate);
+
+  const recovery = lookupRecovery(projects);
+  const projectOptions = [
+    { value: '', label: t('summary.allProjects', 'All projects') },
+    ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+  ];
+  // A missing option must never make a scoped summary look organisation-wide.
+  if (project && !projectOptions.some((option) => option.value === project)) {
+    const label = projects.isPending ? t('summary.projectLoading', 'Loading project…')
+      : projects.isError ? t('summary.projectUnavailable', 'Selected project (name unavailable)')
+      : t('summary.projectMissing', 'Project not in the list');
+    projectOptions.push({ value: project, label });
+  }
 
   if (enabled.isPending) return <ListState variant="loading" rows={4} />;
   if (enabled.isError) return <ListState variant="error" title={t('summary.error')} onRetry={() => void enabled.refetch()} />;
@@ -83,8 +97,18 @@ const SafetySummary: React.FC = () => {
       summary={<div className="space-y-[var(--space-panel-gap)]">
         <ToolbarRow variant="filters">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
-          {!client && <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
-            options={[{ value: '', label: t('summary.allProjects', 'All projects') }, ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />}
+          {!client && <>
+            <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }} options={projectOptions}
+              helper={projects.isPending && !recovery.visible ? t('summary.projectsLoading', 'Loading projects…') : undefined} />
+            {recovery.visible && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-control" role={recovery.retrying ? 'status' : 'alert'}>
+                  {recovery.retrying ? t('summary.projectsLoading', 'Loading projects…') : t('summary.projectsError', "Couldn't load the projects")}
+                </span>
+                <Button variant="outline" {...recovery.button}>{t('summary.retry', 'Retry')}</Button>
+              </div>
+            )}
+          </>}
           {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
         </ToolbarRow>
         {tiles}

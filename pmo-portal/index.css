@@ -810,7 +810,34 @@
   .tablet-nav-more { display: flex; }
 }
 
-/* #2061: the phone bottom bar owns 56px plus the device safe-area inset below the `sm`
+/* Keep a short route and its parent readable while the page title is loading.
+   At large text sizes the actions can move to a second row. */
+.route-labels > .truncate { max-width: none; }
+@media (max-width: 639px) {
+  header:has(> .route-labels) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  header > .route-labels { flex: 1 0 min(100%, 12rem); gap: 6px; }
+  .route-labels > .truncate {
+    white-space: normal;
+    flex: 1 1 min-content;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+    line-height: 1.25;
+    padding-block: 2px;
+  }
+  .route-labels > :is(a, button) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    outline-offset: -2px;
+  }
+}
+
+/* #2061: the phone bottom bar owns at least 56px plus the device safe-area inset below the `sm`
    breakpoint (the same edge `useIsNarrow` reads). Above it the token stays 0, so nothing
    moves on desktop or tablet. */
 @media (max-width: 639px) {

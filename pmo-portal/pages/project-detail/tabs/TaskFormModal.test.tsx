@@ -42,7 +42,7 @@ describe('TaskFormModal assignee empty state', () => {
       workOrders={[{ id: 'wo-1', title: 'Site works', wo_number: null, status: 'Draft' }]}
       onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} />);
     await user.type(screen.getByLabelText(/Task name/), 'Prepare schedule');
-    await user.click(screen.getByRole('combobox', { name: /work.?order/i }));
+    await user.click(screen.getByRole('combobox', { name: /proof\.workOrder$/ }));
     await user.click(await screen.findByRole('option', { name: /Site works/ }));
     expect(screen.queryByRole('checkbox', { name: /proof/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /create task/i }));
@@ -120,5 +120,37 @@ describe('TaskFormModal refuses a due date before the start date (#3484)', () =>
     await user.click(screen.getByRole('button', { name: /save task/i }));
     expect((await screen.findAllByText(MSG)).length).toBeGreaterThan(0);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('TaskFormModal work order link while the lookup is not ready (#3546)', () => {
+  const task = { id: 't1', name: 'Pour', status: 'To Do', assignee_id: null, start_date: null, end_date: null,
+    work_order_id: 'wo-9', dependencies: [] } as never;
+  const mount = (status?: 'loading' | 'error' | 'ready', onRetry = vi.fn()) =>
+    render(<TaskFormModal task={task} projectId="p" allTasks={[]} canLinkWorkOrder workOrders={[]}
+      workOrdersStatus={status} onRetryWorkOrders={onRetry}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+
+  it('names each state in words, never the raw id', () => {
+    for (const [status, text] of [['loading', 'proof.workOrderLoadingLink'], ['error', 'proof.workOrderLoadFailedLink'], ['ready', 'proof.workOrderUnavailableLink']] as const) {
+      const { unmount } = mount(status);
+      const picker = screen.getByRole('combobox', { name: /proof\.workOrder$/ });
+      expect(picker).toHaveTextContent(text);
+      expect(picker).not.toHaveTextContent('wo-9');
+      unmount();
+    }
+  });
+
+  it('with no status (caller holds the orders) an unmatched link shows nothing new', () => {
+    mount(undefined);
+    expect(screen.getByRole('combobox', { name: /proof\.workOrder$/ })).not.toHaveTextContent(/unavailable|Loading/);
+  });
+
+  it('Retry in the open picker calls the retry once', async () => {
+    const onRetry = vi.fn();
+    mount('error', onRetry);
+    await userEvent.click(screen.getByRole('combobox', { name: /proof\.workOrder$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

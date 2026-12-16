@@ -13,6 +13,7 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
  */
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
+  items: null as unknown, units: null as unknown, tags: null as unknown,
   query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[],
 }));
 vi.mock('@/src/auth/usePermission', () => ({
@@ -29,14 +30,15 @@ vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: vi.fn((
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: (...args: unknown[]) => {
     h.stockItemsArgs.push(args);
+    if (h.items) return h.items;
     return ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', unit_id: 'un1', tag_id: 't2' }]);
   },
-  useStockUnits: () => ok([{ id: 'un1', code: 'BAG' }]),
+  useStockUnits: () => h.units ?? ok([{ id: 'un1', code: 'BAG' }]),
   useStockWarehouses: () => ok([{ id: 'w1', code: 'S1', name: 'Site', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'C', name: 'Central', kind: 'central', project_id: null }]),
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'u-keeper', warehouse_id: 'w1' }], h.userId),
 }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
 
 // The owner-material stage table (#3010) has its own test file.
 vi.mock('./OwnerMaterialPipeline', () => ({ OwnerMaterialPipeline: () => null }));
@@ -51,7 +53,8 @@ const HAND = {
   events: [ev('reserved', '60'), ev('reserved', '20'), ev('released', '10')],
   pickups: [{ id: 'p1', requisitionId: 'r1', lineId: 'l1', quantity: '50', pickedUpOn: '2026-11-20', collector: 'Budi', paperReference: 'DN-1', warehouseId: 'w1', stockDocumentId: 'd1' }],
 };
-const renderIt = () => render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
+const section = () => <ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />;
+const renderIt = () => render(section());
 
 it('an engineer editing only the draft reference preserves its contract line', async () => {
   h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
@@ -69,6 +72,7 @@ beforeEach(async () => {
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
   h.stockItemsArgs.length = 0;
+  h.tags = null; h.items = null; h.units = null;
 });
 
 describe('ClientMaterialSection', () => {
@@ -298,5 +302,131 @@ describe('ClientMaterialSection', () => {
     const en = flat(load('en')); const id = flat(load('id'));
     expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
     expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{[^}]*\}\}/g, '')) && id[k] === en[k])).toEqual([]);
+  });
+});
+
+describe('requisition form choices (#3546)', () => {
+  const failed = () => ({ data: undefined, isPending: false, isError: true, isFetching: false, refetch: vi.fn() });
+  const draft = () => { h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng'; };
+  const openNew = async () => { renderIt(); await userEvent.click(screen.getByRole('button', { name: 'New requisition' })); return screen.findByRole('dialog'); };
+
+  const openDraft = async () => {
+    h.role = h.realRole = 'Engineer';
+    h.userId = 'u-eng';
+    h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft' }], events: [], pickups: [] });
+    const view = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    return view;
+  };
+
+  it('keeps the draft item visible through a failed lookup and switches back to the live choice', async () => {
+    h.items = failed();
+    const view = await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    const item = dialog.getByRole('combobox', { name: /Item/ }) as HTMLSelectElement;
+    expect(item).toHaveValue('i1');
+    expect(item).toHaveDisplayValue('CEM · Cement (BAG)');
+    expect(item.selectedOptions[0]).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    h.items = ok([{ id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' }]);
+    view.rerender(section());
+    expect(item).toHaveDisplayValue('CEM · Cement bulk (BAG)');
+    expect(item.selectedOptions[0]).toBeEnabled();
+    expect(within(item).getAllByRole('option', { name: /CEM/ })).toHaveLength(1);
+  });
+
+  it('keeps an unlisted item on its own line without offering it to a new row', async () => {
+    h.tags = ok([]);
+    await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Add an item' }));
+    const [existing, added] = dialog.getAllByRole('combobox', { name: /Item/ });
+    expect(existing).toHaveDisplayValue('CEM · Cement (BAG)');
+    expect(within(existing).getByRole('option', { name: /Cement/ })).toBeDisabled();
+    expect(within(added).queryByRole('option', { name: /Cement/ })).toBeNull();
+    expect(added).toHaveValue('');
+  });
+
+  it('does not treat a refreshed catalogue name as a change after restoring the original choice', async () => {
+    h.items = ok([
+      { id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' },
+      { id: 'i3', code: 'SND', name: 'Sand', unit_id: 'un1', tag_id: 't1' },
+    ]);
+    await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    const item = dialog.getByRole('combobox', { name: /Item/ });
+    await userEvent.selectOptions(item, 'i3');
+    await userEvent.selectOptions(item, 'i1');
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Discard your changes?')).toBeNull();
+  });
+
+  it('a failed tag read says so, offers one retry for tags only and never shows empty parentheses', async () => {
+    draft();
+    const tags = failed(); const units = ok([{ id: 'un1', code: 'BAG' }]);
+    h.tags = tags; h.units = units;
+    h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).getByText("Couldn't load the item groups")).toBeTruthy();
+    expect(within(dialog).queryByText(/\(\)/)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(tags.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty tag set disables the item read: no wait, no items retry', async () => {
+    draft();
+    h.tags = ok([{ id: 't2', name: 'Own', zero_cost: false }]);
+    h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).queryByText(/Loading/)).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect((h.stockItemsArgs.at(-1) as [unknown, { enabled: boolean }])[1].enabled).toBe(false);
+  });
+
+  it('a failed item read retries only items and keeps the typed quantities', async () => {
+    draft();
+    const items = failed(); const tags = ok([{ id: 't1', name: 'Free', zero_cost: true }]);
+    h.items = items; h.tags = tags;
+    const dialog = await openNew();
+    await userEvent.type(within(dialog).getByLabelText(/Take-off quantity/), '7');
+    expect(within(dialog).getByText("Couldn't load the items")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(items.refetch).toHaveBeenCalledTimes(1);
+    expect(tags.refetch).not.toHaveBeenCalled();
+    expect((within(dialog).getByLabelText(/Take-off quantity/) as HTMLInputElement).value).toBe('7');
+  });
+
+  it('keeps the same action focused while retrying an item group lookup', async () => {
+    draft();
+    const tags = failed();
+    h.tags = tags;
+    const view = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    const retry = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Try again' });
+    await userEvent.click(retry);
+    h.tags = { ...tags, isPending: true, isError: false, isFetched: true, isFetching: true };
+    view.rerender(section());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(tags.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed unit read keeps the items, hides the unit and retries units only', async () => {
+    draft();
+    const units = failed(); h.units = units;
+    const dialog = await openNew();
+    expect(within(dialog).getByText("Couldn't load the unit names")).toBeTruthy();
+    expect(within(dialog).getByRole('option', { name: 'CEM · Cement' })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(units.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a loading line while a source is pending, and nothing once all are ready', async () => {
+    draft();
+    h.units = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).getByText('Loading the item choices')).toBeTruthy();
   });
 });

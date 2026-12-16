@@ -9,7 +9,7 @@ import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 // ── The single-incident hook + mutations are mocked; the page is the unit. ──
-const { assigneeState, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState, addTask } = vi.hoisted(() => ({
+const { woState, assigneeState, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState, addTask } = vi.hoisted(() => ({
   detailState: {
     data: undefined as Record<string, unknown> | null | undefined,
     isPending: false,
@@ -17,6 +17,7 @@ const { assigneeState, detailState, mutations, uploadEvidence, evidenceState, li
     error: null as (Error & { code?: string }) | null,
     refetch: vi.fn(),
   },
+  woState: { data: [] as unknown, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
   assigneeState: { data: [] as { value: string; label: string }[] },
   uploadEvidence: vi.fn().mockResolvedValue({}),
   addTask: vi.fn().mockResolvedValue(undefined),
@@ -42,7 +43,7 @@ vi.mock('@/src/hooks/useIncidentLinkedTask', () => ({ useIncidentLinkedTask: () 
 vi.mock('@/src/hooks/useIncidentTypes', () => ({
   useIncidentTypes: () => ({ data: [{ id: 't1', label: 'Near Miss', archived_at: null }, { id: 't2', label: 'Spill', archived_at: null }] }),
 }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => woState }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 
@@ -92,6 +93,8 @@ const renderPage = (role: Role = 'Admin') => {
 };
 
 beforeEach(() => {
+  Object.assign(woState, { isFetched: false, data: [], isPending: false, isError: false, isFetching: false });
+  woState.refetch.mockClear();
   detailState.data = incident;
   detailState.isPending = false;
   detailState.isError = false;
@@ -394,5 +397,58 @@ describe('JOB-INCIDENT-RECORD a Project Manager works an issue’s tasks', () =>
     await userEvent.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Order the guard rail');
     await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     expect(addTask).toHaveBeenCalledWith(expect.objectContaining({ incidentId: 'i1', name: 'Order the guard rail' }));
+  });
+});
+
+describe('#3546 IncidentDetail work order lookup states', () => {
+  const linked = { ...incident, project_id: 'p1', work_order_id: 'w1' };
+  it('shows the work order number once resolved', () => {
+    detailState.data = linked;
+    woState.data = [{ id: 'w1', title: 'Pump install', wo_number: 'WO-0007' }];
+    renderPage('Admin');
+    expect(screen.getByText('WO-0007')).toBeInTheDocument();
+  });
+  it('shows a loading label, not an ellipsis, while pending', () => {
+    detailState.data = linked;
+    woState.data = undefined;
+    woState.isPending = true;
+    renderPage('Admin');
+    expect(screen.getByText('Loading work order…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry work order' })).not.toBeInTheDocument();
+  });
+  it('a failed read says unavailable and one Retry repeats the read', async () => {
+    detailState.data = linked;
+    woState.data = undefined;
+    woState.isError = true;
+    renderPage('Admin');
+    expect(screen.getByText('Work order unavailable')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry work order' }));
+    expect(woState.refetch).toHaveBeenCalledTimes(1);
+  });
+  it('leaves keyboard retry reachable while the failed lookup is pending again', async () => {
+    Object.assign(woState, { data: undefined, isPending: true, isFetched: true, isFetching: true });
+    detailState.data = linked;
+    renderPage('Admin');
+    const button = screen.getByRole('button', { name: 'Retry work order' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(button).toHaveFocus();
+    expect(woState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('a loaded list without it says not found; no project says unavailable with no Retry; no link shows a dash', () => {
+    detailState.data = linked;
+    renderPage('Admin');
+    expect(screen.getByText('Work order not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry work order' })).not.toBeInTheDocument();
+  });
+  it('a work order without a project is unavailable, not loading', () => {
+    detailState.data = { ...incident, project_id: null, work_order_id: 'w1' };
+    woState.data = undefined;
+    woState.isPending = true;
+    renderPage('Admin');
+    expect(screen.getByText('Work order unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Loading work order…')).not.toBeInTheDocument();
   });
 });

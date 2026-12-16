@@ -161,7 +161,13 @@
     "noAttendanceHours": "no locked or approved attendance in this month",
     "noAttendanceSafe": "no locked or approved attendance to count from",
     "target": "Organisation target: {{value}}",
-    "targetError": "Could not load safety targets"
+    "targetError": "Could not load safety targets",
+    "projectsLoading": "Loading projects…",
+    "projectsError": "Couldn't load the projects",
+    "projectMissing": "Project not in the list",
+    "projectUnavailable": "Selected project (name unavailable)",
+    "projectLoading": "Loading project…",
+    "retry": "Retry"
   },
   "toast": {
     "corrected": "Correction started",

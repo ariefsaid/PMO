@@ -93,7 +93,10 @@ test('UXS-3571 purchase request is handed from its engineer to the named finance
     await request.click();
     await expect(page.getByRole('region', { name: 'Approval preview' })).toContainText(`${tag} cable request`);
     await page.getByRole('link', { name: 'Open procurement', exact: true }).click();
-    await expect(page.getByTestId('approval-route-note')).toContainText('Ayu Pratama — Named finance approver');
+    // The decision maker sees the decision context. The requester saw the assigned approver above.
+    await expect(page.getByRole('button', { name: 'Account menu' })).toContainText('Ayu Pratama — Named finance approver');
+    await expect(page.getByTestId('sod-ready-hint')).toContainText('You may approve or return this procurement');
+    await expect(page.getByTestId('sod-ready-hint')).toContainText('Budget line used');
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     const confirmation = page.getByRole('dialog');

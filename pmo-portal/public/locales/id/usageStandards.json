@@ -18,7 +18,8 @@
     "matches": "Cocok saat ini",
     "matchesUnavailable": "Tidak tersedia",
     "matchesNone": "Tidak ada baris",
-    "matchesLines": "{{n}} baris",
+    "matchesLines_one": "{{count}} baris",
+    "matchesLines_other": "{{count}} baris",
     "status": "Status"
   },
   "actions": {
@@ -153,5 +154,10 @@
       "remaining": "Sisa",
       "source": "Sumber"
     }
+  },
+  "countsFailed": {
+    "title": "Jumlah kecocokan tidak dapat dimuat",
+    "sub": "Anda tetap dapat meninjau standar di bawah ini.",
+    "retry": "Coba lagi jumlah kecocokan"
   }
 }

@@ -18,7 +18,8 @@
     "matches": "Matches now",
     "matchesUnavailable": "Unavailable",
     "matchesNone": "No lines",
-    "matchesLines": "{{n}} lines",
+    "matchesLines_one": "{{count}} line",
+    "matchesLines_other": "{{count}} lines",
     "status": "Status"
   },
   "actions": {
@@ -153,5 +154,10 @@
       "remaining": "Remaining",
       "source": "Source"
     }
+  },
+  "countsFailed": {
+    "title": "Match counts could not be loaded",
+    "sub": "You can still review the standards below.",
+    "retry": "Retry match counts"
   }
 }

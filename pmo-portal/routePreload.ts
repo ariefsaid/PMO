@@ -1,6 +1,6 @@
 import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { preloadNamespaces } from '@/src/lib/i18n';
-import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
 import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 

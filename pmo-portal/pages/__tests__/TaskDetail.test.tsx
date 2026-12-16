@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   projectTasksQuery: { data: [] as TaskWithRefs[], isPending: false, isError: false, refetch: vi.fn() },
   meetingQuery: { data: null as { id: string; title: string } | null | undefined, isPending: false, isError: false },
   sourceIssues: new Map<string, string>(),
+  projectWorkOrders: { data: [] as unknown[] | undefined, isError: false, isLoading: false, isSuccess: true, refetch: vi.fn() },
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
     createTree: { mutateAsync: vi.fn(), isPending: false },
@@ -50,7 +51,7 @@ vi.mock('@/src/hooks/useWorkOrderRecord', () => ({
   useWorkOrder: () => h.workOrderQuery,
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
-  useProjectWorkOrders: () => ({ data: [] }),
+  useProjectWorkOrders: () => h.projectWorkOrders,
 }));
 vi.mock('@/src/hooks/useMeetings', () => ({
   useMeeting: () => h.meetingQuery,
@@ -153,6 +154,7 @@ beforeEach(() => {
   h.projectTasksQuery = { data: [mkTask()], isPending: false, isError: false, refetch: vi.fn() };
   h.meetingQuery = { data: null, isPending: false, isError: false };
   h.sourceIssues = new Map();
+  h.projectWorkOrders = { data: [], isError: false, isLoading: false, isSuccess: true, refetch: vi.fn() };
   Object.values(h.mutations).forEach((m) => {
     if ('mutateAsync' in m) {
       m.mutateAsync.mockReset();
@@ -261,5 +263,44 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /more actions/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('/tasks/:id editor keeps the saved work order while its lookup runs (#3546)', () => {
+  const openPicker = async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: /edit task/i });
+    return { dialog, picker: within(dialog).getByRole('combobox', { name: /proof\.workOrder$/ }) };
+  };
+
+  it('shows loading words, never the raw id, while the lookup is pending', async () => {
+    h.projectWorkOrders = { data: undefined, isError: false, isLoading: true, isSuccess: false, refetch: vi.fn() };
+    const { picker } = await openPicker();
+    expect(picker).toHaveTextContent('proof.workOrderLoadingLink');
+    expect(picker).not.toHaveTextContent('wo1');
+  });
+
+  it('on failure offers Retry that refetches only the work orders, and keeps the link on save', async () => {
+    const refetch = vi.fn();
+    h.projectWorkOrders = { data: undefined, isError: true, isLoading: false, isSuccess: false, refetch };
+    const { dialog, picker } = await openPicker();
+    expect(picker).toHaveTextContent('proof.workOrderLoadFailedLink');
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(h.taskQuery.refetch).not.toHaveBeenCalled();
+    const nameInput = within(dialog).getByLabelText(/task name/i);
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'Renamed while lookup failed');
+    await userEvent.click(within(dialog).getByRole('button', { name: /save task/i }));
+    await waitFor(() => expect(h.mutations.update.mutateAsync).toHaveBeenCalled());
+    const call = h.mutations.update.mutateAsync.mock.calls[0][0] as { patch: Record<string, unknown> };
+    expect(call.patch).not.toHaveProperty('work_order_id');
+  });
+
+  it('says the linked order is unavailable after a successful lookup that lacks it', async () => {
+    const { picker } = await openPicker();
+    expect(picker).toHaveTextContent('proof.workOrderUnavailableLink');
   });
 });

@@ -22,6 +22,15 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 
+const lastSearch = vi.hoisted(() => ({ count: undefined as number | undefined }));
+vi.mock('@/src/components/templates/ListPage', async (load) => {
+  const module = await load<typeof import('@/src/components/templates/ListPage')>();
+  return { ...module, ListPage: (props: React.ComponentProps<typeof module.ListPage>) => {
+    lastSearch.count = props.searchConfig?.resultCount;
+    return <module.ListPage {...props} />;
+  } };
+});
+
 import StockLedger, { buildLedgerColumns } from './StockLedger';
 
 const entry = (seq: number, over: Record<string, unknown> = {}) => ({
@@ -57,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   master.listItems.mockResolvedValue([{ id: 'i1', code: 'CEM', name: 'Cement 50kg', archived_at: null }]);
   master.listWarehouses.mockResolvedValue([{ id: 'w1', code: 'SITE-A', name: 'Site A', archived_at: null }]);
-  reports.ledgerPage.mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
+  reports.ledgerPage.mockReset().mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -271,7 +280,7 @@ describe('StockLedger (FR-STK-041, AC-STK-032)', () => {
     reports.ledgerPage.mockRejectedValueOnce(new AppError('boom'));
     renderPage();
     expect(await screen.findByText("Couldn't load stock")).toBeInTheDocument();
-    reports.ledgerPage.mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
+    reports.ledgerPage.mockReset().mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await findActorNames()).not.toHaveLength(0);
   });
@@ -409,4 +418,71 @@ describe('FR-STK-041 floor: every control on the trace still works', () => {
     expect(await screen.findByText('Client supplied')).toBeInTheDocument();
     expect(screen.getAllByTestId('stock-item-tag')).toHaveLength(1);
   });
+});
+
+describe('#3546 ledger views: lookups, search and partial traces', () => {
+  it('a failed item lookup leaves the loaded entries visible, says so, and retries only that read', async () => {
+    master.listItems.mockRejectedValueOnce(new AppError('boom'));
+    renderPage();
+    expect(await screen.findByText("Couldn't load the item and warehouse choices")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load stock")).not.toBeInTheDocument();
+    expect(screen.getByText('ISS-2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await vi.waitFor(() => expect(screen.queryByText("Couldn't load the item and warehouse choices")).not.toBeInTheDocument());
+    expect(master.listItems).toHaveBeenCalledTimes(2);
+    expect(master.listWarehouses).toHaveBeenCalledTimes(1);
+    expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a search that matches nothing in a finished trace is not "Nothing posted yet"', async () => {
+    renderPage();
+    await screen.findByText('ISS-2');
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+    expect(await screen.findByText('No entries match your search')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing posted yet')).not.toBeInTheDocument();
+    expect(lastSearch.count).toBe(0);
+  });
+
+  it('a search with no match among loaded entries, with more pages, offers older entries and claims no zero', async () => {
+    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(9)], nextBeforeSeq: 9 });
+    reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(8, { documentNumber: 'ZZZ-8' })], nextBeforeSeq: null });
+    renderPage();
+    await screen.findByText('ISS-9');
+    await userEvent.type(screen.getByRole('searchbox'), 'ZZZ');
+    expect(await screen.findByText('No match in this entry')).toBeInTheDocument();
+    expect(screen.queryByText('0 ledger entries loaded')).not.toBeInTheDocument();
+    expect(screen.queryByText('No entries match your search')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('ZZZ-8')).toBeInTheDocument();
+    expect(reports.ledgerPage.mock.calls[1][0]).toMatchObject({ beforeSeq: 9 });
+  });
+});
+
+it('does not report zero or offer a second load action if the older page fails during search', async () => {
+  reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(9)], nextBeforeSeq: 9 });
+  reports.ledgerPage.mockRejectedValueOnce(new AppError('offline'));
+  reports.ledgerPage.mockResolvedValueOnce({ rows: [entry(8, { documentNumber: 'ZZZ-8' })], nextBeforeSeq: null });
+  renderPage();
+  await screen.findByText('ISS-9');
+  await userEvent.type(screen.getByRole('searchbox'), 'ZZZ');
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  await screen.findByText("Couldn't load more entries");
+  expect(lastSearch.count).toBeUndefined();
+  expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('ZZZ-8')).toBeInTheDocument();
+  expect(lastSearch.count).toBe(1);
+  expect(screen.getByText('1 ledger entry')).toBeInTheDocument();
+  expect(screen.getByText('1 entry, end of the ledger')).toBeInTheDocument();
+  expect(reports.ledgerPage.mock.calls[2][0]).toMatchObject({ beforeSeq: 9 });
+});
+
+it('keeps a failed lookup recoverable even on an empty ledger', async () => {
+  reports.ledgerPage.mockResolvedValueOnce({ rows: [], nextBeforeSeq: null });
+  master.listWarehouses.mockRejectedValueOnce(new AppError('offline'));
+  renderPage();
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await vi.waitFor(() => expect(master.listWarehouses).toHaveBeenCalledTimes(2));
+  expect(master.listItems).toHaveBeenCalledTimes(1);
+  expect(reports.ledgerPage).toHaveBeenCalledTimes(1);
 });

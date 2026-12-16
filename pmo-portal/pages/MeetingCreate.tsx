@@ -1,3 +1,4 @@
+import { ProjectSelect } from '@/src/components/meetings/MeetingProjectSelect';
 import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
 import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -6,7 +7,7 @@ import type { TFunction } from 'i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid } from '@/src/components/blocks/form';
-import { Combobox, DateField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -42,7 +43,8 @@ const MeetingCreate: React.FC = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const { returnToList } = useListReturn({ list: 'meetings' });
-  const { data: projects } = useProjectPickerOptions();
+  const projectsQuery = useProjectPickerOptions();
+  const projects = projectsQuery.data;
   const { create, update, addAttendee } = useMeetingMutations();
   const [members, setMembers] = useState<ComboboxOption[]>([]);
   const [guests, setGuests] = useState<string[]>([]);
@@ -149,7 +151,16 @@ const MeetingCreate: React.FC = () => {
         <DateField id={when.id} label={t('meetings.form.when.label', 'When')} value={when.value.slice(0, 10)} onChange={(day) => when.onChange(`${day}T${when.value.slice(11) || '09:00'}`)} onBlur={when.onBlur} error={when.error} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField label={tCreate('time', 'Time')} type="time" value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField id={location.id} label={t('meetings.form.location.label', 'Location')} placeholder={t('meetings.form.location.placeholder', 'e.g. Site office, Teams call')} value={location.value} onChange={location.onChange} onBlur={location.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
-        <SelectField id={project.id} label={t('meetings.form.project.label', 'Project')} value={project.value} onChange={project.onChange} options={[{ value: '', label: t('meetings.form.project.none', 'No project') }, ...sortProjectOptions(projects ?? []).map((item) => ({ value: item.id, label: projectDisplayName(item) }))]} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
+        <ProjectSelect
+          id={project.id}
+          label={t('meetings.form.project.label', 'Project')}
+          noneLabel={t('meetings.form.project.none', 'No project')}
+          value={project.value}
+          onChange={project.onChange}
+          projects={sortProjectOptions(projects ?? []).map((item) => ({ value: item.id, label: projectDisplayName(item) }))}
+          read={projectsQuery}
+          disabled={Boolean(savedMeetingId) || form.isSubmitting}
+        />
       </FormGrid>
     </section>
     {/* C9: the meeting does not exist until Save, so /action here could only remember a block and drop

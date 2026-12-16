@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ReadState } from '@/src/components/blocks/ReadState';
@@ -48,6 +49,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   const placedIds = useMemo(() => [...new Set((placements.data ?? []).map((m) => m.worker_id))], [placements.data]);
   const workers = useCrewWorkersByIds(placedIds, canRecord);
   const peopleLoading = canRecord && (placements.isPending || (placedIds.length > 0 && workers.isPending));
+  const failedLookup = placements.isError ? placements : placedIds.length > 0 && workers.isError ? workers : null;
+  const peopleStatus = failedLookup ? 'error' : peopleLoading ? 'loading' : undefined;
   const [state, setState] = useState<TickState>(() => initialTickState(
     crew.members.map((m) => ({ worker_id: m.worker_id, off_rotation: Boolean(m.off_rotation), reported_absent: Boolean(m.reported_absent) })),
     held.filter((h) => crew.members.some((m) => m.worker_id === h.worker_id)),
@@ -281,11 +284,11 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
           <div className="mt-4 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
             {canRecord ? (
               <div className="w-full sm:max-w-sm">
-                <Combobox key={addable.length} id="attendance-add-follower" label={t('crews:addFollower', 'Add someone from another crew')} value={null}
+                <Combobox key={state.followers.length} id="attendance-add-follower" label={t('crews:addFollower', 'Add someone from another crew')} value={null}
                   loadOptions={async () => addable} onChange={(v) => follow(v)} disabled={busy}
-                  statusOverride={peopleLoading ? 'loading' : undefined}
+                  statusOverride={peopleStatus} onRetry={() => void failedLookup?.refetch()}
                   placeholder={t('crews:addFollowerPlaceholder', 'Choose a person')}
-                  helper={addable.length === 0 ? t('crews:addFollowerNone', 'Nobody else is placed in a crew today.') : t('crews:addFollowerHint', 'For someone who joined this crew today without a loan. Their hours are recorded here.')}
+                  helper={!peopleStatus && addable.length === 0 ? t('crews:addFollowerNone', 'Nobody else is placed in a crew today.') : t('crews:addFollowerHint', 'For someone who joined this crew today without a loan. Their hours are recorded here.')}
                   noun={t('crews:personNoun', 'person')} nounPlural={t('crews:personNounPlural', 'people')} />
               </div>
             ) : <span />}
@@ -394,6 +397,13 @@ export const AttendanceTick: React.FC = () => {
   const date = ISO.test(values.date) ? values.date : today;
   const roster = useWorkOrderRoster(workOrderId, date);
   const day = useAttendanceDay(workOrderId, date);
+  const rosterRecovery = lookupRecovery(roster);
+  const dayRecovery = lookupRecovery(day);
+  const readFailed = workOrderId && (rosterRecovery.visible || dayRecovery.visible);
+  const retryFailedReads = () => {
+    if (roster.isError) void roster.refetch();
+    if (day.isError) void day.refetch();
+  };
   const crews = roster.data ?? [];
   const crew = crews.find((c) => c.crew_id === values.crew) ?? crews[0] ?? null;
   const canRecord = crew ? may('create', 'attendance', { currentUserId: userId, record: { field_controller_id: crew.field_controller_id, viewOnly } }) : false;
@@ -417,12 +427,15 @@ export const AttendanceTick: React.FC = () => {
         )}
       </div>
       {!workOrderId && <p className="text-sm text-muted-foreground">{t('crews:pickWorkOrderTick', 'Choose a work order to record its crew\'s day')}</p>}
-      {workOrderId && (roster.isPending || day.isPending) && <ListState variant="loading" shape="table" rows={4} />}
-      {workOrderId && !roster.isPending && (roster.isError || day.isError) && (
-        <ListState variant="error" title={t('crews:rosterError', "Couldn't load the roster")}
-          onRetry={() => { void roster.refetch(); void day.refetch(); }} retryLabel={t('crews:retry', 'Retry')} />
+      {workOrderId && !readFailed && (roster.isPending || day.isPending) && <ListState variant="loading" shape="table" rows={4} />}
+      {readFailed && (
+        <ListState variant="error" title={rosterRecovery.visible
+          ? t('crews:rosterError', "Couldn't load the roster")
+          : t('crews:attendanceDayError', "Couldn't load attendance for this day")}
+          retrying={rosterRecovery.retrying || dayRecovery.retrying}
+          onRetry={retryFailedReads} retryLabel={t('crews:retry', 'Retry')} />
       )}
-      {workOrderId && !roster.isPending && !day.isPending && !roster.isError && !day.isError && !crew && (
+      {workOrderId && !readFailed && !roster.isPending && !day.isPending && !crew && (
         <p className="text-sm text-foreground">{t('crews:noCrewThatDay', 'No crew serves this work order that day')}</p>
       )}
       {workOrderId && crew && !day.isPending && !day.isError && (

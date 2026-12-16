@@ -59,7 +59,8 @@ const MeetingDetail: React.FC = () => {
   const grantsQuery = useMeetingGrants(meetingId, secondaryReady);
   const actionItemsQuery = useMeetingActionItems(meetingId, secondaryReady);
   const [headerEditing, setHeaderEditing] = useState(false);
-  const { data: projects } = useProjectPickerOptions(headerEditing);
+  const projectsQuery = useProjectPickerOptions(headerEditing);
+  const projects = projectsQuery.data;
   const { archive, restore, remove, createActionItem } = useMeetingMutations();
   const meeting = query.data ?? null;
   const minutesRef = useRef<MeetingMinutesHandle>(null);
@@ -204,6 +205,7 @@ const MeetingDetail: React.FC = () => {
       <MeetingHeader
         meeting={meeting}
         projects={projects ?? []}
+        projectsRead={projectsQuery}
         onEditingChange={setHeaderEditing}
         canEdit={canEdit}
         canArchive={canArchive}

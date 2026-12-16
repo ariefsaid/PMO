@@ -30,7 +30,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
   return (
     <header
       className="z-30 flex items-center gap-3 rounded-t-[var(--shell-radius)] border border-border bg-[hsl(var(--surface-panel))] px-4"
-      style={{ height: 'var(--header-h)', gridArea: 'header' }}
+      style={{ minHeight: 'var(--header-h)', gridArea: 'header' }}
     >
       <Breadcrumb parts={breadcrumb} className="min-w-0 flex-1 overflow-hidden" />
 

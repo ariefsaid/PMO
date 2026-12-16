@@ -134,6 +134,7 @@ const People: React.FC = () => {
   const [profileNames, setProfileNames] = useState<Map<string, string>>(new Map());
   const rows = q.data?.rows ?? [];
   const total = q.data?.total ?? 0;
+  const awaitingRows = q.isPlaceholderData && rows.length === 0;
   const filtering = search.trim() !== '';
   const [managerChoices, setManagerChoices] = useState<ManagerChoice[]>([]);
   const me = useContext(AuthContext)?.currentUser?.id ?? null;
@@ -163,12 +164,12 @@ const People: React.FC = () => {
   // Out-of-range correction (the AdminUsers ruling): a narrowing filter, a deletion or an old link can leave the
   // page past the last one — an empty page-N is corrected down instead of shown as an empty register.
   React.useEffect(() => {
-    if (!q.data || page <= 1) return;
+    if (!q.data || q.isPlaceholderData || page <= 1) return;
     const last = Math.max(1, Math.ceil(q.data.total / PEOPLE_PAGE_SIZE));
     if (page > last) goToPage(last);
     // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data, page]);
+  }, [q.data, q.isPlaceholderData, page]);
 
   /**
    * #3257: a just-added person's code sorts LAST, so on a large organisation they land thousands of rows past page
@@ -239,10 +240,13 @@ const People: React.FC = () => {
           />
         </div>
       )}
-      {q.isPending && <ListState variant="loading" shape="table" rows={4} />}
+      {q.isPlaceholderData && !awaitingRows && (
+        <p role="status" className="mb-2 text-sm text-muted-foreground">{t('ui:listPage.updatingResults', 'Updating results…')}</p>
+      )}
+      {(q.isPending || awaitingRows) && <ListState variant="loading" shape="table" rows={4} />}
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
-      {!q.isPending && !q.isError && (rows.length === 0
+      {!q.isPending && !q.isError && !awaitingRows && (rows.length === 0
         ? <ListState variant="empty"
             title={filtering
               ? t('administration:people.noMatch', 'No people match your search')
@@ -252,7 +256,7 @@ const People: React.FC = () => {
             sub={filtering ? t('administration:people.noMatchSub', 'Try a different name or person code.') : undefined}
             action={!filtering && staffView === 'active' && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
         : <DataTable<PersonListRow> rows={rows} columns={columns} rowKey={(p) => p.id} tableId="people-register" cardBelow={760}
-            total={total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
+            total={q.isPlaceholderData ? undefined : total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
       {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onCreated={showPerson} onClose={() => setEditing(null)} />}
       <MarkLeftDialog person={leaving} onClose={() => setLeaving(null)} />
     </div>

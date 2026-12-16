@@ -12,8 +12,8 @@ export function useManpowerNeeds() {
 export function useManpowerProgress() {
   return useOrgQuery([KEY, 'progress'], () => repo.progress(), { staleness: 'live' });
 }
-export function useManpowerLinks() {
-  return useOrgQuery([KEY, 'links'], () => repo.links());
+export function useManpowerLinks(enabled = true) {
+  return useOrgQuery([KEY, 'links'], () => repo.links(), { enabled });
 }
 /** The needs-you pointer's rows: derived on read by the database, so a met or cancelled need is simply absent next time. */
 export function useManpowerToFill(enabled: boolean) {

@@ -90,8 +90,8 @@ interface ListStateBaseProps {
 
 /** A failed read must always be recoverable from the state that explains it. */
 export type ListStateProps = ListStateBaseProps & (
-  | { variant: 'error'; onRetry: () => void }
-  | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never }
+  | { variant: 'error'; onRetry: () => void; retrying?: boolean }
+  | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never; retrying?: never }
 );
 
 /**
@@ -309,6 +309,7 @@ export const ListState: React.FC<ListStateProps> = ({
   action,
   actionVariant = 'primary',
   onRetry,
+  retrying = false,
   retryLabel,
   rows = 5,
   shape = 'lines',
@@ -413,23 +414,49 @@ export const ListState: React.FC<ListStateProps> = ({
   }
 
   if (variant === 'error') {
-    const safeSub = withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
+    // A failed refresh can keep its error and data while a new read is in flight.
+    // Leave the same button focused, but do not let a second tap restart the read.
+    const message = retrying ? (titleAsPageHeading ? loadingCopy().page : null) : title;
+    const headline = !quiet && !retrying && 'font-semibold text-destructive-text';
+    const safeSub = !retrying && withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
     // One error treatment app-wide: a warning icon (the only red) on the first text line, then ONE text block with
     // the message (and its detail) and Retry following the text, so a long message wraps beside the icon and Retry
     // wraps under the TEXT, never alone under the icon. Retry's touch padding is cancelled by its negative margin, so
     // it never grows the line. Inside a panel (`quiet`) it is a plain line under the heading; standing alone it keeps
     // a tinted frame and a destructive headline.
     return (
-      <div role="alert" aria-live="assertive" className={cn('flex items-start gap-x-2 text-control', quiet ? 'py-2' : 'rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3', className)}>
-        <span className="flex h-lh shrink-0 items-center"><Icon name="alert" aria-hidden className="size-5 text-destructive" /></span>
+      <div
+        role={retrying ? 'status' : 'alert'}
+        aria-live={retrying ? 'polite' : 'assertive'}
+        className={cn(
+          'flex items-start gap-x-2 text-control',
+          quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
+          !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
+          className,
+        )}
+      >
+        <span className="flex h-lh shrink-0 items-center">
+          <Icon name={retrying ? 'refresh' : 'alert'} aria-hidden className={cn('size-5', retrying ? 'text-muted-foreground' : 'text-destructive')} />
+        </span>
         <div className="min-w-0 flex-1 text-foreground">
           {/* O18: a page whose only content is this error keeps its level-one heading. */}
           {title && (titleAsPageHeading
-            ? <h1 className={cn(safeSub ? 'block' : 'inline', !quiet && 'font-semibold text-destructive-text')}>{title}</h1>
-            : <span className={cn(safeSub && 'block', !quiet && 'font-semibold text-destructive-text')}>{title}</span>)}
-          {safeSub && <span className="mt-px text-muted-foreground">{safeSub}</span>}{' '}
-          <button type="button" onClick={onRetry} className="-my-1.5 ms-1 inline-block whitespace-nowrap py-1.5 font-medium text-foreground hover:underline max-[640px]:-my-3 max-[640px]:py-3 pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {resolvedRetryLabel}
+            ? <h1 className={cn(safeSub ? 'block' : 'inline', headline)}>{message}</h1>
+            : <span className={cn(safeSub && 'block', headline)}>{message}</span>)}
+          {safeSub && <span className="mt-px text-muted-foreground">{safeSub}</span>}{message || safeSub ? ' ' : null}
+          <button
+            type="button"
+            aria-disabled={retrying || undefined}
+            onClick={retrying ? undefined : onRetry}
+            className={cn(
+              'group -my-1.5 inline-block max-w-full break-words py-1.5 text-left font-medium text-foreground focus-visible:outline-none',
+              'max-[640px]:-my-3 max-[640px]:py-3 pointer-coarse:-my-3 pointer-coarse:py-3',
+              !retrying && 'ms-1 hover:underline',
+            )}
+          >
+            <span className="rounded-sm group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring">
+              {retrying ? loadingCopy().updating : resolvedRetryLabel}
+            </span>
           </button>
         </div>
       </div>

@@ -21,7 +21,7 @@ const {
   return {
     mockIsFeatureEnabled: vi.fn((key: string) => key === 'userViews' || key === 'aiComposer'),
     mockUseUserViews: vi.fn(() => ({
-      data: [] as Array<Record<string, unknown>>,
+      data: [] as Array<Record<string, unknown>> | undefined,
       isPending: false,
       isError: false,
       refetch: vi.fn(),
@@ -86,6 +86,19 @@ vi.mock('@/src/components/builder/AIComposerModal', () => ({
     );
   },
 }));
+
+type CapturedListProps = import('@/src/components/templates/ListPage').ListPageProps;
+const listProps = vi.hoisted(() => ({ calls: [] as CapturedListProps[] }));
+vi.mock('@/src/components/templates/ListPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/ListPage')>();
+  return {
+    ...actual,
+    ListPage: (props: CapturedListProps) => {
+      listProps.calls.push(props);
+      return React.createElement(actual.ListPage, props);
+    },
+  };
+});
 
 import MyViewsPage from './MyViewsPage';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
@@ -192,5 +205,39 @@ describe('MyViewsPage — C13 row provenance', () => {
     expect(within(mine).getByText('You')).toBeInTheDocument();
     expect(within(shared).getByText(/A teammate/)).toBeInTheDocument();
     expect(within(shared).getByText(/shared with the organisation/i)).toBeInTheDocument();
+  });
+});
+
+describe('MyViewsPage — #3546 list counts wait for the views answer', () => {
+  const lastListProps = () => listProps.calls[listProps.calls.length - 1];
+  const answer = (value: Partial<ReturnType<typeof mockUseUserViews>>) =>
+    mockUseUserViews.mockReturnValue({ data: undefined, isPending: false, isError: false, refetch: vi.fn(), ...value });
+
+  beforeEach(() => {
+    listProps.calls = [];
+  });
+
+  it('withholds the count, showing range and search result count while the read is pending', () => {
+    answer({ isPending: true });
+    renderMyViews();
+    expect(lastListProps()).toMatchObject({ count: undefined, showing: undefined, searchConfig: { resultCount: undefined } });
+  });
+
+  it('withholds the same figures when the read fails', () => {
+    answer({ isError: true });
+    renderMyViews();
+    expect(lastListProps()).toMatchObject({ count: undefined, showing: undefined, searchConfig: { resultCount: undefined } });
+  });
+
+  it('reports a successful empty answer as a numeric zero', () => {
+    answer({ data: [] });
+    renderMyViews();
+    expect(lastListProps()).toMatchObject({ count: 0, searchConfig: { resultCount: 0 } });
+  });
+
+  it('reports the loaded total once the read succeeds', () => {
+    answer({ data: [{ id: 'v1', user_id: 'u1', name: 'My pipeline', description: null, scope: 'private', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', archived_at: null }] });
+    renderMyViews();
+    expect(lastListProps()).toMatchObject({ count: 1, showing: { shown: 1, total: 1 }, searchConfig: { resultCount: 1 } });
   });
 });

@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
   companiesError: false,
   total: 0,
   totalEnabled: false,
+  /** The whole-directory head count has not answered (pending or failed). */
+  totalMissing: false,
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
     update: { mutateAsync: vi.fn(), isPending: false },
@@ -60,7 +62,7 @@ vi.mock('@/src/hooks/useContacts', () => ({
   },
   useContactsTotal: (options?: { enabled?: boolean }) => {
     h.totalEnabled = options?.enabled ?? false;
-    return { data: options?.enabled ? h.total : undefined, isPending: false, isError: false };
+    return { data: options?.enabled && !h.totalMissing ? h.total : undefined, isPending: false, isError: false };
   },
   useContactsExportAll: () => ({ mutateAsync: vi.fn(async () => h.directory), isPending: false }),
   useContactMutations: () => h.mutations,
@@ -156,6 +158,7 @@ beforeEach(() => {
   h.companiesError = false;
   h.total = contacts.length;
   h.totalEnabled = false;
+  h.totalMissing = false;
   Object.values(mutations).forEach((m) => {
     m.mutateAsync.mockReset();
     m.mutateAsync.mockResolvedValue(undefined);
@@ -197,6 +200,15 @@ describe('Contacts index — rows + states (AC-CRM-030)', () => {
     expect(within(janeRow).getByText('Cascade Port Authority')).toBeInTheDocument();
     const marcusRow = screen.getByText('Marcus Webb').closest('tr')!;
     expect(within(marcusRow).getByText('Steelforge Fabrication')).toBeInTheDocument();
+  });
+
+  it('keeps the previous contacts visible without claiming the new count or range', () => {
+    h.placeholder = true;
+    renderPage();
+    expect(screen.getByText('Jane Doe')).toBeInTheDocument();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByLabelText(/Search contacts/i)).toBeEnabled();
   });
 
   it('AC-CRM-030: loading skeleton while pending', () => {
@@ -665,5 +677,104 @@ describe('Contacts page view-gate (AC-CRM-030)', () => {
     renderPage('Engineer');
     expect(screen.getByText(/don't have access to Contacts/i)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('Contacts index — title and email chips filter the loaded page (#3551)', () => {
+  const directoryOf = (n: number, overrides: Record<number, Record<string, unknown>> = {}) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `ct-${i}`,
+      full_name: `Person ${String(i + 1).padStart(3, '0')}`,
+      company_id: '11111111-1111-4111-8111-111111111111',
+      title: 'Buyer',
+      email: null,
+      archived_at: null,
+      ...overrides[i],
+    }));
+  const search = () => screen.getByTestId('location-probe').getAttribute('data-search') ?? '';
+
+  it('a miss on this page, with more pages, says so and keeps the pager and the filter', async () => {
+    h.directory = directoryOf(59, { 55: { full_name: 'Mia Manager', title: 'Manager' } });
+    h.total = 59;
+    renderPage('Admin', '/contacts?title=manager');
+    expect(await screen.findByText('No match on this page')).toBeInTheDocument();
+    expect(screen.queryByText('No contacts match your filters')).not.toBeInTheDocument();
+    expect(screen.getByText('Checked 1–50 of 59')).toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Next page/i })).toBeEnabled();
+    expect(search()).toContain('title=manager');
+  });
+
+  it('a later page holds the match: Next page finds it and the filter stays', async () => {
+    h.directory = directoryOf(59, { 55: { full_name: 'Mia Manager', title: 'Manager' } });
+    h.total = 59;
+    renderPage('Admin', '/contacts?title=manager');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
+    expect(await screen.findByText('Mia Manager')).toBeInTheDocument();
+    expect(screen.getByText('Checked 51–59 of 59')).toBeInTheDocument();
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+    expect(search()).toContain('title=manager');
+  });
+
+  it('an empty later page stays on that page instead of jumping to the last one', async () => {
+    h.directory = directoryOf(120);
+    h.total = 120;
+    renderPage('Admin', '/contacts?title=manager');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
+    expect(await screen.findByText('Checked 51–100 of 120')).toBeInTheDocument();
+    expect(screen.getByText('No match on this page')).toBeInTheDocument();
+  });
+
+  it('a miss when every record is on this page is a true empty result', async () => {
+    h.directory = directoryOf(12);
+    h.total = 12;
+    renderPage('Admin', '/contacts?title=manager');
+    expect(await screen.findByText('No contacts match your filters')).toBeInTheDocument();
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+  });
+
+  it('Clear filters resets the chips and brings the rows back', async () => {
+    h.directory = directoryOf(59);
+    h.total = 59;
+    renderPage('Admin', '/contacts?title=manager');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Person 001')).toBeInTheDocument();
+    expect(search()).not.toContain('title=');
+  });
+
+  it('withholds the unfiltered total while its read has not answered', async () => {
+    h.directory = directoryOf(16, { 0: { full_name: 'Mia Manager', title: 'Manager' }, 1: { full_name: 'Max Manager', title: 'Manager' } });
+    h.total = 16;
+    h.totalMissing = true;
+    renderPage('Admin', '/contacts?title=manager');
+    expect(await screen.findByText('Mia Manager')).toBeInTheDocument();
+    expect(screen.queryByText(/Showing 2 of 16/)).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 2 of 2')).toBeInTheDocument();
+  });
+
+  it('shows no match claim while the page is pending or failed', async () => {
+    h.directory = directoryOf(59);
+    h.pending = true;
+    const { unmount } = renderPage('Admin', '/contacts?title=manager');
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    unmount();
+    h.pending = false;
+    h.error = true;
+    renderPage('Admin', '/contacts?title=manager');
+    expect(await screen.findByText("Couldn't load contacts")).toBeInTheDocument();
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+  });
+
+  it('keeps the company choice while the chips narrow the page', async () => {
+    h.directory = directoryOf(59);
+    h.total = 59;
+    renderPage('Admin', '/contacts?title=manager&company=11111111-1111-4111-8111-111111111111');
+    await screen.findByText('No match on this page');
+    expect(search()).toContain('company=11111111-1111-4111-8111-111111111111');
+    expect(screen.getByRole('combobox', { name: /Filter by company/i })).toHaveTextContent('Cascade Port Authority');
   });
 });
