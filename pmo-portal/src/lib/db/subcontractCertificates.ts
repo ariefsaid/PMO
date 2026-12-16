@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -120,6 +121,13 @@ export interface BackchargeRow {
   archived_at: string | null;
 }
 
+export interface OpenBackchargeScope {
+  vendorId: string;
+  projectId: string;
+  currency: string;
+  workOrderId: string;
+}
+
 export interface SubcontractPoOption { po_id: string; po_number: string | null; title: string; project_id: string | null; vendor_id: string | null; work_order_id: string | null; currency: string }
 
 export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number }
@@ -226,13 +234,22 @@ export async function setCertificateBackcharge(certificateId: string, backcharge
   if (error) throwRpc(error);
 }
 
-/** Unclaimed, unarchived backcharges against the certificate's vendor and project (the ones that can still be included). */
-export async function listOpenBackcharges(vendorId: string, projectId: string): Promise<BackchargeRow[]> {
-  const { data, error } = await supabase.from('subcontract_backcharges')
-    .select('id, vendor_company_id, project_id, work_order_id, currency, amount, reason_code, reason_text, claimed_by_certificate_id, archived_at')
-    .eq('vendor_company_id', vendorId).eq('project_id', projectId).is('archived_at', null).order('created_at', { ascending: false }).limit(200);
-  if (error) throwRpc(error);
-  return data ?? [];
+/** Available backcharges in the certificate's scope. RLS still restricts the caller's rows. */
+export async function listOpenBackcharges({ vendorId, projectId, currency, workOrderId }: OpenBackchargeScope): Promise<BackchargeRow[]> {
+  // The OR expression contains a certificate work-order UUID, never picker search text.
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(workOrderId)) throw new Error('Invalid work order ID');
+  const rows = await fetchAllRowsByKeyset<BackchargeRow & { created_at: string }>((afterId, limit) => {
+    let query = supabase.from('subcontract_backcharges')
+      .select('id, vendor_company_id, project_id, work_order_id, currency, amount, reason_code, reason_text, claimed_by_certificate_id, archived_at, created_at')
+      .eq('vendor_company_id', vendorId).eq('project_id', projectId).eq('currency', currency)
+      .is('archived_at', null).is('claimed_by_certificate_id', null)
+      .or(`work_order_id.is.null,work_order_id.eq.${workOrderId}`)
+      .order('id', { ascending: true });
+    if (afterId !== null) query = query.gt('id', afterId);
+    return query.limit(limit);
+  });
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  return rows.map(({ created_at: _createdAt, ...row }) => row);
 }
 
 /** The rate card (FR-SPC-001/003): RLS decides which vendors a role sees. */
