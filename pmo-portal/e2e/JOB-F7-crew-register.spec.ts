@@ -7,7 +7,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { visibleToast } from './helpers';
+import { exactly, pickComboboxOption, visibleToast } from './helpers';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
 import { endCrewRows, seedWorkOrder } from './support/crewJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -63,7 +63,7 @@ test('JOB-F7 a crew with two people rostered to a work order shows on the work o
 
   await page.goto(`/crews?view=roster&wo=${wo.workOrderId}`);
   await page.getByRole('button', { name: 'Roster a crew' }).first().click();
-  await page.getByRole('dialog').getByLabel(/^Crew/).selectOption({ label: `${code} · ${run} crew` });
+  await pickComboboxOption(page.getByRole('dialog'), page, /^Crew/, exactly(`${code} · ${run} crew`));
   await page.getByRole('dialog').getByRole('button', { name: 'Roster a crew' }).click();
   await expect(visibleToast(page, 'Crew rostered')).toBeVisible({ timeout: 15_000 });
 

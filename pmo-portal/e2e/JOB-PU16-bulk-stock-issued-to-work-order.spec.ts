@@ -2,11 +2,11 @@
 /** JOB-PU16 — stock bought in bulk is held centrally with no work order; the storekeeper issues 20 units to a work order and that work order's material cost rises by 20 units at stock cost. */
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, exactly, pickComboboxOption } from './helpers';
 import { serviceClient, runId, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, userClient, SEED_PROJECT_ID, SEED_PROJECT_NAME } from './support/stockFixture';
-import { chooseItem, chooseWorkOrder, label } from './support/jobStock';
+import { chooseItem, chooseWorkOrder } from './support/jobStock';
 import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
@@ -48,9 +48,9 @@ test('JOB-PU16 issuing 20 of a bulk stock to a work order charges it 20 units at
     // 2. The storekeeper opens Stock -> Issue and issues 20 units to the work order.
     await storekeeper.signIn(page);
     await page.goto('/stock/new/issue');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(central) });
-    await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-    await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(central.name));
+    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME));
+    await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('20');
