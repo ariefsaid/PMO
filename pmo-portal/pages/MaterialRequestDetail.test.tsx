@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { pickOption } from '@/src/test/pickCombobox';
 import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   decide: { mutateAsync: vi.fn(), isPending: false },
   doc: { data: undefined as unknown, isPending: false },
   purchases: { data: [] as unknown[], isPending: false, isError: false },
+  desktop: true,
 }));
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
@@ -54,6 +55,7 @@ vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => h.desktop }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-01' }));
 
 import MaterialRequestDetailPage from './MaterialRequestDetail';
@@ -357,6 +359,23 @@ describe('material request detail', () => {
       };
       renderPage();
       expect(screen.queryByRole('button', { name: 'Print delivery note' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('#3589 the requester\'s next step on a draft', () => {
+    afterEach(() => { h.desktop = true; });
+    const draft = () => { h.userId = 'u-author'; h.waiting = { data: [] }; h.req = { ...h.req, data: request({ status: 'draft', steps: [] }) }; };
+
+    it('shows Edit and send on a phone without opening the ⋯ menu', () => {
+      draft(); h.desktop = false;
+      renderPage();
+      expect(screen.getByRole('button', { name: 'Edit and send' })).toBeVisible();
+    });
+
+    it('keeps Edit and send as the header action on a desk', () => {
+      draft();
+      renderPage();
+      expect(screen.getByRole('button', { name: 'Edit and send' })).toBeVisible();
     });
   });
 

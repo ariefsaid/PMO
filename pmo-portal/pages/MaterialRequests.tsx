@@ -46,7 +46,9 @@ const MaterialRequestsPage: React.FC = () => {
   const labels = useLabels();
   const today = useOrgToday();
   const { values, setFilters } = useUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page']);
-  const view: View = values.view === 'all' ? 'all' : 'waiting';
+  // #3589: with no view chosen, the list opens on "Waiting for me" only when something waits; otherwise on every request, so a
+  // requester's own draft is never hidden behind an empty queue. A view named in the address always wins.
+  const chosenView: View | undefined = values.view === 'all' ? 'all' : values.view === 'waiting' ? 'waiting' : undefined;
   const status = STATUSES.find((candidate) => candidate === values.status) ?? '';
   const workOrderId = values.workOrderId;
   const neededFrom = values.neededFrom;
@@ -57,7 +59,7 @@ const MaterialRequestsPage: React.FC = () => {
   const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
     setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
   const setSearch = (next: string) => setFilters({ q: next, page: '' });
-  const setView = useCallback((next: View) => setFilters({ view: next === 'all' ? 'all' : '', status: '', workOrderId: '', neededFrom: '', neededTo: '', page: '' }), [setFilters]);
+  const setView = useCallback((next: View) => setFilters({ view: next, status: '', workOrderId: '', neededFrom: '', neededTo: '', page: '' }), [setFilters]);
   const filter = useMemo(() => ({
     ...(status ? { statuses: [status] as MaterialRequestStatus[] } : {}),
     ...(workOrderId ? { workOrderId } : {}),
@@ -65,7 +67,9 @@ const MaterialRequestsPage: React.FC = () => {
     ...(neededTo ? { neededTo } : {}),
     ...(search.trim() ? { search: search.trim() } : {}),
   }), [status, workOrderId, neededFrom, neededTo, search]);
-  const waiting = useWaitingForMe(view === 'waiting');
+  const waiting = useWaitingForMe(chosenView !== 'all');
+  const nothingWaits = !waiting.isPending && !waiting.isError && (waiting.data ?? []).length === 0;
+  const view: View = chosenView ?? (nothingWaits ? 'all' : 'waiting');
   const list = useMaterialRequestPages(filter, page, view === 'all');
   const workOrdersQuery = useAllWorkOrders(view === 'all');
   const projectsQuery = useProjectPickerOptions();

@@ -194,9 +194,10 @@ const MaterialRequestDetailPage: React.FC = () => {
         meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
         mobileActionsPersistent
         actions={canDecide ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>
+          // #3589: the requester's next step stays on screen on a phone too, in the same persistent bar as Approve, not in the ⋯ menu.
+          : canEdit ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button></MobileActionBar>
           : undefined}
-        primaryAction={!canDecide && canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
-          : !canDecide && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
+        primaryAction={!canDecide && !canEdit && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
           : undefined}
         menuItems={canDecide ? [] : menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
         <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
