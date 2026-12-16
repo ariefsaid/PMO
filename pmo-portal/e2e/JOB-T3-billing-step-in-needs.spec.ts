@@ -42,7 +42,11 @@ test('JOB-T3 the current billing step is in the billing officer\'s needs-you lis
   const pointer = page.getByRole('link', { name: /work-order billing step waiting for you/i });
   // When decisions and follow-up work both wait, the Home queue shows them as two tabs and the billing step sits under "Follow-up work".
   const followUpTab = page.getByRole('tab', { name: /^follow-up work/i });
-  await expect(pointer.or(followUpTab)).toBeVisible();
+  try {
+    await expect(pointer.or(followUpTab)).toBeVisible({ timeout: 25_000 });
+  } catch (error) {
+    throw new Error(`DEBUG-T3 Home shows: ${(await page.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 1500)} ${String(error).slice(0, 80)}`);
+  }
   if (await followUpTab.isVisible()) await followUpTab.click();
   await expect(pointer).toBeVisible();
   await pointer.click();

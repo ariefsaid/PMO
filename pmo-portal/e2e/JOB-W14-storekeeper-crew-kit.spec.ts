@@ -4,7 +4,7 @@
  * For a crew rostered today on a work order whose site store the storekeeper keeps, the storekeeper opens
  * Crews -> Tools, adds a kit line with code and held quantity, and verifies the held and usable counts persist.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
@@ -12,6 +12,14 @@ import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
 
 test.setTimeout(180_000);
+
+/** The Crew picker lands on a crew by itself (the person's own, else the first); pick the wanted one only when another is showing. */
+async function chooseCrew(page: Page, name: string) {
+  const picker = page.getByRole('combobox', { name: /^Crew/ });
+  await expect(picker).toHaveAttribute('title', /.+/, { timeout: 20_000 });
+  if (((await picker.getAttribute('title')) ?? '').includes(name)) return;
+  await pickComboboxOption(page, page, /^Crew/, exactly(name), name);
+}
 
 test('JOB-W14 storekeeper registers a crew hand-tool kit line and sees its held and usable counts', async ({ page }) => {
   const svc = serviceClient('JOB-W14');
@@ -46,7 +54,7 @@ test('JOB-W14 storekeeper registers a crew hand-tool kit line and sees its held 
     // 1. Storekeeper opens Crews -> Tools and picks the crew working at their site store today.
     await storekeeper.signIn(page);
     await page.goto('/crews?view=tools');
-    await pickComboboxOption(page, page, /^Crew/, exactly(`${run} crew`), `${run} crew`);
+    await chooseCrew(page, `${run} crew`);
 
     // 2. Storekeeper adds a standard tool kit line.
     const toolName = `${run} torque wrench`;
@@ -68,7 +76,7 @@ test('JOB-W14 storekeeper registers a crew hand-tool kit line and sees its held 
     await expect(cells.nth(3)).toHaveText('2');
 
     await page.reload();
-    await pickComboboxOption(page, page, /^Crew/, exactly(`${run} crew`), `${run} crew`);
+    await chooseCrew(page, `${run} crew`);
     await expect(page.getByRole('row', { name: new RegExp(toolName) })).toBeVisible({ timeout: 20_000 });
   } finally {
     if (crewId) {
