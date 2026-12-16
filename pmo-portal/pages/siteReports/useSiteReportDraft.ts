@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
-import { siteReportFormFromDetail, type SiteReportForm } from './siteReportForm';
+import { sameSiteReportContent, siteReportFormFromDetail, type SiteReportForm } from './siteReportForm';
 import { clearSiteReportDraft, loadSiteReportDraft, saveSiteReportDraft } from './siteReportDraftStore';
 
 interface DraftState {
@@ -33,9 +33,15 @@ export function useSiteReportDraft({ orgId, userId, reportId, editable, detail }
   const build = (): DraftState => {
     const stored = editable && orgId && userId ? loadSiteReportDraft({ orgId, userId, reportId }) : null;
     if (!stored) return { scopeKey, form: serverForm, dirty: false, restored: null, baseSig: serverSig, baseRevision: serverRevision };
+    const revisionChanged = serverRevision !== null && stored.baseRevision !== serverRevision;
+    // A reload can interrupt the confirmation of an accepted save. If the persisted contents match
+    // the device copy, the next write can use the revision of the report just read.
+    const storedMatchesNewer = revisionChanged && stored.baseRevision !== null && sameSiteReportContent(stored.form, serverForm);
     return {
-      scopeKey, form: stored.form, dirty: true, baseSig: stored.baseSig, baseRevision: stored.baseRevision,
-      restored: { stale: stored.baseSig !== serverSig || stored.baseRevision === null || (serverRevision !== null && stored.baseRevision !== serverRevision) },
+      scopeKey, form: stored.form, dirty: true,
+      baseSig: storedMatchesNewer ? serverSig : stored.baseSig,
+      baseRevision: storedMatchesNewer ? serverRevision : stored.baseRevision,
+      restored: { stale: !storedMatchesNewer && (stored.baseSig !== serverSig || stored.baseRevision === null || revisionChanged) },
     };
   };
   const [held, setHeld] = useState<DraftState>(build);
