@@ -194,7 +194,7 @@ const MaterialRequestNewPage: React.FC = () => {
     : locations.length === 0 ? t('form.blocked.noLocation', 'This project has no delivery location yet.')
     : !workOrderId ? t('form.blocked.workOrder', 'Choose a work order.')
     : locations.length > 1 && !destination ? t('form.blocked.destination', 'Choose where the material goes.')
-    : !neededBy ? t('form.blocked.neededBy', 'Choose the date you need it.')
+    : !neededBy ? t('form.blocked.neededBy', 'Needed-by date is missing.')
     : lines.some((l) => !l.itemId) ? t('form.blocked.item', 'Choose an item on every line.')
     : extraErrors.some(Boolean) || Object.keys(errors).length > 0 ? t('form.blocked.lines', 'Fix the items marked above.')
     : !planReady || sectionPlanMissing ? t('form.blocked.plan', 'Waiting for the planned quantities to load.')
