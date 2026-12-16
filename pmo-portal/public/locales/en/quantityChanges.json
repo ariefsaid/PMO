@@ -160,6 +160,7 @@
     "flag": "Over contract",
     "forecast": "Forecast",
     "forecastLabel": "Expected final quantity ({{unit}})",
+    "forecastInvalid": "Enter a quantity above 0, up to 3 decimals.",
     "forecastNote": "Note",
     "forecastSave": "Save forecast",
     "forecastSaved": "Forecast recorded",

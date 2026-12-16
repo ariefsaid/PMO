@@ -160,6 +160,7 @@
     "flag": "Melebihi kontrak",
     "forecast": "Perkiraan",
     "forecastLabel": "Kuantitas akhir yang diharapkan ({{unit}})",
+    "forecastInvalid": "Isi kuantitas di atas 0, paling banyak 3 desimal.",
     "forecastNote": "Catatan",
     "forecastSave": "Simpan perkiraan",
     "forecastSaved": "Perkiraan dicatat",
