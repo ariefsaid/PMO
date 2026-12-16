@@ -61,7 +61,7 @@ describe('StockTransferSend (AC-TST-023)', () => {
   const fillValidTransfer = async () => {
     await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Receiver/ }), 'p2');
+    await pickOption(screen.getByRole('combobox', { name: /Receiver/ }), /Site Foreman/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
     await userEvent.type(screen.getByRole('textbox', { name: /^Quantity/ }), '4');
@@ -103,10 +103,10 @@ describe('StockTransferSend (AC-TST-023)', () => {
   it('JOB-1122-1 the receiver picker offers only people who can receive at the destination, never the sender', async () => {
     renderPage();
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
-    const receiver = screen.getByRole('combobox', { name: /Receiver/ });
-    expect(within(receiver).getByRole('option', { name: 'Site Foreman' })).toBeInTheDocument();
-    expect(within(receiver).queryByRole('option', { name: 'Central Clerk' })).not.toBeInTheDocument();   // keeps the source, not the destination
-    expect(within(receiver).queryByRole('option', { name: 'Me' })).not.toBeInTheDocument();
+    const names = await optionNames(screen.getByRole('combobox', { name: /Receiver/ }));
+    expect(names).toContain('Site Foreman');
+    expect(names).not.toContain('Central Clerk');   // keeps the source, not the destination
+    expect(names).not.toContain('Me');
   });
 });
 
@@ -116,16 +116,16 @@ describe('StockTransferSend: the destination work order supervisor is the defaul
     renderPage();
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     const receiver = screen.getByRole('combobox', { name: /Receiver/ });
-    expect(receiver).toHaveValue('sup');
-    await userEvent.selectOptions(receiver, 'p2');
-    expect(receiver).toHaveValue('p2');
+    expect(receiver).toHaveTextContent('Site Supervisor');
+    await pickOption(receiver, /Site Foreman/);
+    expect(screen.getByRole('combobox', { name: /Receiver/ })).toHaveTextContent('Site Foreman');
   });
   it('J3103-2 with no supervisor on the destination nobody is preselected and no supervisor is offered', async () => {
     h.destSupervisor = null;
     renderPage();
     await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
-    expect(screen.getByRole('combobox', { name: /Receiver/ })).toHaveValue('');
-    expect(within(screen.getByRole('combobox', { name: /Receiver/ })).queryByRole('option', { name: 'Site Supervisor' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Receiver/ })).toHaveTextContent('Anyone who keeps the destination');
+    expect(await optionNames(screen.getByRole('combobox', { name: /Receiver/ }))).not.toContain('Site Supervisor');
   });
 });
 

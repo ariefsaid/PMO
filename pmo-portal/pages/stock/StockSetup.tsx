@@ -13,6 +13,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
+import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { TextField, SelectField } from '@/src/components/blocks/fields';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -446,8 +447,8 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
             <SelectField id={kind.id} label={t('setup.form.warehouse.kind')} required value={kind.value} onChange={(v) => kind.onChange(v as Values['kind'])} onBlur={kind.onBlur}
               options={(['central', 'site', 'yard', 'staging', 'vendor'] as const).map((k2) => ({ value: k2, label: t(`setup.kinds.${k2}`) }))} />
             {isVendor ? (
-              <SelectField id={vendorCompanyId.id} label={t('setup.form.warehouse.vendorCompany')} helper={t('setup.form.warehouse.vendorCompanyHelp')} value={vendorCompanyId.value} onChange={vendorCompanyId.onChange} onBlur={vendorCompanyId.onBlur}
-                placeholder={t('setup.form.warehouse.noVendorCompany')} options={(vendors.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+              <CompanyChoice id={vendorCompanyId.id} label={t('setup.form.warehouse.vendorCompany')} helper={t('setup.form.warehouse.vendorCompanyHelp')} noun="vendor" value={vendorCompanyId.value} onChange={vendorCompanyId.onChange}
+                placeholder={t('setup.form.warehouse.noVendorCompany')} companies={vendors.data ?? []} status={vendors.isPending ? 'loading' : vendors.isError ? 'error' : undefined} onRetry={() => void vendors.refetch()} />
             ) : (
               <ProjectSearchField id={projectId.id} anyStage label={t('setup.form.warehouse.project')} value={projectId.value} selected={projects.find((p) => p.id === projectId.value) ?? null}
                 onChange={(v) => projectId.onChange(v)} noneLabel={t('setup.form.warehouse.noProject')} />

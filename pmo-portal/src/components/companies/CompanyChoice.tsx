@@ -5,6 +5,8 @@ export interface CompanyChoiceRow { id: string; name: string; short_name?: strin
 
 export interface CompanyChoiceProps {
   label: React.ReactNode;
+  id?: string;
+  helper?: React.ReactNode;
   /** The companies the caller is allowed to offer, already filtered by type. The directory read traverses every page, so search is local. */
   companies: ReadonlyArray<CompanyChoiceRow>;
   value: string;

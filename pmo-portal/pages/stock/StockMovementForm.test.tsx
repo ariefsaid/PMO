@@ -76,7 +76,7 @@ const serveLines = (rows: unknown[]) => documents.issueLinesPage.mockImplementat
 async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Cement 50kg/) {
   await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
   await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
-  await userEvent.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+  await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), search);
   await userEvent.click(await screen.findByRole('option', { name: option }));
@@ -169,7 +169,7 @@ describe('StockMovementForm', () => {
     // Native selects take their value from the keyboard in a browser; jsdom has no such behaviour, so selectOptions stands in.
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
-    await user.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+    await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
     const picker = screen.getByRole('combobox', { name: /^Item/ });
     await user.tab({ shift: true }); // work item -> back to the item picker (it sits above the work item)
     expect(picker).toHaveFocus();

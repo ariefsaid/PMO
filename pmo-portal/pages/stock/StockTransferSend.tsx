@@ -7,7 +7,7 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -89,6 +89,7 @@ const StockTransferSend: React.FC = () => {
   const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
+  const receiverChoices = useMemo(() => candidates.map((p) => ({ value: p.id, label: p.full_name ?? '', wrapLabel: true })), [candidates]);
   // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
   const detailsFailed = [items, units].filter((q) => q.isError);
   const detailsPending = items.isPending || units.isPending;
@@ -180,7 +181,10 @@ const StockTransferSend: React.FC = () => {
               <WarehouseField label={t('form.fromWarehouse')} required value={from} onChange={(v) => { setFrom(v); if (v && v === to) { setTo(''); setReceiver(null); } }} warehouses={sources} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
               <WarehouseField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} warehouses={destinations} excludeId={from} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
-            <SelectField label={t('transfers.receiver')} value={receiverValue} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
+            <Combobox label={t('transfers.receiver')} noun="person" value={receiverValue || null}
+              selectedOption={receiverValue ? receiverChoices.find((o) => o.value === receiverValue) ?? null : null}
+              onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')}
+              loadOptions={() => Promise.resolve(receiverChoices)} />
           </div>
         </FormSection>
         <FormSection legend={t('form.sections.lines')}>
