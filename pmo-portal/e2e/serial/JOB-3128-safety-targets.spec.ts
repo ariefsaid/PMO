@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
+import { chooseOption } from '../helpers';
 
 test.setTimeout(120_000);
 
@@ -17,7 +18,7 @@ test('a safety officer compares monthly figures with the organisation targets', 
     projectId = need('project', await svc.from('projects').insert({ org_id: ORG_ID, name, status: 'Ongoing Project', currency: 'USD' }).select('id').single()).id;
     await officer.signIn(page);
     await page.goto('/safety');
-    await page.getByLabel('Project').selectOption({ label: name });
+    await chooseOption(page, page, /^Project/, name, name, name);
     await expect(page.getByTestId('safety-figure-nearMisses')).toHaveText('0');
     await expect(page.getByTestId('safety-target-nearMisses')).toHaveText('Organisation target: 3');
     await expect(page.getByTestId('safety-target-lostTimeIncidents')).toHaveText('Organisation target: 0');

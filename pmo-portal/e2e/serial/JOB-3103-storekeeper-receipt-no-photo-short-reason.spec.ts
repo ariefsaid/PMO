@@ -10,6 +10,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../support/j
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { ADMIN_SEED_EMAIL, transferMode } from '../support/transferJourney';
+import { chooseOption } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -55,8 +56,8 @@ test('JOB-3103 storekeeper receives a transfer short with no photo and picks the
     // 1. The sender chooses the destination; the work order's site supervisor is already the receiver.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
     await expect(page.getByRole('combobox', { name: /Receiver/ })).toHaveValue(supervisor.id, { timeout: 15_000 });
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
