@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePermission } from '@/src/auth/usePermission';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
@@ -28,6 +29,7 @@ const QTY = /^\d{1,11}(\.\d{1,3})?$/;
  * quantity removes the allocation. Requests on the section are checked against it when submitted (FR-WOS-015).
  */
 export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, onClose }) => {
+  const may = usePermission();
   const { t } = useTranslation('workOrderSections');
   const terms = useTerms();
   const sectionRefusal = useSectionRefusal();
@@ -122,7 +124,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
         </ul>
       )}
       <div className="mt-4 space-y-3">
-        <MaterialItemCombobox label={t('materials.item', 'Item')} value={itemId || null} onChange={setItemId} scope={scope} />
+        <MaterialItemCombobox label={t('materials.item', 'Item')} value={itemId || null} onChange={setItemId} scope={scope} mayAddMaterial={may('create', 'stockItem')} />
         <TextField label={t('materials.quantity', 'Planned quantity')} inputMode="decimal" value={qty} onChange={setQty}
           helper={planWaiting ? t('materials.planLoading', 'Loading the work-order plan…') : headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
             plan: plan?.toFixed(3), other: headroom.allocated, room: headroom.remaining, sections: terms.sections.toLowerCase() }) : undefined}

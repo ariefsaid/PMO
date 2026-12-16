@@ -525,7 +525,10 @@
     "itemNoMatch": "No item matches \"{{query}}\".",
     "itemNoneYet": "No items have been added yet.",
     "itemAddLink": "Add it on the Materials screen (opens in a new tab), then search again",
-    "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is."
+    "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is.",
+    "itemRequestAsk": "Ask for \"{{name}}\" to be added",
+    "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
+    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator."
   },
   "count": {
     "sections": {

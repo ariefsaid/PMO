@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePermission } from '@/src/auth/usePermission';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -35,6 +36,7 @@ const draftValues = (lines: RequisitionDraftLine[]) => JSON.stringify(lines, ['s
 const blankLine = (): RequisitionDraftLine => ({ stockItemId: '', takeoff: '', requested: '', allocationId: '' });
 
 export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, scope, allocationOptions, choices, initial, onClose, onSave }) => {
+  const may = usePermission();
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
   const [clientReference, setClientReference] = useState(initial.clientReference);
@@ -84,7 +86,7 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
           ))}
           {lines.map((l, i) => (
             <div key={i} className="flex flex-col gap-3 border-b border-border pb-4 last:border-b-0" data-testid={`csr-form-line-${i}`}>
-              <MaterialItemCombobox id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId || null} selectedLabel={l.itemLabel} onChange={(v) => patch(i, { stockItemId: v, itemLabel: undefined })}
+              <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId || null} selectedLabel={l.itemLabel} onChange={(v) => patch(i, { stockItemId: v, itemLabel: undefined })}
                 scope={scope} error={errors[`item${i}`]} required />
               <FormGrid>
                 <NumberField id={`csr-take-${i}`} label={t('clientMaterial.form.takeoff', 'Take-off quantity')} value={l.takeoff} localeAware required
