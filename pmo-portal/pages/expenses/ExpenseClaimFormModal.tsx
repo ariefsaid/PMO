@@ -1,5 +1,5 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -98,6 +98,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const [pickedAdvance, setPickedAdvance] = useState<ComboboxOption | null>(null);
+  const loadAdvances = useCallback(async () => advanceOptions, [advanceOptions]);
   const validate = useMemo(
     () => (v: FormValues): Partial<Record<keyof FormValues, string>> => {
       const errors: Partial<Record<keyof FormValues, string>> = {};
@@ -363,9 +364,12 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
               onChange={(v, option) => { advanceField.onChange(v); setPickedAdvance(option); }}
               serverSearch={{ ...advanceSearch, moreLabel: t('expenseClaims:advances.more', 'Show more advances') }} />
           ) : kind === 'claim' && advanceOptions.length > 0 && (
-            <SelectField id={advanceField.id} label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceField.value}
-              onChange={(v) => advanceField.onChange(v)} onBlur={advanceField.onBlur}
-              options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />
+            // A complete list is searched in place (no further read); a cut-off one is searched on the server above.
+            <Combobox id={advanceField.id} label={t('expenses.form.advance.label', 'Settle against advance')}
+              value={advanceField.value || null} selectedOption={advanceOptions.find((o) => o.value === advanceField.value) ?? null} loadOptions={loadAdvances}
+              placeholder={t('expenses.form.advance.none', 'No advance')} searchPlaceholder={t('expenseClaims:advances.search', 'Search by advance number')}
+              noun={t('expenseClaims:advances.noun', 'advance')} nounPlural={t('expenseClaims:advances.nounPlural', 'advances')}
+              clearable onClear={() => advanceField.onChange('')} onChange={(v) => advanceField.onChange(v)} />
           )}
           <TextField id={purposeField.id} label={t('expenses.form.purpose.label', 'Purpose')} value={purposeField.value}
             onChange={purposeField.onChange} onBlur={purposeField.onBlur}

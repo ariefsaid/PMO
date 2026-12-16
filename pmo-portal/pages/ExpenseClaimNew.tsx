@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -6,7 +6,7 @@ import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -112,7 +112,11 @@ const ExpenseClaimNew: React.FC = () => {
   const unknownCurrency = t('imprest:form.unknownCurrency', 'Unknown');
   // PQ-7: a claim settles only an advance on its own float (or an off-float advance when it is off-float).
   // An advance whose float is unknown is never offered: absent is not off-float.
-  const advanceOptions = ownAdvances.options.filter((option) => option.floatId !== undefined && (option.floatId ?? '') === chargedFloatId);
+  const advanceOptions = useMemo(
+    () => ownAdvances.options.filter((option) => option.floatId !== undefined && (option.floatId ?? '') === chargedFloatId),
+    [ownAdvances.options, chargedFloatId],
+  );
+  const loadAdvances = useCallback(async () => advanceOptions, [advanceOptions]);
   // Past the list's cap the choices come from a narrowed, paged search over the same advances (AdvanceSearchPicker).
   const totalCents = toCents(lineInputs.reduce((sum, line) => sum + line.amount, 0));
   const floatHint = chosenFloat && totalCents > 0 ? {
@@ -248,7 +252,14 @@ const ExpenseClaimNew: React.FC = () => {
           {ownAdvances.truncated ? (
             <AdvanceSearchPicker floatId={chargedFloatId} value={advanceId} selected={pickedAdvance}
               onChange={(value, option) => { setAdvanceId(value); setPickedAdvance(option); }} />
-          ) : advanceOptions.length > 0 && <SelectField label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceId} onChange={setAdvanceId} options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />}
+          ) : advanceOptions.length > 0 && (
+            // A complete list is searched in place (no further read); a cut-off one is searched on the server above.
+            <Combobox label={t('expenses.form.advance.label', 'Settle against advance')}
+              value={advanceId || null} selectedOption={advanceOptions.find((o) => o.value === advanceId) ?? null} loadOptions={loadAdvances}
+              placeholder={t('expenses.form.advance.none', 'No advance')} searchPlaceholder={t('expenseClaims:advances.search', 'Search by advance number')}
+              noun={t('expenseClaims:advances.noun', 'advance')} nounPlural={t('expenseClaims:advances.nounPlural', 'advances')}
+              clearable onClear={() => setAdvanceId('')} onChange={(value) => setAdvanceId(value)} />
+          )}
         </FormGrid>
       </FormSection>
       <FormSection legend={t('expenses.lines.title', 'Lines')}>

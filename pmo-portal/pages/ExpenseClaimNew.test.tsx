@@ -252,7 +252,7 @@ describe('Expense claim one-page capture (AC-EXP1-001..005)', () => {
   ['notConnected', /Expense posting is off\. This saves in PMO only/],
   ['unavailable', /Couldn't check expense posting/],
  ] as const)('keeps the %s posting-readiness caveat visible without blocking PMO-only draft capture', async (state, message) => { h.readiness = state; renderPage(); expect(screen.getByText(message)).toBeInTheDocument(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Trip' } }); fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-10-20' } }); fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } }); fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Fare' } }); fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '5' } }); fireEvent.click(screen.getByRole('button', { name: 'Save draft' })); await waitFor(() => expect(h.capture).toHaveBeenCalled()); });
- it('sends the chosen advance with the header', async () => { renderPage(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Trip' } }); fireEvent.change(screen.getByLabelText('Settle against advance'), { target: { value: 'adv-1' } }); fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-10-20' } }); fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } }); fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Fare' } }); fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '5' } }); fireEvent.click(screen.getByRole('button', { name: 'Save draft' })); await waitFor(() => expect(h.capture).toHaveBeenCalled()); expect(h.capture.mock.calls[0][0].header).toMatchObject({ advanceId: 'adv-1' }); });
+ it('sends the chosen advance with the header', async () => { renderPage(); fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Trip' } }); await pickOption(screen.getByRole('combobox', { name: 'Settle against advance' }), /EXP-1/); fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-10-20' } }); fireEvent.change(screen.getByLabelText(/^Type/), { target: { value: 'Travel' } }); fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Fare' } }); fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '5' } }); fireEvent.click(screen.getByRole('button', { name: 'Save draft' })); await waitFor(() => expect(h.capture).toHaveBeenCalled()); expect(h.capture.mock.calls[0][0].header).toMatchObject({ advanceId: 'adv-1' }); });
 });
 
 describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
@@ -308,7 +308,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     await pickProject('p1');
     expect(screen.queryByLabelText('Settle against advance')).toBeNull(); // adv-1 is on f1, nothing is charged to f1 yet
     await pickFloat();
-    expect(within(screen.getByLabelText('Settle against advance')).getByRole('option', { name: /EXP-1/ })).toHaveValue('adv-1');
+    expect(await optionNames(screen.getByRole('combobox', { name: 'Settle against advance' }))).toEqual([expect.stringContaining('EXP-1')]);
   });
 
   it('an advance absent from the capped own-claims list still matches its float, read from its own record', async () => {
@@ -318,7 +318,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     await pickProject('p1');
     expect(screen.queryByLabelText('Settle against advance')).toBeNull(); // off-float: adv-old is on f1
     await pickFloat();
-    expect(within(screen.getByLabelText('Settle against advance')).getByRole('option', { name: /EXP-OLD/ })).toHaveValue('adv-old');
+    expect(await optionNames(screen.getByRole('combobox', { name: 'Settle against advance' }))).toEqual([expect.stringContaining('EXP-OLD')]);
   });
 
   it('an advance whose float is unknown is never offered, on or off a float', async () => {
@@ -328,6 +328,38 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(screen.queryByLabelText('Settle against advance')).toBeNull();
     await pickFloat();
     expect(screen.queryByLabelText('Settle against advance')).toBeNull();
+  });
+
+  it('a complete list of advances is searchable in place: typing narrows it, no search read is made, and a pick can be cleared', async () => {
+    h.advOptions = [
+      { value: 'adv-1', label: 'ADV-0001 · Rp 5', floatId: null }, { value: 'adv-2', label: 'ADV-0002 · Rp 6', floatId: null }, { value: 'adv-3', label: 'ADV-0003 · Rp 7', floatId: 'f1' },
+    ];
+    renderPage();
+    await pickProject('p1');
+    const picker = () => screen.getByRole('combobox', { name: 'Settle against advance' });
+    expect(await optionNames(picker())).toEqual([expect.stringContaining('ADV-0001'), expect.stringContaining('ADV-0002')]); // adv-3 is on a float
+    await userEvent.click(picker());
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), '0002');
+    expect(screen.queryByRole('option', { name: /ADV-0001/ })).toBeNull();
+    await userEvent.click(await screen.findByRole('option', { name: /ADV-0002/ }));
+    expect(picker()).toHaveTextContent('ADV-0002');
+    fill('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.capture).toHaveBeenCalled());
+    expect(h.capture.mock.calls[0][0].header.advanceId).toBe('adv-2');
+    expect(h.searchRead).not.toHaveBeenCalled();
+  });
+
+  it('Clear on the advance picker saves the claim with no advance', async () => {
+    h.advOptions = [{ value: 'adv-1', label: 'ADV-0001 · Rp 5', floatId: null }];
+    renderPage();
+    await pickProject('p1');
+    await pickOption(screen.getByRole('combobox', { name: 'Settle against advance' }), /ADV-0001/);
+    fireEvent.click(screen.getByRole('button', { name: /Clear advance/i }));
+    fill('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.capture).toHaveBeenCalled());
+    expect(h.capture.mock.calls[0][0].header.advanceId).toBeNull();
   });
 
   it('past the list cap the advance is searched for the claimant, shows only those on the chosen float, and the pick is saved', async () => {
@@ -369,7 +401,7 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     renderPage();
     await pickProject('p1');
     await pickFloat();
-    fireEvent.change(screen.getByLabelText('Settle against advance'), { target: { value: 'adv-1' } });
+    await pickOption(screen.getByRole('combobox', { name: 'Settle against advance' }), /EXP-1/);
     fireEvent.click(screen.getByRole('button', { name: 'Clear site cash' }));
     expect(await floatField()).toHaveTextContent('Not charged to site cash');
     expect(screen.queryByLabelText('Settle against advance')).toBeNull();
