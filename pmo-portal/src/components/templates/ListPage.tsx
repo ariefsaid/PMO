@@ -469,7 +469,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
     if (!compact && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle')) {
       return (
-        <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2">
+        <div data-testid="status-filter-scroll" className="inline-flex min-w-0 max-w-full items-center gap-2 [&_[data-slot=tabs-list]]:border-b-0">
           <ViewToggle
             options={viewsConfig.options} value={viewsConfig.value} onChange={viewsConfig.onChange}
             ariaLabel={viewsConfig.ariaLabel} semantics={viewsConfig.semantics}
@@ -480,7 +480,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       );
     }
     return (
-      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2">
+      <div data-testid={viewsConfig.semantics === 'menu' ? undefined : 'status-filter-scroll'} className="inline-flex min-w-0 max-w-full items-center gap-2 [&_[data-slot=tabs-list]]:border-b-0">
           <NativeSelect
             aria-label={viewsConfig.ariaLabel}
             size="sm"
