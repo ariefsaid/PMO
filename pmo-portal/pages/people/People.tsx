@@ -17,6 +17,7 @@ import { usePeople } from '@/src/hooks/usePeople';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import { ImportButton } from '@/src/components/import';
 import { makePeopleImportDescriptor, type ManagerChoice } from '@/src/lib/import';
+import { personLabel } from '@/src/lib/personLabel';
 import { repositories } from '@/src/lib/repositories';
 import { PersonForm, type ManagerMode } from '@/pages/admin/People';
 import { PersonDocumentImport } from '@/pages/admin/PersonDocumentImport';
@@ -79,7 +80,12 @@ const PeoplePage: React.FC = () => {
 
   useEffect(() => {
     let live = true;
-    void loadProfiles().then((ps) => { if (live) { setProfileNames(new Map(ps.map((p) => [p.id, p.full_name]))); setManagerChoices(ps.filter((p) => p.status === 'active' && p.email).map((p) => ({ id: p.id, email: p.email }))); } }).catch(() => undefined);
+    void loadProfiles().then((profiles) => {
+      if (!live) return;
+      setProfileNames(new Map(profiles.map((profile) => [profile.id, personLabel(profile)])));
+      setManagerChoices(profiles.filter((profile) => profile.status === 'active' && profile.email)
+        .map((profile) => ({ id: profile.id, email: profile.email })));
+    }).catch(() => undefined);
     return () => { live = false; };
   }, [loadProfiles]);
 
