@@ -13,7 +13,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { waitingReportLink } from './support/waitingReports';
 
@@ -86,8 +86,8 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   await signIn(page, 'engineer@acme.test');
   await page.goto('/site-reports');
   await page.getByRole('button', { name: 'New report' }).first().click();
-  await page.getByLabel('Project').selectOption({ label: tag });
-  await page.getByLabel('Work order').selectOption({ label: `${tag} pipe run` });
+  await pickComboboxOption(page, page, /^Project/, exactly(tag), tag);
+  await pickComboboxOption(page, page, /^Work order/, exactly(`${tag} pipe run`));
   await page.getByRole('button', { name: 'Start report' }).click();
   await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   const reportId = page.url().split('/').pop()!;
