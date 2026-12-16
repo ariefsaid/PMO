@@ -119,7 +119,10 @@ test('JOB-PU14 the storekeeper receives 37 of 40 at the site and a purchasing us
   await expect(target).toContainText(projectName);
   await expect(target).toContainText(SEED_SUPPLIER_NAME);
   // The supplier and project names are searched too, and a literal text with no match finds nothing.
+  // Every order in this fixture shares the project, so its name matches all 28 and the oldest (the target) is on the second page.
   await search.fill(projectName);
+  await expect(page.getByRole('option')).toHaveCount(25, { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Show more orders' }).click();
   await expect(target).toBeVisible({ timeout: 20_000 });
   await search.fill('no-such-order-zz');
   await expect(page.getByRole('option')).toHaveCount(0);
