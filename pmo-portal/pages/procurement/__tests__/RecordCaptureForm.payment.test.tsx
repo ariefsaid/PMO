@@ -42,6 +42,7 @@ import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
 import { formatMoneyInputValue } from '@/src/lib/format';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
+import { pickCombobox } from '@/src/test/pickCombobox';
 
 afterEach(() => clearOwnershipCache());
 
@@ -81,7 +82,7 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
   it('selecting the bill prefills the amount with its ERP outstanding 1,090,000 (DD-VPAY-10)', async () => {
     renderPayment();
     expect((screen.getByTestId('payment-amount-input') as HTMLInputElement).value).toBe('');
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     expect((screen.getByTestId('payment-amount-input') as HTMLInputElement).value).toBe(formatMoneyInputValue(1090000));
   });
 
@@ -96,7 +97,7 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
   it('prefills and submits the exact outstanding amount in Indonesian number format', async () => {
     await financeTestI18n.changeLanguage('id');
     const onCreate = renderPayment();
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     expect(screen.getByTestId('payment-amount-input')).toHaveValue(formatMoneyInputValue(1090000));
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ amount: 1090000 })));
@@ -111,7 +112,7 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
 
   it('submitting with the bill dispatches the defaulted amount (the user accepts the prefill)', async () => {
     const onCreate = renderPayment();
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
     const input = onCreate.mock.calls[0][0] as CreatePaymentInput;
@@ -132,7 +133,7 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
       },
     });
     onCreate.mockImplementationOnce(() => dispatchDomainCommand('procurement', 'create', { id: 'pay-1' }, { idempotencyKey: 'k1' }));
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     expect(await within(await screen.findByTestId('record-capture-error')).getByText(locale === 'en' ? 'Payment already in progress' : 'Pembayaran sedang berlangsung')).toBeInTheDocument();
     expect(await within(screen.getByTestId('record-capture-error')).getByText(message)).toBeInTheDocument();
@@ -140,7 +141,7 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
 
   it('the optional PMO-side reference still rides along (OQ-VPAY-4: PMO-side only, the dispatch drops it)', async () => {
     const onCreate = renderPayment();
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     await userEvent.type(screen.getByTestId('payment-ref-input'), 'BANK-MEMO-1');
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
@@ -154,16 +155,16 @@ describe('RecordCaptureForm — payment capture on a FLIPPED org (#910)', () => 
       { ...BILL, id: 'inv-beta', reference_number: 'SUP-INV-B', vi_number: 'VI-911', invoice_date: '2026-10-03', erp_outstanding_amount: 720000 },
     ] as ProcurementInvoiceRow[];
     const onCreate = renderPayment(invoices);
-    const select = screen.getByTestId('payment-invoice-select');
-    const options = Array.from((select as HTMLSelectElement).options);
-    expect(options[1].textContent).toMatch(/SUP-INV-A/);
-    expect(options[1].textContent).toMatch(/VI-910/);
-    expect(options[1].textContent).toMatch(/Harbor bridge/);
-    expect(options[1].textContent).toMatch(/North pier/);
-    expect(options[1].textContent).toMatch(/PMO-26-0042/);
-    expect(options[2].textContent).toMatch(/SUP-INV-B/);
-
-    await userEvent.selectOptions(select, 'inv-alpha');
+    const trigger = screen.getAllByRole('combobox')[0];
+    await userEvent.click(trigger);
+    const options = await screen.findAllByRole('option');
+    expect(options[0].textContent).toMatch(/SUP-INV-A/);
+    expect(options[0].textContent).toMatch(/VI-910/);
+    expect(options[0].textContent).toMatch(/Harbor bridge/);
+    expect(options[0].textContent).toMatch(/North pier/);
+    expect(options[0].textContent).toMatch(/PMO-26-0042/);
+    expect(options[1].textContent).toMatch(/SUP-INV-B/);
+    await userEvent.click(options[0]);
     if (locale === 'id') {
       expect(screen.getByLabelText('Tanggal')).toBeInTheDocument();
     }
@@ -183,7 +184,7 @@ describe('RecordCaptureForm — payment capture on a PMO-NATIVE org (#910 DD-VPA
     // Cold ownership map: PMO-owned.
     const onCreate = renderPayment();
     expect(screen.queryByTestId('payment-status-select')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('payment-invoice-select'), 'inv-1');
+    await pickCombobox(userEvent, document.querySelector<HTMLElement>('[role="combobox"][id$="-invoice"]')!);
     await userEvent.type(screen.getByTestId('payment-amount-input'), '500');
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());

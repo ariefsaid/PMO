@@ -45,6 +45,8 @@ export interface ComboboxOption {
   badges?: string[];
   /** Optional 2-letter avatar for the chip/row. */
   initials?: string;
+  /** The option is listed but cannot be chosen (for example a bill that is not payable yet). */
+  disabled?: boolean;
 }
 
 /** Server-search mode: the caller owns the options (searched and paged on the server); Combobox keeps the keyboard, focus and ARIA model and skips its own load and filter. */
@@ -492,7 +494,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
                       <BaseCombobox.Item
                         key={opt.value}
                         value={opt}
+                        disabled={opt.disabled}
                         className={cn(
+                          'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                           'flex cursor-pointer gap-2 rounded-sm px-2 text-control data-[selected]:bg-primary/[0.07] data-[highlighted]:bg-accent data-[highlighted]:data-[selected]:bg-primary/[0.07]',
                           'min-h-[34px] items-start py-1.5',
                         )}
