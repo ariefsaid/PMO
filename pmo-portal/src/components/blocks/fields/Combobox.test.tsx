@@ -165,6 +165,35 @@ describe('Combobox: keyboard navigation', () => {
     expect(onChange).toHaveBeenCalledWith('c2', OPTIONS[1]);
   });
 
+  it('a disabled option is listed but is skipped by ArrowDown, is not chosen by Enter and ignores a click', async () => {
+    const onChange = vi.fn();
+    const withDisabled: ComboboxOption[] = [
+      { value: 'a', label: 'Alpha bill' },
+      { value: 'b', label: 'Bravo bill, check first', disabled: true },
+      { value: 'c', label: 'Charlie bill' },
+    ];
+    render(<Combobox label="Bill" value={null} onChange={onChange} loadOptions={() => Promise.resolve(withDisabled)} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await screen.findByRole('listbox');
+    expect(screen.getByRole('option', { name: /Bravo bill/ })).toHaveAttribute('aria-disabled', 'true');
+    const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
+    fireEvent.keyDown(search, { key: 'ArrowDown' }); // Alpha
+    fireEvent.keyDown(search, { key: 'ArrowDown' }); // would land on the disabled Bravo: moves on to Charlie
+    await waitFor(() => expect(screen.getByRole('option', { name: /Charlie bill/ })).toHaveAttribute('data-highlighted'));
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('c', withDisabled[2]);
+  });
+
+  it('a click on a disabled option chooses nothing', async () => {
+    const onChange = vi.fn();
+    render(<Combobox label="Bill" value={null} onChange={onChange} loadOptions={() => Promise.resolve([{ value: 'b', label: 'Bravo bill', disabled: true }, { value: 'c', label: 'Charlie bill' }])} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(await screen.findByRole('option', { name: /Bravo bill/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
   it('Escape closes the popover without selecting', async () => {
     const onChange = vi.fn();
     render(<Combobox label="Client company" value={null} onChange={onChange} loadOptions={loadOk} />);
