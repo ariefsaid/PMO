@@ -173,6 +173,8 @@ test('AC-PCI-E2E inside the area records attendance; outside goes to the supervi
     const adminPage = await supervisor.newPage();
     await signIn(adminPage, 'admin@acme.test');
     await adminPage.goto('/');
+    // 6b5568a32: the Home queue lists decisions first; waiting check-ins sit under Follow-up work.
+    await adminPage.getByRole('tab', { name: /^Follow-up work/ }).click();
     await adminPage.getByText(/check-ins? waiting for your decision/).first().click();
     await expect(adminPage).toHaveURL(/\/crews/);
     await expect(adminPage.getByRole('heading', { name: 'Check-ins waiting for you' })).toBeVisible();
