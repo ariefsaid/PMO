@@ -69,7 +69,7 @@ test('JOB-PM-7 the delivery record names who confirms it, Finance confirms it fr
   await order.getByRole('button', { name: 'Row actions', exact: true }).click();
   await page.getByRole('menuitem', { name: /Start a claim from this BAST|Mulai klaim dari BAST ini/ }).click();
   const claim = page.getByRole('dialog');
-  await expect(claim.getByLabel(/^(Bills|Menagih)$/i)).toHaveValue(fx.workOrderId);
+  await expect(claim.getByRole('combobox', { name: /^(Bills|Menagih)/ })).toContainText(fx.workOrderNumber);
   await expect(claim.getByLabel(/SURVEY/)).toHaveValue('4');
   await claim.getByRole('button', { name: /Cancel|Batal/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: /Discard|Buang/ }).click();

@@ -6,6 +6,7 @@
  * manager (independent checker) opens the submitted report from the queue and validates it.
  */
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { waitingReportLink } from './support/waitingReports';
@@ -44,14 +45,14 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     await supervisor.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order' }).selectOption({ label: `${run} trenching` });
+    await pickComboboxOption(page.getByRole('dialog'), page, /^Project/, exactly(`${run} project`));
+    await pickComboboxOption(page.getByRole('dialog'), page, /^Work order/, exactly(`${run} trenching`));
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = new URL(page.url()).pathname;
 
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'T-1 · Trenching' });
+    await pickComboboxOption(page, page, /^Contract item/, exactly('T-1 · Trenching'));
     await page.getByLabel(/^Quantity/).fill('10');
     await page.getByTestId('dsr-photo-input').setInputFiles({
       name: 'daily-form.png',

@@ -3,6 +3,7 @@
 // with a required photo, plus mid-shift and close on time) on the work order, files a daily site report with idle time under a named cause,
 // the project manager validates it, and the crews punctuality screen shows both the late start and the lost time by cause.
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { cleanupAll, need, ok, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -144,14 +145,14 @@ test('JOB-PC15 safety officer records timed checkpoints and idle time on a site 
     // 2. Safety officer files a daily site report with 10 minutes of idle time under the named cause and submits it.
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption(projectId);
-    await page.getByRole('combobox', { name: 'Work order' }).selectOption(woId);
+    await pickComboboxOption(page.getByRole('dialog'), page, /^Project/, exactly(`${run} project`));
+    await pickComboboxOption(page.getByRole('dialog'), page, /^Work order/, exactly(`${run} field shift`));
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     reportId = page.url().split('/').pop()!;
 
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'SH-1 · Shift work' });
+    await pickComboboxOption(page, page, /^Contract item/, exactly('SH-1 · Shift work'));
     await page.getByLabel(/^Quantity/).fill('10');
     await page.getByLabel('Start', { exact: true }).fill('08:00');
     await page.getByLabel('End', { exact: true }).fill('17:00');
