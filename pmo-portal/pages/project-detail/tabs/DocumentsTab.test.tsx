@@ -105,7 +105,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 vi.mock('@/src/components/m365/DocumentLinkPermissions', () => ({
   useDocumentLinkPermissions: () => ({
-    projectCreate: () => realRole !== 'Engineer',
+    projectCreate: () => allowMicrosoftLink && realRole !== 'Engineer',
     projectEdit: () => realRole !== 'Engineer',
   }),
 }));
@@ -113,6 +113,7 @@ vi.mock('@/src/components/m365/DocumentLinkPermissions', () => ({
 // usePermission reads the REAL JWT role; the SoD also reads the current user id.
 let realRole: Role = 'Admin';
 let currentUserId = 'admin-1';
+let allowMicrosoftLink = true;
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
@@ -244,6 +245,7 @@ beforeEach(() => {
   profilesState.refetch.mockReset();
   realRole = 'Admin';
   currentUserId = 'admin-1';
+  allowMicrosoftLink = true;
 });
 
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
@@ -820,6 +822,7 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
   });
 
   it('#3487: after a failed attach, a retry uploads to the same entry and creates no second row', async () => {
+    allowMicrosoftLink = false;
     mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
     // F3: this is the path that remains when the database refuses to remove the created entry.
     mutations.discard.mutateAsync.mockRejectedValueOnce(new AppError('permission denied', '42501'));
@@ -841,6 +844,7 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
   });
 
   it('F3: a failed upload removes the entry it just created and leaves the typed details for a retry', async () => {
+    allowMicrosoftLink = false;
     mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
     mutations.discard.mutateAsync.mockReset().mockResolvedValue(undefined);
     fileUploadState.upload.mutateAsync.mockReset()
@@ -855,6 +859,7 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     // the empty Draft the create made is taken away again, so the register holds no new entry
     expect(await findToastAnnouncement('alert', /no document was added/)).toBeTruthy();
     expect(mutations.discard.mutateAsync).toHaveBeenCalledWith('new-1');
+    expect(mutations.remove.mutateAsync).not.toHaveBeenCalled();
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
     // the person retries with the details and the file they already typed
     expect(within(dialog).getByLabelText(/Title/i)).toHaveValue('Foundation Drawing');
