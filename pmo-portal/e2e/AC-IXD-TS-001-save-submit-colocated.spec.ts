@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — dedicated engineer ts-colocated-eng@acme.test (seed profile b3, no other spec touches), steps to empty week + fills hours + saves + submits; own timesheet space.
 import { test, expect, type Page } from '@playwright/test';
-import { login, visibleToast, pickComboboxOption, exactly } from './helpers';
+import { login, visibleToast } from './helpers';
 
 // AC-IXD-TS-001 (OWNER-VERBATIM journey · OD-UX-1 · plan tasks 13/14/15/16):
 //
@@ -78,7 +78,7 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   await expect(footer.getByText(/enter hours to submit/i)).toBeVisible();
 
   // ── Step 3: Enter hours on a project ────────────────────────────────────────
-  await pickComboboxOption(page, page, /^Add a project$/, /P003/);
+  await page.getByLabel('Add a project').selectOption({ label: 'P003 · Acme Internal Platform' });
   await expect(page.locator('tbody tr').filter({ hasText: PROJECT_NAME })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('8');

@@ -240,9 +240,6 @@ export async function pinEnglishLocale(page: Page): Promise<void> {
  *                 renders only its first 100 matches, so a target further down is never in the DOM until
  *                 the list is narrowed. Pass the option's visible name when the list can be long.
  */
-/** A matcher for exactly this text (regex characters in a name or code are literal). */
-export const exactly = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-
 export async function pickComboboxOption(
   scope: Locator | Page,
   page: Page,
