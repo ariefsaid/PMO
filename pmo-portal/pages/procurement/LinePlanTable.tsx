@@ -87,7 +87,7 @@ export const LinePlanTable: React.FC<LinePlanTableProps> = ({ lines, busy, categ
         if (!workOrders.editable) return <div><span data-testid="line-work-order-value">{value.workOrderId ? workOrderLabel(value.workOrderId) : sameLabel}</span>{note}</div>;
         // The line's work orders are the order's own project list (already loaded, bounded by the project): searched here, saved by id. The empty choice is "same as the request".
         const choices = lineWorkOrderChoices(workOrders.options, value.workOrderId, sameLabel, t('lineWorkOrders.cancelled', 'cancelled')).filter((c) => c.value !== SAME_AS_REQUEST);
-        return <div><Combobox label={t('lineWorkOrders.field', 'Work order for {{line}}', { line: line.name })} hideLabel compact value={value.workOrderId || null} disabled={busy}
+        return <div><Combobox searchSurface="work-order-picker" module="procurement" label={t('lineWorkOrders.field', 'Work order for {{line}}', { line: line.name })} hideLabel compact value={value.workOrderId || null} disabled={busy}
           noun="work order" placeholder={sameLabel} clearable selectedOption={choices.find((c) => c.value === value.workOrderId) ?? null}
           loadOptions={() => Promise.resolve(choices)}
           onChange={(next) => workOrders.onChange(line.id, { ...valueOf(line.id), workOrderId: next })}

@@ -426,7 +426,7 @@ const EquipmentUsagePage: React.FC = () => {
       <Button variant="outline" size="sm" aria-label={t('equipment:usage.nextWeek', 'Next week')} onClick={() => setWeekStart(addDays(weekStart, 7))}><Icon name="chev" /></Button>
       <Button variant="ghost" size="sm" onClick={() => setWeekStart(mondayOf(today))}>{t('equipment:usage.thisWeek', 'This week')}</Button>
       <div className="w-64">
-        <AssetSearchField label={t('equipment:usage.assetFilter', 'Show equipment')} value={assetFilter}
+        <AssetSearchField label={t('equipment:usage.assetFilter', 'Show equipment')} module="equipment" value={assetFilter}
           selected={assetFilter ? assetById.get(assetFilter) ?? null : null} onChange={(v) => setAssetFilter(v)}
           noneLabel={t('equipment:usage.allAssets', 'All equipment')} compact hideLabel />
       </div>
@@ -476,7 +476,7 @@ const EquipmentUsagePage: React.FC = () => {
               {!adding
                 ? <Button variant="outline" onClick={() => setAdding(true)}><Icon name="plus" />{t('equipment:usage.addRow', 'Add row')}</Button>
                 : <div className="flex flex-wrap items-end gap-2 rounded-card border border-border p-3">
-                  <div className="w-64"><AssetSearchField label={t('equipment:usage.rowAsset', 'Equipment')} required
+                  <div className="w-64"><AssetSearchField label={t('equipment:usage.rowAsset', 'Equipment')} required module="equipment"
                     value={draftRow.assetId} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} subFor={assetSub} /></div>
                   <div className="w-64"><ProjectSearchField label={t('equipment:usage.rowProject', 'Project')} required noneLabel={t('equipment:usage.projectPlaceholder', 'Choose a project')}
                     value={draftRow.projectId ?? ''} selected={draftRow.projectId ? projectById.get(draftRow.projectId) ?? null : null} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>

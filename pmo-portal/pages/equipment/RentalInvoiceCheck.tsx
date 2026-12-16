@@ -53,7 +53,7 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     <p className="mb-3 text-muted-foreground">{t('equipment:availability.loadedScope', '{{count}} machines on the loaded pages. The search lists every rented machine.', { count: assets.length })}</p>
     {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <AssetSearchField rentedOnly label={t('equipment:availability.rentedAsset', 'Rented machine')} value={asset || null}
+      <AssetSearchField rentedOnly module="equipment" label={t('equipment:availability.rentedAsset', 'Rented machine')} value={asset || null}
         noneLabel={t('equipment:availability.choose', 'Choose…')} onChange={(v) => { clear(); setAsset(v ?? ''); }} />
       <DateField label={t('equipment:availability.from', 'Invoice period from')} value={from} onChange={(v) => { clear(); setStart(v); }} />
       <DateField label={t('equipment:availability.to', 'Invoice period to')} value={to} onChange={(v) => { clear(); setEnd(v); }} />

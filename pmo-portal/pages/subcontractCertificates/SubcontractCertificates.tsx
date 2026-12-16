@@ -73,6 +73,8 @@ const PoSearchField: React.FC<{
     : undefined;
   return (
     <Combobox
+      searchSurface="purchase-order-picker"
+      module="procurement"
       label={label}
       value={value || null}
       selectedOption={selectedOption}
@@ -181,7 +183,7 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       <FormGrid>
         <PoSearchField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} selected={po}
           onChange={(id, chosen) => { setPoId(id); setPo(chosen); setBoqItemId(''); }} />
-        <Combobox label={t('subcontractCertificates:item', 'Contract item')} required noun="item" value={boqItemId || null} disabled={!poId}
+        <Combobox searchSurface="contract-line-picker" module="procurement" label={t('subcontractCertificates:item', 'Contract item')} required noun="item" value={boqItemId || null} disabled={!poId}
           placeholder={t('subcontractCertificates:chooseItem', 'Choose an item')} selectedOption={itemOptions.find((o) => o.value === boqItemId) ?? null}
           statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
           loadOptions={() => Promise.resolve(itemOptions)} onChange={setBoqItemId} />

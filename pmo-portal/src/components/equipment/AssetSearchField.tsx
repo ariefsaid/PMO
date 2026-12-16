@@ -20,13 +20,15 @@ export interface AssetSearchFieldProps {
   selected?: AssetChoice | null;
   /** Called with the chosen machine id, or null when cleared. */
   onChange: (assetId: string | null, asset: AssetChoice | null) => void;
+  /** The analytics module this picker sits in ('equipment' or 'workOrders'); the surface is registered finitely. */
+  module: 'equipment' | 'workOrders';
   /** Text of the optional empty choice, shown as the placeholder and the clear label. A required picker needs none. */
   noneLabel?: string;
   /** A required picker has no empty choice: no clear button. */
   required?: boolean;
   /** Only rented machines are searched (the rental invoice check's subset of the register). */
   rentedOnly?: boolean;
-  /** Ids never offered (a machine already on this work order). */
+  /** Ids never offered (a machine already on this work order). Excluded at the bounded search, before pagination. */
   excludeIds?: readonly string[];
   /** Extra secondary line per machine (e.g. its live down status), resolved from data the caller holds. */
   subFor?: (asset: AssetChoice) => string | undefined;
@@ -43,10 +45,10 @@ export interface AssetSearchFieldProps {
  * count of the loaded register is reachable without a Load more click. The one binding the work-order picker, the usage
  * filter, the usage add-row and the rental invoice check share — same permitted assets, stored ids and clear semantics.
  */
-export const AssetSearchField: React.FC<AssetSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, required, rentedOnly, excludeIds, subFor, disabled, compact, hideLabel, error }) => {
+export const AssetSearchField: React.FC<AssetSearchFieldProps> = ({ label, id, value, selected, onChange, module, noneLabel, required, rentedOnly, excludeIds, subFor, disabled, compact, hideLabel, error }) => {
   const { t } = useTranslation('equipment');
   const orgId = useOrgId();
-  const search = useEquipmentAssetSearch({ rentedOnly });
+  const search = useEquipmentAssetSearch({ rentedOnly, excludeIds });
   // The choice just made is remembered here (per org and id), so a parent that keeps only the id never shows it blank
   // and never needs a second read to name it. It survives search text changes because it is not read from the list.
   const [remembered, setRemembered] = useState<{ orgId: string | undefined; choice: AssetChoice } | null>(null);
@@ -64,20 +66,17 @@ export const AssetSearchField: React.FC<AssetSearchFieldProps> = ({ label, id, v
     ? <span role="status">{t('assetSearch.nameErrorHelp', "Couldn't load this machine's name.")}{' '}
         <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('assetSearch.retry', 'Retry')}</button></span>
     : undefined;
-  // Exclusions and per-machine sub lines are the caller's data; kept in refs so the option list keeps a stable
-  // identity across renders that do not change the searched rows.
+  // Excluded machines never reach the page (the search drops them before pagination); per-machine sub lines stay
+  // the caller's data, kept in a ref so the option list keeps a stable identity across renders that do not change rows.
   const subRef = React.useRef(subFor);
   subRef.current = subFor;
-  const excludedKey = (excludeIds ?? []).join('|');
-  const excluded = useMemo(() => new Set(excludeIds ?? []), [excludedKey]);
-  const options = useMemo(
-    () => search.rows.filter((r) => !excluded.has(r.id)).map((r) => toOption(r, subRef.current?.(r))),
-    [search.rows, excluded],
-  );
+  const options = useMemo(() => search.rows.map((r) => toOption(r, subRef.current?.(r))), [search.rows]);
   return (
     <Combobox
       id={id}
       label={label}
+      searchSurface="equipment-asset-picker"
+      module={module}
       value={value || null}
       selectedOption={selectedOption}
       onChange={(v) => { const row = search.rows.find((r) => r.id === v) ?? null; if (row) setRemembered({ orgId, choice: row }); onChange(v, row); }}

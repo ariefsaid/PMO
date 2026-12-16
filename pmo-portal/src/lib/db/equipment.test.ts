@@ -12,11 +12,11 @@ const h = vi.hoisted(() => {
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], update: [] as unknown[],
     select: [] as unknown[], eq: [] as unknown[], gte: [] as unknown[], lte: [] as unknown[], is: [] as unknown[], range: [] as unknown[],
-    in: [] as unknown[], order: [] as unknown[], limit: [] as unknown[], delete: [] as unknown[], or: [] as unknown[], single: 0,
+    in: [] as unknown[], order: [] as unknown[], limit: [] as unknown[], delete: [] as unknown[], or: [] as unknown[], not: [] as unknown[], single: 0,
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'or'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'or', 'not'] as const) builder[k] = chain(k);
   builder.single = () => { calls.single++; return builder; };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
@@ -226,6 +226,18 @@ describe('asset picker search (ux3551): the register narrowed on the server', ()
     h.from.mockClear(); h.calls.from.length = 0;
     await expect(dal.listAssetIdentitiesByIds([])).resolves.toEqual([]);
     expect(h.calls.from).toEqual([]);
+  });
+
+  it('excludeIds drop ineligible machines before pagination, deduped and capped at the register bound', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.searchAssetPickerOptions({ query: '', offset: 0, excludeIds: ['a1', 'a1', 'a2'] });
+    expect(h.calls.not).toEqual([['id', 'in', '(a1,a2)']]);
+    expect(h.calls.range).toEqual([[0, 25]]);
+    await dal.searchAssetPickerOptions({ query: '', offset: 0, excludeIds: Array.from({ length: 250 }, (_, i) => `id-${i}`) });
+    expect(h.calls.not[1]).toEqual(['id', 'in', `(${Array.from({ length: dal.LIST_LIMIT }, (_, i) => `id-${i}`).join(',')})`]);
+    h.calls.not.length = 0;
+    await dal.searchAssetPickerOptions({ query: '', offset: 0 });
+    expect(h.calls.not).toEqual([]);
   });
 
   it('a failed identity read throws rather than looking like a missing machine', async () => {

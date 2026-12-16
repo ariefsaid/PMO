@@ -66,6 +66,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-64">
               <AssetSearchField label={t('equipment.pick', 'Machine to put on this work order')}
+                module="workOrders"
                 value={picked} noneLabel={t('equipment.choose', 'Choose a machine')}
                 excludeIds={takenIds} onChange={(assetId) => setPicked(assetId)} />
             </div>

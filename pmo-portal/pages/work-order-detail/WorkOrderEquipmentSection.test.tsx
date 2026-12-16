@@ -23,10 +23,11 @@ vi.mock('@/src/hooks/useEquipment', () => ({
 vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
   const React = await import('react');
   return {
-    useEquipmentAssetSearch: () => {
+    useEquipmentAssetSearch: (scope: { excludeIds?: readonly string[] }) => {
       const [query, setQuery] = React.useState('');
+      const excluded = new Set(scope.excludeIds ?? []);
       return {
-        rows: h.searchPages[query] ?? h.searchPages[''] ?? [], status: 'ready',
+        rows: (h.searchPages[query] ?? h.searchPages[''] ?? []).filter((r) => !excluded.has(r.id)), status: 'ready',
         onQueryChange: (q: string) => setQuery(q), onOpenChange: () => undefined,
         onRetry: () => undefined, hasMore: false, onLoadMore: h.loadMore,
       };

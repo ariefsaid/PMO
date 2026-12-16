@@ -123,11 +123,11 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       submitLabel={t('imprest:establish.submit', 'Set up site cash')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} submitError={submitError}>
       <FormGrid>
-        <Combobox id={projectField.id} label={t('imprest:establish.project', 'Project')} required noun={t('imprest:establish.projectNoun', 'project')}
+        <Combobox searchSurface="project-picker" module="imprest" id={projectField.id} label={t('imprest:establish.project', 'Project')} required noun={t('imprest:establish.projectNoun', 'project')}
           value={projectField.value || null} selectedOption={projectOptions.find((o) => o.value === projectField.value) ?? null}
           loadOptions={() => Promise.resolve(projectOptions)}
           onChange={(value) => { form.setValues({ projectId: value, custodianId: '' }); }} error={projectField.error} />
-        <Combobox id={custodianField.id} label={t('imprest:establish.custodian', 'Custodian')} required noun={t('imprest:establish.custodianNoun', 'custodian')}
+        <Combobox searchSurface="person-picker" module="imprest" id={custodianField.id} label={t('imprest:establish.custodian', 'Custodian')} required noun={t('imprest:establish.custodianNoun', 'custodian')}
           value={custodianField.value || null} selectedOption={custodianOptions.find((o) => o.value === custodianField.value) ?? null}
           disabled={!form.values.projectId}
           helper={!form.values.projectId ? t('imprest:establish.chooseProjectFirst', 'Choose a project to see eligible custodians.') : undefined}

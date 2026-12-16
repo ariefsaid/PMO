@@ -106,15 +106,20 @@ const ASSET_PICKER_COLUMNS = 'id,code,name,ownership';
  * The machine register searched on the server for the shared asset picker: typed text narrows by name or code (a plate
  * rides in the code), one bounded page at a time — the same live-asset scope and `code, id` order as `listAssets`, so a
  * picker offers exactly what the register offers, past any page count. `ownership: 'rented'` keeps the rental invoice
- * check's subset of the register. A plain RLS read: no database function.
+ * check's subset of the register. `excludeIds` removes a caller's ineligible machines (the ones already on this work
+ * order) BEFORE pagination, so a page never fills up with hidden rows and a picker with more eligible machines beyond
+ * the page is never told there are none; the set is the caller's existing eligibility read, deduped and capped at the
+ * 200-row bound that read already carries. A plain RLS read: no database function.
  */
 export async function searchAssetPickerOptions(
-  input: { query: string; offset: number; ownership?: 'rented' },
+  input: { query: string; offset: number; ownership?: 'rented'; excludeIds?: readonly string[] },
   client: typeof supabase = supabase,
 ): Promise<{ rows: AssetPickerRow[]; hasMore: boolean }> {
   const term = input.query.trim();
   let q = client.from('equipment_assets').select(ASSET_PICKER_COLUMNS).is('archived_at', null);
   if (input.ownership) q = q.eq('ownership', input.ownership);
+  const excluded = [...new Set(input.excludeIds ?? [])].slice(0, LIST_LIMIT);
+  if (excluded.length > 0) q = q.not('id', 'in', `(${excluded.join(',')})`);
   if (term) {
     const pattern = likeAny(term);
     q = q.or(`name.ilike.${pattern},code.ilike.${pattern}`);

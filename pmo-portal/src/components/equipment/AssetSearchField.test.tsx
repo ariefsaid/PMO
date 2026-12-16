@@ -20,14 +20,14 @@ import { AssetSearchField, type AssetChoice } from './AssetSearchField';
 const a = (id: string, code: string, name: string) => ({ id, code, name });
 const page = (rows: ReturnType<typeof a>[], hasMore = false) => ({ rows, hasMore });
 
-function Harness({ initial = null, selected = null, idOnly = false, rentedOnly = false, required = false, excludeIds, subFor, onValue }: {
+function Harness({ initial = null, selected = null, idOnly = false, rentedOnly = false, required = false, module = 'equipment', excludeIds, subFor, onValue }: {
   initial?: string | null; selected?: AssetChoice | null; idOnly?: boolean; rentedOnly?: boolean; required?: boolean;
-  excludeIds?: string[]; subFor?: (asset: AssetChoice) => string | undefined; onValue?: (v: string | null) => void;
+  module?: 'equipment' | 'workOrders'; excludeIds?: string[]; subFor?: (asset: AssetChoice) => string | undefined; onValue?: (v: string | null) => void;
 }) {
   const [value, setValue] = useState<string | null>(initial);
   const [picked, setPicked] = useState<AssetChoice | null>(selected);
   return (
-    <AssetSearchField label="Machine" value={value} selected={idOnly ? null : picked} noneLabel="No machine"
+    <AssetSearchField label="Machine" value={value} selected={idOnly ? null : picked} noneLabel="No machine" module={module}
       rentedOnly={rentedOnly} required={required} excludeIds={excludeIds} subFor={subFor}
       onChange={(id, asset) => { setValue(id); setPicked(asset); onValue?.(id); }} />
   );
@@ -96,12 +96,30 @@ describe('AssetSearchField (ux3551)', () => {
     expect(search).toHaveBeenCalledWith({ query: '', offset: 0, ownership: 'rented' });
   });
 
-  it('never offers a machine that is excluded (the one already on this work order)', async () => {
-    search.mockResolvedValue(page([a('a1', 'EX-1', 'Excavator'), a('a2', 'RD-2', 'Roller')]));
+  it('never offers a machine that is excluded: the ids go to the bounded search, not a client-side filter', async () => {
+    search.mockImplementation(async ({ excludeIds }: { excludeIds?: string[] }) =>
+      page([a('a1', 'EX-1', 'Excavator'), a('a2', 'RD-2', 'Roller')].filter((r) => !(excludeIds ?? []).includes(r.id))));
     renderField({ excludeIds: ['a1'] });
     await userEvent.click(screen.getByRole('combobox', { name: 'Machine' }));
     await screen.findByRole('option', { name: /Roller/ });
+    expect(search).toHaveBeenCalledWith({ query: '', offset: 0, excludeIds: ['a1'] });
     expect(screen.queryByRole('option', { name: /Excavator/ })).not.toBeInTheDocument();
+  });
+
+  it('a page of only-excluded machines is never a false "no machines": eligible ones stay reachable past it', async () => {
+    // The server drops excluded ids before pagination, so a taken register cannot fill the page with hidden rows.
+    search.mockImplementation(async ({ offset, excludeIds }: { offset: number; excludeIds?: string[] }) => {
+      const register = [a('t1', 'TT-1', 'Taken one'), a('t2', 'TT-2', 'Taken two'), a('e1', 'EL-1', 'Eligible far')];
+      const eligible = register.filter((r) => !(excludeIds ?? []).includes(r.id));
+      return { rows: eligible.slice(offset, offset + 1), hasMore: offset + 1 < eligible.length };
+    });
+    renderField({ excludeIds: ['t1', 't2'], module: 'workOrders' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Machine' }));
+    const far = await screen.findByRole('option', { name: /Eligible far/ });
+    expect(screen.queryByText(/No machine matches/)).not.toBeInTheDocument();
+    await user.click(far);
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveTextContent('EL-1 · Eligible far');
   });
 
   it('shows a machine\'s extra line (its live down status) on the option', async () => {

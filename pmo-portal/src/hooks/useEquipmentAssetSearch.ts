@@ -13,7 +13,7 @@ const DEBOUNCE_MS = 250;
  * status is `loading`, not the old rows. The key sits under the `equipment-assets` root, so a register write refreshes
  * the picker too. `rentedOnly` keeps the rental invoice check's subset of the register. Spread into `<Combobox serverSearch>`.
  */
-export function useEquipmentAssetSearch(scope: { rentedOnly?: boolean } = {}) {
+export function useEquipmentAssetSearch(scope: { rentedOnly?: boolean; excludeIds?: readonly string[] } = {}) {
   const orgId = useOrgId();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -23,10 +23,15 @@ export function useEquipmentAssetSearch(scope: { rentedOnly?: boolean } = {}) {
     return () => clearTimeout(timer);
   }, [typed]);
 
+  // The exclusion set is part of the cache key (sorted, joined): a changed eligibility set is a different search.
+  const excludedKey = [...new Set(scope.excludeIds ?? [])].sort().join(',');
   const q = useInfiniteQuery({
-    queryKey: ['equipment-assets', orgId, 'picker-search', scope.rentedOnly ? 'rented' : 'any', search],
-    queryFn: ({ pageParam }) => repositories.equipment.searchAssetPickerOptions(
-      { query: search, offset: pageParam, ...(scope.rentedOnly ? { ownership: 'rented' as const } : {}) }),
+    queryKey: ['equipment-assets', orgId, 'picker-search', scope.rentedOnly ? 'rented' : 'any', excludedKey, search],
+    queryFn: ({ pageParam }) => repositories.equipment.searchAssetPickerOptions({
+      query: search, offset: pageParam,
+      ...(scope.rentedOnly ? { ownership: 'rented' as const } : {}),
+      ...(excludedKey ? { excludeIds: excludedKey.split(',') } : {}),
+    }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((n, p) => n + p.rows.length, 0) : undefined),
     enabled: Boolean(orgId) && open,
