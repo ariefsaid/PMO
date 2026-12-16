@@ -6,10 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Combobox,
+  NumberField,
   SelectField,
-  TextField,
   type ComboboxOption,
 } from '@/src/components/blocks/fields';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { FormGrid, FormSection, useEntityForm } from '@/src/components/blocks/form';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal, type SubmitError } from '@/src/components/templates/EntityFormModal';
@@ -393,6 +394,9 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
   );
   const projectQuery = useProjectOptions();
   const projectOptions = projectQuery.data;
+  // Tier amounts are in the organisation currency (said in the tier setting help); never a guessed fallback.
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const loadProjects = useCallback(
     async (): Promise<ComboboxOption[]> => projectOptions ?? [],
     [projectOptions],
@@ -471,11 +475,12 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
             options={personOptions}
             placeholder={t('admin.spendApprovers.form.personPlaceholder', 'Select a person…')}
           />
-          <TextField
+          <NumberField
             id="spend-approver-min-amount"
             label={t('administration:admin.spendApprovers.tiers.fromAmount', 'From amount (optional)')}
             helper={t('administration:admin.spendApprovers.tiers.fromAmountHelp', 'Leave empty for the base tier. Used only while choosing the approver by amount is on.')}
             inputMode="decimal"
+            prefix={currency}
             value={form.values.minAmount}
             onChange={(v) => form.setValue('minAmount', v)}
             error={form.errors.minAmount}

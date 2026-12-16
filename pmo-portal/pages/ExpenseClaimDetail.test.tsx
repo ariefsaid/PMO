@@ -419,6 +419,19 @@ describe('ExpenseClaimDetail', () => {
     expect(dialog).toHaveTextContent(money(700, 'IDR'));
     expect(dialog).toHaveTextContent(`Up to ${money(250, 'IDR')} is outstanding.`);
     expect(dialog).toHaveTextContent('Amount returned');
+    expect(within(dialog).getByLabelText(/Amount returned/).parentElement).toHaveTextContent('IDR');
+  });
+
+  it('shows the claim\'s own currency beside Amount returned, not the organisation default', async () => {
+    h.claim = { ...base, currency: 'USD', kind: 'advance', claim_number: 'ADV-2610060001', title: 'Travel advance', amount: 700, status: 'Paid' };
+    h.outstanding = 250;
+    as('f2', 'Finance');
+    renderAt();
+    await userEvent.click(screen.getByRole('button', { name: 'Record cash returned' }));
+    const dialog = screen.getByRole('dialog');
+    const amount = within(dialog).getByLabelText(/Amount returned/);
+    expect(amount.parentElement).toHaveTextContent('USD');
+    expect(amount).toBeEnabled();
   });
 
   it('AC-UWC-004 retains claim edit prefill and sends the existing line-derived update patch', async () => {

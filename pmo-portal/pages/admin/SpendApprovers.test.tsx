@@ -46,6 +46,9 @@ const fk = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: () => fk.projectOptions,
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({
+  useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }),
+}));
 
 import SpendApprovers from './SpendApprovers';
 

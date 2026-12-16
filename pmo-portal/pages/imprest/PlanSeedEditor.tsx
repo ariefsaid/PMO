@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextField } from '@/src/components/blocks/fields';
+import { NumberField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
-import { useCreatePlan, useSavePlanLine } from '@/src/hooks/useImprest';
+import { useCreatePlan, useImprestFloat, useSavePlanLine } from '@/src/hooks/useImprest';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -18,6 +19,10 @@ export const PlanSeedEditor: React.FC<{ floatId: string; month: string; seed: Pl
   const { toast } = useToast();
   const create = useCreatePlan();
   const saveLine = useSavePlanLine();
+  // A plan line is saved in the float's own currency; never fall back to the organisation's while the float read is pending.
+  const float = useImprestFloat(floatId);
+  const governing = useGoverningCurrency({ existing: float.data?.currency, enabled: typeof float.data?.currency === 'string' });
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(seed.map((l) => [l.category, String(l.amount)])));
   const [removed, setRemoved] = useState<string[]>([]);
   const lines = seed.filter((l) => !removed.includes(l.category));
@@ -48,7 +53,7 @@ export const PlanSeedEditor: React.FC<{ floatId: string; month: string; seed: Pl
       <ul className="space-y-2">
         {lines.map((l) => (
           <li key={l.category} className="flex flex-wrap items-end gap-2">
-            <TextField label={budgetCategoryLabel(l.category, t)} inputMode="decimal" value={amounts[l.category] ?? ''}
+            <NumberField label={budgetCategoryLabel(l.category, t)} inputMode="decimal" prefix={currency} value={amounts[l.category] ?? ''}
               onChange={(v) => setAmounts((a) => ({ ...a, [l.category]: v }))} />
             <Button variant="ghost" size="sm" aria-label={t('imprest:plan.removeLine', 'Remove {{category}}', { category: budgetCategoryLabel(l.category, t) })}
               onClick={() => setRemoved((r) => [...r, l.category])}>{t('imprest:plan.remove', 'Remove')}</Button>

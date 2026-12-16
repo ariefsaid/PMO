@@ -8,7 +8,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -17,6 +17,7 @@ import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
 import { useImprestFloatPages, useImprestPositions, useEstablishFloat } from '@/src/hooks/useImprest';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useUsers } from '@/src/hooks/useUsers';
 import { FLOAT_PAGE_SIZE, getPosition, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
@@ -73,6 +74,9 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const { toast } = useToast();
   const navigate = useNavigate();
   const establish = useEstablishFloat();
+  // The establishing RPC stamps the organisation's default currency, so that is the limit's unit; never a guessed fallback.
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const { data: projects } = useProjectPickerOptions();
   const { data: users, isPending: usersPending, isError: usersError, refetch: refetchUsers } = useUsers();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -132,7 +136,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           emptyMessage={(query) => query ? undefined : t('imprest:establish.noEligibleCustodians', 'No eligible custodians: add a Finance user or assign a project manager.')}
           loadOptions={() => Promise.resolve(custodianOptions)}
           onChange={(value) => form.setValue('custodianId', value)} error={custodianField.error} />
-        <TextField label={t('imprest:establish.amount', 'Limit')} required inputMode="decimal" {...amountField} />
+        <NumberField label={t('imprest:establish.amount', 'Limit')} required inputMode="decimal" prefix={currency} {...amountField} />
       </FormGrid>
     </EntityFormModal>
   );

@@ -18,7 +18,9 @@ const m = vi.hoisted(() => ({
   getSpendApprovalTiersEnabled: vi.fn(),
   setSpendApprovalTiersEnabled: vi.fn(),
   listOrgProfiles: vi.fn(),
+  org: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => m.org.current }));
 
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
@@ -69,6 +71,7 @@ beforeEach(() => {
   m.listOrgProfiles.mockReset().mockResolvedValue([
     { id: 'u-exec', full_name: 'Eve Exec', role: 'Executive', status: 'active' },
   ]);
+  m.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
 });
 afterEach(() => {
   act(() => { sonnerToast.dismiss(); });
@@ -102,7 +105,22 @@ describe('AC-TIER-012 amount tiers on the spend approvers card', () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
     await userEvent.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
-    await userEvent.type(screen.getByLabelText(/From amount/), '250000');
+    const amount = screen.getByLabelText(/From amount/);
+    expect(amount.parentElement).toHaveTextContent('IDR');
+    await userEvent.type(amount, '250000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null, 250000));
+  });
+
+  it('shows no guessed currency on the from-amount while the organisation currency loads, and keeps the field usable', async () => {
+    m.org.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    renderPanel('Admin');
+    await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+    await userEvent.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
+    const amount = screen.getByLabelText(/From amount/);
+    expect(amount.parentElement).not.toHaveTextContent('USD');
+    expect(amount).toBeEnabled();
+    await userEvent.type(amount, '250000');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null, 250000));
   });
