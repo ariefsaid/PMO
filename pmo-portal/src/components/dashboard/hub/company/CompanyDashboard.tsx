@@ -1,16 +1,13 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { cn } from '@/src/lib/ui/cn';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { Figure, FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { LateText } from '@/src/components/blocks/LateText';
-import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { ListState } from '@/src/components/blocks/ListState';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
@@ -40,31 +37,48 @@ import { StageSegments } from '@/src/components/dashboard/StageSegments';
 import { WinRateCard } from '@/src/components/dashboard/WinRateCard';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { stageForStatus, PROCUREMENT_STAGES, type ProcurementStage } from '@/src/lib/procurement/stage';
-import { formatTableMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { ACTIVE_PROJECT_STATUSES } from '@/src/lib/db/projects';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
-import { invoiceGross } from '@/src/lib/revenue/nativeInvoice';
 import { trendWindow } from '@/src/lib/dashboardTrend';
 import { monthsBetween } from '@/src/lib/reports/months';
 import type { Role } from '@/src/auth/AuthContext';
 import { loadingCopy } from '@/src/lib/i18n/loading';
 import { InvoicedTrendCard } from './InvoicedTrendCard';
 import { SalesFunnel } from './SalesFunnel';
-import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } from './FinanceBlocks';
+import { PHONE_TABLE_HOLD } from './phoneTableHold';
 import { useSupplierUnpaid } from './financeData';
-import { InvoicedCollectedCard, LossReasonsCard, PurchasingCard, ReceivablesAgeCard, SalesOverviewCard } from './OverviewCards';
 import { ApprovalItems } from './ApprovalItems';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
-import { ProjectHealthTable } from './ProjectHealthTable';
-import { FinancesCard, LeftToBillSection } from './FinancesCard';
 import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
-import { ProjectPortfolioTable } from './ProjectPortfolioTable';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+
+// #3526: the data-grid tables are their own chunks. The overdue card and the portfolio load as they near the screen; the
+// wide project table loads beside the first reads, and a phone (which shows the card list) never loads it.
+const OverdueClientsTable = React.lazy(() => import('./OverdueClientsTable').then((module) => ({ default: module.OverdueClientsTable })));
+const ProjectHealthTable = React.lazy(() => import('./ProjectHealthTable').then((module) => ({ default: module.ProjectHealthTable })));
+const ProjectPortfolioTable = React.lazy(() => import('./ProjectPortfolioTable').then((module) => ({ default: module.ProjectPortfolioTable })));
+const ReadyToPayCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.ReadyToPayCard })));
+const BudgetReviewCard = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.BudgetReviewCard })));
+const FinanceAnalysis = React.lazy(() => import('./FinanceBlocks').then((module) => ({ default: module.FinanceAnalysis })));
+// The chart cards (and the chart library behind them) are one chunk, requested as the dashboard renders, not with its code.
+const lazyOf = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => React.ComponentType<P>) => {
+  const Card = React.lazy(() => load().then((module) => ({ default: pick(module) })));
+  return (props: P) => <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={2} />}><Card {...(props as React.ComponentProps<typeof Card>)} /></React.Suspense>;
+};
+const lazyCard = <P extends object>(pick: (module: typeof import('./OverviewCards')) => React.ComponentType<P>) => lazyOf(() => import('./OverviewCards'), pick);
+const FinancesCard = lazyOf(() => import('./FinancesCard'), (m) => m.FinancesCard);
+const LeftToBillSection = lazyOf(() => import('./FinancesCard'), (m) => m.LeftToBillSection);
+const InvoicedCollectedCard = lazyCard((m) => m.InvoicedCollectedCard);
+const LossReasonsCard = lazyCard((m) => m.LossReasonsCard);
+const PurchasingCard = lazyCard((m) => m.PurchasingCard);
+const ReceivablesAgeCard = lazyCard((m) => m.ReceivablesAgeCard);
+const SalesOverviewCard = lazyCard((m) => m.SalesOverviewCard);
+const tableHold = <ListState variant="loading" shape="rows" rows={4} />;
 
 // #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
 const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
@@ -81,7 +95,6 @@ const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
 
 export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | 'Admin' | 'Finance'> }) {
   const { t } = useTranslation('dashboard');
-  const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
   // #3490: the plan chart and the project health table wait for the opening screen's data, so they never work at first paint.
@@ -373,7 +386,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       </CardPad>
     </Card>
   );
-  const analysis = finance ? <>{planCard}<FinanceAnalysis /></> : (
+  const analysis = finance ? <>{planCard}<React.Suspense fallback={tableHold}><FinanceAnalysis /></React.Suspense></> : (
     <>
       {planCard}
       <Card><CardPad><WinRateCard currency={orgCurrency} range={figures.winRateRange} hidePeriodControl embedded helpInPage enabled={figures.periodKnown} /></CardPad></Card>
@@ -384,13 +397,6 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   // Finance: who owes us, worst first (the full list is Receivables).
   const overdueRows = financePosition.position.overdue.slice(0, 5);
-  const overdueColumns: Column<(typeof overdueRows)[number]>[] = [
-    { key: 'client', header: t('home.colClient', 'Client'), rowHeader: true, cell: (row) => <span className="font-medium">{row.invoice.customer_name}</span>, exportValue: (row) => row.invoice.customer_name ?? '' },
-    { key: 'invoice', header: t('home.colInvoice', 'Invoice'), cell: (row) => row.invoice.pmo_number ?? row.invoice.si_number ?? row.invoice.reference_number ?? null, exportValue: (row) => row.invoice.pmo_number ?? row.invoice.si_number ?? row.invoice.reference_number ?? '' },
-    { key: 'total', header: t('home.colInvoiceTotal', 'Total'), kind: 'money', align: 'num', cell: (row) => { const gross = invoiceGross(row.invoice); return gross === null ? null : formatTableMoney(gross, row.invoice.currency); }, exportValue: (row) => invoiceGross(row.invoice) ?? '' },
-    { key: 'outstanding', header: t('home.colOutstanding', 'Outstanding'), kind: 'money', align: 'num', cell: (row) => row.outstanding === null ? null : <span className="tabular">{formatTableMoney(row.outstanding / 100, row.invoice.currency)}</span>, exportValue: (row) => row.outstanding === null ? '' : row.outstanding / 100 },
-    { key: 'late', header: t('home.colLate', 'Overdue'), align: 'num', cell: (row) => <LateText emphasis={isMostUrgentLateRow(overdueRows, row)}>{t('home.daysOverdue', { count: row.daysOverdue, defaultValue_one: '{{count}} day overdue', defaultValue_other: '{{count}} days overdue' })}</LateText>, exportValue: (row) => row.daysOverdue },
-  ];
   const activeStatuses = new Set<string>(ACTIVE_PROJECT_STATUSES);
   const budgetRows = (budgetReview.data ?? []).filter((row) => activeStatuses.has(row.status)).slice(0, 5);
   const budgetByProject = new Map((budgetReview.data ?? []).map((row) => [row.id, row]));
@@ -428,12 +434,12 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         ? <div className="px-[var(--panel-inset)] pb-1"><ListState variant="error" title={t('home.overdueError', "Couldn't load overdue invoices")} onRetry={financePosition.retry} quiet /></div>
         : (
           <div className={cn('overflow-x-auto [--table-cell-inset:var(--panel-inset)]', financePosition.isPending && PHONE_TABLE_HOLD)}>
-            <DataTable rows={overdueRows} columns={overdueColumns} rowKey={(row) => row.invoice.id} onActivate={() => navigate('/finance/receivables?overdue=true')} rowHref={() => '/finance/receivables?overdue=true'} rowLabel={(row) => t('home.openInvoiceFor', 'Open overdue invoice for {{name}}', { name: row.invoice.customer_name ?? '' })} state={financePosition.isPending ? 'loading' : overdueRows.length === 0 ? 'empty' : undefined} emptyTitle={t('home.noOverdue', 'No overdue client invoices')} tableId="dashboard-company-overdue-clients" embedded />
+            <React.Suspense fallback={tableHold}><OverdueClientsTable rows={overdueRows} loading={financePosition.isPending} /></React.Suspense>
           </div>
         )}
     </Card>
   );
-  const readyCard = <ReadyToPayCard rows={procurements.data ?? []} pending={procurements.isPending} error={procurements.isError} retry={() => void procurements.refetch()} unpaidOf={unpaidOf} today={figures.organizationToday} />;
+  const readyCard = <React.Suspense fallback={tableHold}><ReadyToPayCard rows={procurements.data ?? []} pending={procurements.isPending} error={procurements.isError} retry={() => void procurements.refetch()} unpaidOf={unpaidOf} today={figures.organizationToday} /></React.Suspense>;
   const offTrackEl = (
     <ProjectRows
       title={t('home.offTrack', 'Projects off track')}
@@ -498,7 +504,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const healthState = !afterFirstData || figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} waiting={dashboardWaiting} readKey={dashboardReadKey} />
       : figures.dashboardError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={figures.dashboardRetry} quiet /> : undefined;
     const healthCard = wide
-      ? <ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} />
+      ? <React.Suspense fallback={<div className="min-w-0 min-[900px]:col-span-12">{tableHold}</div>}><ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0" rows={healthRows} delivery={healthDelivery.data}
           pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
@@ -540,7 +546,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       </div>
     );
     const portfolio = managementViewsEnabled
-      ? <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />
+      ? <React.Suspense fallback={tableHold}><ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} /></React.Suspense>
       : null;
     // Finance: who owes us (worst first), then what is ready to pay.
     // Executive and Admin: Sales as one full-width band (purchasing by stage sits under Finances).
@@ -599,7 +605,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
             </DashboardPair>
             {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
-            {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
+            {finance && <Analysis title={t('home.analysis', 'Analysis')}><React.Suspense fallback={tableHold}><FinanceAnalysis /></React.Suspense></Analysis>}
           </DashboardPage>
         </div>
       </FigureScope>
@@ -613,9 +619,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]} figureBand={tilesRow(positionTiles)}>
         {waitsEl}
         {finance ? <>{overdueCard}{readyCard}</> : offTrackEl}
-        {managementViewsEnabled && <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />}
+        {managementViewsEnabled && <React.Suspense fallback={tableHold}><ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} /></React.Suspense>}
         {!finance && salesCard}
-        {finance && <BudgetReviewCard rows={budgetRows} pending={budgetReview.isPending} error={budgetReview.isError} retry={() => void budgetReview.refetch()} />}
+        {finance && <React.Suspense fallback={tableHold}><BudgetReviewCard rows={budgetRows} pending={budgetReview.isPending} error={budgetReview.isError} retry={() => void budgetReview.refetch()} /></React.Suspense>}
         <WorkInHandSummary testId="dashboard-work-in-hand" />
         <WorkOrdersTile />
         <Analysis title={t('home.analysis', 'Analysis')}>{analysis}</Analysis>

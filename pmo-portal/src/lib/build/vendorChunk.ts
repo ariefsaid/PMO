@@ -62,6 +62,19 @@ export function vendorChunkFor(id: string): VendorChunk | undefined {
 // Keep each list narrow: grouping every shared descendant can pull whole other routes in, and a module may sit
 // in a chunk only if no module of an EARLIER-loading family needs a chunk that family does not already load.
 const SHARED_CORE_MODULES = [ // Home and every other family
+  'src/components/blocks/ViewToggle.tsx',
+  'src/components/blocks/Tabs.tsx',
+  'src/components/blocks/form/Frame.tsx',
+  'src/components/shadcn/input.tsx',
+  'src/hooks/procurementQueryKeys.ts',
+  'src/hooks/recordFolderState.ts',
+  'src/hooks/useCompanies.ts',
+  'src/hooks/useProjects.ts',
+  'src/hooks/useStartRecordFolder.ts',
+  'src/hooks/useTasks.ts',
+  'src/lib/projectManagerDefault.mjs',
+  'src/lib/status/statusVariants.ts',
+  'src/lib/ui/tabIds.ts',
   'src/components/blocks/HelpPopover.tsx',
   'src/components/blocks/StatusPill.tsx',
   'src/components/blocks/tone.ts',
@@ -74,7 +87,6 @@ const SHARED_CORE_MODULES = [ // Home and every other family
   'src/lib/status/statusMap.ts',
 ] as const;
 const SHARED_TABLE_MODULES = [ // list screens only: no detail, form or Home route loads them
-  'src/components/blocks/ViewToggle.tsx',
   'src/components/shadcn/dropdown-menu.tsx',
   'src/components/shadcn/native-select.tsx',
   'src/components/templates/table/DataTable.tsx',
@@ -82,24 +94,12 @@ const SHARED_TABLE_MODULES = [ // list screens only: no detail, form or Home rou
 ] as const;
 const SHARED_FORM_MODULES = [ // forms, lists and the project record; never Home
   'src/components/blocks/Checkbox.tsx',
-  'src/components/blocks/Tabs.tsx',
-  'src/components/blocks/form/Frame.tsx',
   'src/components/blocks/form/FormActions.tsx',
   'src/components/blocks/form/FormFooter.tsx',
   'src/components/blocks/form/useEntityForm.ts',
-  'src/components/shadcn/input.tsx',
-  'src/hooks/procurementQueryKeys.ts',
-  'src/hooks/recordFolderState.ts',
-  'src/hooks/useCompanies.ts',
-  'src/hooks/useProjects.ts',
-  'src/hooks/useStartRecordFolder.ts',
-  'src/hooks/useTasks.ts',
   'src/lib/classifyMutationError.ts',
   'src/lib/lookupRecovery.ts',
-  'src/lib/projectManagerDefault.mjs',
-  'src/lib/status/statusVariants.ts',
   'src/lib/stockFormat.ts',
-  'src/lib/ui/tabIds.ts',
 ] as const;
 export type SharedChunk = 'app-shared-core' | 'app-shared-table' | 'app-shared';
 const SHARED_CHUNKS: ReadonlyArray<readonly [SharedChunk, readonly string[]]> = [

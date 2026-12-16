@@ -29,6 +29,15 @@ describe('shared chunk families', () => {
     }
   });
 
+  it('the company dashboard opens without the data grid, the fields barrel, the charts or recharts', () => {
+    const files = [...closure('src/components/dashboard/hub/company/CompanyDashboard.tsx')].filter((f) => !startup.has(f));
+    const tails = files.map((f) => f.slice(f.indexOf('/src/') + 1));
+    expect(files.filter((f) => ['app-shared-table', 'app-shared'].includes(chunkOf(f) ?? ''))).toEqual([]);
+    for (const part of ['blocks/fields/index.ts', 'components/reui/data-grid', 'blocks/DataTable', 'hub/company/OverviewCards.tsx', 'hub/company/FinanceBlocks.tsx', 'dashboard/charts.tsx']) {
+      expect(tails.some((f) => f.includes(part)), part).toBe(false);
+    }
+  });
+
   it('the project record route does not load the list table chunk', () => {
     const detail = [...closure('pages/project-detail/ProjectDetail.tsx')].filter((f) => !startup.has(f));
     expect(detail.map(chunkOf)).not.toContain('app-shared-table');

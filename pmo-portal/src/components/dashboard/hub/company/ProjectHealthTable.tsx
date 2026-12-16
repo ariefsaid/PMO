@@ -10,7 +10,7 @@ import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/src/
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
-import { CardLink } from './OverviewCards';
+import { CardLink } from './CardLink';
 import { BulletBar } from './ProjectHealthCard';
 import { bulletFor, overBudget, overdueTaskCount } from './homeHealth';
 
