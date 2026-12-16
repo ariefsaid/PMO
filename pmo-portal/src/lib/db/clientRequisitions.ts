@@ -1,5 +1,5 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import { likeAny, likeContains } from '@/src/lib/postgrestLike';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import type { Json, Tables } from '@/src/lib/supabase/database.types';
@@ -89,7 +89,8 @@ export type ContractLineChoice = Pick<Tables<'work_order_lines'>, 'id' | 'boq_it
 };
 
 const CONTRACT_LINE_COLUMNS = 'id, boq_item_id, boq_items(item_code, description, unit)';
-const CONTRACT_LINE_MATCH_COLUMNS = `${CONTRACT_LINE_COLUMNS}, code_match:boq_items(), description_match:boq_items(), unit_match:boq_items()` as const;
+// A typed inner embed, so a text search keeps only allocations whose contract item matches (the embed is one row per allocation).
+const CONTRACT_LINE_MATCH_COLUMNS = 'id, boq_item_id, boq_items!inner(item_code, description, unit)' as const;
 const CONTRACT_LINE_PAGE_SIZE = 25;
 
 /** The picker reads the same allocations as the work-order scope, one page at a time. */
@@ -98,11 +99,9 @@ export async function searchContractLines({ workOrderId, query, offset }: { work
   let read = supabase.from('work_order_lines').select(term ? CONTRACT_LINE_MATCH_COLUMNS : CONTRACT_LINE_COLUMNS)
     .eq('work_order_id', workOrderId);
   if (term) {
-    const pattern = likeContains(term);
-    // Empty embeds apply each text filter to the parent rows without changing the displayed contract item.
-    read = read.ilike('code_match.item_code', pattern)
-      .ilike('description_match.description', pattern).ilike('unit_match.unit', pattern)
-      .or('code_match.not.is.null,description_match.not.is.null,unit_match.not.is.null');
+    const pattern = likeAny(term);
+    // One OR over the contract item's code, description and unit; the text is a literal, never a pattern.
+    read = read.or(`item_code.ilike.${pattern},description.ilike.${pattern},unit.ilike.${pattern}`, { referencedTable: 'boq_items' });
   }
   const { data, error } = await read.order('created_at').order('id').range(offset, offset + CONTRACT_LINE_PAGE_SIZE);
   if (error) fail(error);

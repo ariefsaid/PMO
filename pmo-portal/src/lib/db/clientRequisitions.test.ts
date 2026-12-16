@@ -52,13 +52,9 @@ describe('contract-line picker reads', () => {
     const page = await clientRequisitionRepository.searchContractLines({ workOrderId: 'wo', query: ' 50%_off ', offset: 1000 });
     expect(h.calls.from).toEqual(['work_order_lines']);
     expect(h.calls.eq).toEqual([['work_order_id', 'wo']]);
-    expect(h.calls.select).toEqual([['id, boq_item_id, boq_items(item_code, description, unit), code_match:boq_items(), description_match:boq_items(), unit_match:boq_items()']]);
-    expect(h.calls.ilike).toEqual([
-      ['code_match.item_code', '%50\\%\\_off%'],
-      ['description_match.description', '%50\\%\\_off%'],
-      ['unit_match.unit', '%50\\%\\_off%'],
-    ]);
-    expect(h.calls.or).toEqual([['code_match.not.is.null,description_match.not.is.null,unit_match.not.is.null']]);
+    expect(h.calls.select).toEqual([['id, boq_item_id, boq_items!inner(item_code, description, unit)']]);
+    expect(h.calls.or).toEqual([['item_code.ilike."%50\\\\%\\\\_off%",description.ilike."%50\\\\%\\\\_off%",unit.ilike."%50\\\\%\\\\_off%"', { referencedTable: 'boq_items' }]]);
+    expect(h.calls.ilike).toEqual([]);
     expect(h.calls.order).toEqual([['created_at'], ['id']]);
     expect(h.calls.range).toEqual([[1000, 1025]]);
     expect(page).toEqual({ rows: rows.slice(0, 25), hasMore: true });
