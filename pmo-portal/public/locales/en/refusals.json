@@ -586,5 +586,6 @@
   "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it.",
   "ABS_CLOCKED_IN": "You clocked in today, so you cannot also report yourself absent.",
   "PCI_REPORTED_ABSENT": "You told your crew leader you are not coming in today, so this clock-in is not recorded.",
-  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead."
+  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead.",
+  "DSR_STALE": "This report changed since you opened it. Your version is still on this device. Review the changes before you save."
 }

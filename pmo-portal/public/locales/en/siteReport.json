@@ -79,7 +79,15 @@
     "title": "Site report",
     "version": "Version {{n}}",
     "needsPhotoAuthor": "Add a photo of the paper form before you send. The validator cannot accept the report without it.",
-    "sections": "Report sections"
+    "sections": "Report sections",
+    "restored": "Your unsaved changes were restored on this device.",
+    "restoredStale": "Your unsaved changes were restored, but this report changed since you started. Check the values before you save.",
+    "saveFailed": "Not saved. Your changes are kept on this device. Try again.",
+    "retrySave": "Try again",
+    "discard": "Discard changes",
+    "discardTitle": "Discard unsaved changes",
+    "discardBody": "The changes you made since the last save are removed from this device. The saved draft and its photos stay.",
+    "discardConfirm": "Discard"
   },
   "equipment": {
     "add": "Add usage",
@@ -102,7 +110,9 @@
     "minutes": "1 to 1440 minutes",
     "positive": "More than 0, up to 3 decimals",
     "remove": "Remove",
-    "required": "Required"
+    "required": "Required",
+    "fixTitle": "Check the marked fields",
+    "fixDetail": "Correct the fields marked in red, then save again."
   },
   "history": {
     "corrected": "Correction started",
@@ -176,7 +186,8 @@
     "noPerson": "No person",
     "loadingPeople": "Loading people…",
     "peopleError": "Couldn't load people.",
-    "retryPeople": "Retry"
+    "retryPeople": "Retry",
+    "startOver": "Start over"
   },
   "newReport": "New report",
   "note": {
@@ -338,7 +349,9 @@
     "personHelp": "A report names a crew or a person, not both. Clear the crew to name a person.",
     "area": "Rate area",
     "areaDefault": "The work order's area",
-    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area."
+    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area.",
+    "crewGone": "Saved crew (no longer on the list)",
+    "personGone": "Saved person (no longer on the list)"
   },
   "woSection": {
     "title": "Site reports",
@@ -360,5 +373,28 @@
     "noMatchTitle": "No site reports match these filters",
     "noMatchSub": "Try a different status or clear the search.",
     "clearFilters": "Clear filters"
+  },
+  "conflict": {
+    "toastTitle": "Not saved: the report changed",
+    "toastDetail": "Someone saved a newer version. Your changes are kept. Choose what to do.",
+    "title": "This report changed while you were editing",
+    "differs": "Different in the saved version: {{parts}}.",
+    "same": "The saved version has the same content as yours.",
+    "keepMine": "Keep mine, then save over theirs",
+    "useTheirs": "Use the saved version",
+    "later": "Decide later",
+    "part": {
+      "startTime": "start time",
+      "endTime": "end time",
+      "weatherId": "weather",
+      "weatherNote": "weather note",
+      "note": "note",
+      "crewId": "crew",
+      "personId": "person",
+      "areaId": "area",
+      "progress": "progress",
+      "idle": "idle time",
+      "consumables": "consumables"
+    }
   }
 }

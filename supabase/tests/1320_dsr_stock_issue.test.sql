@@ -170,7 +170,7 @@ select throws_ok($$insert into dsr_stock_postings (org_id, report_id, state) val
 select drs_as('26760000-0000-0000-0000-0000000000a3');
 insert into ids select 'corr', public.dsr_correct((select v from ids where k = 'ok'), 'rods miscounted');
 select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'corr'), 'work_order_id', '26760000-0000-0000-0000-0000000000e2',
-  'work_date', (now() at time zone 'UTC')::date - 2, 'consumables', jsonb_build_array(drs_cons('26760000-0000-0000-0000-000000000022', 3))));
+  'work_date', (now() at time zone 'UTC')::date - 2, 'consumables', jsonb_build_array(drs_cons('26760000-0000-0000-0000-000000000022', 3)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'corr'))));
 select public.dsr_submit((select v from ids where k = 'corr'));
 select drs_as('26760000-0000-0000-0000-0000000000a1');
 select lives_ok($$select public.dsr_validate((select v from ids where k = 'corr'))$$, 'AC-DRS-009 the correction validates');

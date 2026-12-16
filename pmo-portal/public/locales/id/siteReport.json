@@ -79,7 +79,15 @@
     "title": "Laporan lapangan",
     "version": "Versi {{n}}",
     "needsPhotoAuthor": "Tambahkan foto formulir kertas sebelum mengirim. Validator tidak bisa menerima laporan tanpa foto itu.",
-    "sections": "Bagian laporan"
+    "sections": "Bagian laporan",
+    "restored": "Perubahan Anda yang belum disimpan dipulihkan di perangkat ini.",
+    "restoredStale": "Perubahan Anda yang belum disimpan dipulihkan, tetapi laporan ini berubah sejak Anda mulai. Periksa nilainya sebelum menyimpan.",
+    "saveFailed": "Belum tersimpan. Perubahan Anda tetap ada di perangkat ini. Coba lagi.",
+    "retrySave": "Coba lagi",
+    "discard": "Buang perubahan",
+    "discardTitle": "Buang perubahan yang belum disimpan",
+    "discardBody": "Perubahan sejak penyimpanan terakhir dihapus dari perangkat ini. Draf yang tersimpan dan fotonya tetap ada.",
+    "discardConfirm": "Buang"
   },
   "equipment": {
     "add": "Tambah pemakaian",
@@ -102,7 +110,9 @@
     "minutes": "1 sampai 1440 menit",
     "positive": "Lebih dari 0, paling banyak 3 desimal",
     "remove": "Hapus",
-    "required": "Wajib diisi"
+    "required": "Wajib diisi",
+    "fixTitle": "Periksa kolom yang ditandai",
+    "fixDetail": "Perbaiki kolom yang ditandai merah, lalu simpan lagi."
   },
   "history": {
     "corrected": "Koreksi dimulai",
@@ -176,7 +186,8 @@
     "noPerson": "Tanpa orang",
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",
-    "retryPeople": "Coba lagi"
+    "retryPeople": "Coba lagi",
+    "startOver": "Mulai dari awal"
   },
   "newReport": "Laporan baru",
   "note": {
@@ -338,7 +349,9 @@
     "personHelp": "Laporan menyebut satu regu atau satu orang, bukan keduanya. Kosongkan regu untuk menyebut orang.",
     "area": "Wilayah tarif",
     "areaDefault": "Wilayah perintah kerja",
-    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja."
+    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja.",
+    "crewGone": "Regu tersimpan (tidak lagi ada di daftar)",
+    "personGone": "Orang tersimpan (tidak lagi ada di daftar)"
   },
   "woSection": {
     "title": "Laporan lapangan",
@@ -360,5 +373,28 @@
     "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
     "clearFilters": "Kosongkan filter"
+  },
+  "conflict": {
+    "toastTitle": "Tidak tersimpan: laporan berubah",
+    "toastDetail": "Seseorang menyimpan versi yang lebih baru. Perubahan Anda tetap ada. Pilih langkah berikutnya.",
+    "title": "Laporan ini berubah saat Anda mengedit",
+    "differs": "Berbeda di versi tersimpan: {{parts}}.",
+    "same": "Versi tersimpan sama dengan milik Anda.",
+    "keepMine": "Pakai milik saya, lalu timpa",
+    "useTheirs": "Pakai versi tersimpan",
+    "later": "Putuskan nanti",
+    "part": {
+      "startTime": "jam mulai",
+      "endTime": "jam selesai",
+      "weatherId": "cuaca",
+      "weatherNote": "catatan cuaca",
+      "note": "catatan",
+      "crewId": "regu",
+      "personId": "orang",
+      "areaId": "wilayah tarif",
+      "progress": "progres",
+      "idle": "waktu menganggur",
+      "consumables": "bahan habis pakai"
+    }
   }
 }

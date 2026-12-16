@@ -182,6 +182,16 @@
           }
         },
         {
+          "name": "expectedRevision",
+          "type": "string",
+          "required": false,
+          "maxLength": 64,
+          "description": {
+            "en": "Set by the system from the saved report when an existing report is changed. Leave out.",
+            "id": "Diisi sistem dari laporan tersimpan saat laporan yang ada diubah. Kosongkan."
+          }
+        },
+        {
           "name": "workOrder",
           "type": "uuid",
           "required": true,
@@ -412,6 +422,7 @@
           "param": "p",
           "from": [
             "report",
+            "expectedRevision",
             "workOrder",
             "workDate",
             "variant",

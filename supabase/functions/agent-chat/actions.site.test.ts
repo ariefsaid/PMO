@@ -6,6 +6,7 @@ import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/po
 import { buildPayload, runCatalogAction } from './catalog/actRunner.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
 import { actionVisible } from './catalog/visible.ts';
+import { actAction } from './actAction.ts';
 
 Deno.test('AC-ACG-030 material request uses the app header and lines', () => {
   assertEquals(buildSitePayload('save_material_request_draft', { workOrder: 'wo', neededBy: '2026-01-01', lines: [{ item: 'item', quantity: 2, reason: 'needed' }] }, 'request-id'), {
@@ -85,4 +86,52 @@ Deno.test('AC-ACG-030 stock edit uses save draft without a post flag', async () 
   const ctx = { supabase: { rpc: async (name: string, payload: unknown) => { calls.push([name, payload]); return { data: null, error: null }; } } } as unknown as DeputyContext;
   assertEquals(await runStockDraft({ document: 'doc', kind: 'receive', warehouseId: 'wh', lines: [{ itemId: 'item', quantity: '2' }] }, ctx, 'req'), { ok: true, id: 'doc', link: '/stock/:id' });
   assertEquals(calls, [['save_stock_draft', { p_document_id: 'doc', p_header: { kind: 'receive', warehouse_id: 'wh' }, p_lines: [{ item_id: 'item', quantity: '2' }] }]]);
+});
+
+// #3570: changing an existing site report needs the stored revision; the database refuses one without it.
+const REPORT = '11111111-1111-4111-8111-111111111111';
+const WORK_ORDER = '22222222-2222-4222-8222-222222222222';
+const siteArgs = { workOrder: WORK_ORDER, workDate: '2026-01-01', progress: [], idle: [], consumables: [] };
+const readerCtx = (rows: Record<string, unknown>, rpcCalls: unknown[] = []) => ({
+  role: 'Engineer', featureSwitches: {},
+  supabase: {
+    from: (table: string) => ({ select: () => { const q: Record<string, unknown> = { eq: () => q, maybeSingle: async () => ({ data: rows[table] ?? null, error: null }) }; return q; } }),
+    rpc: async (name: string, payload: unknown) => { rpcCalls.push([name, payload]); return { data: null, error: { code: 'DS002', message: 'DSR_STALE: x' } }; },
+  },
+}) as unknown as DeputyContext;
+
+Deno.test('#3570 the site report payload carries the revision only for an existing report', () => {
+  const withRevision = buildSitePayload('save_site_report_draft', { ...siteArgs, report: REPORT, expectedRevision: 'rev-1' }, 'req') as { p: Record<string, unknown> };
+  assertEquals(withRevision.p.expected_revision, 'rev-1');
+  const create = buildSitePayload('save_site_report_draft', { ...siteArgs, expectedRevision: 'rev-1' }, 'req') as { p: Record<string, unknown> };
+  assertEquals('expected_revision' in create.p, false);
+});
+
+Deno.test('#3570 preparing a change to an existing report reads the stored revision and ignores one the model supplied', async () => {
+  const ctx = readerCtx({ daily_site_reports: { updated_at: '2026-01-01T10:00:00Z' }, work_orders: { title: 'WO' } });
+  const prepared = await actAction.prepare!({ name: 'save_site_report_draft', args: { ...siteArgs, report: REPORT, expectedRevision: 'forged' } }, ctx);
+  if (!prepared.ok) throw new Error('expected a prepared change');
+  assertEquals((prepared.value as { args: Record<string, unknown> }).args.expectedRevision, '2026-01-01T10:00:00Z');
+  assertEquals(actAction.validatePrepared!(prepared.value).ok, true);
+});
+
+Deno.test('#3570 a report whose revision cannot be read is not prepared, so no unguarded update is approved', async () => {
+  const prepared = await actAction.prepare!({ name: 'save_site_report_draft', args: { ...siteArgs, report: REPORT } }, readerCtx({ work_orders: { title: 'WO' } }));
+  assertEquals(prepared.ok, false);
+});
+
+Deno.test('#3570 creating a report carries no revision, even a supplied one', async () => {
+  const prepared = await actAction.prepare!({ name: 'save_site_report_draft', args: { ...siteArgs, expectedRevision: 'forged' } }, readerCtx({ work_orders: { title: 'WO' } }));
+  if (!prepared.ok) throw new Error('expected a prepared change');
+  assertEquals('expectedRevision' in (prepared.value as { args: Record<string, unknown> }).args, false);
+});
+
+Deno.test('#3570 a stale refusal is reported as unsaved and is not replayed', async () => {
+  const calls: unknown[] = [];
+  const action = CATALOG.actions.find((item) => item.name === 'save_site_report_draft')!;
+  const result = await runCatalogAction(action, { ...siteArgs, report: REPORT, expectedRevision: 'old' }, readerCtx({}, calls), 'req') as { refused?: boolean; message?: string; code?: string };
+  assertEquals(result.refused, true);
+  assertEquals(result.code, 'DS002');
+  assertEquals(result.message?.includes('Nothing was saved'), true);
+  assertEquals(calls.length, 1);
 });
