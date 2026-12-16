@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { CommandPalette } from '../CommandPalette';
 
+vi.mock('@/src/hooks/usePaletteMaterialRequests', () => ({ usePaletteMaterialRequests: () => ({ items: [], isFetching: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: () => ({ data: undefined, isFetching: false, isError: false, refetch: vi.fn() }),
 }));

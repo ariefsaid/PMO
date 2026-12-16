@@ -10,6 +10,7 @@ import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { filterAndCap } from '@/src/hooks/useRecordSearch';
 import { useReferenceRecordSearch } from '@/src/hooks/useReferenceRecordSearch';
+import { usePaletteMaterialRequests } from '@/src/hooks/usePaletteMaterialRequests';
 import type { ReferenceHit } from '@/src/lib/db/recordReferenceSearch';
 import { MODULES } from './routeMatch';
 
@@ -48,6 +49,7 @@ interface CommandPaletteProps {
 
 /** Skeleton rows shown while the record lists load. */
 const SKELETON_COUNT = 4;
+const NO_ITEMS: PaletteItem[] = [];
 /** A query carrying a digit or a dash reads as a record number, not a place name. */
 const LOOKS_LIKE_CODE = /[\d-]/;
 
@@ -136,6 +138,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [selectedValue, setSelectedValue] = useState<string | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   const referenceSearch = useReferenceRecordSearch(debounced, { enabled: open });
+  // #3591: material requests come from their page's own server search, not a cached list.
+  const materialRequests = usePaletteMaterialRequests(debounced, { enabled: open, navigate });
   const currentQuery = query.trim().toLowerCase();
   const debouncedQuery = debounced.trim().toLowerCase();
   // The debounced query gates the record/reference work; static commands filter live.
@@ -198,9 +202,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }];
     });
   }, [debouncedQuery, items, navigate, referenceHits, t]);
-  const referenceError = searchSettled && debouncedQuery.length >= 2 && referenceSearch.isError;
+  const materialItems = debouncedQuery.length >= 2 && searchSettled ? materialRequests.items : NO_ITEMS;
+  const serverItems = useMemo(() => [...referenceItems, ...materialItems], [referenceItems, materialItems]);
+  const referenceError = searchSettled && debouncedQuery.length >= 2 && (referenceSearch.isError || materialRequests.isError);
   const showError = error || referenceError;
-  const showLoading = loading || loadingMore || (searchSettled && debouncedQuery.length >= 2 && referenceSearch.isFetching);
+  const showLoading = loading || loadingMore
+    || (searchSettled && debouncedQuery.length >= 2 && (referenceSearch.isFetching || materialRequests.isFetching));
 
   // A first retry changes the query from error to pending. Keep the button in
   // place for keyboard users until the results can take input again.
@@ -242,21 +249,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [open]);
 
   // Navigate/View labels stay searchable by their localized route label (UXS-006).
-  const searchableItems = useMemo(() => [...items, ...referenceItems].map((item) => {
+  const searchableItems = useMemo(() => [...items, ...serverItems].map((item) => {
     if (item.group !== 'Navigate') return item;
     const route = MODULES.find((module) => `nav-${module.module}` === item.id);
     if (!route || route.label === item.title) return item;
     return { ...item, searchCodes: [...new Set([...(item.searchCodes ?? []), route.label])] };
-  }), [items, referenceItems]);
+  }), [items, serverItems]);
 
   // Records rank exact codes first (AC-CMDK-002) and cap at RECORD_GROUP_CAP with an
   // overflow count (AC-CMDK-006) — delegated to the shared `filterAndCap`, the ONE
   // ranking implementation. Records show only while the user is searching.
   const recordResults = useMemo(() => {
     if (!debouncedQuery) return { items: [] as PaletteItem[], overflow: 0 };
-    const recordPool = [...items.filter((item) => item.group === 'Records'), ...referenceItems];
+    const recordPool = [...items.filter((item) => item.group === 'Records'), ...serverItems];
     return filterAndCap(recordPool, debouncedQuery, { exactCodeFirst: true });
-  }, [items, referenceItems, debouncedQuery]);
+  }, [items, serverItems, debouncedQuery]);
 
   // Static commands (Navigate/Views/Actions) render unfiltered; cmdk fuzzy-ranks and
   // hides the non-matches. Groups keep first-seen order for the unfiltered default view.
@@ -469,6 +476,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           trackSearchRetried(PALETTE_SEARCH_SURFACE, PALETTE_SEARCH_MODULE);
                           if (error) onRetry?.();
                           if (referenceError && !referenceSearch.isFetching) void referenceSearch.refetch({ cancelRefetch: false });
+                          if (materialRequests.isError && !materialRequests.isFetching) void materialRequests.refetch({ cancelRefetch: false });
                         }}
                         className="rounded-[5px] border border-border bg-background px-2 py-0.5 text-control font-semibold text-foreground hover:bg-accent"
                       >

@@ -23,6 +23,7 @@ vi.mock('@/src/lib/features', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/lib/features')>(),
   isFeatureEnabled: (key: string) => key === 'agentAssistant',
 }));
+vi.mock('@/src/hooks/usePaletteMaterialRequests', () => ({ usePaletteMaterialRequests: () => ({ items: [], isFetching: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: () => ({ data: undefined, isFetching: false, isError: false, refetch: vi.fn() }),
 }));

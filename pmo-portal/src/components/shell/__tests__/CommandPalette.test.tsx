@@ -28,6 +28,7 @@ vi.mock('react-router', async (importOriginal) => ({
   ...await importOriginal(),
   useNavigate: () => state.navigate,
 }));
+vi.mock('@/src/hooks/usePaletteMaterialRequests', () => ({ usePaletteMaterialRequests: () => ({ items: [], isFetching: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: state.searchHook,
 }));

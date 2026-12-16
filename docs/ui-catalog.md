@@ -41,6 +41,23 @@ A page template holds sections. It must give each kind of section its own spacin
 to edge in its card. Any other section gets padded space. Fix spacing in the template, not in each
 screen.
 
+### Command search scope
+
+Command search (Ctrl+K or ⌘K, `src/components/shell/CommandPalette.tsx`) finds places and records
+by words in any order (`src/lib/searchWords.ts`). It finds these record kinds. Each kind uses the
+read of its own list page, so a person finds only records that their access allows. No result shows a price.
+
+| Record kind | Where the rows come from | What a result shows |
+|---|---|---|
+| Project, pipeline deal | Projects and Sales lists, read while the search is open | Name, "Project" or "Project · Pipeline", PMO and client codes |
+| Procurement case | Procurement list | Title, "Procurement · project", case and request numbers |
+| Work order | Work orders list | Title, "Work order · project", work order number |
+| Material request | Material requests server search, first page | Request number, "Material request · work order" |
+| Company, contact, incident | Their own lists, by role and feature | Name and kind |
+| Sales invoice, incoming payment, project reference | The reference search, for roles that may view both | Title, kind and context, the matched reference |
+
+A new record kind adds a row here and a test beside `src/hooks/useRecordSearch.ts`.
+
 ## Where a new piece goes
 
 - A block is one `.tsx` file in `blocks/`. A page template is one `.tsx` file in `templates/`.

@@ -11,6 +11,7 @@ const sink = vi.hoisted(() => ({
 }));
 vi.mock('posthog-js', () => ({ default: sink }));
 vi.mock('react-router', async (importOriginal) => ({ ...await importOriginal(), useNavigate: () => vi.fn() }));
+vi.mock('@/src/hooks/usePaletteMaterialRequests', () => ({ usePaletteMaterialRequests: () => ({ items: [], isFetching: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: () => ({ data: undefined, isFetching: false, isError: false, refetch: vi.fn() }),
 }));
