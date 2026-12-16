@@ -6,6 +6,8 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
+import { useGoverningCurrency, effectiveCurrency } from '@/src/hooks/useGoverningCurrency';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
@@ -21,7 +23,7 @@ import {
 import { repositories } from '@/src/lib/repositories';
 import { useRefusalText } from '@/src/lib/refusals';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { formatDateOnly, formatTableMoney } from '@/src/lib/format';
+import { formatDateOnly, formatTableMoney, parseMoneyInputAtScale } from '@/src/lib/format';
 
 const RESULTS: InspectionResult[] = ['pass', 'fail', 'conditional'];
 
@@ -183,10 +185,11 @@ const InspectionCard: React.FC<CardProps> = ({ inspection: i, costs, costsUnavai
   );
 };
 
-interface Props { workOrderId: string }
+/** `currency` is the work order's own (its governing document); empty falls back to the organisation's, once resolved. */
+interface Props { workOrderId: string; currency?: string | null }
 
 /** FR-TPI-001..017: a work order's third-party inspections, from request to report, with their real cost. */
-export const InspectionsSection: React.FC<Props> = ({ workOrderId }) => {
+export const InspectionsSection: React.FC<Props> = ({ workOrderId, currency: orderCurrency }) => {
   const { t } = useTranslation('workOrders');
   const refusal = useRefusalText();
   const can = usePermission();
@@ -207,11 +210,13 @@ export const InspectionsSection: React.FC<Props> = ({ workOrderId }) => {
   const [planned, setPlanned] = useState(today);
   const [gates, setGates] = useState<InspectionGate[]>([]);
   const [estimate, setEstimate] = useState('');
-  const [currency, setCurrency] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const title0 = t('inspections.title', 'Third-party inspections');
   const mayCreate = can('create', 'thirdPartyInspection');
   const mayEstimate = can('raise_purchase', 'thirdPartyInspection', { record: { status: 'requested' } });
+  const governing = useGoverningCurrency({ document: orderCurrency || null, enabled: open && mayEstimate });
+  const currency = effectiveCurrency(governing);
+  const amountDraft = estimate.trim();
 
   if (list.isPending) return <RecordSection title={title0}><ListState variant="loading" rows={1} /></RecordSection>;
   if (list.isError) return <RecordSection title={title0}><ListState variant="error" title={t('inspections.error', "Couldn't load the inspections")} onRetry={() => void list.refetch()} /></RecordSection>;
@@ -221,16 +226,14 @@ export const InspectionsSection: React.FC<Props> = ({ workOrderId }) => {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
-    const amount = estimate.trim() === '' ? null : Number(estimate);
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0 || currency.trim().length !== 3)) {
-      setErr(t('inspections.estimateInvalid', 'An estimate needs a valid amount and a 3-letter currency.'));
-      return;
-    }
+    const amount = amountDraft === '' ? null : parseMoneyInputAtScale(amountDraft, 2);
+    if (amountDraft !== '' && (amount === null || amount < 0)) { setErr(t('inspections.estimateInvalid', 'Enter the estimate as a number with at most 2 decimals, or leave it empty.')); return; }
+    if (amount !== null && currency === null) return; // the unit is not known yet: the field says why
     m.create.mutate({
       workOrderId, title: title.trim(), testKind: kind.trim() || null, plannedDate: planned, vendorId: null,
-      estimate: amount, estimateCurrency: amount === null ? null : currency.trim().toUpperCase(), note: null, requiredFor: gates,
+      estimate: amount, estimateCurrency: amount === null ? null : currency, note: null, requiredFor: gates,
     }, {
-      onSuccess: () => { setOpen(false); setTitle(''); setKind(''); setGates([]); setEstimate(''); setCurrency(''); },
+      onSuccess: () => { setOpen(false); setTitle(''); setKind(''); setGates([]); setEstimate(''); },
       onError: (e2) => { const r = refusal(e2, { context: { suppressCapture: true } }); setErr(r.detail || r.headline); },
     });
   };
@@ -254,14 +257,13 @@ export const InspectionsSection: React.FC<Props> = ({ workOrderId }) => {
             ))}
           </fieldset>
           {mayEstimate && (
-            <div className="flex flex-wrap gap-2">
-              <TextField label={t('inspections.estimateField', 'Estimate (planning figure)')} value={estimate} onChange={setEstimate} inputMode="decimal" />
-              <TextField label={t('inspections.currencyField', 'Currency')} value={currency} onChange={setCurrency} maxLength={3} />
-            </div>
+            <CurrencyAmountField label={t('inspections.estimateField', 'Estimate (planning figure)')} value={estimate} onChange={setEstimate} governing={governing} fullWidth
+              text={{ loading: t('inspections.currencyLoading', 'Loading the currency. You can enter the estimate; saving waits.'), unavailable: t('inspections.currencyUnavailable', 'The currency could not be loaded. Your estimate is kept.'),
+                retry: t('inspections.currencyRetry', 'Try again'), other: '', choose: '', back: '', otherLabel: t('inspections.currencyField', 'Currency') }} />
           )}
           {err && <p role="alert" className="text-control text-destructive-text">{err}</p>}
           <div className="flex gap-2">
-            <Button variant="primary" type="submit" size="sm" disabled={!title.trim() || !planned || m.create.isPending}>{t('inspections.create', 'Request')}</Button>
+            <Button variant="primary" type="submit" size="sm" disabled={!title.trim() || !planned || (amountDraft !== '' && mayEstimate && currency === null) || m.create.isPending}>{t('inspections.create', 'Request')}</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('inspections.dismiss', 'Close')}</Button>
           </div>
         </form>

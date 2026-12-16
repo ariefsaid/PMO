@@ -271,7 +271,7 @@ const BillingPlan: React.FC = () => {
           pagination={{ page: unacceptedPage, pageSize: unacceptedPageSize, onPageChange: setUnacceptedPage, onPageSizeChange: (size) => { setUnacceptedPageSize(size); setUnacceptedPage(1); } }} />}
       </section>}
       {editing && settings && month && (
-        <BillingPlanSettingsModal settings={settings} month={month} defaultCurrency={orgCurrency} onClose={() => setEditing(false)} />
+        <BillingPlanSettingsModal settings={settings} month={month} onClose={() => setEditing(false)} />
       )}
       </div>
     </ListPage>

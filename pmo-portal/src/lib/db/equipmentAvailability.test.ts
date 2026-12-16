@@ -5,7 +5,7 @@ vi.mock('@/src/lib/supabase/client', () => {
   const builder = { select: () => builder, gte: () => builder, lte: () => builder, eq: () => builder, in: (column: string, ids: string[]) => { h.ids(column, ids); return builder; }, order: () => builder, limit: () => h.range(0, 999), range: h.range };
   return { supabase: { from: () => builder, rpc: h.rpc, storage: { from: () => ({ createSignedUrl: h.signedUrl, upload: h.upload }) } } };
 });
-import { listLatestStatusDays, listRentalTerms, listEquipmentProofs, rentalCheck, proofUrl, setStatus, setStatusBulk, addProof, uploadProof, getMetrics, listDowntimeFlags, setOwnership, saveRentalTerm, changeRentalRate, setWorkingHours } from './equipmentAvailability';
+import { listLatestStatusDays, listRentalTerms, listEquipmentProofs, rentalCheck, proofUrl, setStatus, setStatusBulk, addProof, uploadProof, getMetrics, listDowntimeFlags, setOwnership, saveRentalTerm, changeRentalRate, setWorkingHours, createRentedAsset } from './equipmentAvailability';
 
 describe('status reads', () => {
   it('returns each machine’s most recent status even when it was before this month', async () => {
@@ -89,4 +89,20 @@ describe('status reads', () => {
 
   });
 
+});
+
+describe('#3561 rental currency at the write boundary', () => {
+  const term = { asset_id: 'a', vendor_id: 'v', rate: '5', basis: 'day' as const, rented_from: '2026-01-01' };
+  it('refuses an unsupported or lower-case currency before any request, for a new term and a new rented asset', async () => {
+    h.rpc.mockReset().mockResolvedValue({ data: 'x', error: null });
+    await expect(saveRentalTerm({ ...term, currency: 'XXZ' })).rejects.toMatchObject({ details: 'currency-unsupported' });
+    await expect(saveRentalTerm({ ...term, currency: 'usd' })).rejects.toMatchObject({ details: 'currency-unsupported' });
+    await expect(createRentedAsset({ code: 'c', name: 'n', default_unit: 'hours', vendor_id: 'v', rate: '5', basis: 'day', currency: '', rented_from: '2026-01-01' })).rejects.toMatchObject({ details: 'currency-unsupported' });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+  it('a permitted foreign rental and its exact text rate pass through unchanged', async () => {
+    h.rpc.mockReset().mockResolvedValue({ data: 'x', error: null });
+    await saveRentalTerm({ ...term, rate: '250.50', currency: 'USD' });
+    expect(h.rpc).toHaveBeenCalledWith('save_equipment_rental_term', { p_term: expect.objectContaining({ rate: '250.50', currency: 'USD' }) });
+  });
 });

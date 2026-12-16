@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
+import { useGoverningCurrency, effectiveCurrency } from '@/src/hooks/useGoverningCurrency';
+import { useEquipmentCurrencyText } from './currencyText';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useCreateAsset, useCreateRentedAsset, useUpdateAsset } from '@/src/hooks/useEquipment';
@@ -26,12 +28,14 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
   const update = useUpdateAsset();
   const vendors = useCompanyOptions({ enabled: !asset }, 'Vendor');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const currencyText = useEquipmentCurrencyText();
   const editing = Boolean(asset);
   const form = useEntityForm({
     initialValues: {
       code: asset?.code ?? '', name: asset?.name ?? '', unit: asset?.default_unit ?? 'hours',
       clientRef: asset?.client_ref ?? '', clientPass: asset?.client_pass_status ?? 'not_required',
-      ownership: 'owned', vendor: '', rate: '', basis: 'day', currency: 'IDR', rentedFrom: '', rentedTo: '',
+      ownership: 'owned', vendor: '', rate: '', basis: 'day', rentedFrom: '', rentedTo: '',
     },
     idPrefix: 'equipment-asset',
     requiredFields: ['code', 'name'],
@@ -49,10 +53,13 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
   });
   const f = (key: 'code' | 'name' | 'clientRef' | 'vendor' | 'rate' | 'rentedFrom' | 'rentedTo') => form.fieldProps(key);
   const rented = !editing && form.values.ownership === 'rented';
+  const governing = useGoverningCurrency({ enabled: rented });
+  const currency = effectiveCurrency(governing, chosen);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     void form.handleSubmit(async (v) => {
+      if (v.ownership === 'rented' && !asset && currency === null) { setSubmitError({ headline: t('equipment:availability.currencyNeeded', 'Wait for the currency, or choose one.') }); return; }
       try {
         if (asset) {
           await update.mutateAsync({
@@ -68,7 +75,7 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
         } else if (v.ownership === 'rented') {
           await createRented.mutateAsync({
             code: v.code.trim(), name: v.name.trim(), default_unit: v.unit as 'hours' | 'days', vendor_id: v.vendor,
-            rate: normalizeLocalizedDecimal(v.rate, 2) ?? v.rate, basis: v.basis as 'hour' | 'day' | 'month', currency: v.currency.trim().toUpperCase(),
+            rate: normalizeLocalizedDecimal(v.rate, 2) ?? v.rate, basis: v.basis as 'hour' | 'day' | 'month', currency: currency as string,
             rented_from: v.rentedFrom, rented_to: v.rentedTo || null,
           });
           toast(t('equipment:assets.createdRented', 'Rented equipment added'), undefined, 'success');
@@ -87,7 +94,7 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
   return (
     <EntityFormModal open title={editing ? t('equipment:assets.editTitle', 'Edit equipment') : t('equipment:assets.newTitle', 'New equipment asset')}
       submitLabel={editing ? t('equipment:assets.save', 'Save') : t('equipment:assets.create', 'Create asset')} onSubmit={submit} onClose={onClose}
-      loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} submitError={submitError}>
+      loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete || (rented && currency === null)} submitError={submitError}>
       <FormGrid>
         <TextField label={t('equipment:assets.code', 'Code')} required code {...f('code')} />
         <TextField label={t('equipment:assets.name', 'Name')} required {...f('name')} />
@@ -108,10 +115,9 @@ export const AssetFormModal: React.FC<{ asset?: EquipmentAssetRow; onClose: () =
         {rented && <>
           <SelectField label={t('equipment:availability.vendor', 'Vendor')} required value={form.values.vendor} error={f('vendor').error} onChange={(v) => form.setValue('vendor', v)}
             options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name }))]} />
-          <NumberField localeAware required label={t('equipment:availability.rate', 'Rate')} {...f('rate')} />
+          <CurrencyAmountField required label={t('equipment:availability.rate', 'Rate')} governing={governing} chosen={chosen} onChoose={setChosen} text={currencyText} {...f('rate')} />
           <SelectField label={t('equipment:availability.basis', 'Rate basis')} value={form.values.basis} onChange={(v) => form.setValue('basis', v)}
             options={[{ value: 'hour', label: t('equipment:availability.hour', 'Hour') }, { value: 'day', label: t('equipment:assets.perDay', 'Per day') }, { value: 'month', label: t('equipment:assets.perMonth', 'Per month') }]} />
-          <TextField label={t('equipment:availability.currency', 'Currency')} value={form.values.currency} onChange={(v) => form.setValue('currency', v)} />
           <DateField label={t('equipment:availability.rentedFrom', 'Rental start')} required {...f('rentedFrom')} />
           <DateField label={t('equipment:availability.rentedTo', 'Rental end (optional)')} {...f('rentedTo')} />
         </>}

@@ -100,6 +100,13 @@
     "sections": "Bagian aset"
   },
   "availability": {
+    "currencyLoading": "Mata uang sedang dimuat. Anda bisa mengisi jumlah; penyimpanan menunggu.",
+    "currencyUnavailable": "Mata uang tidak dapat dimuat. Jumlah Anda tetap ada di form.",
+    "currencyRetry": "Coba lagi",
+    "currencyOther": "Disewa dalam mata uang lain",
+    "currencyChoose": "Pilih mata uang…",
+    "currencyBack": "Pakai mata uang organisasi",
+    "currencyNeeded": "Tunggu mata uangnya, atau pilih salah satu.",
     "countLine_other": "{{count}} mesin",
     "loadedCount": "{{count}} mesin dimuat, masih ada lainnya",
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",

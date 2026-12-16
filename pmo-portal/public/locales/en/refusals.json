@@ -338,7 +338,7 @@
   "TPI_CANCEL_REASON": "Give a reason to cancel this inspection.",
   "TPI_CANCEL_REPORTED": "A reported inspection cannot be cancelled.",
   "TPI_CANCEL_REQUIRED": "This inspection is required for a gate. Report it or waive it instead.",
-  "TPI_ESTIMATE": "An estimate needs its currency.",
+  "TPI_ESTIMATE": "The estimate needs a valid currency and an amount of zero or more with at most 2 decimals.",
   "TPI_EXECUTE": "Record the date the inspection took place.",
   "TPI_EXECUTE_FUTURE": "The inspection date cannot be in the future.",
   "TPI_FILE_APPEND_ONLY": "A removed file cannot be restored. Add it again.",
