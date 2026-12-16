@@ -60,11 +60,9 @@ const BAR_FILL_CLASS: Record<StepState, string> = {
  * project stage journey, the budget-version lifecycle, AND the procurement
  * PR→VQ→PO→GR→VI→Paid lifecycle. `inline` is its compact in-row pip form (table cells).
  *
- * The bar variant wraps its scrollable region in a `relative` container and adds the
- * mobile scroll-fade affordance (AC-IXD-MOBILE-W4-PR3-C4):
- *   - `data-testid="stepper-scroll-container"` on the scrollable div
- *   - a decorative right-edge fade (`data-testid="stepper-fade"`, aria-hidden +
- *     pointer-events-none) signalling "scroll for more steps".
+ * The bar variant never scrolls sideways: steps share one row while each keeps at least 4rem,
+ * and wrap to a second row when they do not fit (six steps on a phone), so every label stays
+ * readable. `data-testid="stepper-scroll-container"` stays as the region's hook.
  */
 export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
   steps,
@@ -108,7 +106,7 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
     );
   }
 
-  // bar variant — even-flex journey bars + the scroll-fade affordance.
+  // bar variant — even journey bars that wrap rather than scroll.
   return (
     // min-w-0 + overflow-hidden prevent the scroll content from inflating the
     // page scrollWidth (R3 fix: items-tab @390 caused 11px horizontal page scroll).
@@ -134,7 +132,7 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
         className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
       >
         <div
-          className="flex items-start gap-2 px-2 pb-1.5 pt-1"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4rem),1fr))] items-start gap-2 px-2 pb-1.5 pt-1"
           role="list"
           aria-label={ariaLabel}
         >
@@ -145,7 +143,7 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
               aria-label={`${s.label}: ${stateLabel[s.state]}`}
               aria-current={s.state === 'current' ? 'step' : undefined}
               className={cn(
-                'jstep flex min-w-[88px] flex-1 flex-col gap-1.5',
+                'jstep flex min-w-0 flex-col gap-1.5',
                 s.state,
               )}
             >
@@ -155,7 +153,7 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
               </span>
               <span
                 className={cn(
-                  'text-control font-semibold leading-tight',
+                  'text-control font-semibold leading-tight [overflow-wrap:break-word]',
                   s.state === 'upcoming' || s.state === 'skipped'
                     ? 'text-muted-foreground'
                     : 'text-foreground',
@@ -171,14 +169,6 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
         </div>
       </div>
 
-      {/* Right-edge scroll-fade affordance (AC-IXD-MOBILE-W4-PR3-C4).
-          Decorative: aria-hidden + pointer-events-none. Same gradient pattern as
-          StatTiles and the Tabs strip — compositor-only, no repaint. */}
-      <div
-        data-testid="stepper-fade"
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-0 h-full w-8 bg-gradient-to-l from-card to-transparent"
-      />
     </div>
   );
 };

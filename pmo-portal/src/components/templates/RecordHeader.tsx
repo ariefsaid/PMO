@@ -142,6 +142,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   // The record template puts the actions top right at every width, as its model does. A drawer keeps them on their own row.
   const actionsOnTitleRow = actionsOnTitleRowProp ?? !isDrawer;
   const Heading = headingLevel === 2 ? 'h2' : 'h1';
+  const unbreakableName = typeof name === 'string' && !/\s/.test(name);
   const [nameOpen, setNameOpen] = React.useState(false);
   const [mobileStatsOpen, setMobileStatsOpen] = React.useState(false);
   const [extraStatsOpen, setExtraStatsOpen] = React.useState(false);
@@ -189,13 +190,17 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             'min-w-0 gap-2',
             statusBelowMetaOnMobile
               ? 'grid grid-cols-[minmax(0,1fr)_auto] items-baseline sm:flex sm:flex-nowrap'
-              : 'flex flex-nowrap items-baseline',
+              // Phone: the status takes its own line under the title when both do not fit, so neither is squeezed.
+              : 'flex flex-nowrap items-baseline max-sm:flex-wrap max-sm:gap-y-1',
           )}>
             <Heading
+              title={unbreakableName ? name as string : undefined}
               className={cn(
-              'min-w-0 text-page font-semibold max-sm:whitespace-normal max-sm:break-words',
+              'min-w-0 text-page font-semibold',
+              // A name with no space (a record number such as MRQ-2612160001) stays whole on one line; others wrap between words.
+              !unbreakableName && 'max-sm:whitespace-normal max-sm:break-words',
               statusBelowMetaOnMobile
-                ? 'col-span-2 row-start-1 break-words sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]'
+                ? cn('col-span-2 row-start-1 sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]', unbreakableName ? 'truncate' : 'break-words')
                 : 'flex-[0_1_auto] truncate',
               clampNameOnMobile && 'max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:leading-7',
               !isDrawer && 'sm:truncate',
