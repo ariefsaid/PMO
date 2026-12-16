@@ -271,7 +271,7 @@ const MaterialRequestNewPage: React.FC = () => {
         <DateField label={t('form.neededBy', 'Needed by')} required value={neededBy} onChange={setNeededBy} min={orgTz ? earliest : undefined} fullWidth
           error={touched && !neededBy ? t('form.neededByRequired', 'Choose the date you need it.') : undefined} />
 
-        <fieldset className="space-y-3">
+        <fieldset className="min-w-0 space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
           {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
           {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}

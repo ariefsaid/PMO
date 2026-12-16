@@ -377,7 +377,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
                     option row; a longer specification takes its own muted line, so two records with one name still differ. */}
                 {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
-                  <span className="flex min-w-0 flex-1 flex-col py-0.5">
+                  // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).
+                  <span className="flex w-0 min-w-0 flex-1 flex-col py-0.5">
                     <span className="truncate">{selected.label}</span>
                     <span className="truncate text-muted-foreground">{selected.sub}</span>
                   </span>
