@@ -3,6 +3,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
 import { type AttachmentRefusal, attachmentRefusal, signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { assertAmountFitsColumn, assertWritableCurrency } from '@/src/lib/currencyWrite';
 import { nullableArg } from './nullableArg';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 
@@ -127,6 +128,9 @@ async function call<T>(p: PromiseLike<{ data: T | null; error: { message: string
 }
 
 export async function createInspection(input: InspectionInput): Promise<string> {
+  // The planning estimate is optional; when present it needs a real currency and an amount the column holds exactly (a blank is null, zero is zero).
+  if ((input.estimate === null) !== (input.estimateCurrency === null)) throw new AppError('An estimate needs its currency', '23514', 'estimate-currency-pair');
+  if (input.estimate !== null) { assertAmountFitsColumn(input.estimate, 'estimate-invalid'); assertWritableCurrency(input.estimateCurrency); }
   const id = await call(supabase.rpc('tpi_create', {
     p_work_order_id: input.workOrderId, p_title: input.title, p_test_kind: nullableArg(input.testKind),
     p_planned_date: input.plannedDate, p_vendor_id: nullableArg(input.vendorId),

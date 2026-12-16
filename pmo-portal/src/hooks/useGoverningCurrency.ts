@@ -1,4 +1,5 @@
 import { useOrgFxContext } from './useOrgFxContext';
+import { isSupportedCurrency, supportedCurrencies } from '@/src/lib/currencyWrite';
 
 /**
  * Which currency a NEW amount is entered in (#3561 #3562 #3563). First hit wins: the record's own currency when it is being
@@ -11,13 +12,7 @@ export type GoverningCurrency =
   | { status: 'error'; retry: () => void };
 
 const CODE = /^[A-Z]{3}$/;
-let iso: Set<string> | null = null;
-export function isSupportedCurrency(code: string): boolean {
-  if (!CODE.test(code)) return false;
-  iso ??= new Set((Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('currency') ?? []);
-  return iso.size === 0 || iso.has(code);
-}
-export const supportedCurrencies = (): string[] => { isSupportedCurrency('IDR'); return [...(iso ?? [])].sort(); };
+export { isSupportedCurrency, supportedCurrencies };
 
 export function useGoverningCurrency({ existing, document, enabled = true }: { existing?: string | null; document?: string | null; enabled?: boolean }): GoverningCurrency {
   const own = existing ?? document ?? null;

@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
+import { assertAmountFitsColumn, assertWritableCurrency } from '@/src/lib/currencyWrite';
 import { candidateKey, type PlanCandidate } from '@/src/lib/billingPlan';
 
 /**
@@ -120,6 +121,11 @@ export async function getPlanSettings(): Promise<PlanSettings> {
 }
 
 export async function savePlanSettings(input: { monthlyTarget: number | null; targetCurrency: string | null; reminderOn: boolean }): Promise<void> {
+  if (input.monthlyTarget !== null) {
+    assertAmountFitsColumn(input.monthlyTarget, 'target-invalid');
+    if (input.targetCurrency === null) throw new AppError('A monthly target needs a currency', 'target-currency-missing');
+    assertWritableCurrency(input.targetCurrency, 'target-currency-unsupported');
+  }
   const { error } = await supabase.rpc('set_billing_plan_settings', {
     p_target: nullableArg(input.monthlyTarget), p_currency: nullableArg(input.targetCurrency), p_reminder_on: input.reminderOn,
   });

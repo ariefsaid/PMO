@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
+import { assertWritableCurrency } from '@/src/lib/currencyWrite';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 
 /**
@@ -45,6 +46,7 @@ export async function listEquipmentProofs(assetIds: string[], date: string): Pro
 }
 export type RentedAssetInput = Omit<RentalTermInput, 'asset_id'> & { code: string; name: string; default_unit: 'hours' | 'days' };
 export async function createRentedAsset(input: RentedAssetInput): Promise<string> {
+  assertWritableCurrency(input.currency);
   return (await call('create_rented_equipment_asset', { p_code: input.code, p_name: input.name, p_unit: input.default_unit,
     p_vendor: input.vendor_id, p_rate: input.rate, p_basis: input.basis, p_currency: input.currency,
     p_from: input.rented_from, p_to: input.rented_to ?? null })) as string;
@@ -84,6 +86,7 @@ export async function listRentalTerms(assetId: string): Promise<RentalTermRow[]>
   }
 }
 export async function saveRentalTerm(term: RentalTermInput): Promise<string> {
+  assertWritableCurrency(term.currency);
   return (await call('save_equipment_rental_term', { p_term: term })) as string;
 }
 export async function endRentalTerm(termId: string, date: string): Promise<void> {
