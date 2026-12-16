@@ -9,15 +9,21 @@ type Fire = (title: string, sub?: string, kind?: 'info' | 'success' | 'warning' 
 let fire: Fire;
 let dismiss: (id: number) => void;
 let clear: () => void;
+/** Settles when the real library module has finished loading (cold on a slow machine: not a fixed tick count). */
+const pending = new Promise<unknown>(() => {});
+let loaded: Promise<unknown> = pending;
 
 const setup = async (mode: 'delayed' | 'fail') => {
   vi.resetModules();
   let open!: () => void;
+  loaded = pending;
   const gate = new Promise<void>((resolve) => { open = resolve; });
   vi.doMock('sonner', async () => {
     if (mode === 'fail') throw new Error('chunk load failed');
     await gate;
-    return await vi.importActual<typeof import('sonner')>('sonner');
+    const actual = vi.importActual<typeof import('sonner')>('sonner');
+    loaded = actual;
+    return await actual;
   });
   const React = await import('react');
   const rtl = await import('@testing-library/react');
@@ -36,6 +42,9 @@ const setup = async (mode: 'delayed' | 'fail') => {
 /** Open the gate, let the real module load finish, then let the library queue its element. */
 const arrive = async (t: Awaited<ReturnType<typeof setup>>, mount = true) => {
   t.open();
+  // The first import of the real module is cold on a loaded machine: wait for it, then let the queue drain.
+  for (let i = 0; i < 20_000 && loaded === pending; i += 1) await t.act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+  await t.act(async () => { await loaded; });
   for (let i = 0; i < 40; i += 1) {
     await t.act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
   }
