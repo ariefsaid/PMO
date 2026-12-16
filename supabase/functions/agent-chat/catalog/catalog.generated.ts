@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "3da1a2eacf63",
+  "version": "62ca29e921e7",
   "entities": [
     {
       "key": "absence_reports",
@@ -7362,6 +7362,16 @@ export const CATALOG: Catalog = {
           }
         },
         {
+          "name": "expectedRevision",
+          "type": "string",
+          "required": false,
+          "maxLength": 64,
+          "description": {
+            "en": "Set by the system from the saved report when an existing report is changed. Leave out.",
+            "id": "Diisi sistem dari laporan tersimpan saat laporan yang ada diubah. Kosongkan."
+          }
+        },
+        {
           "name": "workOrder",
           "type": "uuid",
           "required": true,
@@ -7592,6 +7602,7 @@ export const CATALOG: Catalog = {
           "param": "p",
           "from": [
             "report",
+            "expectedRevision",
             "workOrder",
             "workDate",
             "variant",

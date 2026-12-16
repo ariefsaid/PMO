@@ -52,15 +52,15 @@ select is((select work_order_id from dsr_progress_lines where report_id = (selec
 -- AC-WOS-003: another work order's section, an archived section and a bad id are all refused.
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'r1'),
   'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25770000-0000-0000-0000-000000000011', 'quantity', 1,
-    'section_id', '25770000-0000-0000-0000-000000000b09'))))$$, '23514', 'progress line 1 names a section that is not on this work order',
+    'section_id', '25770000-0000-0000-0000-000000000b09')), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'r1'))))$$, '23514', 'progress line 1 names a section that is not on this work order',
   'AC-WOS-003 a progress line naming a section of another work order is refused');
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'r1'),
   'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25770000-0000-0000-0000-000000000011', 'quantity', 1,
-    'section_id', '25770000-0000-0000-0000-000000000b0a'))))$$, '23514', 'WOS_SECTION_ARCHIVED: an archived section takes no new or moved records',
+    'section_id', '25770000-0000-0000-0000-000000000b0a')), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'r1'))))$$, '23514', 'WOS_SECTION_ARCHIVED: an archived section takes no new or moved records',
   'AC-WOS-006 an archived section takes no new progress line');
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'r1'),
   'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25770000-0000-0000-0000-000000000011', 'quantity', 1,
-    'section_id', 'not-a-uuid'))))$$, '23514', 'progress line 1 names a section that is not on this work order',
+    'section_id', 'not-a-uuid')), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'r1'))))$$, '23514', 'progress line 1 names a section that is not on this work order',
   'a malformed section id is refused, never ignored');
 select is((select count(*)::int from dsr_progress_lines where report_id = (select v from ids where k = 'r1')), 3,
   'the refused saves left the draft unchanged');

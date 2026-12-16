@@ -521,7 +521,11 @@
       "confirm": "Posting"
     },
     "clientMaterialCost": "Dipasok klien: biaya ditetapkan nol.",
-    "clientMaterialWorkOrder": "Untuk $t(common:terms.clientWorkOrder)? Catat pengambilan di $t(common:terms.clientWorkOrder)."
+    "clientMaterialWorkOrder": "Untuk $t(common:terms.clientWorkOrder)? Catat pengambilan di $t(common:terms.clientWorkOrder).",
+    "itemNoMatch": "Tidak ada barang yang cocok dengan \"{{query}}\".",
+    "itemNoneYet": "Belum ada barang yang ditambahkan.",
+    "itemAddLink": "Tambahkan di layar Material (terbuka di tab baru), lalu cari lagi",
+    "itemAskToAdd": "Anda tidak dapat menambah barang. Minta orang yang mengelola material untuk menambahkannya. Formulir ini tetap seperti sekarang."
   },
   "count": {
     "sections": {

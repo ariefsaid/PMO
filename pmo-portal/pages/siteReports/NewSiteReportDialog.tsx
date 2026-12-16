@@ -1,11 +1,12 @@
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { FormGrid } from '@/src/components/blocks/form/Frame';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { CrewPicker, PersonPicker } from './CrewPersonPickers';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
@@ -13,6 +14,7 @@ import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
+import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
 /**
  * Start a report: project, work order, work date (FR-DSR-001). The create carries one client request id for the
@@ -24,13 +26,15 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const crews = useCrews();
-  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
-  const requestId = useRef(crypto.randomUUID());
-  const [projectId, setProjectId] = useState('');
-  const [workOrderId, setWorkOrderId] = useState('');
-  const [workDate, setWorkDate] = useState(todayIso());
-  const [pickedCrew, setPickedCrew] = useState<string | null>(null);
-  const [pickedPerson, setPickedPerson] = useState('');
+  const formScope = orgId && currentUser?.id ? { orgId, userId: currentUser.id } : null;
+  // The choices come back after an interruption (a reload, a closed tab). Only "Start over" or a confirmed create removes them.
+  const [saved] = useState(() => (formScope ? loadNewReportChoices(formScope) : null));
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(saved?.project ?? null);
+  const [projectId, setProjectId] = useState(saved?.project ? saved.projectId : '');
+  const [rawWorkOrderId, setWorkOrderId] = useState(saved?.project ? saved.workOrderId : '');
+  const [workDate, setWorkDate] = useState(saved?.workDate && saved.workDate <= todayIso() ? saved.workDate : todayIso());
+  const [pickedCrew, setPickedCrew] = useState<string | null>(saved?.crewId ?? null);
+  const [rawPerson, setPickedPerson] = useState(saved?.personId ?? '');
   const [error, setError] = useState<string | null>(null);
   const { save } = useDailySiteReportMutations(projectId);
   const workOrders = useQuery({
@@ -44,6 +48,9 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
     enabled: Boolean(orgId),
     staleTime: 300_000,
   });
+  // A restored choice that is no longer on the loaded list (closed work order, removed person) counts as empty, never as a hidden value.
+  const workOrderId = workOrders.data && !workOrders.data.some((w) => w.id === rawWorkOrderId) ? '' : rawWorkOrderId;
+  const pickedPerson = people.data && !people.data.some((p) => p.id === rawPerson) ? '' : rawPerson;
   // Pending, failed and genuinely empty lists say different things; a retry asks again for that read only, and not while it runs.
   const woFailed = Boolean(projectId) && workOrders.isError;
   const workOrderOptions = useMemo(() => (workOrders.data ?? [])
@@ -58,6 +65,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const retryField = useRef<string | null>(null);
   const orderField = fieldId + '-order';
   const personField = fieldId + '-person';
+  const crewField = fieldId + '-crew';
   const feedback = (id: string, read: Parameters<typeof lookupRecovery>[0], message: string, loading: string) => {
     const status = lookupRecovery(read);
     if (!status.visible) return read.isPending ? <span role="status" className="sr-only">{loading}</span> : undefined;
@@ -85,20 +93,35 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
 
   // A foreman's report defaults to the crew they lead; any crew can be chosen, or none.
   const ownCrew = useMemo(() => (crews.data ?? []).find((c) => c.field_controller_id === (currentUser?.id ?? null))?.id ?? '', [crews.data, currentUser?.id]);
-  const crewId = pickedCrew ?? ownCrew;
-  const crewOptions = useMemo(() => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })), [crews.data]);
-  const personOptions = useMemo(() => (people.data ?? []).map((p) => ({ value: p.id, label: p.name })), [people.data]);
+  // A saved crew the person can no longer pick (archived, no longer led or visible) falls back to the default; "No crew" stays.
+  const crewId = pickedCrew && crews.data && !crews.data.some((c) => c.id === pickedCrew) ? ownCrew : pickedCrew ?? ownCrew;
+
+  const hasChoices = Boolean(projectId || rawWorkOrderId || pickedCrew !== null || rawPerson || workDate !== todayIso());
+  useEffect(() => {
+    if (!formScope || !hasChoices) return;
+    saveNewReportChoices(formScope, {
+      projectId, project: pickedProject && pickedProject.id === projectId ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
+      workOrderId: rawWorkOrderId, workDate, crewId: pickedCrew, personId: rawPerson,
+    });
+  }, [formScope?.orgId, formScope?.userId, hasChoices, projectId, pickedProject, rawWorkOrderId, workDate, pickedCrew, rawPerson]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startOver = () => {
+    if (formScope) clearNewReportChoices(formScope);
+    setPickedProject(null); setProjectId(''); setWorkOrderId(''); setWorkDate(todayIso()); setPickedCrew(null); setPickedPerson(''); setError(null);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
     try {
-      const id = await save.mutateAsync({ clientRequestId: requestId.current, workOrderId, workDate,
+      const id = await save.mutateAsync({ clientRequestId: scope ? newReportRequestId(scope) : crypto.randomUUID(), workOrderId, workDate,
         ...(crewId ? { crewId } : {}), ...(!crewId && pickedPerson ? { personId: pickedPerson } : {}), progress: [], idle: [], consumables: [] });
+      if (scope) clearNewReportRequestId(scope);
+      if (formScope) clearNewReportChoices(formScope);
       onCreated(id);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if (code === '23505') setError(t('new.exists', 'A report exists for this date'));
+      if (code === '23505') { if (scope) clearNewReportRequestId(scope); setError(t('new.exists', 'A report exists for this date')); }
       else { const { headline, detail } = classifyMutationError(err); setError(detail ? joinSentences(headline, detail) : headline); }
     }
   };
@@ -134,17 +157,17 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
           options={[{ value: '', label: woLabel }, ...workOrderOptions]}
         />
         <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
-        {crewOptions.length > 0 && (
-          <SelectField label={t('new.crew', 'Crew (optional)')} value={crewId} onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }}
-            options={[{ value: '', label: t('new.noCrew', 'No crew') }, ...crewOptions]} />
+        {(crews.data ?? []).length > 0 && (
+          <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []} read={{ pending: false, error: false, retry: () => undefined }}
+            onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }} />
         )}
-        <SelectField id={personField}
+        <PersonPicker id={personField} value={pickedPerson} people={people.data ?? []}
+          read={{ pending: people.isPending, error: false, retry: () => undefined }}
           helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}
-          label={t('new.person', 'Person (when no crew applies)')} value={pickedPerson}
-          onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }}
-          disabled={Boolean(crewId) || people.isPending || people.isError}
-          options={[{ value: '', label: people.isPending ? t('new.loadingPeople', 'Loading people…') : people.isError ? t('new.unavailable', 'Unavailable') : t('new.noPerson', 'No person') }, ...personOptions]} />
+          disabled={Boolean(crewId) || people.isError}
+          onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }} />
       </FormGrid>
+      {hasChoices && <Button variant="ghost" size="sm" onClick={startOver} data-testid="dsr-new-start-over">{t('new.startOver', 'Start over')}</Button>}
     </EntityFormModal>
   );
 };

@@ -38,7 +38,7 @@ select is((select status from daily_site_reports where id = (select v from ids w
 
 -- hours alone make it a report
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'empty'),
-  'work_order_id', '16200000-0000-0000-0000-0000000000e1', 'work_date', '2026-03-10', 'start_time', '07:00', 'end_time', '16:00'))$$,
+  'work_order_id', '16200000-0000-0000-0000-0000000000e1', 'work_date', '2026-03-10', 'start_time', '07:00', 'end_time', '16:00', 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'empty'))))$$,
   'the author adds hours');
 select lives_ok($$select public.dsr_submit((select v from ids where k = 'empty'))$$, 'a report with hours is sent');
 select is((select status from daily_site_reports where id = (select v from ids where k = 'empty')), 'submitted', 'it is submitted');

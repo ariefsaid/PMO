@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
   refetch: vi.fn(),
   hasNextPage: false,
+  emptyCatalogue: false,
   isError: false,
   byIds: [] as unknown[],
   byIdsCalls: [] as string[][],
@@ -20,7 +21,7 @@ vi.mock('@/src/hooks/useStock', () => ({
   useStockItemSearch: (input: { search: string; tagIds?: string[]; excludeIds?: string[] }, enabled: boolean) => {
     h.searches.push({ input, enabled });
     const all = [row('i1', 'PIP-01', '2 in galvanised'), row('i2', 'PIP-02', '4 in black'), row('i3', 'PIP-03', '6 in galvanised')];
-    const rows = all.filter((r) => !input.search || `${r.code} ${r.name} ${r.description}`.toLowerCase().includes(input.search.toLowerCase()));
+    const rows = h.emptyCatalogue ? [] : all.filter((r) => !input.search || `${r.code} ${r.name} ${r.description}`.toLowerCase().includes(input.search.toLowerCase()));
     return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: h.isError, isFetching: false, isFetchingNextPage: false, hasNextPage: h.hasNextPage, fetchNextPage: h.fetchNextPage, refetch: h.refetch };
   },
   useStockItemsByIds: (ids: string[]) => { h.byIdsCalls.push(ids); return { data: ids.length && !h.byIdsState.isPending && !h.byIdsState.isError ? h.byIds : undefined, ...h.byIdsState }; },
@@ -29,7 +30,7 @@ vi.mock('@/src/hooks/useStock', () => ({
 import { MaterialItemCombobox, materialItemOption } from './MaterialItemCombobox';
 
 beforeEach(() => {
-  h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; vi.clearAllMocks();
+  h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; h.emptyCatalogue = false; vi.clearAllMocks();
   h.byIdsState = { isError: false, isPending: false, isFetching: false, refetch: vi.fn() };
   h.unitsState = { data: [{ id: 'u1', code: 'm' }], isPending: false, isError: false, refetch: vi.fn() };
 });
@@ -187,6 +188,43 @@ describe('MaterialItemCombobox (server search)', () => {
       await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
       await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
       expect(onRetry).toHaveBeenCalled();
+    });
+  });
+
+  describe('a missing material (#3564)', () => {
+    it('a search with no match names the search and offers a permitted creator the Materials screen in a new tab, without touching the value', async () => {
+      const onChange = vi.fn();
+      render(<MaterialItemCombobox label="Item" value={null} onChange={onChange} mayAddMaterial />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'zzz');
+      expect(await screen.findByText(/No item matches "zzz"/)).toBeInTheDocument();
+      const link = screen.getByTestId('material-add-link');
+      expect(link).toHaveAttribute('href', '/stock/materials');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('an empty catalogue is told apart from no match', async () => {
+      h.emptyCatalogue = true;
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(await screen.findByText(/No items have been added yet/)).toBeInTheDocument();
+    });
+
+    it('someone who may not add materials sees no add link, only who to ask, and keeps the form', async () => {
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'zzz');
+      expect(await screen.findByTestId('material-ask-help')).toHaveTextContent('This form stays as it is');
+      expect(screen.queryByTestId('material-add-link')).toBeNull();
+    });
+
+    it('a failed lookup is an error with Retry, not an empty result', async () => {
+      h.isError = true;
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+      expect(screen.queryByTestId('material-missing-help')).toBeNull();
     });
   });
 });

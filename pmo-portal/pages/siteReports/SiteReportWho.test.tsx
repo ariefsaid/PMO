@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -16,6 +16,13 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: { li
 
 import { SiteReportWho } from './SiteReportWho';
 
+
+const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: RegExp) => {
+  await user.click(screen.getByRole('combobox', { name: field }));
+  await user.click(await screen.findByRole('option', { name: option }));
+};
+const clearField = async (user: ReturnType<typeof userEvent.setup>, noun: RegExp) => { await user.click(screen.getByRole('button', { name: noun })); };
+
 const renderIt = (form: { crewId: string; personId: string; areaId: string }, editable = true, onChange = vi.fn()) => {
   render(<QueryClientProvider client={new QueryClient()}><SiteReportWho form={form} editable={editable} onChange={onChange} /></QueryClientProvider>);
   return onChange;
@@ -24,7 +31,7 @@ const renderIt = (form: { crewId: string; personId: string; areaId: string }, ed
 describe('SiteReportWho', () => {
   it('AC-SRC-001 choosing a crew sets it and clears any person', async () => {
     const onChange = renderIt({ crewId: '', personId: 'p1', areaId: '' });
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Crew' }), 'c1');
+    await pickFrom(userEvent.setup(), /^Crew$/, /Pipe crew/);
     expect(onChange).toHaveBeenCalledWith({ crewId: 'c1', personId: '' });
   });
 
@@ -36,7 +43,24 @@ describe('SiteReportWho', () => {
 
   it('AC-SRC-001 with no crew a named person can be chosen', async () => {
     const onChange = renderIt({ crewId: '', personId: '', areaId: '' });
-    await userEvent.selectOptions(await screen.findByRole('option', { name: 'Sari' }).then(() => screen.getByRole('combobox', { name: /Person/ })), 'p1');
+    await pickFrom(userEvent.setup(), /Person/, /Sari/);
+    expect(onChange).toHaveBeenCalledWith({ personId: 'p1' });
+  });
+
+  it('a saved crew that the list no longer offers stays selected and visible, and a saved person likewise', async () => {
+    renderIt({ crewId: 'c-old', personId: '', areaId: '' });
+    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('Saved crew (no longer on the list)');
+    cleanup();
+    renderIt({ crewId: '', personId: 'p-old', areaId: '' });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Saved person (no longer on the list)'));
+  });
+
+  it('a person is found by typing the staff code, and a crew by its name', async () => {
+    const onChange = renderIt({ crewId: '', personId: '', areaId: '' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: /Person/ }));
+    await user.type(await screen.findByRole('combobox', { name: /search/i }), 'P-1');
+    await user.click(await screen.findByRole('option', { name: /Sari/ }));
     expect(onChange).toHaveBeenCalledWith({ personId: 'p1' });
   });
 
@@ -63,6 +87,6 @@ describe('SiteReportWho', () => {
   it('a read-only report that names a crew shows it, fixed', () => {
     renderIt({ crewId: 'c1', personId: '', areaId: '' }, false);
     expect(screen.getByRole('combobox', { name: 'Crew' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveValue('c1');
+    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('CR-1 · Pipe crew');
   });
 });
