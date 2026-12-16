@@ -54,6 +54,11 @@ const mount = (managerId: string | null = 'u-pm') => {
   return render(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 };
 
+it('the cost account field fills the width of its row', () => {
+  mount();
+  expect(screen.getByRole('combobox', { name: 'Cost account' }).closest('div.flex-col')).toHaveClass('w-full');
+});
+
 it('AC-ODC-050 the project\'s own manager picks a cost account from the plan and links it', async () => {
   mount();
   await pickOption(screen.getByRole('combobox', { name: 'Cost account' }), 'PRJ-2 Bridge Two');
