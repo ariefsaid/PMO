@@ -58205,22 +58205,27 @@
     },
     {
       "schema": "public",
-      "name": "search_record_references",
-      "arguments": "p_query text, p_limit integer DEFAULT 8",
-      "argumentNames": [
-        "p_query",
-        "p_limit"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "search_receiving_orders",
       "arguments": "p_query text DEFAULT NULL::text, p_offset integer DEFAULT 0, p_order_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
         "p_query",
         "p_offset",
-        "p_order_id"
+        "p_order_id",
+        "id",
+        "number",
+        "title",
+        "project_name",
+        "supplier_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "search_record_references",
+      "arguments": "p_query text, p_limit integer DEFAULT 8",
+      "argumentNames": [
+        "p_query",
+        "p_limit"
       ],
       "execute": true
     },
