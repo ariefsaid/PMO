@@ -3,6 +3,7 @@
 // with two lines, sets one to a work order (category Project) and one to overhead (no work order, category Overhead);
 // after saving, each line shows its own category.
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption } from './helpers';
 import { cleanupAll, need, ORG_ID, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -33,7 +34,8 @@ test('JOB-PU2 the Buyer sets one line to a work order and one to overhead, and e
       await addRow.getByRole('button', { name: /add line item/i }).click();
     }
     // Line one is for the work order; line two stays on no work order (overhead).
-    await page.getByTestId('line-plan-section').getByRole('combobox', { name: `Work order for ${run} site pipe` }).selectOption({ label: `WO-${run}` });
+    const linePlan = page.getByTestId('line-plan-section');
+    await pickComboboxOption(linePlan, page, new RegExp(`^Work order for ${run} site pipe$`), new RegExp(`^WO-${run}$`));
     const planning = page.getByTestId('line-plan-section');
     const rowOf = (name: string) => planning.getByRole('row').filter({ hasText: name });
     await rowOf(`${run} site pipe`).getByLabel('Line category').selectOption({ label: 'Project' });

@@ -33,6 +33,7 @@ export const SEARCH_SURFACE_MODULES = {
   'stock-transfers': 'stock',
   'stock-usage-standards': 'stock',
   'timesheet-review-list': 'timesheets',
+  'work-order-picker': 'procurement',
   'work-order-documents': 'workOrders',
   'work-order-quantity-changes': 'workOrders',
   'work-order-site-reports': 'workOrders',
