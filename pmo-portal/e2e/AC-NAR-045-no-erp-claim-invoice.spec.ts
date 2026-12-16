@@ -112,7 +112,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
 
   // The next step is the evidence.
   const evidenceForm = page.getByRole('dialog');
-  await evidenceForm.getByLabel(localized('Evidence document', 'Dokumen bukti')).selectOption(documentId);
+  await pickComboboxOption(evidenceForm, page, /^(?:Evidence document|Dokumen bukti)/i, new RegExp(`${tag} progress report`));
   await evidenceForm.getByRole('button', { name: localizedExact('Attach', 'Lampirkan') }).click();
   await expect(evidenceForm).toBeHidden({ timeout: 15_000 });
 

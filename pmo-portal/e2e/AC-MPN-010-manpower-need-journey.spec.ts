@@ -5,7 +5,7 @@
  * Goal oracle: the figures on the need card are the ones the checklist implies, and the need ends as Met.
  */
 import { test, expect } from '@playwright/test';
-import { signIn, visibleToast } from './helpers';
+import { signIn, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { need, orgToday, ORG_ID, serviceClient } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 
@@ -35,7 +35,7 @@ test('AC-MPN-010 a need shows filled, in progress and open from the checklist an
   await page.goto('/crews?view=manpower');
   await page.getByRole('button', { name: 'Record a need' }).first().click();
   const form = page.getByRole('dialog');
-  await form.getByRole('combobox', { name: /Project/ }).selectOption(projectId);
+  await pickComboboxOption(form, page, /^Project/, exactly(`${run} A`), `${run} A`);
   await form.getByRole('combobox', { name: /Position/ }).selectOption({ label: `${run} Welder` });
   await form.getByLabel(/Headcount/).fill('2');
   await form.getByRole('button', { name: 'Record need' }).click();
