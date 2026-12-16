@@ -52,6 +52,8 @@ export function readMetadata(metadata: NotificationRow['metadata']): Notificatio
 }
 
 export function entityRoute(entity: NotificationEntity | undefined): string | null {
+  // #3564: a missing-material request opens the Materials screen with the New item form already holding the requested name.
+  if (entity?.type === 'missing_material_request' && entity.label) return `/stock/materials?newItem=${encodeURIComponent(entity.label)}`;
   if (entity?.type && ENTITY_LIST_ROUTE[entity.type]) return ENTITY_LIST_ROUTE[entity.type];
   if (!entity?.type || !entity.id) return null;
   const base = ENTITY_ROUTE_BASE[entity.type];

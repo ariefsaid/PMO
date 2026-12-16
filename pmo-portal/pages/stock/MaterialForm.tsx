@@ -17,7 +17,7 @@ interface Values { code: string; name: string; unitId: string; leadTime: string;
  * Add or edit one material (#3275, moved out of Stock setup with the item list). The near-duplicate
  * warning (PU13, #2692) is advisory: it shows the existing item, and never blocks the save.
  */
-const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean; onClose: () => void; onDone: (isEdit: boolean) => void }> = ({ item, tagsEnabled, onClose, onDone }) => {
+const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean; initialName?: string; onClose: () => void; onDone: (isEdit: boolean) => void }> = ({ item, tagsEnabled, initialName, onClose, onDone }) => {
   const { t } = useTranslation('stock');
   const m = useStockMasterMutations();
   const refusal = useRefusalText();
@@ -43,7 +43,7 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
   };
   const form = useEntityForm<Values>({
     initialValues: {
-      code: item?.code ?? '', name: item?.name ?? '', unitId: item?.unit_id ?? '',
+      code: item?.code ?? '', name: item?.name ?? initialName ?? '', unitId: item?.unit_id ?? '',
       leadTime: item?.lead_time_days == null ? '' : String(item.lead_time_days), tagId: item?.tag_id ?? '',
       consumable: item?.consumable === true, needsQualityCheck: item?.needs_quality_check === true,
       needsHeatNumber: item?.needs_heat_number === true,

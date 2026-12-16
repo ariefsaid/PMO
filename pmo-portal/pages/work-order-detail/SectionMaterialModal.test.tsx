@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   alloc: {} as Q, items: {} as Q, units: {} as Q, plans: {} as Q,
   refetch: { alloc: vi.fn(), items: vi.fn(), units: vi.fn(), plans: vi.fn() },
 }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useSectionAllocations: () => ({ data: h.allocationsPending ? undefined : h.allocations, isPending: h.allocationsPending, isError: false, refetch: h.refetch.alloc, ...h.alloc }),
   useSetAllocation: () => ({ mutateAsync: h.set, isPending: false }),

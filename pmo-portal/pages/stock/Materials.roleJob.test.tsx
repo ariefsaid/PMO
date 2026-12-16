@@ -134,4 +134,18 @@ describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => 
     await user.click(await screen.findByRole('option', { name: 'Required' }));
     await vi.waitFor(() => expect(h.master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: true })));
   });
+
+  it('#3564 a maintainer who opens a missing-material request gets the New item form holding the requested name, and nothing is created', async () => {
+    renderPage('/stock/materials?newItem=Galvanised%20elbow%202%20in');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByDisplayValue('Galvanised elbow 2 in')).toBeInTheDocument();
+    expect(h.master.createItem).not.toHaveBeenCalled();
+  });
+
+  it('#3564 someone who may not add materials opening that address gets no form', async () => {
+    h.may = () => false;
+    renderPage('/stock/materials?newItem=Galvanised%20elbow');
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

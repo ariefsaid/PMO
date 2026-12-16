@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -103,10 +104,18 @@ const Materials: React.FC = () => {
   const balanceState = balanceRetry.visible ? t('materialList.balanceMissing', 'Unavailable')
     : onHand.isPending ? t('materialList.balanceLoading', 'Loading…') : undefined;
 
-  const [form, setForm] = useState<{ item: StockItemPageRow | null } | null>(null);
+  const [form, setForm] = useState<{ item: StockItemPageRow | null; initialName?: string } | null>(null);
+  // #3564: a maintainer who opens a missing-material request lands here with the requested name; the New item form opens holding it. Nothing is created until they save.
+  const [params, setParams] = useSearchParams();
+  const requestedName = params.get('newItem');
   const [archiveTarget, setArchiveTarget] = useState<StockItemPageRow | null>(null);
 
   const canCreate = may('create', 'stockItem', ctx);
+  useEffect(() => {
+    if (!requestedName) return;
+    if (canCreate) setForm({ item: null, initialName: requestedName });
+    const next = new URLSearchParams(params); next.delete('newItem'); setParams(next, { replace: true });
+  }, [requestedName, canCreate]); // eslint-disable-line react-hooks/exhaustive-deps
   const canEdit = may('edit', 'stockItem', ctx);
   const canArchive = may('archive', 'stockItem', ctx);
 
@@ -315,6 +324,7 @@ const Materials: React.FC = () => {
       {form && (
         <MaterialForm
           item={form.item}
+          initialName={form.initialName}
           tagsEnabled={tagsEnabled}
           onClose={() => setForm(null)}
           onDone={(isEdit) => {

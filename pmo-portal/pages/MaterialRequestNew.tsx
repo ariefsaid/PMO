@@ -1,4 +1,5 @@
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
+import { usePermission } from '@/src/auth/usePermission';
 import React, { useMemo, useState } from 'react';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
@@ -37,6 +38,7 @@ const newLine = (): FormLine => ({ key: crypto.randomUUID(), itemId: '', quantit
  * 44px targets. The plan figures are advisory; mrq_submit re-checks them and the cut-off server-side.
  */
 const MaterialRequestNewPage: React.FC = () => {
+  const may = usePermission();
   const { t } = useTranslation('materialRequests');
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -257,7 +259,7 @@ const MaterialRequestNewPage: React.FC = () => {
               : unitRead.isPending ? t('form.unitsLoading', 'Loading units…') : t('form.unitMissing', 'Unit unavailable for this item.');
             return (
               <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
-                <MaterialItemCombobox label={t('form.item', 'Item')} required value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
+                <MaterialItemCombobox mayAddMaterial={may('create', 'stockItem')} label={t('form.item', 'Item')} required value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
                   error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
                 <TextField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required inputMode="decimal" helper={unitHint && <span role="status">{unitHint}</span>}
                   value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
