@@ -146,4 +146,34 @@ begin
   return v_row;
 end; $$;
 
+create or replace function public.set_billing_plan_month_target(p_month date, p_target numeric) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org_id();
+  v_m   date;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  if public.auth_role() is null or public.auth_role() not in ('Admin','Finance') then
+    raise exception 'only Finance or an Admin can set the billing plan' using errcode = '42501';
+  end if;
+  if p_month is null then
+    raise exception 'a month is required' using errcode = '22023', detail = 'month-missing';
+  end if;
+  v_m := date_trunc('month', p_month)::date;
+  if p_target is null then
+    delete from public.billing_plan_month_targets where org_id = v_org and month = v_m;
+    return;
+  end if;
+  if not (p_target >= 0 and p_target < 1000000000000) then
+    raise exception 'a monthly target is zero or more' using errcode = '23514', detail = 'target-invalid';
+  end if;
+  if not exists (select 1 from public.org_billing_plan_settings s where s.org_id = v_org and s.target_currency is not null) then
+    raise exception 'set the target currency first' using errcode = '23514', detail = 'target-currency-missing';
+  end if;
+  insert into public.billing_plan_month_targets (org_id, month, target, updated_by, updated_at)
+  values (v_org, v_m, round(p_target, 2), auth.uid(), now())
+  on conflict (org_id, month) do update set target = excluded.target, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+end; $$;
+
 drop function if exists public.is_iso_currency(text);

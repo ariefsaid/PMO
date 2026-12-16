@@ -8,10 +8,12 @@
 --   * set_billing_plan_settings refuses a code not on the list, and refuses to change the currency of an existing target (default or month
 --     target) while an amount remains (detail target-currency-locked). An unchanged currency, a reminder-only save and a first target are unaffected.
 --     Clearing the default target now keeps the currency while month targets remain, instead of orphaning them.
+--   * set_billing_plan_settings and set_billing_plan_month_target (restated from 1375 with the field-account guard and search_path) take one
+--     org-scoped transaction lock before they read, so two concurrent writers cannot both pass the currency check. Proven by 2993_billing_target_currency_race.
 -- The restated bodies are the newest ones (2667, 1180, 1375) plus the first-statement field-account guard 1461/1480 added to the live bodies
 -- (assert_not_light) and the search_path 2690 set. Grants stay as they are: create or replace does not touch them. No role or RLS change.
 -- drops: set_billing_plan_settings(numeric,text,boolean) | "values (v_org, round(p_target, 2), case when p_target is null then null else v_cur end, p_reminder_on, auth.uid(), now())" | the stored currency keeps the existing label while month targets remain
--- Proven by supabase/tests/2993_iso_currency_rentals, 2993_estimate_precision and 2993_billing_target_currency_lock (.test.sql). Reverse: rollback/2993_currency_write_boundary_down.sql
+-- Proven by supabase/tests/2993_iso_currency_rentals, 2993_estimate_precision, 2993_billing_target_currency_lock and 2993_billing_target_currency_race (.test.sql). Reverse: rollback/2993_currency_write_boundary_down.sql
 
 create or replace function public.is_iso_currency(p text) returns boolean
   language sql immutable parallel safe set search_path = public, pg_temp as $$
@@ -170,6 +172,9 @@ begin
   if public.auth_role() is null or public.auth_role() not in ('Admin','Finance') then
     raise exception 'only Finance or an Admin can set the billing plan' using errcode = '42501';
   end if;
+  -- 2993: one writer at a time per organisation for everything the target currency rule reads or changes (the settings row and the month
+  -- targets). Both writers take this same lock before they read; without it two calls both see the old currency and both win.
+  perform pg_advisory_xact_lock(hashtextextended('billing-plan:' || v_org::text, 0));
   if p_reminder_on is null then
     raise exception 'the reminder must be on or off' using errcode = '22023', detail = 'reminder-missing';
   end if;
@@ -201,6 +206,39 @@ begin
     updated_by = excluded.updated_by, updated_at = excluded.updated_at
   returning * into v_row;
   return v_row;
+end; $$;
+
+create or replace function public.set_billing_plan_month_target(p_month date, p_target numeric) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.auth_org_id();
+  v_m   date;
+begin
+  perform public.assert_not_light();   -- 1480 put this first statement in the live body; restated so it stays
+  perform public.assert_is_active_member();
+  if public.auth_role() is null or public.auth_role() not in ('Admin','Finance') then
+    raise exception 'only Finance or an Admin can set the billing plan' using errcode = '42501';
+  end if;
+  -- 2993: one writer at a time per organisation for everything the target currency rule reads or changes (the settings row and the month
+  -- targets). Both writers take this same lock before they read; without it two calls both see the old currency and both win.
+  perform pg_advisory_xact_lock(hashtextextended('billing-plan:' || v_org::text, 0));
+  if p_month is null then
+    raise exception 'a month is required' using errcode = '22023', detail = 'month-missing';
+  end if;
+  v_m := date_trunc('month', p_month)::date;
+  if p_target is null then
+    delete from public.billing_plan_month_targets where org_id = v_org and month = v_m;
+    return;
+  end if;
+  if not (p_target >= 0 and p_target < 1000000000000) then
+    raise exception 'a monthly target is zero or more' using errcode = '23514', detail = 'target-invalid';
+  end if;
+  if not exists (select 1 from public.org_billing_plan_settings s where s.org_id = v_org and s.target_currency is not null) then
+    raise exception 'set the target currency first' using errcode = '23514', detail = 'target-currency-missing';
+  end if;
+  insert into public.billing_plan_month_targets (org_id, month, target, updated_by, updated_at)
+  values (v_org, v_m, round(p_target, 2), auth.uid(), now())
+  on conflict (org_id, month) do update set target = excluded.target, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
 end; $$;
 
 comment on function public.is_iso_currency(text) is '#3551: true for a current ISO 4217 currency code (upper case). Used by the new-write checks only.';
