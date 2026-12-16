@@ -43,6 +43,8 @@ test('#3566 a project manager cancels Move leftover and lands back on the work o
     await postReceive(admin, siteId, item.id, '10', '25');
     const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID, work_order_id: woId }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }], p_post: true });
     if (issue.error) throw issue.error;
+    // The work order is named by the cost attribution, as the issue form does right after it saves.
+    expect((await admin.rpc('set_cost_attribution', { p_source: 'stock_document', p_ids: [issue.data], p_work_order_id: woId, p_discipline_id: null })).error).toBeNull();
     expect((await admin.rpc('set_stock_wo_transfers', { p_on: true })).error).toBeNull();
 
     mkdirSync(PICTURES, { recursive: true });
