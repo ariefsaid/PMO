@@ -564,7 +564,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       )}
       {creating && projectChoices.data && (
         <React.Suspense fallback={<span role="status">{ts('ui.listState.loading', 'Loading…')}</span>}>
-        <NewWorkOrderModal refreshProjects={async () => { const result = await projectChoices.refetch(); if (result.error) throw result.error; }} projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => { setCreating(false); window.setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) newOrderRef.current?.focus(); }, 0); }} />
+        <NewWorkOrderModal refreshProjects={async () => { const result = await projectChoices.refetch(); if (result.error) throw result.error; }} projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => { setCreating(false); window.setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || a.getAttribute('tabindex') === '-1') newOrderRef.current?.focus(); }, 0); }} />
         </React.Suspense>
       )}
       {(projectId || values.project) && (
