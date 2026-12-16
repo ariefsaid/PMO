@@ -63,26 +63,33 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
     await expect(page).toHaveURL(/\/equipment\?view=hours/);
     await page.getByRole('button', { name: 'Add row' }).click();
 
-    // Machine picker: the familiar name fills the first page of 25 and the wanted machine is not on it.
+    // Machine picker. Scoped to its own dialog and listbox: the row form also holds a native Kind select whose Work and Standby
+    // options a page-wide option count would include (first native run, R14). Names are the captured ones: dialog "Equipment",
+    // search "Search machines", list "machines".
     await page.getByRole('combobox', { name: 'Equipment', exact: true }).click();
-    const search = page.getByRole('combobox', { name: /search/i });
-    await search.fill(familiarAsset);
-    await expect(page.getByRole('option', { name: new RegExp(`000-${run}-01\\b`) })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('option', { name: new RegExp(`000-${run}-${pad(COUNT)}\\b`) })).toHaveCount(0);
+    const machineDialog = page.getByRole('dialog', { name: 'Equipment', exact: true });
+    const machineSearch = machineDialog.getByRole('combobox', { name: 'Search machines' });
+    const machines = machineDialog.getByRole('listbox', { name: 'machines' });
+    await machineSearch.fill(familiarAsset);
+    await expect(machines.getByRole('option', { name: new RegExp(`000-${run}-01\\b`) })).toBeVisible({ timeout: 20_000 });
+    await expect(machines.getByRole('option', { name: new RegExp(`000-${run}-${pad(COUNT)}\\b`) })).toHaveCount(0);
     // The distinguishing code reaches it on the server; the archived look-alike is never offered.
-    await search.fill(wantedAsset.code as string);
-    await expect(page.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
-    await page.getByRole('option', { name: new RegExp(escape(wantedAsset.code as string)) }).click();
+    await machineSearch.fill(wantedAsset.code as string);
+    await expect(machines.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
+    await machines.getByRole('option', { name: new RegExp(escape(wantedAsset.code as string)) }).click();
 
-    // Project picker: same, with the client code; the Declined look-alike is never offered (the picker offers on-hand and internal projects only).
-    await page.getByRole('combobox', { name: 'Project' }).click();
-    const projectSearch = page.getByRole('combobox', { name: /search/i });
+    // Project picker: same structure, dialog "Project", search "Search projects", list "projects". The Declined look-alike is never
+    // offered (the picker offers on-hand and internal projects only).
+    await page.getByRole('combobox', { name: 'Project', exact: true }).click();
+    const projectDialog = page.getByRole('dialog', { name: 'Project', exact: true });
+    const projectSearch = projectDialog.getByRole('combobox', { name: 'Search projects' });
+    const projects = projectDialog.getByRole('listbox', { name: 'projects' });
     await projectSearch.fill(familiarProject);
-    await expect(page.getByRole('option', { name: new RegExp(`${escape(familiarProject)} 01\\b`) })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('option', { name: new RegExp(`${escape(familiarProject)} ${pad(COUNT)}\\b`) })).toHaveCount(0);
+    await expect(projects.getByRole('option', { name: new RegExp(`${escape(familiarProject)} 01\\b`) })).toBeVisible({ timeout: 20_000 });
+    await expect(projects.getByRole('option', { name: new RegExp(`${escape(familiarProject)} ${pad(COUNT)}\\b`) })).toHaveCount(0);
     await projectSearch.fill(wantedProject.code as string);
-    await expect(page.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
-    await page.getByRole('option', { name: new RegExp(escape(wantedProject.name as string)) }).click();
+    await expect(projects.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
+    await projects.getByRole('option', { name: new RegExp(escape(wantedProject.name as string)) }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     // Failure first: 25 hours is refused in words and nothing is stored.
