@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { addBuilderFilter } from './filter-builder';
+import { chooseOption } from '../helpers';
 
 export const whLabel = (w: { code: string; name: string }) => `${w.code} - ${w.name}`;
 
@@ -21,8 +22,8 @@ export async function searchStock(page: Page, code: string) {
 
 export async function postTransfer(page: Page, from: { code: string; name: string }, to: { code: string; name: string }, itemCode: string, qty: string) {
   await page.goto('/stock/new/transfer');
-  await page.getByLabel('From warehouse').selectOption({ label: whLabel(from) });
-  await page.getByLabel('To warehouse').selectOption({ label: whLabel(to) });
+  await chooseOption(page, page, /^From warehouse/, whLabel(from), from.name);
+  await chooseOption(page, page, /^To warehouse/, whLabel(to), to.name);
   await chooseItem(page, itemCode);
   await page.getByLabel(/^Quantity/).fill(qty);
   await page.getByRole('button', { name: 'Post stock transfer' }).click();
