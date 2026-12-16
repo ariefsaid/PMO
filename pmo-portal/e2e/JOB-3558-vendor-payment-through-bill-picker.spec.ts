@@ -39,7 +39,8 @@ test('JOB-3558 Finance pays the chosen supplier bill through the searchable bill
     await finance.signIn(page);
     await page.goto(`/procurement/${purchaseId}`);
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 30_000 });
-    await page.getByRole('button', { name: /add payment record/i }).click();
+    await page.getByRole('button', { name: 'Record another document' }).click();
+    await page.getByRole('menuitem', { name: /payment/i }).click();
 
     // The bill is chosen from the searchable picker: search narrows to the one bill.
     const picker = page.getByRole('combobox', { name: /links to invoice/i });
