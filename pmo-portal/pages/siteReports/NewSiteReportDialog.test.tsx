@@ -29,6 +29,13 @@ const pickProject = async (user: ReturnType<typeof userEvent.setup>, id: string)
   await user.click(await screen.findByRole('option', { name: new RegExp(row.name) }));
 };
 
+
+const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: RegExp) => {
+  await user.click(screen.getByRole('combobox', { name: field }));
+  await user.click(await screen.findByRole('option', { name: option }));
+};
+const clearField = async (user: ReturnType<typeof userEvent.setup>, noun: RegExp) => { await user.click(screen.getByRole('button', { name: noun })); };
+
 const open = async () => {
   const user = userEvent.setup();
   const onCreated = vi.fn();
@@ -49,14 +56,14 @@ beforeEach(() => {
 describe('NewSiteReportDialog crew', () => {
   it('AC-SRC-007 a foreman\'s report defaults to the crew they lead', async () => {
     const { user } = await open();
-    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c2');
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('Own crew');
     await user.click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ workOrderId: 'w1', crewId: 'c2' })));
   });
 
   it('AC-SRC-007 the foreman may pick another crew, or none', async () => {
     const { user } = await open();
-    await user.selectOptions(screen.getByRole('combobox', { name: /Crew/ }), '');
+    await clearField(user, /Clear crew/i);
     await user.click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalled());
     expect(h.save.mock.calls[0][0]).not.toHaveProperty('crewId');
@@ -65,14 +72,13 @@ describe('NewSiteReportDialog crew', () => {
   it('AC-SRC-007 someone who leads no crew starts with no crew', async () => {
     h.userId = 'u2';
     await open();
-    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
   });
 
   it('AC-SRC-008 a new report can name a person when no crew applies', async () => {
     const { user } = await open();
-    await user.selectOptions(screen.getByRole('combobox', { name: /Crew/ }), '');
-    const person = await screen.findByRole('combobox', { name: /Person/ });
-    await user.selectOptions(person, 'p1');
+    await clearField(user, /Clear crew/i);
+    await pickFrom(user, /Person/, /Roster person/);
     await user.click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ workOrderId: 'w1', personId: 'p1' })));
     expect(h.save.mock.calls[0][0]).not.toHaveProperty('crewId');
@@ -186,12 +192,12 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
 
   it('brings back the choices after the dialog is closed, and a confirmed create removes them', async () => {
     const first = await open();
-    await first.user.selectOptions(screen.getByRole('combobox', { name: /Crew/ }), 'c1');
+    await pickFrom(first.user, /Crew/, /Other crew/);
     first.view.unmount();
     const view = again();
     expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent('Pipeline');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
-    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c1');
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('Other crew');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalled());
     await waitFor(() => expect(choiceKeys()).toEqual([]));
@@ -219,14 +225,14 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
     again();
     await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
     expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c2');
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('Own crew');
   });
 
   it('a saved "No crew" with a person is restored as chosen', async () => {
     seed({ workOrderId: 'w1', crewId: '', personId: 'p1' });
     again();
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
-    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveValue('p1'));
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Roster person'));
   });
 });

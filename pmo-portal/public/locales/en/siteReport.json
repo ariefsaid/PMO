@@ -199,7 +199,8 @@
     "loadingPeople": "Loading people…",
     "peopleError": "Couldn't load people.",
     "retryPeople": "Retry",
-    "startOver": "Start over"
+    "startOver": "Start over",
+    "loadingCrew": "Loading crew…"
   },
   "newReport": "New report",
   "note": {
@@ -363,7 +364,10 @@
     "areaDefault": "The work order's area",
     "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area.",
     "crewGone": "Saved crew (no longer on the list)",
-    "personGone": "Saved person (no longer on the list)"
+    "personGone": "Saved person (no longer on the list)",
+    "crewSearch": "Search by crew code or name",
+    "personSearch": "Search by name or staff code",
+    "unnamedPerson": "Unnamed person"
   },
   "woSection": {
     "title": "Site reports",

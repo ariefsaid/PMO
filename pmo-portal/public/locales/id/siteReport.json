@@ -199,7 +199,8 @@
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",
     "retryPeople": "Coba lagi",
-    "startOver": "Mulai dari awal"
+    "startOver": "Mulai dari awal",
+    "loadingCrew": "Memuat regu…"
   },
   "newReport": "Laporan baru",
   "note": {
@@ -363,7 +364,10 @@
     "areaDefault": "Wilayah perintah kerja",
     "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja.",
     "crewGone": "Regu tersimpan (tidak lagi ada di daftar)",
-    "personGone": "Orang tersimpan (tidak lagi ada di daftar)"
+    "personGone": "Orang tersimpan (tidak lagi ada di daftar)",
+    "crewSearch": "Cari dengan kode atau nama regu",
+    "personSearch": "Cari dengan nama atau kode staf",
+    "unnamedPerson": "Orang tanpa nama"
   },
   "woSection": {
     "title": "Laporan lapangan",

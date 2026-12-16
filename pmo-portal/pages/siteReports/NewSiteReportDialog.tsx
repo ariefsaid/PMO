@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { CrewPicker, PersonPicker } from './CrewPersonPickers';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
@@ -64,6 +65,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const retryField = useRef<string | null>(null);
   const orderField = fieldId + '-order';
   const personField = fieldId + '-person';
+  const crewField = fieldId + '-crew';
   const feedback = (id: string, read: Parameters<typeof lookupRecovery>[0], message: string, loading: string) => {
     const status = lookupRecovery(read);
     if (!status.visible) return read.isPending ? <span role="status" className="sr-only">{loading}</span> : undefined;
@@ -93,8 +95,6 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const ownCrew = useMemo(() => (crews.data ?? []).find((c) => c.field_controller_id === (currentUser?.id ?? null))?.id ?? '', [crews.data, currentUser?.id]);
   // A saved crew the person can no longer pick (archived, no longer led or visible) falls back to the default; "No crew" stays.
   const crewId = pickedCrew && crews.data && !crews.data.some((c) => c.id === pickedCrew) ? ownCrew : pickedCrew ?? ownCrew;
-  const crewOptions = useMemo(() => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })), [crews.data]);
-  const personOptions = useMemo(() => (people.data ?? []).map((p) => ({ value: p.id, label: p.code ? `${p.name} · ${p.code}` : p.name })), [people.data]);
 
   const hasChoices = Boolean(projectId || rawWorkOrderId || pickedCrew !== null || rawPerson || workDate !== todayIso());
   useEffect(() => {
@@ -157,16 +157,15 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
           options={[{ value: '', label: woLabel }, ...workOrderOptions]}
         />
         <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
-        {crewOptions.length > 0 && (
-          <SelectField label={t('new.crew', 'Crew (optional)')} value={crewId} onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }}
-            options={[{ value: '', label: t('new.noCrew', 'No crew') }, ...crewOptions]} />
+        {(crews.data ?? []).length > 0 && (
+          <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []} read={{ pending: false, error: false, retry: () => undefined }}
+            onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }} />
         )}
-        <SelectField id={personField}
+        <PersonPicker id={personField} value={pickedPerson} people={people.data ?? []}
+          read={{ pending: people.isPending, error: false, retry: () => undefined }}
           helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}
-          label={t('new.person', 'Person (when no crew applies)')} value={pickedPerson}
-          onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }}
-          disabled={Boolean(crewId) || people.isPending || people.isError}
-          options={[{ value: '', label: people.isPending ? t('new.loadingPeople', 'Loading people…') : people.isError ? t('new.unavailable', 'Unavailable') : t('new.noPerson', 'No person') }, ...personOptions]} />
+          disabled={Boolean(crewId) || people.isError}
+          onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }} />
       </FormGrid>
       {hasChoices && <Button variant="ghost" size="sm" onClick={startOver} data-testid="dsr-new-start-over">{t('new.startOver', 'Start over')}</Button>}
     </EntityFormModal>
