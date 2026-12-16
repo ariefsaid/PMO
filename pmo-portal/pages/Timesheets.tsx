@@ -1,5 +1,5 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
-import { projectCodedPickerLabel } from '@/src/lib/projectDisplayName';
+import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatNumberMax2 } from '@/src/lib/format';
 import { useApproverName } from '@/src/hooks/useApproverName';
@@ -7,7 +7,7 @@ import { TimesheetGrid } from '@/src/components/blocks/TimesheetGrid';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -41,9 +41,6 @@ import { TimesheetRowAttribution } from './timesheets/TimesheetRowAttribution';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
-
-// RF-061: recognizable code + short title in the picker; the added row shows the full name.
-const PICKER_NAME_MAX = 36;
 
 const TimesheetsPage: React.FC = () => {
   const { t } = useTranslation(['common', 'timesheets', 'waitingList']);
@@ -154,6 +151,20 @@ const TimesheetsPage: React.FC = () => {
   const { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete, cancelDelete, confirmDeleteRow,
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
+  const [pickerQuery, setPickerQuery] = useState('');
+  const addProjectOptions = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase().replace(/_/g, ' ');
+    return pickerOptions
+      .map((p) => ({
+        value: p.id,
+        label: projectDisplayName(p),
+        sub: projectOptionSub(p),
+        wrapLabel: true,
+      }))
+      .filter((o) => !q
+        || o.label.toLowerCase().replace(/_/g, ' ').includes(q)
+        || Boolean(o.sub && o.sub.toLowerCase().replace(/_/g, ' ').includes(q)));
+  }, [pickerOptions, pickerQuery]);
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   useUnsavedChangesGuard({
     dirty: hasUnsavedBuffer,
@@ -359,7 +370,7 @@ const TimesheetsPage: React.FC = () => {
                 {/* max-w cap + min-w-0: the closed picker only shows the short placeholder,
                     so capping its width is safe; options still show in full. Use the shared
                     DS SelectField so dark mode keeps the tokened field shell. */}
-                <div className="min-w-0 flex-1 sm:max-w-[160px]">
+                <div className="min-w-0 flex-1 sm:w-48">
                   {projectsPending ? (
                     <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span>
                   ) : projectsError ? (
@@ -370,22 +381,28 @@ const TimesheetsPage: React.FC = () => {
                       </Button>
                     </span>
                   ) : (
-                    <SelectField
+                    <Combobox
                       id="ts-add-project"
                       hideLabel
+                      noun="project"
                       label={t('timesheets.addAProject', 'Add a project')}
-                      value=""
+                      value={null}
                       onChange={(value) => {
                         if (value) addProject(value);
                       }}
                       disabled={pickerOptions.length === 0}
-                      options={pickerOptions.map((p) => ({ value: p.id, label: projectCodedPickerLabel(p, PICKER_NAME_MAX) }))}
+                      serverSearch={{
+                        options: addProjectOptions.slice(0, 100),
+                        status: 'ready',
+                        onQueryChange: setPickerQuery,
+                        onRetry: () => void refetchProjects(),
+                      }}
                       placeholder={
                         pickerOptions.length === 0
                           ? t('timesheets.picker.none', 'No projects to add')
                           : t('timesheets.picker.select', 'Select a project…')
                       }
-                      className="touch-target w-full min-w-0 text-control sm:max-w-[160px]"
+                      className="w-full min-w-0"
                     />
                   )}
                 </div>
@@ -419,9 +436,9 @@ const TimesheetsPage: React.FC = () => {
               action={!projectsPending && !projectsError && pickerOptions.length > 0 ? {
                 label: t('timesheets.addProject', 'Add project'),
                 onClick: () => {
-                  const picker = document.getElementById('ts-add-project') as HTMLSelectElement | null;
+                  const picker = document.getElementById('ts-add-project');
                   picker?.focus();
-                  try { picker?.showPicker?.(); } catch { /* Focus still lets the person open the picker. */ }
+                  if (picker?.getAttribute('aria-expanded') !== 'true') picker?.click();
                 },
               } : undefined} />
           ) : (

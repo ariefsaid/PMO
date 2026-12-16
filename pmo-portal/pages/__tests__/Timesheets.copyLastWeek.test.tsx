@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
@@ -206,7 +206,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
 
     // …and nothing was written: the copy is buffer state awaiting the explicit Save.
     expect(screen.getByTestId('timesheets-save-status')).toHaveTextContent('Unsaved changes');
-    expect(await screen.findByText('Rows copied from last week')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Rows copied from last week')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Copy last week' })).not.toBeInTheDocument();
   });
 
