@@ -93,6 +93,20 @@
   "form": {
     "addLine": "Tambah barang",
     "back": "Permintaan material",
+    "blocked": {
+      "crumb": "Permintaan baru",
+    "destination": "Pilih tujuan pengiriman material.",
+      "generic": "Lengkapi kolom yang wajib diisi.",
+      "item": "Pilih item di setiap baris.",
+      "lines": "Perbaiki item yang bertanda di atas.",
+      "locationsFailed": "Lokasi pengiriman tidak termuat. Coba lagi di atas.",
+      "locationsLoading": "Memuat lokasi pengiriman…",
+      "neededBy": "Pilih tanggal material dibutuhkan.",
+      "noLocation": "Proyek ini belum punya lokasi pengiriman.",
+      "plan": "Menunggu kuantitas rencana dimuat.",
+      "project": "Pilih proyek terlebih dahulu.",
+      "workOrder": "Pilih work order."
+    },
     "chooseDestination": "Pilih lokasi",
     "chooseItem": "Pilih barang",
     "chooseProject": "Pilih proyek untuk melihat $t(common:terms.clientWorkOrder) di dalamnya.",
