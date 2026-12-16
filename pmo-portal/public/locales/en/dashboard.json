@@ -717,6 +717,16 @@
     "label": "About {{subject}}"
   },
   "home": {
+    "queueBreakdown": "{{decisions}} to decide, {{followUp}} follow-up. A record that fits both is counted in each.",
+    "queueBreakdownMine": "{{decisions}} to decide, {{followUp}} follow-up, {{mine}} your own tasks. A record that fits more than one is counted in each.",
+    "queueBreakdownPartial": "Some sources are still loading or unavailable, so these counts may rise.",
+    "queueEntries_one": "{{count}} entry across the groups",
+    "queueEntries_other": "{{count}} entries across the groups",
+    "groupDecide": "To decide",
+    "groupFollowUp": "Follow-up work",
+    "groupPersonal": "Your own tasks",
+    "groupUnknown": "count not available yet",
+    "groupAtLeast": "at least {{count}}",
     "allMine": "All {{count}} projects",
     "portfolioTitle": "Project portfolio",
     "portfolioProject": "Project",

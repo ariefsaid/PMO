@@ -510,8 +510,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const nothingYet = otherWaits.length === 0 && approvalsTotal === 0;
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
+    // A final total needs every contributing read finished: the approval sources and every follow-up source (needs.isPending / isError), not approvals alone.
+    const queueComplete = !needs.isPending && !needs.isError && !needs.approvalsPending && !needs.approvalsError && !(needs.approvalsPendingKinds?.length);
     const waits = (
-      <DashboardWaitsOnYou count={needs.isPending || needs.isError || needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou queueComplete={queueComplete} count={queueComplete ? waitingTotal || undefined : undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
@@ -579,7 +581,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             tiles={bandTiles}
             tilesRef={bandRef}
             main={billingBand}
-            aside={waits}
+            aside={<div>{waits}</div>}
             asideFirst
             testId="home-grid"
           >
