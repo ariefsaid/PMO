@@ -12,6 +12,11 @@
     "found_one": "{{count}} proyek ditemukan",
     "found_other": "{{count}} proyek ditemukan",
     "more": "Tampilkan proyek lainnya",
-    "placeholder": "Cari judul atau kode"
+    "placeholder": "Cari judul atau kode",
+    "loadingName": "Memuat proyek…",
+    "missing": "Proyek tidak tersedia",
+    "nameError": "Nama proyek belum termuat",
+    "nameErrorHelp": "Nama proyek ini tidak dapat dimuat.",
+    "retry": "Coba lagi"
   }
 }

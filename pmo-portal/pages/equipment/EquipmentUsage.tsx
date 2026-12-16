@@ -9,6 +9,7 @@ import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -182,7 +183,6 @@ const EquipmentUsagePage: React.FC = () => {
     const down = downStatus.get(a.id);
     return { value: a.id, label: `${a.code} · ${a.name}`, ...(down ? { sub: statusLabel(t, down) } : {}) };
   }), [assets, downStatus, t]);
-  const projectOptions = useMemo(() => projects.map((p) => ({ value: p.id, label: projectDisplayName(p) })), [projects]);
   const assetName = (id: string) => assetById.get(id)?.name ?? '—';
   const projectName = (id: string) => { const p = projectById.get(id); return p ? projectDisplayName(p) : '—'; };
 
@@ -480,9 +480,8 @@ const EquipmentUsagePage: React.FC = () => {
                   <div className="w-64"><Combobox label={t('equipment:usage.rowAsset', 'Equipment')} required noun={t('equipment:usage.assetNoun', 'equipment')}
                     value={draftRow.assetId} selectedOption={assetOptions.find((o) => o.value === draftRow.assetId) ?? null}
                     loadOptions={() => Promise.resolve(assetOptions)} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} /></div>
-                  <div className="w-64"><Combobox label={t('equipment:usage.rowProject', 'Project')} required noun={t('equipment:usage.projectNoun', 'project')}
-                    value={draftRow.projectId} selectedOption={projectOptions.find((o) => o.value === draftRow.projectId) ?? null}
-                    loadOptions={() => Promise.resolve(projectOptions)} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>
+                  <div className="w-64"><ProjectSearchField label={t('equipment:usage.rowProject', 'Project')} required noneLabel={t('equipment:usage.projectPlaceholder', 'Choose a project')}
+                    value={draftRow.projectId} selected={projectById.get(draftRow.projectId) ?? null} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>
                   <div className="w-36"><SelectField label={t('equipment:usage.rowKind', 'Kind')} value={draftRow.kind} onChange={(v) => setDraftRow((d) => ({ ...d, kind: v as Kind }))}
                     options={[{ value: 'work', label: t('equipment:usage.kindWork', 'Work') }, { value: 'standby', label: t('equipment:usage.kindStandby', 'Standby') }]} /></div>
                   <CostAttributionFields idPrefix="equipment-row" itemClassName="w-64" projectId={draftRow.projectId} value={draftRow.attribution}

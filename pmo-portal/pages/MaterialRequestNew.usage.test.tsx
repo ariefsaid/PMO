@@ -26,7 +26,12 @@ vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: [], isPending: false, isError: false }),
   useSectionLinePlans: () => ({ data: [], isPending: false, isError: false }),
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }] }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Site Alpha', short_name: null, code: null }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({
+  useProjectIdentityById: (id?: string) => ({ data: id ? { id, name: 'Site Alpha', short_name: null, project_manager_id: 'pm1' } : undefined, isError: false, isFetching: false, refetch: () => undefined }),
+  useProjectIdentitiesByIds: () => ({ data: { p1: { id: 'p1', name: 'Site Alpha', short_name: null, project_manager_id: 'pm1' } }, isError: false, isFetching: false, refetch: () => undefined }),
+}));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItemSearch: (input: { search: string }) => {

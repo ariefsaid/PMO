@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -213,11 +214,12 @@ const StockReorder: React.FC = () => {
         {(!itemId || !warehouseId) && <p className="mb-3 text-control text-muted-foreground">{t('reorder.panel.pick')}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <ItemPicker label={t('reorder.panel.item')} value={itemId || null} onChange={(v) => pick(v, warehouseId)} />
-          <SelectField
+          <WarehouseField
             label={t('reorder.panel.warehouse')}
             value={warehouseId}
             onChange={(v) => pick(itemId, v)}
-            options={(warehouses.data ?? []).map(whOption)}
+            warehouses={warehouses.data ?? []}
+            clearable
             placeholder={t('reorder.panel.warehousePlaceholder')}
           />
         </div>

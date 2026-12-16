@@ -286,6 +286,34 @@ export function useProjectIssueLines(projectId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
 }
+/**
+ * #3558: the source lines of a stock return, one bounded page at a time. The key carries the project and the search text, so a late
+ * answer to an earlier search or project lands under its own key and never in the current list. Off until the list is opened.
+ */
+export const ISSUE_LINE_PAGE = 20;
+export function useProjectIssueLineSearch(input: { projectId: string | undefined; search: string }, enabled: boolean) {
+  const orgId = useAuth().currentUser?.org_id;
+  const search = input.search.trim();
+  return useInfiniteQuery({
+    queryKey: ['stock-issue-lines', orgId, 'search', input.projectId, search],
+    queryFn: ({ pageParam }) => repositories.stock.documents.issueLinesPage({ projectId: input.projectId as string, search, afterId: pageParam, pageSize: ISSUE_LINE_PAGE }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.hasMore ? last.nextCursor : undefined),
+    enabled: Boolean(orgId && input.projectId) && enabled,
+  });
+}
+/** #3558: only the named source lines, still limited to the posted issue lines of the project. A line that stopped being eligible is absent. */
+export function useProjectIssueLinesByIds(projectId: string | undefined, ids: string[]) {
+  const orgId = useAuth().currentUser?.org_id;
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ['stock-issue-lines', orgId, 'by-ids', projectId, unique],
+    queryFn: () => repositories.stock.documents.issueLinesPage({ projectId: projectId as string, ids: unique }),
+    select: (page) => page.rows,
+    placeholderData: keepPreviousData,
+    enabled: Boolean(orgId && projectId) && unique.length > 0,
+  });
+}
 /** Ongoing projects: the only ones stock can be issued to (FR-STK-020). */
 export function useIssuableProjects(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;

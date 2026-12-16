@@ -12,6 +12,11 @@
     "found_one": "{{count}} project found",
     "found_other": "{{count}} projects found",
     "more": "Show more projects",
-    "placeholder": "Search by title or code"
+    "placeholder": "Search by title or code",
+    "loadingName": "Loading project…",
+    "missing": "Project not available",
+    "nameError": "Project name not loaded",
+    "nameErrorHelp": "Couldn't load this project's name.",
+    "retry": "Retry"
   }
 }

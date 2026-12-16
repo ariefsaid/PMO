@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
@@ -35,7 +37,7 @@ import StockTransferSend from './StockTransferSend';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
-const renderPage = () => render(<ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider>);
+const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
   it('AC-TST-023 a one-step organisation sees that two-step transfers are off, not a form', () => {
@@ -47,18 +49,18 @@ describe('StockTransferSend (AC-TST-023)', () => {
 
   it('AC-TST-023 the pickers list the kept source and every real destination, never an in-transit location', async () => {
     renderPage();
-    const from = screen.getByRole('combobox', { name: /From warehouse/ });
-    const to = screen.getByRole('combobox', { name: /To warehouse/ });
-    expect(within(from).getByRole('option', { name: 'CEN - Central' })).toBeInTheDocument();
-    expect(within(from).queryByRole('option', { name: /SITE1/ })).not.toBeInTheDocument();     // not kept by this person
-    expect(within(to).getByRole('option', { name: 'SITE1 - Site one' })).toBeInTheDocument();
-    expect(within(to).queryByRole('option', { name: /TRN-1/ })).not.toBeInTheDocument();
+    const from = await optionNames(screen.getByRole('combobox', { name: /From warehouse/ }));
+    expect(from.some((n) => /Central/.test(n))).toBe(true);
+    expect(from.some((n) => /SITE1/.test(n))).toBe(false);     // not kept by this person
+    const to = await optionNames(screen.getByRole('combobox', { name: /To warehouse/ }));
+    expect(to.some((n) => /Site one/.test(n))).toBe(true);
+    expect(to.some((n) => /TRN-1/.test(n))).toBe(false);
   });
 
   /** Fill a valid transfer using the options' real values: central (w1) to the site (w2), receiver p2, one line of 4 pipe. */
   const fillValidTransfer = async () => {
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /From warehouse/ }), 'w1');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'w2');
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Central/);
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Receiver/ }), 'p2');
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'PIPE - Pipe' }));
@@ -93,16 +95,14 @@ describe('StockTransferSend (AC-TST-023)', () => {
     expect(h.send).not.toHaveBeenCalled();
     expect(h.navigate).not.toHaveBeenCalled();
     // The form kept the chosen source: the select's value is the option value, the label is what the person sees.
-    expect(screen.getByRole('combobox', { name: /From warehouse/ })).toHaveValue('w1');
-    expect(screen.getByRole('combobox', { name: /From warehouse/ })).toHaveDisplayValue('CEN - Central');
-    expect(screen.getByRole('combobox', { name: /To warehouse/ })).toHaveValue('w2');
-    expect(screen.getByRole('combobox', { name: /To warehouse/ })).toHaveDisplayValue('SITE1 - Site one');
+    expect(screen.getByRole('combobox', { name: /From warehouse/ })).toHaveTextContent('Central');
+    expect(screen.getByRole('combobox', { name: /To warehouse/ })).toHaveTextContent('Site one');
     expect(screen.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('4');
   });
 
   it('JOB-1122-1 the receiver picker offers only people who can receive at the destination, never the sender', async () => {
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'SITE1 - Site one');
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     const receiver = screen.getByRole('combobox', { name: /Receiver/ });
     expect(within(receiver).getByRole('option', { name: 'Site Foreman' })).toBeInTheDocument();
     expect(within(receiver).queryByRole('option', { name: 'Central Clerk' })).not.toBeInTheDocument();   // keeps the source, not the destination
@@ -114,7 +114,7 @@ describe('StockTransferSend: the destination work order supervisor is the defaul
   it('J3103-1 the supervisor is offered and preselected for the destination; the sender can still pick another receiver', async () => {
     h.destSupervisor = 'sup';
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'w2');
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     const receiver = screen.getByRole('combobox', { name: /Receiver/ });
     expect(receiver).toHaveValue('sup');
     await userEvent.selectOptions(receiver, 'p2');
@@ -123,7 +123,7 @@ describe('StockTransferSend: the destination work order supervisor is the defaul
   it('J3103-2 with no supervisor on the destination nobody is preselected and no supervisor is offered', async () => {
     h.destSupervisor = null;
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /To warehouse/ }), 'w2');
+    await pickOption(screen.getByRole('combobox', { name: /To warehouse/ }), /Site one/);
     expect(screen.getByRole('combobox', { name: /Receiver/ })).toHaveValue('');
     expect(within(screen.getByRole('combobox', { name: /Receiver/ })).queryByRole('option', { name: 'Site Supervisor' })).not.toBeInTheDocument();
   });
@@ -136,19 +136,21 @@ describe('StockTransferSend: a site supervisor sends only from a keeperless site
     h.key = 'site_supervisor'; h.supervised = ['w2', 'w3']; h.kept = ['w1', 'w2'];
     renderPage();
     const from = screen.getByRole('combobox', { name: /From warehouse/ });
-    expect(within(from).queryByRole('option', { name: /SITE1/ })).not.toBeInTheDocument();   // kept: its keeper sends
-    expect(within(from).getByRole('option', { name: 'SITE2 - Site two' })).toBeInTheDocument();
-    await userEvent.selectOptions(from, 'w3');
-    const to = screen.getByRole('combobox', { name: /To warehouse/ });
-    expect(within(to).getByRole('option', { name: 'CEN - Central' })).toBeInTheDocument();
-    expect(within(to).getByRole('option', { name: 'SITE1 - Site one' })).toBeInTheDocument();
+    const sources = await optionNames(from);
+    expect(sources.some((n) => /SITE1/.test(n))).toBe(false);   // kept: its keeper sends
+    expect(sources.some((n) => /Site two/.test(n))).toBe(true);
+    await pickOption(from, /Site two/);
+    const to = await optionNames(screen.getByRole('combobox', { name: /To warehouse/ }));
+    expect(to.some((n) => /Central/.test(n))).toBe(true);
+    expect(to.some((n) => /Site one/.test(n))).toBe(true);
+    expect(to.some((n) => /Site two/.test(n))).toBe(false);     // #3559: never its own source
   });
   it('S1 on a supervisor\'s send a destination with no keeper is not offered', async () => {
     h.key = 'site_supervisor'; h.supervised = ['w3']; h.kept = ['w1'];
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /From warehouse/ }), 'w3');
-    const to = screen.getByRole('combobox', { name: /To warehouse/ });
-    expect(within(to).getByRole('option', { name: 'CEN - Central' })).toBeInTheDocument();
-    expect(within(to).queryByRole('option', { name: /SITE1/ })).not.toBeInTheDocument();
+    await pickOption(screen.getByRole('combobox', { name: /From warehouse/ }), /Site two/);
+    const to = await optionNames(screen.getByRole('combobox', { name: /To warehouse/ }));
+    expect(to.some((n) => /Central/.test(n))).toBe(true);
+    expect(to.some((n) => /SITE1/.test(n))).toBe(false);
   });
 });

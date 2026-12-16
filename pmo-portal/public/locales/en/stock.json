@@ -462,6 +462,16 @@
     "workItem": "Work item",
     "workItemPlaceholder": "Choose a work item",
     "cite": "Issue to return",
+    "citeSearch": "Search by material, issue number or code",
+    "citeNoun": "issue line",
+    "sourceLoading": "Loading issue line…",
+    "sourceLoadFailed": "This issue line could not be loaded",
+    "sourceMissing": "This issue line is no longer available",
+    "sourceStale": "This issue line is no longer available to return. Choose another.",
+    "sourceKept": "The chosen line is kept. ",
+    "sourceRetry": "Try again",
+    "sourceMore": "Show more",
+    "sourceNone": "This project has no posted issue to return from.",
     "citePlaceholder": "Choose the issue line",
     "pickProjectFirst": "Choose a project first",
     "issuedHelper": "Issued: {{qty}} {{unit}}",
@@ -1097,7 +1107,8 @@
       "duplicate": "Each item can be on one line only.",
       "exceeds": "The work order holds only {{qty}} of this item.",
       "paper": "Attach the signed paper before posting this move."
-    }
+    },
+    "itemGone": "No longer held on this work order. Choose another item."
   },
   "reservations": {
     "column": "Free and reserved",
@@ -1361,5 +1372,14 @@
     "groupBy": "Group by",
     "groupNone": "No grouping",
     "noProject": "No project"
+  },
+  "warehouseField": {
+    "noun": "location",
+    "unlisted": "Location not in this list",
+    "siteLoading": "loading site",
+    "siteUnknown": "site not loaded",
+    "siteMissing": "site not available",
+    "siteErrorHelp": "Couldn't load the site names.",
+    "retry": "Retry"
   }
 }

@@ -14,6 +14,7 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -448,8 +449,8 @@ const MasterFormModal: React.FC<FormProps> = ({ which, row, projects, onClose, o
               <SelectField id={vendorCompanyId.id} label={t('setup.form.warehouse.vendorCompany')} helper={t('setup.form.warehouse.vendorCompanyHelp')} value={vendorCompanyId.value} onChange={vendorCompanyId.onChange} onBlur={vendorCompanyId.onBlur}
                 placeholder={t('setup.form.warehouse.noVendorCompany')} options={(vendors.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
             ) : (
-              <SelectField id={projectId.id} label={t('setup.form.warehouse.project')} helper={t('setup.form.warehouse.projectHelp')} value={projectId.value} onChange={projectId.onChange} onBlur={projectId.onBlur}
-                placeholder={t('setup.form.warehouse.noProject')} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+              <ProjectSearchField id={projectId.id} anyStage label={t('setup.form.warehouse.project')} value={projectId.value} selected={projects.find((p) => p.id === projectId.value) ?? null}
+                onChange={(v) => projectId.onChange(v)} noneLabel={t('setup.form.warehouse.noProject')} />
             )}
             <TextField id={cover.id} label={t('setup.form.warehouse.cover')} helper={t('setup.form.warehouse.coverHelp')} value={cover.value} onChange={cover.onChange} onBlur={cover.onBlur} error={cover.error} inputMode="decimal" />
           </>

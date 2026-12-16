@@ -5,7 +5,7 @@ import {
   setWarehouseKeeper, listItemTagNames,
 } from '@/src/lib/db/stockMaster';
 import {
-  cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listStockDocuments, postStockDocument, saveStockDraft,
+  cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listProjectIssueLinesPage, listStockDocuments, postStockDocument, saveStockDraft,
 } from '@/src/lib/db/stockDocuments';
 import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand, getStockOnHandPage } from '@/src/lib/db/stockReports';
 import { clearAllowance, listAllowances, setAllowance } from '@/src/lib/db/stockAllowances';
@@ -86,6 +86,7 @@ export const stockRepository: StockRepository = {
     cancel: (id) => wrap(() => cancelStockDocument(id)),
     issuableWorkItems: (p) => wrap(() => listIssuableWorkItems(p)),
     issueLines: (p) => wrap(() => listProjectIssueLines(p)),
+    issueLinesPage: (f) => wrap(() => listProjectIssueLinesPage(f)),
   },
   reports: {
     onHand: (f, tags) => wrap(() => getStockOnHand(f, tags)),
