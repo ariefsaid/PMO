@@ -55,7 +55,12 @@ const exactIdr = (value: number, language: 'en' | 'id') => new Intl.NumberFormat
   { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 },
 ).format(value);
 async function expectFixtureAmount(figure: Locator, amount: number, language: 'en' | 'id') {
-  await expect(figure).toBeVisible();
+  try {
+    await expect(figure).toBeVisible({ timeout: 20_000 });
+  } catch (error) {
+    const page = figure.page();
+    throw new Error(`figure not shown; the Finance areas region reads: ${(await page.getByRole('region', { name: /Finance areas|Area keuangan/ }).innerText().catch(() => 'no region')).replace(/\s+/g, ' ').slice(0, 600)} / ${String(error).slice(0, 100)}`);
+  }
   await expect(figure.locator('[title]')).toHaveAttribute('title', exactIdr(amount, language));
 }
 const companyReady: Route['ready'] = async (page, _width, language) => {

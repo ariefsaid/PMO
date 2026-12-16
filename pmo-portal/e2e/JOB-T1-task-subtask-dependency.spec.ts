@@ -2,7 +2,7 @@
 /** JOB-T1 / TC-PA-18 — a project manager, signed in as the job role itself, adds a task with two subtasks and a
  *  dependency, then opens the board and the timeline: both views show the work. */
 import { test, expect, type Page } from '@playwright/test';
-import { pickComboboxOption } from './helpers';
+import { pickComboboxOption, exactly } from './helpers';
 import { serviceClient, ownProject, dropProject, uniq, runId } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -36,7 +36,11 @@ async function newTask(
     const subtasks = dialog.getByRole('group', { name: 'Subtasks' });
     await subtasks.getByRole('button', { name: 'Add subtask', exact: true }).click();
     await subtasks.getByRole('textbox', { name: 'Subtask name' }).last().fill(subtask.name);
-    await subtasks.getByRole('combobox', { name: 'Assignee' }).last().selectOption({ label: subtask.assignee });
+    // The picker helper drives one combobox; each added subtask row has its own, so open the last one directly.
+    const assignee = subtasks.getByRole('combobox', { name: 'Assignee' }).last();
+    await assignee.click();
+    await page.getByRole('option', { name: exactly(subtask.assignee) }).click();
+    await expect(assignee).toContainText(subtask.assignee);
   }
   await dialog.getByRole('button', { name: /create task/i }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });

@@ -1313,3 +1313,31 @@ export async function assertPhonePipelineGeometry(page: Page) {
   expect(measure.name?.scrollWidth).toBeLessThanOrEqual(measure.name?.clientWidth ?? 0);
   expect(measure.customer?.scrollWidth).toBeLessThanOrEqual(measure.customer?.clientWidth ?? 0);
 }
+
+/** Same as assertResponsiveRailAndDrawer, but waits for the on-demand rail to arrive before it counts the links. */
+export async function assertResponsiveRailAfterItLoads(page: Page, email = 'exec@acme.test') {
+  // The DOM landmark labels below are English; avoid dependence on a persisted seed locale
+  // (shared helper — #994 lifted the repeated inline route pin into e2e/helpers.ts).
+  await pinEnglishLocale(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, email);
+  await page.goto('/');
+
+  // --- Desktop: persistent grid-area rail is visible, no phone navigation trigger. ---
+  const persistent = page.locator('.rail-persistent');
+  await expect(persistent).toBeVisible();
+  // The rail module loads on demand (#3534): until it arrives the slot holds a placeholder with no links.
+  await expect(persistent.locator('nav a').first()).toBeVisible({ timeout: 15_000 });
+  const desktopNavCount = await persistent.locator('nav a').count();
+  expect(desktopNavCount).toBeGreaterThan(0);
+  await expect(page.locator('.mobile-rail-toggle')).toBeHidden();
+
+  // --- Mobile: persistent rail collapses, the phone bar carries navigation. ---
+  await page.setViewportSize({ width: 560, height: 800 });
+  await expect(persistent).toBeHidden();
+  await expect(page.locator('.mobile-rail-toggle')).toHaveCount(0);
+  const phoneNav = page.getByRole('navigation', { name: 'Phone navigation' });
+  await expect(phoneNav).toBeVisible();
+  await expect(phoneNav.getByRole('link', { name: /Approvals/ })).toBeVisible();
+  await expect(phoneNav.getByRole('button', { name: 'More' })).toBeVisible();
+}

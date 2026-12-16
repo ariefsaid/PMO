@@ -5,8 +5,9 @@
  * a material coordinator posts the draft and opens the work order's Material completion report, which shows -3 counted difference and balance 7.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ok, projectWithWorkOrders, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { confirmPost, label } from './support/jobStock';
+import { confirmPost } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, postReceive, runSuffix, userClient } from './support/stockFixture';
 
@@ -54,7 +55,7 @@ test('JOB-W16 storekeeper drafts a work-order count variance and material coordi
     // 1. Storekeeper drafts the count for the work order (7 vs 10 = -3) with a reason.
     await storekeeper.signIn(page);
     await page.goto('/stock/new/count');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(site) });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name), site.code);
     await page.getByRole('combobox', { name: /^Work order/i }).click();
     await page.getByRole('option', { name: new RegExp(wo.number) }).click();
     await page.getByRole('button', { name: 'Fill from stock on hand' }).click();

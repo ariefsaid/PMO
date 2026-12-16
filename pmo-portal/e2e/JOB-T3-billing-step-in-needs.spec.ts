@@ -40,6 +40,11 @@ test('JOB-T3 the current billing step is in the billing officer\'s needs-you lis
   await worker.signIn(page);
   await page.goto('/');
   const pointer = page.getByRole('link', { name: /work-order billing step waiting for you/i });
+  // When decisions and follow-up work both wait, the Home queue shows them as two tabs and the billing step sits under "Follow-up work".
+  const followUpTab = page.getByRole('tab', { name: /^follow-up work/i });
+  await expect(pointer.or(followUpTab)).toBeVisible({ timeout: 20_000 });
+  console.log(`JOB-T3 follow-up tab shown: ${await followUpTab.isVisible()}`);
+  if (await followUpTab.isVisible()) await followUpTab.click();
   await expect(pointer).toBeVisible();
   await pointer.click();
   await expect(page).toHaveURL(new RegExp(`/work-orders/${wo.id}$`));
