@@ -168,10 +168,10 @@ select is((select crew_id::text from dsr_progress_lines where report_id = curren
   'OD-SPC-1 a progress line stores its crew');
 select throws_ok($$ select dsr_save_draft(jsonb_build_object('id', current_setting('spc.rep'),
   'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25840000-0000-0000-0000-000000000701', 'quantity', 5,
-                                                   'crew_id', gen_random_uuid())), 'expected_revision', (select updated_at from public.daily_site_reports where id = current_setting('spc.rep')))) $$, '23503', null,
+                                                   'crew_id', gen_random_uuid())), 'expected_revision', (select updated_at from public.daily_site_reports where id = current_setting('spc.rep')::uuid))) $$, '23503', null,
   'OD-SPC-1 a crew that is not this organisation''s is refused');
 select lives_ok($$ select dsr_save_draft(jsonb_build_object('id', current_setting('spc.rep'),
-  'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25840000-0000-0000-0000-000000000701', 'quantity', 5)), 'expected_revision', (select updated_at from public.daily_site_reports where id = current_setting('spc.rep')))) $$,
+  'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '25840000-0000-0000-0000-000000000701', 'quantity', 5)), 'expected_revision', (select updated_at from public.daily_site_reports where id = current_setting('spc.rep')::uuid))) $$,
   'OD-SPC-1 a line with no crew is still accepted');
 select is((select crew_id from dsr_progress_lines where report_id = current_setting('spc.rep')::uuid), null,
   'OD-SPC-1 and stays unattributed (it can never enter a certificate)');
