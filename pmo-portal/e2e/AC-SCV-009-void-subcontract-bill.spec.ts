@@ -3,7 +3,7 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, SEED_PASSWORD } from './helpers';
+import { requireServiceRoleKey, SEED_PASSWORD, pickComboboxOption, exactly } from './helpers';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database, TablesInsert } from '../src/lib/supabase/database.types';
@@ -194,7 +194,7 @@ async function setUpAndRun(page: Page, testInfo: TestInfo, bound: boolean) {
     await confirm(page, 'Issue');
     await page.getByRole('button', { name: 'Record acceptance' }).click();
     const acceptanceDialog = page.getByRole('dialog', { name: 'Record acceptance' });
-    await acceptanceDialog.getByLabel('Signed acceptance document').selectOption({ value: docId });
+    await pickComboboxOption(acceptanceDialog, page, /^Signed acceptance document/, exactly(`Signed acceptance ${suffix}`));
     await acceptanceDialog.getByLabel(new RegExp(`${itemCode}.*verified to date`)).fill('100');
     await acceptanceDialog.getByRole('button', { name: 'Prepare acceptance' }).click();
     await expect(acceptanceDialog).toBeHidden();

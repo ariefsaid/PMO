@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import {
   login,
+  exactly,
   pickComboboxOption,
   pinEnglishLocale,
   requireServiceRoleKey,
@@ -284,7 +285,7 @@ test('AC-TM-018 Finance saves a labour rate, sales item and person assignment', 
   await page.getByRole('button', { name: 'Assign person' }).click();
   const assignmentDialog = page.getByRole('dialog', { name: 'Assign a person to a rate' });
   await expect(assignmentDialog).toBeVisible();
-  await assignmentDialog.getByLabel('Rate line').selectOption({ label: `${LINE_LABEL} · hour` });
+  await pickComboboxOption(assignmentDialog, page, /^Rate line/, exactly(LINE_LABEL));
   await pickComboboxOption(assignmentDialog, page, /^Person$/i, new RegExp(ENGINEER_NAME));
   await assignmentDialog.getByLabel('Effective from').fill(weekStart);
   await assignmentDialog.getByRole('button', { name: 'Assign person' }).click();
@@ -299,7 +300,10 @@ test('AC-TM-018 the engineer submits the rated hours for the week', async ({ pag
   await page.goto(`/timesheets?week=${weekStart}`);
   await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 10_000 });
-  await page.getByLabel('Add a project').selectOption(projectId);
+  await page.getByRole('combobox', { name: 'Add a project' }).click();
+  await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(projectName);
+  await page.getByRole('listbox').getByRole('option', { name: exactly(projectName) }).first().click();
+  await expect(page.getByRole('listbox')).toBeHidden({ timeout: 10_000 });
   await expect(page.getByTestId(/^tsgrid-(table|mobile)$/).getByText(projectName, { exact: true })).toBeVisible();
   const hours = page.getByRole('textbox', { name: new RegExp(`${projectName}, ${workdayLabel} hours`, 'i') });
   await hours.fill(String(HOURS));
@@ -396,7 +400,7 @@ test('AC-TM-018 the manager assembles approved hours and prepares client sign-of
   await claimDrawer.getByRole('button', { name: 'Prepare sign-off' }).click();
   const prepareDialog = page.getByRole('dialog', { name: 'Prepare client sign-off' });
   await expect(prepareDialog).toBeVisible();
-  await prepareDialog.getByLabel('Evidence document').selectOption(documentId);
+  await pickComboboxOption(prepareDialog, page, /^Evidence document/, /^Approved hours TM018-/);
   await prepareDialog.getByRole('button', { name: 'Prepare sign-off' }).click();
   await expect(prepareDialog).not.toBeVisible({ timeout: 15_000 });
   // Issue 1816: the success toast fires while the claim drawer is still open, and the

@@ -1,5 +1,5 @@
 // @e2e-isolation: self-isolated — owns a QC login, work order, current quality step and approved project document.
-import {signIn} from './helpers';
+import {signIn,pickComboboxOption,exactly} from './helpers';
 import {test,expect} from '@playwright/test';
 import {siteRole,siteWorkOrder} from './support/siteRoleJourney';
 import {ORG_ID,PM_ID,inDays,need} from './support/jobJourney';
@@ -18,7 +18,7 @@ test('AC-SITE-BQ10 QC attaches evidence once to its owned work-order quality ste
   await actor.login(page);await page.goto(`/work-orders/${fixture.wo}`);await openWorkOrderArea(page,'billing');
   const row=page.getByTestId('wo-billing-step').filter({hasText:'Quality evidence'});await expect(row).toBeVisible({timeout:30_000});
   const update=await openRowUpdate(page,'Quality evidence');
-  await update.getByRole('combobox',{name:'Additional document'}).selectOption(document);await update.getByRole('button',{name:'Attach additional document'}).click();
+  await pickComboboxOption(update,page,/^Additional document/,exactly(`Quality proof ${fixture.run}`));await update.getByRole('button',{name:'Attach additional document'}).click();
   await expect(update.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();await page.reload();await expect(page.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();
   const evidence=must('evidence saved once',await db.from('work_order_billing_step_documents').select('document_id,attached_by').eq('step_id',step).single());expect(evidence.document_id).toBe(document);expect(evidence.attached_by).toBe(actor.id);
  }finally{await cleanup();}
