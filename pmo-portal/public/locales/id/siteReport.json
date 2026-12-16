@@ -79,7 +79,15 @@
     "title": "Laporan lapangan",
     "version": "Versi {{n}}",
     "needsPhotoAuthor": "Tambahkan foto formulir kertas sebelum mengirim. Validator tidak bisa menerima laporan tanpa foto itu.",
-    "sections": "Bagian laporan"
+    "sections": "Bagian laporan",
+    "restored": "Perubahan Anda yang belum disimpan dipulihkan di perangkat ini.",
+    "restoredStale": "Perubahan Anda yang belum disimpan dipulihkan, tetapi laporan ini berubah sejak Anda mulai. Periksa nilainya sebelum menyimpan.",
+    "saveFailed": "Belum tersimpan. Perubahan Anda tetap ada di perangkat ini. Coba lagi.",
+    "retrySave": "Coba lagi",
+    "discard": "Buang perubahan",
+    "discardTitle": "Buang perubahan yang belum disimpan",
+    "discardBody": "Perubahan sejak penyimpanan terakhir dihapus dari perangkat ini. Draf yang tersimpan dan fotonya tetap ada.",
+    "discardConfirm": "Buang"
   },
   "equipment": {
     "add": "Tambah pemakaian",
@@ -102,7 +110,9 @@
     "minutes": "1 sampai 1440 menit",
     "positive": "Lebih dari 0, paling banyak 3 desimal",
     "remove": "Hapus",
-    "required": "Wajib diisi"
+    "required": "Wajib diisi",
+    "fixTitle": "Periksa kolom yang ditandai",
+    "fixDetail": "Perbaiki kolom yang ditandai merah, lalu simpan lagi."
   },
   "history": {
     "corrected": "Koreksi dimulai",

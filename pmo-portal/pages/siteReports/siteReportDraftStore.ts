@@ -1,0 +1,70 @@
+import type { SiteReportForm } from './siteReportForm';
+
+/**
+ * Device-side copy of an unsaved site report form, and the one request id a "Start report" retry reuses.
+ * The saved draft and its photos live on the server (`dsr_save_draft`, photo uploads write at once); this
+ * only keeps what the person typed since the last save, so a closed tab or a phone call does not lose it.
+ * Keys carry organisation and user, so a shared phone never offers one person another's text.
+ */
+const PREFIX = 'pmo:dsr:v1';
+export const SITE_REPORT_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface DraftScope { orgId: string; userId: string; reportId: string }
+export interface StoredDraft { form: SiteReportForm; baseSig: string; savedAt: number }
+
+const draftKey = (s: DraftScope) => `${PREFIX}:draft:${s.orgId}:${s.userId}:${s.reportId}`;
+
+function store(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
+
+const isForm = (f: unknown): f is SiteReportForm => {
+  const x = f as Partial<SiteReportForm> | null;
+  return !!x && typeof x === 'object'
+    && ['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId'].every((k) => typeof (x as Record<string, unknown>)[k] === 'string')
+    && Array.isArray(x.progress) && Array.isArray(x.idle) && Array.isArray(x.consumables);
+};
+
+export function loadSiteReportDraft(scope: DraftScope, now = Date.now()): StoredDraft | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(draftKey(scope));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<StoredDraft>;
+    if (!isForm(v.form) || typeof v.baseSig !== 'string' || typeof v.savedAt !== 'number' || now - v.savedAt > SITE_REPORT_DRAFT_MAX_AGE_MS) {
+      s.removeItem(draftKey(scope));
+      return null;
+    }
+    return { form: v.form, baseSig: v.baseSig, savedAt: v.savedAt };
+  } catch { return null; }
+}
+
+export function saveSiteReportDraft(scope: DraftScope, draft: Omit<StoredDraft, 'savedAt'>, now = Date.now()): void {
+  try { store()?.setItem(draftKey(scope), JSON.stringify({ ...draft, savedAt: now })); } catch { /* storage full or blocked: the in-page form still holds the text */ }
+}
+
+/** Removes this report's copy only. Another report's copy is a different key. */
+export function clearSiteReportDraft(scope: DraftScope): void {
+  try { store()?.removeItem(draftKey(scope)); } catch { /* nothing to clear */ }
+}
+
+// ── "Start report" request id ────────────────────────────────────────────────
+export interface NewReportScope { orgId: string; userId: string; workOrderId: string; workDate: string }
+const newKey = (s: NewReportScope) => `${PREFIX}:new:${s.orgId}:${s.userId}:${s.workOrderId}:${s.workDate}`;
+
+/** One id per person, work order and date, kept until the create is known to have worked: a retry after a lost reply returns the same report. */
+export function newReportRequestId(scope: NewReportScope): string {
+  const s = store();
+  try {
+    const found = s?.getItem(newKey(scope));
+    if (found) return found;
+  } catch { /* fall through to a fresh id */ }
+  const id = crypto.randomUUID();
+  try { s?.setItem(newKey(scope), id); } catch { /* a fresh id each time is the old behaviour */ }
+  return id;
+}
+
+export function clearNewReportRequestId(scope: NewReportScope): void {
+  try { store()?.removeItem(newKey(scope)); } catch { /* nothing to clear */ }
+}

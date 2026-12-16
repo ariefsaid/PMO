@@ -32,16 +32,16 @@ const pickProject = async (user: ReturnType<typeof userEvent.setup>, id: string)
 const open = async () => {
   const user = userEvent.setup();
   const onCreated = vi.fn();
-  render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider>);
   await pickProject(user, 'p1');
   await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
   await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
-  return { user, onCreated };
+  return { user, onCreated, view };
 };
 
 const ISSUED = [{ id: 'w1', wo_number: 'WO-1', title: 'Pipe run', status: 'Issued' }];
 beforeEach(() => {
-  h.userId = 'u1'; h.save = vi.fn().mockResolvedValue('r1');
+  h.userId = 'u1'; h.save = vi.fn().mockResolvedValue('r1'); window.localStorage.clear();
   h.projects = { data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
   h.wo = vi.fn(async () => ISSUED);
 });
@@ -149,5 +149,30 @@ describe('NewSiteReportDialog choice lists (#3546)', () => {
     await Promise.resolve();
     expect(screen.queryByRole('option', { name: /WO-1/ })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /WO-2/ })).toBeInTheDocument();
+  });
+});
+
+describe('#3570 a lost reply to Start report', () => {
+  it('a retry in a reopened dialog sends the same request id, so the server returns the one report; a success clears it', async () => {
+    h.save = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue('r1');
+    const first = await open();
+    await first.user.click(screen.getByRole('button', { name: 'Start report' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    first.view.unmount();
+    const second = await open();
+    await second.user.click(screen.getByRole('button', { name: 'Start report' }));
+    await waitFor(() => expect(second.onCreated).toHaveBeenCalledWith('r1'));
+    const [a, b] = h.save.mock.calls.map((c) => c[0].clientRequestId);
+    expect(a).toBeTruthy();
+    expect(b).toBe(a);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('a refusal because a report already exists does not keep the request id', async () => {
+    h.save = vi.fn().mockRejectedValue(Object.assign(new Error('A report exists for this date'), { code: '23505' }));
+    const { user } = await open();
+    await user.click(screen.getByRole('button', { name: 'Start report' }));
+    await screen.findByText('A report exists for this date');
+    expect(window.localStorage.length).toBe(0);
   });
 });

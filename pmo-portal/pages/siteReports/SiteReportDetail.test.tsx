@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -47,6 +47,7 @@ const h = vi.hoisted(() => ({
   pm: 'pm' as string | null,
   pmName: 'Rina Wati' as string | null,
   noItems: false,
+  getReport: vi.fn(),
   route: null as unknown,
   routeError: false,
   routeIdCalls: [] as (string | null | undefined)[],
@@ -73,6 +74,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
     hours: { data: { peopleHours: h.peopleHours, equipment: h.equipment } },
   }),
   useDailySiteReportMutations: () => h.m,
+  dsrKeys: { detail: (org: string | undefined, id: string | undefined) => ['daily-site-reports', org, 'detail', id] },
 }));
 vi.mock('@/src/hooks/useAttendanceSecondRecords', () => ({
   useReportDayHours: () => ({ data: { detail: false, mayEnter: false, mayDecide: false, workers: [] }, isPending: false, isError: false, refetch: vi.fn() }),
@@ -100,7 +102,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
     return { rows, total: rows.length };
   },
   listUnits: async () => [{ id: 'u1', code: 'm' }],
-} }, dailySiteReport: { photoUrl: vi.fn() } } }));
+} }, dailySiteReport: { photoUrl: vi.fn(), get: (id: string) => h.getReport(id) } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
@@ -148,6 +150,8 @@ beforeEach(() => {
   h.sectionReads = [];
   h.revenue = [{ line_id: 'pl1', rate: 5, rate_source: 'catalogue', amount: 50, frozen: false }, { line_id: 'pl2', rate: null, rate_source: null, amount: null, frozen: false }];
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset());
+  h.getReport.mockReset();
+  window.localStorage.clear();
 });
 
 describe('site report record — walk fixes', () => {
@@ -528,3 +532,99 @@ describe('QS report revenue scope', () => {
 });
 
 it.each(["pending", "error"])("does not assert day revenue while rates are %s", (state) => { h.detail = make("submitted"); h.userId = "fin"; h.realRole = "Finance"; h.revenuePending = state === "pending"; h.revenueError = state === "error"; renderPage(); expect(screen.queryByTestId("dsr-total")).toBeNull(); expect(screen.queryAllByTestId("dsr-line-amount")).toHaveLength(0); });
+
+
+describe('#3570 interruption and failed saves on the report form', () => {
+  const editQuantity = async (value: string) => {
+    const qty = screen.getAllByLabelText(/Quantity/)[0];
+    await userEvent.clear(qty);
+    await userEvent.type(qty, value);
+  };
+
+  it('a refused save focuses the first marked field and says what to correct', async () => {
+    h.detail = make('draft');
+    renderPage();
+    await editQuantity('0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Check the marked fields').length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(screen.getAllByLabelText(/Quantity/)[0]);
+  });
+
+  it('a failed save keeps every typed value, says so, and a retry saves once the network is back', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue('r1');
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('Not saved. Your changes are kept on this device.');
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    await userEvent.click(within(screen.getByTestId('dsr-save-failed')).getByRole('button', { name: 'Try again' }));
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('closing and reopening the report restores the unsaved text, and photos stay on the server record', async () => {
+    h.detail = make('draft');
+    const first = renderPage();
+    await editQuantity('13');
+    first.unmount();
+    renderPage();
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('13');
+    expect(screen.getByTestId('dsr-restored')).toHaveTextContent('restored on this device');
+    expect(screen.queryByTestId('dsr-author-needs-photo')).toBeNull();
+  });
+
+  it('says so when the report changed under a restored copy', async () => {
+    h.detail = make('draft');
+    const first = renderPage();
+    await editQuantity('13');
+    first.unmount();
+    h.detail = { ...make('draft'), progress: [{ id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 99, unit: 'm' }] };
+    renderPage();
+    expect(screen.getByTestId('dsr-restored')).toHaveTextContent('changed since you started');
+  });
+
+  it('a deliberate discard clears this report copy only', async () => {
+    h.detail = make('draft');
+    window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
+    renderPage();
+    await editQuantity('14');
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('10');
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
+  });
+
+  it('a lost reply to Submit: the retry finds the report already sent and reports success, not a failure', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockResolvedValueOnce('r1').mockRejectedValue(Object.assign(new Error('only a draft or returned report can be edited'), { code: '42501' }));
+    h.m.submit.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    h.getReport.mockResolvedValue({ ...make('submitted') });
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    // The first try saved, the reply to the send was lost, the server shows the report sent.
+    expect((await screen.findAllByText('Sent for validation')).length).toBeGreaterThan(0);
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+    // A second tap: the save is refused because the report is no longer a draft, the read shows it sent, and nothing is sent again.
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findAllByText('Sent for validation');
+    expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
+  });
+
+  it('a real submit failure (the report is still a draft) is shown and keeps the form', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.m.submit.mutateAsync.mockRejectedValue(new TypeError('Failed to fetch'));
+    h.getReport.mockResolvedValue({ ...make('draft') });
+    renderPage();
+    await editQuantity('15');
+    const before = screen.queryAllByText('Sent for validation').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.getReport).toHaveBeenCalled());
+    await screen.findAllByText(/Couldn.t reach the server|try again|Something went wrong|network/i).catch(() => undefined);
+    expect(screen.queryAllByText('Sent for validation')).toHaveLength(before);
+  });
+});

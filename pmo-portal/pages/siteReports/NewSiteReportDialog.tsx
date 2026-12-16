@@ -13,6 +13,7 @@ import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
+import { clearNewReportRequestId, newReportRequestId } from './siteReportDraftStore';
 
 /**
  * Start a report: project, work order, work date (FR-DSR-001). The create carries one client request id for the
@@ -25,7 +26,6 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const orgId = currentUser?.org_id;
   const crews = useCrews();
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
-  const requestId = useRef(crypto.randomUUID());
   const [projectId, setProjectId] = useState('');
   const [workOrderId, setWorkOrderId] = useState('');
   const [workDate, setWorkDate] = useState(todayIso());
@@ -92,13 +92,15 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
     try {
-      const id = await save.mutateAsync({ clientRequestId: requestId.current, workOrderId, workDate,
+      const id = await save.mutateAsync({ clientRequestId: scope ? newReportRequestId(scope) : crypto.randomUUID(), workOrderId, workDate,
         ...(crewId ? { crewId } : {}), ...(!crewId && pickedPerson ? { personId: pickedPerson } : {}), progress: [], idle: [], consumables: [] });
+      if (scope) clearNewReportRequestId(scope);
       onCreated(id);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if (code === '23505') setError(t('new.exists', 'A report exists for this date'));
+      if (code === '23505') { if (scope) clearNewReportRequestId(scope); setError(t('new.exists', 'A report exists for this date')); }
       else { const { headline, detail } = classifyMutationError(err); setError(detail ? joinSentences(headline, detail) : headline); }
     }
   };
