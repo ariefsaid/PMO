@@ -16,8 +16,6 @@ const ENGINEER = 'engineer@acme.test';
 async function decide(page: Page, email: string, requestUrl: string, source?: string) {
   await signIn(page, email);
   await page.goto(requestUrl);
-  await page.waitForTimeout(6000);
-  console.log('DBG-URL', page.url(), 'DBG-BODY', (await page.locator('body').innerText()).slice(0, 1500), 'DBG-BTN', await page.getByRole('button').allInnerTexts());
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
   if (source) await pickComboboxOption(dialog, page, /warehouse the material leaves from/i, exactly(source.split(' · ').slice(1).join(' · ')));

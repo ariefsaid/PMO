@@ -101,7 +101,7 @@
       "lines": "Fix the items marked above.",
       "locationsFailed": "Delivery locations didn't load. Retry above.",
       "locationsLoading": "Loading the delivery locations…",
-      "neededBy": "Choose the date you need it.",
+      "neededBy": "Needed-by date is missing.",
       "noLocation": "This project has no delivery location yet.",
       "plan": "Waiting for the planned quantities to load.",
       "project": "Choose a project first.",

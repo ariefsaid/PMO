@@ -75,7 +75,7 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     await expect(standardDialog).toBeHidden();
     await page.getByRole('searchbox', { name: 'Item' }).fill(rod.code);
     await expect(page.getByRole('row').filter({ hasText: unit })).toContainText(rod.code, { timeout: 15_000 });
-    await expect(page.getByRole('row').filter({ hasText: unit })).toContainText('1 lines');
+    await expect(page.getByRole('row').filter({ hasText: unit })).toContainText(/\b1 line\b/);
 
     // Planner: generate the plan on the work order: (160 x 0.05 x 1.10) = 8.8.
     await page.goto(`/work-orders/${wo.id}`);

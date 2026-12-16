@@ -101,7 +101,7 @@
       "lines": "Perbaiki item yang bertanda di atas.",
       "locationsFailed": "Lokasi pengiriman tidak termuat. Coba lagi di atas.",
       "locationsLoading": "Memuat lokasi pengiriman…",
-      "neededBy": "Pilih tanggal material dibutuhkan.",
+      "neededBy": "Tanggal dibutuhkan belum diisi.",
       "noLocation": "Proyek ini belum punya lokasi pengiriman.",
       "plan": "Menunggu kuantitas rencana dimuat.",
       "project": "Pilih proyek terlebih dahulu.",
