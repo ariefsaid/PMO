@@ -69,7 +69,7 @@ const renderShell = (ui: React.ReactNode) =>
 // Cold dynamic imports block the jsdom thread for ~1 s wherever they land. The lazy chunks that load during these shell
 // renders (panel, palette, and the dashboard the shell mounts at `/`) are warmed here so none finishes inside a case's 1 s findByRole.
 beforeAll(async () => {
-  await Promise.all([import('@/src/components/panel/AssistantPanel'), import('@/src/components/shell/CommandPalette'), import('@/pages/ExecutiveDashboard')]);
+  await Promise.all([import('@/src/components/panel/AssistantPanel'), import('@/src/components/shell/CommandPalette'), import('@/src/components/shell/CommandPaletteHost'), import('@/pages/ExecutiveDashboard')]);
 }, 60_000);
 beforeEach(() => { roleState.value = null; });
 
