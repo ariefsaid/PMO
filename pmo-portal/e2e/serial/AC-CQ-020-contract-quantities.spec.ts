@@ -13,7 +13,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn, SEED_PASSWORD } from '../helpers';
+import { requireServiceRoleKey, signIn, SEED_PASSWORD, chooseOption } from '../helpers';
 import { openWorkOrderArea } from '../support/workOrderArea';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 
@@ -116,7 +116,7 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await openOrderAction(page, projectId, workOrderId, woNumber, 'Record delivery');
     const bastDialog = page.getByRole('dialog', { name: new RegExp(`Prepare BAST: ${woNumber}`) });
     await expect(bastDialog).toBeVisible();
-    await bastDialog.getByLabel('Signed BAST document').selectOption({ label: `BAST-${suffix} · ${documentTitle} (Issued)` });
+    await chooseOption(bastDialog, page, /^Signed BAST document/, `BAST-${suffix} · ${documentTitle} (Issued)`, documentTitle);
     await bastDialog.getByLabel('This is the final BAST').check();
     await bastDialog.getByLabel(new RegExp(`${itemCode} — ${itemDescription}: accepted to date`)).fill('997');
     await bastDialog.getByRole('button', { name: 'Prepare BAST', exact: true }).click();

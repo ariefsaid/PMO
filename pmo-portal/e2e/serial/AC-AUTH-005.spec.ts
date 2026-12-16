@@ -19,6 +19,6 @@ test('magic-link login completes via the local Mailpit inbox', async ({ page }) 
 
   await page.goto(link);
   // detectSessionInUrl consumes the token and clears the hash, landing on the dashboard.
-  await expect(page.getByText('Tomas Beck')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account menu' }).getByText('Tomas Beck')).toBeVisible();
   await expect(page).not.toHaveURL(/\/login/);
 });

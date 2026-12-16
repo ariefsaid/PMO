@@ -65,7 +65,7 @@ test('AC-AUTHF-005: request reset → Mailpit → /update-password → set passw
   // 15s (not the 5s default): under CI 4-worker load the post-submit session-establishment +
   // SPA redirect to "/" can exceed 5s — the promote-integration timeout that failed here.
   await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
-  await expect(page.getByText('Diego Salvatierra')).toBeVisible(); // PM persona
+  await expect(page.getByRole('button', { name: 'Account menu' }).getByText('Diego Salvatierra')).toBeVisible(); // PM persona
 
   // 4. The NEW password works on a fresh context; the OLD one no longer does.
   const fresh = await browser.newContext(ownedContextOptions(testInfo));
