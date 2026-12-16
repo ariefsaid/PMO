@@ -50,6 +50,7 @@ vi.mock('@/src/lib/db/documents', () => ({
   updateProjectDocument: vi.fn(),
   transitionProjectDocument: vi.fn(),
   deleteProjectDocument: vi.fn(),
+  discardEmptyDraftDocument: vi.fn(),
 }));
 vi.mock('@/src/lib/db/profiles', () => ({ listProjectManagers: vi.fn(), listOrgProfiles: vi.fn() }));
 vi.mock('@/src/lib/db/adminUsers', () => ({
@@ -339,6 +340,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'create',
         'createRevision',
         'delete',
+        'discardEmptyDraft',
         'get',
         'getChild',
         'getSignedUrl',

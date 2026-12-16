@@ -62,6 +62,7 @@ import {
   updateProjectDocument,
   transitionProjectDocument,
   deleteProjectDocument,
+  discardEmptyDraftDocument,
   createDocumentRevision,
 } from './documents';
 import { AppError } from '@/src/lib/appError';
@@ -233,6 +234,21 @@ describe('AC-DOC-005 transitionProjectDocument (status workflow — RPC-only)', 
     h.result.value = { data: null, error: { message: 'separation of duties', code: '42501' } };
     await expect(transitionProjectDocument('d1', 'Approved')).rejects.toMatchObject({ code: '42501' });
     await expect(transitionProjectDocument('d1', 'Approved')).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe('#3515 discardEmptyDraftDocument (the failed-upload clean-up)', () => {
+  it('#3515: calls the narrow rpc, never a table delete, and sends only the id', async () => {
+    h.result.value = { data: null, error: null };
+    await discardEmptyDraftDocument('d1');
+    expect(h.rpcCalls[0]).toEqual(['discard_own_empty_draft_document', { p_doc_id: 'd1' }]);
+    expect(h.calls.delete).toBe(0);
+  });
+
+  it('#3515: a refusal is an AppError that keeps the code, so the form keeps the entry and says so', async () => {
+    h.result.value = { data: null, error: { message: 'This document cannot be discarded.', code: '42501' } };
+    await expect(discardEmptyDraftDocument('d1')).rejects.toMatchObject({ code: '42501' });
+    await expect(discardEmptyDraftDocument('d1')).rejects.toBeInstanceOf(AppError);
   });
 });
 
