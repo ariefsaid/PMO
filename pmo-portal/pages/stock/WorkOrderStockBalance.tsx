@@ -17,6 +17,7 @@ import { useMyStockLocations, useStockDocumentMutations } from '@/src/hooks/useS
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { WorkOrderStockRow } from '@/src/lib/db/stockSiteWork';
+import { useRowReturnState } from '@/src/hooks/useRowReturn';
 import { formatQuantity, formatStockValue, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { WorkOrderReservations } from '@/src/components/stock/WorkOrderReservations';
@@ -131,6 +132,8 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const client = useWorkOrderClientMaterial(workOrderId);
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
+  // The move page's Cancel and Back step to this work order's entry, not to a fixed list.
+  const returnState = useRowReturnState();
   const ledgerRows = q.data ?? [];
   const clientData = client.data;
   const outstanding = rollupClientRequisitions((clientData?.lines ?? []).filter((l) => l.requisitionStatus === 'open'), rollupEvents(clientData?.events ?? [], clientData?.pickups ?? [])).items;
@@ -220,7 +223,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
         </p>
       )}
       {returning && <ReturnLeftoverForm workOrderId={workOrderId} rows={returnableRows} onClose={() => setReturning(false)} />}
-      {woTransfers && rows.length > 0 && <p className="px-[var(--table-cell-inset)] text-control"><Link to="/stock/work-order-transfer" className="inline-flex min-h-9 items-center font-medium text-primary-text underline underline-offset-4">{t('workOrderTransfer.entry')}</Link></p>}
+      {woTransfers && rows.length > 0 && <p className="px-[var(--table-cell-inset)] text-control"><Link to="/stock/work-order-transfer" state={returnState} className="inline-flex min-h-9 items-center font-medium text-primary-text underline underline-offset-4">{t('workOrderTransfer.entry')}</Link></p>}
       <WorkOrderReservations workOrderId={workOrderId} />
     </section>
   );

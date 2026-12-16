@@ -85,6 +85,16 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     expect(screen.queryByRole('combobox', { name: /Project/ })).not.toBeInTheDocument();
   });
 
+  it('Cancel returns to the work order the move was started from, and to the stock documents when opened directly', async () => {
+    const from = render(<ToastProvider><MemoryRouter initialEntries={[{ pathname: '/stock/work-order-transfer', state: { pmoRowReturn: { idx: 0 } } }]}><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
+    await userEvent.click(screen.getByRole('button', { name: /Cancel|actions\.cancel/ }));
+    expect(h.navigate).toHaveBeenLastCalledWith(-1);
+    from.unmount();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Cancel|actions\.cancel/ }));
+    expect(h.navigate).toHaveBeenLastCalledWith('/stock/documents');
+  });
+
   it('AC-WOT-016 the pickers list the kept project locations and the open work orders, never a cancelled one or another kind of location', async () => {
     renderPage();
     await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);

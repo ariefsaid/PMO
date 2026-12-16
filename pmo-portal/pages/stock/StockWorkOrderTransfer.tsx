@@ -22,6 +22,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrdersForStock, useReturnable, useWoTransferRefresh } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useTransferSettings } from '@/src/hooks/useStockTransfers';
+import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -36,6 +37,7 @@ const woLabel = (w: { wo_number?: string | null; title?: string | null; id: stri
 const StockWorkOrderTransfer: React.FC = () => {
   const { t } = useTranslation('stock');
   const navigate = useNavigate();
+  const cancelMove = useQueueBack(() => navigate('/stock/documents'));
   const { toast } = useToast();
   const errorText = useStockErrorText();
   const refresh = useWoTransferRefresh();
@@ -163,7 +165,7 @@ const StockWorkOrderTransfer: React.FC = () => {
           </div>
         )}
         <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/documents')} loading={busy} disabled={settings.isPending} />
+          <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={settings.isPending} />
         </MobileActionBar>
       </form>
       <ConfirmDialog
