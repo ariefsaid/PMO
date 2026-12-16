@@ -72,4 +72,11 @@ describe('FindingLine ranks the exceptions (#3585)', () => {
     expect(screen.getByText(/only you can clear them/)).toBeInTheDocument();
     expect(screen.getByTestId('home-exceptions')).toHaveTextContent('waiting since today');
   });
+
+  it('when what waits on the person did not load, nothing is marked Start here and the list says the order may be incomplete', () => {
+    renderLine({ offTrack, overdue, approvalsUnknown: true });
+    const list = screen.getByTestId('home-exceptions');
+    expect(within(list).getAllByRole('listitem')[0]).not.toHaveTextContent('Start here');
+    expect(screen.getByText('What waits on you did not load, so this order may be incomplete.')).toBeInTheDocument();
+  });
 });

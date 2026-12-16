@@ -9,5 +9,6 @@
   "waitingToday": "menunggu sejak hari ini",
   "worst": "Terparah: {{name}}",
   "orderTitle": "Cara urutan ini dibuat",
-  "orderRule": "Keputusan yang menunggu Anda tampil pertama, karena hanya Anda yang bisa menyelesaikannya. Tagihan klien yang lewat jatuh tempo menyusul, karena kasnya sudah terlambat. Proyek yang melenceng berikutnya. Fakta tanpa masalah tampil terakhir, tanpa nomor."
+  "orderRule": "Keputusan yang menunggu Anda tampil pertama, karena hanya Anda yang bisa menyelesaikannya. Tagihan klien yang lewat jatuh tempo menyusul, karena kasnya sudah terlambat. Proyek yang melenceng berikutnya. Fakta tanpa masalah tampil terakhir, tanpa nomor.",
+  "orderIncomplete": "Yang menunggu Anda gagal dimuat, jadi urutan ini mungkin belum lengkap."
 }

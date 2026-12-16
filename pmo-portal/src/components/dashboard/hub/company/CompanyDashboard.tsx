@@ -584,8 +584,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             summary={(
               <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
-                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked, worst: worstOffTrack ? projectDisplayName(worstOffTrack) : undefined }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length} approvalsOldestDays={approvalsOldestDays}
-                  failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
+                {/* #3585: the ranked list waits for what waits on the person, so Start here never jumps once approvals land. */}
+                {needs.approvalsPending ? null : <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked, worst: worstOffTrack ? projectDisplayName(worstOffTrack) : undefined }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length} approvalsOldestDays={approvalsOldestDays} approvalsUnknown={needs.approvalsError}
+                  failed={!figures.dashboardPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />}
               </div>
             )}
             figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}

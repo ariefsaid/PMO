@@ -47,10 +47,12 @@ export const FindingLine: React.FC<{
   approvals?: number;
   /** Days the oldest approval has waited; null when no date is known (never printed as 0). */
   approvalsOldestDays?: number | null;
+  /** What waits on the person failed to load: the order may be missing its first kind, so nothing is marked Start here. */
+  approvalsUnknown?: boolean;
   /** A read behind the line failed: with nothing to say, the line says so and offers Retry (it never vanishes). */
   failed?: boolean;
   onRetry?: () => void;
-}> = ({ offTrack, overdue, approvals, approvalsOldestDays = null, failed = false, onRetry }) => {
+}> = ({ offTrack, overdue, approvals, approvalsOldestDays = null, approvalsUnknown = false, failed = false, onRetry }) => {
   const { t } = useTranslation('dashboard');
   const { t: tx } = useTranslation('homeExceptions');
   const clauses: Clause[] = [];
@@ -94,17 +96,18 @@ export const FindingLine: React.FC<{
         <div className="rounded-lg border border-border bg-card">
           <ol data-testid="home-exceptions" aria-label={tx('listLabel', 'What needs attention, in order')} className="m-0 list-none divide-y divide-border p-0">
             {exceptions.map((clause, index) => (
-              <li key={clause.key} className={cn('grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2 px-[var(--panel-inset)] py-2.5 text-control', index === 0 && 'bg-accent/30')}>
+              <li key={clause.key} className={cn('grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2 px-[var(--panel-inset)] py-2.5 text-control', index === 0 && !approvalsUnknown && 'bg-accent/30')}>
                 <span aria-hidden className="tabular pt-px text-muted-foreground">{index + 1}</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <Icon name={TONE_ICON[clause.tone].icon} className={cn('size-4 shrink-0', TONE_ICON[clause.tone].cls)} />
-                  {index === 0 && <span className="rounded-full border border-border bg-card px-2 text-support font-medium text-foreground">{tx('startHere', 'Start here')}</span>}
+                  {index === 0 && !approvalsUnknown && <span className="rounded-full border border-border bg-card px-2 text-support font-medium text-foreground">{tx('startHere', 'Start here')}</span>}
                   <ClauseLink clause={clause} className={rowLinkClass}>{clause.text}</ClauseLink>
                   <span className="text-muted-foreground">{[clause.owner, clause.detail].filter(Boolean).join(' · ')}</span>
                 </span>
               </li>
             ))}
           </ol>
+          {approvalsUnknown && <p role="status" className="border-t border-border px-[var(--panel-inset)] py-2 text-support text-muted-foreground">{tx('orderIncomplete', 'What waits on you did not load, so this order may be incomplete.')}</p>}
           <details className="border-t border-border px-[var(--panel-inset)] py-2 text-support text-muted-foreground">
             <summary className="cursor-pointer select-none pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{tx('orderTitle', 'How this is ordered')}</summary>
             <p className="mt-1">{tx('orderRule', 'Decisions that wait on you come first, because only you can clear them. Overdue client invoices come next, because the cash is already late. Off-track projects follow. Facts with nothing wrong come last, without a number.')}</p>
