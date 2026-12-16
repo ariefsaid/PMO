@@ -372,7 +372,21 @@ export const Combobox: React.FC<ComboboxProps> = ({
             {selected ? (
               <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 {selected.initials && <Avatar name={selected.label} initials={selected.initials} size="xs" decorative />}
-                <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
+                    option row; a longer specification takes its own muted line, so two records with one name still differ. */}
+                {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
+                  <span className="flex min-w-0 flex-1 flex-col py-0.5">
+                    <span className="truncate">{selected.label}</span>
+                    <span className="truncate text-muted-foreground">{selected.sub}</span>
+                  </span>
+                ) : selected.sub ? (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                    <span className="max-w-[50%] shrink-0 truncate text-muted-foreground">{selected.sub}</span>
+                  </>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                )}
               </span>
             ) : (
               <span className="min-w-0 flex-1 truncate text-left text-muted-foreground">{placeholder}</span>
