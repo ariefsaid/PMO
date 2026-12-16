@@ -579,9 +579,123 @@
           "assign.mutateAsync({ work_order_id: workOrderId, asset_id: picked })"
         ]
       }
+    },
+    {
+      "file": "pmo-portal/pages/AdministrationDocumentCategories.tsx",
+      "key": "hidden",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "CategoryCard",
+        "value": "''",
+        "writer": "(key) => { if (key) setHidden((h) => [...h, key]); }",
+        "input": "jobRoleOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "filter": "jobRoleOptions.filter((o) => o.value !== 'administrator' && !hidden.includes(o.value))",
+        "flow": [
+          "onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/MaterialRequestSettings.tsx",
+      "key": "jobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "ChainEditor",
+        "value": "s.jobRole ?? ''",
+        "writer": "(v) => { const base = baseLevelOf(v); edit(i, base ? { jobRole: v, role: base } : { jobRole: null }); }",
+        "input": "jobRoleOptions",
+        "tiers": [
+          "manager",
+          "officer"
+        ],
+        "flow": [
+          "m.setChain.mutateAsync(steps)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin/OrderJobRolesSection.tsx",
+      "key": "pick",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "OrderJobRolesSection",
+        "value": "pick",
+        "writer": "setPick",
+        "input": "allOptions",
+        "tiers": [
+          "manager",
+          "officer"
+        ],
+        "filter": "useMemo(() => allOptions.filter((o) => !current.includes(o.value)), [allOptions, current])",
+        "flow": [
+          "setKeys([...current, pick])",
+          "save.mutateAsync(current)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx",
+      "key": "ownerJobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "WorkOrderCloseoutTemplate",
+        "value": "row.ownerJobRole",
+        "writer": "(v) => update(row.key, { ownerJobRole: v })",
+        "input": "ownerOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "flow": [
+          "r.ownerJobRole ? { ownerJobRole: r.ownerJobRole } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/CloseoutSection.tsx",
+      "key": "ownerJobRole",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "CloseoutBody",
+        "value": "item.ownerJobRole ?? ''",
+        "writer": "(ownerRole) => { setRefusal(null); void assignOwner.mutateAsync({ itemId: item.id, ownerRole }).catch(explain); }",
+        "input": "ownerOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/admin-users/UserForms.tsx",
+      "key": "value",
+      "boundedChoice": "job-role",
+      "expect": {
+        "owner": "RoleFormModal",
+        "value": "builtInField.value",
+        "writer": "(v) => builtInField.onChange(v)",
+        "input": "builtInOptions",
+        "tiers": [
+          "manager",
+          "officer",
+          "field"
+        ],
+        "anchor": true,
+        "flow": [
+          "form.fieldProps('builtIn')",
+          "onSubmitBuiltIn(user, values.builtIn === '' ? null : values.builtIn)"
+        ]
+      }
     }
   ],
-  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source.",
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source. A bounded choice binds the caller’s tiers and key destination to a verified finite catalogue and its option builder.",
   "numeric": {
     "keys": [
       "quantity",
@@ -627,6 +741,18 @@
       "file": "pmo-portal/src/lib/db/equipment.ts",
       "method": "searchAssetPickerOptions",
       "table": "equipment_assets"
+    }
+  },
+  "boundedChoiceSources": {
+    "job-role": {
+      "file": "pmo-portal/src/hooks/useJobRoleOptions.ts",
+      "hook": "useJobRoleOptions",
+      "control": "pmo-portal/src/components/blocks/fields/index.ts",
+      "nativeSelect": "pmo-portal/src/components/blocks/fields/SelectField.tsx",
+      "catalog": "pmo-portal/src/auth/builtInRoles.ts",
+      "entries": "BUILT_IN_ROLES",
+      "groups": "BUILT_IN_ROLE_TIERS",
+      "options": "[{ value: '', label: none }, ...tiers.flatMap((tier) => [{ value: `__${tier}`, label: tierLabel[tier], disabled: true }, ...BUILT_IN_ROLES.filter((role) => role.tier === tier).map((role) => ({ value: role.key, label: roleName(role.key) }))])]"
     }
   }
 }

@@ -492,26 +492,30 @@ function jsxAttrs(el) {
 // ---------------------------------------------------------------- classification
 
 function lookupBinding(m, file, keys) {
-  return (m.bindings ?? []).find((b) => b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
+  return (m.bindings ?? []).find((b) => !b.boundedChoice && b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
 }
 
-// A preference needs all selectable values. The ordinary record-source tracer can stop at a
-// likely source or at one branch of a conditional, which is insufficient for a finite vocabulary.
-function literalChoices(expr, objectOptions) {
-  let list = expr;
-  if (ident(expr)) {
-    const name = expr.text;
-    list = null;
-    for (let scope = expr.parent; scope; scope = scope.parent) {
-      if (scope.parameters?.some((p) => ident(p.name) === name)) return null;
-      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
-      const declaration = scope.statements.filter(ts.isVariableStatement).flatMap((s) => [...s.declarationList.declarations])
-        .find((d) => ident(d.name) === name);
-      if (!declaration) continue;
-      if (declaration.parent.flags & ts.NodeFlags.Const) list = unwrap(declaration.initializer);
-      break;
-    }
+function variableIn(scope, name) {
+  return scope.statements.filter(ts.isVariableStatement).flatMap((s) => [...s.declarationList.declarations])
+    .find((d) => ident(d.name) === name);
+}
+
+function constExpression(expr) {
+  if (!ident(expr)) return expr;
+  const name = expr.text;
+  for (let scope = expr.parent; scope; scope = scope.parent) {
+    if (scope.parameters?.some((p) => ident(p.name) === name)) return null;
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+    const declaration = variableIn(scope, name);
+    if (declaration) return declaration.parent.flags & ts.NodeFlags.Const ? unwrap(declaration.initializer) : null;
   }
+  return null;
+}
+
+// A finite choice needs all selectable values. The ordinary record tracer can stop at a
+// likely source or at one branch of a conditional, which is insufficient here.
+function literalChoices(expr, objectOptions) {
+  const list = constExpression(expr);
   if (!list || !ts.isArrayLiteralExpression(list)) return null;
   return list.elements.map((entry) => {
     const e = unwrap(entry);
@@ -667,6 +671,112 @@ function property(object, name) {
 function importedFrom(info, local, exported, file, reader) {
   const imp = info?.imports.get(local);
   return imp?.name === exported && resolveImport(imp.spec, info.file, reader) === file;
+}
+
+function verifyBoundedChoice(source, ctx) {
+  const { reader, memo } = ctx;
+  const hook = analyseFile(source.file, reader, memo);
+  const catalog = analyseFile(source.catalog, reader, memo);
+  const fn = hook?.sf.statements.find((n) => ts.isFunctionDeclaration(n) && ident(n.name) === source.hook);
+  const output = unwrap(returned(fn?.body));
+  const callback = output && ts.isCallExpression(output) && unwrap(output.arguments[0]);
+  if (!importedFrom(hook, source.entries, source.entries, source.catalog, reader) ||
+      !importedFrom(hook, source.groups, source.groups, source.catalog, reader) ||
+      ident(output?.expression) !== 'useMemo' || hook?.imports.get('useMemo')?.spec !== 'react' ||
+      !matchesExpression(fn?.parameters[1]?.initializer, source.groups) ||
+      !matchesExpression(returned(callback?.body), source.options)) return null;
+  const catalogueConst = (name) => {
+    const declaration = catalog && variableIn(catalog.sf, name);
+    return declaration && (declaration.parent.flags & ts.NodeFlags.Const) ? unwrap(declaration.initializer) : null;
+  };
+  const entries = catalogueConst(source.entries);
+  const groupList = catalogueConst(source.groups);
+  const groups = literalChoices(groupList, false);
+  if (!groups?.length || groups.includes(null) || new Set(groups).size !== groups.length ||
+      !entries || !ts.isArrayLiteralExpression(entries) || !entries.elements.length) return null;
+  const keys = new Set();
+  for (const entry of entries.elements) {
+    if (!ts.isObjectLiteralExpression(entry) || entry.properties.some((p) => !ts.isPropertyAssignment(p) ||
+        ts.isComputedPropertyName(p.name))) return null;
+    const key = string(property(entry, 'key'));
+    const tier = string(property(entry, 'tier'));
+    if (!key || key.startsWith('__') || keys.has(key) || !groups.includes(tier)) return null;
+    keys.add(key);
+  }
+  return groups;
+}
+
+function verifiedNativeChoices(source, ctx) {
+  const barrel = analyseFile(source.control, ctx.reader, ctx.memo);
+  const exported = barrel?.sf.statements.some((n) => ts.isExportDeclaration(n) && !n.exportClause &&
+    string(n.moduleSpecifier) && resolveImport(n.moduleSpecifier.text, barrel.file, ctx.reader) === source.nativeSelect);
+  if (!exported) return false;
+  const select = analyseFile(source.nativeSelect, ctx.reader, ctx.memo)?.comps.get('SelectField');
+  const options = nodes(select, (n) => ts.isCallExpression(n) && matchesExpression(n.expression, 'options.map'));
+  if (options.length !== 1) return false;
+  const cb = unwrap(options[0].arguments[0]);
+  const option = opening(unwrap(returned(cb?.body)));
+  let parent = options[0].parent;
+  while (parent && !(ts.isJsxElement(parent) && parent.openingElement.tagName.getText() === 'select')) parent = parent.parent;
+  const attrs = option && jsxAttrs(option);
+  const native = parent && jsxAttrs(parent.openingElement);
+  const row = ident(cb?.parameters?.[0]?.name);
+  return row && option?.tagName.getText() === 'option' && !attrs.__spread &&
+    matchesExpression(attrs.value?.expression, `${row}.value`) &&
+    matchesExpression(attrs.disabled?.expression, `${row}.disabled`) &&
+    matchesExpression(native?.onChange?.expression, '(e) => onChange(e.target.value)');
+}
+
+function classifyBoundedChoice(binding, r, attrs, info, ctx) {
+  const { expect, boundedChoice } = binding;
+  const source = ctx.m.boundedChoiceSources[boundedChoice];
+  const data = { boundedChoice, choiceBinding: expect.owner + ':' + binding.key, tiers: expect.tiers,
+    files: [source.file, source.catalog, source.nativeSelect] };
+  const fail = (rule, reason) => ({ ...data, status: 'invalid', rule, reason });
+  if (r.part !== 'SelectField' || r.def.kind !== 'native-select' || !r.files.includes(source.control) ||
+      r.via.some((step) => step.startsWith('wrapper:')) || attrs.__spread) {
+    return fail('wrong-bounded-choice-control', 'this field needs the governed select');
+  }
+  let call = constExpression(unwrap(attrs.options?.expression));
+  if (expect.filter) {
+    if (!matchesExpression(call, expect.filter)) return fail('wrong-bounded-choice-scope', 'the caller must preserve the option exclusion filter');
+    const input = nodes(call, (n) => ident(n) === expect.input)[0];
+    call = constExpression(input);
+  }
+  if (!call || !ts.isCallExpression(call) ||
+      !importedFrom(info, ident(call.expression), source.hook, source.file, ctx.reader)) {
+    return fail('wrong-bounded-choice-source', 'the choices must come from the declared option builder');
+  }
+  ctx.memo.boundedChoices ??= new Map();
+  if (!ctx.memo.boundedChoices.has(boundedChoice)) ctx.memo.boundedChoices.set(boundedChoice, {
+    tiers: verifyBoundedChoice(source, ctx), native: verifiedNativeChoices(source, ctx),
+  });
+  const proof = ctx.memo.boundedChoices.get(boundedChoice);
+  if (!proof.native) return fail('wrong-bounded-choice-control', 'the select must forward option values and disabled headings');
+  if (!proof.tiers) return fail('wrong-bounded-choice-source', 'the option builder must project catalogue keys with disabled headings');
+  const tiers = call.arguments.length > 1 ? literalChoices(unwrap(call.arguments[1]), false) : proof.tiers;
+  if (!tiers || tiers.length !== expect.tiers.length || !expect.tiers.every((tier) => tiers.includes(tier))) {
+    return fail('wrong-bounded-choice-scope', 'the option builder must receive the caller’s declared tiers');
+  }
+  const owner = stripWrapperCall(info.comps.get(expect.owner));
+  const value = attrs.value?.expression ?? (attrs.value?.literal != null ? parseExpression(JSON.stringify(attrs.value.literal)) : null);
+  if (!matchesExpression(value, expect.value) || !matchesExpression(attrs.onChange?.expression, expect.writer) ||
+      !(expect.flow ?? []).every((expr) => hasExpression(owner, expr))) {
+    return fail('wrong-bounded-choice-value', 'the field must forward the catalogue key to its declared destination');
+  }
+  return { ...data, status: 'ok', rule: 'bounded-choice-stores-key', reason: 'governed choices from the declared catalogue and caller scope',
+    source: source.hook, stores: 'key' };
+}
+
+function boundedContainer(bindings, r, attrs, info, m) {
+  const binding = bindings.find((b) => b.expect.owner === r.wrapperName &&
+    m.boundedChoiceSources[b.boundedChoice].hook === r.fixed?.source);
+  if (!binding || Object.keys(attrs).some((key) => key !== '__spread')) return false;
+  const params = stripWrapperCall(info.comps.get(r.wrapperName))?.parameters;
+  if (!params || params.length !== 1 || !ts.isObjectBindingPattern(params[0].name)) return false;
+  const props = params[0].name.elements;
+  const fieldProps = new Set(['value', 'onChange', 'options', 'loadOptions', 'serverSearch']);
+  return props.every((p) => !p.dotDotDotToken && !fieldProps.has((p.propertyName ?? p.name).getText()));
 }
 
 function verifyAssetSearch(asset, ctx) {
@@ -900,6 +1010,7 @@ export function scanFile(file, reader, m, memo, mounts = []) {
   const info = analyseFile(file, reader, memo);
   if (!info) return [];
   const ctxBase = { m, reader, memo };
+  const choices = m.bindings.filter((b) => b.boundedChoice && b.file === file);
   const records = [];
   const stack = [];
   const visit = (n) => {
@@ -937,7 +1048,14 @@ export function scanFile(file, reader, m, memo, mounts = []) {
         const keys = storedKeys(attrs, info);
         const use = { part: r.part, def: r.def, attrs, keys, fixed: r.fixed && !optExpr ? r.fixed : (r.fixed && optExpr && opt?.unresolved === 'passed-in-by-caller' ? r.fixed : null), opt, elementText: n.parent && ts.isJsxElement(n.parent) ? n.parent.getText() : n.getText() };
         use.declared = lookupBinding(m, file, keys);
-        const c = use.declared?.preference ? classifyPreference(use.declared, r, n, attrs, info, ctx)
+        const choice = choices.find((b) => keys.includes(b.key) && ctx.inside(b.expect.owner) &&
+          (!b.expect.anchor || matchesExpression(attrs.value?.expression, b.expect.value) ||
+            matchesExpression(attrs.onChange?.expression, b.expect.writer)));
+        const c = choice ? classifyBoundedChoice(choice, r, attrs, info, ctx)
+          : boundedContainer(choices, r, attrs, info, m)
+            ? { status: 'unknown', rule: 'wrapper-not-control', reason: 'record container renders its own field',
+              fieldOccurrence: 'container' }
+          : use.declared?.preference ? classifyPreference(use.declared, r, n, attrs, info, ctx)
           : use.declared?.assetPicker ? classifyAssetPicker(use.declared, r, attrs, info, ctx)
           : m.assetPicker && r.files.includes(m.assetPicker.file) && r.via.includes(`wrapper:${m.assetPicker.component}`)
             ? { status: 'unknown', rule: 'unregistered-asset-picker', reason: 'the equipment picker has no declared scope and ID destination here' }
@@ -952,6 +1070,8 @@ export function scanFile(file, reader, m, memo, mounts = []) {
           status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...files].sort(),
           ...(c.preference && { preference: c.preference, preferenceKey: c.preferenceKey, values: c.values ?? null }),
           ...(c.assetPicker && { assetPicker: c.assetPicker, assetPickerKey: c.assetPickerKey, scope: c.scope, searchMode: c.searchMode ?? null }),
+          ...(c.boundedChoice && { boundedChoice: c.boundedChoice, choiceBinding: c.choiceBinding, tiers: c.tiers }),
+          ...(c.fieldOccurrence && { fieldOccurrence: c.fieldOccurrence }),
         });
       }
     }
@@ -1092,6 +1212,17 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
   };
   for (const file of scan) result.records.push(...scanOne(file));
   result.staleBindings = [];
+  for (const binding of meanings.bindings.filter((b) => b.boundedChoice)) {
+    if (!scanned.has(binding.file) && !changed?.includes(binding.file) && (files || changed || roots !== SCAN_ROOTS)) continue;
+    const key = binding.expect.owner + ':' + binding.key;
+    const matches = scanOne(binding.file).filter((r) => r.choiceBinding === key);
+    if (!matches.length) result.staleBindings.push({ file: binding.file, key: binding.key, boundedChoice: binding.boundedChoice });
+    if (matches.length > 1) for (const match of matches) {
+      match.status = 'invalid';
+      match.rule = 'ambiguous-bounded-choice';
+      match.reason = `multiple controls match ${binding.key} in ${binding.expect.owner}`;
+    }
+  }
   for (const binding of meanings.bindings.filter((b) => b.assetPicker)) {
     if (!scanned.has(binding.file) && !changed?.includes(binding.file) && (files || changed || roots !== SCAN_ROOTS)) continue;
     const matches = scanOne(binding.file).filter((r) => r.assetPickerKey === binding.key);
