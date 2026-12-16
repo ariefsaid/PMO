@@ -41,10 +41,11 @@ export const odooRepository: OdooRepository = {
     if (input.externalIds) q = q.in('external_id', input.externalIds);
     if (input.warehouseIds) q = q.in('attrs->>warehouse_id', input.warehouseIds);
     if (input.journalType) q = q.eq('attrs->>type', input.journalType);
+    if (input.journalTypes) q = q.in('attrs->>type', input.journalTypes);
     if (input.purpose) q = q.eq(input.purpose === 'purchase' ? 'attrs->>purchasable' : 'attrs->>sellable', 'true');
     if (!input.includeInactive) q = q.eq('active', true).is('tombstoned_at', null);
     const from = (input.page - 1) * input.pageSize;
-    const { data, error, count } = await q.order('name').range(from, from + input.pageSize - 1);
+    const { data, error, count } = await q.order('name').order('external_id').range(from, from + input.pageSize - 1);
     if (error) throw error;
     return { rows: (data ?? []) as MasterRecord[], total: count ?? 0 };
   }),
