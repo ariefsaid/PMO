@@ -213,11 +213,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     enabled: siteId !== '',
     retry: false,
   });
-  // Search is local, so it is only complete once every page of this site is read: keep reading until none is left.
   const { hasNextPage, isFetchingNextPage, isError: drivesError, fetchNextPage } = drives;
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !drivesError) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, drivesError, fetchNextPage]);
   const driveRows = useMemo(() => {
     const seen = new Set<string>();
     return (drives.data?.pages.flatMap((p) => p.value) ?? []).filter((d) => !seen.has(d.id) && seen.add(d.id));
@@ -227,13 +223,25 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     for (const d of driveRows) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
     return driveRows.map((d) => ({ value: d.id, label: d.name, sub: (counts.get(d.name) ?? 0) > 1 ? d.web_url : undefined, wrapLabel: true }));
   }, [driveRows]);
-  // Not "no matches" while a page is unread: loading until the list is whole, error (with retry) if any page failed.
-  const driveStatus: 'loading' | 'ready' | 'error' = drivesError ? 'error' : drives.isPending || hasNextPage ? 'loading' : 'ready';
   const [driveQuery, setDriveQuery] = useState('');
   const shownDrives = useMemo(() => {
     const q = driveQuery.trim().toLowerCase();
     return q ? driveOptions.filter((o) => o.label.toLowerCase().includes(q) || o.sub?.toLowerCase().includes(q)) : driveOptions;
   }, [driveOptions, driveQuery]);
+  // Pages are read on demand (Load more) or while nothing loaded fits: never the whole site at once.
+  const needMore = shownDrives.length === 0 && Boolean(hasNextPage);
+  useEffect(() => {
+    if (needMore && !isFetchingNextPage && !drivesError) void fetchNextPage();
+  }, [needMore, isFetchingNextPage, drivesError, fetchNextPage, drives.data?.pages.length]);
+  // A continuation Graph sent that nextPageParam refused (repeat or page cap): the list is cut short, not complete.
+  const lastNext = drives.data?.pages[drives.data.pages.length - 1]?.next ?? null;
+  const cutShort = lastNext !== null && !hasNextPage;
+  // Loaded libraries that fit are always shown. "No match" is only said for a complete list; otherwise loading or an error with retry.
+  const driveStatus: 'loading' | 'ready' | 'error' = shownDrives.length > 0 ? 'ready'
+    : drives.isPending && !drivesError ? 'loading'
+    : drivesError || cutShort ? 'error'
+    : needMore ? 'loading' : 'ready';
+  const retryDrives = () => void (drives.isFetchNextPageError ? fetchNextPage() : drives.refetch());
 
   const site = (pickedSite && pickedSite.id === siteId ? pickedSite : null) ?? siteRows.find((s) => s.id === siteId) ?? null;
   const drive = driveRows.find((d) => d.id === form.values.drive) ?? null;
@@ -255,7 +263,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const loadError = sites.isError || drivesError;
+  const loadError = sites.isError; // a library failure is shown by the library control's own Retry
   return (
     <EntityFormModal
       open
@@ -299,7 +307,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
           noun={t('m365Documents.defaultLibrary.library', 'Library').toLowerCase()}
           className="col-span-full"
           value={form.values.drive || null}
-          selectedOption={drive ? { value: drive.id, label: drive.name } : null}
+          selectedOption={drive ? driveOptions.find((o) => o.value === drive.id) ?? { value: drive.id, label: drive.name } : null}
           onChange={(value) => form.setValue('drive', value)}
           placeholder={t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
           disabled={siteId === ''}
@@ -307,7 +315,10 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
             options: shownDrives,
             status: driveStatus,
             onQueryChange: setDriveQuery,
-            onRetry: () => void (drives.isFetchNextPageError ? drives.fetchNextPage() : drives.refetch()),
+            onRetry: retryDrives,
+            hasMore: Boolean(hasNextPage),
+            onLoadMore: () => { if (!isFetchingNextPage) void fetchNextPage(); },
+            moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
           }}
         />
       </FormGrid>

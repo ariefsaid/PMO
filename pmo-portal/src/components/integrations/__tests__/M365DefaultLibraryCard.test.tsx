@@ -227,7 +227,7 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     expect(await screen.findByText(/no .*(found|match)/i)).toBeInTheDocument();
   });
 
-  it('a later-page failure shows an error with retry that reads only the failed page', async () => {
+  it('a later-page failure with nothing matching shows an error with retry that reads only the failed page', async () => {
     let fail = true;
     mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
       if (!n) return { value: [drive('d1', 'Synthetic library')], next };
@@ -236,11 +236,67 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     });
     const { user, lib } = await openLibrary();
     await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'archive');
     const retry = await screen.findByRole('button', { name: /retry|try again/i });
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
     fail = false;
     await user.click(retry);
     expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
     expect(mock.browseDrives.mock.calls.filter((c) => !c[1])).toHaveLength(1);
+  });
+
+  it('reads one page at a time: later pages wait for Load more, and loaded libraries stay choosable after a failure', async () => {
+    let fail = true;
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
+      if (!n) return { value: [drive('d1', 'Synthetic library')], next };
+      if (fail) throw new Error('boom');
+      return { value: [drive('d2', 'Field Archive')], next: null };
+    });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    expect(await screen.findByRole('option', { name: 'Synthetic library' })).toBeInTheDocument();
+    expect(mock.browseDrives).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(mock.browseDrives).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('option', { name: 'Synthetic library' })).toBeInTheDocument();
+    fail = false;
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+    expect(mock.browseDrives).toHaveBeenCalledTimes(3);
+  });
+
+  it('a repeated continuation is a cut-short list: matches stay, no match is an error with retry, never "no matches"', async () => {
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => (n
+      ? { value: [drive('d2', 'Second page')], next }
+      : { value: [drive('d1', 'Synthetic library')], next }));
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    const search = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(search, 'second');
+    expect(await screen.findByRole('option', { name: 'Second page' })).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+  });
+
+  it('a continuation that never ends stops at the page cap as a cut-short list, not "no matches"', async () => {
+    let n = 0;
+    mock.browseDrives.mockImplementation(async () => { n += 1; return { value: [drive(`d${n}`, `Lib ${n}`)], next: { path: '/sites/s1/drives', query: { '$skiptoken': `p${n}` } } }; });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'zzz');
+    expect(await screen.findByRole('button', { name: /retry|try again/i }, { timeout: 55000 })).toBeInTheDocument();
+    expect(n).toBeLessThanOrEqual(100);
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+  }, 60000);
+
+  it('a library failure shows only the library control\'s Retry; a site failure keeps its own message', async () => {
+    mock.browseDrives.mockRejectedValue(new Error('boom'));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Close this dialog/)).not.toBeInTheDocument();
   });
 
   it('tells same-named libraries apart and clears the library when the site changes', async () => {
@@ -251,6 +307,7 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     expect(screen.getByText('https://x.invalid/b')).toBeInTheDocument();
     await user.click(screen.getAllByRole('option')[1]!);
     expect(lib).toHaveTextContent('Documents');
+    expect(lib).toHaveAttribute('title', expect.stringContaining('https://x.invalid/b'));
     mock.browseSites.mockResolvedValue({ value: [{ id: 's2', name: 'Other site', web_url: 'https://x.invalid/o' }], next: null });
     await user.click(within(dialog).getByRole('combobox', { name: /^Site/ }));
     await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'other');
