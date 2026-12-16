@@ -106,6 +106,7 @@
     "currencyOther": "Disewa dalam mata uang lain",
     "currencyChoose": "Pilih mata uang…",
     "currencyBack": "Pakai mata uang organisasi",
+    "currencyNeeded": "Tunggu mata uangnya, atau pilih salah satu.",
     "countLine_other": "{{count}} mesin",
     "loadedCount": "{{count}} mesin dimuat, masih ada lainnya",
     "amountInvalid": "Masukkan jumlah sebagai angka dengan paling banyak 2 desimal",
