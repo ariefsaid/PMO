@@ -6,7 +6,7 @@ import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -36,6 +36,7 @@ import { useExpenseFloatSearch } from './expenses/useExpenseFloatSearch';
 import { expenseTypeLabel } from './expenses/expenseLabels';
 import { PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
 import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
+import { AdvanceSearchPicker } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceLoadNotice } from './expenses/AdvanceLoadNotice';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { BudgetCategoryHelp } from './procurement/BudgetCategoryHelp';
@@ -56,7 +57,7 @@ const ExpenseClaimNew: React.FC = () => {
   const may = usePermission();
   const canCreate = may('create', 'expenseClaim');
   const currentUserId = useAuth().currentUser?.id;
-  // One read of the caller's own claims and advances: category precedents and each advance's float use only their own rows.
+  // One read of the caller's own claims: the category precedents use only their own rows.
   const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId });
   const capture = useExpenseCapture();
   const { transition } = useExpenseClaimMutations();
@@ -72,7 +73,9 @@ const ExpenseClaimNew: React.FC = () => {
   const [advanceId, setAdvanceId] = useState('');
   const [floatId, setFloatId] = useState('');
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
-  const ownAdvances = useOwnAdvanceOptions();
+  // Each advance's float comes from the advance record itself, never from the capped claim list above.
+  const ownAdvances = useOwnAdvanceOptions(null, { withFloat: true });
+  const [pickedAdvance, setPickedAdvance] = useState<ComboboxOption | null>(null);
   // An unloaded list is "unknown", never "no advance": a new claim is not saved until it has loaded.
   const advancesNotReady = ownAdvances.isPending || ownAdvances.isError;
   const orgCurrency = useOrgCurrencyState();
@@ -108,8 +111,9 @@ const ExpenseClaimNew: React.FC = () => {
   const chargedFloatId = floatSearch.eligibleFloatId;
   const unknownCurrency = t('imprest:form.unknownCurrency', 'Unknown');
   // PQ-7: a claim settles only an advance on its own float (or an off-float advance when it is off-float).
-  const advanceFloat = new Map((ownRecords?.rows ?? []).filter((row) => row.kind === 'advance').map((row) => [row.id, row.imprest_float_id ?? '']));
-  const advanceOptions = ownAdvances.options.filter((option) => (advanceFloat.get(option.value) ?? '') === chargedFloatId);
+  // An advance whose float is unknown is never offered: absent is not off-float.
+  const advanceOptions = ownAdvances.options.filter((option) => option.floatId !== undefined && (option.floatId ?? '') === chargedFloatId);
+  // Past the list's cap the choices come from a narrowed, paged search over the same advances (AdvanceSearchPicker).
   const totalCents = toCents(lineInputs.reduce((sum, line) => sum + line.amount, 0));
   const floatHint = chosenFloat && totalCents > 0 ? {
     remaining: category && chosenFloat.remaining != null
@@ -241,7 +245,10 @@ const ExpenseClaimNew: React.FC = () => {
             {floatHint.overLimit && <p>{t('imprest:form.limitHint', 'Above the procurement limit ({{limit}}): site cash will refuse this. Raise it as a procurement request.', { limit: orgCurrency.isResolved ? formatCurrency(procurementLimit as number, currency) : unknownCurrency })}</p>}
           </div>}
           <AdvanceLoadNotice advances={ownAdvances} />
-          {advanceOptions.length > 0 && <SelectField label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceId} onChange={setAdvanceId} options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />}
+          {ownAdvances.truncated ? (
+            <AdvanceSearchPicker floatId={chargedFloatId} value={advanceId} selected={pickedAdvance}
+              onChange={(value, option) => { setAdvanceId(value); setPickedAdvance(option); }} />
+          ) : advanceOptions.length > 0 && <SelectField label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceId} onChange={setAdvanceId} options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />}
         </FormGrid>
       </FormSection>
       <FormSection legend={t('expenses.lines.title', 'Lines')}>

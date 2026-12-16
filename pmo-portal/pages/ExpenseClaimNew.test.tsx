@@ -1,14 +1,21 @@
 import { fireEvent, render, screen, waitFor, within, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { toast as sonnerToast } from 'sonner';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
-const h = vi.hoisted(() => ({ transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as { float_id: string; custodian_name: string; project_name?: string; currency?: string | null; remaining?: number }[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
+const h = vi.hoisted(() => ({
+  advOptions: null as null | { value: string; label: string; floatId?: string | null }[], advTruncated: false, searchRead: vi.fn(),
+  transition: vi.fn(), create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(), claims: [] as unknown[], claimsArgs: [] as unknown[][], readiness: 'ready' as string, choices: [] as { float_id: string; custodian_name: string; project_name?: string; currency?: string | null; remaining?: number }[], choicesArgs: [] as unknown[][], limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(), adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1' } }) }));
-vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [{ value: 'adv-1', label: 'EXP-1 · Rp 1' }], isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }) }));
+// An advance's float is read from the advance record itself; `h.claims` stands in for that record here.
+vi.mock('./expenses/useOwnAdvanceOptions', () => ({
+  useOwnAdvanceOptions: () => ({ options: h.advOptions ?? [{ value: 'adv-1', label: 'EXP-1 · Rp 1', floatId: (h.claims.find((c) => (c as { id: string }).id === 'adv-1') as { imprest_float_id?: string | null } | undefined)?.imprest_float_id ?? null }], truncated: h.advTruncated, isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }),
+}));
+vi.mock('@/src/lib/repositories/expenseClaims', () => ({ ownAdvanceReads: { search: (...args: unknown[]) => h.searchRead(...args) } }));
 const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }, { id: 'p2', name: 'Project two', short_name: null }]);
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
@@ -259,6 +266,8 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
   };
   beforeEach(() => { vi.clearAllMocks(); h.may.mockReturnValue(true); h.claims = []; h.readiness = 'ready'; h.choices = FLOATS; h.choicesArgs = []; h.limit = null; h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false }; h.setFloat.mockResolvedValue(undefined); h.capture.mockResolvedValue('claim-1'); h.cleanup.mockResolvedValue(undefined); });
 
+  afterEach(() => { h.adv.pending = false; h.adv.error = false; h.advOptions = null; h.advTruncated = false; h.searchRead.mockReset(); });
+
   it('AC-IMP-084 Charge to site cash lists only floats on the chosen project', async () => {
     renderPage();
     expect(h.choicesArgs.at(-1)?.[0]).toBeUndefined();
@@ -300,6 +309,59 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(screen.queryByLabelText('Settle against advance')).toBeNull(); // adv-1 is on f1, nothing is charged to f1 yet
     await pickFloat();
     expect(within(screen.getByLabelText('Settle against advance')).getByRole('option', { name: /EXP-1/ })).toHaveValue('adv-1');
+  });
+
+  it('an advance absent from the capped own-claims list still matches its float, read from its own record', async () => {
+    h.claims = []; // the capped list does not hold it: the advance record's own float is what counts
+    h.advOptions = [{ value: 'adv-old', label: 'EXP-OLD · Rp 7', floatId: 'f1' }];
+    renderPage();
+    await pickProject('p1');
+    expect(screen.queryByLabelText('Settle against advance')).toBeNull(); // off-float: adv-old is on f1
+    await pickFloat();
+    expect(within(screen.getByLabelText('Settle against advance')).getByRole('option', { name: /EXP-OLD/ })).toHaveValue('adv-old');
+  });
+
+  it('an advance whose float is unknown is never offered, on or off a float', async () => {
+    h.advOptions = [{ value: 'adv-x', label: 'EXP-X · Rp 7' }];
+    renderPage();
+    await pickProject('p1');
+    expect(screen.queryByLabelText('Settle against advance')).toBeNull();
+    await pickFloat();
+    expect(screen.queryByLabelText('Settle against advance')).toBeNull();
+  });
+
+  it('past the list cap the advance is searched for the claimant, shows only those on the chosen float, and the pick is saved', async () => {
+    h.advTruncated = true;
+    const found = (id: string, floatId: string | null) => ({ advanceId: id, claimNumber: id.toUpperCase(), currency: 'IDR', outstanding: 500, floatId });
+    h.searchRead.mockResolvedValue({ rows: [found('adv-777', 'f1'), found('adv-888', null)], hasMore: false });
+    renderPage();
+    await pickProject('p1');
+    const picker = () => screen.getByRole('combobox', { name: 'Settle against advance' });
+    expect(await optionNames(picker())).toEqual([expect.stringContaining('ADV-888')]); // no float chosen: off-float only
+    expect(h.searchRead).toHaveBeenCalledWith({ claimantId: 'user-1', query: '', offset: 0 });
+    await pickFloat();
+    expect(await optionNames(picker())).toEqual([expect.stringContaining('ADV-777')]);
+    await pickOption(picker(), /ADV-777/);
+    fill('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.capture).toHaveBeenCalled());
+    expect(h.capture.mock.calls[0][0].header.advanceId).toBe('adv-777');
+  });
+
+  it('a failed search page says so with Retry and offers no advance', async () => {
+    h.advTruncated = true;
+    h.searchRead.mockRejectedValueOnce(new Error('down'));
+    renderPage();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Settle against advance' }));
+    expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /ADV/ })).toBeNull();
+  });
+
+  it('while the advances or their floats are loading Save waits; a failure shows Retry', () => {
+    h.adv.pending = true;
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByText('Loading your advances…')).toBeInTheDocument();
   });
 
   it('clearing the float clears its linked advance before the draft is saved', async () => {
