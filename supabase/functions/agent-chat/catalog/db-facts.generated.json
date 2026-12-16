@@ -49980,6 +49980,15 @@
     },
     {
       "schema": "public",
+      "name": "is_iso_currency",
+      "arguments": "p text",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "is_light_role_key",
       "arguments": "p_key text",
       "argumentNames": [

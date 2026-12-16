@@ -102,6 +102,7 @@
     "currencyOther": "Rented in another currency",
     "currencyChoose": "Choose a currency…",
     "currencyBack": "Use the organisation currency",
+    "currencyNeeded": "Wait for the currency, or choose one.",
     "countLine_one": "{{count}} machine",
     "countLine_other": "{{count}} machines",
     "loadedCount": "{{count}} machines loaded, more available",
