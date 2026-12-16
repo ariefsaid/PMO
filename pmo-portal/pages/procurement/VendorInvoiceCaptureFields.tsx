@@ -10,7 +10,7 @@ import { ErpTaxAmountFields, NativeWithholdingField, TaxSuggestedFrom } from './
 import type { VendorInvoiceCapture } from './useVendorInvoiceCapture';
 
 /** The vendor-invoice tax controls of the capture form; which of them render is `capture`'s verdict. */
-export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: VendorInvoiceCapture; isVendorInvoice: boolean }> = ({ formId, capture, isVendorInvoice }) => {
+export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: VendorInvoiceCapture; isVendorInvoice: boolean; currency?: string | null }> = ({ formId, capture, isVendorInvoice, currency }) => {
   const { t } = useTranslation();
   const {
     taxTreatmentStr, setTaxTreatmentStr, taxAmountStr, taxFields, taxAmountMask, pmoAuthorsTax, parsedTax,
@@ -43,7 +43,7 @@ export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: Ven
       />
     )}
     {odooBill && <OdooTaxPicker value={odooTaxIds} onChange={setOdooTaxIds} />}
-    {entersErpAmounts && <ErpTaxAmountFields formId={formId} tax={erpTax} />}
+    {entersErpAmounts && <ErpTaxAmountFields formId={formId} tax={erpTax} currency={currency} />}
     {pmoAuthorsTax && <TaxRateFields fields={taxFields} />}
     {pmoAuthorsTax && (
       <div className="flex flex-wrap gap-3">
@@ -88,7 +88,7 @@ export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: Ven
         </div>
       </div>
     )}
-    {pmoAuthorsTax && <NativeWithholdingField formId={formId} tax={nativeTax} />}
+    {pmoAuthorsTax && <NativeWithholdingField formId={formId} tax={nativeTax} currency={currency} />}
 
     {isVendorInvoice && parsedTax === null && (
       <p data-testid={VI_FIELD_TEST_IDS.taxRequiredHint} className="text-sm text-muted-foreground">
