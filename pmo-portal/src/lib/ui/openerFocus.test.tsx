@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useEffect, useRef } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { MemoryRouter, Navigate, Route, Routes, useNavigate } from 'react-router';
 import { useOpenerFocusReturn } from './openerFocus';
 
 // #3591: leaving a screen through a control and coming back (Cancel, Back) puts focus on that
@@ -24,6 +24,7 @@ function List({ withButton = true, autofocusSearch = false }: { withButton?: boo
       <input ref={search} aria-label="Search claims" />
       <button type="button" onClick={() => navigate('/elsewhere')}>Other</button>
       {withButton && <button type="button" onClick={() => navigate('/claims/new')}>New claim</button>}
+      <button type="button" onClick={() => navigate('/claims/redirect')}>Redirected claim</button>
     </main>
   );
 }
@@ -52,6 +53,7 @@ function renderApp(list: React.ReactElement, initial = '/claims') {
           <Route path="/claims" element={list} />
           <Route path="/claims/new" element={<Create />} />
           <Route path="/elsewhere" element={<Elsewhere />} />
+          <Route path="/claims/redirect" element={<Navigate to="/claims/new" replace />} />
         </Routes>
       </Shell>
     </MemoryRouter>,
@@ -111,4 +113,12 @@ it('does nothing when the person arrives from a screen this one did not open', a
   await screen.findByRole('heading', { name: 'Expense claims' });
   await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
   expect(screen.getByRole('button', { name: 'New claim' })).not.toHaveFocus();
+});
+
+it('follows a redirect the opened screen makes, so Back still returns focus', async () => {
+  const user = userEvent.setup();
+  renderApp(<List />);
+  await user.click(screen.getByRole('button', { name: 'Redirected claim' }));
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Redirected claim' })).toHaveFocus());
 });

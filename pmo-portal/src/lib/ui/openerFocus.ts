@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 import { MAIN_SCROLL_CLASS } from '@/src/components/shell/AppShell';
 
 /**
@@ -69,6 +69,7 @@ function focusHeading(): void {
 export function useOpenerFocusReturn(): void {
   const location = useLocation();
   const pathname = location.pathname;
+  const navigationType = useNavigationType();
   const previous = useRef<string | null>(null);
   const openers = useRef(new Map<string, Opener>());
   const activation = useRef<{ path: string; descriptor: Descriptor; at: number } | null>(null);
@@ -93,6 +94,9 @@ export function useOpenerFocusReturn(): void {
     activation.current = null;
     if (used && used.path === from && Date.now() - used.at < ACTIVATION_MS) {
       openers.current.set(from, { descriptor: used.descriptor, to: pathname });
+    } else if (navigationType === 'REPLACE') {
+      // The opened screen redirected itself (a record to its first tab): follow it.
+      for (const opener of openers.current.values()) if (opener.to === from) opener.to = pathname;
     }
 
     const opener = openers.current.get(pathname);
@@ -110,5 +114,5 @@ export function useOpenerFocusReturn(): void {
     };
     frame = window.setTimeout(attempt, 0);
     return () => window.clearTimeout(frame);
-  }, [pathname]);
+  }, [pathname, navigationType]);
 }
