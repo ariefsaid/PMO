@@ -223,13 +223,16 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/administration\/accounting$/);
   });
 
-  it('floor: the finding line off-track clause opens the projects list', async () => {
+  // #3585: the off-track row opens the same projects in Project health on Home. CompanyDashboard.honesty.test.tsx
+  // checks that the card keeps "All projects".
+  it('floor: the finding line off-track clause opens Project health on Home', async () => {
     overviewLayout();
     setAttention([attention(1, { overdue_items: 3, overdue_tasks: 3 })]);
     const user = userEvent.setup();
     await renderPage();
     await user.click(screen.getByRole('link', { name: /off track/ }));
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/projects$/);
+    expect(document.activeElement).toBe(document.getElementById('project-health'));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
   });
 
   it('floor: the finding line overdue-invoices clause opens Receivables filtered to overdue', async () => {
