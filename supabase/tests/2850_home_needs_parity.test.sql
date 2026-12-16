@@ -738,5 +738,19 @@ select is((public.my_home_needs()->'failed') ? 'procurement', false, 'an optiona
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is((public.my_home_needs()->'counts'->>'expense')::int, 199, 'unavailable expense hints preserve the same capped claimant-excluded population');
 select is((public.my_home_needs()->'failed') ? 'expense', false, 'an optional route hint failure is not a failed expense list');
+-- 3013: a waiting procurement names its project (display identity only); a purchase without one stays null.
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
+select is((select e->'row'->'project'->>'name' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e8'), '2838 C project', 'Org C Admin: the waiting procurement row carries its project name');
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'kind' = 'procurement' and e->'row'->'project' = 'null'::jsonb and e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000eb'), 1::bigint, 'Org C Admin: a purchase with no project carries a null project');
+select is((select jsonb_object_keys(e->'row'->'project') from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e8' order by 1 limit 1), 'code', 'the project object is only name, short_name and code');
+select is((select count(*) from (select jsonb_object_keys(e->'row'->'project') from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e8') k), 3::bigint, 'the project object holds exactly three keys');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where e->'row'->'project'->>'name' = '2838 C project'), 0::bigint, 'Org B Admin never sees org C''s project name');
+
 select * from finish();
 rollback;
