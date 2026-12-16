@@ -74,7 +74,7 @@ test('JOB-W3 the coordinator picks a contract line past the 1,000th from the rea
     await expect(itemOption).toContainText(item.name);
     await expect(itemOption).toContainText(unitCode);
     await itemOption.click();
-    await expect(itemPicker).toHaveText(item.name);
+    await expect(itemPicker).toContainText(item.name);
     await form.getByLabel(/Take-off quantity/).fill('8');
     await form.getByLabel(/Requested quantity/).fill('8');
 

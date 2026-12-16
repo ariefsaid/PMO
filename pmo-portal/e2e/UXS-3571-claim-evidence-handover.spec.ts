@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — creates unique quality, finance and viewer profiles, work order, step, approved document and open claim; deletes every row it owns.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { exactly, pickComboboxOption } from './helpers';
 import { siteRole } from './support/siteRoleJourney';
 import { createBillingFixture, cleanupBilling, type BillingFixture } from './support/billingFixture';
 import { inDays, need, ORG_ID } from './support/jobJourney';
@@ -49,7 +50,7 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     const stepName = `${fixture.documentTitle} quality check`;
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });
     const update = await openRowUpdate(page, stepName);
-    await update.getByRole('combobox', { name: 'Additional document' }).selectOption(fixture.documentId);
+    await pickComboboxOption(update, page, /^Additional document/, exactly(fixture.documentTitle));
     await update.getByRole('button', { name: 'Attach additional document' }).click();
     await expect(update.getByRole('link', { name: fixture.documentTitle })).toBeVisible();
     const stepDocument = must('UXS-3571 attached work-order document', await db.from('work_order_billing_step_documents').select('document_id,attached_by').eq('step_id', stepId).single());
