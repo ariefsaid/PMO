@@ -14,7 +14,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField, type SelectOption } from '@/src/components/blocks/fields';
+import { DateField, SelectField, TextField, type SelectOption } from '@/src/components/blocks/fields';
 import {
   ENTITY_WHITELIST,
   VALID_FILTER_OPS,
@@ -515,12 +515,12 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
               />
               {form.timeRangeColumn && (
                 <>
-                  <TextField
+                  <DateField
                     label={t('viewBuilder.fromDate', 'From date')}
                     value={form.timeRangeFrom}
                     onChange={(v) => setForm((p) => ({ ...p, timeRangeFrom: v }))}
                   />
-                  <TextField
+                  <DateField
                     label={t('viewBuilder.toDate', 'To date')}
                     value={form.timeRangeTo}
                     onChange={(v) => setForm((p) => ({ ...p, timeRangeTo: v }))}
