@@ -16,7 +16,7 @@ test('#3566 a project manager cancels Move leftover and lands back on the work o
   const sfx = runSuffix();
   const admin = await userClient('admin@acme.test');
   const service = serviceClient('#3566');
-  const pm = await roleJobUser(service, 'Project Manager', runId('3566-pm'));
+  const pm = await roleJobUser(service, 'project_manager', runId('3566-pm'));
   let originalTransfers: boolean | null = null;
   let originalScope: string | null = null;
   let siteId = '';
