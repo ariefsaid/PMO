@@ -41,9 +41,8 @@ test('#3566 a project manager cancels Move leftover and lands back on the work o
     unitId = need('unit', await admin.from('stock_units').select('id').eq('code', `E2E-U${sfx}`).single()).id;
     siteId = need('site', await admin.from('stock_warehouses').insert({ code: `E2E-WL${sfx}`, name: `Leftover site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id').single()).id;
     await postReceive(admin, siteId, item.id, '10', '25');
-    const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }] });
+    const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID, work_order_id: woId }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }], p_post: true });
     if (issue.error) throw issue.error;
-    expect((await admin.rpc('set_cost_attribution', { p_source: 'stock_document', p_ids: [issue.data], p_work_order_id: woId, p_discipline_id: null })).error).toBeNull();
     expect((await admin.rpc('set_stock_wo_transfers', { p_on: true })).error).toBeNull();
 
     mkdirSync(PICTURES, { recursive: true });
