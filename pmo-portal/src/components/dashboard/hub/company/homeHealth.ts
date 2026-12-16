@@ -6,7 +6,8 @@ export const overBudget = (row: AttentionProject) => row.over_budget || (row.bud
 /** Overdue tasks, or null when the count is unknown (never a 0 that was not counted). */
 export const overdueTaskCount = (row: AttentionProject): number | null => (typeof row.overdue_tasks === 'number' ? row.overdue_tasks : null);
 
-export const isOffTrack = (row: AttentionProject) => overBudget(row) || (overdueTaskCount(row) ?? 0) > 0 || row.overdue_milestones > 0 || row.overdue_invoices > 0;
+// #3585: the aggregate overdue count counts too, so Project health lists first exactly the projects Home counts off track.
+export const isOffTrack = (row: AttentionProject) => overBudget(row) || row.overdue_items > 0 || (overdueTaskCount(row) ?? 0) > 0 || row.overdue_milestones > 0 || row.overdue_invoices > 0;
 
 /**
  * Project health rows, worst first: off-track projects before the rest; then more kinds of trouble (the server's

@@ -19,6 +19,14 @@ describe('project health order (worst first)', () => {
     expect(healthOrder(rows).map((r) => r.id)).toEqual(['two-signals', 'one-signal-more', 'one-signal', 'fine-high-budget', 'fine-low-budget']);
   });
 
+  it('a project off track only by its aggregate overdue count sorts with the off-track projects, as Home counts it (#3585)', () => {
+    const rows = [
+      row('waiting-only', { attention_signals: 1, waiting_approvals: 1 }),
+      row('aggregate-only', { attention_signals: 1, overdue_items: 1, overdue_tasks: null as unknown as number }),
+    ];
+    expect(healthOrder(rows).map((r) => r.id)).toEqual(['aggregate-only', 'waiting-only']);
+  });
+
   it('caps at six rows', () => {
     expect(healthOrder(Array.from({ length: 9 }, (_, i) => row(`p${i}`)))).toHaveLength(6);
   });
