@@ -376,7 +376,7 @@
         "entity": "purchaseOrder",
         "stores": "id"
       },
-      "reason": "The options are the subcontract purchase orders from useSubcontractPos (a bounded read of the 200 newest); the option value is the purchase order id."
+      "reason": "The options are now a server-searched page of subcontract purchase orders (searchSubcontractPos, narrowed for a project manager to their managed projects); the option value is the purchase order id."
     },
     {
       "file": "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx",
