@@ -9,6 +9,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useImprestAwaiting } from '@/src/hooks/useImprest';
 import { availablePlanActions, availableReplenishmentActions, canDecideImprest } from '@/src/lib/imprest/imprestRules';
 import { formatCurrency, formatMonthYearShort } from '@/src/lib/format';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -36,6 +37,9 @@ export const ImprestApprovalSection: React.FC = () => {
     return [...plans, ...reps];
   }, [data, userId, realRole, t, builtInRoleKey]);
   const visibleRows = useMemo(() => rows.filter((row) => matchesApprovalSearch(search, row.label, row.project, row.kind)), [rows, search]);
+  const rowIds = useMemo(() => visibleRows.map((r) => r.key), [visibleRows]);
+  const returnState = useRowReturnState();
+  const { panelRef, remember } = useRowReturn({ scope: 'imprest', rowIds, ready: !isPending && !isError });
   if (isPending) return null;
   if (isError) {
     return <div className="mb-4"><ListState variant="error" title={t('imprest:approvals.error', "Couldn't load site cash awaiting you")}
@@ -43,13 +47,13 @@ export const ImprestApprovalSection: React.FC = () => {
   }
   if (visibleRows.length === 0) return null;
   return (
-    <section aria-label={t('imprest:approvals.label', 'Site cash awaiting you')} className="mb-4">
+    <section ref={panelRef} aria-label={t('imprest:approvals.label', 'Site cash awaiting you')} className="mb-4">
       <Card seam>
         <CardHead className="rounded-t-lg">{t('imprest:approvals.heading', 'Site cash awaiting you ({{count}})', { count: visibleRows.length })}</CardHead>
         <ul className="divide-y divide-border rounded-b-lg border-t border-border">
           {visibleRows.map((r) => (
-            <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-              <Link to={`/imprest/${r.floatId}`} className="font-medium text-primary-text hover:underline">{r.label}</Link>
+            <li key={r.key} data-return-row={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+              <Link to={`/imprest/${r.floatId}`} state={returnState} data-return-open="record" onClick={(e) => remember(e, r.key, 'record')} className="font-medium text-primary-text hover:underline">{r.label}</Link>
               <span className="min-w-0 flex-1 truncate">{r.project}</span>
               <span className="text-muted-foreground">{r.kind}</span>
               <span className="tabular-nums">{r.amount}</span>

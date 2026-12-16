@@ -6,6 +6,7 @@ import { formatDay } from '@/src/lib/format';
 import { WAITING_KIND_META, scopeLabelText, waitingHeadingText, type DatabaseListedKind } from '@/src/lib/approvals/waitingKinds';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -19,17 +20,20 @@ export const WaitingDecisionSection: React.FC<{ kind: DatabaseListedKind; entrie
   const search = useApprovalSearch();
   const rows = entries.filter((entry) => entry.kind === kind).map((entry) => entry.row as WaitingDecisionRow)
     .filter((row) => matchesApprovalSearch(search, row.title, row.createdAt));
+  const returnState = useRowReturnState();
+  const rowIds = rows.map((row) => row.recordId);
+  const { panelRef, remember } = useRowReturn({ scope: `waiting-${kind}`, rowIds, ready: true });
   if (rows.length === 0) return null;
   const meta = WAITING_KIND_META[kind];
   const heading = waitingHeadingText(kind, rows.length, (key, fallback, options) => t(key, { defaultValue: fallback, ...(options ?? {}) }));
   return (
-    <section aria-label={scopeLabelText(kind, (key, fallback) => t(key, fallback))} className="mb-4" data-testid={`approvals-waiting-${kind}`}>
+    <section ref={panelRef} aria-label={scopeLabelText(kind, (key, fallback) => t(key, fallback))} className="mb-4" data-testid={`approvals-waiting-${kind}`}>
       <Card className="p-[var(--panel-inset)]">
         <h2 className="mb-4 text-group font-semibold">{heading}</h2>
         <ul className="divide-y divide-border">
           {rows.map((row) => (
-            <li key={row.recordId} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
-              <Link to={meta.href ? meta.href(row.recordId) : '/approvals'} className="min-w-0 break-words font-semibold text-primary-text hover:underline">{row.title}</Link>
+            <li key={row.recordId} data-return-row={row.recordId} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+              <Link to={meta.href ? meta.href(row.recordId) : '/approvals'} state={returnState} data-return-open="record" onClick={(e) => remember(e, row.recordId, 'record')} className="min-w-0 break-words font-semibold text-primary-text hover:underline">{row.title}</Link>
               <span className="text-control text-muted-foreground">{t('waitingList:since', 'Waiting since {{date}}', { date: formatDay(row.createdAt) })}</span>
             </li>
           ))}
