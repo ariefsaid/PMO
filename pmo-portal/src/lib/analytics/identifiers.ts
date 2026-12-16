@@ -22,6 +22,7 @@ export const SEARCH_SURFACE_MODULES = {
   'erp-item-picker': ['administration', 'procurement', 'projects', 'salesInvoices', 'workOrders'],
   'erp-project-picker': 'administration',
   'erp-record-picker': 'administration',
+  'expense-float-picker': 'expenses',
   'issue-line-picker': 'stock',
   'job-role-picker': 'administration',
   'material-item-picker': 'stock',

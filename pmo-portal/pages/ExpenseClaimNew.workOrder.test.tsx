@@ -21,7 +21,11 @@ vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(awa
 import { pickOption } from '@/src/test/pickCombobox';
 const pickProject = (id: string) => pickOption(screen.getByRole('combobox', { name: 'Project' }), id === 'p1' ? /North Terminal/ : /Project two/);
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: () => ({ data: { rows: [] } }), useExpenseClaimMutations: () => ({ create: { mutateAsync: vi.fn() }, addLine: { mutateAsync: vi.fn() }, transition: { mutateAsync: vi.fn() } }) }));
-vi.mock('@/src/hooks/useImprest', () => ({ useImprestFloatChoices: () => ({ data: [] }), useImprestProcurementLimit: () => ({ data: null }), useSetClaimFloat: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock('./expenses/ExpenseFloatField', () => ({ ExpenseFloatCombobox: () => null }));
+vi.mock('./expenses/useExpenseFloatSearch', () => ({
+  useExpenseFloatSearch: () => ({ selectedFloat: null, eligibleFloatId: '' }),
+}));
+vi.mock('@/src/hooks/useImprest', () => ({ useImprestProcurementLimit: () => ({ data: null }), useSetClaimFloat: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'ready', retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseCapture', () => ({ useExpenseCapture: () => ({ capture: h.capture, cleanupUnlinkedAttachment: vi.fn(), recovery: null }) }));

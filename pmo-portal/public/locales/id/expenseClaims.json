@@ -23,6 +23,11 @@
       "label": "Tampilan biaya"
     }
   },
+  "floatSearch": {
+    "noun": "kas lapangan",
+    "placeholder": "Cari menurut proyek atau pemegang kas",
+    "more": "Tampilkan lebih banyak kas lapangan"
+  },
   "new": {
     "validation": "Isi judul dan lengkapi setiap rincian pengeluaran yang mulai Anda isi.",
     "noPermission": "Anda tidak memiliki izin untuk membuat klaim pengeluaran.",

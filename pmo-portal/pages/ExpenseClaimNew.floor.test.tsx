@@ -6,7 +6,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(),
-  claims: [] as unknown[], readiness: 'ready' as string, choices: [] as unknown[], choicesArgs: [] as unknown[][],
+  claims: [] as unknown[], readiness: 'ready' as string,
   limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(),
   adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() },
 }));
@@ -19,8 +19,11 @@ vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(awa
 import { pickOption } from '@/src/test/pickCombobox';
 const pickProject = (id: string) => pickOption(screen.getByRole('combobox', { name: 'Project' }), id === 'p1' ? /North Terminal/ : /Project two/);
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: () => ({ data: { rows: h.claims } }), useExpenseClaimMutations: () => ({ create: { mutateAsync: h.create }, addLine: { mutateAsync: h.addLine } }) }));
+vi.mock('./expenses/ExpenseFloatField', () => ({ ExpenseFloatCombobox: () => null }));
+vi.mock('./expenses/useExpenseFloatSearch', () => ({
+  useExpenseFloatSearch: () => ({ selectedFloat: null, eligibleFloatId: '' }),
+}));
 vi.mock('@/src/hooks/useImprest', () => ({
-  useImprestFloatChoices: (...a: unknown[]) => { h.choicesArgs.push(a); return { data: h.choices }; },
   useImprestProcurementLimit: () => ({ data: h.limit }),
   useSetClaimFloat: () => ({ mutateAsync: h.setFloat }),
 }));
@@ -48,8 +51,6 @@ describe('Expense claim floor', () => {
     h.may.mockReturnValue(true);
     h.claims = [];
     h.readiness = 'ready';
-    h.choices = [];
-    h.choicesArgs = [];
     h.limit = null;
     h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
     h.adv.pending = false;
