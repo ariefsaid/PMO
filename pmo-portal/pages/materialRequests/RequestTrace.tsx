@@ -70,14 +70,14 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
 
         <div className="border-t border-border pt-3" data-testid="mrq-trace-purchases">
           <h3 className="mb-1 text-control font-medium">{t('purchases.title', 'Purchases of these items on this project')}</h3>
-          {purchases.isPending ? <p className="text-control text-muted-foreground">{t('purchases.loading', 'Looking for purchases…')}</p>
+          {purchases.isPending && itemIds.length > 0 ? <p className="text-control text-muted-foreground">{t('purchases.loading', 'Looking for purchases…')}</p>
             : purchases.isError ? <p className="text-control text-muted-foreground">{t('purchases.error', 'Purchases could not be read just now. Open Procurement on the project to look.')}</p>
             : (purchases.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('purchases.none', 'No purchase you can see orders these items on this project.')}</p>
             : <>
               <ul className="space-y-1">
-                {(purchases.data ?? []).map((p) => {
+                {(purchases.data ?? []).map((p, i) => {
                   const l = lineOf.get(p.stockItemId);
-                  return <li key={`${p.procurementId}-${p.stockItemId}`} className="flex flex-wrap items-baseline gap-x-2">
+                  return <li key={`${p.procurementId}-${p.stockItemId}-${i}`} className="flex flex-wrap items-baseline gap-x-2">
                     <Link to={`/procurement/${p.procurementId}`} className="font-medium text-primary-text hover:underline">{p.number}</Link>
                     <span>{statusName(p.status)}</span>
                     {p.sameWorkOrder && <span className="text-control font-medium">{t('purchases.thisWorkOrder', 'This work order')}</span>}

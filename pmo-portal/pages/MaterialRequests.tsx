@@ -31,7 +31,6 @@ type View = 'waiting' | 'all';
 type GroupBy = 'none' | 'status' | 'workOrder' | 'project';
 type WaitingListRow = WaitingStep & { header: MaterialRequestHeaderRow | undefined };
 
-/** Material requests (#2524): every request the caller can see, and the steps waiting for them. */
 /** The needed-by day, with the days late in words under it when the request is still open past it (#3589). */
 const NeededBy: React.FC<{ neededBy: string | null; late: number | null }> = ({ neededBy, late }) => {
   const { t } = useTranslation('materialTrace');
@@ -39,6 +38,7 @@ const NeededBy: React.FC<{ neededBy: string | null; late: number | null }> = ({ 
     {t('list.late', { count: late, defaultValue_one: 'Late {{count}} day', defaultValue_other: 'Late {{count}} days' })}</span>}</>;
 };
 
+/** Material requests (#2524): every request the caller can see, and the steps waiting for them. */
 const MaterialRequestsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
   const navigate = useNavigate();
