@@ -115,7 +115,7 @@
     "projectPlaceholder": "Choose a project",
     "sectionsError": "Couldn't load {{section}} choices",
     "savedSectionMissing": "Saved {{section}} unavailable",
-    "sectionPlanError": "Couldn't load the {{section}} plan",
+    "sectionPlanError": "Couldn't read the {{section}} plan. Your entries are kept.",
     "loadingSectionPlan": "Loading the {{section}} plan…",
     "noSection": "No {{section}}",
     "note": "Note (optional)",
@@ -169,7 +169,9 @@
       "reason": "Why do you need this without a plan?"
     },
     "retry": "Try again",
-    "sectionPlanError": "Couldn't read the {{section}} plan. Your entries are kept."
+    "restored": "Your unsaved request from {{time}} is back. Check it, then save or send it.",
+    "startOver": "Start over",
+    "noWorkOrders": "This project has no open work order. Ask its project manager to issue one, or choose another project."
   },
   "inbox": {
     "scope": "Material requests",

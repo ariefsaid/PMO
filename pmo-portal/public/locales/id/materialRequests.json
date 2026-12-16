@@ -115,7 +115,7 @@
     "projectPlaceholder": "Pilih proyek",
     "sectionsError": "Pilihan {{section}} tidak dapat dimuat",
     "savedSectionMissing": "Pilihan {{section}} tersimpan tidak tersedia",
-    "sectionPlanError": "Rencana {{section}} tidak dapat dimuat",
+    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan.",
     "loadingSectionPlan": "Memuat rencana {{section}}…",
     "noSection": "Tanpa {{section}}",
     "note": "Catatan (opsional)",
@@ -169,7 +169,9 @@
       "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
     },
     "retry": "Coba lagi",
-    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan."
+    "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan. Periksa, lalu simpan atau kirim.",
+    "startOver": "Mulai ulang",
+    "noWorkOrders": "Proyek ini tidak punya $t(common:terms.clientWorkOrder) yang terbuka. Minta manajer proyeknya menerbitkannya, atau pilih proyek lain."
   },
   "inbox": {
     "scope": "Permintaan material",
