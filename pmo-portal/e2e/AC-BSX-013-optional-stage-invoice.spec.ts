@@ -138,7 +138,7 @@ test('AC-BSX-013 an optional stage is marked not needed with a reason, and the c
   await claimForm.getByLabel(/SURVEY/).fill('4');
   await claimForm.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
   const evidenceForm = page.getByRole('dialog');
-  await evidenceForm.getByLabel(localized('Evidence document', 'Dokumen bukti')).selectOption(documentId);
+  await pickComboboxOption(evidenceForm, page, /(?:Evidence document|Dokumen bukti)/i, 'first');
   await evidenceForm.getByRole('button', { name: localizedExact('Attach', 'Lampirkan') }).click();
   await expect(evidenceForm).toBeHidden({ timeout: 15_000 });
   await page.getByRole('button', { name: /Open Progress claim|Buka tagihan progres/i }).click();
