@@ -4,6 +4,7 @@
  */
 export const SEARCH_SURFACE_MODULES = {
   'billing-board': 'finance',
+  'command-palette': 'shell',
   'companies-list': 'companies',
   'contacts-list': 'contacts',
   'equipment-assets': 'equipment',

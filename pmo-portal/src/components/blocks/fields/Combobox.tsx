@@ -15,6 +15,8 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 import { FieldError } from '@/src/components/blocks/form';
 import { formControlShell } from '@/src/components/shadcn/input';
+import { trackSearchResultSelected, trackSearchRetried } from '@/src/lib/analytics';
+import { searchOutcomeOf, useSearchOutcomeOnce } from '@/src/lib/analytics/searchProducers';
 
 // ---------------------------------------------------------------------------
 // Combobox — the async FK picker (crud-components §4). A searchable
@@ -100,6 +102,12 @@ export interface ComboboxProps {
    *  remains clearable — AC-S11-002/AC-S11-004). Default false: a disabled picker is fully inert
    *  (no open, no select, no clear). */
   clearWhileDisabled?: boolean;
+  /**
+   * Opt-in search analytics: a declared finite surface/module pair (see analytics `identifiers.ts`).
+   * Omit both to send nothing. Only outcome, selection and retry are sent, never the query or option.
+   */
+  searchSurface?: string;
+  module?: string;
   /** Stable DOM id for form error-summary focus links. */
   id?: string;
   className?: string;
@@ -143,6 +151,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
   className,
   compact,
   hideLabel,
+  searchSurface,
+  module,
 }) => {
   const { t } = useTranslation();
   // Callers pass the English noun; the picker's own copy reads it in the reader's language.
@@ -227,6 +237,20 @@ export const Combobox: React.FC<ComboboxProps> = ({
   }, [ss, options, query, filter]);
   const hiddenCount = ss ? 0 : Math.max(0, matchCount - MAX_RENDERED_OPTIONS);
   const hasOptions = state === 'ready' && matchCount > 0;
+  // Search analytics: a failed read, or a typed query that has been idle for 500ms on a ready list.
+  const [idleQuery, setIdleQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setIdleQuery(query.trim()), 500);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const searched = open && state === 'ready' && idleQuery !== '' && idleQuery === query.trim();
+  useSearchOutcomeOnce(
+    searchSurface,
+    module,
+    open && state === 'error' ? 'error' : searched ? `ready|${idleQuery}` : null,
+    // A paged server list has more rows than it shows, so its count is unknown, not the page size.
+    searchOutcomeOf(ss?.hasMore ? undefined : matchCount, state === 'error'),
+  );
   // The list may grow wider than the field to read names; once grown it keeps that width while open, so typing
   // a query (fewer, shorter rows) does not make the right edge jump back and forth.
   const popupRef = useRef<HTMLDivElement>(null);
@@ -319,6 +343,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
         }}
         onValueChange={(opt) => {
           if (!opt || disabledRef.current) return;
+          if (searchSurface && module) trackSearchResultSelected(searchSurface, module);
           onChange(opt.value, opt);
         }}
         onItemHighlighted={(opt) => { highlightedRef.current = opt; }}
@@ -428,6 +453,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
                     onClick={() => {
                       // Retry disappears while the read runs. Keep the keyboard in the search.
                       searchRef.current?.focus({ preventScroll: true });
+                      if (searchSurface && module) trackSearchRetried(searchSurface, module);
                       if (ss) ss.onRetry();
                       else if (onRetry) onRetry();
                       else load();
