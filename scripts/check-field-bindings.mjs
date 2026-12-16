@@ -533,6 +533,13 @@ function classifyUse(use, m) {
     return id('currency choice: its governed list was not resolved', 'unknown', 'currency-choice-unresolved');
   }
   if (t?.literal) return id('bounded literal choices', 'ok', 'bounded-literal', { literals: t.literalValues });
+  // A declared source: the options cannot be traced through the code (a caller's prop, a helper), so the binding names what they hold and why.
+  // The declaration is checked against the stored key, and it never turns a mismatch into a pass.
+  if (!entity && declared?.resolves && declared.reason) {
+    const r = declared.resolves;
+    if (keyEntity && keyEntity !== r.entity) return id(`stored under a ${keyEntity} key but declared ${r.entity} options`, 'invalid', 'wrong-source', { entity: r.entity, keyEntity });
+    return id(`declared ${r.entity} ${r.stores ?? 'id'}: ${declared.reason}`, 'ok', 'declared-source', { entity: r.entity });
+  }
   if (!entity) {
     if (t?.unresolved) return id(`options not resolved: ${t.unresolved}`, 'unknown', 'options-unresolved');
     return id('options source not found', 'unknown', 'options-unresolved');

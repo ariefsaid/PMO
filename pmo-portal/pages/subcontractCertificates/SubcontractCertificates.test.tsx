@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -157,8 +158,7 @@ describe('subcontract certificate list', () => {
     await userEvent.click(newBtn);
 
     expect(await screen.findByRole('dialog', { name: 'New certificate' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'PO-1 · Earthworks' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'PO-2 · Concrete' })).not.toBeInTheDocument();
+    expect(await optionNames(screen.getByRole('combobox', { name: /Subcontract purchase order/ }))).toEqual(['PO-1 · Earthworks']);
   });
 
   it('denies New certificate action to a Project Manager who only has foreign projects', () => {
@@ -201,7 +201,7 @@ describe('subcontract certificate list', () => {
     const prepareBtn = screen.getByRole('button', { name: 'Prepare certificate' });
     expect(prepareBtn).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText(/Subcontract purchase order/), 'po1');
+    await pickOption(screen.getByRole('combobox', { name: /Subcontract purchase order/ }), /PO-1/);
     await userEvent.type(screen.getByLabelText(/Month/), '2026-03');
     expect(prepareBtn).toBeEnabled();
 

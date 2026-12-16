@@ -36,8 +36,7 @@ import { expenseTypeLabel } from './expenses/expenseLabels';
 import { PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
 import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
 import { AdvanceLoadNotice } from './expenses/AdvanceLoadNotice';
-import { ProjectLoadNotice } from './expenses/ProjectLoadNotice';
-import { useProjectChoices } from './expenses/useProjectChoices';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { BudgetCategoryHelp } from './procurement/BudgetCategoryHelp';
 import { DateField } from '@/src/components/blocks/fields';
 
@@ -56,7 +55,6 @@ const ExpenseClaimNew: React.FC = () => {
   const may = usePermission();
   const canCreate = may('create', 'expenseClaim');
   const currentUserId = useAuth().currentUser?.id;
-  const projectChoices = useProjectChoices();
   // One read of the caller's own claims and advances: category precedents and each advance's float use only their own rows.
   const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId });
   const capture = useExpenseCapture();
@@ -76,8 +74,6 @@ const ExpenseClaimNew: React.FC = () => {
   const ownAdvances = useOwnAdvanceOptions();
   // An unloaded list is "unknown", never "no advance": a new claim is not saved until it has loaded.
   const advancesNotReady = ownAdvances.isPending || ownAdvances.isError;
-  // Likewise the project list: an unloaded one must not let the claim save as "Overhead (no project)".
-  const projectsNotReady = projectChoices.isPending || projectChoices.isError;
   const orgCurrency = useOrgCurrencyState();
   const currency = orgCurrency.currency;
   const setClaimFloat = useSetClaimFloat();
@@ -92,7 +88,6 @@ const ExpenseClaimNew: React.FC = () => {
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const dirty = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || receipt || lines.some((line) => line.date || line.type || line.description || line.amount));
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
-  const options = projectChoices.options;
   const categoryPrecedents = useMemo(() => {
     const newestByProject = new Map<string, { budgetCategory: BudgetCategory; sourceTitle: string }>();
     const ordered = [...(ownRecords?.rows ?? []).filter((row) => row.kind === 'claim')].sort((left, right) =>
@@ -126,11 +121,11 @@ const ExpenseClaimNew: React.FC = () => {
   } : null;
   const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0));
 
-  const busy = saving !== null || advancesNotReady || projectsNotReady;
+  const busy = saving !== null || advancesNotReady;
 
   const save = async (event: React.FormEvent | React.MouseEvent, mode: 'draft' | 'submit' = 'draft') => {
     event.preventDefault();
-    if (saveInFlight.current || advancesNotReady || projectsNotReady) return;
+    if (saveInFlight.current || advancesNotReady) return;
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
       setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
@@ -210,7 +205,7 @@ const ExpenseClaimNew: React.FC = () => {
         <FormGrid>
           <TextField label={t('expenses.form.title.label', 'Title')} required error={submitted && !title.trim() ? t('expenseClaims:new.required', 'Required') : undefined} value={title} onChange={(value) => { setTitle(value); setTitleEdited(true); }} fullWidth />
           <div className="col-span-full grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
-            <SelectField label={t('expenses.form.project.label', 'Project')} value={projectId} onChange={(value) => { setProjectId(value); if (floatId) setAdvanceId(''); setFloatId(''); if (!categoryEdited) setCategory(value ? categoryPrecedents.get(value)?.budgetCategory ?? '' : ''); }} options={[{ value: '', label: t('expenses.form.project.none', 'Overhead (no project)') }, ...options]} />
+            <ProjectSearchField label={t('expenses.form.project.label', 'Project')} value={projectId} noneLabel={t('expenses.form.project.none', 'Overhead (no project)')} onChange={(value) => { setProjectId(value); if (floatId) setAdvanceId(''); setFloatId(''); if (!categoryEdited) setCategory(value ? categoryPrecedents.get(value)?.budgetCategory ?? '' : ''); }} />
             <SelectField label={t('expenses.form.category.label', 'Budget category')} value={category} onChange={(value) => { setCategory(value); setCategoryEdited(true); }} options={categories} helper={<BudgetCategoryHelp />} />
           </div>
           {!categoryEdited && categoryPrecedents.get(projectId) && <p className="col-span-full text-control text-muted-foreground" role="note">{t('uxs29.expenseCapture.categorySource', 'Suggested from your most recent same-project claim: {{title}}.', { title: categoryPrecedents.get(projectId)?.sourceTitle })}</p>}
@@ -231,7 +226,6 @@ const ExpenseClaimNew: React.FC = () => {
               {floatHint.overLimit && <p>{t('imprest:form.limitHint', 'Above the procurement limit ({{limit}}): site cash will refuse this. Raise it as a procurement request.', { limit: orgCurrency.isResolved ? formatCurrency(procurementLimit as number, currency) : unknownCurrency })}</p>}
             </div>}
           </>}
-          <ProjectLoadNotice projects={projectChoices} />
           <AdvanceLoadNotice advances={ownAdvances} />
           {advanceOptions.length > 0 && <SelectField label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceId} onChange={setAdvanceId} options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />}
         </FormGrid>

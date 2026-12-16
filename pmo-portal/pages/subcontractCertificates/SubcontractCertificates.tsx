@@ -9,7 +9,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -54,6 +54,7 @@ const NewCertificateModal: React.FC<{
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
 
   const chosenPo = eligiblePos.find((p) => p.po_id === poId);
+  const poOptions = eligiblePos.map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }));
   const lawfulChoice = Boolean(chosenPo && canPreparePo(chosenPo));
   const valid = Boolean(poId && monthStart(month) && lawfulChoice && !isLoading && !isError);
 
@@ -71,9 +72,9 @@ const NewCertificateModal: React.FC<{
     <EntityFormModal open title={t('subcontractCertificates:newTitle', 'New certificate')} submitLabel={t('subcontractCertificates:prepare', 'Prepare certificate')}
       onSubmit={submit} onClose={onClose} loading={prepare.isPending || isLoading} dirty={Boolean(poId || month)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <SelectField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} onChange={setPoId}
-          options={[{ value: '', label: t('subcontractCertificates:choosePo', 'Choose a purchase order') },
-            ...eligiblePos.map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }))]} />
+        <Combobox label={t('subcontractCertificates:po', 'Subcontract purchase order')} required noun="purchase order" value={poId || null}
+          placeholder={t('subcontractCertificates:choosePo', 'Choose a purchase order')} selectedOption={poOptions.find((o) => o.value === poId) ?? null}
+          loadOptions={() => Promise.resolve(poOptions)} onChange={setPoId} />
         <TextField label={t('subcontractCertificates:month', 'Month')} required type="month" value={month} onChange={setMonth} />
       </FormGrid>
     </EntityFormModal>
@@ -88,7 +89,7 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { setRate } = useCertificateMutations();
   const errorText = useCertificateErrorText();
   const [poId, setPoId] = useState('');
-  const [itemId, setItemId] = useState('');
+  const [boqItemId, setBoqItemId] = useState('');
   const [rate, setRateValue] = useState('');
   const [month, setMonth] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -98,7 +99,9 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     queryFn: () => repositories.subcontracts.getPoPosition(poId),
     enabled: Boolean(poId),
   });
-  const item = (position.data ?? []).find((r) => r.boq_item_id === itemId);
+  const item = (position.data ?? []).find((r) => r.boq_item_id === boqItemId);
+  const poOptions = (pos.data ?? []).map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }));
+  const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
   const amount = Number(rate);
   const valid = Boolean(po?.vendor_id && item && monthStart(month) && rate !== '' && Number.isFinite(amount) && amount >= 0);
   const submit = (e: React.FormEvent) => {
@@ -113,14 +116,15 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
   return (
     <EntityFormModal open title={t('subcontractCertificates:rateTitle', 'Set a rate')} submitLabel={t('subcontractCertificates:saveRate', 'Save rate')}
-      onSubmit={submit} onClose={onClose} loading={setRate.isPending} dirty={Boolean(poId || itemId || rate || month)} submitDisabled={!valid} submitError={submitError}>
+      onSubmit={submit} onClose={onClose} loading={setRate.isPending} dirty={Boolean(poId || boqItemId || rate || month)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <SelectField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} onChange={(v) => { setPoId(v); setItemId(''); }}
-          options={[{ value: '', label: t('subcontractCertificates:choosePo', 'Choose a purchase order') },
-            ...(pos.data ?? []).map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }))]} />
-        <SelectField label={t('subcontractCertificates:item', 'Contract item')} required value={itemId} onChange={setItemId}
-          options={[{ value: '', label: t('subcontractCertificates:chooseItem', 'Choose an item') },
-            ...(position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }))]} />
+        <Combobox label={t('subcontractCertificates:po', 'Subcontract purchase order')} required noun="purchase order" value={poId || null}
+          placeholder={t('subcontractCertificates:choosePo', 'Choose a purchase order')} selectedOption={poOptions.find((o) => o.value === poId) ?? null}
+          loadOptions={() => Promise.resolve(poOptions)} onChange={(v) => { setPoId(v); setBoqItemId(''); }} />
+        <Combobox label={t('subcontractCertificates:item', 'Contract item')} required noun="item" value={boqItemId || null} disabled={!poId}
+          placeholder={t('subcontractCertificates:chooseItem', 'Choose an item')} selectedOption={itemOptions.find((o) => o.value === boqItemId) ?? null}
+          statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
+          loadOptions={() => Promise.resolve(itemOptions)} onChange={setBoqItemId} />
         <TextField label={t('subcontractCertificates:rate', 'Rate')} required inputMode="decimal" value={rate} onChange={setRateValue}
           helper={item ? t('subcontractCertificates:rateHelper', { defaultValue: 'Per {{unit}}, {{currency}}. The purchase order rate is {{po}}.', unit: item.unit, currency: po?.currency ?? '', po: item.rate }) : undefined} />
         <TextField label={t('subcontractCertificates:effectiveFrom', 'From month')} required type="month" value={month} onChange={setMonth} />

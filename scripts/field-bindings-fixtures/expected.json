@@ -190,6 +190,22 @@
     "status": "ok",
     "rule": "bounded-literal"
    }
+  ],
+  "declared-source.tsx": [
+   {
+    "component": "Combobox",
+    "line": 5,
+    "key": "workOrderId",
+    "status": "ok",
+    "rule": "declared-source"
+   },
+   {
+    "component": "Combobox",
+    "line": 6,
+    "key": "projectId",
+    "status": "invalid",
+    "rule": "wrong-source"
+   }
   ]
  },
  "exit": {
@@ -200,6 +216,7 @@
   "declared.tsx": 1,
   "legit.tsx": 0,
   "WorkItemSelect.tsx": 0,
-  "indirect.tsx": 0
+  "indirect.tsx": 0,
+  "declared-source.tsx": 1
  }
 }

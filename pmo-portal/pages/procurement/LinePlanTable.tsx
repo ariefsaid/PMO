@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField } from '@/src/components/blocks/fields';
 import { formatDay } from '@/src/lib/format';
 import type { PurchaseLineCategory } from '@/src/lib/db/procurementLinePlanning';
 import {
@@ -85,9 +85,13 @@ export const LinePlanTable: React.FC<LinePlanTableProps> = ({ lines, busy, categ
         const differs = requestWorkOrder && lineDiffersFromRequest(value.workOrderId || null, requestWorkOrder.id);
         const note = differs ? <p role="note" className="mt-1 text-control text-muted-foreground" data-testid="line-work-order-differs">{t('linePlan.differs', 'Not the request’s {{workOrder}}', { workOrder: requestWorkOrder!.label })}</p> : null;
         if (!workOrders.editable) return <div><span data-testid="line-work-order-value">{value.workOrderId ? workOrderLabel(value.workOrderId) : sameLabel}</span>{note}</div>;
-        return <div><SelectField label={t('lineWorkOrders.field', 'Work order for {{line}}', { line: line.name })} hideLabel compact fullWidth value={value.workOrderId} disabled={busy}
-          options={lineWorkOrderChoices(workOrders.options, value.workOrderId, sameLabel, t('lineWorkOrders.cancelled', 'cancelled'))}
-          onChange={(next) => workOrders.onChange(line.id, { ...valueOf(line.id), workOrderId: next })} />{note}</div>;
+        // The line's work orders are the order's own project list (already loaded, bounded by the project): searched here, saved by id. The empty choice is "same as the request".
+        const choices = lineWorkOrderChoices(workOrders.options, value.workOrderId, sameLabel, t('lineWorkOrders.cancelled', 'cancelled')).filter((c) => c.value !== SAME_AS_REQUEST);
+        return <div><Combobox label={t('lineWorkOrders.field', 'Work order for {{line}}', { line: line.name })} hideLabel compact value={value.workOrderId || null} disabled={busy}
+          noun="work order" placeholder={sameLabel} clearable selectedOption={choices.find((c) => c.value === value.workOrderId) ?? null}
+          loadOptions={() => Promise.resolve(choices)}
+          onChange={(next) => workOrders.onChange(line.id, { ...valueOf(line.id), workOrderId: next })}
+          onClear={() => workOrders.onChange(line.id, { ...valueOf(line.id), workOrderId: SAME_AS_REQUEST })} />{note}</div>;
       },
     });
     columns.push({
