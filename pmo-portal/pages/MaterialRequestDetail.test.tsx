@@ -365,7 +365,7 @@ describe('material request detail', () => {
     beforeEach(() => { h.doc = { data: undefined, isPending: false }; h.purchases = { data: [], isPending: false, isError: false }; });
 
     it('names who holds a pending request, since when, and how late it is in words', () => {
-      h.req = { ...h.req as object, data: request({ events: [{ id: 'e1', action: 'approved', fromStatus: null, toStatus: null, stepPosition: 1, actorId: 'u-away', actedFor: null, reason: null, createdAt: '2026-11-19T09:00:00Z' }] }) };
+      h.req = { ...h.req, data: request({ events: [{ id: 'e1', action: 'approved', fromStatus: null, toStatus: null, stepPosition: 1, actorId: 'u-away', actedFor: null, reason: null, createdAt: '2026-11-19T09:00:00Z' }] }) };
       renderPage();
       expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent(/Check 2/);
       expect(screen.getByTestId('mrq-trace-since')).toHaveTextContent('12 days');
@@ -373,7 +373,7 @@ describe('material request detail', () => {
     });
 
     it('shows a short delivery per line with what is still outstanding, and is no longer late', () => {
-      h.req = { ...h.req as object, data: request({ status: 'fulfilled', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.req = { ...h.req, data: request({ status: 'fulfilled', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
       h.doc = posted('8');
       renderPage();
       expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('Delivered on');
@@ -384,7 +384,7 @@ describe('material request detail', () => {
     });
 
     it('shows a draft transfer as still to send, with no outstanding column yet', () => {
-      h.req = { ...h.req as object, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.req = { ...h.req, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
       h.doc = { data: { status: 'Draft', posted_at: null, lines: [{ item_id: 'i1', quantity: '12' }] }, isPending: false };
       renderPage();
       expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('With the stock keeper to post the delivery');
@@ -404,7 +404,7 @@ describe('material request detail', () => {
     });
 
     it('names no holder until the delivery document has loaded', () => {
-      h.req = { ...h.req as object, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.req = { ...h.req, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
       h.doc = { data: undefined, isPending: true };
       renderPage();
       expect(screen.queryByTestId('mrq-trace-holder')).toBeNull();

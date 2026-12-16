@@ -103,19 +103,23 @@ test.describe.serial('HV-3589 trace a material exception through procurement and
     const bag = await unit('bag', 'Bag'); const pc = await unit('pc', 'Piece');
     const cement = must('cement', await db.from('stock_items').insert({ org_id: org, code: 'CEM-PC-50', name: 'Portland cement', description: 'Type I, 50 kg bag', unit_id: bag.id }).select('id').single());
     const rebar = must('rebar', await db.from('stock_items').insert({ org_id: org, code: 'RB-D13', name: 'Deformed rebar', description: 'BjTS 420, 13 mm, 12 m length', unit_id: pc.id }).select('id').single());
+    // The cement has an allowance on the work order (400 bags); the rebar has none, so its line carries the reason the app asks for.
+    const boq = must('boq', await db.from('boq_items').insert({ org_id: org, project_id: project.id, item_code: 'STR-01', description: 'Basement slab concrete', unit: 'm3', quantity: 120, rate: 1_200_000 }).select('id').single());
+    must('wo line', await db.from('work_order_lines').insert({ org_id: org, work_order_id: wo.id, boq_item_id: boq.id, quantity: 120 }).select('id'));
+    must('allowance', await db.from('boq_material_allowances').insert({ org_id: org, boq_item_id: boq.id, item_id: cement.id, planned_quantity: 400 }).select('id'));
     must('chain', await db.from('approval_chain_steps').insert({ org_id: org, position: 1, role: 'Project Manager', label: 'Plan check' }).select('id'));
 
     const eng = await roleClient(fx.requester.email, fx.pw);
     const pm = await roleClient(fx.approver.email, fx.pw);
     const sk = await roleClient(fx.keeper.email, fx.pw);
-    const raise = async (lines: Array<{ item_id: string; quantity: number }>) => {
+    const raise = async (lines: Array<{ item_id: string; quantity: number; over_plan_reason?: string }>) => {
       const id = await rpc<string>(eng, 'mrq_save_draft', { p_request_id: null, p_client_request_id: randomUUID(), p_header: { work_order_id: wo.id, needed_by: inDays(2), note: null }, p_lines: lines });
       await rpc(eng, 'mrq_submit', { p_request_id: id, p_client_request_id: randomUUID() });
       await rpc(pm, 'mrq_decide_step', { p_request_id: id, p_step_position: 1, p_decision: 'approve', p_reason: null, p_source_warehouse_id: null });
       return { id, number: must('number', await db.from('material_requests').select('number').eq('id', id).single()).number as string };
     };
     fx.a = await raise([{ item_id: cement.id, quantity: 60 }]);
-    fx.b = await raise([{ item_id: cement.id, quantity: 60 }, { item_id: rebar.id, quantity: 40 }]);
+    fx.b = await raise([{ item_id: cement.id, quantity: 60 }, { item_id: rebar.id, quantity: 40, over_plan_reason: 'Starter bars for the lift pit, not planned yet' }]);
 
     // The storekeeper receives stock into the central store, then sends B with only 40 of the 60 bags.
     await rpc(sk, 'create_stock_document', { p_header: { kind: 'receive', warehouse_id: central.id }, p_lines: [{ item_id: cement.id, quantity: '100', unit_cost: '65000' }, { item_id: rebar.id, quantity: '100', unit_cost: '120000' }], p_post: true, p_client_request_id: randomUUID() });
