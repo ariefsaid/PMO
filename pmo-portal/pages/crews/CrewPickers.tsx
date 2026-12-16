@@ -27,7 +27,7 @@ export function WorkOrderPicker({ value, onChange, id, remember = false }: { val
   );
   const load = useCallback(async () => options, [options]);
   return (
-    <Combobox
+    <Combobox searchSurface="crew-work-order-picker" module="workOrders"
       id={id}
       label={t('crews:workOrder', 'Work order')}
       value={value}

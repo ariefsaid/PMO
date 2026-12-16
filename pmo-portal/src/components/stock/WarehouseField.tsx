@@ -76,7 +76,7 @@ export const WarehouseField: React.FC<WarehouseFieldProps> = ({ label, id, value
     : undefined;
 
   return (
-    <Combobox
+    <Combobox searchSurface="warehouse-picker" module="stock"
       id={id}
       label={label}
       value={value || null}

@@ -37,7 +37,7 @@ export const DocumentChoice: React.FC<DocumentChoiceProps> = ({ documents, value
     return { value: d.id, label: d.title || d.code || t('projectDetail.billing.evidence.document', 'Evidence document'), sub: parts.join(' · '), searchTerms: parts, wrapLabel: true };
   }), [documents, t]);
   return (
-    <Combobox {...rest} value={value || null} selectedOption={options.find((o) => o.value === value) ?? null}
+    <Combobox searchSurface="document-picker" module="billing" {...rest} value={value || null} selectedOption={options.find((o) => o.value === value) ?? null}
       onChange={onChange} loadOptions={() => Promise.resolve(options)}
       clearable={optional} onClear={() => onChange('')}
       placeholder={placeholder ?? t('projectDetail.billing.stages.pick', 'Choose a document')} noun="document" />

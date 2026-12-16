@@ -18,6 +18,7 @@ vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
 import { analyticsClient } from './client';
 import { SearchMini } from '@/src/components/templates/table/TableControls';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
+import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { CommandPalette, type PaletteItem } from '@/src/components/shell/CommandPalette';
 
 const config: AnalyticsConfig = {
@@ -140,6 +141,30 @@ describe('shared search producers reach the analytics sink with bounded payloads
     await user.click(screen.getByText('Sales Pipeline'));
     expect(events('search_result_selected')).toEqual([{ search_surface: 'command-palette', module: 'shell' }]);
     expect(events('search_outcome')).toHaveLength(3);
+  });
+
+  it('shared CompanyChoice declares its own picker identity end to end', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const onChange = vi.fn();
+    const companies = [{ id: 'co-77', name: `${SECRET} Ltd` }, { id: 'co-78', name: 'Other Co' }];
+    const props = { label: 'Client', companies, value: '', onChange, noun: 'company', onRetry };
+    const { rerender } = render(<CompanyChoice {...props} status="error" />);
+    await user.click(screen.getByRole('combobox', { name: 'Client' }));
+    await screen.findByRole('button', { name: /Retry/ });
+    await user.click(screen.getByRole('button', { name: /Retry/ }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(events('search_retried')).toEqual([{ search_surface: 'company-picker', module: 'companies' }]);
+    rerender(<CompanyChoice {...props} />);
+    await user.type(await screen.findByRole('combobox', { name: /search/i }), 'Zq');
+    await waitFor(() => expect(events('search_outcome')).toHaveLength(2), { timeout: 2000 });
+    expect(events('search_outcome')).toEqual([
+      { search_surface: 'company-picker', module: 'companies', result_state: 'failed' },
+      { search_surface: 'company-picker', module: 'companies', result_state: 'matches', result_count: 1 },
+    ]);
+    await user.click(screen.getByRole('option', { name: new RegExp(SECRET) }));
+    expect(events('search_result_selected')).toEqual([{ search_surface: 'company-picker', module: 'companies' }]);
+    expect(JSON.stringify(sink.capture.mock.calls)).not.toMatch(/co-77|Zq/);
   });
 
   it('opt-out emits nothing', async () => {

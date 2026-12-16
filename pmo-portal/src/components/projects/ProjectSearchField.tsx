@@ -60,7 +60,7 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
         <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('projectSearch.retry', 'Retry')}</button></span>
     : undefined;
   return (
-    <Combobox
+    <Combobox searchSurface="project-picker" module="projects"
       id={id}
       label={label}
       value={value || null}

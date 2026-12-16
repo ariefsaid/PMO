@@ -24,7 +24,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({ label, value, onChange, 
   }, [items.data, items.error]);
   const picked = value ? (items.data ?? []).find((i) => i.id === value) : undefined;
   return (
-    <Combobox
+    <Combobox searchSurface="stock-item-picker" module="stock"
       selectedOption={picked ? { value: picked.id, label: `${picked.code} - ${picked.name}` } : null}
       id={id}
       label={label}

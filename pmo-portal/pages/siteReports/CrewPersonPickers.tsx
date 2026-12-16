@@ -32,7 +32,7 @@ export const CrewPicker: React.FC<{
   const selectedOption = !value ? null : options.find((o) => o.value === value) ?? { value, label: gone ? t('who.crewGone', 'Saved crew (no longer on the list)') : t('new.loadingCrew', 'Loading crew…') };
   const search = useLocalSearch(options, read);
   return (
-    <Combobox id={id} label={t('who.crew', 'Crew')} value={value || null} selectedOption={selectedOption} disabled={disabled}
+    <Combobox searchSurface="crew-picker" module="crews" id={id} label={t('who.crew', 'Crew')} value={value || null} selectedOption={selectedOption} disabled={disabled}
       onChange={(v) => onChange(v)} clearable onClear={() => onChange('')}
       placeholder={t('who.noCrew', 'No crew')} searchPlaceholder={t('who.crewSearch', 'Search by crew code or name')} noun="crew"
       serverSearch={search} />
@@ -49,7 +49,7 @@ export const PersonPicker: React.FC<{
   const selectedOption = !value ? null : options.find((o) => o.value === value) ?? { value, label: gone ? t('who.personGone', 'Saved person (no longer on the list)') : t('new.loadingPeople', 'Loading people…') };
   const search = useLocalSearch(options, read);
   return (
-    <Combobox id={id} label={label ?? t('who.person', 'Person (when no crew applies)')} value={value || null} selectedOption={selectedOption} disabled={disabled} helper={helper}
+    <Combobox searchSurface="site-person-picker" module="people" id={id} label={label ?? t('who.person', 'Person (when no crew applies)')} value={value || null} selectedOption={selectedOption} disabled={disabled} helper={helper}
       onChange={(v) => onChange(v)} clearable onClear={() => onChange('')}
       placeholder={t('who.noPerson', 'No person')} searchPlaceholder={t('who.personSearch', 'Search by name or staff code')} noun="person" nounPlural="people"
       serverSearch={search} />

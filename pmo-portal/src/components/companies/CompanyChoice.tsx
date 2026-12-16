@@ -27,7 +27,7 @@ export const CompanyChoice: React.FC<CompanyChoiceProps> = ({ companies, value, 
     return { value: c.id, label: c.name, sub: short, searchTerms: short ? [short] : undefined, wrapLabel: true };
   }), [companies]);
   return (
-    <Combobox {...rest} value={value || null} selectedOption={options.find((o) => o.value === value) ?? null}
+    <Combobox searchSurface="company-picker" module="companies" {...rest} value={value || null} selectedOption={options.find((o) => o.value === value) ?? null}
       onChange={onChange} loadOptions={() => Promise.resolve(options)} statusOverride={status} />
   );
 };

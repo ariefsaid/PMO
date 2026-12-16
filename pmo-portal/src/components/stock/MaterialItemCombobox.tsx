@@ -89,7 +89,7 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
 
   return (
     <div>
-    <Combobox id={id} label={label} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
+    <Combobox searchSurface="material-item-picker" module="stock" id={id} label={label} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
       placeholder={t('form.itemPlaceholder')} searchPlaceholder={t('form.itemSearch')} noun={t('form.itemNoun')}
       onChange={(v, o) => { setPicked(o); onChange(v); }}
       serverSearch={{
