@@ -8,6 +8,7 @@ import { BahasaProvider } from '@/test/bahasa';
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: [{ id: 'p1', name: 'Site', pmo_project_number: 'PMO-26-7711', code: 'CLIENT-81' }], isPending: false, isError: false }),
 }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useDashboard', () => ({
   useSalesPipeline: () => ({

@@ -36,6 +36,7 @@ const { searchState, INCIDENT_ROW } = vi.hoisted(() => {
 });
 
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => searchState.projects }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => searchState.procurements }));
 vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => searchState.pipeline }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => searchState.companies }));

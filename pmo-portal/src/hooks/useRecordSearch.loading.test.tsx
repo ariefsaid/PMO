@@ -12,7 +12,7 @@ const { state } = vi.hoisted(() => {
   const ready = (rows: unknown[] = []) => ({ data: rows, isPending: false, isError: false, refetch: vi.fn() });
   return {
     state: {
-      projects: ready(), procurements: ready(), pipeline: ready(), companies: ready(), contacts: ready(), incidents: ready(),
+      projects: ready(), procurements: ready(), pipeline: ready(), companies: ready(), contacts: ready(), incidents: ready(), workOrders: ready(),
       ready,
     },
   };
@@ -24,6 +24,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => state.pipel
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => state.companies }));
 vi.mock('@/src/hooks/useContacts', () => ({ useContacts: () => state.contacts }));
 vi.mock('@/src/hooks/useIncidents', () => ({ useIncidents: () => state.incidents }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => state.workOrders }));
 
 import { useRecordSearch } from './useRecordSearch';
 
@@ -39,6 +40,7 @@ beforeEach(() => {
   state.companies = state.ready();
   state.contacts = state.ready();
   state.incidents = state.ready();
+  state.workOrders = state.ready();
 });
 
 describe('AC-NBR-034 useRecordSearch per-source loading', () => {
@@ -58,6 +60,7 @@ describe('AC-NBR-034 useRecordSearch per-source loading', () => {
     state.companies = pendingState();
     state.contacts = pendingState();
     state.incidents = pendingState();
+    state.workOrders = pendingState();
     const { result } = renderHook(() => useRecordSearch(vi.fn()), { wrapper: wrap('Admin') });
     expect(result.current.nothingAnswered).toBe(true);
     expect(result.current.pendingSources.length).toBeGreaterThan(1);

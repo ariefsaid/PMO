@@ -12,6 +12,7 @@ import { useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useContacts } from '@/src/hooks/useContacts';
 import { useIncidents } from '@/src/hooks/useIncidents';
+import { useAllWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { isFeatureEnabled } from '@/src/lib/features';
@@ -78,6 +79,8 @@ export function useRecordSearch(
   const companies = useCompanyOptions({ enabled: enabled && mayViewCompanies });
   const contacts = useContacts({ enabled: enabled && mayViewContacts });
   const incidents = useIncidents(undefined, { enabled: enabled && incidentsEnabled });
+  // #3591: the Work orders page's own read (RLS decides which rows; no amount is selected).
+  const workOrders = useAllWorkOrders(enabled);
 
   const records = useMemo<PaletteItem[]>(() => {
     if (!enabled) return [];
@@ -144,7 +147,13 @@ export function useRecordSearch(
           id: `procurement:${pr.id}`,
           group: 'Records',
           title: pr.title,
-          sub: t('shell.palette.recordProcurement', 'Procurement'),
+          // The project tells two cases with the same title apart (#3591).
+          sub: pr.project?.name
+            ? t('shell.palette.uxs40.recordContext', '{{type}} · {{context}}', {
+              type: t('shell.palette.recordProcurement', 'Procurement'),
+              context: pr.project.name,
+            })
+            : t('shell.palette.recordProcurement', 'Procurement'),
           code: procurementCodes.join(' · ') || undefined,
           codeTokens: procurementCodes.length ? procurementCodes : undefined,
           searchCodes: procurementCodes.length ? procurementCodes : undefined,
@@ -186,6 +195,23 @@ export function useRecordSearch(
       }
     }
 
+    for (const wo of workOrders.data ?? []) {
+      const type = t('terms.clientWorkOrder', 'Work order');
+      out.push({
+        id: `work-orders:${wo.id}`,
+        group: 'Records',
+        title: wo.title,
+        sub: wo.project_name
+          ? t('shell.palette.uxs40.recordContext', '{{type}} · {{context}}', { type, context: wo.project_name })
+          : type,
+        code: wo.wo_number || undefined,
+        codeTokens: wo.wo_number ? [wo.wo_number] : undefined,
+        searchCodes: wo.wo_number ? [wo.wo_number] : undefined,
+        icon: 'doc',
+        run: () => navigate(`/work-orders/${wo.id}`),
+      });
+    }
+
     // Incidents are indexed only when the feature flag is on (the read itself is gated above).
     if (isFeatureEnabled('incidents')) {
       for (const inc of incidents.data ?? []) {
@@ -210,6 +236,7 @@ export function useRecordSearch(
     companies.data,
     contacts.data,
     incidents.data,
+    workOrders.data,
     navigate,
     t,
     mayViewPipeline,
@@ -226,6 +253,7 @@ export function useRecordSearch(
     ['companies', mayViewCompanies, companies],
     ['contacts', mayViewContacts, contacts],
     ['incidents', incidentsEnabled, incidents],
+    ['work-orders', true, workOrders],
   ] as const).filter(([, allowed]) => allowed);
   const pendingSources = sources.filter(([, , query]) => query.isPending).map(([source]) => source);
 

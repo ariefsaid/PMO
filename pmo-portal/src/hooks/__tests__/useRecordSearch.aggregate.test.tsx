@@ -21,6 +21,7 @@ const { state } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => state.projects }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useDashboard', () => ({ useSalesPipeline: () => state.pipeline }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => state.companies }));
