@@ -9,7 +9,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -22,7 +22,8 @@ import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
-import { useCertificateMutations, useCertificates, useRateLines, useSubcontractPos } from '@/src/hooks/useSubcontractCertificates';
+import { useCertificateMutations, useCertificates, useRateLines } from '@/src/hooks/useSubcontractCertificates';
+import { useSubcontractPoById, useSubcontractPoSearch } from '@/src/hooks/useSubcontractPoSearch';
 import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
 import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
@@ -36,25 +37,87 @@ import {
 import { DataTable, type Column } from '@/src/components/templates/table';
 type View = 'certificates' | 'rates';
 
+const poLabel = (p: SubcontractPoOption) => `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}`;
+const toPoOption = (p: SubcontractPoOption): ComboboxOption => ({ value: p.po_id, label: poLabel(p) });
+
+/** Server-searched subcontract purchase-order picker, copied from ProjectSearchField (#3553): remembered choice, id lookup, required stays clearless. */
+const PoSearchField: React.FC<{
+  label: React.ReactNode;
+  value: string;
+  selected?: SubcontractPoOption | null;
+  onChange: (poId: string, po: SubcontractPoOption | null) => void;
+  projectIds?: readonly string[];
+  disabled?: boolean;
+  required?: boolean;
+}> = ({ label, value, selected, onChange, projectIds, disabled, required }) => {
+  const { t } = useTranslation('subcontractCertificates');
+  const orgId = useAuth().currentUser?.org_id;
+  const search = useSubcontractPoSearch({ projectIds });
+  const options = useMemo(() => search.rows.map(toPoOption), [search.rows]);
+  // The choice just made is remembered here (per org and id), so a parent that keeps only the id never shows it blank
+  // and never needs a second read to name it. It survives search text changes because it is not read from the list.
+  const [remembered, setRemembered] = useState<{ orgId: string | undefined; choice: SubcontractPoOption } | null>(null);
+  const mine = remembered && remembered.orgId === orgId && remembered.choice.po_id === value ? remembered.choice : null;
+  const saved = value && selected && selected.po_id === value ? selected : null;
+  const known = saved ?? mine;
+  // Only a value nobody has named yet (a link or a saved record) is looked up: one bounded read of that PO.
+  const lookup = useSubcontractPoById(value || undefined, Boolean(value) && !known);
+  const named = known ?? lookup.data ?? null;
+  const lookupState = !value || named ? null : lookup.isError ? 'error' : lookup.data === null ? 'missing' : 'pending';
+  const selectedOption: ComboboxOption | null = named ? toPoOption(named)
+    : lookupState ? { value, label: lookupState === 'pending' ? t('subcontractCertificates:poSearch.loadingName', 'Loading purchase order…') : lookupState === 'missing' ? t('subcontractCertificates:poSearch.missing', 'Purchase order not available') : t('subcontractCertificates:poSearch.nameError', 'Purchase order name not loaded') }
+    : null;
+  const retry = lookupState === 'error'
+    ? <span role="status">{t('subcontractCertificates:poSearch.nameErrorHelp', "Couldn't load this purchase order's name.")}{' '}
+        <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('subcontractCertificates:poSearch.retry', 'Retry')}</button></span>
+    : undefined;
+  return (
+    <Combobox
+      label={label}
+      value={value || null}
+      selectedOption={selectedOption}
+      onChange={(v) => { const row = search.rows.find((r) => r.po_id === v) ?? null; if (row) setRemembered({ orgId, choice: row }); onChange(v, row); }}
+      required={required}
+      clearable={!required}
+      onClear={() => { setRemembered(null); onChange('', null); }}
+      disabled={disabled}
+      helper={retry}
+      placeholder={t('subcontractCertificates:choosePo', 'Choose a purchase order')}
+      searchPlaceholder={t('subcontractCertificates:poSearch.placeholder', 'Search by purchase order number or title')}
+      noun="purchase order"
+      serverSearch={{
+        options,
+        status: search.status,
+        onQueryChange: search.onQueryChange,
+        onOpenChange: search.onOpenChange,
+        onRetry: search.onRetry,
+        hasMore: search.hasMore,
+        onLoadMore: search.onLoadMore,
+        moreLabel: t('subcontractCertificates:poSearch.more', 'Show more purchase orders'),
+        announcement: search.status === 'ready' ? t('subcontractCertificates:poSearch.found', { count: options.length, defaultValue_one: '{{count}} purchase order found', defaultValue_other: '{{count}} purchase orders found' }) : undefined,
+      }}
+    />
+  );
+};
+
 /** New certificate: a subcontract purchase order and a calendar month. The server derives everything else. */
 const NewCertificateModal: React.FC<{
   onClose: () => void;
-  eligiblePos: SubcontractPoOption[];
+  projectIds?: readonly string[];
   canPreparePo: (po: SubcontractPoOption) => boolean;
   isLoading?: boolean;
   isError?: boolean;
-}> = ({ onClose, eligiblePos, canPreparePo, isLoading, isError }) => {
+}> = ({ onClose, projectIds, canPreparePo, isLoading, isError }) => {
   const { t } = useTranslation('subcontractCertificates');
   const { toast } = useToast();
   const navigate = useNavigate();
   const { prepare } = useCertificateMutations();
   const errorText = useCertificateErrorText();
   const [poId, setPoId] = useState('');
+  const [chosenPo, setChosenPo] = useState<SubcontractPoOption | null>(null);
   const [month, setMonth] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
 
-  const chosenPo = eligiblePos.find((p) => p.po_id === poId);
-  const poOptions = eligiblePos.map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }));
   const lawfulChoice = Boolean(chosenPo && canPreparePo(chosenPo));
   const valid = Boolean(poId && monthStart(month) && lawfulChoice && !isLoading && !isError);
 
@@ -72,9 +135,9 @@ const NewCertificateModal: React.FC<{
     <EntityFormModal open title={t('subcontractCertificates:newTitle', 'New certificate')} submitLabel={t('subcontractCertificates:prepare', 'Prepare certificate')}
       onSubmit={submit} onClose={onClose} loading={prepare.isPending || isLoading} dirty={Boolean(poId || month)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <Combobox label={t('subcontractCertificates:po', 'Subcontract purchase order')} required noun="purchase order" value={poId || null}
-          placeholder={t('subcontractCertificates:choosePo', 'Choose a purchase order')} selectedOption={poOptions.find((o) => o.value === poId) ?? null}
-          loadOptions={() => Promise.resolve(poOptions)} onChange={setPoId} />
+        <PoSearchField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} selected={chosenPo}
+          projectIds={projectIds}
+          onChange={(id, po) => { setPoId(id); setChosenPo(po); }} />
         <TextField label={t('subcontractCertificates:month', 'Month')} required type="month" value={month} onChange={setMonth} />
       </FormGrid>
     </EntityFormModal>
@@ -85,22 +148,20 @@ const NewCertificateModal: React.FC<{
 const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { t } = useTranslation('subcontractCertificates');
   const { toast } = useToast();
-  const pos = useSubcontractPos();
   const { setRate } = useCertificateMutations();
   const errorText = useCertificateErrorText();
   const [poId, setPoId] = useState('');
+  const [po, setPo] = useState<SubcontractPoOption | null>(null);
   const [boqItemId, setBoqItemId] = useState('');
   const [rate, setRateValue] = useState('');
   const [month, setMonth] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const po = (pos.data ?? []).find((p) => p.po_id === poId);
   const position = useQuery({
     queryKey: ['subcontract-certificates', 'po-items', poId],
     queryFn: () => repositories.subcontracts.getPoPosition(poId),
     enabled: Boolean(poId),
   });
   const item = (position.data ?? []).find((r) => r.boq_item_id === boqItemId);
-  const poOptions = (pos.data ?? []).map((p) => ({ value: p.po_id, label: `${p.po_number ?? p.po_id.slice(0, 8)} · ${p.title}` }));
   const itemOptions = (position.data ?? []).map((r) => ({ value: r.boq_item_id, label: `${r.item_code} · ${r.description}` }));
   const amount = Number(rate);
   const valid = Boolean(po?.vendor_id && item && monthStart(month) && rate !== '' && Number.isFinite(amount) && amount >= 0);
@@ -118,9 +179,8 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     <EntityFormModal open title={t('subcontractCertificates:rateTitle', 'Set a rate')} submitLabel={t('subcontractCertificates:saveRate', 'Save rate')}
       onSubmit={submit} onClose={onClose} loading={setRate.isPending} dirty={Boolean(poId || boqItemId || rate || month)} submitDisabled={!valid} submitError={submitError}>
       <FormGrid>
-        <Combobox label={t('subcontractCertificates:po', 'Subcontract purchase order')} required noun="purchase order" value={poId || null}
-          placeholder={t('subcontractCertificates:choosePo', 'Choose a purchase order')} selectedOption={poOptions.find((o) => o.value === poId) ?? null}
-          loadOptions={() => Promise.resolve(poOptions)} onChange={(v) => { setPoId(v); setBoqItemId(''); }} />
+        <PoSearchField label={t('subcontractCertificates:po', 'Subcontract purchase order')} required value={poId} selected={po}
+          onChange={(id, chosen) => { setPoId(id); setPo(chosen); setBoqItemId(''); }} />
         <Combobox label={t('subcontractCertificates:item', 'Contract item')} required noun="item" value={boqItemId || null} disabled={!poId}
           placeholder={t('subcontractCertificates:chooseItem', 'Choose an item')} selectedOption={itemOptions.find((o) => o.value === boqItemId) ?? null}
           statusOverride={poId && position.isPending ? 'loading' : position.isError ? 'error' : undefined} onRetry={() => void position.refetch()}
@@ -243,6 +303,7 @@ const SubcontractCertificatesPage: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const { currentUser } = useAuth();
   const userId = currentUser?.id ?? null;
+  const orgId = currentUser?.org_id;
   const viewOnly = realRole !== effectiveRole;
 
   const canPrepareRole = can('prepare', 'subcontractCertificate', {
@@ -250,7 +311,6 @@ const SubcontractCertificatesPage: React.FC = () => {
     currentUserId: userId,
     record: { viewOnly },
   });
-  const posQuery = useSubcontractPos();
   // The project list only decides a per-project right (a Project Manager's own projects); a role that may prepare for every
   // purchase order never needs it.
   const projectsQuery = useProjectPickerOptions(!canPrepareRole);
@@ -271,6 +331,15 @@ const SubcontractCertificatesPage: React.FC = () => {
     });
   }, [realRole, userId, viewOnly]);
 
+  // A role that may prepare for every PO searches all subcontract POs; anyone else searches only their managed projects.
+  const managedProjectIds = useMemo(() => {
+    if (canPrepareRole) return undefined;
+    return [...projectManagerByProjectId.entries()]
+      .filter(([, pmId]) => canPrepareForProject(pmId))
+      .map(([id]) => id)
+      .sort();
+  }, [canPrepareRole, projectManagerByProjectId, canPrepareForProject]);
+
   const canPreparePo = useCallback((po: SubcontractPoOption): boolean => {
     if (canPrepareRole) return true;
     if (!po.project_id) return false;
@@ -278,19 +347,26 @@ const SubcontractCertificatesPage: React.FC = () => {
     return canPrepareForProject(pmId);
   }, [canPrepareRole, projectManagerByProjectId, canPrepareForProject]);
 
-  const isPosPendingOrError = posQuery.isPending || posQuery.isError;
-  const isProjectsPendingOrError = projectsQuery.isPending || projectsQuery.isError;
-  const isPendingOrError = canPrepareRole ? isPosPendingOrError : (isPosPendingOrError || isProjectsPendingOrError);
+  // The project manager's New certificate gate is a one-row existence probe over the same server search,
+  // instead of downloading the old 200-row list.
+  const probeEnabled = Boolean(orgId) && !canPrepareRole && managedProjectIds !== undefined
+    && managedProjectIds.length > 0 && !projectsQuery.isPending && !projectsQuery.isError;
+  const probeQuery = useQuery({
+    queryKey: ['subcontract-certificates', orgId, 'po-probe', managedProjectIds?.join(',') ?? ''],
+    queryFn: () => repositories.subcontractCertificates.searchSubcontractPos({
+      query: '', offset: 0, ...(managedProjectIds !== undefined ? { projectIds: managedProjectIds } : {}),
+    }),
+    enabled: probeEnabled,
+  });
 
-  const eligiblePos = useMemo(() => {
-    if (isPendingOrError) return [];
-    return (posQuery.data ?? []).filter(canPreparePo);
-  }, [isPendingOrError, posQuery.data, canPreparePo]);
+  const isPosPendingOrError = canPrepareRole ? false : (probeQuery.isPending || probeQuery.isError);
+  const isProjectsPendingOrError = canPrepareRole ? false : (projectsQuery.isPending || projectsQuery.isError);
+  const isPendingOrError = isProjectsPendingOrError || isPosPendingOrError;
 
   // Certificate offer: Admin/Finance retain existing behavior (canPrepareRole, unless viewOnly).
-  // A Project Manager is offered New certificate only when managing an eligible project with lawful PO selection,
+  // A Project Manager is offered New certificate only when managing an eligible project with a lawful PO,
   // and never during pending or error states.
-  const canPrepare = canPrepareRole || (!isPendingOrError && eligiblePos.length > 0);
+  const canPrepare = canPrepareRole || (!isPendingOrError && (probeQuery.data?.rows.length ?? 0) > 0);
 
   const canManageRates = may('manage', 'subcontractRate', { record: { viewOnly } });
   const canSeeRates = may('view', 'subcontractRate');
@@ -356,10 +432,10 @@ const SubcontractCertificatesPage: React.FC = () => {
       {dialog === 'certificate' && (
         <NewCertificateModal
           onClose={() => setDialog(null)}
-          eligiblePos={eligiblePos}
+          projectIds={managedProjectIds}
           canPreparePo={canPreparePo}
-          isLoading={canPrepareRole ? posQuery.isPending : (posQuery.isPending || projectsQuery.isPending)}
-          isError={canPrepareRole ? posQuery.isError : (posQuery.isError || projectsQuery.isError)}
+          isLoading={canPrepareRole ? false : (projectsQuery.isPending || probeQuery.isPending)}
+          isError={canPrepareRole ? false : (projectsQuery.isError || probeQuery.isError)}
         />
       )}
       {dialog === 'rate' && <RateModal onClose={() => setDialog(null)} />}

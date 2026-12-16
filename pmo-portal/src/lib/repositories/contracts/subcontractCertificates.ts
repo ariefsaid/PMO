@@ -21,4 +21,8 @@ export interface SubcontractCertificateRepository {
   rateLines(vendorId?: string): Promise<RateLineRow[]>;
   setRate(input: SetRateInput): Promise<string>;
   subcontractPos(): Promise<SubcontractPoOption[]>;
+  /** One server-searched page (PO number or procurement title) of subcontract POs; `projectIds` narrows to those projects. */
+  searchSubcontractPos(input: { query: string; offset: number; projectIds?: readonly string[] }): Promise<{ rows: SubcontractPoOption[]; hasMore: boolean }>;
+  /** One bounded read so a chosen PO stays named when it is not on the current search page. */
+  getSubcontractPoById(id: string): Promise<SubcontractPoOption | null>;
 }

@@ -3,6 +3,8 @@ import { repositories } from '@/src/lib/repositories';
 import type { CertificateFilters, SetRateInput, RecordBackchargeInput, BillCertificateInput } from '@/src/lib/db/subcontractCertificates';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
+export { useSubcontractPoById, useSubcontractPoSearch } from './useSubcontractPoSearch';
+
 /**
  * Subcontractor progress certificates (#2584) over the repository seam (ADR-0017). Keys carry org_id (tenant scope).
  * Every write invalidates every certificate read: a transition changes the list, the view and the PO position.

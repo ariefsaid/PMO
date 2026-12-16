@@ -18,4 +18,6 @@ export const subcontractCertificateRepository: SubcontractCertificateRepository 
   rateLines: (vendorId) => dal.listRateLines(vendorId),
   setRate: (input) => dal.setRate(input),
   subcontractPos: () => dal.listSubcontractPos(),
+  searchSubcontractPos: (input) => dal.searchSubcontractPos(input),
+  getSubcontractPoById: (id) => dal.getSubcontractPoById(id),
 };
