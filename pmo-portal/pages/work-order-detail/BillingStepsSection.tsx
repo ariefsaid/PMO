@@ -1,4 +1,5 @@
 import { FormPanel } from '@/src/components/blocks/form';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import BillingStepTemplatesModal from '../project-detail/tabs/BillingStepTemplatesModal';
 import React, { useContext, useId, useState } from 'react';
 import { Link } from 'react-router';
@@ -12,7 +13,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { DateField } from '@/src/components/blocks/fields';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField, personOption } from '@/src/components/blocks/fields';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -77,6 +78,8 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
   // #3404: a person who has left is not offered for a step, but a step already named to one keeps that person, marked inactive.
   const people = offerablePeople(users.data ?? [], step.assigneeId)
     .filter((u) => u.status === 'disabled' || !(u.built_in_role && LIGHT_KEYS.has(u.built_in_role)));
+  // Name first; a person who has left is marked inactive. Never an id: an unnamed profile reads as a plain fallback.
+  const personChoices = people.map((u) => personOption({ id: u.id, name: u.full_name, context: [hasLeft(u) ? t('personInactive', 'Inactive') : null] }, t('personUnnamed', 'Unnamed person')));
   const due = stepDueOn(step);
   const age = stepAgeDays(step, today);
   const over = stepDaysOver(step, today);
@@ -140,9 +143,9 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
             {d.documentId ? docLink(d.documentId)
               : canAttach
                 ? <span className="flex items-center gap-2">
-                    <SelectField compact inline hideLabel label={t('pickFor', 'Document for {{item}}', { item: d.name })} placeholder={t('pick', 'Choose a document')}
+                    <DocumentChoice compact hideLabel label={t('pickFor', 'Document for {{item}}', { item: d.name })} placeholder={t('pick', 'Choose a document')}
                       value={picked[d.id] ?? ''} onChange={(v) => setPicked((p) => ({ ...p, [d.id]: v }))}
-                      options={eligible.map((e) => ({ value: e.id, label: e.title ?? e.id }))} className="min-w-0 flex-1" />
+                      documents={eligible} className="min-w-0 flex-1" />
                     <Button variant="outline" size="sm" disabled={!picked[d.id] || attach.isPending} aria-label={t('attachTo', 'Attach to {{item}}', { item: d.name })}
                       onClick={() => void run(() => attach.mutateAsync({ stepId: step.id, slotId: d.id, documentId: picked[d.id] }))}>{t('attach', 'Attach')}</Button>
                   </span>
@@ -150,18 +153,19 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
           </li>)}
         </ul>}
         {canAttach && <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-          <SelectField label={t('extraDocument', 'Additional document')} placeholder={t('pick', 'Choose a document')}
+          <DocumentChoice label={t('extraDocument', 'Additional document')} placeholder={t('pick', 'Choose a document')}
             value={picked.extra ?? ''} onChange={(v) => setPicked((p) => ({ ...p, extra: v }))}
-            options={eligible.map((d) => ({ value: d.id, label: d.title ?? d.id }))} className="min-w-0 flex-1" />
+            documents={eligible} className="min-w-0 flex-1" />
           <Button variant="outline" size="sm" disabled={!picked.extra || attach.isPending}
             onClick={() => void run(() => attach.mutateAsync({ stepId: step.id, slotId: null, documentId: picked.extra }))}>
             {t('attachExtra', 'Attach additional document')}
           </Button>
         </div>}
         {canAct && <div className="flex flex-col gap-3 border-t border-border pt-4">
-          <SelectField label={t('person', 'Person on this step')} placeholder={t('personNone', 'No one named')} value={step.assigneeId ?? ''}
+          <Combobox label={t('person', 'Person on this step')} placeholder={t('personNone', 'No one named')} noun="person" clearable onClear={() => void run(() => assign.mutateAsync({ stepId: step.id, personId: null }))}
+            value={step.assigneeId ?? null} selectedOption={personChoices.find((o) => o.value === step.assigneeId) ?? null}
             onChange={(v) => void run(() => assign.mutateAsync({ stepId: step.id, personId: v || null }))}
-            options={people.map((u) => ({ value: u.id, label: hasLeft(u) ? `${u.full_name ?? u.id} · ${t('personInactive', 'Inactive')}` : u.full_name ?? u.id }))} />
+            loadOptions={() => Promise.resolve(personChoices)} />
           <DateField label={t('doneOn', 'Done on')} value={doneOn} max={today} onChange={setDoneOn} />
           {missingRequired && <p className="text-control text-muted-foreground">{t('needDocs', 'Attach every required document before marking this step done.')}</p>}
           <div className="flex flex-wrap gap-2">

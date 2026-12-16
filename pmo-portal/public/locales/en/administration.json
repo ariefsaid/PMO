@@ -1,5 +1,7 @@
 {
-  "allSettings": { "readOnly": "View only. Open a setting to see who can change it." },
+  "allSettings": {
+    "readOnly": "View only. Open a setting to see who can change it."
+  },
   "fxListCountLine": "{{count}} exchange rates",
   "fxListLoadedCount": "{{count}} exchange rates loaded, more available",
   "integrationsPersonal": {
@@ -1281,7 +1283,10 @@
       "multiplier": "Use a number from 1 to 5.",
       "dayHours": "Use 1 to 24 hours.",
       "monthHours": "Use 1 to 744 hours."
-    }
+    },
+    "unnamedPerson": "Unnamed person",
+    "searchPerson": "Search by name, email or role",
+    "personNoun": "person"
   },
   "performanceIndices": {
     "title": "Cost and schedule performance",

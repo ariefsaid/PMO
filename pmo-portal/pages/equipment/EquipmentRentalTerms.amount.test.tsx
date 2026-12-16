@@ -1,4 +1,5 @@
 import React from 'react';
+import { pickOption } from '@/src/test/pickCombobox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,7 +29,7 @@ const use = (locale: 'en' | 'id', numberLocale: string) => setActiveLocale({ loc
 const fill = async () => {
   render(<ToastProvider><EquipmentRentalTerms asset={{ id: 'a1', ownership: 'rented' }} /></ToastProvider>);
   await userEvent.click(screen.getByRole('button', { name: 'Add rental terms' }));
-  await userEvent.selectOptions(dlg().getByLabelText('Vendor'), 'v1');
+  await pickOption(dlg().getByRole('combobox', { name: 'Vendor' }), /Vendor/);
   await userEvent.type(dlg().getByLabelText('Rental start'), '2026-01-01');
 };
 beforeEach(() => { vi.clearAllMocks(); h.saveTerm.mockResolvedValue(undefined); h.changeRate.mockResolvedValue(undefined); });

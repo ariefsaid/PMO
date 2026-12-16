@@ -331,7 +331,13 @@
       "pending": "Pelepasan menunggu",
       "approved": "Dilepas",
       "deferred": "Pelepasan ditunda"
-    }
+    },
+    "unnamed": "Orang tanpa nama",
+    "searchPerson": "Cari nama atau kode staf",
+    "personNoun": "orang",
+    "morePeople": "Tampilkan orang lainnya",
+    "peopleFound_one": "{{count}} orang ditemukan",
+    "peopleFound_other": "{{count}} orang ditemukan"
   },
   "addFollower": "Tambah orang dari kru lain",
   "addFollowerPlaceholder": "Pilih orang",

@@ -74,7 +74,9 @@
     "allFit": "Tandai semua anggota regu fit",
     "typeNone": "Tanpa pemeriksaan khusus",
     "visitor": "Atau tamu yang disebutkan namanya",
-    "worker": "Pekerja"
+    "worker": "Pekerja",
+    "pickWorkerSearch": "Cari nama, regu atau kode",
+    "workerNoun": "pekerja"
   },
   "form": {
     "back": "Kembali",
