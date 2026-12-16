@@ -29,7 +29,7 @@ begin
   begin v_crew := (p->>'crew_id')::uuid; v_person := (p->>'person_id')::uuid; v_area := (p->>'area_id')::uuid;
   exception when others then raise exception 'malformed report field' using errcode = '22023'; end;
 
-  -- 3008: an optional revision the caller last read (the report's updated_at). Absent = the old behaviour, so an older client is unchanged.
+  -- 3008: the revision the caller last read. Existing reports require it. New reports and create retries can omit it.
   begin v_expected := (p->>'expected_revision')::timestamptz;
   exception when others then raise exception 'malformed report field' using errcode = '22023'; end;
 
