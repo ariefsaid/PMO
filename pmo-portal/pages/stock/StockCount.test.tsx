@@ -12,13 +12,15 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import { pickOption } from '@/src/test/pickCombobox';
 
-const { master, documents, reports, workOrder } = vi.hoisted(() => ({
+const { master, documents, reports, workOrder, orgFx } = vi.hoisted(() => ({
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn() },
   documents: { create: vi.fn(), saveDraft: vi.fn(), post: vi.fn(), get: vi.fn(), costs: vi.fn() },
   reports: { onHand: vi.fn() },
   workOrder: { list: vi.fn() },
+  orgFx: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, documents, reports }, workOrder } }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => orgFx.current }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
@@ -73,6 +75,7 @@ async function pickItem(search: string, option: RegExp, n = '') {
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
+  orgFx.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   master.listUnits.mockResolvedValue([unit, metre]);
   master.listItems.mockResolvedValue([cem, cab]);
   master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), wh('w2', 'SITE-B')]);
@@ -237,6 +240,49 @@ describe('StockCount', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalled());
     expect(documents.create.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', countedQuantity: '5', unitCost: '40' }]);
+  });
+
+  it('shows the organisation currency beside the unit cost and preserves the exact amount in a foreign currency', async () => {
+    orgFx.current = { data: { currency: 'USD', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cem', /CEM - Cement 50kg/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '5');
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).toHaveTextContent('USD');
+    expect(cost.parentElement).not.toHaveTextContent('IDR');
+    await userEvent.type(cost, '40.125');
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'found in the yard');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalled());
+    expect(documents.create.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', countedQuantity: '5', unitCost: '40.125' }]);
+  });
+
+  it('shows no guessed currency while the organisation currency loads, and keeps the unit cost editable', async () => {
+    orgFx.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cem', /CEM - Cement 50kg/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '5');
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).not.toHaveTextContent(/IDR|USD/);
+    await userEvent.type(cost, '40');
+    expect(cost).toHaveValue('40');
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'found in the yard');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalled());
+    expect(documents.create.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', countedQuantity: '5', unitCost: '40' }]);
+  });
+
+  it('a reopened draft shows the stored unit cost in the organisation currency and keeps its exact value', async () => {
+    orgFx.current = { data: { currency: 'USD', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    documents.get.mockResolvedValue(draft({ number: 'ADJ-1', kind: 'adjustment', reason: 'found',
+      lines: [{ ...draft().lines[0], quantity: '10', counted_quantity: null, direction: 'in' }] }));
+    documents.costs.mockResolvedValue([{ lineId: 'l1', hasCost: true, unitCost: '70.0000' }]);
+    renderAt('/stock/documents/d1/edit', 'Project Manager');
+    const cost = await screen.findByDisplayValue('70.0000');
+    expect(cost.parentElement).toHaveTextContent('USD');
+    expect(cost.parentElement).not.toHaveTextContent('IDR');
   });
 
   it('a Draft can be saved, reopened and edited, then posted (save first, then post)', async () => {

@@ -34,7 +34,7 @@ import { RECORD_AMOUNT_ERROR, parseRecordAmount } from './recordAmount';
 import { useCommandIntent } from '@/src/hooks/useCommandIntent';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { OdooJournalSelect } from '@/src/components/procurement/OdooDirectoryPickers';
-import { OdooReceiptQuantities } from '@/src/components/procurement/OdooReceiptQuantities';
+import { ReceiptQuantitiesWithUnits } from '@/src/components/procurement/ReceiptQuantitiesWithUnits';
 import { parseReceiptQuantities, type ReceiptItem, type ReceiptLine } from '@/src/lib/procurement/receiptQuantities';
 import { odooOwnsProcurement } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
@@ -552,7 +552,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         )}
       </div>
 
-      {showsQtyGrid && <OdooReceiptQuantities items={items} value={receiptQty} onChange={(next) => { setReceiptQty(next); setReceiptInvalid(undefined); }} invalid={receiptInvalid} />}
+      {showsQtyGrid && <ReceiptQuantitiesWithUnits items={items} value={receiptQty} onChange={(next) => { setReceiptQty(next); setReceiptInvalid(undefined); }} invalid={receiptInvalid} />}
 
       {/* AC-PLN-008 (#1783 item 1): a typed draft while Full is unavailable is kept visible but blocked.
           The status explains itself; retry re-reads the entitlement; the ONLY way out is the explicit
@@ -631,7 +631,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
 
       {isVendorInvoice && <BillHoldNotice hasReceipt={hasReceipt} />}
 
-      <VendorInvoiceCaptureFields formId={formId} capture={vi} isVendorInvoice={isVendorInvoice} />
+      <VendorInvoiceCaptureFields formId={formId} capture={vi} isVendorInvoice={isVendorInvoice} currency={currency} />
 
       {offersAttribution && (
         <div className="flex flex-wrap gap-3">

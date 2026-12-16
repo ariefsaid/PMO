@@ -24,9 +24,11 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 }));
 
 const templates = vi.hoisted(() => ({ list: vi.fn(async () => []) }));
+const stockMaster = vi.hoisted(() => ({ listItemsPage: vi.fn(), listUnits: vi.fn() }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories', async (orig) => {
   const actual = (await orig()) as { repositories: Record<string, unknown> };
-  return { ...actual, repositories: { ...actual.repositories, integrations: { listPurchaseTaxTemplates: templates.list } } };
+  return { ...actual, repositories: { ...actual.repositories, integrations: { listPurchaseTaxTemplates: templates.list }, stock: { master: stockMaster } } };
 });
 vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => ({ ...((await orig()) as Record<string, unknown>), useOrgTaxDefault: () => undefined }));
 const dir = vi.hoisted(() => ({
@@ -38,6 +40,7 @@ vi.mock('@/src/hooks/useOdoo', () => ({
   useMasterSummary: () => ({ data: { asOf: new Date().toISOString() } }),
 }));
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 import { queryClient } from '@/src/lib/queryClient';
@@ -49,13 +52,13 @@ const featuresReady = () => { orgFeatures.state = { data: { procurement_full: tr
 const featuresOff = () => { orgFeatures.state = { data: { procurement_full: false }, isLoading: false, isError: false, refetch: vi.fn() }; };
 const featuresLoading = () => { orgFeatures.state = { data: undefined, isLoading: true, isError: false, refetch: vi.fn() }; };
 const featuresError = () => { orgFeatures.state = { data: undefined, isLoading: false, isError: true, refetch: vi.fn() }; };
-beforeEach(() => { queryClient.clear(); templates.list.mockClear(); featuresReady(); });
+beforeEach(() => { queryClient.clear(); templates.list.mockClear(); stockMaster.listItemsPage.mockReset(); stockMaster.listUnits.mockReset(); featuresReady(); });
 afterEach(() => clearOwnershipCache());
 
 describe('bill form on an Odoo-owned org', () => {
   it('offers the Odoo taxes, not ERPNext\'s template or tax amounts, and asks no bill amount', () => {
     odoo();
-    render(<ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider></QueryClientProvider>);
     expect(screen.getByRole('group', { name: 'Taxes' })).toBeInTheDocument();
     expect(screen.queryByTestId('vi-tax-template-select')).toBeNull();
     expect(screen.queryByText(/ERPNext/)).toBeNull();
@@ -65,7 +68,7 @@ describe('bill form on an Odoo-owned org', () => {
   it('stages the picked tax ids with the bill', async () => {
     odoo();
     const onStage = vi.fn();
-    render(<ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     await userEvent.click(screen.getByRole('checkbox', { name: 'PPN 11%' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'PPh 23' }));
     await userEvent.click(screen.getByTestId('btn-save-vi'));
@@ -75,14 +78,14 @@ describe('bill form on an Odoo-owned org', () => {
   it('with no pick it stages no taxIds, so the organisation default applies', async () => {
     odoo();
     const onStage = vi.fn();
-    render(<ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     await userEvent.click(screen.getByTestId('btn-save-vi'));
     expect(onStage.mock.calls[0][0]).not.toHaveProperty('taxIds');
   });
 
   it('an ERPNext org is unchanged: no Odoo tax group', () => {
     setTaskOwnership([{ domain: 'procurement', externalTier: 'erpnext' }]);
-    render(<ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="vendor_invoice" onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider></QueryClientProvider>);
     expect(screen.queryByRole('group', { name: 'Taxes' })).toBeNull();
     expect(screen.getByTestId('vi-tax-template-select')).toBeInTheDocument();
   });
@@ -93,7 +96,7 @@ describe('RecordCaptureForm staging is limited to goods receipts and supplier in
     odoo();
     const onCreate = vi.fn().mockResolvedValue({ id: 'po-new' });
     const onStage = vi.fn();
-    render(<ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     await userEvent.type(screen.getByTestId('purchase_order-ref-input'), 'PO-090');
     await userEvent.type(screen.getByTestId('purchase_order-amount-input'), '1000');
     await userEvent.click(screen.getByTestId('purchase_order-save-btn'));
@@ -112,7 +115,7 @@ describe('payment form on an Odoo-owned org', () => {
   it('forwards the chosen journal with the payment', async () => {
     odoo();
     const onCreate = vi.fn(async () => undefined);
-    render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider></QueryClientProvider>);
     await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
     await pickCombobox(userEvent, screen.getByRole('combobox', { name: 'Pay from' }), 'Bank BCA');
     await userEvent.click(screen.getByTestId('payment-save-btn'));
@@ -122,7 +125,7 @@ describe('payment form on an Odoo-owned org', () => {
   it('sends no journal when none is chosen (the organisation default)', async () => {
     odoo();
     const onCreate = vi.fn(async (_input: unknown) => undefined);
-    render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={bills} /></ToastProvider></QueryClientProvider>);
     await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     expect(onCreate.mock.calls[0][0]).not.toHaveProperty('journalId');
@@ -130,7 +133,7 @@ describe('payment form on an Odoo-owned org', () => {
 
   it('FR-OPP-044 a bill that needs attention is listed but cannot be chosen, and says to check it in Odoo', async () => {
     odoo();
-    render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={vi.fn()} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="payment" onCreate={vi.fn()} onClose={vi.fn()} invoices={bills} /></ToastProvider></QueryClientProvider>);
     await userEvent.click(screen.getByRole('combobox', { name: /Links to invoice/i }));
     const option = await screen.findByRole('option', { name: /VI-2.*check in Odoo first/i });
     expect(option).toHaveAttribute('aria-disabled', 'true');
@@ -139,7 +142,7 @@ describe('payment form on an Odoo-owned org', () => {
 
   it('a PMO-owned org shows no journal choice', () => {
     clearOwnershipCache();
-    render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={vi.fn()} onClose={vi.fn()} invoices={bills} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="payment" onCreate={vi.fn()} onClose={vi.fn()} invoices={bills} /></ToastProvider></QueryClientProvider>);
     expect(screen.queryByRole('combobox', { name: 'Pay from' })).toBeNull();
   });
 });
@@ -148,7 +151,7 @@ describe('AC-OPP-080 an action fails honestly while Odoo is unreachable', () => 
   it('the payment form says Odoo is unreachable and that nothing was sent', async () => {
     odoo();
     const onCreate = vi.fn().mockRejectedValue(Object.assign(new Error('The external system could not be reached'), { code: 'external-unreachable' }));
-    render(<ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={[{ id: 'inv-1', reference_number: 'INV-1', vi_number: 'VI-1', invoice_date: '2026-01-02', erp_outstanding_amount: 500 }] as never} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="payment" onCreate={onCreate} onClose={vi.fn()} invoices={[{ id: 'inv-1', reference_number: 'INV-1', vi_number: 'VI-1', invoice_date: '2026-01-02', erp_outstanding_amount: 500 }] as never} /></ToastProvider></QueryClientProvider>);
     await pickCombobox(userEvent, screen.getByRole('combobox', { name: /Links to invoice/i }));
     await userEvent.click(screen.getByTestId('payment-save-btn'));
     const formError = await screen.findByTestId('record-capture-error');
@@ -165,7 +168,7 @@ describe('record capture refuses without hiding the recovery path', () => {
       .mockRejectedValueOnce(Object.assign(new Error('permission denied'), { code: '42501' }))
       .mockResolvedValueOnce({ id: 'po-new' });
     const onClose = vi.fn();
-    render(<ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={onCreate} onClose={onClose} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={onCreate} onClose={onClose} /></ToastProvider></QueryClientProvider>);
 
     await user.type(screen.getByTestId('purchase_order-ref-input'), 'PO-090');
     await user.type(screen.getByTestId('purchase_order-amount-input'), '1000');
@@ -187,7 +190,7 @@ describe('record capture refuses without hiding the recovery path', () => {
   it('F2-05 asks before closing a changed capture and Stay keeps its amount and reference', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    render(<ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={vi.fn()} onClose={onClose} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="purchase_order" onCreate={vi.fn()} onClose={onClose} /></ToastProvider></QueryClientProvider>);
 
     await user.type(screen.getByTestId('purchase_order-ref-input'), 'PO-KEEP');
     await user.type(screen.getByTestId('purchase_order-amount-input'), '250');
@@ -210,7 +213,7 @@ describe('record capture refuses without hiding the recovery path', () => {
 
 describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
   const items = [{ name: 'Pump', quantity: 10 }, { name: 'Valve', quantity: 4 }];
-  const form = (onStage = vi.fn()) => render(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+  const form = (onStage = vi.fn()) => render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
 
   it('asks for a quantity per line and stages only the lines the user filled', async () => {
     odoo();
@@ -220,6 +223,16 @@ describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
     expect(screen.queryByTestId('gr-status-select')).toBeNull(); // Odoo derives Partial/Complete from what it booked
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ kind: 'createGR', receiptLines: [{ itemRef: 'Pump', quantity: 6 }] }));
+  });
+
+  it('names each line\'s unit from the stock item the purchase line names, and no unit for a line with none', async () => {
+    odoo();
+    stockMaster.listItemsPage.mockResolvedValue({ rows: [{ id: 'si-1', code: 'PMP', name: 'Pump', unit_id: 'u-pcs', archived_at: null }], total: 1 });
+    stockMaster.listUnits.mockResolvedValue([{ id: 'u-pcs', code: 'pcs', name: 'Pieces', whole_only: true, archived_at: null }]);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={[{ name: 'Pump', quantity: 10, stock_item_id: 'si-1' }, { name: 'Valve', quantity: 4, stock_item_id: null }]} onCreate={vi.fn()} onClose={vi.fn()} onStage={vi.fn()} /></ToastProvider></QueryClientProvider>);
+    expect(await screen.findByRole('spinbutton', { name: 'Pump (ordered 10 pcs)' })).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Valve (ordered 4)' })).toBeInTheDocument();
+    expect(stockMaster.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ ids: ['si-1'] }));
   });
 
   it('with nothing entered it stages no lines, so everything still open is received', async () => {
@@ -250,7 +263,7 @@ describe('AC-OPP-030/031 goods receipt form on an Odoo-owned org', () => {
 describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature transitions safely', () => {
   const items = [{ name: 'Pump', quantity: 10 }, { name: 'Valve', quantity: 4 }];
   const form = (onStage = vi.fn(), onCreate = vi.fn(async () => undefined)) =>
-    render(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    render(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
 
   it('with no draft, Full unavailable keeps the whole-receipt form: status select, no grid, stages no lines', async () => {
     odoo();
@@ -271,7 +284,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     const input = screen.getByRole('spinbutton', { name: /Pump/ }) as HTMLInputElement;
     await userEvent.type(input, '6');
     featuresOff();
-    view.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={onCreate} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect((screen.getByRole('spinbutton', { name: /Pump/ }) as HTMLInputElement).value).toBe('6');
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     // The submit-time guard, not just the disabled button: a programmatic submit (Enter key) stages nothing.
@@ -286,7 +299,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     const view = form(onStage);
     await userEvent.type(screen.getByRole('spinbutton', { name: /Pump/ }), '6');
     featuresOff();
-    view.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     // The ToastProvider keeps an sr-only status live region, so the query is scoped to the form.
     const statusRegion = within(screen.getByTestId('form-create-gr')).getByRole('status');
     expect(statusRegion).toHaveTextContent(/cannot be submitted/i);
@@ -309,15 +322,15 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     const first = form(onStage);
     await userEvent.type(screen.getByRole('spinbutton', { name: /Pump/ }), '6');
     featuresLoading();
-    first.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.getByRole('spinbutton', { name: /Pump/ })).toBeInTheDocument();
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     featuresError();
-    first.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.getByTestId('gr-full-retry')).toBeInTheDocument();
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     featuresReady();
-    first.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.queryByTestId('gr-full-retry')).toBeNull();
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ receiptLines: [{ itemRef: 'Pump', quantity: 6 }] }));
@@ -329,7 +342,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     const first = form(onStage);
     await userEvent.type(screen.getByRole('spinbutton', { name: /Valve/ }), '99');
     featuresOff();
-    first.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    first.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.getByTestId('btn-save-gr')).toBeDisabled();
     fireEvent.submit(screen.getByTestId('form-create-gr'));
     expect(onStage).not.toHaveBeenCalled();
@@ -346,7 +359,7 @@ describe('AC-PLN-008 (#1783 item 1) partial receipt intent survives feature tran
     // whitespace/pasted blanks, which the DOM coerces to '').
     await userEvent.clear(screen.getByRole('spinbutton', { name: /Valve/ }));
     featuresOff();
-    view.rerender(<ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider>);
+    view.rerender(<QueryClientProvider client={queryClient}><ToastProvider><RecordCaptureForm kind="goods_receipt" items={items} onCreate={vi.fn()} onClose={vi.fn()} onStage={onStage} /></ToastProvider></QueryClientProvider>);
     expect(screen.queryByRole('spinbutton', { name: /Pump/ })).toBeNull();
     expect(screen.getByTestId('gr-status-select')).toBeInTheDocument();
     expect(screen.getByTestId('btn-save-gr')).toBeEnabled();

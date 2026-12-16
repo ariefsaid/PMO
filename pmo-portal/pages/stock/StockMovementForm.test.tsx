@@ -14,12 +14,14 @@ import stockEn from '@/public/locales/en/stock.json';
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 
-const { master, documents, project } = vi.hoisted(() => ({
+const { master, documents, project, orgFx } = vi.hoisted(() => ({
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn() },
   documents: { create: vi.fn(), issuableWorkItems: vi.fn(), issueLines: vi.fn(), issueLinesPage: vi.fn() },
   project: { list: vi.fn(), searchPickerOptions: vi.fn(), getWithRefs: vi.fn(), identitiesByIds: vi.fn() },
+  orgFx: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, documents }, project } }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => orgFx.current }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
@@ -59,6 +61,7 @@ const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = r
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
+  orgFx.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   master.listUnits.mockResolvedValue([unit, metre]);
   master.listItems.mockResolvedValue([item, { ...item, id: 'i2', code: 'CAB', name: 'Cable 4mm', unit_id: 'u2' }]);
   master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), wh('w2', 'SITE-B')]);
@@ -215,6 +218,39 @@ describe('StockMovementForm', () => {
       expect(documents.create).toHaveBeenCalledTimes(1);   // the Draft exists: the form never creates it again
       view.unmount();
     }
+  });
+
+  it('shows the organisation currency beside the receiving unit cost and keeps the exact amount in a foreign currency', async () => {
+    orgFx.current = { data: { currency: 'USD', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).toHaveTextContent('USD');
+    expect(cost.parentElement).not.toHaveTextContent('IDR');
+    await userEvent.type(cost, '5.125');
+    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalled());
+    expect(documents.create.mock.calls[0][0].lines[0]).toMatchObject({ itemId: 'i1', quantity: '10', unitCost: '5.125' });
+  });
+
+  it('shows no guessed currency while the organisation currency loads, and keeps the unit cost editable', async () => {
+    orgFx.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).not.toHaveTextContent(/IDR|USD/);
+    await userEvent.type(cost, '5');
+    expect(cost).toHaveValue('5');
   });
 
   it('FR-STK-015 sends the exact payload as decimal strings with the chosen work item', async () => {
