@@ -6,9 +6,10 @@
  */
 import { expect, test } from '@playwright/test';
 import { signIn } from '../helpers';
-import { createProcurementFixture, type ProcurementFixture } from '../procurement-fixture';
+import { randomUUID } from 'node:crypto';
+import { createProcurementFixture, SEED_SUPPLIER_ID, SEED_SUPPLIER_NAME, type ProcurementFixture } from '../procurement-fixture';
 import { roleJobUser } from '../support/roleJobUser';
-import { ORG_ID, need, ok, ownProject, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { ORG_ID, PM_ID, need, ok, ownProject, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { orgToday } from '../support/jobJourney';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from '../support/stockFixture';
 
@@ -19,6 +20,10 @@ let purchase: ProcurementFixture;
 let site: { id: string; code: string; name: string };
 let item: { id: string; code: string; name: string };
 let poNumber = '';
+let decoyPo = '';
+let decoy: ProcurementFixture;
+const fillerIds: string[] = [];
+let projectName = '';
 let projectId = '';
 let receivingWasOn = false;
 
@@ -33,7 +38,8 @@ test.beforeAll(async () => {
   ok('receiving on', await admin.rpc('set_order_receiving_enabled', { p_enabled: true }));
 
   storekeeper = await roleJobUser(svc, 'storekeeper', runId('pu14-sk'));
-  projectId = await ownProject(svc, `${runId('pu14')} project`);
+  projectName = `${runId('pu14')} project`;
+  projectId = await ownProject(svc, projectName);
   site = await makeWarehouse(admin, sfx, 'SITE', 'site', projectId);
   await keeperOf(admin, site.id, storekeeper.id);
   item = await makeItem(admin, sfx, 'DEL');
@@ -48,6 +54,23 @@ test.beforeAll(async () => {
     date: orgToday(), amount: 1000, currency: 'USD',
   }));
   ok('ordered', await svc.from('procurements').update({ status: 'Ordered' }).eq('id', purchase.id));
+
+  // More than one page of eligible orders, all newer than the target so it is NOT on the first page of 25 (the picker lists
+  // newest first), plus one look-alike with the same title and supplier but its own number: names alone cannot tell them apart.
+  const rows = Array.from({ length: 27 }, (_, i) => ({
+    id: randomUUID(), org_id: ORG_ID, project_id: projectId, vendor_id: SEED_SUPPLIER_ID,
+    title: `JOB-PU14 filler ${i + 1}`, status: 'Ordered', requested_by_id: PM_ID, currency: 'USD', total_value: 10,
+  }));
+  ok('filler purchases', await svc.from('procurements').insert(rows));
+  for (const [i, r] of rows.entries()) {
+    ok('filler order', await svc.from('purchase_orders').insert({ org_id: ORG_ID, procurement_id: r.id, po_number: `PO-14F-${String(i + 1).padStart(2, '0')}-${Date.now()}`, status: 'Issued', date: orgToday(), amount: 10, currency: 'USD' }));
+    fillerIds.push(r.id);
+  }
+  decoy = await createProcurementFixture({ status: 'Approved', title: 'JOB-PU14 forty', withSupplier: true, projectId, quantity: 40, rate: 25 });
+  ok('decoy title', await svc.from('procurements').update({ currency: 'USD', title: need('purchase title', await svc.from('procurements').select('title').eq('id', purchase.id).single()).title }).eq('id', decoy.id));
+  decoyPo = `PO-14-D-${Date.now()}`;
+  ok('decoy order', await svc.from('purchase_orders').insert({ org_id: ORG_ID, procurement_id: decoy.id, po_number: decoyPo, status: 'Issued', date: orgToday(), amount: 1000, currency: 'USD' }));
+  ok('decoy ordered', await svc.from('procurements').update({ status: 'Ordered' }).eq('id', decoy.id));
 });
 
 test.afterAll(async () => {
@@ -69,16 +92,44 @@ test.afterAll(async () => {
       delete from public.procurement_receipts where procurement_id = '${purchase.id}';
       delete from public.procurement_status_events where actor_id = '${storekeeper.id}';`);
   }
+  // The filler and look-alike purchases never received anything: their orders and purchases go.
+  if (fillerIds.length) sqlAsOwner(`delete from public.purchase_orders where procurement_id in (${fillerIds.map((id) => `'${id}'`).join(',')}); delete from public.procurements where id in (${fillerIds.map((id) => `'${id}'`).join(',')});`);
+  await decoy?.cleanup();
   await storekeeper?.cleanup();
   if (!receivingWasOn) ok('receiving restore', await admin.rpc('set_order_receiving_enabled', { p_enabled: false }));
 });
 
 test('JOB-PU14 the storekeeper receives 37 of 40 at the site and a purchasing user reads 3 outstanding on the order', async ({ page }) => {
   await storekeeper.signIn(page);
-  await page.goto('/stock/new/receive');
-  await page.getByRole('combobox', { name: 'Purchase order', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Search purchase orders' }).fill(poNumber);
-  await page.getByRole('option').filter({ has: page.getByText(poNumber, { exact: true }) }).click();
+  // The keeper's normal entry: Stock, then Receive goods.
+  await page.getByRole('link', { name: 'Stock', exact: true }).click();
+  await page.getByRole('link', { name: 'Receive goods' }).click();
+  const picker = page.getByRole('combobox', { name: 'Purchase order', exact: true });
+  const search = page.getByRole('combobox', { name: 'Search purchase orders' });
+  await picker.click();
+  // More than 25 orders may be received: the first page holds 25 and offers more, and the target (the oldest) is not on it.
+  await expect(page.getByRole('option')).toHaveCount(25, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Show more orders' })).toBeVisible();
+  await expect(page.getByRole('option').filter({ has: page.getByText(poNumber, { exact: true }) })).toHaveCount(0);
+  // Search by the purchase name finds both look-alikes; their numbers tell them apart, and each names its project and supplier.
+  await search.fill('JOB-PU14 forty');
+  const target = page.getByRole('option').filter({ has: page.getByText(poNumber, { exact: true }) });
+  await expect(target).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('option').filter({ has: page.getByText(decoyPo, { exact: true }) })).toBeVisible();
+  await expect(target).toContainText(projectName);
+  await expect(target).toContainText(SEED_SUPPLIER_NAME);
+  // The supplier and project names are searched too, and a literal text with no match finds nothing.
+  await search.fill(projectName);
+  await expect(target).toBeVisible({ timeout: 20_000 });
+  await search.fill('no-such-order-zz');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await search.fill(poNumber);
+  await expect(page.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
+  await target.click();
+  // The chosen order keeps its familiar name after the picker closes and after a reload (the saved id is looked up).
+  await expect(picker).toContainText(poNumber);
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Purchase order', exact: true })).toContainText(poNumber, { timeout: 20_000 });
 
   // Blind receipt: the storekeeper is not shown what was ordered or what is outstanding.
   await expect(page.getByLabel(/^Counted quantity/)).toBeVisible({ timeout: 20_000 });
