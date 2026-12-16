@@ -7,6 +7,8 @@ import type { EquipmentRepository } from './contracts/equipment';
 export const equipmentRepository: EquipmentRepository = {
   listAssets: (offset) => wrap(() => dal.listAssets(offset)),
   countAssets: () => wrap(() => dal.countAssets()),
+  searchAssetPickerOptions: (input) => wrap(() => dal.searchAssetPickerOptions(input)),
+  identitiesByIds: (ids) => wrap(() => dal.listAssetIdentitiesByIds(ids)),
   createAsset: (input) => wrap(() => dal.createAsset(input)),
   updateAsset: (id, patch) => wrap(() => dal.updateAsset(id, patch)),
   deleteAsset: (id) => wrap(() => dal.deleteAsset(id)),
