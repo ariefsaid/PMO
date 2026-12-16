@@ -228,7 +228,7 @@ export const NotificationBell: React.FC = () => {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute right-0.5 top-0.5 grid min-w-[16px] place-items-center rounded-full bg-foreground px-1 text-support font-semibold leading-none text-background"
+            className="absolute right-1 top-2 grid min-w-[16px] place-items-center rounded-full bg-foreground px-1 text-support font-semibold leading-none text-background"
           >
             {unread > 99 ? '99+' : unread}
           </span>
