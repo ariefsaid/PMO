@@ -46,6 +46,8 @@ export const NESTED = [
   // (REV-server-telemetry-findings.md S-4) found it named in no CI workflow — the 26 h-equals-constant
   // assertion and the allowlist scan guarded nothing. Runs here, beside the fragment it tests.
   'posthog/spec/alerts.test.mjs',
+  // #3584: the friction-signal read side (release and cohort comparison, sample floor, unknown counts).
+  'posthog/frictionSignals.test.mjs',
 ];
 
 /** Pure: a stale-nested check over a set of paths present under scripts/. Empty array = healthy. */

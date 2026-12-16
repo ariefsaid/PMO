@@ -106,6 +106,36 @@ describe('classifyMutationError (ADR-0017, promoted from ProcurementDetails)', (
     });
   });
 
+  describe('no reply from the server is a timeout for the person (the save may have landed)', () => {
+    const timeout = classifyMutationError(new AppError('The request timed out', 'REQUEST_TIMEOUT'));
+    const shapes: Array<[string, unknown]> = [
+      ['browser fetch TypeError', new TypeError('Failed to fetch')],
+      ['Safari fetch TypeError', new TypeError('Load failed')],
+      ['Firefox fetch TypeError', new TypeError('NetworkError when attempting to fetch resource.')],
+      ['PostgREST error object for a fetch failure, after toAppError', new AppError('TypeError: Failed to fetch', '')],
+      ['FunctionsFetchError from supabase.functions.invoke', Object.assign(new Error('Failed to send a request to the Edge Function'), { name: 'FunctionsFetchError' })],
+      ['FunctionsFetchError after toAppError (name lost)', new AppError('Failed to send a request to the Edge Function')],
+      ['invokeWithTimeout synthetic error', { name: 'FunctionsFetchError', message: 'The request timed out', code: 'external-unreachable' }],
+    ];
+    it.each(shapes)('%s', (_name, err) => {
+      const out = classifyMutationError(err);
+      expect(out.headline).toBe(timeout.headline);
+      expect(out.classification).toBe('timeout');
+      expect(out.detail).toBe('The connection dropped before the server replied.');
+    });
+
+    it('a reply from the server with an error stays a refusal', () => {
+      const replies: unknown[] = [
+        new AppError('permission denied for table companies', '42501'),
+        new AppError('duplicate key value', '23505'),
+        new AppError('Internal error', '500'),
+        Object.assign(new Error('Edge Function returned a non-2xx status code'), { name: 'FunctionsHttpError' }),
+        new AppError('Failed to fetch the invoice template', 'XX999'),
+      ];
+      for (const err of replies) expect(classifyMutationError(err).classification).not.toBe('timeout');
+    });
+  });
+
   it('unknown code → generic headline, verbatim detail', () => {
     const e = Object.assign(new Error('something broke'), { code: 'XX999' });
     expect(classifyMutationError(e)).toEqual({

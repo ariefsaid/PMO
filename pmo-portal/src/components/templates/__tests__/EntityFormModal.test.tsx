@@ -382,8 +382,9 @@ describe('EntityFormModal: the save-error "nothing saved" line is localized (#89
       </I18nextProvider>,
     );
     const region = screen.getByTestId('entity-modal-save-error');
-    expect(region).toHaveTextContent('Tidak ada yang tersimpan. Isian Anda masih ada.');
+    expect(region).toHaveTextContent('Isian Anda masih ada.');
     expect(region).not.toHaveTextContent('Nothing was saved');
+    expect(region).not.toHaveTextContent('Tidak ada yang tersimpan');
   });
 
   it('English (en) renders the English line under a rejected save', async () => {
@@ -396,7 +397,8 @@ describe('EntityFormModal: the save-error "nothing saved" line is localized (#89
       </I18nextProvider>,
     );
     expect(screen.getByTestId('entity-modal-save-error')).toHaveTextContent(
-      'Nothing was saved: your entries are still here.',
+      'Your entries are still here.',
     );
+    expect(screen.getByTestId('entity-modal-save-error')).not.toHaveTextContent('Nothing was saved');
   });
 });
