@@ -4,7 +4,7 @@
  * component, so the reference composition is asserted once here.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -37,7 +37,7 @@ vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectCh
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
 vi.mock('./NewWorkOrderModal', () => {
   h.modalLoads++;
-  return { NewWorkOrderModal: () => <div>Work order form ready</div> };
+  return { NewWorkOrderModal: ({ onClose }: { onClose: () => void }) => <div>Work order form ready<button type="button" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); document.getElementById('probe-main')?.focus(); onClose(); }}>Discard form</button></div> };
 });
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 vi.mock('../lists/ListFilterChips', () => { h.filterLoads++; return { ListFilterChips: () => <div>Work order filters ready</div> }; });
@@ -330,6 +330,14 @@ describe('asking for the form while the project choices are not ready', () => {
     expect(retry).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
     expect(start).toHaveFocus();
+  });
+
+  it('returns focus to New work order when the closed form leaves focus on the page container', async () => {
+    h.choices = { data: [{ value: 'p1', label: 'Tower A', currency: 'USD' }], isError: false, isFetching: false };
+    render(<div><main id="probe-main" tabIndex={-1}>{tree()}</main></div>);
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard form' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New work order' })).toHaveFocus());
   });
 
   it('Cancel after a failure closes the attempt', async () => {
