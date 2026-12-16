@@ -1,0 +1,782 @@
+#!/usr/bin/env node
+/**
+ * Fast local field check (#3573). Reads the TypeScript source of every screen and records, for each
+ * form control, what it stores and where its options come from. It runs no browser and no model.
+ *
+ * Meaning comes from the declaration data (scripts/field-meanings.json), the stored key, the options
+ * source and the value each option stores. A component name or a label never makes a use valid.
+ *
+ *   invalid   a definite fault; the run exits 1
+ *   advisory  a real finding that needs a person (a growing list in a native select); exit 0, exit 1 with --strict
+ *   unknown   the check could not resolve the use; it stays open for a focused look (#3574)
+ *   ok        proven from the source structure or declared as legitimate
+ *
+ * Run: node scripts/check-field-bindings.mjs [--self-test] [--json out.json] [--changed <rev>] [--rev <rev>]
+ *        [--files a.tsx,b.tsx] [--strict] [--no-fail] [--meanings file.json] [--quiet]
+ * Rules and commands: docs/ux/field-bindings.md
+ */
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const APP = 'pmo-portal';
+const ts = createRequire(join(REPO, APP, 'package.json'))('typescript');
+const SKIP = /node_modules|\.test\.|\.spec\.|\/e2e\/|\/__tests__\/|\/dist\//;
+const SCAN_ROOTS = [`${APP}/pages`, `${APP}/src/components`];
+
+const git = (args) => spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+// ---------------------------------------------------------------- source access
+
+/** Reads files from the working tree or, with a revision, from git (so a reference commit is scanned in place). */
+export function makeReader(rev = null, root = REPO) {
+  const cache = new Map();
+  const read = (file) => {
+    if (cache.has(file)) return cache.get(file);
+    let text = null;
+    if (rev) { const r = git(['show', `${rev}:${file}`]); text = r.status === 0 ? r.stdout : null; }
+    else { const p = join(root, file); text = existsSync(p) && statSync(p).isFile() ? readFileSync(p, 'utf8') : null; }
+    cache.set(file, text);
+    return text;
+  };
+  return { rev, root, read, exists: (f) => read(f) !== null };
+}
+
+function resolveImport(spec, fromFile, reader) {
+  let base;
+  if (spec.startsWith('@/')) base = `${APP}/${spec.slice(2)}`;
+  else if (spec.startsWith('.')) base = join(dirname(fromFile), spec).split('\\').join('/');
+  else return null;
+  for (const c of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
+    if (/\.(tsx?)$/.test(c) && reader.exists(c)) return c;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- declarations
+
+export function loadMeanings(path = join(REPO, 'scripts/field-meanings.json')) {
+  let d = JSON.parse(readFileSync(path, 'utf8'));
+  if (d.extends) { const base = JSON.parse(readFileSync(resolve(dirname(path), d.extends), 'utf8')); d = { ...base, ...d, bindings: [...(base.bindings ?? []), ...(d.bindings ?? [])] }; }
+  const keyMeaning = new Map();
+  const put = (k, v) => { if (!keyMeaning.has(k.toLowerCase())) keyMeaning.set(k.toLowerCase(), v); };
+  for (const [name, e] of Object.entries(d.entities)) {
+    for (const k of e.keys) put(k, { type: 'entity-id', entity: name });
+    for (const k of e.codeKeys ?? []) put(k, { type: 'entity-code', entity: name });
+  }
+  for (const k of d.currency.keys) put(k, { type: 'currency' });
+  for (const k of d.external.keys) put(k, { type: 'external' });
+  for (const k of d.bounded.keys) put(k, { type: 'bounded' });
+  for (const k of d.numeric?.keys ?? []) put(k, { type: 'numeric' });
+  for (const k of d.narrative.keys) put(k, { type: 'narrative' });
+  const sourceEntity = new Map();
+  for (const [name, e] of Object.entries(d.entities)) for (const s of e.sources) sourceEntity.set(s, name);
+  return { ...d, keyMeaning, sourceEntity };
+}
+
+// ---------------------------------------------------------------- per-file analysis
+
+const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+const unwrap = (n) => { while (n && (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression?.(n))) n = n.expression; return n; };
+const textOf = (n) => (n ? n.getText().replace(/\s+/g, ' ') : '');
+
+/** Parse once per file and build the small symbol tables the tracing needs. */
+function analyseFile(file, reader, memo) {
+  if (memo.files.has(file)) return memo.files.get(file);
+  const text = reader.read(file);
+  if (text === null) { memo.files.set(file, null); return null; }
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const info = { file, sf, imports: new Map(), consts: new Map(), comps: new Map(), setters: new Map() };
+  memo.files.set(file, info);
+  const visit = (n) => {
+    if (ts.isImportDeclaration(n) && n.importClause && ts.isStringLiteral(n.moduleSpecifier)) {
+      const spec = n.moduleSpecifier.text;
+      const c = n.importClause;
+      if (c.name) info.imports.set(c.name.text, { spec, name: 'default' });
+      if (c.namedBindings && ts.isNamedImports(c.namedBindings)) for (const el of c.namedBindings.elements) info.imports.set(el.name.text, { spec, name: (el.propertyName ?? el.name).text });
+    }
+    if (ts.isVariableDeclaration(n) && n.initializer) {
+      if (ts.isIdentifier(n.name)) { if (!info.consts.has(n.name.text)) info.consts.set(n.name.text, { init: n.initializer }); }
+      else if (ts.isObjectBindingPattern(n.name)) {
+        for (const el of n.name.elements) if (ts.isIdentifier(el.name)) info.consts.set(el.name.text, { init: n.initializer, prop: (el.propertyName ?? el.name).getText() });
+      } else if (ts.isArrayBindingPattern(n.name)) {
+        const els = n.name.elements;
+        if (els[0] && ts.isBindingElement(els[0]) && ts.isIdentifier(els[0].name)) info.consts.set(els[0].name.text, { init: n.initializer, state: true });
+        if (els[1] && ts.isBindingElement(els[1]) && ts.isIdentifier(els[1].name) && els[0] && ts.isBindingElement(els[0]) && ts.isIdentifier(els[0].name)) info.setters.set(els[1].name.text, els[0].name.text);
+      }
+    }
+    if (ts.isFunctionDeclaration(n) && n.name && /^[A-Z]/.test(n.name.text)) info.comps.set(n.name.text, n);
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && /^[A-Z]/.test(n.name.text) && n.initializer) info.comps.set(n.name.text, n.initializer);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return info;
+}
+
+const lineOf = (info, n) => info.sf.getLineAndCharacterOfPosition(n.getStart(info.sf)).line + 1;
+
+// ---------------------------------------------------------------- tracing values and options
+
+/** The first argument of a wrapper call such as memo(X) or forwardRef(...). */
+function stripWrapperCall(init) {
+  let n = unwrap(init);
+  for (let i = 0; i < 3 && n && ts.isCallExpression(n); i += 1) {
+    const callee = n.expression.getText();
+    if (/^(React\.)?(memo|forwardRef)$/.test(callee) && n.arguments[0]) n = unwrap(n.arguments[0]); else break;
+  }
+  return n;
+}
+
+const PASS = new Set(['filter', 'sort', 'slice', 'concat', 'reverse', 'flat', 'toSorted', 'toReversed']);
+const DATA_PROPS = new Set(['data', 'rows', 'items', 'pages', 'options', 'results']);
+
+function classifyValueExpr(expr) {
+  const e = unwrap(expr);
+  if (!e) return 'unknown';
+  if (ts.isPropertyAccessExpression(e)) {
+    const p = e.name.text;
+    if (p === 'id' || p === 'uuid' || /(^|_)id$/.test(p) || /Id$/.test(p)) return 'id';
+    if (/^(code|name|title|label|number|full_name|fullName|short_name|display_name|displayName|email)$/.test(p)) return 'label';
+    return 'unknown';
+  }
+  if (ts.isTemplateExpression(e) || ts.isNoSubstitutionTemplateLiteral(e)) return 'label';
+  if (ts.isStringLiteral(e)) return e.text === '' ? 'empty' : 'label';
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) return 'label';
+  if (ts.isBinaryExpression(e) || ts.isConditionalExpression(e)) {
+    const parts = ts.isBinaryExpression(e) ? [e.left, e.right] : [e.whenTrue, e.whenFalse];
+    const kinds = parts.map(classifyValueExpr).filter((k) => k !== 'empty');
+    return kinds.length && kinds.every((k) => k === kinds[0]) ? kinds[0] : 'unknown';
+  }
+  return 'unknown';
+}
+
+function mapperOf(fn) {
+  let body = fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) ? fn.body : null;
+  if (body && ts.isBlock(body)) { const ret = body.statements.find(ts.isReturnStatement); body = ret?.expression ?? null; }
+  body = unwrap(body);
+  if (!body || !ts.isObjectLiteralExpression(body)) return null;
+  const prop = (name) => body.properties.find((p) => (ts.isPropertyAssignment(p) && p.name.getText() === name) || (ts.isShorthandPropertyAssignment(p) && p.name.getText() === name));
+  const v = prop('value');
+  const l = prop('label');
+  if (!v) return null;
+  const valueExpr = ts.isPropertyAssignment(v) ? v.initializer : v.name;
+  let valueKind = classifyValueExpr(valueExpr);
+  // value: x.name, label: x.name → the same text is stored and shown: the label is the identity.
+  if (valueKind === 'unknown' && l && ts.isPropertyAssignment(l) && textOf(l.initializer) === textOf(valueExpr) && ts.isIdentifier(unwrap(valueExpr))) valueKind = 'label';
+  return { valueKind, valueText: textOf(valueExpr) };
+}
+
+/**
+ * Follow an options expression to its source. Returns { source, entity, valueKind, literal, files, hops, unresolved }.
+ * Unresolved means the check stops there and the use stays unknown. It is never guessed valid.
+ */
+function traceOptions(expr, info, ctx, depth = 0, seen = new Set()) {
+  const out = { source: null, entity: null, valueKind: null, literal: false, files: [], hops: depth, unresolved: null, hasEmptyLiteral: false };
+  const e = unwrap(expr);
+  if (!e || depth > 14) return { ...out, unresolved: 'too-deep' };
+  if (ts.isIdentifier(e)) {
+    if (seen.has(e.text)) return { ...out, unresolved: 'cycle' };
+    seen.add(e.text);
+    const c = info.consts.get(e.text);
+    if (!c && info.imports.has(e.text) && !ctx.isParam(e.text)) {
+      // an imported constant or list: follow it into its own file
+      const imp = info.imports.get(e.text);
+      const f = resolveImport(imp.spec, info.file, ctx.reader);
+      const other = f ? analyseFile(f, ctx.reader, ctx.memo) : null;
+      if (other && other.consts.has(imp.name)) {
+        const r = traceOptions(ts.factory.createIdentifier(imp.name), other, ctx, depth + 1, new Set());
+        return { ...r, files: [...new Set([f, ...(r.files ?? [])])] };
+      }
+      return { ...out, unresolved: `imported-not-followed:${e.text}` };
+    }
+    if (!c) return { ...out, unresolved: ctx.isParam(e.text) ? 'passed-in-by-caller' : `unresolved-name:${e.text}` };
+    if (c.state) return { ...out, unresolved: 'component-state' };
+    const init = unwrap(c.init);
+    if (c.prop !== undefined) {
+      // const { data: warehouses } = useStockWarehouses(...)
+      const inner = traceOptions(init, info, ctx, depth + 1, seen);
+      return inner;
+    }
+    return traceOptions(init, info, ctx, depth + 1, seen);
+  }
+  if (ts.isCallExpression(e)) {
+    const callee = unwrap(e.expression);
+    if (ts.isIdentifier(callee)) {
+      const name = callee.text;
+      if (name === 'useMemo' || name === 'useCallback') return traceOptions(e.arguments[0], info, ctx, depth + 1, seen);
+      if (ctx.m.sourceEntity.has(name) || /^use[A-Z]/.test(name)) {
+        const imp = info.imports.get(name);
+        const files = [];
+        if (imp) { const f = resolveImport(imp.spec, info.file, ctx.reader); if (f) files.push(f); }
+        if (!ctx.m.sourceEntity.has(name)) { const u = ctx.memo.undeclared ?? (ctx.memo.undeclared = new Map()); u.set(name, (u.get(name) ?? 0) + 1); }
+        return { ...out, source: name, entity: ctx.m.sourceEntity.get(name) ?? null, files, unresolved: ctx.m.sourceEntity.has(name) ? null : `source-not-declared:${name}` };
+      }
+      // a local helper or util that builds options: look into a same-file function once
+      const local = info.consts.get(name);
+      const decl = local ? unwrap(local.init) : info.comps.get(name);
+      if (decl && (ts.isArrowFunction(decl) || ts.isFunctionExpression(decl)) && !seen.has(`fn:${name}`)) {
+        seen.add(`fn:${name}`);
+        return traceOptions(decl.body && ts.isBlock(decl.body) ? decl.body.statements.find(ts.isReturnStatement)?.expression : decl.body, info, ctx, depth + 1, seen);
+      }
+      // a helper that shapes a declared source (receiverCandidates(profiles.data, ...)): the source is a hint, never proof
+      for (const a of e.arguments) {
+        const r = traceOptions(a, info, ctx, depth + 1, new Set(seen));
+        if (r.source && r.entity) return { ...r, derived: name, valueKind: null };
+      }
+      return { ...out, unresolved: `options-built-by:${name}` };
+    }
+    if (ts.isPropertyAccessExpression(callee)) {
+      const method = callee.name.text;
+      const recvText = callee.expression.getText();
+      if (recvText === 'Promise' && method === 'resolve') return traceOptions(e.arguments[0], info, ctx, depth + 1, seen);
+      if (method === 'map' || method === 'flatMap') {
+        const recv = traceOptions(callee.expression, info, ctx, depth + 1, seen);
+        const mapper = mapperOf(unwrap(e.arguments[0]));
+        return { ...recv, valueKind: mapper?.valueKind ?? recv.valueKind, valueText: mapper?.valueText, mapperFound: Boolean(mapper), unresolved: recv.unresolved };
+      }
+      if (PASS.has(method)) return traceOptions(callee.expression, info, ctx, depth + 1, seen);
+      if (method === 'push' || method === 'concat') return traceOptions(callee.expression, info, ctx, depth + 1, seen);
+      // distinct(...) style helpers and anything else: stop
+      return { ...out, unresolved: `options-built-by:${textOf(callee).slice(0, 40)}` };
+    }
+    return { ...out, unresolved: 'options-built-by-call' };
+  }
+  if (ts.isPropertyAccessExpression(e)) {
+    // warehouses.data, q.data.pages → the data hangs off the same source
+    if (DATA_PROPS.has(e.name.text) || ts.isIdentifier(e.expression) || ts.isPropertyAccessExpression(e.expression)) return traceOptions(e.expression, info, ctx, depth + 1, seen);
+  }
+  if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken || e.operatorToken.kind === ts.SyntaxKind.BarBarToken)) return traceOptions(e.left, info, ctx, depth + 1, seen);
+  if (ts.isConditionalExpression(e)) {
+    const a = traceOptions(e.whenTrue, info, ctx, depth + 1, seen);
+    return a.unresolved ? traceOptions(e.whenFalse, info, ctx, depth + 1, seen) : a;
+  }
+  if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) {
+    const b = ts.isBlock(e.body) ? e.body.statements.find(ts.isReturnStatement)?.expression : e.body;
+    return traceOptions(b, info, ctx, depth + 1, seen);
+  }
+  if (ts.isObjectLiteralExpression(e)) {
+    const p = e.properties.find((x) => ts.isPropertyAssignment(x) && x.name.getText() === 'options');
+    return p ? traceOptions(p.initializer, info, ctx, depth + 1, seen) : { ...out, unresolved: 'object-without-options' };
+  }
+  if (ts.isArrayLiteralExpression(e)) {
+    let literals = 0; let spreads = 0; let result = null; let nonLiteral = 0; const lit = [];
+    for (const el of e.elements) {
+      const x = unwrap(el);
+      if (ts.isSpreadElement(x)) {
+        spreads += 1;
+        const r = traceOptions(x.expression, info, ctx, depth + 1, seen);
+        if (!result || (result.unresolved && !r.unresolved)) result = r;
+      } else if (ts.isObjectLiteralExpression(x)) {
+        const v = x.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'value');
+        if (v && ts.isPropertyAssignment(v) && (ts.isStringLiteral(v.initializer) || ts.isNumericLiteral(v.initializer))) { literals += 1; lit.push(v.initializer.text); }
+        else nonLiteral += 1;
+      } else if (ts.isStringLiteral(x) || ts.isNumericLiteral(x)) { literals += 1; lit.push(x.text); }
+      else if (ts.isIdentifier(x) || ts.isPropertyAccessExpression(x)) nonLiteral += 1;
+      else nonLiteral += 1;
+    }
+    if (spreads === 0 && nonLiteral === 0) return { ...out, literal: true, literalValues: lit };
+    if (result) return { ...result, hasEmptyLiteral: lit.includes('') };
+    return { ...out, unresolved: 'array-of-computed-entries' };
+  }
+  if (ts.isIdentifier(e)) return { ...out, unresolved: 'identifier' };
+  return { ...out, unresolved: `unsupported:${ts.SyntaxKind[e.kind]}` };
+}
+
+/** A native select written with <option> children: literal options, or a .map that renders <option value={...}>. */
+function optionsFromChildren(el, info, ctx) {
+  if (!el || !ts.isJsxElement(el)) return null;
+  const lit = []; let mapped = null; let other = 0;
+  const optValue = (jsx) => { const a = jsxAttrs(ts.isJsxElement(jsx) ? jsx.openingElement : jsx); return a.value; };
+  for (const ch of el.children) {
+    if (ts.isJsxElement(ch) && ch.openingElement.tagName.getText() === 'option') {
+      const v = optValue(ch);
+      if (v?.literal !== null && v?.literal !== undefined) lit.push(v.literal); else other += 1;
+    } else if (ts.isJsxExpression(ch) && ch.expression) {
+      const e = unwrap(ch.expression);
+      if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && /^(map|flatMap)$/.test(e.expression.name.text)) {
+        const cb = unwrap(e.arguments[0]);
+        let body = cb && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) ? cb.body : null;
+        if (body && ts.isBlock(body)) body = body.statements.find(ts.isReturnStatement)?.expression;
+        body = unwrap(body);
+        const optEl = body && (ts.isJsxElement(body) ? body.openingElement : ts.isJsxSelfClosingElement(body) ? body : null);
+        if (optEl && optEl.tagName.getText() === 'option') {
+          const v = optValue(optEl);
+          const recv = traceOptions(e.expression.expression, info, ctx);
+          mapped = { ...recv, valueKind: v?.expression ? classifyValueExpr(v.expression) : 'unknown', valueText: v?.expression ? textOf(v.expression) : '' };
+        } else other += 1;
+      } else other += 1;
+    }
+  }
+  if (mapped) return mapped;
+  if (lit.length && !other) return { source: null, entity: null, valueKind: null, literal: true, literalValues: lit, files: [], unresolved: null };
+  return null;
+}
+
+// ---------------------------------------------------------------- keys a control stores
+
+/** Names of the field a control writes, taken from its value and change handlers. They are hints for purpose, never proof of validity. */
+function storedKeys(attrs, info) {
+  const keys = new Set();
+  const addName = (s) => { if (s && /^[A-Za-z_]\w*$/.test(s)) keys.add(lowerFirst(s)); };
+  const fromValue = (n) => {
+    n = unwrap(n);
+    if (!n) return;
+    if (ts.isIdentifier(n)) addName(info.setters.has(n.text) ? n.text : n.text);
+    else if (ts.isPropertyAccessExpression(n)) addName(n.name.text);
+    else if (ts.isElementAccessExpression(n) && ts.isStringLiteral(n.argumentExpression)) addName(n.argumentExpression.text);
+    else if (ts.isBinaryExpression(n)) { fromValue(n.left); }
+  };
+  const valueAttr = attrs.value;
+  if (valueAttr?.expression) fromValue(valueAttr.expression);
+  const handler = attrs.onChange?.expression ? unwrap(attrs.onChange.expression) : null;
+  const walkHandler = (fn) => {
+    const params = new Set((fn.parameters ?? []).map((p) => p.name.getText()));
+    const usesParam = (n) => { let hit = false; const v = (x) => { if (ts.isIdentifier(x) && params.has(x.text)) hit = true; ts.forEachChild(x, v); }; v(n); return hit; };
+    const visit = (n) => {
+      if (ts.isCallExpression(n)) {
+        const c = unwrap(n.expression);
+        if (ts.isIdentifier(c) && /^set[A-Z]/.test(c.text) && n.arguments.some(usesParam)) addName(c.text.slice(3));
+        if (ts.isPropertyAccessExpression(c) && c.name.text === 'setValue' && n.arguments[0] && ts.isStringLiteral(n.arguments[0]) && n.arguments.slice(1).some(usesParam)) addName(n.arguments[0].text);
+        for (const a of n.arguments) {
+          const x = unwrap(a);
+          if (ts.isObjectLiteralExpression(x)) for (const p of x.properties) if (ts.isPropertyAssignment(p) && usesParam(p.initializer)) addName(p.name.getText().replace(/['"]/g, ''));
+        }
+      }
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && usesParam(n.right) && ts.isPropertyAccessExpression(n.left)) addName(n.left.name.text);
+      ts.forEachChild(n, visit);
+    };
+    visit(fn.body);
+  };
+  if (handler) {
+    if (ts.isIdentifier(handler)) {
+      if (/^set[A-Z]/.test(handler.text)) addName(handler.text.slice(3));
+      else { const h = info.consts.get(handler.text); const f = h && unwrap(h.init); if (f && (ts.isArrowFunction(f) || ts.isFunctionExpression(f))) walkHandler(f); }
+    } else if (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler)) walkHandler(handler);
+  }
+  return [...keys];
+}
+
+// ---------------------------------------------------------------- control resolution (alias, wrapper)
+
+/**
+ * What a JSX tag really is. Direct: a declared control. Aliased: const X = Y. Wrapped: a component in this or
+ * another file whose body renders a control. The chain of files is kept so a change to any of them is traced.
+ */
+function resolveTag(tag, info, ctx, depth = 0, seen = new Set()) {
+  if (depth > 6) return null;
+  const key = `${info.file}::${tag}`;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  if (ctx.m.controls[tag] && (!info.imports.has(tag) || info.imports.get(tag).spec.startsWith('@/') || info.imports.get(tag).spec.startsWith('.'))) {
+    if (!info.comps.has(tag) || !/^[A-Z]/.test(tag)) {
+      const imp = info.imports.get(tag);
+      const from = imp ? resolveImport(imp.spec, info.file, ctx.reader) : null;
+      return { part: tag, def: ctx.m.controls[tag], via: [], files: from ? [info.file, from] : [info.file] };
+    }
+  }
+  // alias: const X = Y / memo(Y)
+  const c = info.consts.get(tag);
+  if (c && !c.prop) {
+    const init = stripWrapperCall(c.init);
+    if (init && ts.isIdentifier(init)) {
+      const r = resolveTag(init.text, info, ctx, depth + 1, seen);
+      if (r) return { ...r, via: [`alias:${tag}`, ...r.via], files: [...new Set([info.file, ...r.files])] };
+    }
+  }
+  // wrapper defined in this file
+  const local = info.comps.get(tag);
+  if (local) return wrapperSummary(tag, local, info, ctx, depth, seen);
+  const imp = info.imports.get(tag);
+  if (imp) {
+    if (ctx.m.controls[imp.name] && imp.name !== 'default') { const from = resolveImport(imp.spec, info.file, ctx.reader); return { part: imp.name, def: ctx.m.controls[imp.name], via: imp.name === tag ? [] : [`alias:${tag}`], files: from ? [info.file, from] : [info.file] }; }
+    const f = resolveImport(imp.spec, info.file, ctx.reader);
+    if (!f) return null;
+    const other = analyseFile(f, ctx.reader, ctx.memo);
+    if (!other) return null;
+    const name = imp.name === 'default' ? [...other.comps.keys()].find((k) => /export default/.test(other.sf.text) && other.sf.text.includes(`export default ${k}`)) ?? tag : imp.name;
+    const comp = other.comps.get(name);
+    if (!comp) {
+      // re-export through an index file
+      const re = other.imports.get(name);
+      if (re) return resolveTag(name, other, ctx, depth + 1, seen);
+      return null;
+    }
+    const r = wrapperSummary(name, comp, other, ctx, depth, seen);
+    return r ? { ...r, via: imp.name === tag || imp.name === 'default' ? r.via : [`alias:${tag}`, ...r.via], files: [...new Set([info.file, ...r.files])] } : null;
+  }
+  return null;
+}
+
+function wrapperSummary(name, comp, info, ctx, depth, seen) {
+  const cacheKey = `${info.file}::${name}`;
+  if (ctx.memo.wrappers.has(cacheKey)) return ctx.memo.wrappers.get(cacheKey);
+  ctx.memo.wrappers.set(cacheKey, null);
+  const fn = stripWrapperCall(comp);
+  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn) || ts.isFunctionDeclaration(fn))) return null;
+  let found = null;
+  const fnCtx = { ...ctx, isParam: paramSet(fn) };
+  const visit = (n) => {
+    if (found) return;
+    if (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) {
+      const tag = n.tagName.getText();
+      if (/^(React\.)?Fragment$/.test(tag)) { ts.forEachChild(n, visit); return; }
+      if (tag === 'input' && ctx.m.nativeInputTypesNotText.includes(jsxAttrs(n).type?.literal ?? 'text')) { ts.forEachChild(n, visit); return; }
+      const r = resolveTag(tag, info, fnCtx, depth + 1, new Set(seen));
+      if (r) { found = { r, el: n }; return; }
+    }
+    ts.forEachChild(n, visit);
+  };
+  ts.forEachChild(fn, visit);
+  if (!found) return null;
+  const attrs = jsxAttrs(found.el);
+  // meaning fixed inside the wrapper: its own options source and what the options store
+  const optExpr = attrs.options?.expression ?? attrs.loadOptions?.expression ?? attrs.serverSearch?.expression ?? null;
+  let fixed = null;
+  if (optExpr) {
+    const t = traceOptions(optExpr, info, fnCtx);
+    if (!t.unresolved || t.source) fixed = t;
+  }
+  const out = { part: found.r.part, def: found.r.def, via: [`wrapper:${name}`, ...found.r.via], files: [...new Set([info.file, ...found.r.files])], fixed, wrapperName: name };
+  ctx.memo.wrappers.set(cacheKey, out);
+  return out;
+}
+
+function paramSet(fn) {
+  const names = new Set();
+  const add = (p) => {
+    if (ts.isIdentifier(p)) names.add(p.text);
+    else if (ts.isObjectBindingPattern(p)) for (const el of p.elements) add(el.name);
+    else if (ts.isArrayBindingPattern(p)) for (const el of p.elements) if (ts.isBindingElement(el)) add(el.name);
+  };
+  for (const p of fn.parameters ?? []) add(p.name);
+  return (n) => names.has(n);
+}
+
+function jsxAttrs(el) {
+  const out = {};
+  for (const a of el.attributes.properties) {
+    if (ts.isJsxAttribute(a)) {
+      const name = a.name.getText();
+      const init = a.initializer;
+      out[name] = { expression: init && ts.isJsxExpression(init) ? init.expression : null, text: init ? init.getText() : 'true', literal: init && ts.isStringLiteral(init) ? init.text : null };
+    } else if (ts.isJsxSpreadAttribute(a)) out.__spread = { expression: a.expression, text: a.getText() };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- classification
+
+function lookupBinding(m, file, keys) {
+  return (m.bindings ?? []).find((b) => b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
+}
+
+function classifyUse(use, m) {
+  const { part, def, attrs, keys, fixed, opt } = use;
+  const id = (reason, status, rule, extra = {}) => ({ status, rule, reason, ...extra });
+  const keyMeanings = keys.map((k) => m.keyMeaning.get(k.toLowerCase())).filter(Boolean);
+  const readOnly = Boolean(attrs.readOnly || attrs.disabled);
+  const kind = def.kind;
+  const declared = use.declared;
+
+  // a declared expectation for this exact use is checked first and fails on mismatch
+  if (declared?.expect) {
+    const x = declared.expect;
+    const ent = opt?.entity ?? fixed?.entity ?? def.entity ?? null;
+    if (x.entity && ent && ent !== x.entity) return id(`stores ${ent}, declared ${x.entity}`, 'invalid', 'wrong-source', { entity: ent, expected: x });
+    if (x.sources && opt?.source && !x.sources.includes(opt.source)) return id(`options from ${opt.source}, declared ${x.sources.join(' or ')}`, 'invalid', 'wrong-source', { entity: ent, expected: x });
+    if (x.stores && (opt?.valueKind ?? fixed?.valueKind) && x.stores !== (opt?.valueKind ?? fixed?.valueKind) && (opt?.valueKind ?? fixed?.valueKind) !== 'unknown') return id(`stores ${opt?.valueKind ?? fixed?.valueKind}, declared ${x.stores}`, 'invalid', 'label-saved-as-id', { entity: ent, expected: x });
+    if (x.currencyFrom && !use.elementText.includes(x.currencyFrom)) return id(`currency is not taken from ${x.currencyFrom}`, 'invalid', 'wrong-currency', { expected: x });
+  }
+
+  if (kind === 'external-reference') return id('external document or record reference', 'ok', 'declared-external');
+  if (kind === 'date') return id('date value', 'ok', 'not-a-record-choice');
+  if (kind === 'number') {
+    const cur = keyMeanings.find((k) => k.type === 'currency');
+    return cur ? id('a number stored under a currency key', 'advisory', 'currency-as-number') : id('numeric amount or quantity', 'ok', 'numeric');
+  }
+
+  if (kind === 'free-text' || kind === 'narrative') {
+    const cur = keyMeanings.find((k) => k.type === 'currency');
+    if (cur) return readOnly ? id('currency shown read-only', 'ok', 'readonly-currency') : id('currency typed as free text; it comes from its governing record', 'invalid', 'free-currency');
+    const code = keyMeanings.find((k) => k.type === 'entity-code' || k.type === 'entity-id');
+    if (code && kind === 'free-text') return readOnly ? id(`${code.entity} identity shown read-only`, 'ok', 'readonly-identity') : id(`typed ${code.entity} ${code.type === 'entity-code' ? 'code' : 'id'} used as an identity; choose the record from a search`, 'invalid', 'typed-internal-code', { entity: code.entity });
+    if (keyMeanings.some((k) => k.type === 'narrative')) return id('narrative text', 'ok', 'narrative');
+    if (kind === 'narrative') return id('narrative text area', 'ok', 'narrative');
+    if (keyMeanings.some((k) => k.type === 'external')) return id('external reference text', 'ok', 'external-reference-text');
+    if (keyMeanings.some((k) => k.type === 'numeric')) return id('an amount, quantity or time typed as text', 'ok', 'numeric-text');
+    const bounded = keyMeanings.find((k) => k.type === 'bounded');
+    if (bounded) return readOnly ? id('bounded value shown read-only', 'ok', 'readonly-bounded') : id('a bounded choice typed as free text', 'advisory', 'bounded-as-free-text');
+    return id(keys.length ? `free text under ${keys.join('/')} is not declared` : 'free text with no resolvable key', 'unknown', 'unclassified-free-text');
+  }
+
+  // select and search controls
+  const t = fixed ?? opt;
+  if (t?.derived) {
+    // the entity was inferred through a helper function, so a mismatch is advisory, never a failure
+    const r = classifyUse({ ...use, opt: t.derived ? { ...t, derived: undefined } : t, fixed: null }, m);
+    return r.status === 'invalid' ? { ...r, status: 'advisory', rule: `derived-${r.rule}`, reason: `${r.reason} (through ${t.derived}())` } : { ...r, reason: `${r.reason} (through ${t.derived}())` };
+  }
+  const ownDef = def.entity ? { entity: def.entity, valueKind: def.stores ?? null } : null;
+  const entity = t?.entity ?? ownDef?.entity ?? null;
+  const valueKind = t?.valueKind ?? ownDef?.valueKind ?? null;
+  const keyEntity = keyMeanings.find((k) => k.type === 'entity-id')?.entity ?? null;
+  const keyIsCurrency = keyMeanings.some((k) => k.type === 'currency');
+
+  if (keyIsCurrency && !readOnly) {
+    // a currency choice must list the governed currencies; an options list of records is a wrong source
+    if (entity) return id(`currency stored from a ${entity} list`, 'invalid', 'wrong-source', { entity });
+    return id('currency choice: its governed list was not resolved', 'unknown', 'currency-choice-unresolved');
+  }
+  if (t?.literal) return id('bounded literal choices', 'ok', 'bounded-literal', { literals: t.literalValues });
+  if (!entity) {
+    if (t?.unresolved) return id(`options not resolved: ${t.unresolved}`, 'unknown', 'options-unresolved');
+    return id('options source not found', 'unknown', 'options-unresolved');
+  }
+  if (valueKind === 'label') return id(`the option stores its label (${t?.valueText ?? 'text'}), not the ${entity} id`, 'invalid', 'label-saved-as-id', { entity });
+  if (keyEntity && keyEntity !== entity) return id(`stored under a ${keyEntity} key but the options are ${entity} records`, 'invalid', 'wrong-source', { entity, keyEntity });
+  const ent = m.entities[entity];
+  if (valueKind !== 'id' && !def.entity) return id(`${entity} options, but the stored value is not resolved (${t?.valueText ?? 'unknown'})`, 'unknown', 'stored-value-unresolved', { entity });
+  if (kind === 'native-select' && ent?.growing) return id(`${entity} records in a native list that grows with the organisation; use a searchable picker`, 'advisory', 'growing-native-select', { entity });
+  if (kind === 'native-select' && ent && !ent.growing) return id(`${entity} list bounded by ${ent.boundedBy ?? 'its parent'}`, 'ok', 'bounded-by-parent', { entity });
+  return id(`${entity} id from a searchable picker`, 'ok', 'search-picker-stores-id', { entity });
+}
+
+// ---------------------------------------------------------------- scanning a file
+
+export function scanFile(file, reader, m, memo) {
+  const info = analyseFile(file, reader, memo);
+  if (!info) return [];
+  const ctxBase = { m, reader, memo };
+  const records = [];
+  const stack = [];
+  const visit = (n) => {
+    const isFn = ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n);
+    if (isFn) stack.push(n);
+    if (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) {
+      const tag = n.tagName.getText();
+      const ctx = { ...ctxBase, isParam: (x) => stack.some((f) => paramSet(f)(x)) };
+      let r = null;
+      if (tag === 'input') {
+        const attrs0 = jsxAttrs(n);
+        const type = attrs0.type?.literal ?? 'text';
+        if (!m.nativeInputTypesNotText.includes(type)) r = resolveTag('input', info, ctx);
+      } else if (!/^[a-z]/.test(tag) || tag === 'select' || tag === 'textarea') r = resolveTag(tag, info, ctx);
+      if (r && r.via.some((v) => v.startsWith('wrapper:'))) {
+        // a component that merely contains a control (a page, a table footer) is not that control: the use must feed it
+        const a0 = jsxAttrs(n);
+        if (!(a0.value || a0.onChange || a0.options || a0.loadOptions || a0.serverSearch || a0.__spread)) r = null;
+      }
+      if (r) {
+        const attrs = jsxAttrs(n);
+        const generated = (() => { for (let p = n.parent; p; p = p.parent) if (ts.isCallExpression(p) && ts.isPropertyAccessExpression(p.expression) && /^(map|flatMap)$/.test(p.expression.name.text)) return true; return false; })();
+        const optExpr = attrs.options?.expression ?? attrs.loadOptions?.expression ?? attrs.serverSearch?.expression ?? null;
+        const opt = optExpr ? traceOptions(optExpr, info, ctx) : (r.part === 'select' ? optionsFromChildren(n.parent, info, ctx) : null);
+        const keys = storedKeys(attrs, info);
+        const use = { part: r.part, def: r.def, attrs, keys, fixed: r.fixed && !optExpr ? r.fixed : (r.fixed && optExpr && opt?.unresolved === 'passed-in-by-caller' ? r.fixed : null), opt, elementText: n.parent && ts.isJsxElement(n.parent) ? n.parent.getText() : n.getText() };
+        use.declared = lookupBinding(m, file, keys);
+        const c = classifyUse(use, m);
+        const files = new Set([file, ...r.files, ...(opt?.files ?? []), ...(r.fixed?.files ?? [])]);
+        records.push({
+          file, line: lineOf(info, n), component: tag, part: r.part, via: [...(generated ? ['generated'] : []), ...r.via],
+          control: r.def.kind, keys, entity: c.entity ?? opt?.entity ?? r.fixed?.entity ?? r.def.entity ?? null,
+          source: opt?.source ?? r.fixed?.source ?? null, stores: opt?.valueKind ?? r.fixed?.valueKind ?? r.def.stores ?? null,
+          status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...files].sort(),
+        });
+      }
+    }
+    // controls declared by configuration: { key, kind: 'select', options }
+    if (ts.isObjectLiteralExpression(n)) {
+      const props = new Map(n.properties.filter(ts.isPropertyAssignment).map((p) => [p.name.getText().replace(/['"]/g, ''), p.initializer]));
+      const kindProp = props.get('kind') ?? props.get('type');
+      const kindText = kindProp && ts.isStringLiteral(kindProp) ? kindProp.text : null;
+      if (!props.has('cell') && !props.has('header') && !props.has('accessorKey') && props.has('key') && ts.isStringLiteral(props.get('key')) && kindText && /^(select|multiselect|text|number|string)$/.test(kindText) && (props.has('options') || kindText === 'text' || kindText === 'string')) {
+        const ctx = { ...ctxBase, isParam: (x) => stack.some((f) => paramSet(f)(x)) };
+        const key = props.get('key').text;
+        const isSelect = /select/.test(kindText);
+        const opt = props.has('options') ? traceOptions(props.get('options'), info, ctx) : null;
+        const def = { kind: isSelect ? 'search-select' : 'free-text' };
+        const keys = [lowerFirst(key)];
+        const use = { part: 'config', def: isSelect ? { kind: 'native-select' } : def, attrs: {}, keys, fixed: null, opt, elementText: n.getText(), declared: lookupBinding(m, file, keys) };
+        const c = classifyUse(use, m);
+        records.push({ file, line: lineOf(info, n), component: `config:${key}`, part: 'config', via: ['config'], control: isSelect ? 'config-select' : 'config-text', keys,
+          entity: c.entity ?? opt?.entity ?? null, source: opt?.source ?? null, stores: opt?.valueKind ?? null, status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...new Set([file, ...(opt?.files ?? [])])].sort() });
+      }
+    }
+    ts.forEachChild(n, visit);
+    if (isFn) stack.pop();
+  };
+  visit(info.sf);
+  return records;
+}
+
+// ---------------------------------------------------------------- whole run
+
+function listFiles(reader, roots = SCAN_ROOTS, ext = /\.tsx$/) {
+  const out = [];
+  const walk = (dir) => {
+    const abs = join(reader.root, dir);
+    if (!existsSync(abs)) return;
+    for (const name of readdirSync(abs)) {
+      const rel = `${dir}/${name}`;
+      if (SKIP.test(rel)) continue;
+      const st = statSync(join(reader.root, rel));
+      if (st.isDirectory()) walk(rel);
+      else if (ext.test(name)) out.push(rel);
+    }
+  };
+  for (const r of roots) walk(r);
+  return out;
+}
+
+/** Cheap import graph (regex, no parse) used to find the consumers of a changed file. */
+function importGraph(files, reader) {
+  const reverse = new Map();
+  const re = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/g;
+  for (const f of files) {
+    const text = reader.read(f);
+    if (!text) continue;
+    for (const mm of text.matchAll(re)) {
+      const target = resolveImport(mm[1], f, reader);
+      if (target) { if (!reverse.has(target)) reverse.set(target, new Set()); reverse.get(target).add(f); }
+    }
+  }
+  return reverse;
+}
+
+/** Third-party packages a file imports (bare specifiers). */
+export const importedPackages = (text) => new Set([...text.matchAll(/(?:from|import)\s*['"]((?:@[^/'"]+\/)?[^'"./@][^'"]*|@[^/'"]+\/[^'"]+)['"]/g)].map((x) => x[1].split('/').slice(0, x[1].startsWith('@') ? 2 : 1).join('/')));
+/** Packages the new text imports that the old text did not: the first sign of a heavier opening path (bytes are measured by the central route comparison, #3576). */
+export const addedPackages = (before, after) => { const b = importedPackages(before); return [...importedPackages(after)].filter((x) => !b.has(x)); };
+
+const CONTROLISH = /<(SelectField|Combobox|TextField|TextArea|NumberField|DateField|select|input|textarea)\b|Picker|SearchField|Select\b|Combobox|kind:\s*'select'/;
+
+export function run({ reader = makeReader(), meanings = loadMeanings(), files = null, changed = null, roots = SCAN_ROOTS } = {}) {
+  const t0 = performance.now();
+  const memo = { files: new Map(), wrappers: new Map() };
+  const all = files ?? listFiles(reader, roots);
+  const result = { schema: 'field-bindings/v1', revision: git(['rev-parse', 'HEAD']).stdout.trim(), mode: changed ? 'incremental' : 'full', changed: changed ?? [], affected: [], records: [], counts: {}, importDelta: [], timing: {} };
+  let scan = all;
+  if (changed) {
+    const t1 = performance.now();
+    const universe = listFiles(reader, roots);
+    // the import graph also covers hooks, helpers and barrel files, which the scan itself does not read for controls
+    const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`] : roots, /\.tsx?$/), reader);
+    const touched = new Set(changed.filter((f) => /\.(tsx?|json)$/.test(f)));
+    const affected = new Map();
+    const queue = [];
+    for (const f of touched) { affected.set(f, { file: f, reason: 'changed', via: [] }); queue.push([f, 0, []]); }
+    // a declared control part, the declaration data or this checker changes the meaning of every use: scan everything
+    const declChanged = [...touched].some((f) => f === 'scripts/field-meanings.json' || f === 'scripts/check-field-bindings.mjs');
+    result.truncated = [];
+    while (queue.length) {
+      const [f, d, path] = queue.shift();
+      if (d >= 4) continue;
+      const importers = reverse.get(f);
+      if (!importers) continue;
+      const text = reader.read(f) ?? '';
+      // expand through shared parts, wrappers and hooks; stop at leaf screens and very wide utilities
+      const barrel = /^\s*export\s+(\*|\{[^}]*\})\s+from\s/m.test(text) && !/\b(const|function|class)\b/.test(text);
+      const expand = d === 0 || barrel || CONTROLISH.test(text) || /\/hooks\/|\/lib\/db\//.test(f);
+      if (expand && importers.size > 80) { result.truncated.push(f); continue; }
+      if (!expand) continue;
+      for (const imp of importers) {
+        if (!affected.has(imp)) { affected.set(imp, { file: imp, reason: 'consumer-of-changed', via: [...path, f] }); queue.push([imp, d + 1, [...path, f]]); }
+      }
+    }
+    // a widely imported file (more than 80 consumers) cannot be traced cheaply: say so and scan everything
+    result.fallbackFull = declChanged || result.truncated.length > 0;
+    scan = result.fallbackFull ? universe : [...affected.keys()].filter((f) => /\.tsx$/.test(f) && !SKIP.test(f) && reader.exists(f));
+    result.affected = [...affected.values()];
+    result.timing.graphMs = Math.round(performance.now() - t1);
+    // an import a changed file adds that the base did not have: the first sign of a heavier opening path
+    for (const f of touched) {
+      if (!/\.tsx?$/.test(f)) continue;
+      const now = reader.read(f) ?? '';
+      const before = git(['show', `HEAD:${f}`]).stdout ?? '';
+      const added = addedPackages(before, now);
+      if (added.length) result.importDelta.push({ file: f, addedPackages: added });
+    }
+  }
+  const t2 = performance.now();
+  result.errors = [];
+  memo.undeclared = new Map();
+  for (const f of scan) {
+    // one file the check cannot read must never hide the rest, and never count as valid
+    try { result.records.push(...scanFile(f, reader, meanings, memo)); } catch (err) { result.errors.push({ file: f, error: String(err?.message ?? err).slice(0, 200) }); }
+  }
+  result.timing.scanMs = Math.round(performance.now() - t2);
+  result.timing.totalMs = Math.round(performance.now() - t0);
+  result.timing.filesScanned = scan.length;
+  result.records.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+  const counts = { ok: 0, invalid: 0, advisory: 0, unknown: 0 };
+  for (const r of result.records) counts[r.status] += 1;
+  result.counts = counts;
+  result.undeclaredSources = Object.fromEntries([...memo.undeclared.entries()].sort((a, b) => b[1] - a[1]));
+  // group by owning area (no CODEOWNERS file: the screen folder is the owner)
+  const owner = (f) => f.split('/').slice(1, f.includes('/src/components/') ? 4 : 3).join('/');
+  result.byOwner = {};
+  for (const r of result.records) if (r.status !== 'ok') { (result.byOwner[owner(r.file)] ??= []).push(`${r.file}:${r.line}`); }
+  if (changed) result.affectedRecords = result.records.filter((r) => r.dependsOn.some((d) => changed.includes(d))).map((r) => `${r.file}:${r.line}`);
+  result.affectedFiles = [...new Set(result.records.filter((r) => r.status !== 'ok').map((r) => r.file))].sort();
+  return result;
+}
+
+// ---------------------------------------------------------------- self-test (fixtures)
+
+const FIXTURE_DIR = 'scripts/field-bindings-fixtures';
+
+export function selfTest() {
+  const manifest = JSON.parse(readFileSync(join(REPO, FIXTURE_DIR, 'expected.json'), 'utf8'));
+  const m = loadMeanings(join(REPO, FIXTURE_DIR, manifest.meanings ?? '../field-meanings.json'));
+  const reader = makeReader();
+  const failures = [];
+  for (const [file, expects] of Object.entries(manifest.fixtures)) {
+    const res = run({ reader, meanings: m, files: [`${FIXTURE_DIR}/${file}`] });
+    for (const x of expects) {
+      const hit = res.records.find((r) => r.component === x.component && (x.line === undefined || r.line === x.line) && (!x.key || r.keys.includes(x.key)));
+      if (!hit) failures.push(`${file}: no record for ${x.component}${x.key ? ` (${x.key})` : ''}`);
+      else if (hit.status !== x.status || (x.rule && hit.rule !== x.rule)) failures.push(`${file}: ${x.component}${x.key ? ` (${x.key})` : ''} expected ${x.status}/${x.rule ?? '*'} got ${hit.status}/${hit.rule}: ${hit.reason}`);
+    }
+    const code = res.counts.invalid > 0 ? 1 : 0;
+    if (code !== manifest.exit[file]) failures.push(`${file}: expected exit ${manifest.exit[file]} got ${code}`);
+  }
+  return failures;
+}
+
+function main(argv) {
+  const arg = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  if (argv.includes('--self-test')) {
+    const failures = selfTest();
+    if (failures.length) { console.error(`check-field-bindings self-test FAILED:\n  ${failures.join('\n  ')}`); return 1; }
+    console.log('check-field-bindings self-test passed');
+    if (argv.length === 1) return 0;
+  }
+  const reader = makeReader(arg('--rev'));
+  const meanings = loadMeanings(arg('--meanings') ?? undefined);
+  let changed = null;
+  const since = arg('--changed');
+  if (arg('--changed-files')) changed = arg('--changed-files').split(',');
+  else if (since) {
+    const diff = git(['diff', '--name-only', since]).stdout.split('\n').filter(Boolean);
+    const dirty = git(['status', '--porcelain']).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
+    changed = [...new Set([...diff, ...dirty])];
+  }
+  const files = arg('--files') ? arg('--files').split(',') : null;
+  const res = run({ reader, meanings, files, changed, roots: arg('--roots') ? arg('--roots').split(',') : undefined });
+  if (arg('--json')) writeFileSync(arg('--json'), `${JSON.stringify(res, null, 1)}\n`);
+  const quiet = argv.includes('--quiet');
+  if (!quiet) {
+    for (const r of res.records) if (r.status === 'invalid' || r.status === 'advisory') console.log(`${r.status.toUpperCase().padEnd(8)} ${r.file}:${r.line} ${r.component} [${r.rule}] ${r.reason}`);
+  }
+  for (const e of res.errors) console.log(`UNREAD   ${e.file}: ${e.error}`);
+  console.log(`field bindings (${res.mode}, ${res.timing.filesScanned} files, ${res.timing.totalMs} ms): ${res.counts.invalid} invalid, ${res.counts.advisory} advisory, ${res.counts.unknown} unknown, ${res.counts.ok} ok`);
+  if (argv.includes('--no-fail')) return 0;
+  if (res.counts.invalid > 0) return 1;
+  if (argv.includes('--strict') && res.counts.advisory > 0) return 1;
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

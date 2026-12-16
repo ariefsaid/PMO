@@ -1,0 +1,9 @@
+{
+  "extends": "../field-meanings.json",
+  "bindings": [
+    { "file": "scripts/field-bindings-fixtures/declared.tsx", "key": "approverId", "expect": { "entity": "person", "sources": ["useAssignableProfiles"] }, "reason": "approvers come from the assignable list only" },
+    { "file": "scripts/field-bindings-fixtures/declared.tsx", "key": "receiverId", "expect": { "entity": "person", "sources": ["useAssignableProfiles"] } },
+    { "file": "scripts/field-bindings-fixtures/declared.tsx", "key": "amount", "expect": { "currencyFrom": "invoice.currency" }, "reason": "the amount is in the invoice currency" },
+    { "file": "scripts/field-bindings-fixtures/declared.tsx", "key": "total", "expect": { "currencyFrom": "invoice.currency" } }
+  ]
+}

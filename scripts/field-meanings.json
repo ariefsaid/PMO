@@ -1,0 +1,349 @@
+{
+  "schema": "field-meanings/v1",
+  "about": "Declared meaning for the local field check (scripts/check-field-bindings.mjs, rules in docs/ux/field-bindings.md). A component name or a label never makes a use valid. Meaning comes from the stored key, the options source and the value the option stores.",
+  "controls": {
+    "SelectField": {
+      "kind": "native-select"
+    },
+    "select": {
+      "kind": "native-select"
+    },
+    "Combobox": {
+      "kind": "search-select"
+    },
+    "TextField": {
+      "kind": "free-text"
+    },
+    "input": {
+      "kind": "free-text"
+    },
+    "TextArea": {
+      "kind": "narrative"
+    },
+    "textarea": {
+      "kind": "narrative"
+    },
+    "NumberField": {
+      "kind": "number"
+    },
+    "DateField": {
+      "kind": "date"
+    },
+    "ItemPicker": {
+      "kind": "search-select",
+      "entity": "item",
+      "stores": "id"
+    },
+    "MaterialItemCombobox": {
+      "kind": "search-select",
+      "entity": "item",
+      "stores": "id"
+    },
+    "ProjectSearchField": {
+      "kind": "search-select",
+      "entity": "project",
+      "stores": "id"
+    },
+    "WorkOrderPicker": {
+      "kind": "search-select",
+      "entity": "workOrder",
+      "stores": "id"
+    },
+    "MicrosoftDocumentPicker": {
+      "kind": "external-reference"
+    },
+    "OdooItemPicker": {
+      "kind": "external-reference"
+    }
+  },
+  "nativeInputTypesNotText": [
+    "checkbox",
+    "radio",
+    "file",
+    "range",
+    "hidden",
+    "submit",
+    "button",
+    "color",
+    "date",
+    "time",
+    "datetime-local",
+    "month",
+    "week",
+    "number"
+  ],
+  "entities": {
+    "project": {
+      "growing": true,
+      "keys": [
+        "projectId",
+        "project"
+      ],
+      "codeKeys": [
+        "projectCode"
+      ],
+      "sources": [
+        "useProjects",
+        "useProjectPickerOptions",
+        "useProjectsPage",
+        "useIssuableProjects",
+        "useProjectSearch"
+      ]
+    },
+    "item": {
+      "growing": true,
+      "keys": [
+        "itemId",
+        "stockItemId",
+        "item",
+        "materialId"
+      ],
+      "codeKeys": [
+        "itemCode",
+        "sku",
+        "materialCode",
+        "stockItemCode"
+      ],
+      "sources": [
+        "useStockItems",
+        "useStockItemsPage",
+        "useStockItemSearch",
+        "useStockItemsByIds"
+      ]
+    },
+    "warehouse": {
+      "growing": true,
+      "keys": [
+        "warehouseId",
+        "fromWarehouseId",
+        "toWarehouseId",
+        "locationId",
+        "warehouse",
+        "toWarehouse",
+        "fromWarehouse"
+      ],
+      "codeKeys": [
+        "warehouseCode",
+        "locationCode"
+      ],
+      "sources": [
+        "useStockWarehouses",
+        "useKeptLocations",
+        "useMyStockLocations",
+        "useMySupervisedSites"
+      ]
+    },
+    "workOrder": {
+      "growing": true,
+      "keys": [
+        "workOrderId",
+        "woId",
+        "workOrder"
+      ],
+      "codeKeys": [
+        "workOrderNumber",
+        "workOrderCode",
+        "woNumber"
+      ],
+      "sources": [
+        "useProjectWorkOrders",
+        "useWorkOrders",
+        "useAllWorkOrders",
+        "useOpenWorkOrdersForHome"
+      ]
+    },
+    "workItem": {
+      "growing": true,
+      "keys": [
+        "boqItemId",
+        "workItemId",
+        "workOrderLineId",
+        "allocationId"
+      ],
+      "codeKeys": [
+        "boqItemCode",
+        "workItemCode"
+      ],
+      "sources": [
+        "useIssuableWorkItems"
+      ]
+    },
+    "company": {
+      "growing": true,
+      "keys": [
+        "companyId",
+        "vendorId",
+        "clientId",
+        "supplierId",
+        "vendorCompanyId"
+      ],
+      "codeKeys": [
+        "companyCode",
+        "vendorCode",
+        "clientCode"
+      ],
+      "sources": [
+        "useCompanies",
+        "useCompaniesPage",
+        "useCompanyOptions",
+        "useClientCompanies"
+      ]
+    },
+    "person": {
+      "growing": true,
+      "keys": [
+        "personId",
+        "userId",
+        "assigneeId",
+        "receiverId",
+        "receiver",
+        "workerId",
+        "approverId",
+        "profileId",
+        "responsibleId",
+        "managerId",
+        "projectManagerId"
+      ],
+      "codeKeys": [
+        "employeeCode",
+        "personCode",
+        "employeeNumber"
+      ],
+      "sources": [
+        "useAssignableProfiles",
+        "useProjectManagers",
+        "useUsers",
+        "usePeople",
+        "useManagedPeople",
+        "useCrewWorkers",
+        "useProfiles"
+      ]
+    },
+    "crew": {
+      "growing": true,
+      "keys": [
+        "crewId",
+        "crew"
+      ],
+      "codeKeys": [
+        "crewCode"
+      ],
+      "sources": [
+        "useCrews",
+        "useWorkOrderCrews"
+      ]
+    },
+    "section": {
+      "growing": false,
+      "boundedBy": "parent work order",
+      "keys": [
+        "sectionId",
+        "section"
+      ],
+      "codeKeys": [
+        "sectionCode"
+      ],
+      "sources": [
+        "useLiveSections",
+        "useWorkOrderSections",
+        "useSectionStages"
+      ]
+    }
+  },
+  "currency": {
+    "keys": [
+      "currency",
+      "currencyCode",
+      "currencyId",
+      "baseCurrency",
+      "paymentCurrency"
+    ]
+  },
+  "narrative": {
+    "keys": [
+      "note",
+      "notes",
+      "reason",
+      "comment",
+      "comments",
+      "remarks",
+      "description",
+      "details",
+      "message",
+      "title",
+      "name",
+      "address",
+      "phone",
+      "email",
+      "summary",
+      "body",
+      "text",
+      "label",
+      "subject",
+      "explanation"
+    ]
+  },
+  "external": {
+    "keys": [
+      "reference",
+      "clientReference",
+      "externalRef",
+      "externalReference",
+      "manifestNumber",
+      "invoiceNumber",
+      "vendorInvoiceNumber",
+      "poNumber",
+      "taxNumber",
+      "npwp",
+      "heatNumber",
+      "serialNumber",
+      "url",
+      "link",
+      "documentUrl"
+    ]
+  },
+  "bounded": {
+    "keys": [
+      "status",
+      "kind",
+      "type",
+      "priority",
+      "severity",
+      "slipType",
+      "direction",
+      "category",
+      "unit",
+      "role"
+    ]
+  },
+  "bindings": [],
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails.",
+  "numeric": {
+    "keys": [
+      "quantity",
+      "qty",
+      "amount",
+      "price",
+      "rate",
+      "hours",
+      "minutes",
+      "percent",
+      "percentage",
+      "weight",
+      "count",
+      "length",
+      "width",
+      "height",
+      "budget",
+      "cost",
+      "value",
+      "total",
+      "startTime",
+      "endTime",
+      "time",
+      "on",
+      "date",
+      "dueDate"
+    ]
+  }
+}
