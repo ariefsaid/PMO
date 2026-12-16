@@ -2,20 +2,26 @@ import { ProjectSearchField, type ProjectChoice } from '@/src/components/project
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { FormGrid } from '@/src/components/blocks/form/Frame';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, DateField } from '@/src/components/blocks/fields';
 import { CrewPicker, PersonPicker } from './CrewPersonPickers';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
+import type { DsrWorkOrderChoice } from '@/src/lib/db/dailySiteReports';
+import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { trackFormOutcome, trackFormRetried } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
+
+const orderOption = (order: DsrWorkOrderChoice) => ({
+  value: order.id, label: [order.wo_number, order.title].filter(Boolean).join(' · '),
+});
 
 /**
  * Start a report: project, work order, work date (FR-DSR-001). The create carries one client request id for the
@@ -38,32 +44,41 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const [rawPerson, setPickedPerson] = useState(saved?.personId ?? '');
   const [error, setError] = useState<string | null>(null);
   const { save } = useDailySiteReportMutations(projectId);
-  const workOrders = useQuery({
-    queryKey: ['daily-site-reports', orgId, 'new', 'work-orders', projectId],
-    queryFn: () => repositories.workOrder.list(projectId),
-    enabled: Boolean(orgId && projectId),
+  const queryClient = useQueryClient();
+  const orderScope = ['daily-site-reports', orgId, currentUser?.id, 'new', 'work-orders', projectId] as const;
+  const orderEnabled = Boolean(orgId && projectId);
+  const loadOrders = (query: string, offset: number) => repositories.dailySiteReport.searchWorkOrders({ projectId, query, offset });
+  const workOrders = useSiteReportPickerPages(orderScope, '', orderEnabled, loadOrders);
+  const { rows: orderRows, ...orderSearch } = useSiteReportPickerSearch(orderScope, orderEnabled, loadOrders);
+  const knownOrder = workOrders.data?.pages.flatMap((page) => page.rows).find((row) => row.id === rawWorkOrderId);
+  const orderKey = [...orderScope, 'selected', rawWorkOrderId];
+  const savedOrder = useQuery({
+    queryKey: orderKey,
+    queryFn: () => repositories.dailySiteReport.getWorkOrderChoice(projectId, rawWorkOrderId),
+    enabled: orderEnabled && Boolean(rawWorkOrderId) && !workOrders.isPending && !knownOrder,
+    staleTime: 30_000,
   });
+  const chosenOrder = knownOrder ?? savedOrder.data;
+  const workOrderId = chosenOrder && chosenOrder.status !== 'Cancelled' && chosenOrder.status !== 'Closed' ? chosenOrder.id : '';
   const people = useQuery({
     queryKey: ['daily-site-reports', orgId, 'new', 'link-people'],
     queryFn: () => repositories.dailySiteReport.listLinkPeople(),
     enabled: Boolean(orgId),
     staleTime: 300_000,
   });
-  // A restored choice that is no longer on the loaded list (closed work order, removed person) counts as empty, never as a hidden value.
-  const workOrderId = workOrders.data && !workOrders.data.some((w) => w.id === rawWorkOrderId) ? '' : rawWorkOrderId;
   const pickedPerson = people.data && !people.data.some((p) => p.id === rawPerson) ? '' : rawPerson;
-  // Pending, failed and genuinely empty lists say different things; a retry asks again for that read only, and not while it runs.
   const woFailed = Boolean(projectId) && workOrders.isError;
-  const workOrderOptions = useMemo(() => (workOrders.data ?? [])
-    .filter((w) => w.status !== 'Cancelled' && w.status !== 'Closed')
-    .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · ') })), [workOrders.data]);
-
   const woPending = Boolean(projectId) && workOrders.isPending && !workOrders.isError;
+  const noOrders = workOrders.isSuccess && workOrders.data.pages[0]?.rows.length === 0;
   const woLabel = woPending ? t('new.loadingWorkOrders', 'Loading work orders…')
     : woFailed && !workOrders.data ? t('new.unavailable', 'Unavailable')
-    : projectId && workOrders.isSuccess && workOrderOptions.length === 0 ? t('new.noWorkOrders', 'No open work orders') : t('new.pickWorkOrder', 'Choose a work order');
+    : noOrders ? t('new.noWorkOrders', 'No open work orders') : t('new.pickWorkOrder', 'Choose a work order');
+  const selectedOrderOption = !rawWorkOrderId ? null : chosenOrder ? orderOption(chosenOrder) : {
+    value: rawWorkOrderId,
+    label: savedOrder.isPending ? t('new.loadingWorkOrder', 'Loading work order…') : t('new.workOrderUnavailable', 'Work order unavailable'),
+  };
   const fieldId = React.useId();
-  const retryField = useRef<string | null>(null);
+  const retryTarget = useRef<{ id: string; button: HTMLButtonElement } | null>(null);
   const orderField = fieldId + '-order';
   const personField = fieldId + '-person';
   const crewField = fieldId + '-crew';
@@ -74,23 +89,25 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       <span role={status.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
         {status.retrying ? <span className="sr-only">{loading}</span> : message}
         <Button variant="ghost" size="sm" {...status.button}
-          onFocus={() => { retryField.current = id; }}
-          onBlur={() => { retryField.current = null; }}>
+          onFocus={(event) => { retryTarget.current = { id, button: event.currentTarget }; }}
+          onBlur={(event) => { if (event.relatedTarget) retryTarget.current = null; }}>
           {t('new.retryPeople', 'Retry')}
         </Button>
       </span>
     );
   };
   // Only return focus when the user's Retry action disappears with the recovered choices.
-  React.useEffect(() => {
-    const id = retryField.current;
-    if (!id) return;
-    const field = document.getElementById(id);
-    if (field instanceof HTMLSelectElement && !field.disabled && !field.hasAttribute('aria-describedby')) {
-      retryField.current = null;
-      field.focus();
-    }
-  }, [workOrders.isSuccess, people.isSuccess]);
+  React.useLayoutEffect(() => {
+    const target = retryTarget.current;
+    if (!target || target.button.isConnected) return;
+    // The Combobox trigger releases its disabled state after the parent has rendered.
+    const frame = requestAnimationFrame(() => {
+      retryTarget.current = null;
+      const field = document.getElementById(target.id);
+      if (document.activeElement === document.body && field instanceof HTMLButtonElement && !field.disabled) field.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [workOrders.isSuccess, savedOrder.isSuccess, people.isSuccess]);
 
   // A foreman's report defaults to the crew they lead; any crew can be chosen, or none.
   const ownCrew = useMemo(() => (crews.data ?? []).find((c) => c.field_controller_id === (currentUser?.id ?? null))?.id ?? '', [crews.data, currentUser?.id]);
@@ -112,6 +129,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!workOrderId || !workDate) return;
     if (error) trackFormRetried('new-site-report', 'site-reports');
     setError(null);
     const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
@@ -148,18 +166,37 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
         required
         value={projectId}
         selected={pickedProject}
-        onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }}
+        onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); if (v !== projectId) setWorkOrderId(''); }}
         noneLabel={t('new.pickProject', 'Choose a project')}
       />
-        <SelectField
+        <Combobox
           id={orderField}
-          helper={projectId && feedback(orderField, workOrders, t('new.workOrdersError', "Couldn't load work orders."), t('new.loadingWorkOrders', 'Loading work orders…'))}
+          searchSurface="site-report-work-order-picker"
+          module="site-reports"
           label={t('new.workOrder', 'Work order')}
+          noun={t('new.workOrderNoun', 'work order')}
           required
-          value={workOrderId}
-          onChange={setWorkOrderId}
-          disabled={!projectId || (workOrderOptions.length === 0 && (woPending || woFailed || workOrders.isSuccess))}
-          options={[{ value: '', label: woLabel }, ...workOrderOptions]}
+          value={rawWorkOrderId || null}
+          selectedOption={selectedOrderOption}
+          onChange={(id) => {
+            const row = orderRows.find((candidate) => candidate.id === id);
+            if (!row) return;
+            queryClient.setQueryData([...orderScope, 'selected', id], row);
+            setWorkOrderId(id);
+          }}
+          clearable
+          onClear={() => setWorkOrderId('')}
+          disabled={!projectId || (!workOrders.data && (woPending || woFailed)) || noOrders}
+          helper={projectId && (feedback(orderField, workOrders, t('new.workOrdersError', "Couldn't load work orders."), t('new.loadingWorkOrders', 'Loading work orders…'))
+            ?? (rawWorkOrderId && !knownOrder ? feedback(orderField, savedOrder, t('new.workOrdersError', "Couldn't load work orders."), t('new.loadingWorkOrder', 'Loading work order…')) : undefined)
+            ?? (rawWorkOrderId && !workOrderId ? t('new.workOrderUnavailable', 'Work order unavailable') : undefined))}
+          placeholder={woLabel}
+          searchPlaceholder={t('new.searchWorkOrders', 'Search work orders')}
+          serverSearch={{
+            ...orderSearch,
+            options: orderRows.map(orderOption),
+            moreLabel: t('new.moreWorkOrders', 'Show more work orders'),
+          }}
         />
         <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
         {(crews.data ?? []).length > 0 && (
