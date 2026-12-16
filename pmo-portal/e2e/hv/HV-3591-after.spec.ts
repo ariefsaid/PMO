@@ -93,3 +93,31 @@ for (const v of VARIANTS) {
     }
   });
 }
+
+// #3591 (from #3586): the shared tab strip at 390 px keeps the active tab and lists the rest under More.
+test('HV-3591 after: record tabs at 390 px', async ({ browser }) => {
+  const svc = serviceClient('HV-3591-after');
+  const pm = await roleJobUser(svc, 'project_manager', runId('hv3591-tabs'));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await pm.signIn(page);
+    const projectId = (await svc.from('projects').select('id').eq('org_id', '00000000-0000-0000-0000-000000000001').ilike('name', '%meridian%').limit(1).single()).data?.id;
+    const procurementId = (await svc.from('procurements').select('id').eq('org_id', '00000000-0000-0000-0000-000000000001').limit(1).single()).data?.id;
+    for (const [name, path] of [['project', `/projects/${projectId}`], ['procurement', `/procurement/${procurementId}`]] as const) {
+      await page.goto(path);
+      const more = page.getByTestId('tabs-more').first();
+      await expect(page.getByRole('tab', { selected: true }).first()).toBeVisible(STEP);
+      await capture(page, '390-tabs', `${name}-strip`);
+      if (await more.isVisible().catch(() => false)) {
+        await more.click();
+        await expect(page.getByRole('menu')).toBeVisible(STEP);
+        await capture(page, '390-tabs', `${name}-more-open`);
+        await page.keyboard.press('Escape');
+      }
+    }
+  } finally {
+    await context.close();
+    await pm.cleanup();
+  }
+});
