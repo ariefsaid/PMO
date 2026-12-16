@@ -1,3 +1,39 @@
+-- drops: request_missing_material(uuid,text,text,text) | "declare" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "v_org uuid; v_uid uuid := auth.uid(); v_name text; v_detail text; v_context text; v_sender text; v_n integer;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "begin" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "perform public.assert_not_light();" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "perform public.assert_is_active_member();" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "v_org := public.auth_org_id();" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if not public.org_feature_enabled(v_org, 'stock') then raise exception 'feature_off' using errcode = 'P0001'; end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if p_request_id is null then raise exception 'a request id is required' using errcode = '22023'; end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "v_name := btrim(coalesce(p_name, '')); v_detail := nullif(btrim(coalesce(p_detail, '')), ''); v_context := nullif(btrim(coalesce(p_context, '')), '');" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if char_length(v_name) < 2 or char_length(v_name) > 200 then raise exception 'name the missing material (2 to 200 characters)' using errcode = '22023'; end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if char_length(coalesce(v_detail, '')) > 1000 or char_length(coalesce(v_context, '')) > 200 then raise exception 'the request text is too long' using errcode = '22023'; end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if exists (select 1 from public.notifications n where n.org_id = v_org and n.metadata->>'kind' = 'missing_material' and n.metadata->>'request_id' = p_request_id::text and n.metadata->>'requested_by' = v_uid::text) then" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "return 0;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if (select count(distinct n.metadata->>'request_id') from public.notifications n" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "where n.org_id = v_org and n.metadata->>'kind' = 'missing_material' and n.metadata->>'requested_by' = v_uid::text and n.created_at > now() - interval '1 hour') >= 20 then" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "raise exception 'too many material requests, try again later' using errcode = '54000';" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "select coalesce(nullif(btrim(p.full_name), ''), 'A colleague') into v_sender from public.profiles p where p.id = v_uid and p.org_id = v_org;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "insert into public.notifications (org_id, owner_id, severity, title, body, metadata)" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "select v_org, r.id," | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "'info'," | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "case when lower(coalesce(rp.locale, o.default_locale, 'en')) like 'id%' then 'Permintaan material yang belum ada' else 'Missing material requested' end," | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "case when lower(coalesce(rp.locale, o.default_locale, 'en')) like 'id%'" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "then v_sender || ' meminta material ini ditambahkan: ' || v_name || coalesce(' \u00b7 ' || v_detail, '') || coalesce(' (untuk ' || v_context || ')', '') || '. Buka untuk menambahkannya di layar Material.'" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "else v_sender || ' asks for this material to be added: ' || v_name || coalesce(' \u00b7 ' || v_detail, '') || coalesce(' (for ' || v_context || ')', '') || '. Open it to add it on the Materials screen.' end," | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "jsonb_build_object('kind', 'missing_material', 'request_id', p_request_id, 'requested_by', v_uid," | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "'entity', jsonb_build_object('type', 'missing_material_request', 'id', p_request_id, 'label', v_name))" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "from public.material_request_recipients(v_org, v_uid) r(id)" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "join public.profiles rp on rp.id = r.id" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "join public.organizations o on o.id = v_org;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "get diagnostics v_n = row_count;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "if v_n = 0 then raise exception 'nobody in this organisation can add materials' using errcode = 'P0002'; end if;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "return v_n;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "end;" | the four-argument form now delegates to the five-argument form
+-- drops: request_missing_material(uuid,text,text,text) | "exact trimmed SQL" | the four-argument form now delegates to the five-argument form
 -- 3011_answer_missing_material.sql — a maintainer's answer to a missing-material request reaches the requester once (#3564).
 -- 1. request_missing_material (3009) now takes a transaction advisory lock per organisation and requester before its duplicate and rate checks, so two retries at once cannot both notify.
 -- 2. material_request_answers records, once per request, which same-organisation catalogue item answered it. The table has no policies: only answer_missing_material writes it.
