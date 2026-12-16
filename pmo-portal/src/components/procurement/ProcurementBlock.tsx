@@ -711,13 +711,14 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('projectDetail.procurement.table.procurement', 'Procurement'),
         kind: 'text',
         rowHeader: true,
-        // The one flexible column; the others hold their widest value whole at 1440.
-        minSize: 180,
+        // The name column: a preferred width so a purchase name reads in full at 1440 (two lines at most), shrinking to 220.
+        size: 300,
+        minSize: 220,
         sortKey: 'title',
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
           <TwoLineCell
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
+            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-2 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
             subtitle={purchaseSubtitle(row, !projectId)}
           />
         ),
@@ -729,13 +730,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text' as const,
         // Below 1280 the amount and status keep their room; project and requester move into the purchase cell.
         colClassName: 'hidden xl:table-cell',
-        size: 184,
-        minSize: 110,
+        size: 230,
+        minSize: 150,
         sortKey: 'project',
         // The budget category belongs to the project's budget, so it rides under the project name.
         cell: (row: ProcurementWithRefs) => (
           <TwoLineCell
-            title={<span className="font-normal text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>}
+            title={<span className="line-clamp-2 whitespace-normal break-words font-normal text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>}
             subtitle={!hideCategory && row.budget_category ? categoryLabel(row.budget_category) : undefined}
           />
         ),
@@ -758,7 +759,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('procurement.raisedBy', 'Raised by'),
         kind: 'text' as const,
         colClassName: 'hidden xl:table-cell',
-        size: 184,
+        size: 160,
         minSize: 124,
         sortKey: 'owner',
         cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
@@ -799,8 +800,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text',
         // The step's words are long in Bahasa ("Minta penawaran atau pesan"): the column prefers room for one line, and
         // the button wraps to two lines rather than push the table past its card when the page is tight.
-        size: 250,
-        minSize: 140,
+        size: 200,
+        minSize: 150,
         cell: (row) => {
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
           if (!next) return <span className="text-muted-foreground">—</span>;
