@@ -110,6 +110,8 @@
       "journalNone": "No bank or cash journal has been read from Odoo yet.",
       "journalProposed": "Proposed: {{name}}",
       "journalAccept": "Accept {{name}}",
+      "journalNoun": "journal",
+      "moreJournals": "Show more journals",
       "journalChoose": "Choose a journal",
       "journalSave": "Save",
       "journalFailed": "The journal could not be saved. Try again.",
@@ -270,6 +272,10 @@
       "waitSends": "Wait until every record has reached Odoo."
     },
     "projectLink": {
+      "planNoun": "analytic plan",
+      "accountNoun": "cost account",
+      "morePlans": "Show more analytic plans",
+      "moreAccounts": "Show more cost accounts",
       "title": "Odoo cost account",
       "loadFailed": "The Odoo link could not be loaded",
       "retry": "Retry",
@@ -777,6 +783,11 @@
       }
     },
     "spendApprovers": {
+      "form": {
+        "personNoun": "person",
+        "personNounPlural": "people",
+        "morePeople": "Show more people"
+      },
       "tiers": {
         "switch": "Choose the approver by amount",
         "on": "The approver is chosen by amount.",

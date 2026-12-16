@@ -43,7 +43,7 @@ import { orgDayDate } from '@/src/hooks/useOrgToday';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 
 const TimesheetsPage: React.FC = () => {
-  const { t } = useTranslation(['common', 'timesheets', 'waitingList']);
+  const { t } = useTranslation(['common', 'timesheets', 'waitingList', 'meetingCreate']);
   const roleLabels = useRoleLabels();
   const isDesktop = useIsDesktop();
   const { submit, reopen } = useTimesheetMutations();
@@ -152,6 +152,7 @@ const TimesheetsPage: React.FC = () => {
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
   const [pickerQuery, setPickerQuery] = useState('');
+  const [pickerLimit, setPickerLimit] = useState(100);
   const addProjectOptions = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase().replace(/_/g, ' ');
     return pickerOptions
@@ -367,9 +368,6 @@ const TimesheetsPage: React.FC = () => {
               >
                 <Icon name="plus" aria-hidden />
                 <span>{t('timesheets.addProject', 'Add project')}</span>
-                {/* max-w cap + min-w-0: the closed picker only shows the short placeholder,
-                    so capping its width is safe; options still show in full. Use the shared
-                    DS SelectField so dark mode keeps the tokened field shell. */}
                 <div className="min-w-0 flex-1 sm:w-48">
                   {projectsPending ? (
                     <span role="status">{t('timesheets:picker.loading', 'Loading projects…')}</span>
@@ -392,10 +390,19 @@ const TimesheetsPage: React.FC = () => {
                       }}
                       disabled={pickerOptions.length === 0}
                       serverSearch={{
-                        options: addProjectOptions.slice(0, 100),
+                        options: addProjectOptions.slice(0, pickerLimit),
                         status: 'ready',
-                        onQueryChange: setPickerQuery,
+                        onQueryChange: (q) => {
+                          setPickerQuery(q);
+                          setPickerLimit(100);
+                        },
+                        onOpenChange: (open) => {
+                          if (!open) setPickerLimit(100);
+                        },
                         onRetry: () => void refetchProjects(),
+                        hasMore: addProjectOptions.length > pickerLimit,
+                        onLoadMore: () => setPickerLimit((n) => n + 100),
+                        moreLabel: t('meetingCreate:projectSearch.more', 'Show more projects'),
                       }}
                       placeholder={
                         pickerOptions.length === 0

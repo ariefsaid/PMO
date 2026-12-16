@@ -1,3 +1,4 @@
+import { pickOption } from '@/src/test/pickCombobox';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,6 +20,9 @@ const { listSpendApprovers, addSpendApprover, removeSpendApprover, listOrgProfil
   listOrgProfiles: vi.fn(),
 }));
 
+vi.mock('@/src/lib/db/spendApproverPeople', () => ({
+  searchSpendApproverPeople: async () => ({ rows: [{ id: 'u-exec', full_name: 'Eve Exec', email: null }], hasMore: false }),
+}));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     orgSettings: { listSpendApprovers, addSpendApprover, removeSpendApprover },
@@ -95,7 +99,7 @@ describe('Spend approvers — floor', () => {
     expect(await screen.findByRole('dialog', { name: 'Add a project approver' })).toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'Project' }));
     await user.click(await screen.findByRole('option', { name: 'HQ Fit-Out' }));
-    await user.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
+    await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     await waitFor(() => expect(addSpendApprover).toHaveBeenCalledWith('u-exec', 'p-1'));

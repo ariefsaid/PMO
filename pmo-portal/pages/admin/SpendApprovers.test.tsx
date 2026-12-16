@@ -11,14 +11,17 @@ import type { Role } from '@/src/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { toast as sonnerToast } from 'sonner';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 
-const { listSpendApprovers, addSpendApprover, removeSpendApprover, listOrgProfiles } = vi.hoisted(() => ({
+const { listSpendApprovers, addSpendApprover, removeSpendApprover, listOrgProfiles, searchPeople } = vi.hoisted(() => ({
   listSpendApprovers: vi.fn(),
   addSpendApprover: vi.fn(),
   removeSpendApprover: vi.fn(),
   listOrgProfiles: vi.fn(),
+  searchPeople: vi.fn(),
 }));
 
+vi.mock('@/src/lib/db/spendApproverPeople', () => ({ searchSpendApproverPeople: searchPeople }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     orgSettings: { listSpendApprovers, addSpendApprover, removeSpendApprover },
@@ -80,6 +83,13 @@ beforeEach(() => {
     { id: 'u-eng', full_name: 'Eli Eng', role: 'Engineer', status: 'active' },
     { id: 'u-gone', full_name: 'Gus Gone', role: 'Finance', status: 'disabled' },
   ]);
+  searchPeople.mockImplementation(async ({ query, offset, roles }) => {
+    const profiles = await listOrgProfiles.getMockImplementation()?.();
+    const eligible = profiles.filter((row: { full_name: string; email?: string; role: Role; status: string }) =>
+      roles.includes(row.role) && row.status === 'active' &&
+      [row.full_name, row.email].some((value) => value?.toLowerCase().includes(query.toLowerCase())));
+    return { rows: eligible.slice(offset, offset + 25), hasMore: eligible.length > offset + 25 };
+  });
 });
 
 // The toast store outlives a render: sonner replays a still-active toast into the next provider, so
@@ -113,7 +123,7 @@ describe('AC-APR-034 Spend approvers admin card', () => {
     await userEvent.click(screen.getByRole('button', { name: /add overhead approver/i }));
     const person = await screen.findByLabelText('Person');
     expect(person).toBeEnabled();
-    const offered = within(person).getAllByRole('option').map((o) => o.textContent);
+    const offered = await optionNames(person);
     expect(offered).toContain('Eve Exec');
     expect(offered).not.toContain('Gus Gone');
   });
@@ -138,20 +148,15 @@ describe('AC-APR-034 Spend approvers admin card', () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
     const person = await screen.findByLabelText('Person');
-    await waitFor(() =>
-      expect(within(person).getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'Select a person…',
-        'Eve Exec',
-      ]),
-    );
-    await userEvent.selectOptions(person, 'u-exec');
+    expect(await optionNames(person)).toEqual(['Eve Exec']);
+    await pickOption(person, 'Eve Exec');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(addSpendApprover).toHaveBeenCalledWith('u-exec', null));
   });
 });
 
 describe('OE-20 eligible spend approvers (OE04-005)', () => {
-  it('the add modal maps the parent\u2019s eligible list and fetches the people exactly once', async () => {
+  it('the add modal searches with the same eligibility as the parent', async () => {
     renderPanel('Admin');
     await screen.findByText('Fiona Finance');
     await waitFor(() => expect(listOrgProfiles).toHaveBeenCalledTimes(1));
@@ -159,26 +164,35 @@ describe('OE-20 eligible spend approvers (OE04-005)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
     const person = await screen.findByLabelText('Person');
     // The picker offers the same eligibility the parent's notes explain — one list, one predicate.
-    await waitFor(() =>
-      expect(within(person).getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'Select a person…',
-        'Eve Exec',
-      ]),
-    );
-    // No second fetch: the modal consumes the parent's query instead of repeating it.
+    expect(await optionNames(person)).toEqual(['Eve Exec']);
+    // Picker search leaves the parent’s route query alone.
     expect(listOrgProfiles).toHaveBeenCalledTimes(1);
+    expect(searchPeople).toHaveBeenCalledWith(expect.objectContaining({ query: '', offset: 0 }));
+  });
+
+  it('searches by email beyond the first page and adds the picked profile id', async () => {
+    listOrgProfiles.mockResolvedValue(Array.from({ length: 30 }, (_, index) => ({
+      id: `u-${index}`, full_name: `Approver ${index}`, email: `email-${index}@example.test`,
+      role: 'Executive', status: 'active',
+    })));
+    renderPanel('Admin');
+    await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+    const person = screen.getByRole('combobox', { name: 'Person' });
+    await userEvent.click(person);
+    expect(await screen.findByRole('button', { name: 'Show more people' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Approver 29' })).toBeNull();
+    await userEvent.type(screen.getByRole('combobox', { name: /^search/i }), 'email-29');
+    await userEvent.click(await screen.findByRole('option', { name: 'Approver 29' }));
+    expect(person).toHaveTextContent('Approver 29');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(addSpendApprover).toHaveBeenCalledWith('u-29', null));
   });
 
   it('eligibility and selection follow the profiles as they change', async () => {
     const first = renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
     const person = await screen.findByLabelText('Person');
-    await waitFor(() =>
-      expect(within(person).getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'Select a person…',
-        'Eve Exec',
-      ]),
-    );
+    expect(await optionNames(person)).toEqual(['Eve Exec']);
     first.unmount();
 
     // Eve leaves (disabled); Gus becomes an active Finance — the picker must follow.
@@ -189,13 +203,8 @@ describe('OE-20 eligible spend approvers (OE04-005)', () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
     const changed = await screen.findByLabelText('Person');
-    await waitFor(() =>
-      expect(within(changed).getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'Select a person…',
-        'Gus Gone',
-      ]),
-    );
-    await userEvent.selectOptions(changed, 'u-gone');
+    expect(await optionNames(changed)).toEqual(['Gus Gone']);
+    await pickOption(changed, 'Gus Gone');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(addSpendApprover).toHaveBeenCalledWith('u-gone', null));
   });
