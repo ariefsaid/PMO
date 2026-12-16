@@ -6,7 +6,7 @@
 -- Run (coordinator, under the DB lock, test box): scripts/with-db-lock.sh supabase test db supabase/tests/3012_request_one_requester_race.test.sql
 -- MUTATION: delete the pg_advisory_xact_lock('missing_material_request:' ...) line -> the wait assertion goes red; delete the `requested_by <> v_uid` refusal -> the refusal assertion goes red.
 begin;
-select plan(9);
+select plan(7);
 create extension if not exists dblink with schema extensions;
 
 select dblink_connect('ror_setup', format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user, coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432)));
