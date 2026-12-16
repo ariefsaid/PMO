@@ -1,6 +1,6 @@
 /** AC-OPP-081 (FR-OPP-093): taxes and journals come from the mirrored Odoo directories; disabled with a reason when empty or stale. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render as renderUi, screen, waitFor } from '@testing-library/react';
+import { cleanup, render as renderUi, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +26,6 @@ import { OdooAccountSelect, OdooJournalSelect, OdooTaxPicker } from './OdooDirec
 
 const render = (ui: ReactElement) => renderUi(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 const tax = (id: string, name: string) => ({ external_id: id, name, code: null, attrs: {} });
-const journal = (id: string, name: string, type: string) => ({ external_id: id, name, code: null, attrs: { type } });
 const FRESH = '2026-11-03T11:00:00Z';
 
 beforeEach(() => { vi.clearAllMocks(); h.seen.length = 0; h.records = { data: undefined, isError: false, refetch: vi.fn() }; h.saved = { data: undefined, isError: false, refetch: vi.fn() }; h.summary = { data: undefined, isError: false, refetch: vi.fn() }; h.list.mockResolvedValue({ rows: [], total: 0 }); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); });

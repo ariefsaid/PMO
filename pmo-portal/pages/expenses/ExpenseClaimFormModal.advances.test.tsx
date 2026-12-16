@@ -10,6 +10,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'use
 const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Harbour Upgrade', short_name: null }, { id: 'p2', name: 'Second site', short_name: null }]);
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
+import { pickOption } from '@/src/test/pickCombobox';
 import { ExpenseClaimFormModal } from './ExpenseClaimFormModal';
 
 const INITIAL = { title: 'Site visit', projectId: null, budgetCategory: null, purpose: null, amount: 0, advanceId: null };

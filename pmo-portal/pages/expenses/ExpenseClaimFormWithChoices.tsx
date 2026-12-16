@@ -12,6 +12,7 @@ type Props = Omit<React.ComponentProps<typeof ExpenseClaimFormModal>, 'advanceOp
 /** Search over the caller's own unsettled advances by claim number, past the list's cap: narrowed to the caller on the
  *  server, paged, and each row carries its own float. `floatId` (when given) keeps only advances charged to that float
  *  (`''` = off-float). A failed float read fails the page, so Retry shows rather than a guessed list. */
+// eslint-disable-next-line react-refresh/only-export-components -- the advance search hook is shared with the claim form
 export function useOwnAdvanceSearch(floatId?: string, enabled = true) {
   const { currentUser } = useAuth();
   const userId = currentUser?.id;
