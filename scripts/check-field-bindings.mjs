@@ -507,6 +507,8 @@ function classifyUse(use, m) {
     if (kind === 'narrative') return id('narrative text area', 'ok', 'narrative');
     if (keyMeanings.some((k) => k.type === 'external')) return id('external reference text', 'ok', 'external-reference-text');
     if (keyMeanings.some((k) => k.type === 'numeric')) return id('an amount, quantity or time typed as text', 'ok', 'numeric-text');
+    // a binding declared as legitimate free text, with its reason (a column that is plain text in the schema, an external title)
+    if (declared?.freeText) return id(declared.reason ?? 'declared free text', 'ok', 'declared-free-text');
     const bounded = keyMeanings.find((k) => k.type === 'bounded');
     if (bounded) return readOnly ? id('bounded value shown read-only', 'ok', 'readonly-bounded') : id('a bounded choice typed as free text', 'advisory', 'bounded-as-free-text');
     return id(keys.length ? `free text under ${keys.join('/')} is not declared` : 'free text with no resolvable key', 'unknown', 'unclassified-free-text');

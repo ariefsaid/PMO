@@ -54,6 +54,21 @@
     },
     "OdooItemPicker": {
       "kind": "external-reference"
+    },
+    "CrewChoice": {
+      "kind": "search-select",
+      "entity": "crew",
+      "stores": "id"
+    },
+    "CompanyChoice": {
+      "kind": "search-select",
+      "entity": "company",
+      "stores": "id"
+    },
+    "DocumentChoice": {
+      "kind": "search-select",
+      "entity": "document",
+      "stores": "id"
     }
   },
   "nativeInputTypesNotText": [
@@ -248,6 +263,17 @@
         "useWorkOrderSections",
         "useSectionStages"
       ]
+    },
+    "document": {
+      "growing": true,
+      "keys": [
+        "documentId",
+        "document"
+      ],
+      "codeKeys": [],
+      "sources": [
+        "useDocuments"
+      ]
     }
   },
   "currency": {
@@ -316,7 +342,20 @@
       "role"
     ]
   },
-  "bindings": [],
+  "bindings": [
+    {
+      "file": "pmo-portal/pages/work-order-detail/InspectionsSection.tsx",
+      "key": "kind",
+      "freeText": true,
+      "reason": "third_party_inspections.test_kind is a plain text column (at most 100 characters, no enum or lookup table in the schema): a narrative test description."
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/SurveyModal.tsx",
+      "key": "role",
+      "freeText": true,
+      "reason": "A survey participant may have no account; the role is their external job title (customer representative, supervisor, surveyor), typed data stored with the name, not a PMO role."
+    }
+  ],
   "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails.",
   "numeric": {
     "keys": [

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -96,10 +97,9 @@ export const ManpowerNeedForm: React.FC<{ onClose: () => void }> = ({ onClose })
           helper={!form.values.project ? t('crews:manpower.workOrderNeedsProject', 'Choose a project first.') : workOrdersState.helper}
           options={[choose(t('crews:manpower.noWorkOrder', 'Whole project')),
             ...projectWorkOrders.map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} ${w.title}` : w.title }))]} />
-        <SelectField label={t('crews:manpower.crew', 'Crew')} value={form.values.crew} onChange={(v) => form.setValue('crew', v)}
-          {...crewsState}
-          options={[choose(t('crews:manpower.noCrew', 'Any crew')),
-            ...(crews.data ?? []).filter((c) => !c.archived_at).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))]} />
+        <CrewChoice label={t('crews:manpower.crew', 'Crew')} value={form.values.crew} onChange={(v) => form.setValue('crew', v)}
+          {...crewsState} optional placeholder={t('crews:manpower.noCrew', 'Any crew')}
+          crews={(crews.data ?? []).filter((c) => !c.archived_at)} />
         <TextField label={t('crews:manpower.note', 'Note')} {...form.fieldProps('note')} />
       </FormGrid>
     </EntityFormModal>

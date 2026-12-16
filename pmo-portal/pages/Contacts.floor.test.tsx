@@ -7,6 +7,7 @@
  * test file (Contacts.test.tsx) — same repository-seam mocks, same real router.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -141,10 +142,7 @@ describe('Contacts floor — empty state', () => {
     await userEvent.click(screen.getByRole('button', { name: /Add your first contact/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Full name/i), 'Nina Park');
-    await userEvent.selectOptions(
-      screen.getByLabelText(/^Company/i, { selector: 'select' }),
-      '11111111-1111-4111-8111-111111111111',
-    );
+    await pickOption(screen.getByRole('combobox', { name: /^Company/i }), /Cascade Port Authority/);
     await userEvent.click(screen.getByRole('button', { name: /^Create contact$/i }));
     await waitFor(() =>
       expect(h.mutations.create.mutateAsync).toHaveBeenCalledWith(
@@ -233,10 +231,7 @@ describe('Contacts floor — contact-details fields', () => {
   const openCreate = async () => {
     await userEvent.click(screen.getByRole('button', { name: /New contact/i }));
     await userEvent.type(screen.getByLabelText(/Full name/i), 'Nina Park');
-    await userEvent.selectOptions(
-      screen.getByLabelText(/^Company/i, { selector: 'select' }),
-      '11111111-1111-4111-8111-111111111111',
-    );
+    await pickOption(screen.getByRole('combobox', { name: /^Company/i }), /Cascade Port Authority/);
   };
 
   // NB: an `input type="email"` sanitizes leading/trailing whitespace itself (HTML value

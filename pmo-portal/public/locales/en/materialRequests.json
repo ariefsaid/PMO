@@ -274,6 +274,7 @@
     "chainSavedSub": "Requests already sent keep their steps.",
     "chainSub": "Steps are taken in this order. A change applies to new requests only.",
     "chooseStandIn": "Choose a colleague",
+    "unnamedPerson": "Unnamed person",
     "cutoff": "Daily cut-off",
     "cutoffError": "Couldn't load the cut-off",
     "cutoffSaved": "Cut-off saved",
