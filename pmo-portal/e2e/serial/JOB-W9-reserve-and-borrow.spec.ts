@@ -3,7 +3,7 @@
  *  is marked as borrowing 10 and takes the borrowing approval step. */
 import { test, expect } from '@playwright/test';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
-import { pickComboboxOption } from '../helpers';
+import { pickComboboxOption, exactly } from '../helpers';
 import { sendForApproval } from '../support/mrqJobFixture';
 import { roleJobUser } from '../support/roleJobUser';
 import { searchStock } from '../support/stockUi';
@@ -59,8 +59,8 @@ test('JOB-W9 a request over the free stock is marked borrowing and takes the bor
     await searchStock(page, item.code);
     await page.getByRole('button', { name: 'Reserve', exact: true }).first().click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(/^Project/).selectOption(projectId);
-    await dialog.getByLabel(/^Work order/).selectOption(woA);
+    await pickComboboxOption(dialog, page, /^Project/, exactly(`${run} project`), `${run} project`);
+    await pickComboboxOption(dialog, page, /^Work order/, exactly(`${run} work A`), `${run} work A`);
     await dialog.getByLabel(/^Quantity/).fill('40');
     await dialog.getByRole('button', { name: 'Reserve', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
@@ -71,7 +71,7 @@ test('JOB-W9 a request over the free stock is marked borrowing and takes the bor
     await page.goto('/material-requests/new');
     await pickComboboxOption(page, page, /^project/i, new RegExp(`${run} project`));
     await pickComboboxOption(page, page, /^work order/i, new RegExp(`WO-B-${run}`));
-    await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('70');
     await sendForApproval(page);
     await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });

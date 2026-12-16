@@ -2,7 +2,7 @@
 /** JOB-PU15 — after the daily cut-off a request for tomorrow is refused and the refusal names the earliest date; that date (one day
  *  further on) is accepted, so the earliest needed-by date the requester can have is a day later. */
 import { expect, test } from '@playwright/test';
-import { pickComboboxOption, signIn } from '../helpers';
+import { pickComboboxOption, signIn, exactly } from '../helpers';
 import { mrqSetup, sendForApproval } from '../support/mrqJobFixture';
 import { roleJobUser } from '../support/roleJobUser';
 import { runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
@@ -36,7 +36,7 @@ test('JOB-PU15 a request for tomorrow sent after the cut-off is refused naming t
     await page.goto('/material-requests/new');
     await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME));
     await pickComboboxOption(page, page, /^work order/i, new RegExp(wo.wo_number));
-    await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('2');
 
     // The needed-by date defaults to tomorrow: the cut-off has passed, so it is refused and the earliest date is named.

@@ -2,7 +2,7 @@
 /** AC-CUS-015 — goal: a planner turns a usage standard into a consumable plan for a work order, and a site user's request is checked against that plan: the form shows the generated figure with its source, asks for a reason when over it, and the request goes through. */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { signIn, requireServiceRoleKey } from '../helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from '../helpers';
 import { roleJobUser } from '../support/roleJobUser';
 import { SEED_PROJECT_ID, SEED_PROJECT_NAME, makeItem, runSuffix, userClient } from '../support/stockFixture';
 import { openWorkOrderArea } from '../support/workOrderArea';
@@ -65,7 +65,7 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     await signIn(page, 'admin@acme.test');
     await page.goto('/stock/usage-standards');
     await page.getByRole('button', { name: 'New standard' }).click();
-    await page.getByLabel(/^Consumable/).selectOption({ label: `${rod.code} · ${rod.name}` });
+    await pickComboboxOption(page, page, /^Consumable/, exactly(rod.name), rod.code);
     await page.getByLabel(/^Unit of work/).fill(unit);
     await page.getByLabel(/^Contract line code starts with/).fill('WLD');
     await page.getByLabel(/^Quantity per unit of work/).fill('0.05');
@@ -87,7 +87,7 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
 
     // Planner: a consumable no standard covers is added with its reason.
     await plan.getByRole('button', { name: 'Add item' }).click();
-    await page.getByLabel(/^Item/).selectOption({ label: `${gas.code} · ${gas.name}` });
+    await pickComboboxOption(page, page, /^Item/, exactly(gas.name), gas.code);
     await page.getByLabel(/^Planned quantity/).fill('3');
     await page.getByLabel(/^Why is this different/).fill('Site gas, no standard yet');
     await page.getByRole('button', { name: 'Save' }).click();
@@ -108,8 +108,8 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     await page.goto('/material-requests/new');
     await pick(page, /^project/i, SEED_PROJECT_NAME);
     await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
-    await page.getByLabel('Deliver to').selectOption({ label: `${site.code} · ${site.name}` });
-    await page.getByLabel(/^item/i).selectOption({ label: `${rod.code} · ${rod.name}` });
+    await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));
+    await pickComboboxOption(page, page, /^item/i, exactly(rod.name), rod.code);
     await page.getByLabel(/^quantity/i).fill('9');
     await expect(page.getByTestId('mrq-plan-qty')).toHaveText(/^8\.8\b/);
     await expect(page.getByTestId('mrq-plan-source')).toContainText('From usage standards');
