@@ -78,7 +78,7 @@ test('AC-IXD-TS-001 engineer saves (stays editable) then submits a week — Save
   await expect(footer.getByText(/enter hours to submit/i)).toBeVisible();
 
   // ── Step 3: Enter hours on a project ────────────────────────────────────────
-  await pickComboboxOption(page, page, /^Add a project$/, /P003/);
+  await pickComboboxOption(page, page, /^Add a project$/, /Acme Internal Platform/);
   await expect(page.locator('tbody tr').filter({ hasText: PROJECT_NAME })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('8');
