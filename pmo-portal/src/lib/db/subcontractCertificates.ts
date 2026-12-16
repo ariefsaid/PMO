@@ -284,6 +284,8 @@ export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
 }
 
 export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
+/** Most procurement ids a typed title can match; a broader word narrows by typing more of it. */
+const SUBCONTRACT_PO_TITLE_MATCH_LIMIT = 200;
 
 /**
  * One server-searched page of the subcontract purchase-order picker: the same select and scope as
@@ -303,8 +305,15 @@ export async function searchSubcontractPos(
     .eq('procurements.is_subcontract', true);
   if (input.projectIds !== undefined) q = q.in('procurements.project_id', [...input.projectIds]);
   if (term) {
+    // PostgREST cannot OR a column of the order with a column of its embedded procurement, so the title match is
+    // read first as a bounded list of the subcontract procurements' ids and joined to the number match by id.
     const pattern = likeAny(term);
-    q = q.or(`po_number.ilike.${pattern},procurements.title.ilike.${pattern}`);
+    let pq = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('is_subcontract', true).ilike('title', pattern);
+    if (input.projectIds !== undefined) pq = pq.in('project_id', [...input.projectIds]);
+    const { data: titled, error: titleError } = await pq.limit(SUBCONTRACT_PO_TITLE_MATCH_LIMIT);
+    if (titleError) throwRpc(titleError);
+    const ids = ((titled ?? []) as Array<{ id: string }>).map((r) => r.id);
+    q = q.or(ids.length ? `po_number.ilike.${pattern},procurement_id.in.(${ids.join(',')})` : `po_number.ilike.${pattern}`);
   }
   const { data, error } = await q
     .order('created_at', { ascending: false })

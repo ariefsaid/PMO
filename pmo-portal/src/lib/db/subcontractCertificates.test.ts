@@ -11,6 +11,7 @@ const h = vi.hoisted(() => {
     in: [] as unknown[],
     is: [] as unknown[],
     or: [] as unknown[],
+    ilike: [] as unknown[],
     order: [] as unknown[],
     limit: [] as unknown[],
     range: [] as unknown[],
@@ -21,7 +22,7 @@ const h = vi.hoisted(() => {
     (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a);
     return builder;
   };
-  for (const k of ['select', 'eq', 'in', 'is', 'or', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'is', 'or', 'ilike', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(next());
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(next()); });
@@ -95,16 +96,19 @@ describe('subcontractCertificates DAL', () => {
       id: `po-${i}`, po_number: `PO-${i}`, work_order_id: null, currency: 'IDR',
       procurements: { title: `Title ${i}`, project_id: 'p1', vendor_id: 'v1', is_subcontract: true },
     }));
+    h.result.queue.push({ data: [{ id: 'proc-9' }], error: null });
     h.result.queue.push({ data, error: null });
 
     const page = await searchSubcontractPos({ query: ' 50%_"x ', offset: 25 });
 
-    expect(h.calls.from).toEqual(['purchase_orders']);
+    // the title match is read first (PostgREST cannot OR an embedded column), then joined to the number match by id
+    expect(h.calls.from).toEqual(['purchase_orders', 'procurements']);
+    expect(h.calls.ilike).toEqual([['title', '"%50\\%\\_\\"x%"']]);
     expect(h.calls.select[0]).toBe(
       'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
     );
     expect(h.calls.eq).toContainEqual(['procurements.is_subcontract', true]);
-    expect(h.calls.or).toEqual(['po_number.ilike."%50\\%\\_\\"x%",procurements.title.ilike."%50\\%\\_\\"x%"']);
+    expect(h.calls.or).toEqual(['po_number.ilike."%50\\%\\_\\"x%",procurement_id.in.(proc-9)']);
     expect(h.calls.order).toEqual([['created_at', { ascending: false }], ['id', { ascending: true }]]);
     expect(h.calls.range).toEqual([[25, 25 + SUBCONTRACT_PO_SEARCH_PAGE_SIZE]]);
     expect(page.rows).toHaveLength(SUBCONTRACT_PO_SEARCH_PAGE_SIZE);
@@ -129,8 +133,9 @@ describe('subcontractCertificates DAL', () => {
   it('searchSubcontractPos reads the masked views when prices are hidden and throws on a read error', async () => {
     setHidePricesActive(true);
     h.result.queue.push({ data: [], error: null });
+    h.result.queue.push({ data: [], error: null });
     await searchSubcontractPos({ query: 'PO', offset: 0 });
-    expect(h.calls.from).toEqual(['purchase_orders_masked']);
+    expect(h.calls.from).toEqual(['purchase_orders_masked', 'procurements_masked']);
     expect(h.calls.select[0]).toContain('procurements:procurements_masked!purchase_orders_procurement_id_fkey!inner');
 
     h.result.queue.push({ data: null, error: { message: 'read failed', code: '42501' } });
