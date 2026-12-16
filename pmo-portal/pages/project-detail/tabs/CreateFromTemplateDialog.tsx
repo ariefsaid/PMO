@@ -2,43 +2,107 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
-import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { useApplyTaskTemplate, useTaskTemplate, useTaskTemplates, useTemplateRecords } from '@/src/hooks/useTaskTemplates';
+import { useApplyTaskTemplate, useTaskTemplate, useTemplatePickerSearch, useTemplateProjectRecord, useTemplateRecordSearch } from '@/src/hooks/useTaskTemplates';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { previewTemplate } from '@/src/lib/db/taskTemplates';
+import { previewTemplate, type TaskTemplateSummary, type TemplateRecord, type TemplateRecordType } from '@/src/lib/db/taskTemplates';
 import { formatIsoDay } from '@/src/lib/format';
 import { recordTypeLabel } from '@/src/lib/taskTemplateLabels';
 
+type DialogProps = { projectId: string; onClose: () => void };
+
+function TemplateRecordPicker({ projectId, recordType, value, onChoose }: {
+  projectId: string;
+  recordType: Exclude<TemplateRecordType, 'project'>;
+  value: TemplateRecord | null;
+  onChoose: (record: TemplateRecord) => void;
+}) {
+  const { t } = useTranslation(['tasks', 'project']);
+  const records = useTemplateRecordSearch(projectId, recordType);
+  const toOption = (row: TemplateRecord): ComboboxOption => {
+    if (!row.claim) return { value: row.id, label: row.label };
+    const kind = row.claim.kind === 'down_payment'
+      ? t('project:projectDetail.billing.claims.kind.downPayment', 'Down payment')
+      : t('project:projectDetail.billing.claims.kind.progress', 'Progress');
+    const time = row.claim.createdAt.slice(11, 19);
+    return { value: row.id, label: `${kind} · ${formatIsoDay(row.label)} · ${time} UTC` };
+  };
+  const options = records.rows.map(toOption);
+
+  return (
+    <Combobox searchSurface="task-template-record-picker" module="tasks"
+      id="ttpl-apply-record"
+      label={recordTypeLabel(t, recordType)}
+      required
+      value={value?.id ?? null}
+      selectedOption={value ? toOption(value) : null}
+      onChange={(id) => {
+        const row = records.rows.find((r) => r.id === id);
+        if (row) onChoose(row);
+      }}
+      placeholder={t('templates.chooseRecord', 'Choose one')}
+      emptyMessage={(query) => query ? undefined : t('templates.noRecords', 'None on this project')}
+      searchPlaceholder={recordType === 'claim' ? t('templates.searchClaims', 'Search by date (YYYY-MM-DD)…')
+        : t('templates.searchRecords', 'Search by number or title…')}
+      noun={t('templates.recordNoun', 'record')}
+      nounPlural={t('templates.recordsNoun', 'records')}
+      serverSearch={{
+        options,
+        status: records.status,
+        onQueryChange: records.onQueryChange,
+        onOpenChange: records.onOpenChange,
+        onRetry: records.onRetry,
+        hasMore: records.hasMore,
+        onLoadMore: records.onLoadMore,
+        moreLabel: t('templates.moreRecords', 'Show more records'),
+        announcement: records.status === 'ready' ? t('templates.foundRecords', { count: options.length, defaultValue_one: '{{count}} record found', defaultValue_other: '{{count}} records found' }) : undefined,
+      }}
+    />
+  );
+}
+
 /**
  * Tasks tab › Create › Create from template (#3194, FR-TTPL-051): pick an active template, the record it is about when it is
- * not this project, see what will be created, then create it. The preview is display only; apply_task_template decides
- * owners, dates and who may apply, and the toast reports its counts.
+ * not this project, see what will be created, then create it. Both pickers search their source on the server a bounded
+ * page at a time (#3551), so a template or record beyond the first page stays reachable by its name, number or day. The
+ * preview is display only; apply_task_template decides owners, dates and who may apply, and the toast reports its counts.
  */
-const CreateFromTemplateDialog: React.FC<{ projectId: string; onClose: () => void }> = ({ projectId, onClose }) => {
+function TemplateDialog({ projectId, onClose }: DialogProps) {
   const { t } = useTranslation('tasks');
   const { toast } = useToast();
   const today = useOrgToday();
-  const templates = useTaskTemplates();
-  const [templateId, setTemplateId] = useState('');
-  const [chosenRecord, setChosenRecord] = useState('');
+  const [chosenTemplate, setChosenTemplate] = useState<TaskTemplateSummary | null>(null);
+  const [chosenRecord, setChosenRecord] = useState<TemplateRecord | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const active = useMemo(() => (templates.data ?? []).filter((x) => !x.archivedAt), [templates.data]);
-  const summary = active.find((x) => x.id === templateId) ?? null;
-  const template = useTaskTemplate(templateId || null);
-  const records = useTemplateRecords(projectId, summary?.recordType ?? null);
+  const templates = useTemplatePickerSearch();
+  const templateOptions: ComboboxOption[] = useMemo(
+    () => templates.rows.map((x) => ({ value: x.id, label: `${x.name} · ${recordTypeLabel(t, x.recordType)}` })),
+    [templates.rows, t],
+  );
+  const templateId = chosenTemplate?.id ?? null;
+  const template = useTaskTemplate(templateId);
+  const isProject = chosenTemplate?.recordType === 'project';
+  const projectRecord = useTemplateProjectRecord(projectId, isProject);
   const { data: people } = useAssignableProfiles();
   const apply = useApplyTaskTemplate(projectId);
-  const isProject = summary?.recordType === 'project';
-  const recordId = isProject ? projectId : chosenRecord;
-  const record = (records.data ?? []).find((r) => r.id === recordId) ?? null;
+  const recordId = isProject ? projectId : chosenRecord?.id;
+  const record = isProject ? projectRecord.data : chosenRecord;
   const preview = template.data && record ? previewTemplate(template.data.tasks, record, people ?? [], today) : null;
   const nameOf = (id: string) => people?.find((p) => p.id === id)?.full_name ?? '';
   const lineOf = (key: string) => (preview?.findIndex((x) => x.key === key) ?? -1) + 1;
+
+  const pickTemplate = (id: string) => {
+    const row = templates.rows.find((x) => x.id === id);
+    if (!row || id === templateId) return;
+    setChosenTemplate(row);
+    setChosenRecord(null);
+    setSubmitError(null);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,22 +127,38 @@ const CreateFromTemplateDialog: React.FC<{ projectId: string; onClose: () => voi
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={apply.isPending} submitError={submitError}
       submitDisabled={!templateId || !recordId} dirty={Boolean(templateId)}>
       <div className="space-y-4">
-        {templates.isError ? <ListState variant="error" title={t('templates.loadError', "Couldn't load the task templates")} onRetry={() => void templates.refetch()} />
-          : templates.isPending ? <ListState variant="loading" rows={1} />
-          : active.length === 0 ? <ListState variant="empty" title={t('templates.noneToApply', 'No task templates yet. An Admin adds them in Administration.')} />
-          : (
-            <SelectField id="ttpl-apply-template" label={t('templates.templateLabel', 'Template')} required value={templateId}
-              onChange={(v) => { setTemplateId(v); setChosenRecord(''); }} placeholder={t('templates.chooseTemplate', 'Choose a template')}
-              options={active.map((x) => ({ value: x.id, label: `${x.name} · ${recordTypeLabel(t, x.recordType)}` }))} />
-          )}
-        {summary && !isProject && (
-          records.isError ? <ListState variant="error" title={t('templates.recordsError', "Couldn't load this project's records")} onRetry={() => void records.refetch()} />
-            : (
-              <SelectField id="ttpl-apply-record" label={recordTypeLabel(t, summary.recordType)} required value={chosenRecord}
-                onChange={setChosenRecord} disabled={records.isPending}
-                placeholder={records.data && records.data.length === 0 ? t('templates.noRecords', 'None on this project') : t('templates.chooseRecord', 'Choose one')}
-                options={(records.data ?? []).map((r) => ({ value: r.id, label: r.label }))} />
-            )
+        <Combobox searchSurface="task-template-picker" module="tasks"
+          id="ttpl-apply-template"
+          label={t('templates.templateLabel', 'Template')}
+          required
+          value={templateId}
+          selectedOption={chosenTemplate ? { value: chosenTemplate.id, label: `${chosenTemplate.name} · ${recordTypeLabel(t, chosenTemplate.recordType)}` } : null}
+          onChange={pickTemplate}
+          placeholder={t('templates.chooseTemplate', 'Choose a template')}
+          searchPlaceholder={t('templates.searchTemplates', 'Search templates…')}
+          noun={t('templates.templateNoun', 'template')}
+          nounPlural={t('templates.templatesNoun', 'templates')}
+          emptyMessage={(query) => query ? undefined : t('templates.noneToApply', 'No task templates yet. An Admin adds them in Administration.')}
+          serverSearch={{
+            options: templateOptions,
+            status: templates.status,
+            onQueryChange: templates.onQueryChange,
+            onOpenChange: templates.onOpenChange,
+            onRetry: templates.onRetry,
+            hasMore: templates.hasMore,
+            onLoadMore: templates.onLoadMore,
+            moreLabel: t('templates.moreTemplates', 'Show more templates'),
+            announcement: templates.status === 'ready' ? t('templates.foundTemplates', { count: templateOptions.length, defaultValue_one: '{{count}} template found', defaultValue_other: '{{count}} templates found' }) : undefined,
+          }}
+        />
+        {chosenTemplate && chosenTemplate.recordType !== 'project' && (
+          <TemplateRecordPicker
+            key={chosenTemplate.id}
+            projectId={projectId}
+            recordType={chosenTemplate.recordType}
+            value={chosenRecord}
+            onChoose={setChosenRecord}
+          />
         )}
         {preview && (
           <section aria-labelledby="ttpl-preview-heading">
@@ -102,5 +182,9 @@ const CreateFromTemplateDialog: React.FC<{ projectId: string; onClose: () => voi
       </div>
     </EntityFormModal>
   );
-};
-export default CreateFromTemplateDialog;
+}
+
+export default function CreateFromTemplateDialog(props: DialogProps) {
+  const orgId = useOrgId();
+  return <TemplateDialog key={JSON.stringify([orgId, props.projectId])} {...props} />;
+}
