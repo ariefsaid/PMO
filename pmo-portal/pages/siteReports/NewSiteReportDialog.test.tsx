@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -8,7 +9,7 @@ const h = vi.hoisted(() => ({
   userId: 'u1', save: vi.fn(),
   people: [{ id: 'p1', name: 'Roster person', code: 'P-1' }] as unknown[],
   projects: { data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }] as unknown[] | undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
-  wo: vi.fn(),
+  wo: vi.fn(), orderById: vi.fn(),
   crews: [{ id: 'c1', code: 'CR-1', name: 'Other crew', field_controller_id: 'u9' }, { id: 'c2', code: 'CR-2', name: 'Own crew', field_controller_id: 'u1' }] as unknown[],
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
@@ -17,7 +18,16 @@ vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows
 vi.mock('@/src/hooks/useDailySiteReports', () => ({ useDailySiteReportMutations: () => ({ save: { mutateAsync: h.save, isPending: false } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   workOrder: { list: (id: string) => h.wo(id) },
-  dailySiteReport: { listLinkPeople: async () => h.people },
+  dailySiteReport: {
+    listLinkPeople: async () => h.people,
+    searchWorkOrders: async ({ projectId, query, offset }: { projectId: string; query: string; offset: number }) => {
+      const rows: typeof ISSUED = await h.wo(projectId, query, offset);
+      const matches = rows.filter((r) => !['Closed', 'Cancelled'].includes(r.status)
+        && [r.wo_number, r.title].some((label) => label.toLowerCase().includes(query.toLowerCase())));
+      return { rows: matches.slice(offset, offset + 25), hasMore: matches.length > offset + 25 };
+    },
+    getWorkOrderChoice: (projectId: string, id: string) => h.orderById(projectId, id),
+  },
 } }));
 
 import { NewSiteReportDialog } from './NewSiteReportDialog';
@@ -41,16 +51,18 @@ const open = async () => {
   const onCreated = vi.fn();
   const view = render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider>);
   await pickProject(user, 'p1');
-  await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
-  await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
+  await pickOption(await readyOrder(), /WO-1/);
   return { user, onCreated, view };
 };
 
+const order = () => screen.getByRole('combobox', { name: /Work order/ });
+const readyOrder = () => waitFor(() => { expect(order()).toBeEnabled(); return order(); });
 const ISSUED = [{ id: 'w1', wo_number: 'WO-1', title: 'Pipe run', status: 'Issued' }];
 beforeEach(() => {
   h.userId = 'u1'; h.save = vi.fn().mockResolvedValue('r1'); window.localStorage.clear();
   h.projects = { data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
   h.wo = vi.fn(async () => ISSUED);
+  h.orderById = vi.fn(async (_projectId, id) => ISSUED.find((r) => r.id === id) ?? null);
 });
 
 describe('NewSiteReportDialog crew', () => {
@@ -88,11 +100,59 @@ describe('NewSiteReportDialog crew', () => {
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
 
 describe('NewSiteReportDialog choice lists (#3546)', () => {
+  it('searches beyond the first page and keeps only orders for the current project', async () => {
+    const target = { id: 'late', wo_number: 'WO-99', title: 'Far end', status: 'Issued' };
+    h.wo = vi.fn(async (projectId) => projectId === 'p1'
+      ? [...Array.from({ length: 25 }, (_, i) => ({ id: `w${i}`, wo_number: `WO-${i}`, title: 'Pipe run', status: 'Issued' })), target,
+        { id: 'closed', wo_number: 'C-1', title: 'Far end', status: 'Closed' }]
+      : ISSUED);
+    h.projects.data = [...h.projects.data!, { id: 'p2', name: 'Second project' }];
+    mount();
+    const user = userEvent.setup();
+    await pickProject(user, 'p1');
+    await user.click(await readyOrder());
+    expect(await screen.findByRole('button', { name: 'Show more work orders' })).toBeInTheDocument();
+    await user.type(screen.getByRole('combobox', { name: /search/i }), 'far end');
+    expect(await screen.findByRole('option', { name: 'WO-99 · Far end' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await user.click(screen.getByRole('option', { name: 'WO-99 · Far end' }));
+    expect(h.wo).toHaveBeenCalledWith('p1', 'far end', 0);
+    expect(order()).toHaveTextContent('WO-99 · Far end');
+    await pickProject(user, 'p1');
+    expect(order()).toHaveTextContent('WO-99 · Far end');
+    await pickProject(user, 'p2');
+    expect(await optionNames(await readyOrder())).toEqual(['WO-1 · Pipe run']);
+    expect(order()).toHaveTextContent('Choose a work order');
+  });
 
+  it('shows loading when a failed typed search is retried and then shows the recovered choices', async () => {
+    let finish!: (rows: typeof ISSUED) => void;
+    const waiting = new Promise<typeof ISSUED>((resolve) => { finish = resolve; });
+    const search = vi.fn().mockRejectedValueOnce(new Error('offline')).mockReturnValueOnce(waiting);
+    h.wo = vi.fn((_projectId: string, query: string) => query ? search() : Promise.resolve(ISSUED));
+    mount();
+    const user = userEvent.setup();
+    const project = screen.getByRole('combobox', { name: 'Project' });
+    await pickProject(user, 'p1');
+    await waitFor(() => {
+      expect(project).toHaveAttribute('aria-expanded', 'false');
+      expect(project).toHaveFocus();
+    });
+    await user.click(await readyOrder());
+    const popup = within(await screen.findByRole('dialog', { name: 'Work order' }));
+    await user.type(await popup.findByRole('combobox', { name: 'Search work orders' }), 'pipe');
 
+    expect(await popup.findByRole('alert')).toHaveTextContent("Couldn't load work orders.");
+    expect(search).toHaveBeenCalledTimes(1);
+    await user.click(popup.getByRole('button', { name: 'Retry' }));
+    expect(await popup.findByTestId('combo-loading')).toBeVisible();
+    expect(popup.queryByRole('alert')).not.toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(2);
 
-
-
+    await act(async () => finish(ISSUED));
+    expect(await popup.findByRole('option', { name: 'WO-1 · Pipe run' })).toBeVisible();
+    expect(popup.queryByTestId('combo-loading')).not.toBeInTheDocument();
+  });
 
   it('keeps a work order retry beside its field and focused while the choices reload', async () => {
     let finish!: (rows: typeof ISSUED) => void;
@@ -110,8 +170,8 @@ describe('NewSiteReportDialog choice lists (#3546)', () => {
     await user.keyboard('{Enter}');
     expect(h.wo).toHaveBeenCalledTimes(2);
     finish(ISSUED);
-    expect(await screen.findByRole('option', { name: /WO-1/ })).toBeInTheDocument();
-    expect(order).toHaveFocus();
+    await waitFor(() => expect(order).toHaveFocus());
+    expect(await optionNames(order)).toEqual(['WO-1 · Pipe run']);
     expect(h.save).not.toHaveBeenCalled();
   });
 
@@ -127,7 +187,7 @@ describe('NewSiteReportDialog choice lists (#3546)', () => {
     expect(screen.queryByRole('option', { name: 'No open work orders' })).not.toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
+    expect(await optionNames(await readyOrder())).toEqual(['WO-1 · Pipe run']);
     expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent('Pipeline');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Work date/)).toHaveValue('1 Dec 2026');
@@ -138,7 +198,7 @@ describe('NewSiteReportDialog choice lists (#3546)', () => {
     mount();
     const user = userEvent.setup();
     await pickProject(user, 'p1');
-    expect(await screen.findByRole('option', { name: 'No open work orders' })).toBeInTheDocument();
+    await waitFor(() => expect(order()).toHaveTextContent('No open work orders'));
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
@@ -150,11 +210,10 @@ describe('NewSiteReportDialog choice lists (#3546)', () => {
     const user = userEvent.setup();
     await pickProject(user, 'p1');
     await pickProject(user, 'p2');
-    await screen.findByRole('option', { name: /WO-2/ });
+    expect(await optionNames(await readyOrder())).toEqual(['WO-2 · Other']);
     release(ISSUED);
     await Promise.resolve();
-    expect(screen.queryByRole('option', { name: /WO-1/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /WO-2/ })).toBeInTheDocument();
+    expect(await optionNames(await readyOrder())).toEqual(['WO-2 · Other']);
   });
 });
 
@@ -196,7 +255,7 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
     first.view.unmount();
     const view = again();
     expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent('Pipeline');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('WO-1 · Pipe run'));
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('Other crew');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalled());
@@ -220,18 +279,38 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
     expect(screen.getByRole('combobox', { name: /Project/ })).not.toHaveTextContent('Pipeline');
   });
 
-  it('a saved work order that is no longer open, a person who left and an archived crew count as empty; "No crew" stays', async () => {
+  it('shows the saved closed work order but prevents starting a report with it', async () => {
+    h.orderById.mockResolvedValue({ id: 'w-closed', wo_number: 'WO-OLD', title: 'Completed work', status: 'Closed' });
     seed({ workOrderId: 'w-closed', crewId: 'c-archived', personId: 'gone' });
     again();
-    await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
-    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('');
+    expect(await optionNames(await readyOrder())).toEqual(['WO-1 · Pipe run']);
+    await waitFor(() => expect(order()).toHaveTextContent('WO-OLD · Completed work'));
+    expect(screen.getByRole('button', { name: 'Start report' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('Own crew');
+  });
+
+  it('keeps a valid saved order named and usable while searching for other orders', async () => {
+    h.orderById.mockResolvedValue({ id: 'off-page', wo_number: 'WO-99', title: 'Far end', status: 'Issued' });
+    seed({ workOrderId: 'off-page' });
+    mount();
+    const field = order();
+    await waitFor(() => expect(field).toHaveTextContent('WO-99 · Far end'));
+    expect(h.orderById).toHaveBeenCalledWith('p1', 'off-page');
+    const user = userEvent.setup();
+    await user.click(field);
+    await user.type(await screen.findByRole('combobox', { name: /search/i }), 'pipe');
+    await waitFor(() => expect(h.wo).toHaveBeenCalledWith('p1', 'pipe', 0));
+    expect(await screen.findByRole('option', { name: 'WO-1 · Pipe run' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'WO-99 · Far end' })).not.toBeInTheDocument();
+    expect(field).toHaveTextContent('WO-99 · Far end');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Start report' })).toBeEnabled();
   });
 
   it('a saved "No crew" with a person is restored as chosen', async () => {
     seed({ workOrderId: 'w1', crewId: '', personId: 'p1' });
     again();
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('WO-1 · Pipe run'));
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Roster person'));
   });

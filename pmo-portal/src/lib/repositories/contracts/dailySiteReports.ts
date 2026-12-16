@@ -1,5 +1,5 @@
 import type {
-  DsrContractItem, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
+  DsrContractItem, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
   DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
 } from '@/src/lib/db/dailySiteReports';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
@@ -16,6 +16,10 @@ export interface DailySiteReportRepository {
   addListItem(kind: DsrListKind, label: string): Promise<void>;
   renameListItem(kind: DsrListKind, id: string, label: string): Promise<void>;
   setListItemArchived(kind: DsrListKind, id: string, archived: boolean): Promise<void>;
+  searchWorkOrders(input: { projectId: string; query: string; offset: number }): Promise<{ rows: DsrWorkOrderChoice[]; hasMore: boolean }>;
+  getWorkOrderChoice(projectId: string, id: string): Promise<DsrWorkOrderChoice | null>;
+  searchContractItems(input: { workOrderId: string; query: string; offset: number }): Promise<{ rows: DsrContractItem[]; hasMore: boolean }>;
+  getContractItems(workOrderId: string, ids: readonly string[]): Promise<DsrContractItem[]>;
   listContractItems(workOrderId: string): Promise<DsrContractItem[]>;
   /** The people a report may name when no crew applies (member-readable directory). */
   listLinkPeople(): Promise<DsrPersonOption[]>;

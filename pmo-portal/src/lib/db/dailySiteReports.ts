@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl, uploadThenRecord } from '@/src/lib/attachments';
@@ -210,12 +211,91 @@ export async function personName(id: string): Promise<string | null> {
   return (data as { name: string } | null)?.name ?? null;
 }
 
+const DSR_PICKER_PAGE_SIZE = 25;
+const WORK_ORDER_CHOICE_COLUMNS = 'id, wo_number, title, status';
+
+export interface DsrWorkOrderChoice {
+  id: string;
+  wo_number: string | null;
+  title: string;
+  status: string;
+}
+
+function pickerPage<T>(rows: T[]) {
+  return { rows: rows.slice(0, DSR_PICKER_PAGE_SIZE), hasMore: rows.length > DSR_PICKER_PAGE_SIZE };
+}
+
+export async function searchWorkOrders(input: { projectId: string; query: string; offset: number }) {
+  let query = supabase.from('work_orders').select(WORK_ORDER_CHOICE_COLUMNS)
+    .eq('project_id', input.projectId).not('status', 'in', '(Cancelled,Closed)');
+  const term = input.query.trim();
+  if (term) {
+    const pattern = likeAny(term);
+    query = query.or(`wo_number.ilike.${pattern},title.ilike.${pattern}`);
+  }
+  const { data, error } = await query.order('created_at', { ascending: false }).order('id')
+    .range(input.offset, input.offset + DSR_PICKER_PAGE_SIZE);
+  if (error) fail(error);
+  return pickerPage(data ?? []);
+}
+
+/** A restored order is named even when it has since closed. The dialog still checks eligibility. */
+export async function getWorkOrderChoice(projectId: string, id: string): Promise<DsrWorkOrderChoice | null> {
+  const { data, error } = await supabase.from('work_orders').select(WORK_ORDER_CHOICE_COLUMNS)
+    .eq('project_id', projectId).eq('id', id).maybeSingle();
+  if (error) fail(error);
+  return data;
+}
+
+const CONTRACT_ITEM_COLUMNS = 'id, boq_item_id, boq_items(item_code, description, unit, catalogue_item_id)';
+type ContractItemRow = {
+  id: string;
+  boq_item_id: string;
+  boq_items: { item_code: string; description: string; unit: string; catalogue_item_id: string | null } | null;
+};
+
+function contractItem(row: ContractItemRow): DsrContractItem {
+  return {
+    id: row.id, boq_item_id: row.boq_item_id, item_code: row.boq_items?.item_code ?? '',
+    description: row.boq_items?.description ?? '', unit: row.boq_items?.unit ?? '',
+    catalogue_item_id: row.boq_items?.catalogue_item_id ?? null,
+  };
+}
+
 /** The work order's contract items (work_order_lines + their BOQ line). */
 export async function listContractItems(workOrderId: string): Promise<DsrContractItem[]> {
-  const data = await fetchAllPages<{ id: string; boq_item_id: string; boq_items: { item_code: string; description: string; unit: string; catalogue_item_id: string | null } | null }>((from, to) =>
-    supabase.from('work_order_lines').select('id, boq_item_id, boq_items(item_code, description, unit, catalogue_item_id)').eq('work_order_id', workOrderId).order('id').range(from, to));
-  return data.map((r) => ({ id: r.id, boq_item_id: r.boq_item_id, item_code: r.boq_items?.item_code ?? '', description: r.boq_items?.description ?? '', unit: r.boq_items?.unit ?? '', catalogue_item_id: r.boq_items?.catalogue_item_id ?? null }))
-    .sort((a, b) => a.item_code.localeCompare(b.item_code) || (a.id < b.id ? -1 : 1));
+  const data = await fetchAllPages<ContractItemRow>((from, to) =>
+    supabase.from('work_order_lines').select(CONTRACT_ITEM_COLUMNS).eq('work_order_id', workOrderId).order('id').range(from, to));
+  return data.map(contractItem).sort((a, b) => a.item_code.localeCompare(b.item_code) || (a.id < b.id ? -1 : 1));
+}
+
+export async function searchContractItems(input: { workOrderId: string; query: string; offset: number }) {
+  const term = input.query.trim();
+  // The empty search preserves all visible work order lines, including lines whose BOQ details cannot be read.
+  const query = supabase.from('work_order_lines').select(CONTRACT_ITEM_COLUMNS).eq('work_order_id', input.workOrderId);
+  if (term) {
+    const pattern = likeAny(term);
+    query.or(`item_code.ilike.${pattern},description.ilike.${pattern}`, { referencedTable: 'boq_items' })
+      .not('boq_items', 'is', null);
+  }
+  const { data, error } = await query.order('boq_items(item_code)').order('id')
+    .range(input.offset, input.offset + DSR_PICKER_PAGE_SIZE);
+  if (error) fail(error);
+  return pickerPage((data ?? []).map(contractItem));
+}
+
+/** Read only the named lines, in bounded requests, independent of the current search. */
+export async function getContractItems(workOrderId: string, ids: readonly string[]): Promise<DsrContractItem[]> {
+  const uniqueIds = [...new Set(ids)];
+  const items: DsrContractItem[] = [];
+  for (let i = 0; i < uniqueIds.length; i += DSR_PICKER_PAGE_SIZE) {
+    const chunk = uniqueIds.slice(i, i + DSR_PICKER_PAGE_SIZE);
+    const { data, error } = await supabase.from('work_order_lines').select(CONTRACT_ITEM_COLUMNS)
+      .eq('work_order_id', workOrderId).in('id', chunk).limit(chunk.length);
+    if (error) fail(error);
+    items.push(...(data ?? []).map(contractItem));
+  }
+  return items;
 }
 
 /**
