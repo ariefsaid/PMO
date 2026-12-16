@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { login, signIn, waitForFonts } from '../helpers';
 import { formatExactMoney, formatShortMoney } from '../../src/lib/format';
 import { getActiveLocale, setActiveLocale } from '../../src/lib/locale/activeLocale';
-import { assertDashboardPaintAndDesktopAccount, assertRailNavWithinViewport, assertResponsiveRailAndDrawer, assertShortAccountMenu, expectMoneyFits } from '../support/layout-oracles';
+import { assertDashboardPaintAndDesktopAccount, assertRailNavWithinViewport, assertResponsiveRailAfterItLoads, assertShortAccountMenu, expectMoneyFits } from '../support/layout-oracles';
 import { registerFigureLayout } from '../support/figure-layout';
 import { registerLayoutSweep } from '../support/layout-sweep';
 import { overrideProfile, localePatch } from '../support/profile-override';
@@ -76,7 +76,7 @@ test('@layout AC-ACCT-005 short phone menu and larger text remain reachable', as
 test('@layout AC-1201 desktop shows the persistent rail; mobile hides it and the phone bar carries nav', async ({
   page,
 }) => {
-  await assertResponsiveRailAndDrawer(page, 'exec@acme.test');
+  await assertResponsiveRailAfterItLoads(page, 'exec@acme.test');
 });
 
 // UX-001: every persistent-rail nav link — Approvals included — stays inside the rail box and the
