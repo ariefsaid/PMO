@@ -402,6 +402,21 @@ export const Combobox: React.FC<ComboboxProps> = ({
                     if (e.key === 'ArrowDown' && ss?.hasMore && highlightedRef.current === options[options.length - 1]) {
                       ss.onLoadMore?.();
                     }
+                    // A disabled option stays listed (and readable) but the arrow keys do not stop on it: press the same arrow again until
+                    // the highlight reaches an enabled option, or stops moving at the end of the list.
+                    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.some((o) => o.disabled) && !(e.nativeEvent as { skipDisabled?: boolean }).skipDisabled) {
+                      const input = e.currentTarget;
+                      const key = e.key;
+                      const step = (left: number, before: ComboboxOption | undefined) => setTimeout(() => {
+                        const now = highlightedRef.current;
+                        if (left <= 0 || !now?.disabled || now === before) return;
+                        const again = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                        (again as unknown as { skipDisabled?: boolean }).skipDisabled = true;
+                        input.dispatchEvent(again);
+                        step(left - 1, now);
+                      }, 0);
+                      step(options.length, undefined);
+                    }
                   }}
                   className="w-full border-0 bg-transparent text-control text-foreground outline-none placeholder:text-muted-foreground"
                 />
