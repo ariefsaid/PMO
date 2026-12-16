@@ -94,7 +94,7 @@ describe('rented machine currency (#3561)', () => {
     await userEvent.type(screen.getByLabelText(/^Code/), 'CR-9');
     await userEvent.type(screen.getByLabelText(/^Name/), 'Crane 9');
     await userEvent.selectOptions(screen.getByLabelText('Owned or rented'), 'rented');
-    await userEvent.selectOptions(screen.getByLabelText(/Vendor/), 'v1');
+    await pickOption(screen.getByLabelText(/Vendor/), 'Rental Co');
     await userEvent.type(screen.getByRole('textbox', { name: /^Rate/ }), '1500000');
     await userEvent.type(screen.getByLabelText(/Rental start/), '2 Nov 2026');
     await userEvent.tab();
