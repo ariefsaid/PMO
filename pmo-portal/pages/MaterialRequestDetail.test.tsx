@@ -24,11 +24,14 @@ const h = vi.hoisted(() => ({
   userId: 'u-approver',
   keepers: [{ warehouse_id: 'w1', user_id: 'u-approver' }] as unknown[],
   decide: { mutateAsync: vi.fn(), isPending: false },
+  doc: { data: undefined as unknown, isPending: false },
+  purchases: { data: [] as unknown[], isPending: false, isError: false },
 }));
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: () => h.req,
   useStepPins: () => h.pins,
+  useRequestPurchaseLines: () => h.purchases,
   useWaitingForMe: () => h.waiting,
   useDeliveryNoteSettings: () => h.dnSettings,
   useMaterialRequestMutations: () => ({
@@ -36,6 +39,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
+  useStockDocument: () => h.doc,
   useStockWarehouses: () => ({ data: [{ id: 'w1', code: 'MAIN', name: 'Main store', kind: 'central', archived_at: null }] }),
   useStockKeepers: () => ({ data: h.keepers }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.keepers as { user_id: string; warehouse_id: string }[], h.userId),
@@ -50,6 +54,7 @@ vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
+vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-01' }));
 
 import MaterialRequestDetailPage from './MaterialRequestDetail';
 import { setOrgRoleNames } from '@/src/hooks/useOrgRoleNames';
@@ -352,6 +357,58 @@ describe('material request detail', () => {
       };
       renderPage();
       expect(screen.queryByRole('button', { name: 'Print delivery note' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('#3589 where it stands', () => {
+    const posted = (qty: string) => ({ data: { status: 'Posted', posted_at: '2026-11-28T03:00:00Z', lines: [{ item_id: 'i1', quantity: qty }] }, isPending: false });
+    beforeEach(() => { h.doc = { data: undefined, isPending: false }; h.purchases = { data: [], isPending: false, isError: false }; });
+
+    it('names who holds a pending request, since when, and how late it is in words', () => {
+      h.req = { ...h.req as object, data: request({ events: [{ id: 'e1', action: 'approved', fromStatus: null, toStatus: null, stepPosition: 1, actorId: 'u-away', actedFor: null, reason: null, createdAt: '2026-11-19T09:00:00Z' }] }) };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent(/Check 2/);
+      expect(screen.getByTestId('mrq-trace-since')).toHaveTextContent('12 days');
+      expect(screen.getByTestId('mrq-trace-late')).toHaveTextContent('Late by 6 days: needed by');
+    });
+
+    it('shows a short delivery per line with what is still outstanding, and is no longer late', () => {
+      h.req = { ...h.req as object, data: request({ status: 'fulfilled', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = posted('8');
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('Delivered on');
+      expect(screen.getByTestId('mrq-trace-short')).toHaveTextContent('1 item arrived short');
+      expect(screen.queryByTestId('mrq-trace-late')).toBeNull();
+      expect(screen.getByRole('columnheader', { name: 'Delivered' })).toBeInTheDocument();
+      expect(screen.getByTestId('mrq-line-outstanding')).toHaveTextContent(/4\s*Short/);
+    });
+
+    it('shows a draft transfer as still to send, with no outstanding column yet', () => {
+      h.req = { ...h.req as object, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = { data: { status: 'Draft', posted_at: null, lines: [{ item_id: 'i1', quantity: '12' }] }, isPending: false };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('With the stock keeper to post the delivery');
+      expect(screen.getByRole('columnheader', { name: 'To send' })).toBeInTheDocument();
+      expect(screen.queryByRole('columnheader', { name: 'Outstanding' })).toBeNull();
+    });
+
+    it('lists purchases ordering the item for this work order with a link and no price', () => {
+      h.purchases = { data: [{ procurementId: 'pc1', number: 'PO-0007', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20 }], isPending: false, isError: false };
+      renderPage();
+      const box = screen.getByTestId('mrq-trace-purchases');
+      expect(screen.getByRole('link', { name: 'PO-0007' })).toHaveAttribute('href', '/procurement/pc1');
+      expect(box).toHaveTextContent('orders 20');
+      expect(box).toHaveTextContent('What has arrived against a purchase shows on the purchase itself.');
+      expect(box.textContent).not.toMatch(/\bRp\b|\bIDR\b|\$|\bprice\b|\btotal\b/i);
+    });
+
+    it('says plainly when no purchase is visible, and when the read fails', () => {
+      const { unmount } = renderPage();
+      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('No purchase you can see orders these items for this work order.');
+      unmount();
+      h.purchases = { data: [], isPending: false, isError: true };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('Purchases could not be read just now.');
     });
   });
 });

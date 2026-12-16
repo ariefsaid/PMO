@@ -29,6 +29,8 @@ import { RequestStatusPill, RequestWorkOrder, StepStatusPill } from './materialR
 import { useLabels, useRefusalText, useUserNames } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { ManifestNumber } from './materialRequests/ManifestNumber';
+import { RequestTrace, useRequestDocument } from './materialRequests/RequestTrace';
+import { lineDelivery } from './materialRequests/traceRules';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
@@ -48,6 +50,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   // still loading when the dialog opens suspends the route and re-mounts this page, losing the open dialog (#2685, SPA arrival).
   const { t } = useTranslation(['materialRequests', 'stock']);
   const { t: tc } = useTranslation('common');
+  const { t: tt } = useTranslation('materialTrace');
   const { requestId } = useParams();
   const navigate = useNavigate();
   const returnState = useLocation().state as Record<string, unknown> | null;
@@ -84,6 +87,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [source, setSource] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const { doc } = useRequestDocument({ transferDocumentId: r?.transferDocumentId ?? null });
 
   if (q.isPending) return <ListState variant="loading" rows={4} />;
   const req = q.data;
@@ -123,6 +127,18 @@ const MaterialRequestDetailPage: React.FC = () => {
     { key: 'plan', header: t('form.figures.plan', 'Plan'), align: 'num', size: 136, cell: (l) => qty(l.planQty, l) },
     { key: 'prior', header: t('form.figures.prior', 'Requested before'), align: 'num', size: 152, cell: (l) => (l.planQty === null ? null : qty(l.priorQty ?? 0, l)) },
     { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
+    // #3589: what the transfer document carries for the item, then what is still owed once it is posted, in words as well as figures.
+    ...(doc && doc.status !== 'Cancelled' ? [
+      { key: 'delivered', header: doc.status === 'Draft' ? tt('lines.toSend', 'To send') : tt('lines.delivered', 'Delivered'), align: 'num', size: 136, cell: (l: RequestLine) => qty(lineDelivery(l, doc).onDocument, l) },
+      ...(doc.status === 'Posted' ? [{ key: 'outstanding', header: tt('lines.outstanding', 'Outstanding'), align: 'num', size: 152, cell: (l: RequestLine) => {
+        const d = lineDelivery(l, doc);
+        const n = formatQuantity(String((d.onDocument ?? 0) - l.quantity), getNumberLocale());
+        return <span data-testid="mrq-line-outstanding" className={cn('block text-right', d.state === 'short' && 'font-medium text-warning-foreground')}>
+          {qty(d.outstanding, l, d.state === 'short')}
+          <span className="block text-control font-normal">{d.state === 'short' ? tt('lines.short', 'Short') : d.state === 'over' ? tt('lines.over', 'Over by {{qty}}', { qty: `${n} ${l.unitCode ?? ''}`.trim() }) : tt('lines.full', 'In full')}</span>
+        </span>;
+      } } as Column<RequestLine>] : []),
+    ] as Column<RequestLine>[] : []),
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
   // The request's own destination is never a source: stock cannot be sent to the place it leaves from.
@@ -192,6 +208,7 @@ const MaterialRequestDetailPage: React.FC = () => {
 
       <RecordStack>
         {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
+        <RequestTrace req={req} waitingLine={waitingLine} requesterName={name(req.createdBy)} />
         {req.borrowing?.borrowing && <RequestBorrowingNotice borrowing={req.borrowing} />}
         {req.transferDocumentId && (
           <RecordSection title={t('detail.transfer', 'Delivery')}>

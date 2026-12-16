@@ -1,0 +1,47 @@
+{
+  "docUnreadable": "You cannot open the delivery document, so delivered quantities are not shown.",
+  "holder": {
+    "approver": "With the approver",
+    "done": "Delivered on {{date}}",
+    "keeperPost": "With the stock keeper to post the delivery",
+    "keeperSend": "With the stock keeper to choose the warehouse and send",
+    "requester": "With {{name}}, the requester, to send for approval",
+    "stopped": "Stopped: {{status}}"
+  },
+  "late_one": "Late by {{count}} day: needed by {{date}}",
+  "late_other": "Late by {{count}} days: needed by {{date}}",
+  "lines": {
+    "delivered": "Delivered",
+    "full": "In full",
+    "outstanding": "Outstanding",
+    "over": "Over by {{qty}}",
+    "short": "Short",
+    "toSend": "To send"
+  },
+  "purchases": {
+    "error": "Purchases could not be read just now. Open Procurement on the project to look.",
+    "loading": "Looking for purchases…",
+    "none": "No purchase you can see orders these items for this work order.",
+    "orders": "orders {{amount}} of {{item}}",
+    "receivedGap": "What has arrived against a purchase shows on the purchase itself.",
+    "title": "Purchases for these items on this work order"
+  },
+  "short_one": "{{count}} item arrived short. Items shows what is still outstanding.",
+  "short_other": "{{count}} items arrived short. Items shows what is still outstanding.",
+  "since": {
+    "days_one": "Since {{date}}, {{count}} day",
+    "days_other": "Since {{date}}, {{count}} days",
+    "today": "Since today"
+  },
+  "stage": {
+    "approval": "Approval",
+    "receive": "Site receives",
+    "request": "Requested",
+    "send": "Stock keeper sends"
+  },
+  "title": "Where it stands",
+  "list": {
+    "late_one": "Late {{count}} day",
+    "late_other": "Late {{count}} days"
+  }
+}

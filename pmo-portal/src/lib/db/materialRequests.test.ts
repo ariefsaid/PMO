@@ -432,3 +432,21 @@ describe('#2687 delivery note settings', () => {
     ]);
   });
 });
+
+describe('#3589 purchases for a request read through the price-masked views only', () => {
+  it('reads masked purchase lines for the work order and items, then masked purchase heads, and asks for no price', async () => {
+    // One canned answer serves both reads: the row doubles as a purchase line and as its purchase head.
+    h.result.value = { data: [{ id: 'pc1', procurement_id: 'pc1', stock_item_id: 'i1', quantity: '20', pr_number: 'PR-1', po_number: 'PO-7', title: 'Cement', status: 'Ordered', needed_by: null }], error: null };
+    const rows = await materialRequestRepository.purchaseLines('wo1', ['i1']);
+    expect(h.calls.from).toEqual(['procurement_items_masked', 'procurements_masked']);
+    expect(h.calls.eq).toContainEqual(['work_order_id', 'wo1']);
+    expect(h.calls.in).toContainEqual(['stock_item_id', ['i1']]);
+    for (const columns of h.calls.select) expect(String(columns)).not.toMatch(/amount|rate|price|total/);
+    expect(rows).toEqual([{ procurementId: 'pc1', number: 'PO-7', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20 }]);
+  });
+
+  it('reads nothing for a request with no items', async () => {
+    expect(await dal.listRequestPurchaseLines('wo1', [])).toEqual([]);
+    expect(h.calls.from).toEqual([]);
+  });
+});

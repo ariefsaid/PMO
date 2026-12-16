@@ -20,6 +20,8 @@ import { formatDay } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { RequestStatusPill, RequestWorkOrder } from './materialRequests/shared';
 import { useLabels } from './materialRequests/useMaterialRequestText';
+import { lateDaysOf } from './materialRequests/traceRules';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { MATERIAL_REQUESTS_LIST_ID, waitingMaterialRequestSearchMatches } from './my-work/materialRequestsList';
 import { ListFilterChips } from './lists/ListFilterChips';
 
@@ -30,11 +32,19 @@ type GroupBy = 'none' | 'status' | 'workOrder' | 'project';
 type WaitingListRow = WaitingStep & { header: MaterialRequestHeaderRow | undefined };
 
 /** Material requests (#2524): every request the caller can see, and the steps waiting for them. */
+/** The needed-by day, with the days late in words under it when the request is still open past it (#3589). */
+const NeededBy: React.FC<{ neededBy: string | null; late: number | null }> = ({ neededBy, late }) => {
+  const { t } = useTranslation('materialTrace');
+  return <>{formatDay(neededBy)}{late !== null && <span className="block text-control font-medium text-warning-foreground" data-testid="mrq-list-late">
+    {t('list.late', { count: late, defaultValue_one: 'Late {{count}} day', defaultValue_other: 'Late {{count}} days' })}</span>}</>;
+};
+
 const MaterialRequestsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
   const navigate = useNavigate();
   const may = usePermission();
   const labels = useLabels();
+  const today = useOrgToday();
   const { values, setFilters } = useUrlFilters(['view', 'status', 'workOrderId', 'neededFrom', 'neededTo', 'q', 'page']);
   const view: View = values.view === 'all' ? 'all' : 'waiting';
   const status = STATUSES.find((candidate) => candidate === values.status) ?? '';
@@ -110,11 +120,11 @@ const MaterialRequestsPage: React.FC = () => {
       cell: (row) => row.header ? <RequestWorkOrder workOrderId={row.header.workOrderId} projectId={row.header.projectId} workOrder={row.header.workOrder} compact /> : '—',
       sortValue: (row) => row.header?.workOrder?.wo_number ?? row.header?.workOrder?.title,
       exportValue: (row) => row.header?.workOrder ? [row.header.workOrder.wo_number, row.header.workOrder.title].filter(Boolean).join(' · ') : '' },
-    { key: 'needed', header: t('list.columns.neededBy', 'Needed by'), cell: (row) => formatDay(row.header?.neededBy ?? null),
+    { key: 'needed', header: t('list.columns.neededBy', 'Needed by'), cell: (row) => <NeededBy neededBy={row.header?.neededBy ?? null} late={row.header ? lateDaysOf(row.header.status, row.header.neededBy, today) : null} />,
       sortValue: (row) => row.header?.neededBy, exportValue: (row) => row.header?.neededBy ?? '', exportType: 'date' },
     { key: 'sent', header: t('list.columns.submitted', 'Sent'), cell: (row) => formatDay(row.submittedAt),
       sortValue: (row) => row.submittedAt, exportValue: (row) => row.submittedAt ?? '', exportType: 'date' },
-  ], [t]);
+  ], [t, today]);
   const columns = useMemo<Column<MaterialRequestListRow>[]>(() => [
     { key: 'number', header: t('list.columns.number', 'Request'), kind: 'primary', rowHeader: true,
       cell: (row) => <span className="font-semibold">{row.number}</span>, sortValue: (row) => row.number, exportValue: (row) => row.number },
@@ -126,11 +136,11 @@ const MaterialRequestsPage: React.FC = () => {
       <RequestStatusPill status={row.status} />
       {waitingIds.includes(row.id) && <span className="text-control text-primary-text">{t('list.waitingForYou', 'Waiting for you')}</span>}</span>,
       sortValue: (row) => row.status, exportValue: (row) => labels.status[row.status] },
-    { key: 'needed', header: t('list.columns.neededBy', 'Needed by'), cell: (row) => formatDay(row.neededBy),
+    { key: 'needed', header: t('list.columns.neededBy', 'Needed by'), cell: (row) => <NeededBy neededBy={row.neededBy} late={lateDaysOf(row.status, row.neededBy, today)} />,
       sortValue: (row) => row.neededBy, exportValue: (row) => row.neededBy, exportType: 'date' },
     { key: 'created', header: t('list.columns.raised', 'Raised'), cell: (row) => formatDay(row.createdAt),
       sortValue: (row) => row.createdAt, exportValue: (row) => row.createdAt, exportType: 'date' },
-  ], [t, labels.status, waitingIds]);
+  ], [t, labels.status, waitingIds, today]);
   const waitingVisibility = useColumnVisibility(`${MATERIAL_REQUESTS_LIST_ID}-waiting`, waitingColumns);
   const allVisibility = useColumnVisibility(MATERIAL_REQUESTS_LIST_ID, columns);
   const activeColumns = view === 'waiting' ? waitingColumns : columns;

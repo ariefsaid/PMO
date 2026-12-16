@@ -497,6 +497,34 @@ export async function listPriorRequestLines(workOrderId: string, itemId: string,
     .map((l) => ({ requestId: l.material_requests.id, number: l.material_requests.number, status: l.material_requests.status, quantity: Number(l.quantity), neededBy: l.material_requests.needed_by }));
 }
 
+export interface RequestPurchaseLine { procurementId: string; number: string; status: string; neededBy: string | null; stockItemId: string; quantity: number }
+
+/**
+ * #3589: purchase lines that order one of a request's items for its work order, read through the price-masked views only
+ * (`procurement_items_masked`, `procurements_masked`, 2700), so no price or total is read. The views decide who sees a line
+ * (an Engineer sees only purchases they asked for). A line that names no work order is not matched.
+ */
+export async function listRequestPurchaseLines(workOrderId: string, itemIds: string[]): Promise<RequestPurchaseLine[]> {
+  if (itemIds.length === 0) return [];
+  const lines = await fetchAllPages((from, to) => supabase
+    .from('procurement_items_masked')
+    .select('id, procurement_id, stock_item_id, quantity')
+    .eq('work_order_id', workOrderId).in('stock_item_id', itemIds)
+    .order('id').range(from, to) as unknown as DbResult<Array<{ id: string; procurement_id: string; stock_item_id: string; quantity: number | string }>>);
+  const ids = [...new Set(lines.map((l) => l.procurement_id))];
+  if (ids.length === 0) return [];
+  const heads = new Map<string, { pr_number: string | null; po_number: string | null; title: string | null; status: string; needed_by: string | null }>();
+  for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) {
+    const { data, error } = await supabase.from('procurements_masked').select('id, pr_number, po_number, title, status, needed_by').in('id', ids.slice(i, i + BY_IDS_CHUNK)).limit(BY_IDS_CHUNK);
+    if (error) fail(error);
+    for (const h of data ?? []) if (h.id) heads.set(h.id, { pr_number: h.pr_number, po_number: h.po_number, title: h.title, status: String(h.status), needed_by: h.needed_by });
+  }
+  return lines.flatMap((l) => {
+    const h = heads.get(l.procurement_id);
+    return h ? [{ procurementId: l.procurement_id, number: h.po_number ?? h.pr_number ?? h.title ?? '—', status: h.status, neededBy: h.needed_by, stockItemId: l.stock_item_id, quantity: Number(l.quantity) }] : [];
+  });
+}
+
 export async function listApprovalChain(): Promise<ChainStep[]> {
   const { data, error } = await supabase.from('approval_chain_steps').select('id, position, role, job_role, label, only_over_plan')
     .order('position', { ascending: true }).limit(10);
