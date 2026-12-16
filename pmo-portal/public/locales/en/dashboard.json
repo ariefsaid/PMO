@@ -717,11 +717,13 @@
     "label": "About {{subject}}"
   },
   "home": {
-    "queueBreakdown": "{{decisions}} to decide, {{followUp}} follow-up. A record that fits both is counted in each.",
-    "queueBreakdownMine": "{{decisions}} to decide, {{followUp}} follow-up, {{mine}} your own tasks. A record that fits more than one is counted in each.",
+    "queueStrip": "{{decisions}} to decide · {{followUp}} follow-up",
+    "queueStripMine": "{{decisions}} to decide · {{followUp}} follow-up · {{mine}} your own",
+    "howCounted": "How this is counted",
+    "howCountedBody": "Each entry is one line in a list below. A record that fits two lists is one entry in each.",
     "queueBreakdownPartial": "Some sources are still loading or unavailable, so these counts may rise.",
-    "queueEntries_one": "{{count}} entry across the groups",
-    "queueEntries_other": "{{count}} entries across the groups",
+    "queueEntries_one": "{{count}} entry in total",
+    "queueEntries_other": "{{count}} entries in total",
     "groupDecide": "To decide",
     "groupFollowUp": "Follow-up work",
     "groupPersonal": "Your own tasks",
