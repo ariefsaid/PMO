@@ -99,6 +99,18 @@ affected tests. Coordinate browser and database proof centrally for batch worker
    and 3,500 ms cold. Keep #3510 independent. Withhold confirmed regressions. Missing samples
    remain unverified. Keep full sweeps outside routine PR CI. No compulsory AI review.
 
+## Dev delivery and release acceptance
+
+Follow `docs/ci-push-rules.md` for dev delivery. The designated release agent owns the exact-head
+CI result and merges when required CI is green, without coordinator confirmation or a general
+test-box browser gate. After merging, pin the actual dev revision and verify the integrated app
+against its matching schema. Record any browser failures for the next batch. Keep the existing
+first browser run for a new journey, protected reviews, proof requirements and round limits.
+
+Track dev delivery, demonstration readiness and full #3575 acceptance separately. Keep all 13
+whole-app UX dimensions and the required performance campaign for final release. A CI-green
+dev merge does not waive unresolved acceptance or authorize a merge to main or production.
+
 ## Daily checkpoint
 
 While coordinating, assemble a private integrated build and gallery each working day. Report

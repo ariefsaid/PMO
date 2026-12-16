@@ -21,15 +21,22 @@ the fan-out in steps 1, 2 and 5.
    (`git merge --no-ff`). Renumber colliding migrations with `scripts/renumber-migration.sh`.
 4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck and both lints, and
    lists every red at the end. Fix them all, push the batch branch
-   and open the PR to `dev`. CI is the full proof. For a screen change, start `scripts/prove.sh
-   --box` at the same time: CI runs no browser test on a PR to `dev`.
-5. **Collect the whole list.** Let CI and the box finish. Every CI step runs after an earlier red,
-   so one round shows every red. A red never restarts a run that is still going.
+   and open the PR to `dev`. CI is the full proof for the dev merge. Name one release agent
+   to own exact-head CI disposition and merging. New journeys run once in a browser before dev
+   under `docs/ci-push-rules.md`; general integrated browser proof follows the dev merge.
+5. **Collect the whole list.** Let CI finish. Every CI step runs after an earlier red,
+   so one round shows every red. A red never restarts a run that is still going. Diagnose each
+   cause before changing code; an independent box run does not delay CI disposition.
 6. **Fix the whole list once.** One worker per failure, each given the failing output and using
    the `diagnosing-bugs` skill. Merge the fixes and push once: that is round 2.
 7. **Still red after round 2:** revert that task's merge out of the batch, and push round 3. The
    task returns in a later batch. A fourth round needs the owner's words. The batch merges to `dev`
-   as soon as CI is green. A red on the test box goes into the next batch.
+   as soon as required CI is green, without coordinator confirmation or a general box gate.
+   The release agent then pins the merged dev SHA and commissions the full integrated browser
+   suite on that revision and matching schema. For affected browser and schema checks with
+   `scripts/prove.sh --box`, set `PROVE_BASE` to the recorded pre-merge dev SHA; that helper does
+   not run the full suite. A red on the test box goes into the next batch. Dev delivery
+   does not establish main readiness or waive protected reviews and release acceptance.
 8. **Clean up.** After the PR merges, remove every worker's worktree and branch
    (verify-first steps in `docs/environments.md`, "cleanup") and close the task issue.
 
