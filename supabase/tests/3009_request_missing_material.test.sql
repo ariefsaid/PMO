@@ -45,9 +45,9 @@ select is((select count(*) from stock_items where org_id = '30090000-0000-0000-0
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 
-select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', 'long radius', 'WO-7'), 4, 'AC-RMM-001 four people are notified: Project Manager, Admin, Finance and Executive');
-select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', 'long radius', 'WO-7'), 0, 'AC-RMM-002 the same request id again adds nothing');
-select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f2', ' x ', null, null)$$, '22023', null, 'AC-RMM-004 a name that is too short is refused');
+select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', 'long radius', 'WO-7', null), 4, 'AC-RMM-001 four people are notified: Project Manager, Admin, Finance and Executive');
+select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', 'long radius', 'WO-7', null), 0, 'AC-RMM-002 the same request id again adds nothing');
+select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f2', ' x ', null, null, null)$$, '22023', null, 'AC-RMM-004 a name that is too short is refused');
 select is((select count(*) from notifications), 0::bigint, 'AC-RMM-007 the requester reads none of the notifications');
 
 reset role;
@@ -70,24 +70,24 @@ select is((select count(*) from stock_items where org_id = '30090000-0000-0000-0
 select is((select title from notifications where owner_id = '30090000-0000-0000-0000-0000000000b3' and metadata->>'kind' = 'missing_material'), 'Permintaan material yang belum ada', 'AC-RMM-009 a recipient whose language is Indonesian gets it in Indonesian');
 select is((select title || ' | ' || (metadata->'entity'->>'type') || ' | ' || (metadata->'entity'->>'label') from notifications where owner_id = '30090000-0000-0000-0000-0000000000b4' and metadata->>'kind' = 'missing_material'),
   'Missing material requested | missing_material_request | Galvanised elbow 2 in', 'AC-RMM-009 the default is English, and it carries the destination the bell opens (type and requested name)');
-select ok(not has_function_privilege('anon', 'public.request_missing_material(uuid,text,text,text)', 'execute')
+select ok(not has_function_privilege('anon', 'public.request_missing_material(uuid,text,text,text,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.material_request_recipients(uuid,uuid)', 'execute'), 'AC-RMM-005 anon cannot run the request, and nobody signed in can run the recipient function directly');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000b6","role":"authenticated"}';
-select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f3', 'Valve', null, null)$$, 'P0002', null, 'AC-RMM-006 an organisation where nobody may add materials gets P0002');
+select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f3', 'Valve', null, null, null)$$, 'P0002', null, 'AC-RMM-006 an organisation where nobody may add materials gets P0002');
 
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000c1","role":"authenticated"}';
-select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f4', 'Valve', null, null)$$, 'P0001', 'feature_off', 'AC-RMM-010 an organisation with the stock module off is refused with feature_off');
+select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f4', 'Valve', null, null, null)$$, 'P0001', 'feature_off', 'AC-RMM-010 an organisation with the stock module off is refused with feature_off');
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000c3","role":"authenticated"}';
-select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f5', 'Valve', null, null)$$, 'P0002', null, 'AC-RMM-011 an organisation whose only material maintainer is disabled gets P0002');
+select throws_ok($$select public.request_missing_material('30090000-0000-0000-0000-0000000000f5', 'Valve', null, null, null)$$, 'P0002', null, 'AC-RMM-011 an organisation whose only material maintainer is disabled gets P0002');
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000c5","role":"authenticated"}';
-select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null), 1, 'AC-RMM-012 the same request id in a second organisation is its own request: its one maintainer is told');
+select is(public.request_missing_material('30090000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null, null), 1, 'AC-RMM-012 the same request id in a second organisation is its own request: its one maintainer is told');
 reset role;
 select is((select count(*) from notifications where metadata->>'request_id' = '30090000-0000-0000-0000-0000000000f1' and org_id = '30090000-0000-0000-0000-0000000000a1'), 4::bigint, 'AC-RMM-012 and the first organisation''s four notifications are unchanged');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30090000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select throws_ok($$select (select count(*) from generate_series(1, 20) g where public.request_missing_material(gen_random_uuid(), 'Item ' || g, null, null) > 0)$$, '54000', null, 'AC-RMM-008 the twenty-first request in the hour is refused (the first one already counted)');
+select throws_ok($$select (select count(*) from generate_series(1, 20) g where public.request_missing_material(gen_random_uuid(), 'Item ' || g, null, null, null) > 0)$$, '54000', null, 'AC-RMM-008 the twenty-first request in the hour is refused (the first one already counted)');
 
 select * from finish();
 rollback;
