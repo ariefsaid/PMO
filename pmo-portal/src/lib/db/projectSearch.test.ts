@@ -3,12 +3,12 @@ import { describe, it, expect, vi } from 'vitest';
 const { calls, result } = vi.hoisted(() => ({ calls: [] as Array<[string, ...unknown[]]>, result: { data: [] as unknown[], error: null as unknown } }));
 vi.mock('@/src/lib/supabase/client', () => {
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'in', 'is', 'or', 'order', 'range']) b[m] = (...a: unknown[]) => { calls.push([m, ...a]); return b; };
+  for (const m of ['select', 'in', 'is', 'or', 'order', 'range', 'limit']) b[m] = (...a: unknown[]) => { calls.push([m, ...a]); return b; };
   b.then = (ok: (v: unknown) => void, no?: (e: unknown) => void) => Promise.resolve(result).then(ok, no);
   return { supabase: { from: () => b } };
 });
 
-import { searchProjectPickerOptions, PROJECT_SEARCH_PAGE_SIZE } from './projects';
+import { searchProjectPickerOptions, listProjectIdentitiesByIds, PROJECT_SEARCH_PAGE_SIZE } from './projects';
 
 const row = (n: number) => ({ id: `p${n}`, name: `Project ${n}`, short_name: null, code: `C${n}` });
 
@@ -31,6 +31,32 @@ describe('searchProjectPickerOptions (#3553)', () => {
     expect(calls.some((c) => c[0] === 'or')).toBe(false);
     expect(page.rows).toHaveLength(PROJECT_SEARCH_PAGE_SIZE);
     expect(page.hasMore).toBe(true);
+  });
+
+  it('narrows to the eligible stages when asked, and defaults to the active scope', async () => {
+    calls.length = 0; result.data = []; result.error = null;
+    await searchProjectPickerOptions({ query: '', offset: 0, statuses: ['Ongoing Project'] });
+    expect(calls.find((c) => c[0] === 'in')!.slice(1)).toEqual(['status', ['Ongoing Project']]);
+    calls.length = 0;
+    await searchProjectPickerOptions({ query: '', offset: 0 });
+    expect((calls.find((c) => c[0] === 'in')![2] as string[]).length).toBeGreaterThan(1);
+  });
+
+  it('anyStage keeps every project: no stage and no archive filter', async () => {
+    calls.length = 0; result.data = []; result.error = null;
+    await searchProjectPickerOptions({ query: 'x', offset: 0, anyStage: true });
+    expect(calls.some((c) => c[0] === 'in' || c[0] === 'is')).toBe(false);
+  });
+
+  it('reads identity (id, name, short name) of only the named projects, bounded, with no stage filter', async () => {
+    calls.length = 0; result.error = null; result.data = [{ id: 'a', name: 'A', short_name: null }];
+    expect(await listProjectIdentitiesByIds(['a', 'a', 'b'])).toEqual([{ id: 'a', name: 'A', short_name: null }]);
+    expect(calls.find((c) => c[0] === 'select')![1]).toBe('id,name,short_name,project_manager_id');
+    expect(calls.find((c) => c[0] === 'in')!.slice(1)).toEqual(['id', ['a', 'b']]);
+    expect(calls.some((c) => c[0] === 'is')).toBe(false);
+    calls.length = 0;
+    expect(await listProjectIdentitiesByIds([])).toEqual([]);
+    expect(calls).toHaveLength(0);
   });
 
   it('throws on a read error instead of returning an empty page', async () => {

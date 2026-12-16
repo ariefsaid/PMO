@@ -14,7 +14,9 @@ import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
+import { useProjectIdentityById } from '@/src/hooks/useProjectIdentities';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
@@ -22,7 +24,6 @@ import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSe
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
-import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
@@ -44,9 +45,9 @@ const MaterialRequestNewPage: React.FC = () => {
   const refusal = useRefusalText();
   const existing = useMaterialRequest(requestId);
   const [projectId, setProjectId] = useState('');
-  const projectRead = useProjectPickerOptions();
-  const { data: projects } = projectRead;
-  const projectRetry = lookupRecovery(projectRead);
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
+  // The chosen project's own record (its manager decides who may plan), by one narrow read of that id; no project list.
+  const projectRecord = useProjectIdentityById(projectId || undefined, Boolean(projectId));
   const unitRead = useStockUnits();
   const { data: units } = unitRead;
   const unitRetry = lookupRecovery(unitRead);
@@ -97,8 +98,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const workOrders = useProjectWorkOrders(projectId);
   // Where the delivery goes: one location is picked by the server; with several the requester must choose (#2608).
   const locations = useMemo(() => (warehousesReady ? warehouses : []).filter((w) => ['site', 'yard', 'staging'].includes(w.kind) && !w.archived_at && w.project_id === projectId)
-    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), [warehouses, warehousesReady, projectId]);
-  const destination = locations.length > 1 ? (locations.some((o) => o.value === toWarehouseId) ? toWarehouseId : '') : '';
+    , [warehouses, warehousesReady, projectId]);
+  const destination = locations.length > 1 ? (locations.some((o) => o.id === toWarehouseId) ? toWarehouseId : '') : '';
   const itemIds = lines.map((l) => l.itemId).filter(Boolean);
   // Only the items on the form are read (for their unit and whole-unit rule); the picker searches the rest on the server.
   const itemRead = useStockItemsByIds(itemIds);
@@ -121,7 +122,6 @@ const MaterialRequestNewPage: React.FC = () => {
   const loadingSection = t('form.loadingSection', 'Loading {{section}}…', { section: sectionWord });
   const showAllocation = Boolean(workOrderId && sectionId && itemIds.length);
 
-  const projectOptions = useMemo(() => (projects ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })), [projects]);
   const woOptions = useMemo(() => (workOrders.data ?? []).filter((w) => w.status === 'Issued' || w.status === 'Draft')
     .map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title })), [workOrders.data]);
   const unitName = (unitId: string) => units?.find((u) => u.id === unitId)?.code ?? '';
@@ -181,11 +181,9 @@ const MaterialRequestNewPage: React.FC = () => {
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <div className="space-y-4">
-        <Combobox label={t('form.project', 'Project')} required noun={t('form.projectNoun', 'project')} value={projectId || null}
-          statusOverride={projectRead.isPending || projectRetry.retrying ? 'loading' : projectRead.isError ? 'error' : undefined}
-          onRetry={projectRetry.button.onClick}
-          selectedOption={projectOptions.find((o) => o.value === projectId) ?? null} loadOptions={() => Promise.resolve(projectOptions)}
-          onChange={(v) => { setProjectId(v); setWorkOrderId(''); }} />
+        <ProjectSearchField label={t('form.project', 'Project')} required value={projectId} selected={pickedProject}
+          noneLabel={t('form.projectPlaceholder', 'Choose a project')}
+          onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }} />
         <Combobox label={t('form.workOrder', 'Work order')} required noun={t('form.workOrderNoun', 'work order')} value={workOrderId || null}
           disabled={!projectId} helper={!projectId ? t('form.chooseProject', 'Choose a project to see its work orders.') : undefined}
           statusOverride={workOrders.isPending && projectId ? 'loading' : workOrders.isError ? 'error' : undefined} onRetry={() => void workOrders.refetch()}
@@ -211,8 +209,8 @@ const MaterialRequestNewPage: React.FC = () => {
         {projectId && warehouseRead.isPending && !warehouseRetry.visible && <ListState variant="loading" rows={1} />}
         {projectId && warehouseRetry.visible && <ListState variant="error" title={t('form.warehousesError', "Couldn't load delivery locations")} onRetry={warehouseRetry.button.onClick} retrying={warehouseRetry.retrying} />}
         {projectId && warehousesReady && locations.length > 1 && (
-          <SelectField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} fullWidth
-            options={[{ value: '', label: t('form.chooseDestination', 'Choose a location') }, ...locations]}
+          <WarehouseField label={t('form.destination', 'Deliver to')} required value={destination} onChange={setToWarehouseId} warehouses={locations}
+            placeholder={t('form.chooseDestination', 'Choose a location')}
             error={touched && !destination ? t('form.destinationRequired', 'This project has several locations. Choose where the material goes.') : undefined} />
         )}
         {projectId && warehousesReady && locations.length === 0 && (
@@ -266,7 +264,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
                 {l.itemId && (p || workOrderId) && !planRetry.visible && (plans.isPending ? <ListState variant="loading" rows={1} /> : p
                   ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={unit}
-                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={orderOver && !noPlan} noPlan={noPlan ? { project: projects?.find((x) => x.id === projectId) ?? null } : null}
+                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={orderOver && !noPlan} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
                     source={p.planSource ? t(`form.planSource.${p.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p.planSource]) : undefined}
                     section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} />
                   : <p className="text-control text-muted-foreground" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>)}

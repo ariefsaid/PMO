@@ -11,6 +11,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 const { master, reorder } = vi.hoisted(() => ({
   master: { listWarehouses: vi.fn(), listItems: vi.fn(), listUnits: vi.fn() },
@@ -56,7 +57,7 @@ const renderPage = (role: Role = 'Project Manager', viewAs: Role | null = null, 
 async function pickPair(itemLabel: RegExp = /^Item/, whLabel: string | RegExp = 'Warehouse') {
   await userEvent.click(await screen.findByRole('combobox', { name: itemLabel }));
   await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: whLabel }), 'w1');
+  await pickOption(screen.getByRole('combobox', { name: whLabel }), /Central/);
 }
 
 beforeAll(() => {

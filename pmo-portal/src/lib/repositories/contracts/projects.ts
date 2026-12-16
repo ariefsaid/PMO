@@ -3,6 +3,7 @@ import type {
   ProjectRow,
   ProjectWithRefs,
   ProjectPickerOption,
+  ProjectIdentity,
   CreateProjectInput,
   ProjectHeaderInput,
   SetProjectContractValueInput,
@@ -20,7 +21,9 @@ export interface ProjectRepository {
   listPipelineStageConfig(): Promise<PipelineStageConfig[]>;
   listPickerOptions(): Promise<ProjectPickerOption[]>;
   /** One server-searched page (name, short name, code) of the active picker scope; never the whole list. */
-  searchPickerOptions(input: { query: string; offset: number }): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }>;
+  searchPickerOptions(input: { query: string; offset: number; statuses?: readonly ProjectStatus[]; anyStage?: boolean }): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }>;
+  /** Display identity (id, name, short name) of just these projects, at any stage; unreadable ids are absent. */
+  identitiesByIds(ids: readonly string[]): Promise<ProjectIdentity[]>;
   listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>>;
   listNumbers(ids: readonly string[]): Promise<Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>>;
   get(id: string): Promise<OpportunityRow | null>;

@@ -36,7 +36,12 @@ vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useSectionLinePlans: () => ({ data: h.sectionError ? undefined : h.sectionPlans, isPending: false, isError: h.sectionError, refetch: vi.fn(), ...h.query.sectionPlans }),
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }], ...h.query.projects }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Site Alpha', short_name: null, code: null }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined, ...h.query.projects }) }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({
+  useProjectIdentityById: (id?: string) => ({ data: id ? { id, name: 'Site Alpha', short_name: null, project_manager_id: 'pm1' } : undefined, isError: false, isFetching: false, refetch: () => undefined }),
+  useProjectIdentitiesByIds: () => ({ data: { p1: { id: 'p1', name: 'Site Alpha', short_name: null, project_manager_id: 'pm1' } }, isError: false, isFetching: false, refetch: () => undefined }),
+}));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItemSearch: (input: { search: string }) => {
@@ -180,10 +185,10 @@ describe('recover material request lookups', () => {
 
   it('distinguishes a project read failure from zero matches and retries the same search', async () => {
     const refetch = vi.fn();
-    h.query.projects = { isError: true, data: undefined, refetch };
+    h.query.projects = { status: 'error', rows: [], onRetry: refetch };
     const view = render(form());
     await userEvent.click(screen.getByRole('combobox', { name: /^project/i }));
-    await userEvent.type(await screen.findByPlaceholderText(/search projects/i), 'Alpha');
+    await userEvent.type(await screen.findByPlaceholderText(/search by title or code/i), 'Alpha');
     await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
     h.query.projects = {};
@@ -507,7 +512,8 @@ describe('raise a material request', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
       expect(await screen.findByText(/several locations/)).toBeInTheDocument();
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
-      await userEvent.selectOptions(screen.getByLabelText(/deliver to/i), 'g1');
+      await userEvent.click(screen.getByRole('combobox', { name: /deliver to/i }));
+      await userEvent.click(await screen.findByRole('option', { name: /Staging/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
       expect(h.saveDraft.mutateAsync.mock.calls[0][0].header.toWarehouseId).toBe('g1');
     });

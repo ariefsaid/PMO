@@ -10,6 +10,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 const { master, documents, reports, workOrder } = vi.hoisted(() => ({
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn() },
@@ -113,7 +114,7 @@ describe('StockCount', () => {
 
   it('FR-STK-025 the count sheet shows the system quantity next to each counted quantity and the variance preview', async () => {
     const { container } = renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     expect(await screen.findByTestId('system-1')).toHaveTextContent('100');
@@ -123,7 +124,7 @@ describe('StockCount', () => {
 
   it('#3142 the counted box says where its unit comes from before an item is chosen, then names the unit', async () => {
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     expect(screen.getByText('The unit shows once you pick the item.')).toBeInTheDocument();
     await pickItem('cab', /CAB - Cable 4mm/);
     expect(screen.queryByText('The unit shows once you pick the item.')).not.toBeInTheDocument();
@@ -132,7 +133,7 @@ describe('StockCount', () => {
 
   it('asks before Cancel discards typed count quantities and Stay keeps the count', async () => {
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
 
@@ -151,7 +152,7 @@ describe('StockCount', () => {
   it('C2 StockCount.tsx:175-180 (FR-STK-025) confirms replacing entered count lines with stock on hand', async () => {
     reports.onHand.mockResolvedValue([onHand('i1', 'CEM', '40'), onHand('i2', 'CAB', '100')]);
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     await userEvent.click(await screen.findByRole('button', { name: 'Fill from stock on hand' }));
@@ -166,7 +167,7 @@ describe('StockCount', () => {
 
   it('FR-STK-062 the author sees "Another person must post this" and no Post button when there is a variance', async () => {
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
@@ -181,7 +182,7 @@ describe('StockCount', () => {
 
   it('W7 a count with a difference asks for the reason before it is saved; one with no difference never asks', async () => {
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
     expect(screen.queryByLabelText(/^Reason/)).toBeNull();
@@ -195,7 +196,7 @@ describe('StockCount', () => {
   it('#3140 the sheet takes the client form number and the signed copy, sent with the save', async () => {
     upload.mockResolvedValue(undefined);
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
     await userEvent.type(screen.getByLabelText(/^Client form number/), ' JC-117 ');
@@ -215,7 +216,7 @@ describe('StockCount', () => {
 
   it('FR-STK-062 a count with no variance may be posted by its author', async () => {
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '100');
     await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
@@ -225,7 +226,7 @@ describe('StockCount', () => {
 
   it('FR-STK-025 finding stock where the system holds none asks for a unit cost before sending', async () => {
     renderAt('/stock/new/count', 'Project Manager');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cem', /CEM - Cement 50kg/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '5');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -273,7 +274,7 @@ describe('StockCount', () => {
 
   it('FR-STK-024 an adjustment needs a reason and sends the direction; its author can only save it', async () => {
     renderAt('/stock/new/adjustment');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.selectOptions(screen.getByLabelText(/^Direction/), 'out');
     await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
@@ -304,7 +305,7 @@ describe('StockCount', () => {
   it('AC-STK-032 error shows a retry, never a fabricated zero', async () => {
     reports.onHand.mockRejectedValueOnce(new Error('boom'));
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await pickItem('cab', /CAB - Cable 4mm/);
     expect(await screen.findByText("Couldn't load the quantities on hand")).toBeInTheDocument();
     expect(screen.queryByTestId('system-1')).not.toBeInTheDocument();
@@ -317,7 +318,7 @@ describe('StockCount', () => {
     renderAt('/stock/new/count');
     const warehouse = await screen.findByLabelText(/^Warehouse/);
     expect(warehouse).toBeEnabled();
-    await userEvent.selectOptions(warehouse, 'w1');
+    await pickOption(warehouse, /SITE-A/);
     const lines = screen.getByTestId('stock-lines-region');
     expect(within(lines).getByTestId('liststate-loading')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /^Item/ })).not.toBeInTheDocument();
@@ -330,14 +331,14 @@ describe('StockCount', () => {
     const warehouse = await screen.findByLabelText(/^Warehouse/);
     const reserve = () => screen.getByTestId('stock-lines-loading').style.getPropertyValue('--lines-phone');
     expect(reserve()).toBe('234px');
-    await userEvent.selectOptions(warehouse, 'w1');
+    await pickOption(warehouse, /SITE-A/);
     expect(reserve()).toBe('290px');
   });
 
   it('AC-NBR-032 (F) units failed: the header stays editable and the line editor shows the error with retry', async () => {
     master.listUnits.mockRejectedValueOnce(new Error('boom'));
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     const lines = screen.getByTestId('stock-lines-region');
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
@@ -349,7 +350,7 @@ describe('StockCount', () => {
 
   it('FR-STK-064 a view-as session keeps the page read-only', async () => {
     renderAt('/stock/new/count', 'Admin', 'Engineer');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
   });
 
@@ -364,10 +365,10 @@ describe('StockCount', () => {
     ]);
     reports.onHand.mockResolvedValue([{ ...onHand('i2', 'CAB', '100'), warehouseId: 'w-site' }]);
     renderAt('/stock/new/count');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w-cen');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /CEN/);
     expect(screen.queryByRole('combobox', { name: /^Work order/i })).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Warehouse/), 'w-site');
+    await pickOption(screen.getByLabelText(/^Warehouse/), /SITE-1/);
     const woCombo = await screen.findByRole('combobox', { name: /^Work order/i });
     await userEvent.click(woCombo);
     expect(await screen.findByRole('option', { name: /WO-001/ })).toBeInTheDocument();

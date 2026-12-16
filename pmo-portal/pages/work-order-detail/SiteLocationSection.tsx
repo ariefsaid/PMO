@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { SelectField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDsrStockMutations, useDsrStockSettings, useSiteLocations } from '@/src/hooks/useDsrStockIssue';
@@ -35,12 +35,11 @@ export const SiteLocationSection: React.FC<{ workOrderId: string; projectId: str
     <div ref={anchor} id="site-location">
     <RecordSection title={t('siteLocation.title', 'Site location')} data-testid="wo-site-location">
       {canEdit ? (
-        <SelectField label={t('siteLocation.label', 'Material for daily reports comes from')} value={siteWarehouseId ?? ''} disabled={setLocation.isPending}
+        <WarehouseField label={t('siteLocation.label', 'Material for daily reports comes from')} value={siteWarehouseId ?? ''} disabled={setLocation.isPending}
+          clearable placeholder={t('siteLocation.none', 'Not set')} warehouses={options.data ?? []} helper={t('siteLocation.help', 'A validated daily report issues its material from here to this work order.')}
           onChange={(v) => setLocation.mutate({ workOrderId, warehouseId: v || null }, {
             onSuccess: () => setSaved(v ? t('siteLocation.saved', 'Site location saved. The next validated report issues its material from here.') : t('siteLocation.cleared', 'Site location cleared')),
-          })}
-          options={[{ value: '', label: t('siteLocation.none', 'Not set') }, ...(options.data ?? []).map((o) => ({ value: o.id, label: o.name }))]}
-          helper={t('siteLocation.help', 'A validated daily report issues its material from here to this work order.')} />
+          })} />
       ) : (
         <p className="text-foreground">{name ?? t('siteLocation.none', 'Not set')}</p>
       )}

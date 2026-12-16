@@ -8,6 +8,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -176,8 +177,8 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
-              <SelectField label={t('form.fromWarehouse')} required value={from} onChange={setFrom} options={sources.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
-              <SelectField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} options={destinations.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
+              <WarehouseField label={t('form.fromWarehouse')} required value={from} onChange={(v) => { setFrom(v); if (v && v === to) { setTo(''); setReceiver(null); } }} warehouses={sources} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
+              <WarehouseField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} warehouses={destinations} excludeId={from} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
             <SelectField label={t('transfers.receiver')} value={receiverValue} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
           </div>

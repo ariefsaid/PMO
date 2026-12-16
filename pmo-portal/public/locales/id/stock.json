@@ -462,6 +462,16 @@
     "workItem": "Item pekerjaan",
     "workItemPlaceholder": "Pilih item pekerjaan",
     "cite": "Pengeluaran yang dikembalikan",
+    "citeSearch": "Cari berdasarkan bahan, nomor pengeluaran atau kode",
+    "citeNoun": "baris pengeluaran",
+    "sourceLoading": "Memuat baris pengeluaran…",
+    "sourceLoadFailed": "Baris pengeluaran ini tidak dapat dimuat",
+    "sourceMissing": "Baris pengeluaran ini sudah tidak tersedia",
+    "sourceStale": "Baris pengeluaran ini sudah tidak dapat dikembalikan. Pilih yang lain.",
+    "sourceKept": "Baris yang dipilih tetap dipertahankan. ",
+    "sourceRetry": "Coba lagi",
+    "sourceMore": "Tampilkan lebih banyak",
+    "sourceNone": "Proyek ini belum punya pengeluaran terposting untuk dikembalikan.",
     "citePlaceholder": "Pilih baris pengeluaran",
     "pickProjectFirst": "Pilih proyek dulu",
     "issuedHelper": "Dikeluarkan: {{qty}} {{unit}}",
@@ -1097,7 +1107,8 @@
       "duplicate": "Setiap barang hanya boleh di satu baris.",
       "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini.",
       "paper": "Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."
-    }
+    },
+    "itemGone": "Tidak lagi ada pada perintah kerja ini. Pilih barang lain."
   },
   "reservations": {
     "column": "Bebas dan dicadangkan",
@@ -1361,5 +1372,14 @@
     "groupBy": "Kelompokkan menurut",
     "groupNone": "Tanpa pengelompokan",
     "noProject": "Tanpa proyek"
+  },
+  "warehouseField": {
+    "noun": "lokasi",
+    "unlisted": "Lokasi tidak ada di daftar ini",
+    "siteLoading": "memuat lokasi proyek",
+    "siteUnknown": "proyek belum termuat",
+    "siteMissing": "proyek tidak tersedia",
+    "siteErrorHelp": "Nama proyek lokasi tidak dapat dimuat.",
+    "retry": "Coba lagi"
   }
 }

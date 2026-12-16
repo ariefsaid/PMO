@@ -112,6 +112,7 @@
     "neededByRequired": "Choose the date you need it.",
     "noDestination": "This project has no site, yard or staging location yet. The stock keeper must add one before this can be delivered.",
     "loadingSection": "Loading {{section}}…",
+    "projectPlaceholder": "Choose a project",
     "sectionsError": "Couldn't load {{section}} choices",
     "savedSectionMissing": "Saved {{section}} unavailable",
     "sectionPlanError": "Couldn't load the {{section}} plan",

@@ -112,6 +112,7 @@
     "neededByRequired": "Pilih tanggal Anda membutuhkannya.",
     "noDestination": "Proyek ini belum punya lokasi proyek, halaman penimbunan, atau area persiapan. Penjaga stok harus menambahkannya sebelum material dapat dikirim.",
     "loadingSection": "Memuat {{section}}…",
+    "projectPlaceholder": "Pilih proyek",
     "sectionsError": "Pilihan {{section}} tidak dapat dimuat",
     "savedSectionMissing": "Pilihan {{section}} tersimpan tidak tersedia",
     "sectionPlanError": "Rencana {{section}} tidak dapat dimuat",

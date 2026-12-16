@@ -5,7 +5,7 @@ import type {
   StockItemPage, StockItemPageFilter, StockMaterialCategoryRow,
 } from '@/src/lib/db/stockMaster';
 import type {
-  IssuableWorkItem, IssueLineRow, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
+  IssuableWorkItem, IssueLineRow, IssueLinePage, IssueLinePageFilter, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
 } from '@/src/lib/db/stockDocuments';
 import type { ProjectConsumption, StockOnHandPage, StockOnHandPageFilter, StockAtRiskRow, StockLedgerFilters, StockLedgerPage, StockLedgerRow, StockOnHandRow } from '@/src/lib/db/stockReports';
 import type { MaterialAllowance, MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
@@ -57,6 +57,7 @@ export interface StockDocumentsRepository {
   issuableWorkItems(projectId: string): Promise<IssuableWorkItem[]>;
   /** Posted issue lines of a project: what a Return may cite. */
   issueLines(projectId: string): Promise<IssueLineRow[]>;
+  issueLinesPage(filters: IssueLinePageFilter): Promise<IssueLinePage>;
 }
 
 /** Stock reads (#1512 S3): cost keys are absent from the data below Project Manager rank. */

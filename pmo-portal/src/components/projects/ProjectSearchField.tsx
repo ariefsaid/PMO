@@ -1,7 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectSearch } from '@/src/hooks/useProjectSearch';
+import { useProjectIdentityById } from '@/src/hooks/useProjectIdentities';
+import { useAuth } from '@/src/auth/useAuth';
+import type { ProjectStatus } from '@/src/lib/db/projectTransitions';
 import { projectDisplayName, projectOptionSub, type ProjectDisplayIdentity } from '@/src/lib/projectDisplayName';
 
 export type ProjectChoice = ProjectDisplayIdentity & { id: string; code?: string | null };
@@ -24,27 +27,52 @@ export interface ProjectSearchFieldProps {
   disabled?: boolean;
   /** A required picker has no empty choice: no clear button. */
   required?: boolean;
+  /** Only projects in these stages are searched (default: the active on-hand and internal stages). */
+  statuses?: readonly ProjectStatus[];
+  /** Offer every project, any stage and archived too: for a field whose original list was the whole identity list. */
+  anyStage?: boolean;
+  /** Keep the label for assistive tech only (a filter bar). */
+  hideLabel?: boolean;
   error?: React.ReactNode;
 }
 
 /** Searchable project picker for a growing list (#3553): the binding other forms copy. Optional "no project" via clear. */
-export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, error }) => {
+export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, statuses, anyStage, hideLabel, error }) => {
   const { t } = useTranslation('meetingCreate');
-  const search = useProjectSearch();
+  const orgId = useAuth().currentUser?.org_id;
+  const search = useProjectSearch({ statuses, anyStage });
   const options = useMemo(() => search.rows.map(toOption), [search.rows]);
-  const selectedOption = value && selected && selected.id === value ? toOption(selected) : null;
+  // The choice just made is remembered here (per org and id), so a parent that keeps only the id never shows it blank
+  // and never needs a second read to name it. It survives search text changes because it is not read from the list.
+  const [remembered, setRemembered] = useState<{ orgId: string | undefined; choice: ProjectChoice } | null>(null);
+  const mine = remembered && remembered.orgId === orgId && remembered.choice.id === value ? remembered.choice : null;
+  const saved = value && selected && selected.id === value ? selected : null;
+  const known = saved ?? mine;
+  // Only a value nobody has named yet (a link or a saved record) is looked up: one bounded read of that project's name.
+  const lookup = useProjectIdentityById(value || undefined, Boolean(value) && !known);
+  const named = known ?? lookup.data ?? null;
+  const lookupState = !value || named ? null : lookup.isError ? 'error' : lookup.data === null ? 'missing' : 'pending';
+  const selectedOption: ComboboxOption | null = named ? toOption(named)
+    : lookupState ? { value, label: lookupState === 'pending' ? t('projectSearch.loadingName', 'Loading project…') : lookupState === 'missing' ? t('projectSearch.missing', 'Project not available') : t('projectSearch.nameError', 'Project name not loaded') }
+    : null;
+  const retry = lookupState === 'error'
+    ? <span role="status">{t('projectSearch.nameErrorHelp', "Couldn't load this project's name.")}{' '}
+        <button type="button" disabled={lookup.isFetching} onClick={() => { if (!lookup.isFetching) void lookup.refetch(); }} className="font-semibold text-primary-text">{t('projectSearch.retry', 'Retry')}</button></span>
+    : undefined;
   return (
     <Combobox
       id={id}
       label={label}
       value={value || null}
       selectedOption={selectedOption}
-      onChange={(v) => onChange(v, search.rows.find((r) => r.id === v) ?? null)}
+      onChange={(v) => { const row = search.rows.find((r) => r.id === v) ?? null; if (row) setRemembered({ orgId, choice: row }); onChange(v, row); }}
       required={required}
+      hideLabel={hideLabel}
       clearable={!required}
-      onClear={() => onChange('', null)}
+      onClear={() => { setRemembered(null); onChange('', null); }}
       disabled={disabled}
       error={error}
+      helper={retry}
       placeholder={noneLabel}
       searchPlaceholder={t('projectSearch.placeholder', 'Search by title or code')}
       noun="project"

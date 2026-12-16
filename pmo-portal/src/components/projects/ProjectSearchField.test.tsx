@@ -3,9 +3,15 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
+import { pickOption } from '@/src/test/pickCombobox';
+import i18next from 'i18next';
+import meetingCreateEn from '@/public/locales/en/meetingCreate.json';
+import meetingCreateId from '@/public/locales/id/meetingCreate.json';
+i18next.addResourceBundle('en', 'meetingCreate', meetingCreateEn, true, true);
+i18next.addResourceBundle('id', 'meetingCreate', meetingCreateId, true, true);
 
-const { search } = vi.hoisted(() => ({ search: vi.fn() }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { searchPickerOptions: search } } }));
+const { search, identities } = vi.hoisted(() => ({ search: vi.fn(), identities: vi.fn() }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { project: { searchPickerOptions: search, identitiesByIds: identities } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 
 import { ProjectSearchField, type ProjectChoice } from './ProjectSearchField';
@@ -13,11 +19,11 @@ import { ProjectSearchField, type ProjectChoice } from './ProjectSearchField';
 const p = (id: string, name: string, code: string | null, short_name: string | null = null) => ({ id, name, short_name, code });
 const page = (rows: ReturnType<typeof p>[], hasMore = false) => ({ rows, hasMore });
 
-function Harness({ initial = '', selected = null, onValue }: { initial?: string; selected?: ProjectChoice | null; onValue?: (v: string) => void }) {
+function Harness({ initial = '', selected = null, idOnly = false, anyStage = false, onValue }: { initial?: string; selected?: ProjectChoice | null; idOnly?: boolean; anyStage?: boolean; onValue?: (v: string) => void }) {
   const [value, setValue] = useState(initial);
   const [picked, setPicked] = useState<ProjectChoice | null>(selected);
   return (
-    <ProjectSearchField label="Project" value={value} selected={picked} noneLabel="No project"
+    <ProjectSearchField label="Project" value={value} selected={idOnly ? null : picked} noneLabel="No project" anyStage={anyStage}
       onChange={(id, project) => { setValue(id); setPicked(project); onValue?.(id); }} />
   );
 }
@@ -26,7 +32,7 @@ const renderField = (props: React.ComponentProps<typeof Harness> = {}) => render
 );
 
 const searchBox = () => screen.findByRole('combobox', { name: /^search /i });
-beforeEach(() => { search.mockReset(); });
+beforeEach(async () => { search.mockReset(); identities.mockReset().mockResolvedValue([]); await i18next.changeLanguage('en'); });
 
 describe('ProjectSearchField (#3553)', () => {
   it('reads nothing until opened, then one bounded first page', async () => {
@@ -149,5 +155,74 @@ describe('ProjectSearchField (#3553)', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
     await screen.findAllByRole('option');
     await waitFor(() => expect(screen.getAllByRole('status').map((n) => n.textContent)).toContain('2 projects found'));
+  });
+
+  it('a parent that keeps only the id still shows the chosen project at once, with no name read', async () => {
+    search.mockResolvedValue(page([p('a', 'Alpha Yard', 'A-1')]));
+    renderField({ idOnly: true });
+    await pickOption(screen.getByRole('combobox', { name: 'Project' }), /Alpha Yard/);
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Alpha Yard');
+    expect(identities).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chosen project through later searches that no longer list it', async () => {
+    search.mockImplementation(async ({ query }: { query: string }) => page(query ? [p('z', 'Zulu Quay', 'Z-1')] : [p('a', 'Alpha Yard', 'A-1')]));
+    renderField({ idOnly: true });
+    await pickOption(screen.getByRole('combobox', { name: 'Project' }), /Alpha Yard/);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+    await userEvent.type(await searchBox(), 'zulu');
+    await screen.findByRole('option', { name: /Zulu Quay/ });
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Alpha Yard');
+  });
+
+  it('reads nothing for a closed empty field', async () => {
+    renderField();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(search).not.toHaveBeenCalled();
+    expect(identities).not.toHaveBeenCalled();
+  });
+
+  it('names a saved id with one narrow identity read, and says it is loading meanwhile, never No project', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    identities.mockImplementation(() => new Promise((r) => { release = r; }));
+    renderField({ initial: 'p9' });
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Loading project…');
+    expect(screen.getByRole('combobox', { name: 'Project' })).not.toHaveTextContent('No project');
+    release([{ id: 'p9', name: 'Quay Wall', short_name: null }]);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Quay Wall'));
+    expect(identities).toHaveBeenCalledTimes(1);
+    expect(identities).toHaveBeenCalledWith(['p9']);
+  });
+
+  it('a failed name read keeps the saved id, never shows No project, and a guarded Retry recovers', async () => {
+    identities.mockRejectedValueOnce(new Error('down')).mockResolvedValue([{ id: 'p9', name: 'Quay Wall', short_name: 'Quay' }]);
+    renderField({ initial: 'p9' });
+    expect(await screen.findByText(/Couldn't load this project's name/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Project name not loaded');
+    expect(screen.getByRole('combobox', { name: 'Project' })).not.toHaveTextContent('No project');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Quay'));
+    expect(identities).toHaveBeenCalledTimes(2);
+  });
+
+  it('a project the reader cannot read is "not available", not No project', async () => {
+    identities.mockResolvedValue([]);
+    renderField({ initial: 'p9' });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Project not available'));
+  });
+
+  it('keeps every project reachable when the field offers any stage (the whole-list source it replaced)', async () => {
+    search.mockResolvedValue(page([p('a', 'Old pipeline deal', 'A-1')]));
+    renderField({ anyStage: true });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Project' }));
+    await screen.findByRole('option', { name: /Old pipeline deal/ });
+    expect(search).toHaveBeenCalledWith({ query: '', offset: 0, anyStage: true });
+  });
+
+  it('speaks Indonesian for its own states', async () => {
+    await i18next.changeLanguage('id');
+    identities.mockResolvedValue([]);
+    renderField({ initial: 'p9' });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('Proyek tidak tersedia'));
   });
 });

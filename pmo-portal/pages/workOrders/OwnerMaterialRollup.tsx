@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { SelectField } from '@/src/components/blocks/fields';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { DataTable, PaginationFooter, type Column } from '@/src/components/templates/table';
@@ -135,8 +135,9 @@ export const OwnerMaterialRollup: React.FC<{ sectionNavigation?: React.ReactNode
     <ListPage forceFrame title={terms.clientWorkOrder} sectionNavigation={sectionNavigation}
       filters={(choices.data?.length ?? 0) > 1 ? (
         <div className="w-full sm:w-72">
-          <SelectField label={t('rollup.project', 'Project')} hideLabel value={projectId ?? ''} placeholder={t('rollup.chooseProjectShort', 'Choose a project')} data-testid="omr-project"
-            onChange={(v) => edit((n) => { n.set('project', v); n.delete('mpage'); n.delete('open'); })} options={(choices.data ?? []).map((p) => ({ value: p.value, label: p.label }))} />
+          <ProjectSearchField label={t('rollup.project', 'Project')} hideLabel value={projectId ?? ''} noneLabel={t('rollup.chooseProjectShort', 'Choose a project')} required
+            selected={(choices.data ?? []).filter((p) => p.value === projectId).map((p) => ({ id: p.value, name: p.label }))[0] ?? null}
+            onChange={(v) => edit((n) => { n.set('project', v); n.delete('mpage'); n.delete('open'); })} />
         </div>
       ) : undefined}>
       <section aria-label={t('rollup.title', 'Materials')} data-testid="owner-material-rollup">{body}</section>
