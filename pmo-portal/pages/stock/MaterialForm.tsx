@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
@@ -61,6 +62,18 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
   const tagId = form.fieldProps('tagId');
   const description = form.fieldProps('description');
 
+  // A failed read must not look like an empty list: the field says so and offers Retry (a loaded empty list says that instead).
+  const readError = (message: string, retry: () => unknown) => (
+    <span className="flex flex-wrap items-center gap-x-2">
+      {message}
+      <Button type="button" variant="ghost" size="sm" onClick={() => void retry()}>{t('setup.actions.retry')}</Button>
+    </span>
+  );
+  const unitError = units.isError ? readError(t('setup.form.item.unitLoadError'), units.refetch) : undefined;
+  const tagError = tagsEnabled && tagQuery.isError ? readError(t('siteWork.tags.loadError'), tagQuery.refetch) : undefined;
+  const unitOptions = (units.data ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }));
+  const unitsEmpty = units.isSuccess && unitOptions.length === 0;
+
   const nearDuplicates = useMemo(
     () => (isEdit ? [] : findNearDuplicateItems(form.values.name, itemIndex)),
     [isEdit, form.values.name, itemIndex],
@@ -111,11 +124,13 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
         <TextField id={code.id} label={t('setup.form.item.code')} required value={code.value} onChange={code.onChange} onBlur={code.onBlur} error={code.error} code fullWidth />
         <TextField id={name.id} label={t('setup.form.item.name')} required value={name.value} onChange={name.onChange} onBlur={name.onBlur} error={name.error} fullWidth />
         {!isEdit && <SimilarItemNotice matches={nearDuplicates} checkState={itemListState} className="col-span-full" />}
-        <SelectField id={unitId.id} label={t('setup.form.item.unit')} required value={unitId.value} onChange={unitId.onChange} onBlur={unitId.onBlur} error={unitId.error}
-          placeholder={t('setup.form.item.unitPlaceholder')} options={(units.data ?? []).map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }))} />
+        <SelectField id={unitId.id} label={t('setup.form.item.unit')} required value={unitId.value} onChange={unitId.onChange} onBlur={unitId.onBlur} error={unitError ?? unitId.error}
+          helper={unitsEmpty ? t('setup.form.item.unitsEmpty') : undefined} disabled={units.isPending || unitsEmpty}
+          placeholder={units.isPending ? t('setup.form.item.unitLoading') : t('setup.form.item.unitPlaceholder')} options={unitOptions} />
         <TextField id={leadTime.id} label={t('setup.form.item.leadTime')} helper={t('setup.form.item.leadTimeHelp')} value={leadTime.value} onChange={leadTime.onChange} onBlur={leadTime.onBlur} error={leadTime.error} inputMode="numeric" />
         {tagsEnabled && <SelectField id={tagId.id} label={t('setup.form.item.tag')} helper={t('setup.form.item.tagHelp')} value={tagId.value} onChange={tagId.onChange} onBlur={tagId.onBlur}
-          placeholder={t('setup.form.item.noTag')} options={tags.map((g) => ({ value: g.id, label: g.name }))} />}
+          error={tagError} disabled={tagQuery.isPending}
+          placeholder={tagQuery.isPending ? t('siteWork.tags.loading') : t('setup.form.item.noTag')} options={tags.map((g) => ({ value: g.id, label: g.name }))} />}
         <Checkbox checked={form.values.consumable} onChange={(v) => form.setValue('consumable', v)} label={t('setup.form.item.consumable')} />
         <p className="-mt-2 text-sm text-muted-foreground">{t('setup.form.item.consumableHelp')}</p>
         <Checkbox checked={form.values.needsQualityCheck} onChange={(v) => form.setValue('needsQualityCheck', v)} label={t('setup.form.item.qualityCheck', 'Needs a quality check on receipt')} />

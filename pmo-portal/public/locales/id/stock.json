@@ -98,7 +98,10 @@
         "qualityCheck": "Perlu pemeriksaan mutu saat penerimaan",
         "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima.",
         "needsHeatNumber": "Perlu nomor heat saat penerimaan",
-        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima."
+        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima.",
+        "unitLoading": "Memuat satuan…",
+        "unitLoadError": "Tidak bisa memuat satuan.",
+        "unitsEmpty": "Belum ada satuan. Admin menambahkan satuan di Pengaturan stok."
       },
       "warehouse": {
         "newTitle": "Gudang baru",
@@ -1074,6 +1077,7 @@
     "inTransit_other": "{{count}} transfer stok sedang dalam perjalanan. Kembali ke satu langkah setelah diterima atau ditarik."
   },
   "workOrderTransfer": {
+    "recorded": "Tercatat",
     "title": "Pindahkan sisa material antar $t(common:terms.clientWorkOrder)",
     "detailTitle": "Transfer antar $t(common:terms.clientWorkOrder)",
     "intro": "Sisa material berpindah dari satu $t(common:terms.clientWorkOrder) ke $t(common:terms.clientWorkOrder) lain dalam satu dokumen. $t(common:terms.clientWorkOrder) pertama dikreditkan dan yang kedua dibebani; stok tetap di tempatnya.",

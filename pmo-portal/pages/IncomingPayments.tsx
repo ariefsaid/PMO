@@ -51,6 +51,9 @@ import {
     MenuButton,
   type RowMenuItem,
 } from '@/src/components/templates/table';
+// Receivables links use a company UUID in the same parameter older receipt links used for a name.
+const customerUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 interface IncomingPaymentsProps {
   embedded?: boolean;
   /** The page's other create action; on a phone it sits in the toolbar ⋯ menu. */
@@ -171,7 +174,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
   // terminal success (never on error — reusing the key on retry IS the fix).
   const verbIntents = useCommandIntentMap();
 
-  const customerFilter = searchParams.get('customer') ?? '';
+  const requestedCustomer = searchParams.get('customer') ?? '';
   const todoFilter = searchParams.get('todo') ?? '';
   const fromFilter = searchParams.get('from') ?? '';
   const toFilter = searchParams.get('to') ?? '';
@@ -179,13 +182,75 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
   const rawGroup = searchParams.get('group');
   const groupMode: ReceiptGroupMode = rawGroup === 'customer' || rawGroup === 'status' ? rawGroup : 'none';
 
-  const customerOptions = useMemo(() => {
-    const seen = new Set<string>();
-    for (const p of all) {
-      if (p.customer_name?.trim()) seen.add(p.customer_name.trim());
+  const customerChoices = useMemo(() => {
+    const customers = new Map<string, { name: string; reference: string }>();
+    const visibleIds = new Set<string>();
+    for (const payment of all) {
+      if (!payment.customer_id) continue;
+      visibleIds.add(payment.customer_id);
+      const name = payment.customer_name?.trim();
+      if (!name) continue;
+      // The paged receipt list is already newest first. Use a receipt reference the user can see
+      // in the register and keep the company lookup within the receipts they can read.
+      const reference = receiptNumber(payment)?.trim() || payment.reference_number?.trim() || '';
+      const previous = customers.get(payment.customer_id);
+      if (!previous || (!previous.reference && reference)) {
+        customers.set(payment.customer_id, { name, reference });
+      }
     }
-    return [...seen].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
-  }, [all]);
+
+    const idsByName = new Map<string, string[]>();
+    for (const [id, { name }] of customers) {
+      const ids = idsByName.get(name);
+      if (ids) ids.push(id);
+      else idsByName.set(name, [id]);
+    }
+
+    const labels = new Map<string, string>();
+    const usedLabels = new Set(idsByName.keys());
+    for (const [name, ids] of idsByName) {
+      if (ids.length === 1) {
+        labels.set(ids[0], name);
+        continue;
+      }
+
+      for (const [index, id] of [...ids].sort().entries()) {
+        const reference = customers.get(id)!.reference;
+        const label = reference
+          ? t('finance:receivables.customerReceiptReference', '{{customer}} · receipt {{reference}}', { customer: name, reference })
+          : name;
+        let uniqueLabel = label;
+        let number = index + 1;
+        // The table uses the displayed label as its group key. Reserve real customer names
+        // too, so a generated receipt label cannot merge with a different customer's group.
+        while (usedLabels.has(uniqueLabel)) {
+          uniqueLabel = t('finance:receivables.customerMatchNumber', '{{customer}} · match {{number}}', { customer: label, number });
+          number++;
+        }
+        labels.set(id, uniqueLabel);
+        usedLabels.add(uniqueLabel);
+      }
+    }
+
+    const options = [...labels].map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return { idsByName, labels, options, visibleIds };
+  }, [all, t]);
+
+  const isCustomerId = customerChoices.visibleIds.has(requestedCustomer) || customerUuid.test(requestedCustomer);
+  const legacyName = isCustomerId ? '' : requestedCustomer.trim();
+  const legacyIds = customerChoices.idsByName.get(legacyName) ?? [];
+  const customerId = isCustomerId ? requestedCustomer : legacyIds.length === 1 ? legacyIds[0] : '';
+  const customerFilter = customerId || requestedCustomer;
+  const customerOptions = useMemo(() => {
+    if (!customerFilter || customerChoices.labels.has(customerFilter)) return customerChoices.options;
+    // A saved name with multiple matches keeps its original scope. Only an explicit choice
+    // from the permitted options narrows it to one company.
+    const label = legacyIds.length > 1
+      ? t('finance:receivables.customerNameMatches', '{{customer}} · all matching customers', { customer: legacyName })
+      : t('finance:receivables.customerFilterUnavailable', 'Customer unavailable');
+    return [...customerChoices.options, { value: customerFilter, label, disabled: true }];
+  }, [customerChoices, customerFilter, legacyIds.length, legacyName, t]);
 
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     { key: 'customer', label: t('financeCopy.customer', 'Customer'), kind: 'select', options: customerOptions },
@@ -213,20 +278,23 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         : true))
       .filter((p) => (!fullFrom || (p.date !== null && p.date >= fullFrom)))
       .filter((p) => (!fullTo || (p.date !== null && p.date <= fullTo)))
-      .filter((p) => !customerFilter || p.customer_name === customerFilter)
+      .filter((p) => !requestedCustomer || (customerId
+        ? p.customer_id === customerId
+        : p.customer_name?.trim() === legacyName))
       .filter((p) => todoFilter !== 'unapplied' || (knownUnappliedCash(p) ?? 0) > 0)
       .filter((p) => !q
         || receiptNumber(p)?.toLowerCase().includes(q)
         // #781 (AC-FIN-001): the list search also indexes the resolved customer company name.
         || p.customer_name?.toLowerCase().includes(q));
-  }, [all, customerFilter, fromFilter, search, searchParams, statusFilter, toFilter, todoFilter]);
+  }, [all, customerId, fromFilter, legacyName, requestedCustomer, search, searchParams, statusFilter, toFilter, todoFilter]);
 
   const displayed = useMemo(() => (sort ? sortTableRows(filtered, columns, sort) : filtered), [filtered, columns, sort]);
   const groupByFn = useMemo<((p: IncomingPaymentRow) => string) | undefined>(() => {
-    if (groupMode === 'customer') return (p) => p.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded');
+    if (groupMode === 'customer') return (p) => customerChoices.labels.get(p.customer_id ?? '')
+      ?? p.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded');
     if (groupMode === 'status') return (p) => incomingPaymentStatusLabel(displayStatus(p), t);
     return undefined;
-  }, [groupMode, t]);
+  }, [customerChoices.labels, groupMode, t]);
 
 
   // #2197 A3: rows gate on the receipt read alone; the revenue mode only holds the action cells.

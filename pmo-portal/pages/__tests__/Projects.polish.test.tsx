@@ -72,7 +72,11 @@ it('UIP-004 shared classifications summarize all five selections, retain missing
   await user.click(screen.getByRole('button', { name: /Remove classification: Sector: Energy/ }));
   expect(screen.getByRole('button', { name: /^Classification\s*4/ })).toBeVisible();
   await user.click(screen.getByRole('button', { name: /^Classification\s*4/ }));
-  expect(within(screen.getByLabelText('Filter by service line')).getByRole('option', { name: 'Legacy service' })).toBeInTheDocument();
+  const serviceLine = screen.getByRole('combobox', { name: 'Filter by service line' });
+  expect(serviceLine).toHaveTextContent('Legacy service');
+  await user.click(serviceLine);
+  expect(await within(await screen.findByRole('dialog', { name: 'Filter by service line' })).findByRole('option', { name: 'Legacy service' })).toBeInTheDocument();
+  await user.keyboard('{Escape}');
   await user.type(screen.getByLabelText('Filter by location'), ' Sea');
   await user.click(screen.getByRole('button', { name: 'Clear classifications' }));
   await waitFor(() => expect(screen.getByRole('button', { name: /^Classification$/ })).toBeVisible());

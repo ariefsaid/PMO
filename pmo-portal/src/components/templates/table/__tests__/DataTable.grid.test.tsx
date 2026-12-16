@@ -231,15 +231,19 @@ describe('DataTable grid engine', () => {
     expect(setItem.mock.calls.filter(([key]) => key === STORAGE_KEY)).toHaveLength(2);
   });
 
-  it('speaks Bahasa in its group toggle and resize handle, with no English default left', async () => {
+  it('speaks Bahasa in its group toggle, resize handle and scroll controls', async () => {
     desktop();
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(280);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
     i18nextTest.addResourceBundle('id', 'ui', uiId, true, true);
     await act(async () => { await i18nextTest.changeLanguage('id'); });
     renderGrid({ groupBy: (row) => row.phase });
     const toggles = [screen.getByRole('button', { name: /Build/ }), screen.getByRole('button', { name: /Design/ })];
     for (const toggle of toggles) expect(toggle).toHaveAttribute('title', 'Tutup grup');
     expect(screen.getByRole('separator', { name: 'Ubah lebar kolom Project' })).toBeInTheDocument();
-    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group', 'Resize Project column'];
+    expect(screen.getByRole('button', { name: 'Gulir kolom ke kiri' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gulir kolom ke kanan' })).toBeInTheDocument();
+    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group', 'Resize Project column', 'Scroll columns left', 'Scroll columns right'];
     for (const label of english) {
       expect(screen.queryByText(label)).toBeNull();
       expect(screen.queryByRole('button', { name: label })).toBeNull();

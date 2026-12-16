@@ -10,6 +10,7 @@ const h = vi.hoisted(() => {
     eq: [] as unknown[],
     in: [] as unknown[],
     is: [] as unknown[],
+    gt: [] as unknown[],
     or: [] as unknown[],
     ilike: [] as unknown[],
     order: [] as unknown[],
@@ -22,7 +23,7 @@ const h = vi.hoisted(() => {
     (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a);
     return builder;
   };
-  for (const k of ['select', 'eq', 'in', 'is', 'or', 'ilike', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'is', 'gt', 'or', 'ilike', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(next());
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(next()); });
@@ -266,14 +267,34 @@ describe('certificate lifecycle calls (#2584)', () => {
     expect(h.calls.rpc.at(-1)).toEqual(['set_certificate_backcharge', { p_certificate: 'c1', p_backcharge: 'bc1', p_include: true }]);
   });
 
-  it('listOpenBackcharges reads only unarchived ones of the vendor+project, newest first, capped at 200', async () => {
-    h.result.queue.push({ data: [{ id: 'bc1', amount: 500 }], error: null });
-    await expect(listOpenBackcharges('v1', 'p1')).resolves.toEqual([{ id: 'bc1', amount: 500 }]);
+  const scope = { vendorId: 'v1', projectId: 'p1', currency: 'IDR', workOrderId: '11111111-1111-4111-8111-111111111111' };
+  const row = (id: string, created_at = '2026-01-01T00:00:00Z') => ({ id, amount: 500, created_at });
+
+  it('listOpenBackcharges asks only for unclaimed, unarchived rows of the certificate vendor, project, currency and work order', async () => {
+    h.result.queue.push({ data: [row('bc1')], error: null });
+    await expect(listOpenBackcharges(scope)).resolves.toEqual([{ id: 'bc1', amount: 500 }]);
     expect(h.calls.from).toEqual(['subcontract_backcharges']);
     expect(h.calls.eq).toContainEqual(['vendor_company_id', 'v1']);
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.eq).toContainEqual(['currency', 'IDR']);
     expect(h.calls.is).toContainEqual(['archived_at', null]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.is).toContainEqual(['claimed_by_certificate_id', null]);
+    expect(h.calls.or).toContainEqual(`work_order_id.is.null,work_order_id.eq.${scope.workOrderId}`);
+  });
+
+  it('reaches an eligible backcharge past the old 200-row boundary, newest first', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => row(String(i).padStart(4, '0')));
+    const newest = row('1000', '2026-02-01T00:00:00Z');
+    h.result.queue.push({ data: full, error: null }, { data: [newest], error: null });
+    const rows = await listOpenBackcharges(scope);
+    expect(rows).toHaveLength(1001);
+    expect(rows[0]).toMatchObject({ id: '1000' });
+    expect(h.calls.gt).toContainEqual(['id', '0999']);
+  });
+
+  it('refuses a work order that is not a UUID so it cannot reach the filter expression', async () => {
+    await expect(listOpenBackcharges({ ...scope, workOrderId: 'x,id.neq.0' })).rejects.toThrow('Invalid work order ID');
+    expect(h.from).not.toHaveBeenCalled();
   });
 });
 

@@ -230,6 +230,14 @@ describe('material request detail', () => {
     expect(h.decide.mutateAsync).toHaveBeenCalledWith({ id: 'r1', position: 3, decision: 'approve', reason: undefined, sourceWarehouseId: 'w1' });
   });
 
+  it('#3559 the request destination is never offered as the source warehouse', async () => {
+    finalStep();
+    h.req = { ...h.req, data: request({ toWarehouseId: 'w1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'open')] }) };
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.queryByLabelText(/Warehouse the material leaves from/)).not.toBeInTheDocument();
+  });
+
   it('AC-MRQ-030 the final approver who keeps a warehouse can approve without choosing one', async () => {
     finalStep();
     renderPage();

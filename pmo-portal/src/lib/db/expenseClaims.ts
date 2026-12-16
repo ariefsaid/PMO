@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import { likeAny } from '@/src/lib/postgrestLike';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
@@ -388,6 +388,52 @@ export async function getExpenseAdvanceAging(
       ageDays: r.age_days,
       bucket: r.bucket,
     })),
+  };
+}
+
+/** One page of an advance search: the claimant's own unsettled advances. */
+export const ADVANCE_SEARCH_PAGE = 25;
+const FLOAT_LOOKUP_CHUNK = 100;
+export type OwnAdvanceChoice = ExpenseAdvanceAgingRow & { floatId: string | null };
+
+/** The imprest float each of the claimant's own advances is charged to (`null` = off-float), read from the advance
+ *  records themselves. An id that comes back with no row is simply absent from the map: the caller must treat
+ *  that as UNKNOWN, never as off-float. Claimant-scoped; chunked so a long list cannot overrun the request line. */
+export async function getOwnAdvanceFloatIds(claimantId: string, advanceIds: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  for (let i = 0; i < advanceIds.length; i += FLOAT_LOOKUP_CHUNK) {
+    const { data, error } = await supabase.from('expense_claims').select('id, imprest_float_id')
+      .eq('kind', 'advance').eq('claimant_id', claimantId).in('id', advanceIds.slice(i, i + FLOAT_LOOKUP_CHUNK));
+    if (error) throwWrite(error);
+    for (const r of (data ?? []) as { id: string; imprest_float_id: string | null }[]) out.set(r.id, r.imprest_float_id);
+  }
+  return out;
+}
+
+/** Search the claimant's own unsettled advances by claim number, past the AGING_LIMIT cap. The RPC's rows are narrowed
+ *  on the server (claimant, then claim number) before the page is cut, and each row carries its authoritative float.
+ *  A row whose float cannot be read fails the whole page, so an advance is never offered on a guess. */
+export async function searchOwnExpenseAdvances(
+  opts: { claimantId: string; query: string; offset: number },
+): Promise<{ rows: OwnAdvanceChoice[]; hasMore: boolean }> {
+  const term = opts.query.trim();
+  const base = supabase.rpc('get_expense_advance_aging').eq('claimant_id', opts.claimantId);
+  const { data, error } = await (term ? base.ilike('claim_number', likeContains(term)) : base).range(opts.offset, opts.offset + ADVANCE_SEARCH_PAGE);
+  if (error) throwWrite(error);
+  const raw = (data ?? []) as unknown as AgingRpcRow[];
+  const page = raw.slice(0, ADVANCE_SEARCH_PAGE);
+  const floats = await getOwnAdvanceFloatIds(opts.claimantId, page.map((r) => r.advance_id));
+  return {
+    hasMore: raw.length > ADVANCE_SEARCH_PAGE,
+    rows: page.map((r) => {
+      if (!floats.has(r.advance_id)) throw toAppError({ message: 'The float of an advance could not be read' });
+      return {
+        advanceId: r.advance_id, claimNumber: r.claim_number, claimantId: r.claimant_id, claimantName: r.claimant_name,
+        projectId: r.project_id, projectName: r.project_name, currency: r.currency, amount: Number(r.amount),
+        settled: Number(r.settled), returned: Number(r.returned), outstanding: Number(r.outstanding),
+        paidOn: r.paid_on, ageDays: r.age_days, bucket: r.bucket, floatId: floats.get(r.advance_id) ?? null,
+      };
+    }),
   };
 }
 

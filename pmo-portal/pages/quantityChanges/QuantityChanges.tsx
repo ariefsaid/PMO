@@ -35,6 +35,7 @@ import {
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
 import { DataTable } from '@/src/components/templates/table';
+import { normalizeDecimal } from '@/src/lib/stockFormat';
 /**
  * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
  * the view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n
@@ -325,12 +326,14 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
   const [quantity, setQuantity] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const valid = /^\d+(\.\d{1,3})?$/.test(quantity.trim()) && Number(quantity) > 0;
+  // A decimal-comma locale types "1050,5"; the RPC takes the point form.
+  const typed = normalizeDecimal(quantity);
+  const valid = /^\d+(\.\d{1,3})?$/.test(typed) && Number(typed) > 0;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
     try {
-      await recordForecast.mutateAsync({ boqItemId: row.boq_item_id, quantity: quantity.trim(), note: note.trim() || null });
+      await recordForecast.mutateAsync({ boqItemId: row.boq_item_id, quantity: typed, note: note.trim() || null });
       toast(t('over.forecastSaved', 'Forecast recorded'), `${row.item_code}`, 'success');
       onClose();
     } catch (err) {
@@ -342,7 +345,8 @@ const ForecastDialog: React.FC<{ row: OverContractRow; onClose: () => void }> = 
     <EntityFormModal open title={t('over.forecastTitle', 'Forecast quantity at completion')} submitLabel={t('over.forecastSave', 'Save forecast')}
       onSubmit={(e) => void submit(e)} onClose={onClose} submitDisabled={!valid} loading={recordForecast.isPending} submitError={error ? { headline: error } : null}>
       <p className="text-foreground">{row.item_code} · {row.description}</p>
-      <TextField label={t('over.forecastLabel', { defaultValue: 'Expected final quantity ({{unit}})', unit: row.unit })} inputMode="decimal" value={quantity} onChange={setQuantity} />
+      <TextField label={t('over.forecastLabel', { defaultValue: 'Expected final quantity ({{unit}})', unit: row.unit })} inputMode="decimal" value={quantity} onChange={setQuantity}
+        error={quantity.trim() !== '' && !valid ? t('over.forecastInvalid', 'Enter a quantity above 0, up to 3 decimals.') : undefined} />
       <TextArea label={t('over.forecastNote', 'Note')} value={note} maxLength={500} onChange={setNote} />
     </EntityFormModal>
   );

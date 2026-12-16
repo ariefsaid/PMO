@@ -7,7 +7,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, SelectField } from '@/src/components/blocks/fields';
+import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -152,8 +152,19 @@ export const M365DefaultLibraryCard: React.FC = () => {
   );
 };
 
+// Same-site continuation: stop at 100 pages or when a continuation repeats (a loop would never settle).
+function nextPageParam(last: { next: GraphReadRequest | null }, pages: { next: GraphReadRequest | null }[]): GraphReadRequest | undefined {
+  if (!last.next || pages.length >= 100) return undefined;
+  const nextKey = JSON.stringify(last.next);
+  for (let i = 0; i < pages.length - 1; i += 1) {
+    if (JSON.stringify(pages[i]?.next) === nextKey) return undefined;
+  }
+  return last.next;
+}
+
 function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const { t: ta } = useTranslation('administration');
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id ?? null;
   const userId = currentUser?.id ?? null;
@@ -174,14 +185,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     queryKey: ['m365-default-sites', orgId, userId, siteSearch],
     queryFn: ({ pageParam }) => (pageParam ? browseSites(undefined, pageParam) : siteSearch ? browseSites(siteSearch) : browseSites()),
     initialPageParam: null as GraphReadRequest | null,
-    getNextPageParam: (last, pages) => {
-      if (!last.next || pages.length >= 100) return undefined;
-      const nextKey = JSON.stringify(last.next);
-      for (let i = 0; i < pages.length - 1; i += 1) {
-        if (JSON.stringify(pages[i]?.next) === nextKey) return undefined;
-      }
-      return last.next;
-    },
+    getNextPageParam: nextPageParam,
     enabled: siteOpen,
     retry: false,
   });
@@ -202,15 +206,49 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const siteSettled = typedSite.trim() === siteSearch;
   const siteStatus: 'loading' | 'ready' | 'error' = sites.isError ? 'error' : sites.isPending || !siteSettled ? 'loading' : 'ready';
   const siteId = form.values.site;
-  const drives = useQuery({
+  const drives = useInfiniteQuery({
     queryKey: ['m365-default-drives', orgId, userId, siteId],
-    queryFn: async () => (await browseDrives(siteId)).value,
+    queryFn: ({ pageParam }) => (pageParam ? browseDrives(siteId, pageParam) : browseDrives(siteId)),
+    initialPageParam: null as GraphReadRequest | null,
+    getNextPageParam: nextPageParam,
     enabled: siteId !== '',
     retry: false,
   });
+  const { hasNextPage, isFetchingNextPage, isError: drivesError, fetchNextPage } = drives;
+  const driveRows = useMemo(() => {
+    const seen = new Set<string>();
+    return (drives.data?.pages.flatMap((p) => p.value) ?? []).filter((d) => !seen.has(d.id) && seen.add(d.id));
+  }, [drives.data]);
+  const driveOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of driveRows) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
+    return driveRows.map((d) => ({ value: d.id, label: d.name, sub: (counts.get(d.name) ?? 0) > 1 ? d.web_url : undefined, wrapLabel: true }));
+  }, [driveRows]);
+  const [driveQuery, setDriveQuery] = useState('');
+  const shownDrives = useMemo(() => {
+    const q = driveQuery.trim().toLowerCase();
+    return q ? driveOptions.filter((o) => o.label.toLowerCase().includes(q) || o.sub?.toLowerCase().includes(q)) : driveOptions;
+  }, [driveOptions, driveQuery]);
+  // Pages are read on demand (Load more) or while nothing loaded fits: never the whole site at once.
+  const needMore = shownDrives.length === 0 && Boolean(hasNextPage);
+  useEffect(() => {
+    if (needMore && !isFetchingNextPage && !drivesError) void fetchNextPage();
+  }, [needMore, isFetchingNextPage, drivesError, fetchNextPage, drives.data?.pages.length]);
+  // A continuation Graph sent that nextPageParam refused (repeat or page cap): the list is cut short, not complete.
+  const lastNext = drives.data?.pages[drives.data.pages.length - 1]?.next ?? null;
+  const cutShort = lastNext !== null && !hasNextPage;
+  // Loaded libraries that fit are always shown. "No match" is only said for a complete list; otherwise loading or an error with retry.
+  const driveStatus: 'loading' | 'ready' | 'error' = shownDrives.length > 0 ? 'ready'
+    : drives.isPending && !drivesError ? 'loading'
+    : drivesError || cutShort ? 'error'
+    : needMore ? 'loading' : 'ready';
+  // Libraries are loaded but the read stopped short (a failed next page, or a continuation we refuse): say so, and offer the matching recovery.
+  const partial = driveRows.length > 0 && (drivesError || cutShort);
+  const retryDrives = () => void (drives.isFetchNextPageError ? fetchNextPage() : drives.refetch());
 
   const site = (pickedSite && pickedSite.id === siteId ? pickedSite : null) ?? siteRows.find((s) => s.id === siteId) ?? null;
-  const drive = drives.data?.find((d) => d.id === form.values.drive) ?? null;
+  const drive = driveRows.find((d) => d.id === form.values.drive) ?? null;
+  const selectedDriveOption = drive ? driveOptions.find((o) => o.value === drive.id) : undefined;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -229,7 +267,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const loadError = sites.isError || drives.isError;
+  const loadError = sites.isError; // a library failure is shown by the library control's own Retry
   return (
     <EntityFormModal
       open
@@ -267,16 +305,33 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
             moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
           }}
         />
-        <SelectField
+        <Combobox
           label={t('m365Documents.defaultLibrary.library', 'Library')}
           required
-          fullWidth
-          value={form.values.drive}
+          noun={t('m365Documents.defaultLibrary.library', 'Library').toLowerCase()}
+          className="col-span-full"
+          value={form.values.drive || null}
+          selectedOption={drive ? selectedDriveOption ?? { value: drive.id, label: drive.name } : null}
+          helper={drive && selectedDriveOption?.sub ? ta('m365Library.selectedAt', { name: drive.name, address: selectedDriveOption.sub, defaultValue: 'Selected: {{name}} ({{address}})' }) : undefined}
           onChange={(value) => form.setValue('drive', value)}
-          options={(drives.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
-          placeholder={drives.isFetching ? t('m365Documents.defaultLibrary.loading', 'Loading…') : t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
-          disabled={siteId === '' || drives.isFetching}
+          placeholder={drives.isFetching && !drive ? t('m365Documents.defaultLibrary.loading', 'Loading…') : t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
+          disabled={siteId === ''}
+          serverSearch={{
+            options: shownDrives,
+            status: driveStatus,
+            onQueryChange: setDriveQuery,
+            onRetry: retryDrives,
+            hasMore: Boolean(hasNextPage),
+            onLoadMore: () => { if (!isFetchingNextPage) void fetchNextPage(); },
+            moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
+          }}
         />
+        {partial && (
+          <div role="status" className="col-span-full flex flex-wrap items-center gap-x-3 text-control text-muted-foreground">
+            <span>{drivesError ? ta('m365Library.partialFailed', 'Not all libraries could be loaded. Showing the ones loaded so far.') : ta('m365Library.partialCut', 'The list is incomplete. Showing the libraries loaded so far.')}</span>
+            <Button variant="outline" size="sm" onClick={retryDrives}>{ta('m365App.retry', 'Try again')}</Button>
+          </div>
+        )}
       </FormGrid>
       {loadError && (
         <p role="status" className="mt-2 text-control text-destructive-text">

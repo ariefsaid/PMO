@@ -125,7 +125,9 @@ const MaterialRequestDetailPage: React.FC = () => {
     { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
+  // The request's own destination is never a source: stock cannot be sent to the place it leaves from.
   const retrySourceOptions = sourceWarehouses
+    .filter((w) => w.id !== req.toWarehouseId)
     .filter((w) => may('create', 'stockDocument', { record: { isKeeper: myLocations.keeps(w.id) } }));
   // The retry RPC refuses both the author and anyone who is not a source-warehouse keeper or Admin.
   const canRetryTransfer = req.status === 'approved' && (!req.transferDocumentId || req.transferCancelled) &&

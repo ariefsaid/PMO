@@ -351,6 +351,7 @@
     "paidShare": "{{percent}} dibayar"
   },
   "common": {
+    "remove": "Hapus",
     "loading": "Memuat…",
     "retry": "Coba lagi"
   },

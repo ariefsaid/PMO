@@ -205,7 +205,8 @@
     "peopleError": "Daftar orang tidak dapat dimuat.",
     "retryPeople": "Coba lagi",
     "startOver": "Mulai dari awal",
-    "loadingCrew": "Memuat regu…"
+    "loadingCrew": "Memuat regu…",
+    "crewsError": "Tidak bisa memuat regu."
   },
   "newReport": "Laporan baru",
   "note": {
@@ -294,6 +295,7 @@
     "moreItems": "Tampilkan lebih banyak item kontrak",
     "loadingItem": "Memuat item kontrak…",
     "itemUnavailable": "Item kontrak tidak tersedia",
+    "savedItemsError": "Gagal memuat item kontrak yang tersimpan.",
     "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
     "quantity": "Jumlah",
@@ -374,6 +376,7 @@
     "areaDefault": "Wilayah perintah kerja",
     "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja.",
     "crewGone": "Regu tersimpan (tidak lagi ada di daftar)",
+    "crewUnavailable": "Regu tersimpan (detail gagal dimuat)",
     "personGone": "Orang tersimpan (tidak lagi ada di daftar)",
     "crewSearch": "Cari dengan kode atau nama regu",
     "personSearch": "Cari dengan nama atau kode staf",

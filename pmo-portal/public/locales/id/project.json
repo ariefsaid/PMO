@@ -354,6 +354,7 @@
         "subtitle": "Satu tagihan menjadi satu invoice. Lampirkan bukti sebelum menerbitkannya.",
         "recoverRest": "Pulihkan sisa uang muka dengan tagihan ini",
         "scope": "Menagih",
+        "scopeNoun": "perintah kerja",
         "scopeContract": "Baris tanpa $t(common:terms.clientWorkOrder)",
         "title": "Tagihan baru",
         "prefill": "Mulai dari penilaian {{month}}",
@@ -397,7 +398,8 @@
         "title": "Lampirkan bukti penagihan",
         "revision": "rev {{revision}}",
         "earlier": "Dipakai pada klaim sebelumnya untuk pekerjaan ini",
-        "document": "Dokumen bukti"
+        "document": "Dokumen bukti",
+        "documentNoun": "dokumen"
       },
       "stages": {
         "title": "Tahap penagihan",

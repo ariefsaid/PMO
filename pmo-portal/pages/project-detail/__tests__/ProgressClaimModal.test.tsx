@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -24,6 +24,7 @@ const FACTS = [lineFacts('b1', []), lineFacts('b2', [allocFacts('wo-1', 'b2', 5,
 const WOS = [
   { id: 'wo-1', title: 'Phase 1', wo_number: 'WO-001', status: 'Issued' },
   { id: 'wo-2', title: 'Not yet issued', wo_number: null, status: 'Draft' },
+  { id: 'wo-3', title: 'Cancelled order', wo_number: 'WO-003', status: 'Cancelled' },
 ] as WorkOrderRow[];
 
 function renderModal(overrides: Partial<ProgressClaimModalProps> = {}) {
@@ -35,8 +36,33 @@ function renderModal(overrides: Partial<ProgressClaimModalProps> = {}) {
   return { onSave, user: userEvent.setup() };
 }
 const optionTexts = (label: RegExp) => Array.from((screen.getByLabelText(label) as HTMLSelectElement).options).map((o) => o.textContent);
+const scopePicker = () => screen.getByRole('combobox', { name: 'Bills' });
+const pickScope = async (user: ReturnType<typeof userEvent.setup>, name: RegExp | string = /^WO-001\b/) => {
+  await user.click(scopePicker());
+  await user.click(await screen.findByRole('option', { name }));
+};
 
 describe('ProgressClaimModal', () => {
+  it('searches the full order set and saves a Closed order by ID when its number is absent', async () => {
+    const orders = Array.from({ length: 105 }, (_, index) => ({
+      ...WOS[0], id: `ordinary-${index}`, title: `Ordinary order ${index}`, wo_number: `WO-${index}`,
+    }));
+    orders.push({ ...WOS[0], id: 'closed-id', title: 'Final commissioning', wo_number: null, status: 'Closed' });
+    const { user, onSave } = renderModal({ workOrders: orders, allocations: [alloc('closed-line', 'closed-id', 'b2', 5)] });
+    const picker = screen.getByRole('combobox', { name: 'Bills' });
+    await user.click(picker);
+    const search = await screen.findByRole('combobox', { name: /^Search /i });
+    await user.type(search, 'commissioning');
+    expect(await screen.findByRole('option', { name: 'Final commissioning' })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(picker).toHaveTextContent('Final commissioning');
+    await user.type(screen.getByLabelText(/STATION/), '2');
+    await user.click(screen.getByRole('button', { name: 'Create claim' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      workOrderId: 'closed-id', lines: [{ boqItemId: 'b2', quantity: 2 }],
+    }));
+  });
+
   it('waits for claim sources before applying the selected order quantities', async () => {
     const props = { workOrders: WOS, contractNet: 1000000, currencySymbolPrefix: 'Rp', allocations: ALLOCATIONS,
       contractLines: FACTS, hasDownPayment: false, claimedByBoqItem: {}, assessedByBoqItem: { b2: 3 },
@@ -44,11 +70,14 @@ describe('ProgressClaimModal', () => {
     const retry = vi.fn();
     const view = render(<ProgressClaimModal {...props} boqItems={[]} sources={[{ name: 'contract lines', pending: true, error: false, retry }]} />);
     expect(screen.getByRole('button', { name: 'Create claim' })).toBeDisabled();
+    expect(scopePicker()).toBeDisabled();
+    expect(scopePicker()).toHaveTextContent('WO-001 — Phase 1');
     view.rerender(<ProgressClaimModal {...props} boqItems={[]} sources={[{ name: 'claims', pending: false, error: true, retry }]} />);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.getByLabelText('Claim type')).toBeDisabled();
     view.rerender(<ProgressClaimModal {...props} boqItems={BOQ} sources={[]} />);
+    expect(scopePicker()).toBeEnabled();
     expect(screen.getByLabelText(/STATION/)).toHaveValue('3');
     await userEvent.clear(screen.getByLabelText(/STATION/));
     await userEvent.type(screen.getByLabelText(/STATION/), '2');
@@ -77,12 +106,18 @@ describe('ProgressClaimModal', () => {
 
   it("AC-PB-009 only the chosen scope's lines are offered, and only billable work orders are scopes", async () => {
     const { user } = renderModal();
-    expect(optionTexts(/Bills/)).toEqual(['Lines with no work order', 'WO-001 — Phase 1']);
+    expect(scopePicker()).toHaveTextContent('Lines with no work order');
     expect(screen.getByLabelText(/SURVEY/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/STATION/)).toBeNull();
-    await user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    await user.type(screen.getByLabelText(/SURVEY/), '2');
+    await user.click(scopePicker());
+    expect(await screen.findByRole('option', { name: 'Lines with no work order' })).toBeInTheDocument();
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(2);
+    await user.click(screen.getByRole('option', { name: 'WO-001 — Phase 1' }));
     expect(screen.getByLabelText(/STATION/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/SURVEY/)).toBeNull();
+    await pickScope(user, 'Lines with no work order');
+    expect(screen.getByLabelText(/SURVEY/)).toHaveValue('');
   });
 
   it('AC-PB-009 starting from the latest assessment fills assessed less claimed', async () => {
@@ -128,7 +163,7 @@ describe('ProgressClaimModal contract-quantity pre-fill', () => {
   const facts = (accepted: number | null) => [lineFacts('b1', [allocFacts('wo-1', 'b1', 1000, 100, accepted), allocFacts('wo-2', 'b1', 500, 50, null)])];
   const open = async (over: Partial<ProgressClaimModalProps>) => {
     const r = renderModal({ boqItems: BIG, workOrders: WO2, allocations: ORDERS, claimedByBoqItem: { b1: 150 }, assessedByBoqItem: { b1: 1050 }, ...over });
-    await r.user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    await pickScope(r.user);
     return r;
   };
 
@@ -156,15 +191,15 @@ describe('ProgressClaimModal contract-quantity pre-fill', () => {
       initialWorkOrderId: 'wo-1',
     });
 
-    expect(screen.getByLabelText(/Bills/)).toHaveValue('wo-1');
+    expect(scopePicker()).toHaveTextContent('WO-001 — Phase 1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('897');
   });
 
   it('AC-1402 without an initial order keeps the existing empty scope and manual pre-fill flow', async () => {
     const { user } = renderModal({ boqItems: BIG, workOrders: WO2, allocations: ORDERS, contractLines: facts(997), claimedByBoqItem: { b1: 150 } });
 
-    expect(screen.getByLabelText(/Bills/)).toHaveValue('');
-    await user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    expect(scopePicker()).toHaveTextContent('Lines with no work order');
+    await pickScope(user);
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Start from the accepted BAST quantities' })).toBeInTheDocument();
   });
@@ -199,7 +234,7 @@ describe('AC-CQ-014 ProgressClaimModal lump-sum percent (DD-CQ-1)', () => {
 
   it('AC-CQ-014 the pre-filled fraction 0.4 shows as 40 percent', async () => {
     const { user } = setup();
-    await user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    await pickScope(user);
     expect(screen.getByLabelText(/MOBILISE.*%/)).toHaveValue('');
     await user.click(screen.getByRole('button', { name: /Start from the .* assessment/ }));
     expect(screen.getByLabelText(/MOBILISE.*%/)).toHaveValue('40');
@@ -207,7 +242,7 @@ describe('AC-CQ-014 ProgressClaimModal lump-sum percent (DD-CQ-1)', () => {
 
   it('AC-CQ-014 typing 40 sends the 0.4 fraction', async () => {
     const { onSave, user } = setup();
-    await user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    await pickScope(user);
     await user.type(screen.getByLabelText(/MOBILISE.*%/), '40');
     await user.click(screen.getByRole('button', { name: 'Create claim' }));
     expect(onSave).toHaveBeenCalledWith({ kind: 'progress', workOrderId: 'wo-1', lines: [{ boqItemId: 'l1', quantity: 0.4 }], recoverRemaining: false });
@@ -215,7 +250,7 @@ describe('AC-CQ-014 ProgressClaimModal lump-sum percent (DD-CQ-1)', () => {
 
   it.each(['100.1', '40.01', '0'])('AC-CQ-014 %s percent is refused with an inline error', async (value) => {
     const { onSave, user } = setup();
-    await user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
+    await pickScope(user);
     await user.type(screen.getByLabelText(/MOBILISE.*%/), value);
     await user.click(screen.getByRole('button', { name: 'Create claim' }));
     expect((await screen.findAllByText('Enter a percentage above 0 and up to 100 with at most 1 decimal place')).length).toBeGreaterThan(0);
@@ -225,7 +260,6 @@ describe('AC-CQ-014 ProgressClaimModal lump-sum percent (DD-CQ-1)', () => {
 
 describe('ProgressClaimModal over-claim warning (survey-cap-warn)', () => {
   const facts = (accepted: number | null) => [lineFacts('b1', []), lineFacts('b2', [allocFacts('wo-1', 'b2', 5, 1, accepted)])];
-  const pickScope = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
 
   it('AC-SCW-005 warns past accepted minus claimed, shows the headroom, and still lets the claim be raised', async () => {
     const { onSave, user } = renderModal({ contractLines: facts(3) });
@@ -256,7 +290,6 @@ describe('ProgressClaimModal over-claim warning (survey-cap-warn)', () => {
 describe('ProgressClaimModal survey ceiling and quality-ready warning (survey-cap-record)', () => {
   const surveyed = (surveyedQuantity: number | null, qualityReadyQuantity: number | null, accepted: number | null = null) =>
     [lineFacts('b1', []), lineFacts('b2', [{ ...allocFacts('wo-1', 'b2', 5, 1, accepted), surveyedQuantity, qualityReadyQuantity }])];
-  const pickScope = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
 
   it('AC-SCR-012 shows surveyed and quality-ready beside the line, and uses surveyed as the ceiling over accepted', async () => {
     const { user } = renderModal({ contractLines: surveyed(4, 2, 5) });
@@ -312,7 +345,6 @@ describe('ProgressClaimModal survey ceiling and quality-ready warning (survey-ca
 
 describe('ProgressClaimModal over-claim on a refusing organisation (survey-cap-stop)', () => {
   const facts = (accepted: number | null) => [lineFacts('b1', []), lineFacts('b2', [allocFacts('wo-1', 'b2', 5, 1, accepted)])];
-  const pickScope = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText(/Bills/), 'wo-1');
 
   it('AC-SCS-010 on block the line says it will be refused, with the headroom and the next step, not the warning', async () => {
     const { user } = renderModal({ contractLines: facts(3), overCapMode: 'block' });

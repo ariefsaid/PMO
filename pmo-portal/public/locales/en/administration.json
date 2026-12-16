@@ -1046,7 +1046,7 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",
@@ -1506,6 +1506,11 @@
   },
   "credits": {
     "balanceHelp": "Balance after credit grants and usage."
+  },
+  "m365Library": {
+    "selectedAt": "Selected: {{name}} ({{address}})",
+    "partialFailed": "Not all libraries could be loaded. Showing the ones loaded so far.",
+    "partialCut": "The list is incomplete. Showing the libraries loaded so far."
   },
   "taskTemplatesNav": "Task templates"
 }

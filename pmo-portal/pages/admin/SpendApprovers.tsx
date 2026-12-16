@@ -464,6 +464,8 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
               value={form.values.projectId}
               onChange={(v) => form.setValue('projectId', v)}
               loadOptions={loadProjects}
+              statusOverride={projectQuery.isPending ? 'loading' : projectQuery.isError ? 'error' : undefined}
+              onRetry={() => void projectQuery.refetch()}
             />
           )}
           <Combobox searchSurface="person-picker" module="administration"

@@ -1043,7 +1043,7 @@
     "codeAuto": "Diberikan otomatis jika dikosongkan",
     "jobTitle": "Jabatan",
     "user": "Pengguna aplikasi (opsional)",
-    "userPlaceholder": "Bukan pengguna aplikasi",
+    "userUnavailable": "Nama pengguna tidak tersedia", "nameLoading": "Memuat nama…", "userPlaceholder": "Bukan pengguna aplikasi",
     "userSearch": "Cari pengguna",
     "edit": "Ubah",
     "editLabel": "Ubah {{name}}",
@@ -1506,6 +1506,11 @@
   },
   "credits": {
     "balanceHelp": "Saldo setelah pemberian dan pemakaian kredit."
+  },
+  "m365Library": {
+    "selectedAt": "Dipilih: {{name}} ({{address}})",
+    "partialFailed": "Tidak semua pustaka dapat dimuat. Menampilkan yang sudah dimuat.",
+    "partialCut": "Daftar belum lengkap. Menampilkan pustaka yang sudah dimuat."
   },
   "taskTemplatesNav": "Templat tugas"
 }

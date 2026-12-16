@@ -107,6 +107,10 @@
     "clear": "Clear"
   },
   "receivables": {
+    "customerReceiptReference": "{{customer}} · receipt {{reference}}",
+    "customerMatchNumber": "{{customer}} · match {{number}}",
+    "customerNameMatches": "{{customer}} · all matching customers",
+    "customerFilterUnavailable": "Customer unavailable",
     "reviewInvoice": "Review invoice",
     "invoiceCount": "{{count}} invoices",
     "paymentCount": "{{count}} payments received",
@@ -1197,6 +1201,8 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "filterOwner": "Waiting on",
+    "filterOverdue": "Past target",
     "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
