@@ -17888,6 +17888,60 @@
     },
     {
       "schema": "public",
+      "name": "material_request_answers",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id",
+        "request_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "requested_by",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "item_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "answered_by",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "material_request_events",
       "kind": "r",
       "description": null,
@@ -41611,6 +41665,16 @@
     },
     {
       "schema": "public",
+      "name": "answer_missing_material",
+      "arguments": "p_request_id uuid, p_item_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_item_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "api_client_insert_only",
       "arguments": "",
       "argumentNames": null,
@@ -45906,6 +45970,15 @@
         "p_actor_id"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "discard_own_empty_draft_document",
+      "arguments": "p_doc_id uuid",
+      "argumentNames": [
+        "p_doc_id"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -57161,6 +57234,19 @@
         "p_original",
         "p_date",
         "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "request_missing_material",
+      "arguments": "p_request_id uuid, p_name text, p_detail text, p_context text, p_return_path text",
+      "argumentNames": [
+        "p_request_id",
+        "p_name",
+        "p_detail",
+        "p_context",
+        "p_return_path"
       ],
       "execute": true
     },
