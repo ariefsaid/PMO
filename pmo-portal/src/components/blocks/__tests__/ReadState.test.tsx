@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ReadState } from '../ReadState';
 import { resolveReadState, type ReadQueryLike } from '@/src/lib/ui/readStateModel';
 
@@ -171,5 +173,70 @@ describe('ReadState', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Updating…');
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('retrying a failed refresh (#3546)', () => {
+  it('shows one active read, keeps the draft and prevents repeated retries while that read runs', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let finish!: (result: string[]) => void;
+    const pending = new Promise<string[]>((resolve) => { finish = resolve; });
+    const read = vi.fn<() => Promise<string[]>>()
+      .mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockReturnValue(pending);
+    function Panel() {
+      const query = useQuery({ queryKey: ['crew'], queryFn: read, initialData: ['Crew A'] });
+      return (
+        <ReadState query={query} errorTitle="Could not update roster">
+          {(rows) => <label>{rows[0]}<input aria-label="Note" /></label>}
+        </ReadState>
+      );
+    }
+    const panel = render(<QueryClientProvider client={client}><Panel /></QueryClientProvider>);
+    try {
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      const draft = screen.getByRole('textbox');
+      await user.type(draft, 'Afternoon crew');
+      await user.click(retry);
+      expect(await screen.findByRole('status')).toHaveTextContent('Updating…');
+      expect(screen.queryByText('Could not update roster')).not.toBeInTheDocument();
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText('Crew A')).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      await user.click(retry);
+      expect(read).toHaveBeenCalledTimes(2);
+      finish(['Crew B']);
+      expect(await screen.findByText('Crew B')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue('Afternoon crew');
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    } finally {
+      panel.unmount();
+      client.clear();
+    }
+  });
+
+  it('keeps a failed empty refresh distinct from a confirmed empty list and restores retry if it fails again', async () => {
+    const refetch = vi.fn();
+    const panel = (isFetching: boolean) => (
+      <ReadState query={makeQuery<string[]>({ data: [], isError: true, isFetching, refetch })}
+        errorTitle="Gagal memperbarui" retryLabel="Coba lagi" empty="Kosong">
+        {() => null}
+      </ReadState>
+    );
+    setActiveLocale({ locale: 'id', numberLocale: 'id', timezone: 'Asia/Jakarta' });
+    try {
+      const { rerender } = render(panel(true));
+      expect(screen.getByRole('status')).toHaveTextContent('Memperbarui…');
+      expect(screen.queryByText('Kosong')).not.toBeInTheDocument();
+      rerender(panel(false));
+      expect(screen.getByRole('alert')).toHaveTextContent('Gagal memperbarui');
+      await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+      expect(refetch).toHaveBeenCalledOnce();
+    } finally {
+      resetActiveLocale();
+    }
   });
 });

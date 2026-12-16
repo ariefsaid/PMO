@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { DashboardWaitsOnYou } from '../DashParts';
+
+const tasks = vi.hoisted(() => ({
+  data: [] as { status: string; end_date: string }[],
+  isPending: false, isError: false, isFetched: false, fetchStatus: 'idle', refetch: vi.fn(),
+}));
+vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => tasks }));
+vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-16' }));
+
+const retryQueue = vi.fn();
+const queue = (props: Partial<React.ComponentProps<typeof DashboardWaitsOnYou>> = {}) => (
+  <MemoryRouter>
+    <DashboardWaitsOnYou rows={[{ id: 'late', count: 2, label: 'invoices overdue', href: '/invoices', tone: 'lost' }]}
+      lead={<li><a href="/approvals">Open request</a></li>} count={3} linkCount={1} onRetry={retryQueue} {...props} />
+  </MemoryRouter>
+);
+
+afterEach(() => {
+  Object.assign(tasks, { data: [], isPending: false, isError: false, isFetched: false, fetchStatus: 'idle' });
+  vi.clearAllMocks();
+});
+
+describe('dashboard personal task recovery (#3546)', () => {
+  it('keeps other work accessible and retries only the failed personal task read', () => {
+    tasks.isError = true;
+    render(queue());
+    expect(screen.getByRole('link', { name: 'Open request' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '2 invoices overdue' })).toBeInTheDocument();
+    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/your tasks/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(tasks.refetch).toHaveBeenCalledTimes(1);
+    expect(retryQueue).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat an independent successful task read on queue retry', () => {
+    render(queue({ error: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryQueue).toHaveBeenCalledTimes(1);
+    expect(tasks.refetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps cached tasks reachable and prevents duplicate retry during the request', () => {
+    tasks.isError = true;
+    tasks.data = [{ status: 'Open', end_date: '2026-12-15' }];
+    const { rerender } = render(queue());
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    tasks.fetchStatus = 'fetching';
+    rerender(queue());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('link', { name: '1 task overdue' })).toBeVisible();
+    fireEvent.click(retry);
+    expect(tasks.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains the focused retry when the first failed task read returns to pending', () => {
+    tasks.isError = true;
+    tasks.isFetched = true;
+    const { rerender } = render(queue());
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    Object.assign(tasks, { isError: false, isPending: true, fetchStatus: 'fetching' });
+    rerender(queue());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry.closest('[role=status]')).toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(tasks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('does not treat deferred task errors as active reads or retry them before the gate opens', () => {
+    tasks.isError = true;
+    render(queue({ error: true, tasksEnabled: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(tasks.refetch).not.toHaveBeenCalled();
+    expect(retryQueue).toHaveBeenCalledOnce();
+  });
+
+  it('waits for tasks before claiming an overall total and includes only open work due by today', () => {
+    tasks.isPending = true;
+    tasks.fetchStatus = 'fetching';
+    const { rerender } = render(queue());
+    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open request' })).toBeVisible();
+    tasks.isPending = false;
+    tasks.fetchStatus = 'idle';
+    tasks.data = [
+      { status: 'Open', end_date: '2026-12-15' }, { status: 'Open', end_date: '2026-12-16' },
+      { status: 'Done', end_date: '2026-12-15' }, { status: 'Open', end_date: '2026-12-17' },
+    ];
+    rerender(queue());
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('5 items in all');
+  });
+
+  it('never adds a partial row to an exact total', () => {
+    render(queue({ rows: [{ id: 'risk', count: '2+', label: 'at risk', href: '/projects', tone: 'lost' }] }));
+    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByRole('link', { name: '2+ at risk' })).toBeVisible();
+  });
+});

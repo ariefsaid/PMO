@@ -92,6 +92,10 @@ interface TaskFormModalProps {
   /** #2531: may the viewer set the work-order link and the proof flag (Admin/Executive/Project Manager). */
   canStructure?: boolean;
   canLinkWorkOrder?: boolean;
+  /** #3546: state of the work-order read behind `workOrders`; absent when the caller already holds them. */
+  workOrdersStatus?: 'loading' | 'error' | 'ready';
+  /** #3546: refetch only the failed work-order read. */
+  onRetryWorkOrders?: () => void;
   /** 2879: the Project Administrator may require proof on a NEW work-order task (the database admits it on insert only). */
   canRequireProof?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
@@ -117,6 +121,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   milestones = [],
   taskGroups = [],
   workOrders = [],
+  workOrdersStatus,
+  onRetryWorkOrders,
   canStructure = false,
   canLinkWorkOrder = false,
   canRequireProof = false,
@@ -159,7 +165,11 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     // A Cancelled work order takes no new tasks; an existing link to one stays visible.
     .filter((w) => w.status !== 'Cancelled' || w.id === initialWorkOrderId)
     .map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title }));
-  const selectedWorkOrder = workOrderOptions.find((o) => o.value === workOrderId) ?? null;
+  // #3546: a saved link whose name is not known yet keeps a plain-words chip, never a blank or the raw id.
+  const unresolvedKey = workOrdersStatus === 'loading' ? 'workOrderLoadingLink' : workOrdersStatus === 'error' ? 'workOrderLoadFailedLink' : 'workOrderUnavailableLink';
+  const selectedWorkOrder: ComboboxOption | null =
+    workOrderOptions.find((o) => o.value === workOrderId) ??
+    (workOrderId && workOrdersStatus ? { value: workOrderId, label: tTasks(`proof.${unresolvedKey}`) } : null);
 
   // PGB-025: Track phase and parent changes as part of form dirty state
   const initialTaskGroupId = task ? (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null : defaultTaskGroupId;
@@ -423,6 +433,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               value={workOrderId}
               selectedOption={selectedWorkOrder}
               loadOptions={async () => workOrderOptions}
+              statusOverride={workOrdersStatus === 'ready' ? undefined : workOrdersStatus}
+              onRetry={onRetryWorkOrders}
               onChange={(v) => setWorkOrderId(v || null)}
               placeholder={tTasks('proof.noWorkOrder')}
               noun="work order"

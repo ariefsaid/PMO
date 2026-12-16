@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ withCost: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[] }));
+const h = vi.hoisted(() => ({
+  withCost: false, empty: false, warnAhead: false, missing: false, completionError: false, woPending: false, enabledArgs: [] as unknown[],
+  woError: false, woFetching: false, completionFetching: false, woRefetch: vi.fn(), completionRefetch: vi.fn(),
+}));
 const completion = () => ({
   rows: h.empty ? [] : [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Steel pipe', unitCode: 'm', issued: '10', used: '6', returned: '2', movedIn: '5', movedOut: '1', countedDifference: '-1', balance: '3',
     ...(h.withCost ? { issuedValue: '40.0000', returnedValue: '8', balanceValue: '12.0000' } : {}) }],
@@ -17,12 +20,16 @@ const completion = () => ({
     : { thresholdPct: null, progressPct: null, items: [] },
 });
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
-vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ isPending: h.woPending, isError: false, data: h.missing || h.woPending ? null : { id: 'wo1', wo_number: 'WO-7', title: 'Pump house', currency: 'IDR' }, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: (_id: unknown, enabled: unknown) => (h.enabledArgs.push(enabled), { isPending: false, isError: h.completionError, data: completion(), refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ isPending: h.woPending, isError: h.woError, isFetching: h.woFetching, data: h.missing || h.woPending ? null : { id: 'wo1', wo_number: 'WO-7', title: 'Pump house', currency: 'IDR' }, refetch: h.woRefetch }) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useWorkOrderMaterialCompletion: (_id: unknown, enabled: unknown) => (h.enabledArgs.push(enabled), { isPending: false, isError: h.completionError, isFetching: h.completionFetching, data: completion(), refetch: h.completionRefetch }) }));
 import WorkOrderMaterialCompletion from './WorkOrderMaterialCompletion';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { h.withCost = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = []; });
+beforeEach(() => {
+  h.withCost = false; h.empty = false; h.warnAhead = false; h.missing = false; h.completionError = false; h.woPending = false; h.enabledArgs = [];
+  h.woError = false; h.woFetching = false; h.completionFetching = false;
+  h.woRefetch.mockReset(); h.completionRefetch.mockReset();
+});
 const renderPage = (id = '11111111-1111-4111-8111-111111111111') => render(<MemoryRouter initialEntries={[`/work-orders/${id}/material-completion`]}><Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes></MemoryRouter>);
 
 describe('WorkOrderMaterialCompletion (1124d)', () => {
@@ -89,5 +96,87 @@ describe('WorkOrderMaterialCompletion (1124d)', () => {
     h.empty = true;
     renderPage();
     expect(screen.getByText('No material has moved on this work order.')).toBeInTheDocument();
+  });
+});
+
+describe('WorkOrderMaterialCompletion retry (#3546 material close)', () => {
+  const retryButton = () => screen.getByRole('button', { name: 'Retry' });
+  it('reads no completion for an invalid work order id', () => {
+    renderPage('bad-id');
+    expect(h.enabledArgs).toEqual([false]);
+    expect(h.woRefetch).not.toHaveBeenCalled();
+    expect(h.completionRefetch).not.toHaveBeenCalled();
+  });
+  it('repeats only the work order read when only that read failed', () => {
+    h.woError = true;
+    renderPage();
+    fireEvent.click(retryButton());
+    expect(h.woRefetch).toHaveBeenCalledTimes(1);
+    expect(h.completionRefetch).not.toHaveBeenCalled();
+  });
+  it('repeats only the completion read when only that read failed', () => {
+    h.completionError = true;
+    renderPage();
+    fireEvent.click(retryButton());
+    expect(h.completionRefetch).toHaveBeenCalledTimes(1);
+    expect(h.woRefetch).not.toHaveBeenCalled();
+  });
+  it('repeats each failed read once when both failed', () => {
+    h.woError = true; h.completionError = true;
+    renderPage();
+    fireEvent.click(retryButton());
+    expect(h.woRefetch).toHaveBeenCalledTimes(1);
+    expect(h.completionRefetch).toHaveBeenCalledTimes(1);
+  });
+  it('does not repeat a read that is already fetching', () => {
+    h.woError = true; h.woFetching = true;
+    renderPage();
+    fireEvent.click(retryButton());
+    expect(h.woRefetch).not.toHaveBeenCalled();
+  });
+  it('sends no second request for a second press while the retry runs', () => {
+    h.woError = true;
+    h.woRefetch.mockReturnValue(new Promise(() => undefined));
+    renderPage();
+    const button = retryButton();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(h.woRefetch).toHaveBeenCalledTimes(1);
+  });
+  it('keeps Retry mounted and focused while an initial error retries', () => {
+    h.woError = true;
+    h.woRefetch.mockReturnValue(new Promise(() => undefined));
+    renderPage();
+    const button = retryButton();
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveTextContent('Updating');
+    expect(document.activeElement).toBe(button);
+  });
+  it('keeps the busy action focused when a retry returns to pending', () => {
+    h.woError = true;
+    h.woRefetch.mockReturnValue(new Promise(() => undefined));
+    const page = () => <MemoryRouter initialEntries={['/work-orders/11111111-1111-4111-8111-111111111111/material-completion']}>
+      <Routes><Route path="/work-orders/:id/material-completion" element={<WorkOrderMaterialCompletion />} /></Routes>
+    </MemoryRouter>;
+    const view = render(page());
+    const button = retryButton();
+    button.focus();
+    fireEvent.click(button);
+    h.woError = false; h.woPending = true; h.woFetching = true;
+    view.rerender(page());
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('allows a later Retry once the earlier retry settles', async () => {
+    h.woError = true;
+    h.woRefetch.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(retryButton());
+    await act(async () => undefined);
+    fireEvent.click(retryButton());
+    await waitFor(() => expect(h.woRefetch).toHaveBeenCalledTimes(2));
   });
 });

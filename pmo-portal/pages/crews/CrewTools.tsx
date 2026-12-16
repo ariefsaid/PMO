@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -207,6 +208,7 @@ const CorrectModal: React.FC<{ report: ToolReportRow; onClose: () => void }> = (
 };
 
 /** The equipment coordinator and the task's due days (FR-CTR-012): Admin and Project Manager. */
+const UNRESOLVED = '__unresolved__';
 const SettingsCard: React.FC = () => {
   const { t } = useTranslation('crewTools');
   const writeError = useCrewToolErrorText();
@@ -217,8 +219,38 @@ const SettingsCard: React.FC = () => {
   const [coordinator, setCoordinator] = useState<string | null>(null);
   const [days, setDays] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const coordValue = coordinator ?? settings.data?.coordinator_id ?? '';
-  const daysValue = days ?? String(settings.data?.task_due_days ?? 3);
+  // Until the read succeeds nothing is a confirmed default: no days, no "unassigned" (a draft the user typed stays).
+  const settled = settings.isSuccess;
+  const coordValue = coordinator ?? (settled ? settings.data?.coordinator_id ?? '' : UNRESOLVED);
+  const daysValue = days ?? (settled ? String(settings.data?.task_due_days ?? 3) : '');
+  const all = users.data ?? [];
+  const activeOptions = all.filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name?.trim() || u.email || t('crewTools:nameUnavailable', 'Name unavailable') }));
+  const options = (() => {
+    if (coordValue === UNRESOLVED) {
+      return [{ value: UNRESOLVED, label: settings.isError ? t('crewTools:settingsUnavailable', 'Unavailable') : t('crewTools:settingsLoading', 'Loading…') }];
+    }
+    const base = [{ value: '', label: t('crewTools:noCoordinator', 'No coordinator') }, ...activeOptions];
+    if (coordValue === '' || activeOptions.some((o) => o.value === coordValue)) return base;
+    const found = all.find((u) => u.id === coordValue);
+    const label = found ? t('crewTools:coordinatorInactive', '{{name}} (inactive)', { name: found.full_name?.trim() || found.email || t('crewTools:nameUnavailable', 'Name unavailable') })
+      : users.isPending ? t('crewTools:nameLoading', 'Loading name…')
+      : users.isError ? t('crewTools:nameUnavailable', 'Name unavailable')
+      : t('crewTools:personNotFound', 'Person not found');
+    return [...base, { value: coordValue, label }];
+  })();
+  const settingsRetry = lookupRecovery(settings);
+  const usersRetry = lookupRecovery(users);
+  // Restore focus only when the retry button was removed while the user was still on it.
+  const opener = useRef<Element | null>(null);
+  const retry = (read: ReturnType<typeof lookupRecovery>) => () => {
+    opener.current = document.activeElement;
+    read.button.onClick();
+  };
+  useEffect(() => {
+    if (!opener.current || opener.current.isConnected) return;
+    if (document.activeElement === document.body) document.getElementById('crew-tool-coordinator')?.focus();
+    opener.current = null;
+  }, [settingsRetry.visible, usersRetry.visible]);
   const save = () => {
     if (!settings.isSuccess) return;
     setProblem(null);
@@ -234,14 +266,15 @@ const SettingsCard: React.FC = () => {
     <Card className="mt-6">
       <CardHead>{t('crewTools:settingsTitle', 'Equipment coordinator')}</CardHead>
       <CardPad>
-        {settings.isError && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} onRetry={() => void settings.refetch()} retryLabel={t('crewTools:retry', 'Retry')} />}
+        {settingsRetry.visible && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} retrying={settingsRetry.retrying} onRetry={retry(settingsRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
+        {usersRetry.visible && <ListState variant="error" title={t('crewTools:peopleError', "Couldn't load the people list")} retrying={usersRetry.retrying} onRetry={retry(usersRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
-          <SelectField label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue} onChange={setCoordinator}
+          <SelectField id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue} onChange={setCoordinator}
+            disabled={coordValue === UNRESOLVED} aria-busy={settings.isPending || undefined}
             helper={coordValue === '' ? t('crewTools:noCoordinatorHelp', 'None: Admin and Project Manager users are told instead.') : undefined}
-            options={[{ value: '', label: t('crewTools:noCoordinator', 'No coordinator') },
-              ...(users.data ?? []).filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))]} />
+            options={options} />
           <NumberField label={t('crewTools:dueDays', 'Due in days')} value={daysValue} onChange={setDays} inputMode="numeric" />
-          <Button variant="outline" onClick={save} disabled={!settings.isSuccess || setSettings.isPending || !Number.isInteger(Number(daysValue))}>{t('crewTools:save', 'Save')}</Button>
+          <Button variant="outline" onClick={save} disabled={!settings.isSuccess || setSettings.isPending || daysValue.trim() === '' || !Number.isInteger(Number(daysValue))}>{t('crewTools:save', 'Save')}</Button>
         </div>
         {problem && <p role="alert" className="mt-2 text-sm text-destructive-text">{problem}</p>}
       </CardPad>

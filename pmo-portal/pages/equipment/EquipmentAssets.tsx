@@ -32,7 +32,7 @@ const EquipmentAssetsPage: React.FC = () => {
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const writeCtx = { record: { viewOnly: realRole !== effectiveRole } }; // view-as is read-only
-  const { data, total: exactTotal, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useEquipmentAssetPages({ withTotal: true });
+  const { data, total: exactTotal, isPending, isError, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = useEquipmentAssetPages({ withTotal: true });
   const update = useUpdateAsset();
   const del = useDeleteAsset();
   const [creating, setCreating] = useState(false);
@@ -49,8 +49,10 @@ const EquipmentAssetsPage: React.FC = () => {
     .filter((a) => !ownership || a.ownership === ownership)
     .filter((a) => !unit || a.default_unit === unit)
     .filter((a) => !search.trim() || `${a.code} ${a.name} ${a.external_ref ?? ''} ${a.default_unit}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const total = exactTotal;
-  const matchingTotal = !ownership && !unit && !search.trim() ? total : !hasNextPage ? rows.length : undefined;
+  const filtering = Boolean(ownership || unit || search.trim());
+  const partialMiss = filtering && rows.length === 0 && Boolean(hasNextPage);
+  const matchingTotal = isPending || isError || !data ? undefined
+    : !filtering ? exactTotal : !hasNextPage ? rows.length : undefined;
 
   const run = async () => {
     const p = pending;
@@ -92,9 +94,9 @@ const EquipmentAssetsPage: React.FC = () => {
     <ListPage
       sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
-      count={!isPending && !isError ? matchingTotal : undefined}
-      countLine={!isPending && !isError && matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
-        : !isPending && !isError && hasNextPage ? t('equipment:assets.loadedCount', { count: rows.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}
+      count={matchingTotal}
+      countLine={matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
+        : !isPending && !isError && hasNextPage && !partialMiss ? t('equipment:assets.loadedCount', { count: loaded.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
         <span className="flex flex-wrap items-center gap-2">
           <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:assets.new', 'New asset')}</Button>
@@ -104,7 +106,7 @@ const EquipmentAssetsPage: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('equipment:assets.search', 'Search assets'),
         ariaLabel: t('equipment:assets.search', 'Search assets'),
-        module: 'equipment', searchSurface: 'equipment-assets', resultCount: rows.length,
+        module: 'equipment', searchSurface: 'equipment-assets', resultCount: matchingTotal,
       }}
       filterBuilder={<ListFilterChips
         defs={filterDefs}
@@ -133,18 +135,18 @@ const EquipmentAssetsPage: React.FC = () => {
           </span>
         ),
       }}
-      showing={{ shown: rows.length, total: total ?? rows.length }}
+      showing={matchingTotal === undefined ? undefined : { shown: rows.length, total: matchingTotal }}
     >
       {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
-      {!isPending && (isError || !data) && (
+      {!isPending && ((isError && !isFetchNextPageError) || !data) && (
         <ListState variant="error" title={t('equipment:assets.error', "Couldn't load equipment assets")}
           sub={t('equipment:assets.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void refetch()}
           retryLabel={t('equipment:usage.retry', 'Retry')} />
       )}
-      {!isPending && !isError && data && (
+      {!isPending && (!isError || isFetchNextPageError) && data && (
         <>
-          {pages[0]?.truncated && rows.length <= LIST_LIMIT && <p role="status" className="mb-2 text-sm text-muted-foreground">
+          {!filtering && pages[0]?.truncated && loaded.length <= LIST_LIMIT && <p role="status" className="mb-2 text-sm text-muted-foreground">
             {t('equipment:assets.truncated', 'Showing the first {{count}} assets. Archive the ones you no longer use.', { count: LIST_LIMIT })}</p>}
           <DataTable<EquipmentAssetRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(a) => a.id} tableId="equipment-assets-table"
             onActivate={(a) => navigate(`/equipment/assets/${a.id}`)}
@@ -155,19 +157,26 @@ const EquipmentAssetsPage: React.FC = () => {
               ...(may('edit', 'equipmentAsset', writeCtx) ? [{ label: t('equipment:assets.archive', 'Archive'), onClick: () => setPending({ kind: 'archive', asset: a }) }] : []),
               ...(may('delete', 'equipmentAsset', writeCtx) ? [{ label: t('equipment:assets.delete', 'Delete'), danger: true, onClick: () => setPending({ kind: 'delete', asset: a }) }] : []),
             ]}
-            total={total}
+            total={matchingTotal}
             hasMore={Boolean(hasNextPage)}
             isLoadingMore={isFetchingNextPage}
+            loadMoreError={isFetchNextPageError ? { title: t('equipment:assets.loadMoreFailed', "Couldn't load more assets") } : undefined}
             onLoadMore={() => void fetchNextPage()}
             loadMoreLabel={t('equipment:assets.loadMore', 'Load more')}
             groupBy={group === 'none' ? undefined : (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned'))}
             groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('equipment:assets.empty', 'No assets yet')}
-            emptySub={t('equipment:assets.emptySub', 'Add the machines crews log their hours against.')}
-            emptyAction={may('create', 'equipmentAsset', writeCtx)
-              ? { label: t('equipment:assets.new', 'New asset'), onClick: () => setCreating(true) }
-              : undefined}
+            emptyTitle={!filtering ? t('equipment:assets.empty', 'No assets yet')
+              : partialMiss ? t('equipment:assets.noLoadedMatch', 'No loaded assets match')
+              : t('equipment:assets.noMatch', 'No assets match')}
+            emptySub={!filtering ? t('equipment:assets.emptySub', 'Add the machines crews log their hours against.')
+              : partialMiss ? t('equipment:assets.noLoadedMatchSub', 'More assets can be searched. Load more to keep looking.')
+              : t('equipment:assets.noMatchSub', 'Change or clear the search and filters.')}
+            emptyAction={partialMiss
+              ? { label: t('equipment:assets.loadMore', 'Load more'), onClick: () => { if (!isFetchingNextPage) void fetchNextPage(); } }
+              : !filtering && may('create', 'equipmentAsset', writeCtx)
+                ? { label: t('equipment:assets.new', 'New asset'), onClick: () => setCreating(true) }
+                : undefined}
             emptyActionVariant="outline" />
           <VendorResponseSummaryCard assets={rows} />
         </>

@@ -72,7 +72,7 @@ const Contacts: React.FC = () => {
     page,
     pageSize: PAGE_SIZE,
   });
-  const { openRecord } = useListReturn({ list: 'contacts', contentReady: !directory.isPending && !directory.isError });
+  const { openRecord } = useListReturn({ list: 'contacts', contentReady: !directory.isPending && !directory.isError && !directory.isPlaceholderData });
   const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim() && !titleFilter.trim() && !hasEmailFilter;
   // Keep the existing whole-directory count read in the filtered state; this repair changes only
   // which count is displayed, not what the directory reads or counts.
@@ -93,7 +93,12 @@ const Contacts: React.FC = () => {
   // the rows left after them, not the server's pre-chip total.
   const chipFiltered = Boolean(titleFilter.trim()) || Boolean(hasEmailFilter);
   const total = chipFiltered ? pageRows.length : serverTotal;
-  const directoryTotal = unfiltered ? serverTotal : (totalCount.data ?? serverTotal);
+  // Another server page exists that the chips cannot see: the chip result is this page only.
+  const partialPage = chipFiltered && serverTotal > rawPageRows.length;
+  // The page filter can only give a complete count after every matching row arrives.
+  const resultKnown = Boolean(directory.data) && !directory.isPending && !directory.isError && !directory.isPlaceholderData;
+  const matchCount = !resultKnown || partialPage ? undefined : total;
+  const directoryTotal = unfiltered ? serverTotal : totalCount.data;
   // C5 (DS contacts #5): `keepPreviousData` keeps the PREVIOUS page painted while a new query
   // lands. That payload says nothing about the new query — a kept-previous EMPTY page (e.g. right
   // after Clear filters or Clear search) would otherwise read as "No contacts yet" about a
@@ -108,9 +113,9 @@ const Contacts: React.FC = () => {
   // Out-of-range correction (the AdminUsers ruling): a deletion or a narrowing filter can leave
   // `page` past the last page — an empty page-N is corrected down instead of shown as truth.
   useEffect(() => {
-    if (!directory.data || pageRows.length > 0 || serverTotal === 0 || page <= 1) return;
+    if (!directory.data || directory.isPlaceholderData || rawPageRows.length > 0 || serverTotal === 0 || page <= 1) return;
     setPage(Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)));
-  }, [directory.data, pageRows.length, serverTotal, page]);
+  }, [directory.data, directory.isPlaceholderData, rawPageRows.length, serverTotal, page]);
 
   const [formTarget, setFormTarget] = useState<{ contact: ContactRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ContactRow | null>(null);
@@ -310,6 +315,7 @@ const Contacts: React.FC = () => {
 
   return (
     <ListPage
+      resultsPending={directory.isPlaceholderData}
       title={t('contacts.title', 'Contacts')}
       primaryAction={
         canCreate && (
@@ -319,13 +325,15 @@ const Contacts: React.FC = () => {
           </Button>
         )
       }
-      count={directory.data && !directory.isPlaceholderData ? total : undefined}
-      total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
+      count={directory.data && !directory.isPlaceholderData ? matchCount : undefined}
+      total={resultKnown && !unfiltered ? directoryTotal : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
       // #3419: the chips narrow the loaded page, so the range counts the rows left and the pages stay the server's.
-      pagination={{ page, pageSize: PAGE_SIZE, onPageChange: setPage, pageCount: Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)) }}
-      paginationTotal={total}
-      paginationShown={pageRows.length}
+      pagination={{ page, pageSize: PAGE_SIZE,
+        rangeLabel: partialPage ? (range) => t('crm:directoryRangeChecked', { ...range, defaultValue: 'Checked {{from}}–{{to}} of {{total}}' }) : undefined,
+        onPageChange: setPage, pageCount: Math.max(1, Math.ceil(serverTotal / PAGE_SIZE)) }}
+      paginationTotal={!resultKnown ? undefined : partialPage ? serverTotal : total}
+      paginationShown={partialPage ? rawPageRows.length : pageRows.length}
       filterBuilder={
         state !== 'loading' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -384,9 +392,11 @@ const Contacts: React.FC = () => {
         placeholder: t('contacts.search.placeholder', 'Search contacts…'),
         searchSurface: 'contacts-list',
         module: 'contacts',
-        resultCount: total,
+        resultCount: matchCount,
       } : undefined}
-      showing={state !== 'loading' ? { shown: total, total: directoryTotal } : undefined}
+      showing={!resultKnown ? undefined : partialPage
+        ? { shown: pageRows.length, total: rawPageRows.length, label: t('crm:contacts.filters.pageScope', '{{count}} of {{total}} matched on this page', { count: pageRows.length, total: rawPageRows.length }) }
+        : directoryTotal !== undefined ? { shown: total, total: directoryTotal } : undefined}
       exportImport={state !== 'loading' ? {
         content: (
           <>
@@ -394,7 +404,7 @@ const Contacts: React.FC = () => {
               <ExportAllButton
                 entity="Contacts"
                 columns={exportColumns}
-                hasRows={total > 0}
+                hasRows={(partialPage ? serverTotal : total) > 0}
                 fetchRows={() =>
                   exportAll.mutateAsync({
                     companyId: !companyFilter || companyFilter === 'All' ? undefined : companyFilter,
@@ -500,8 +510,8 @@ const Contacts: React.FC = () => {
             rowLabel={(c) => `Open ${c.full_name}`}
             rowMenu={canRowWrite ? rowMenu : undefined}
             state={pageRows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t('contacts.table.emptyTitle', 'No contacts match your filters')}
-            emptySub={t('contacts.table.emptySub', 'Try a different company or clear the search.')}
+            emptyTitle={partialPage ? t('crm:contacts.filters.pageMissTitle', 'No match on this page') : t('contacts.table.emptyTitle', 'No contacts match your filters')}
+            emptySub={partialPage ? t('crm:contacts.filters.pageMissSub', 'Other pages of this directory may still match. Use the page controls, or clear the filters.') : t('contacts.table.emptySub', 'Try a different company or clear the search.')}
             emptyAction={{ label: t('contacts.table.clearFilters', 'Clear filters'), onClick: clear }}
           tableId="contacts-table" />
 

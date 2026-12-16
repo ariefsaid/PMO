@@ -182,6 +182,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   const options = ss ? ss.options : localOptions;
   const highlightedRef = useRef<ComboboxOption | undefined>(undefined);
 
+  const searchRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Monotonic load token: a resolution is only honored if it is still the
   // latest in-flight load (drops a stale resolve after close / a re-load).
@@ -273,14 +274,14 @@ export const Combobox: React.FC<ComboboxProps> = ({
   useEffect(() => { ssRef.current?.onQueryChange(query); }, [query]);
 
   // On close, invalidate any in-flight load so its late resolution is ignored,
-  // and reset a still-loading state to idle so the next open re-fetches cleanly
-  // (a 'ready'/'error' result is kept as a cache for an instant reopen).
+  // including choices read from an external query still loading or in error.
+  // The next open reads its fresh choices without making a request while closed.
   useEffect(() => {
     if (!open) {
       loadIdRef.current++;
-      setState((s) => (s === 'loading' ? 'idle' : s));
+      setState((s) => (s === 'loading' || statusOverride ? 'idle' : s));
     }
-  }, [open]);
+  }, [open, statusOverride]);
 
   return (
     <div className={cn('flex flex-col', compact ? 'gap-1.5' : 'gap-2', className)}>
@@ -394,6 +395,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
               <div className="flex items-center gap-2 border-b border-border px-3 py-2">
                 <Icon name="search" className="size-[15px] shrink-0 text-muted-foreground" />
                 <BaseCombobox.Input
+                  ref={searchRef}
                   autoComplete="off"
                   aria-label={t('combobox.search.label', { defaultValue: 'Search {{nounPlural}}', noun, nounPlural: nounPluralLabel })}
                   placeholder={searchPlaceholder ?? t('combobox.search.placeholder', { defaultValue: 'Search {{nounPlural}}…', noun, nounPlural: nounPluralLabel })}
@@ -417,12 +419,20 @@ export const Combobox: React.FC<ComboboxProps> = ({
               )}
 
               {state === 'error' && (
-                <div className="px-3 py-3.5 text-center text-control" style={{ color: 'hsl(0 72% 45%)' }}>
-                  {t('combobox.error.title', { defaultValue: "Couldn't load {{nounPlural}}.", noun, nounPlural: nounPluralLabel })}
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-2 text-center text-control">
+                  <span role="alert" className="break-words text-destructive-text">
+                    {t('combobox.error.title', { defaultValue: "Couldn't load {{nounPlural}}.", noun, nounPlural: nounPluralLabel })}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => (ss ? ss.onRetry() : onRetry ? onRetry() : load())}
-                    className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary-text"
+                    onClick={() => {
+                      // Retry disappears while the read runs. Keep the keyboard in the search.
+                      searchRef.current?.focus({ preventScroll: true });
+                      if (ss) ss.onRetry();
+                      else if (onRetry) onRetry();
+                      else load();
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-semibold text-primary-text hover:bg-accent"
                   >
                     <Icon name="refresh" className="size-[14px]" />
                     {t('combobox.error.retry', 'Retry')}

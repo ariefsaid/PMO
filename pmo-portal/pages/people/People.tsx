@@ -84,6 +84,8 @@ const PeoplePage: React.FC = () => {
   }, [loadProfiles]);
 
   const rows = q.data ?? [];
+  // A count, range or search total is a fact only after a successful answer; pending or failed reads withhold them.
+  const answered = !q.isPending && !q.isError && q.data !== undefined;
   const needle = search.trim().toLowerCase();
   const jobNeedle = (filters.job ?? '').trim().toLowerCase();
   const linked = filters.linked;
@@ -143,7 +145,7 @@ const PeoplePage: React.FC = () => {
   return (
     <ListPage
       title={t('administration:people.navLabel', 'People')}
-      count={q.data ? rows.length : undefined}
+      count={answered ? rows.length : undefined}
       primaryAction={(
         <CanWrite entity="person" action="create" ctx={ctx}>
           <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('administration:people.add', 'Add person')}</Button>
@@ -171,7 +173,7 @@ const PeoplePage: React.FC = () => {
         ariaLabel: t('administration:people.searchLabel', 'Search people'),
         searchSurface: 'people-register',
         module: 'people',
-        resultCount: filtered.length,
+        resultCount: answered ? filtered.length : undefined,
       }}
       viewsConfig={{
         options: [
@@ -203,7 +205,7 @@ const PeoplePage: React.FC = () => {
         ],
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={{ shown: pageRows.length, total: sorted.length }}
+      showing={answered ? { shown: pageRows.length, total: sorted.length } : undefined}
     >
       {q.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}

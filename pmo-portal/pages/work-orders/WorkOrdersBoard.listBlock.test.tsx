@@ -10,13 +10,16 @@ import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import i18next from 'i18next';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn() }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, listPending: false, listError: false, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn(), choices: {} as Record<string, unknown>, refetchChoices: vi.fn() }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
   useWorkOrderDashboard: (_project: unknown, _cost: unknown, enabled: boolean) => (h.detailsEnabled.push(enabled), {
-    rows: h.rows, disciplines: [{ id: 'd1', name: 'Civil' }], isPending: false, isError: false, refetch: vi.fn(),
+    rows: h.rows, disciplines: [{ id: 'd1', name: 'Civil' }], isPending: h.listPending, isError: h.listError, refetch: vi.fn(),
     figuresPending: h.exceptionPending || h.costPending, exceptionPending: h.exceptionPending, costPending: h.costPending, exceptionError: h.exceptionError,
     figuresError: false, retryFigures: h.retryFigures, canBilling: true, costState: 'shown',
   }),
@@ -30,7 +33,7 @@ vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending:
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
-vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
+vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false, isFetching: false, refetch: h.refetchChoices, ...h.choices }) }));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
 vi.mock('./NewWorkOrderModal', () => {
   h.modalLoads++;
@@ -61,9 +64,13 @@ const visibleTitles = () => ['Bridge work', 'Pump work'].filter((title) => scree
 
 beforeEach(() => {
   window.localStorage.clear();
+  h.listPending = false;
+  h.listError = false;
   h.exceptionPending = false;
   h.exceptionError = false;
   h.costPending = false;
+  h.choices = {};
+  h.refetchChoices = vi.fn();
   h.detailsEnabled = [];
   h.rows = [
     row('wo-1', 'Bridge work', 'Draft', 2),
@@ -166,6 +173,62 @@ describe('the SPK list on the block', () => {
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('status=late');
   });
 
+  describe('the count line in the header', () => {
+    const countLine = () => screen.queryByTestId('list-page-count');
+    const showingLine = () => screen.queryByText(/^Showing \d+ of \d+$/);
+
+    it('uses the singular for one row', () => {
+      h.rows = [row('wo-1', 'Bridge work', 'Draft')];
+      renderBoard();
+      expect(countLine()).toHaveTextContent(/^1 work order$/);
+    });
+    it('uses the plural for two rows', () => {
+      renderBoard();
+      expect(countLine()).toHaveTextContent(/^2 work orders$/);
+    });
+    it('reports a settled empty list as a plural zero', () => {
+      h.rows = [];
+      renderBoard();
+      expect(countLine()).toHaveTextContent(/^0 work orders$/);
+    });
+    it('withholds the count while the list is pending', () => {
+      h.listPending = true;
+      renderBoard();
+      expect(countLine()).toBeNull();
+      expect(screen.queryByText(/^0 work orders?$/)).toBeNull();
+    });
+    it('withholds the count when the list fails, and never shows a zero', () => {
+      h.listError = true;
+      renderBoard();
+      expect(countLine()).toBeNull();
+      expect(screen.queryByText(/^0 work orders?$/)).toBeNull();
+    });
+    it('keeps the known total but withholds the filtered figure while a filter is pending', () => {
+      h.exceptionPending = true;
+      renderBoard('/work-orders?status=late');
+      expect(countLine()).toHaveTextContent(/^2 work orders$/);
+      expect(showingLine()).toBeNull();
+    });
+    it('keeps the known total but withholds the filtered figure when a filter fails', () => {
+      h.exceptionError = true;
+      renderBoard('/work-orders?status=late');
+      expect(countLine()).toHaveTextContent(/^2 work orders$/);
+      expect(showingLine()).toBeNull();
+    });
+    it('reads the English and Indonesian count forms from the catalogues', async () => {
+      const catalogue = (lng: 'en' | 'id') => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/workOrders.json`), 'utf8'));
+      const i18n = i18next.createInstance();
+      await i18n.init({
+        lng: 'en', fallbackLng: 'en', defaultNS: 'workOrders', interpolation: { escapeValue: false },
+        resources: { en: { workOrders: catalogue('en') }, id: { workOrders: catalogue('id') } },
+      });
+      expect([0, 1, 2].map((count) => i18n.t('listCount', { count }))).toEqual(['0 work orders', '1 work order', '2 work orders']);
+      await i18n.changeLanguage('id');
+      expect(i18n.t('listCount', { count: 1 })).toBe('1 perintah kerja');
+      expect(i18n.t('listCount', { count: 2 })).toBe('2 perintah kerja');
+    });
+  });
+
   it('sorts by a column header and remembers a hidden column across a reload', async () => {
     const { unmount } = renderBoard();
     const progressHeader = screen.getByRole('columnheader', { name: 'Progress' });
@@ -190,5 +253,90 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByText('Work 26')).toBeNull();
     await userEvent.click(within(pager).getByRole('button', { name: /next page/i }));
     expect(screen.getByText('Work 26')).toBeInTheDocument();
+  });
+});
+
+describe('asking for the form while the project choices are not ready', () => {
+  const FAILED = { data: undefined, isError: true, isFetching: false };
+  const tree = (projectId?: string) => (
+    <MemoryRouter initialEntries={['/work-orders']}><WorkOrdersBoard projectId={projectId} projectCurrency={projectId ? 'USD' : undefined} /></MemoryRouter>
+  );
+
+  it('says the project choices are loading and lets the person cancel', async () => {
+    h.choices = { data: undefined, isError: false, isFetching: true };
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    expect(screen.getByText(/loading projects/i).closest('[role=status]')).not.toBeNull();
+    expect(screen.queryByText('Work order form ready')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByText(/loading projects/i)).toBeNull();
+  });
+
+  it('keeps the failed attempt visible with one Retry, and retries only the project choices', async () => {
+    h.choices = FAILED;
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/projects couldn.t load/i);
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.refetchChoices).toHaveBeenCalledOnce();
+    expect(h.retryFigures).not.toHaveBeenCalled();
+  });
+
+  it('ignores a second Retry while the retry runs, then opens the form once on success', async () => {
+    h.choices = FAILED;
+    const view = render(tree());
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    // A cached failure may remain visible while fetching.
+    h.choices = { data: undefined, isError: true, isFetching: true };
+    view.rerender(tree());
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await userEvent.click(retry);
+    expect(h.refetchChoices).toHaveBeenCalledOnce();
+    h.choices = { data: [{ value: 'p1', label: 'Tower A', currency: 'USD' }], isError: false, isFetching: false };
+    view.rerender(tree());
+    expect(await screen.findByText('Work order form ready')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByText('Work order form ready')).toHaveLength(1);
+  });
+
+  it('does the same from the empty-list action and from a project tab', async () => {
+    h.rows = [];
+    h.choices = FAILED;
+    const view = render(tree('p1'));
+    await userEvent.click(screen.getAllByRole('button', { name: 'New work order' })[0]);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    h.choices = { data: [{ value: 'p1', label: 'Tower A', currency: 'USD' }], isError: false, isFetching: false };
+    view.rerender(tree('p1'));
+    expect(await screen.findByText('Work order form ready')).toBeInTheDocument();
+  });
+
+  it('puts recovery before the rows and keeps keyboard focus through a retry without cached data', async () => {
+    h.choices = FAILED;
+    const view = render(tree());
+    const start = screen.getByRole('button', { name: 'New work order' });
+    await userEvent.click(start);
+    const retry = screen.getByRole('button', { name: /retry/i });
+    expect(retry.compareDocumentPosition(screen.getAllByText('Bridge work')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(retry);
+    h.choices = { data: undefined, isError: false, isPending: true, isFetched: true, isFetching: true };
+    view.rerender(tree());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(h.refetchChoices).toHaveBeenCalledTimes(1);
+    h.choices = FAILED;
+    view.rerender(tree());
+    expect(retry).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(start).toHaveFocus();
+  });
+
+  it('Cancel after a failure closes the attempt', async () => {
+    h.choices = FAILED;
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

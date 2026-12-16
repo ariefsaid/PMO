@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
+  query: { projects: {}, units: {}, plans: {} } as Record<string, Record<string, unknown>>,
   tz: 'Asia/Jakarta',
   minLead: 0,
   existing: null as null | Record<string, unknown>,
@@ -13,6 +14,7 @@ const h = vi.hoisted(() => ({
   planSource: null as string | null,
   prior: [] as Array<{ requestId: string; number: string; status: string; quantity: number; neededBy: string }>,
   warehouses: [{ id: 'wh1', code: 'S1', name: 'Site one', kind: 'site', archived_at: null, project_id: 'p1' }] as unknown[],
+  warehouseEnabled: vi.fn(),
   warehouseQuery: { isPending: false, isError: false, refetch: vi.fn() },
   saveDraft: { mutateAsync: vi.fn().mockResolvedValue('r1'), isPending: false },
   submit: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
@@ -25,19 +27,22 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
   useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
-  useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false }),
+  useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
 }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
-  useLiveSections: () => ({ data: h.sections, isPending: false, isError: false }),
-  useSectionLinePlans: () => ({ data: h.sectionPlans, isPending: false, isError: false }),
+  useLiveSections: () => ({ data: h.sections, isPending: false, isError: false, ...h.query.sections }),
+  useSectionLinePlans: () => ({ data: h.sectionPlans, isPending: false, isError: false, ...h.query.sectionPlans }),
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }] }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }], ...h.query.projects }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }], isPending: false, isError: false, refetch: vi.fn() }),
-  useStockWarehouses: () => ({ data: h.warehouses, ...h.warehouseQuery }),
-  useStockUnits: () => ({ data: [{ id: 'u1', code: 'BAG', whole_only: false }, { id: 'u2', code: 'PCS', whole_only: true }] }),
+  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }], isPending: false, isError: false, refetch: vi.fn(), ...h.query.items }),
+  useStockWarehouses: (_all: boolean, options?: { enabled: boolean }) => {
+    h.warehouseEnabled(options?.enabled ?? true);
+    return { data: h.warehouses, ...h.warehouseQuery, ...h.query.warehouses };
+  },
+  useStockUnits: () => ({ data: [{ id: 'u1', code: 'BAG', whole_only: false }, { id: 'u2', code: 'PCS', whole_only: true }], ...h.query.units }),
 }));
 vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: h.tz }, isPending: false }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
@@ -51,6 +56,187 @@ const pick = async (label: RegExp, option: string) => {
   await userEvent.click(screen.getByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: option }));
 };
+
+describe('recover material request lookups', () => {
+  const form = () => <MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>;
+  afterEach(() => { h.query = { projects: {}, units: {}, plans: {} }; vi.clearAllMocks(); });
+
+  it('starts the location lookup only after project selection and keeps the draft while it retries', async () => {
+    const refetch = vi.fn();
+    h.query.warehouses = { isError: true, refetch };
+    const view = render(form());
+    expect(h.warehouseEnabled).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    await pick(/^project/i, 'Site Alpha');
+    expect(h.warehouseEnabled).toHaveBeenLastCalledWith(true);
+    await userEvent.type(screen.getByLabelText(/^note/i), 'East gate');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await userEvent.click(retry);
+    h.query.warehouses = { data: undefined, isPending: true, isFetched: true, isFetching: true, refetch };
+    view.rerender(form());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/no site, yard or staging location yet/)).toBeNull();
+    h.query.warehouses = {};
+    view.rerender(form());
+    expect(screen.getByDisplayValue('East gate')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^quantity/i)).toHaveValue('3');
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+
+  it('keeps a single item retry in focus while the catalogue reloads', async () => {
+    const refetch = vi.fn();
+    h.query.items = { isError: true, data: undefined, refetch };
+    const view = render(form());
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await userEvent.click(retry);
+    h.query.items = { isPending: true, isFetched: true, isFetching: true, data: undefined, refetch };
+    view.rerender(form());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.items = {};
+    view.rerender(form());
+    expect(screen.getByRole('option', { name: 'CEM · Cement' })).toBeInTheDocument();
+  });
+
+  it('reserves the section control while its choices arrive so the next field stays in place', async () => {
+    h.query.sections = { isPending: true, data: undefined };
+    const view = render(form());
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    const field = screen.getByLabelText('Section');
+    expect(field).toBeDisabled();
+    expect(field).toHaveDisplayValue('Loading section…');
+    expect(screen.getByText('Loading section…', { selector: '[role="status"]' })).toBeInTheDocument();
+    h.query.sections = { data: [{ id: 's1', code: 'A', name: 'North' }] };
+    view.rerender(form());
+    expect(screen.getByLabelText('Section')).toBe(field);
+    expect(field).toBeEnabled();
+    expect(field).toHaveDisplayValue('No section');
+  });
+
+  it('only requests a section retry after a work order is chosen, keeping the note and focus', async () => {
+    const refetch = vi.fn();
+    h.query.sections = { isError: true, refetch };
+    const view = render(form());
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await userEvent.type(screen.getByLabelText(/^note/i), 'North gate');
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await userEvent.click(retry);
+    h.query.sections = { isPending: true, isFetched: true, isFetching: true, refetch };
+    view.rerender(form());
+    expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.sections = { data: [{ id: 's1', code: 'A', name: 'North' }] };
+    view.rerender(form());
+    expect(screen.getByRole('option', { name: 'A · North' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('North gate')).toBeInTheDocument();
+  });
+
+  it('keeps the work order plan and quantity while recovering the selected section allocation', async () => {
+    const refetch = vi.fn();
+    h.query.sections = { data: [{ id: 's1', code: 'A', name: 'North' }] };
+    h.query.sectionPlans = { isPending: true };
+    const view = render(form());
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await userEvent.selectOptions(screen.getByLabelText('Section'), 's1');
+    expect(screen.queryByText(/loading the section plan/i)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    expect(screen.getByText(/loading the section plan/i)).toBeInTheDocument();
+    const qty = screen.getByLabelText(/^quantity/i);
+    await userEvent.clear(qty);
+    await userEvent.type(qty, '3');
+    h.query.sectionPlans = { isError: true, refetch };
+    view.rerender(form());
+    expect(screen.getByTestId('mrq-plan')).toHaveTextContent('10');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.sectionPlans = { data: [{ itemId: 'i1', sectionPlanQty: 6, sectionPriorQty: 4 }] };
+    view.rerender(form());
+    expect(screen.getByTestId('mrq-section-plan')).toHaveTextContent('Section plan');
+    expect(screen.getByTestId('mrq-section-plan-qty')).toHaveTextContent(/^6\b/);
+    expect(qty).toHaveValue('3');
+    expect(screen.getByLabelText('Section')).toHaveValue('s1');
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a project read failure from zero matches and retries the same search', async () => {
+    const refetch = vi.fn();
+    h.query.projects = { isError: true, data: undefined, refetch };
+    const view = render(form());
+    await userEvent.click(screen.getByRole('combobox', { name: /^project/i }));
+    await userEvent.type(await screen.findByPlaceholderText(/search projects/i), 'Alpha');
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.projects = {};
+    view.rerender(form());
+    expect(await screen.findByRole('option', { name: 'Site Alpha' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Alpha')).toHaveFocus();
+  });
+
+  it('keeps quantity and note through a unit retry, with no false plan wait before choosing work', async () => {
+    const refetch = vi.fn();
+    h.query.plans = { data: undefined, isPending: true };
+    h.query.units = { data: undefined, isPending: true };
+    const view = render(form());
+    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    expect(screen.queryByText('…')).toBeNull();
+    expect(screen.queryByText(/Quantity \(\)/)).toBeNull();
+    expect(screen.getByText('Loading units…')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+    await userEvent.type(screen.getByLabelText(/^note/i), 'North gate');
+    h.query.units = { data: undefined, isError: true, refetch };
+    view.rerender(form());
+    expect(screen.getByLabelText(/^quantity/i)).toHaveAccessibleDescription(/Unit unavailable/);
+    const retry = screen.getByRole('button', { name: /retry/i });
+    await userEvent.click(retry);
+    h.query.units = { data: undefined, isPending: true, isFetching: true, isFetched: true, refetch };
+    view.rerender(form());
+    expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.units = {};
+    view.rerender(form());
+    expect(screen.getByLabelText(/^quantity.*BAG/i)).toHaveValue('3');
+    expect(screen.getByDisplayValue('North gate')).toBeInTheDocument();
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a missing unit from a failed read', async () => {
+    h.query.units = { data: [] };
+    render(form());
+    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    expect(screen.getByText('Unit unavailable for this item.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+
+  it('offers one plan retry for multiple lines without losing a quantity', async () => {
+    const refetch = vi.fn();
+    h.query.plans = { isError: true, data: undefined, refetch };
+    const view = render(form());
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '2');
+    await userEvent.click(screen.getByRole('button', { name: /add item/i }));
+    await userEvent.selectOptions(screen.getAllByLabelText(/^item/i)[1], 'i2');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.query.plans = {};
+    view.rerender(form());
+    expect(screen.getByLabelText(/^quantity.*BAG/i)).toHaveValue('2');
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+});
 
 describe('raise a material request on a section (#2576)', () => {
   afterEach(() => { h.sections = []; h.sectionPlans = []; vi.clearAllMocks(); });
@@ -326,7 +512,7 @@ describe('raise a material request', () => {
 });
 
 describe('a returned request opens with what was typed and why it came back (fix-waiting item 5)', () => {
-  afterEach(() => { h.existing = null; vi.clearAllMocks(); });
+  afterEach(() => { h.existing = null; h.query.sections = {}; vi.clearAllMocks(); });
   const returned = () => ({
     projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null,
     lines: [{ id: 'l1', itemId: 'i1', quantity: 8, overPlanReason: 'Extra slab pour' }],
@@ -335,6 +521,21 @@ describe('a returned request opens with what was typed and why it came back (fix
       { id: 'e2', action: 'returned', reason: 'Split the pour over two days', createdAt: '2026-11-20T03:00:00Z' },
     ],
   });
+  it('never represents a saved section as unassigned when the choices are missing', () => {
+    h.existing = { ...returned(), sectionId: 's-saved' };
+    const edit = () => <MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
+      <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+    </Routes></ToastProvider></MemoryRouter>;
+    h.query.sections = { isPending: true };
+    const view = render(edit());
+    expect(screen.getByLabelText('Section')).toHaveDisplayValue('Loading section…');
+    h.query.sections = { data: [{ id: 's2', code: 'B', name: 'South' }] };
+    view.rerender(edit());
+    expect(screen.getByLabelText('Section')).toHaveDisplayValue('Saved section unavailable');
+    expect(screen.getByLabelText('Section')).toHaveValue('s-saved');
+    expect(screen.queryByText('s-saved')).toBeNull();
+  });
+
   it('JOB-WAIT-5 shows the over-plan reason that was typed and the reason it was returned', async () => {
     h.existing = returned();
     render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>

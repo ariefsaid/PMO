@@ -37,7 +37,9 @@
   },
   "roster": {
     "title": "Regu saya hari ini",
-    "error": "Regu tidak dapat dimuat",
+    "errorRoster": "Daftar regu tidak dapat dimuat",
+    "errorDay": "Absensi hari ini tidak dapat dimuat",
+    "errorBoth": "Daftar regu dan absensi hari ini tidak dapat dimuat",
     "empty": "Tidak ada regu pada $t(common:terms.clientWorkOrder) ini hari ini"
   },
   "deliveries": {

@@ -22,8 +22,9 @@ const { detailState, mutations, contactsState } = vi.hoisted(() => ({
     setProjectNumberSegment: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
   },
   contactsState: {
-    data: [] as Record<string, unknown>[],
+    data: [] as Record<string, unknown>[] | undefined,
     isPending: false,
+    isError: false,
   },
 }));
 
@@ -134,6 +135,7 @@ beforeEach(() => {
   detailState.isError = false;
   contactsState.data = [];
   contactsState.isPending = false;
+  contactsState.isError = false;
   mutations.update.mutateAsync.mockClear().mockResolvedValue(undefined);
   mutations.setProjectNumberSegment.mutateAsync.mockClear().mockResolvedValue(undefined);
   mutations.archive.mutateAsync.mockClear().mockResolvedValue(undefined);
@@ -405,5 +407,48 @@ describe('JOB-COMPANY-RECORD a Project Manager works the company record', () => 
 
     await userEvent.click(screen.getByRole('link', { name: 'Open Rina Example' }));
     expect(screen.getByText('Contact page')).toBeInTheDocument();
+  });
+});
+
+// #3546: a tab count is a claim about the collection. It shows only once the read answered; a pending,
+// failed or disabled read shows no count, while a confirmed empty read still reads zero.
+describe('CompanyDetail tab counts answer only known reads (#3546)', () => {
+  it('shows no Contacts count while the contacts read is pending', () => {
+    contactsState.data = undefined;
+    contactsState.isPending = true;
+    renderPage();
+    expect(screen.getByRole('tab', { name: /^Contacts$/ })).toBeInTheDocument();
+  });
+
+  it('shows no Contacts count when the contacts read failed', () => {
+    contactsState.data = undefined;
+    contactsState.isPending = false;
+    contactsState.isError = true;
+    renderPage();
+    expect(screen.getByRole('tab', { name: /^Contacts$/ })).toBeInTheDocument();
+  });
+
+  it('shows zero Contacts for a confirmed empty answer', () => {
+    contactsState.data = [];
+    renderPage();
+    expect(screen.getByRole('tab', { name: 'Contacts 0' })).toBeInTheDocument();
+  });
+
+  it('counts only active contacts, leaving archived ones out', () => {
+    contactsState.data = [
+      { id: 'ct1', full_name: 'Rina Example', company_id: 'co1', archived_at: null },
+      { id: 'ct2', full_name: 'Old Contact', company_id: 'co1', archived_at: '2026-02-01T00:00:00Z' },
+    ];
+    renderPage();
+    expect(screen.getByRole('tab', { name: 'Contacts 1' })).toBeInTheDocument();
+  });
+
+  it('counts every active contact when the read is populated', () => {
+    contactsState.data = [
+      { id: 'ct1', full_name: 'Rina Example', company_id: 'co1', archived_at: null },
+      { id: 'ct3', full_name: 'Budi Example', company_id: 'co1', archived_at: null },
+    ];
+    renderPage();
+    expect(screen.getByRole('tab', { name: 'Contacts 2' })).toBeInTheDocument();
   });
 });

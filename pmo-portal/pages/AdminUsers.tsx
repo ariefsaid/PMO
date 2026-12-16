@@ -165,10 +165,10 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
   // Out-of-range correction: a deep link or a shrinking result set can point past the last page.
   useEffect(() => {
-    if (directory.isFetching || !directory.data) return;
+    if (directory.isFetching || directory.isPlaceholderData || !directory.data) return;
     if (directory.data.rows.length > 0 || directory.data.total === 0 || page <= 1) return;
     setPage(Math.max(1, Math.ceil(directory.data.total / pageSize)));
-  }, [directory.data, directory.isFetching, page, pageSize]);
+  }, [directory.data, directory.isFetching, directory.isPlaceholderData, page, pageSize]);
 
   // A search change always returns to page 1 (page 7 of the old result set is meaningless).
   const onSearchChange = (next: string) => {
@@ -180,7 +180,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
     ? 'loading'
     : directory.isError || !directory.data
       ? 'error'
-      : total === 0 && search.trim() === '' && !filtered
+      : !directory.isPlaceholderData && total === 0 && search.trim() === '' && !filtered
         ? 'empty'
         : undefined;
 
@@ -466,6 +466,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         state={state}
         onRetry={() => void directory.refetch()}
         busy={directory.isFetching}
+        resultsPending={directory.isPlaceholderData}
         canManage={canManage}
         canDisable={canDisable}
         currentUserId={currentUser?.id}

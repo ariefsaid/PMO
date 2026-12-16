@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -82,9 +83,10 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const tags = useStockTags();
   const zeroCostTagIds = useMemo(() => (tags.data ?? []).filter((tg) => tg.zero_cost).map((tg) => tg.id), [tags.data]);
   const zeroCostTagSet = useMemo(() => new Set(zeroCostTagIds), [zeroCostTagIds]);
+  const itemsEnabled = zeroCostTagIds.length > 0;
   const items = useStockItems(
     { tagIds: zeroCostTagIds, limit: 1000 },
-    { enabled: Boolean(tags.data) && zeroCostTagIds.length > 0 },
+    { enabled: itemsEnabled },
   );
   const units = useStockUnits();
   const warehouses = useStockWarehouses();
@@ -104,6 +106,18 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
     () => (items.data ?? []).filter((i) => i.tag_id && zeroCostTagSet.has(i.tag_id)).map((i) => ({ id: i.id, code: i.code, name: i.name, unit: unitCode.get(i.unit_id) ?? '' })),
     [items.data, zeroCostTagSet, unitCode],
   );
+
+  const tagRetry = lookupRecovery(tags);
+  const itemRetry = lookupRecovery(items);
+  const unitRetry = lookupRecovery(units);
+  const choices = {
+    loading: tags.isPending || (itemsEnabled && items.isPending) || units.isPending,
+    failures: [
+      ...(tagRetry.visible ? [{ key: 'tags' as const, onRetry: tagRetry.button.onClick, retrying: tagRetry.retrying }] : []),
+      ...(itemsEnabled && itemRetry.visible ? [{ key: 'items' as const, onRetry: itemRetry.button.onClick, retrying: itemRetry.retrying }] : []),
+      ...(unitRetry.visible ? [{ key: 'units' as const, onRetry: unitRetry.button.onClick, retrying: unitRetry.retrying }] : []),
+    ],
+  };
 
   // Receiving locations: site, yard and staging locations of this project; a keeper offers the ones they keep, an Admin all.
   const projectLocations = useMemo(
@@ -157,7 +171,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const draftInitial = (r: ClientRequisitionRow): { clientReference: string; lines: RequisitionDraftLine[] } => ({
     clientReference: r.clientReference ?? '',
     lines: data.lines.filter((l) => l.requisitionId === r.id).map((l) => ({
-      stockItemId: l.itemId, takeoff: l.takeoffQuantity, requested: l.requestedQuantity === l.takeoffQuantity ? '' : l.requestedQuantity, allocationId: l.workOrderLineId ?? '',
+      stockItemId: l.itemId, itemLabel: l.unit ? `${l.itemCode} · ${l.itemName} (${l.unit})` : `${l.itemCode} · ${l.itemName}`,
+      takeoff: l.takeoffQuantity, requested: l.requestedQuantity === l.takeoffQuantity ? '' : l.requestedQuantity, allocationId: l.workOrderLineId ?? '',
     })),
   });
 
@@ -263,12 +278,12 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
       {dialog?.kind === 'new' && (
         <RequisitionFormDialog title={t('clientMaterial.form.newTitle', 'New client requisition')} submitLabel={t('clientMaterial.form.create', 'Create requisition')}
-          items={formItems} allocationOptions={allocationOptions} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
+          items={formItems} allocationOptions={allocationOptions} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
           onSave={(v) => m.create.mutateAsync({ workOrderId, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })), clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'edit' && (
         <RequisitionFormDialog title={t('clientMaterial.form.editTitle', 'Edit client requisition')} submitLabel={t('clientMaterial.form.save', 'Save changes')}
-          items={formItems} allocationOptions={allocationOptions} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
+          items={formItems} allocationOptions={allocationOptions} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
           onSave={(v) => m.updateDraft.mutateAsync({ id: dialog.requisition.id, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })) })} />
       )}
       {dialog?.kind === 'reserve' && (

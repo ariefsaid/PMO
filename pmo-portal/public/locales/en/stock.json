@@ -1,8 +1,10 @@
 {
   "nav": "Stock",
   "setup": {
-    "unitsCount": "{{count}} units",
-    "warehousesCount": "{{count}} warehouses",
+    "unitsCount_one": "{{count}} unit",
+    "unitsCount_other": "{{count}} units",
+    "warehousesCount_one": "{{count}} warehouse",
+    "warehousesCount_other": "{{count}} warehouses",
     "backToStock": "Back to Stock",
     "odooDirectories": "Odoo directories",
     "title": "Stock setup",
@@ -157,6 +159,11 @@
       "title": "Keepers",
       "subtitle": "Keepers post receipts, transfers and issues for this warehouse.",
       "empty": "No active members to assign.",
+      "error": "Couldn't load warehouse keepers",
+      "loading": "Loading keepers…",
+      "unavailable": "Unavailable",
+      "waiting": "Loading…",
+      "unknownName": "Name unavailable",
       "toggleLabel": "Keeper",
       "close": "Done"
     },
@@ -212,6 +219,7 @@
   },
   "onHand": {
     "countLine": "{{count}} stock balances",
+    "countLine_one": "{{count}} stock balance",
     "atVendor": "At vendor",
     "atVendorNamed": "At {{name}}",
     "title": "Stock",
@@ -278,7 +286,9 @@
       "empty": "No stock documents yet",
       "emptySub": "Receive stock into a warehouse to create the first one.",
       "noMatch": "No documents match",
-      "noMatchSub": "Clear a filter to see more."
+      "noMatchSub": "Clear a filter to see more.",
+      "noMatchYet": "No matches in the documents loaded so far",
+      "noMatchYetSub": "More documents are available. Load the next page to keep looking."
     },
     "loadMoreFailed": "Couldn't load more documents",
     "countUnavailable": "Document count unavailable",
@@ -360,8 +370,10 @@
     "workOrder": "Work order"
   },
   "ledger": {
-    "countLoaded": "{{count}} ledger entries loaded",
-    "countLine": "{{count}} ledger entries",
+    "countLoaded_one": "{{count}} ledger entry loaded",
+    "countLoaded_other": "{{count}} ledger entries loaded",
+    "countLine_one": "{{count}} ledger entry",
+    "countLine_other": "{{count}} ledger entries",
     "showingLoaded": "Showing {{from}} to {{to}} of {{total}} loaded",
     "moreAvailable": "More entries are available",
     "title": "Ledger",
@@ -389,14 +401,21 @@
       "oneDocument": "One document"
     },
     "loadMore": "Load more",
-    "end": "{{count}} entries, end of the ledger",
+    "end_one": "{{count}} entry, end of the ledger",
+    "end_other": "{{count}} entries, end of the ledger",
     "states": {
       "empty": "Nothing posted yet",
       "emptySub": "Postings appear here the moment they are made.",
       "noMatch": "No entries match",
-      "noMatchSub": "Clear a filter to see more."
+      "noMatchSub": "Clear a filter to see more.",
+      "noSearchMatch": "No entries match your search",
+      "noSearchMatchSub": "Check the spelling or search another document, item or warehouse."
     },
-    "loadMoreFailed": "Couldn't load more entries"
+    "loadMoreFailed": "Couldn't load more entries",
+    "lookupFailed": "Couldn't load the item and warehouse choices",
+    "searchNoneLoaded_one": "No match in this entry",
+    "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
+    "searchNoneLoadedSub": "Older entries are available."
   },
   "materials": {
     "title": "Materials",
@@ -808,12 +827,18 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
+    "storesFailed": "Warehouse names could not be loaded.",
+    "proofFailed": "Delivery evidence status could not be loaded.",
     "title": "Stock transfers",
     "send": "Send stock transfer",
     "sendTitle": "Send a stock transfer",
     "off": {
       "title": "Two-step stock transfers are off",
       "sub": "Direct transfers are recorded in Documents. An Admin can enable two-step transfers in Stock setup."
+    },
+    "noMatch": {
+      "title": "No transfers match",
+      "sub": "Clear the search or a filter to see more."
     },
     "empty": {
       "title": "No stock transfers yet",
@@ -846,6 +871,13 @@
     "noAccess": {
       "title": "You don't have access to stock transfers",
       "sub": "Ask an Admin to check your stock role, then reload the page."
+    },
+    "lineDetails": {
+      "loading": "Loading item and unit details",
+      "failedTitle": "Couldn't load item or unit details",
+      "failedSub": "Quantities and units may be missing until they load. Your draft is kept.",
+      "retry": "Retry loading item details",
+      "missing": "An item or unit on a line is not in the list"
     },
     "settingsStale": {
       "title": "Couldn't check whether two-step transfers are on",
@@ -955,6 +987,8 @@
     "confirmNow": "Confirm the handover in PMO now",
     "recorded": "Handover confirmations",
     "none": "No confirmation recorded yet.",
+    "loading": "Loading handover confirmations.",
+    "loadFailed": "Handover confirmations could not load.",
     "guestBadge": "no account",
     "stage": {
       "send": "Sending",
@@ -1258,7 +1292,14 @@
     "valueTotal": "Total value"
   },
   "materialList": {
+    "balanceError": "On-hand quantities could not be loaded.",
+    "balanceMissing": "Unavailable",
+    "balanceLoading": "Loading…",
+    "tagUnavailable": "Unavailable",
+    "tagsUnavailable": "Tag labels are unavailable right now.",
     "title": "Materials",
+    "count_one": "{{count}} material",
+    "count_other": "{{count}} materials",
     "columns": {
       "category": "Category",
       "qualityCheck": "Quality check",
@@ -1278,7 +1319,7 @@
       "archivedRows": "Show archived rows"
     },
     "search": {
-      "placeholder": "Search by code or name…",
+      "placeholder": "Code or name",
       "label": "Search materials"
     },
     "states": {

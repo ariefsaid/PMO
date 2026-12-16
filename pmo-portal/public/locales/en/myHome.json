@@ -37,7 +37,9 @@
   },
   "roster": {
     "title": "My crew today",
-    "error": "Couldn't load the crew",
+    "errorRoster": "Couldn't load the crew roster",
+    "errorDay": "Couldn't load today's attendance",
+    "errorBoth": "Couldn't load the crew roster or today's attendance",
     "empty": "No crew on this work order today"
   },
   "deliveries": {

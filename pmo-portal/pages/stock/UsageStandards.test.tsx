@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
   list: null as unknown, counts: null as unknown,
   create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, archive: { mutateAsync: vi.fn(), isPending: false },
-  filter: null as unknown,
+  filter: null as unknown, items: null as unknown, units: null as unknown,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => (action === 'view' ? true : h.role !== 'Engineer') }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
@@ -21,8 +21,8 @@ vi.mock('@/src/hooks/useUsageStandards', () => ({
   useUsageStandardMutations: () => ({ create: h.create, update: h.update, archive: h.archive }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'OLD', name: 'Retired', unit_id: 'u1', archived_at: '2026-01-01' }]),
-  useStockUnits: () => q([{ id: 'u1', code: 'KG' }]),
+  useStockItems: () => h.items ?? q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'OLD', name: 'Retired', unit_id: 'u1', archived_at: '2026-01-01' }]),
+  useStockUnits: () => h.units ?? q([{ id: 'u1', code: 'KG' }]),
 }));
 
 import UsageStandards from './UsageStandards';
@@ -34,6 +34,7 @@ const renderPageAt = (path: string) => render(<MemoryRouter initialEntries={[pat
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   h.role = 'Project Manager';
+  h.items = null; h.units = null;
   h.list = q({ rows: [std(), std({ id: 's2', workUnit: 'm2', boqCodePrefix: null, qtyPerUnit: '0.3', marginPct: '0.00' })], total: 2 });
   h.counts = q({ s1: 3, s2: 0 });
   h.create.mutateAsync = vi.fn().mockResolvedValue(undefined);
@@ -42,6 +43,12 @@ beforeEach(async () => {
 });
 
 describe('usage standards screen (#2577)', () => {
+  it('shows one matching line without suggesting a second match', () => {
+    h.counts = q({ s1: 1, s2: 0 });
+    renderPage();
+    expect(screen.getByText('1 line')).toBeInTheDocument();
+  });
+
   it('FR-CUS-004 lists each standard with its item, unit, prefix, quantity in the item unit, margin and how many live lines it matches', () => {
     renderPage();
     const row = screen.getAllByRole('row').find((r) => within(r).queryByText('dia-inch'))!;
@@ -135,5 +142,87 @@ describe('usage standards screen (#2577)', () => {
     h.list = q({ rows: [], total: 0 });
     renderPage();
     expect(screen.getByText('No usage standards yet')).toBeInTheDocument();
+  });
+
+  describe('recovery (#3546)', () => {
+    const retryBtn = () => screen.getByRole('button', { name: /retry|try again/i });
+
+    it('a failed list read retries only the list, once, even when pressed twice', async () => {
+      const refetch = vi.fn(() => new Promise(() => {}));
+      h.list = q(undefined, { isError: true, refetch });
+      h.counts = q({}); const counts = h.counts as { refetch: ReturnType<typeof vi.fn> };
+      renderPage();
+      await userEvent.dblClick(retryBtn());
+      expect(refetch).toHaveBeenCalledTimes(1);
+      expect(counts.refetch).not.toHaveBeenCalled();
+    });
+
+    it('a failed lookup retries only that lookup', async () => {
+      const refetch = vi.fn().mockResolvedValue(undefined);
+      h.units = q(undefined, { isError: true, refetch });
+      const list = h.list as { refetch: ReturnType<typeof vi.fn> };
+      renderPage();
+      await userEvent.click(retryBtn());
+      expect(refetch).toHaveBeenCalledTimes(1);
+      expect(list.refetch).not.toHaveBeenCalled();
+    });
+
+    it('a read that is already fetching is not requested again', async () => {
+      const refetch = vi.fn();
+      h.list = q(undefined, { isError: true, isFetching: true, refetch });
+      renderPage();
+      await userEvent.click(retryBtn());
+      expect(refetch).not.toHaveBeenCalled();
+    });
+
+    it('failed match counts keep the rows and the search, and offer a retry of the counts alone', async () => {
+      const refetch = vi.fn().mockResolvedValue(undefined);
+      h.counts = q(undefined, { isError: true, refetch });
+      const list = h.list as { refetch: ReturnType<typeof vi.fn> };
+      renderPageAt('/stock/usage-standards?unit=dia');
+      await userEvent.type(screen.getByRole('searchbox'), 'ROD');
+      expect(screen.getByText('dia-inch')).toBeInTheDocument();
+      expect(screen.getByRole('searchbox')).toHaveValue('ROD');
+      expect(h.filter).toMatchObject({ workUnit: 'dia' });
+      const retry = screen.getByRole('button', { name: 'Retry match counts' });
+      expect(retry.closest('[role="alert"]')).not.toBeNull();
+      await userEvent.click(retry);
+      expect(refetch).toHaveBeenCalledTimes(1);
+      expect(list.refetch).not.toHaveBeenCalled();
+    });
+
+    it('a second press of the counts retry while it runs sends nothing more', async () => {
+      const refetch = vi.fn(() => new Promise(() => {}));
+      h.counts = q(undefined, { isError: true, refetch });
+      renderPage();
+      await userEvent.dblClick(screen.getByRole('button', { name: 'Retry match counts' }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces a match lookup failure and keeps the updating action focusable while busy', async () => {
+      const refetch = vi.fn();
+      h.counts = q(undefined, { isError: true, isFetching: true, refetch });
+      renderPage();
+      const busy = screen.getByRole('button', { name: 'Updating…' });
+      expect(busy).toHaveAttribute('aria-disabled', 'true');
+      busy.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(busy).toHaveFocus();
+      expect(refetch).not.toHaveBeenCalled();
+    });
+
+    it('pending counts are not a confirmed zero', () => {
+      h.counts = q(undefined, { isPending: true });
+      renderPage();
+      expect(screen.queryByText('No lines')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry match counts' })).not.toBeInTheDocument();
+    });
+
+    it('recovered counts show the figures and drop the notice', () => {
+      renderPage();
+      expect(screen.getByText('3 lines')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry match counts' })).not.toBeInTheDocument();
+    });
   });
 });

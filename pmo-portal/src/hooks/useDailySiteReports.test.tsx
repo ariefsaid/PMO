@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  countByStatus: vi.fn(async () => ({ draft: 4, submitted: 11, validated: 42, returned: 3 })),
   saveDraft: vi.fn(async () => 'report-1'),
   submit: vi.fn(async () => undefined),
   withdraw: vi.fn(async () => undefined),
@@ -19,7 +20,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: h } }));
 
-import { useDailySiteReportMutations, useDsrLookups } from './useDailySiteReports';
+import { useDailySiteReportStatusCounts, useDailySiteReportMutations, useDsrLookups } from './useDailySiteReports';
 
 it('omits empty read-only lookup lists while keeping the displayed hours read', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -55,4 +56,42 @@ it('invalidates reconciliation after saving site progress quantities', async () 
   expect(client.getQueryState(projectKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(workOrderKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(otherProjectKey)?.isInvalidated).toBe(false);
+});
+
+function countWrapper() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+it('waits for an all-status page and counts only its complete crew list, including a confirmed empty list', () => {
+  h.countByStatus.mockClear();
+  const rows = [{ status: 'draft' }, { status: 'submitted' }, { status: 'submitted' }, { status: 'returned' }] as const;
+  const { result, rerender } = renderHook(({ ready, empty }) =>
+    useDailySiteReportStatusCounts('crew', 0, undefined, ready ? { rows: empty ? [] : rows, hasMore: false } : undefined),
+  { wrapper: countWrapper(), initialProps: { ready: false, empty: false } });
+  expect(result.current.data).toBeUndefined();
+  rerender({ ready: true, empty: false });
+  expect(result.current.data).toEqual({ draft: 1, submitted: 2, returned: 1, validated: 0 });
+  rerender({ ready: true, empty: true });
+  expect(result.current.data).toEqual({ draft: 0, submitted: 0, returned: 0, validated: 0 });
+  rerender({ ready: false, empty: false });
+  expect(result.current.data).toBeUndefined();
+  expect(h.countByStatus).not.toHaveBeenCalled();
+});
+
+it.each([
+  { page: 0, status: undefined, hasMore: true, crew: 'crew' },
+  { page: 1, status: undefined, hasMore: false, crew: '' },
+  { page: 0, status: 'submitted' as const, hasMore: false, crew: 'crew' },
+])('keeps exact counts for partial lists ($page, $status, $hasMore) and ignores old totals on return', async ({ page, status, hasMore, crew }) => {
+  h.countByStatus.mockClear();
+  const { result, rerender } = renderHook(({ partial }) =>
+    useDailySiteReportStatusCounts(crew, partial ? page : 0, partial ? status : undefined,
+      { rows: [{ status: 'submitted' }], hasMore: partial && hasMore }),
+  { wrapper: countWrapper(), initialProps: { partial: true } });
+  await waitFor(() => expect(result.current.data?.submitted).toBe(11));
+  expect(h.countByStatus).toHaveBeenCalledWith(crew ? { crewId: crew } : {});
+  rerender({ partial: false });
+  expect(result.current.data).toEqual({ draft: 0, submitted: 1, returned: 0, validated: 0 });
+  expect(h.countByStatus).toHaveBeenCalledTimes(1);
 });

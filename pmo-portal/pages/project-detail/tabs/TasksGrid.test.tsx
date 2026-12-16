@@ -59,6 +59,12 @@ describe('TasksGrid', () => {
     expect(screen.queryByRole('searchbox', { name: 'Search tasks' })).not.toBeInTheDocument();
   });
 
+  it('describes one recovered task in the singular in the title and range', () => {
+    setup({ total: 1, shown: 1, statusCounts: { 'To Do': 1, 'In Progress': 0, Blocked: 0, Done: 0 } });
+    expect(screen.getByText('1 task')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 1 task')).toBeInTheDocument();
+  });
+
   it('shows no counts while the tasks load, never zeros', () => {
     setup({ loading: true, total: 0, shown: 0, statusCounts: { 'To Do': 0, 'In Progress': 0, Blocked: 0, Done: 0 } });
     expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();

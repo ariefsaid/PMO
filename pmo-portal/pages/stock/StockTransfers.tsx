@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -9,7 +10,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useIsTwoStep, useProofStatus, useStockTransfers } from '@/src/hooks/useStockTransfers';
+import { useTransferSettings, useProofStatus, useStockTransfers } from '@/src/hooks/useStockTransfers';
 import { useStockWarehouses } from '@/src/hooks/useStock';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import type { StockTransfer } from '@/src/lib/repositories/stockTransfers';
@@ -33,18 +34,31 @@ const groupOf = (r: StockTransfer): (typeof GROUPS)[number] =>
 const StockTransfers: React.FC = () => {
   const { t } = useTranslation('stock');
   const navigate = useNavigate();
-  const twoStep = useIsTwoStep();
+  const settings = useTransferSettings();
+  const twoStep = !settings.isError && settings.data?.mode === 'two_step';
   const transfers = useStockTransfers(undefined, twoStep);
-  const proof = useProofStatus('outstanding');
-  const warehouses = useStockWarehouses(true);
+  const proof = useProofStatus('outstanding', twoStep);
+  const warehouses = useStockWarehouses(true, { enabled: twoStep });
   const { realRole, effectiveRole } = useEffectiveRole();
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState<'urgency' | 'none'>('urgency');
   const [status, setStatus] = useState('');
   const [view, setView] = useState<'all' | (typeof GROUPS)[number]>('all');
+  const namesReady = !warehouses.isPending && !warehouses.isError;
   const nameOf = (id: string) => (warehouses.data ?? []).find((w) => w.id === id)?.name ?? '';
-  const outstanding = new Set((proof.data ?? []).map((p) => p.movementId));
+  const modeRetry = lookupRecovery(settings);
+  const listRetry = lookupRecovery(transfers);
+  const storeRetry = lookupRecovery(warehouses);
+  const proofRetry = lookupRecovery(proof);
+  const listReady = twoStep && !transfers.isPending && !transfers.isError;
   const all = transfers.data ?? [];
+  const searchKnown = listReady && (namesReady || !search.trim() || !all.length);
+  const missing = [
+    storeRetry.visible && t('transfers.storesFailed'),
+    proofRetry.visible && t('transfers.proofFailed'),
+  ].filter(Boolean);
+  const partialRetry = [storeRetry, proofRetry].filter(q => q.visible && !q.retrying);
+  const outstanding = new Set((proof.data ?? []).map((p) => p.movementId));
   const flags = (r: StockTransfer) => {
     const short = openShortfalls(r).length;
     const parts = [
@@ -78,7 +92,7 @@ const StockTransfers: React.FC = () => {
     <div>
       <ListPage forceFrame sectionNavigation={<StockTabs />}
         title={t('transfers.title')}
-        count={twoStep ? rows.length : undefined}
+        count={searchKnown ? rows.length : undefined}
         primaryAction={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined}
         viewsConfig={twoStep ? {
           options: [
@@ -95,7 +109,7 @@ const StockTransfers: React.FC = () => {
           value: search, onChange: setSearch,
           placeholder: t('transfers.columns.transfer'),
           ariaLabel: t('transfers.columns.transfer'),
-          module: 'stock', searchSurface: 'stock-transfers', resultCount: rows.length,
+          module: 'stock', searchSurface: 'stock-transfers', resultCount: searchKnown ? rows.length : undefined,
         } : undefined}
         filterBuilder={twoStep ? (
           <ListFilterChips
@@ -116,11 +130,19 @@ const StockTransfers: React.FC = () => {
         } : undefined}
         columnsConfig={twoStep ? columnVisibility.columnsConfig : undefined}
         exportImport={twoStep ? { content: <ExportButton rows={rows} columns={columns} entity={t('transfers.title')} /> } : undefined}
-        showing={twoStep ? { shown: rows.length, total: all.length } : undefined}
+        showing={searchKnown ? { shown: rows.length, total: all.length } : undefined}
       >
-        {!twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
+        {listReady && all.length > 0 && missing.length > 0 && (
+          <ListState quiet variant="error" title={missing.join(' ')} retrying={!partialRetry.length}
+            onRetry={() => partialRetry.forEach(q => q.button.onClick())} />
+        )}
+        {modeRetry.visible ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retrying={modeRetry.retrying} onRetry={modeRetry.button.onClick} />
+          : settings.isPending ? <ListState variant="loading" rows={4} />
+          : !twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
+          : listRetry.visible ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retrying={listRetry.retrying} onRetry={listRetry.button.onClick} />
           : transfers.isPending ? <ListState variant="loading" rows={4} />
-          : transfers.isError ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void transfers.refetch()} />
+          : rows.length === 0 && !searchKnown ? (storeRetry.visible ? null : <ListState variant="loading" rows={4} />)
+          : rows.length === 0 && all.length > 0 ? <ListState variant="empty" icon="search" title={t('transfers.noMatch.title')} sub={t('transfers.noMatch.sub')} />
           : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} action={realRole === effectiveRole ? { label: t('transfers.send'), onClick: () => navigate('/stock/transfers/new') } : undefined} />
           : <DataTable<StockTransfer>
             rows={rows}

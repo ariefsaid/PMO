@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { Tabs, SectionNavigation } from '../Tabs';
@@ -26,6 +26,27 @@ describe('shared tab kinds', () => {
     expect(nav).toHaveAttribute('data-tab-kind', 'section');
     expect(nav).toHaveClass('overflow-x-auto', 'flex-nowrap');
     expect(screen.getByRole('link', { name: 'One' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps links visible when scroll rounding puts a fraction of a pixel under either arrow', () => {
+    render(<MemoryRouter initialEntries={['/items']}><SectionNavigation ariaLabel="Stock" items={[
+      { to: '/items', label: 'Materials' }, { to: '/docs', label: 'Documents' },
+    ]} /></MemoryRouter>);
+    const nav = screen.getByRole('navigation', { name: 'Stock' });
+    Object.defineProperties(nav, { clientWidth: { value: 316 }, scrollWidth: { value: 600 } });
+    nav.scrollLeft = 11;
+    vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue(new DOMRect(37, 0, 316, 44));
+    const first = vi.spyOn(nav.children[0], 'getBoundingClientRect');
+    first.mockReturnValue(new DOMRect(80.875, 0, 91, 44));
+    vi.spyOn(nav.children[1], 'getBoundingClientRect').mockReturnValue(new DOMRect(205, 0, 104.25, 44));
+    fireEvent.scroll(nav);
+    const left = screen.getByRole('button', { name: 'Scroll tabs left' });
+    expect(left.style.width).toBe('44px');
+    expect(screen.getByRole('button', { name: 'Scroll tabs right' }).style.width).toBe('44px');
+    // A genuinely cropped label still gets masked.
+    first.mockReturnValue(new DOMRect(60, 0, 91, 44));
+    fireEvent.scroll(nav);
+    expect(left.style.width).toBe('114px');
   });
 
   it('renders view switches as underlined tabs and changes the view', async () => {

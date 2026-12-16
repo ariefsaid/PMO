@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   allTotal: 0,
   exportArgs: [] as Array<Record<string, unknown>>,
   createMutate: vi.fn(),
+  wo: { data: undefined as unknown, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
 }));
 
 vi.mock('@/src/hooks/useIncidents', () => ({
@@ -43,7 +44,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
 vi.mock('@/src/hooks/useIssueClosingReport', () => ({ useIssueClosingReportSettings: () => ({ data: { enabled: false } }) }));
 vi.mock('@/src/hooks/useIncidentTypes', () => ({ useIncidentTypes: () => ({ data: [{ id: 'it1', label: 'Leak', archived_at: null }] }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Plant A' }] }) }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Pump install', wo_number: 'WO-0007', status: 'Issued' }] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => h.wo }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' }, role: 'Engineer' }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
@@ -82,6 +83,7 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
     h.rows = [makeIncident({ id: 'i1', type: 'Leaking flange' })];
     h.total = 1;
     h.allTotal = 1;
+    h.wo = { data: [{ id: 'w1', title: 'Pump install', wo_number: 'WO-0007', status: 'Issued' }], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
   });
 
   it('passes workOrderId to useIncidentsPage and supports filtering to Overdue', async () => {
@@ -115,6 +117,62 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
     expect(screen.getByTestId('location')).toHaveTextContent('?groupBy=workOrder');
     view.unmount();
+  });
+
+  const renderGrouped = () => render(
+    <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+      <MemoryRouter initialEntries={['/projects/p1/issues?groupBy=workOrder']}>
+        <IncidentsList scope={{ projectId: 'p1' }} embedded />
+      </MemoryRouter>
+    </ToastProvider></QueryClientProvider>,
+  );
+
+  it('#3546 names the work order group once the project work orders resolve', () => {
+    renderGrouped();
+    expect(screen.getByText('WO-0007 · Pump install')).toBeInTheDocument();
+    expect(screen.queryByText('SPK unavailable')).not.toBeInTheDocument();
+  });
+
+  it('#3546 says loading, not unavailable, while the work orders are pending', () => {
+    h.wo = { ...h.wo, data: undefined, isPending: true };
+    renderGrouped();
+    expect(screen.getByText('Loading SPK…')).toBeInTheDocument();
+    expect(screen.queryByText('SPK unavailable')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('#3546 a failed work order read says unavailable and one Retry repeats only that read', async () => {
+    const user = userEvent.setup();
+    h.wo = { ...h.wo, data: undefined, isPending: false, isError: true };
+    renderGrouped();
+    expect(screen.getByText('SPK unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Leaking flange')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.wo.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves keyboard retry reachable while the failed lookup is pending again', async () => {
+    Object.assign(h.wo, { data: undefined, isPending: true, isFetched: true, isFetching: true });
+    renderGrouped();
+    const button = screen.getByRole('button', { name: 'Retry' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(button).toHaveFocus();
+    expect(h.wo.refetch).not.toHaveBeenCalled();
+  });
+
+  it('#3546 a loaded list without the linked work order says not found, with no Retry', () => {
+    h.wo = { ...h.wo, data: [] };
+    renderGrouped();
+    expect(screen.getByText('SPK not found')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('#3546 an incident with no work order still groups under No SPK', () => {
+    h.rows = [makeIncident({ work_order_id: null })];
+    renderGrouped();
+    expect(screen.getByText('No SPK')).toBeInTheDocument();
   });
 
 });

@@ -1,10 +1,12 @@
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { FormGrid } from '@/src/components/blocks/form/Frame';
 import React, { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
@@ -42,9 +44,44 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
     enabled: Boolean(orgId),
     staleTime: 300_000,
   });
+  // Pending, failed and genuinely empty lists say different things; a retry asks again for that read only, and not while it runs.
+  const woFailed = Boolean(projectId) && workOrders.isError;
   const workOrderOptions = useMemo(() => (workOrders.data ?? [])
     .filter((w) => w.status !== 'Cancelled' && w.status !== 'Closed')
     .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · ') })), [workOrders.data]);
+
+  const woPending = Boolean(projectId) && workOrders.isPending && !workOrders.isError;
+  const woLabel = woPending ? t('new.loadingWorkOrders', 'Loading work orders…')
+    : woFailed && !workOrders.data ? t('new.unavailable', 'Unavailable')
+    : projectId && workOrders.isSuccess && workOrderOptions.length === 0 ? t('new.noWorkOrders', 'No open work orders') : t('new.pickWorkOrder', 'Choose a work order');
+  const fieldId = React.useId();
+  const retryField = useRef<string | null>(null);
+  const orderField = fieldId + '-order';
+  const personField = fieldId + '-person';
+  const feedback = (id: string, read: Parameters<typeof lookupRecovery>[0], message: string, loading: string) => {
+    const status = lookupRecovery(read);
+    if (!status.visible) return read.isPending ? <span role="status" className="sr-only">{loading}</span> : undefined;
+    return (
+      <span role={status.retrying ? 'status' : 'alert'} className="flex flex-wrap items-center gap-x-2">
+        {status.retrying ? <span className="sr-only">{loading}</span> : message}
+        <Button variant="ghost" size="sm" {...status.button}
+          onFocus={() => { retryField.current = id; }}
+          onBlur={() => { retryField.current = null; }}>
+          {t('new.retryPeople', 'Retry')}
+        </Button>
+      </span>
+    );
+  };
+  // Only return focus when the user's Retry action disappears with the recovered choices.
+  React.useEffect(() => {
+    const id = retryField.current;
+    if (!id) return;
+    const field = document.getElementById(id);
+    if (field instanceof HTMLSelectElement && !field.disabled && !field.hasAttribute('aria-describedby')) {
+      retryField.current = null;
+      field.focus();
+    }
+  }, [workOrders.isSuccess, people.isSuccess]);
 
   // A foreman's report defaults to the crew they lead; any crew can be chosen, or none.
   const ownCrew = useMemo(() => (crews.data ?? []).find((c) => c.field_controller_id === (currentUser?.id ?? null))?.id ?? '', [crews.data, currentUser?.id]);
@@ -77,6 +114,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       loading={save.isPending}
       submitError={error ? { headline: error } : null}
     >
+      <FormGrid className="sm:[grid-template-columns:minmax(0,1fr)]">
       <ProjectSearchField
         label={t('new.project', 'Project')}
         required
@@ -85,26 +123,28 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
         onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }}
         noneLabel={t('new.pickProject', 'Choose a project')}
       />
-      <SelectField
-        label={t('new.workOrder', 'Work order')}
-        required
-        value={workOrderId}
-        onChange={setWorkOrderId}
-        disabled={!projectId}
-        options={[{ value: '', label: t('new.pickWorkOrder', 'Choose a work order') }, ...workOrderOptions]}
-      />
-      <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
-      {crewOptions.length > 0 && (
-        <SelectField label={t('new.crew', 'Crew (optional)')} value={crewId} onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }}
-          options={[{ value: '', label: t('new.noCrew', 'No crew') }, ...crewOptions]} />
-      )}
-      <SelectField label={t('new.person', 'Person (when no crew applies)')} value={pickedPerson}
-        onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }}
-        disabled={Boolean(crewId) || people.isPending || people.isError}
-        options={[{ value: '', label: people.isPending ? t('new.loadingPeople', 'Loading people…') : people.isError ? t('new.peopleError', "Couldn't load people") : t('new.noPerson', 'No person') }, ...personOptions]} />
-      {people.isError && <p role="alert" className="text-sm text-destructive-text">
-        {t('new.peopleError', "Couldn't load people.")} <Button variant="ghost" size="sm" onClick={() => void people.refetch()}>{t('new.retryPeople', 'Retry')}</Button>
-      </p>}
+        <SelectField
+          id={orderField}
+          helper={projectId && feedback(orderField, workOrders, t('new.workOrdersError', "Couldn't load work orders."), t('new.loadingWorkOrders', 'Loading work orders…'))}
+          label={t('new.workOrder', 'Work order')}
+          required
+          value={workOrderId}
+          onChange={setWorkOrderId}
+          disabled={!projectId || (workOrderOptions.length === 0 && (woPending || woFailed || workOrders.isSuccess))}
+          options={[{ value: '', label: woLabel }, ...workOrderOptions]}
+        />
+        <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
+        {crewOptions.length > 0 && (
+          <SelectField label={t('new.crew', 'Crew (optional)')} value={crewId} onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }}
+            options={[{ value: '', label: t('new.noCrew', 'No crew') }, ...crewOptions]} />
+        )}
+        <SelectField id={personField}
+          helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}
+          label={t('new.person', 'Person (when no crew applies)')} value={pickedPerson}
+          onChange={(v) => { setPickedPerson(v); if (v) setPickedCrew(''); }}
+          disabled={Boolean(crewId) || people.isPending || people.isError}
+          options={[{ value: '', label: people.isPending ? t('new.loadingPeople', 'Loading people…') : people.isError ? t('new.unavailable', 'Unavailable') : t('new.noPerson', 'No person') }, ...personOptions]} />
+      </FormGrid>
     </EntityFormModal>
   );
 };

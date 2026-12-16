@@ -1,17 +1,39 @@
-import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
+import { preloadMinutesEditor } from './minutesEditorPreload';
+import { createMinutesSlot } from './MinutesSlot';
 
-/**
- * The ONE lazy MinutesEditor (#1834). Both consumers (MeetingMinutes on the
- * detail route, MeetingCreate on the create form) used to declare their own
- * `React.lazy(() => import('./MinutesEditor'))`, so the editor chunk only
- * started downloading when each component rendered — after the meeting data
- * had arrived on detail. Sharing this module gives both render sites a single
- * memoized import and a `preload()` the route entry fires, so the editor
- * chunk downloads in parallel with the meeting read instead of after it.
- * (The editor module family still reaches the app only via import() — the
- * FR-MTG-026 bundle guard stays intact.)
- */
-export const MinutesEditor = lazyWithPreload(() => import('./MinutesEditor'));
+type EditorModule = typeof import('./MinutesEditor');
 
-/** Fire-and-forget handle the route-entry preloader uses. */
-export const preloadMinutesEditor = MinutesEditor.preload;
+// A failed import can stay in the browser's module map until navigation.
+// Keep Vite's exact built editor path and give just the retry a fresh key.
+export function editorRetryUrl(hrefs: string[], attempt: number): string | undefined {
+  const prefix = location.origin + '/assets/';
+  const file = hrefs.find((href) =>
+    href.startsWith(prefix) && /^MinutesEditor-[\w-]+\.js$/.test(href.slice(prefix.length)));
+  return file && file + '?retry=' + attempt;
+}
+
+// Only the meeting pages need the recovery path. The shell starts the
+// shared preload without importing the editor controls.
+let attempts = 0;
+let recovery: Promise<EditorModule | null> | undefined;
+function loadEditor(): Promise<EditorModule | null> {
+  if (recovery) return recovery;
+  if (attempts > 0) {
+    const links = document.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+    const retry = editorRetryUrl(Array.from(links, (link) => link.href), attempts);
+    if (retry) {
+      recovery = import(/* @vite-ignore */ retry).catch(() => {
+        recovery = undefined;
+        attempts += 1;
+        return null;
+      });
+      return recovery;
+    }
+  }
+  return preloadMinutesEditor().then((editor) => {
+    if (!editor) attempts += 1;
+    return editor;
+  });
+}
+
+export const MinutesEditor = createMinutesSlot(loadEditor);

@@ -96,6 +96,11 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
       keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
       keepsAny: ids.size > 0 || byDefault.size > 0,
       isError: keepers.isError,
+      // The stock list reports keeper failures. Retrying one does not need a second defaults read.
+      retryingKeepers: keepers.isFetching && (keepers.isError || (keepers.isPending && keepers.isFetched)),
+      retryKeepers: () => {
+        if (keepers.isEnabled && keepers.isError && !keepers.isFetching) void keepers.refetch({ cancelRefetch: false });
+      },
       isPending: !skip && (keepers.isPending || defaults.isPending),
       refetch: () => { keepers.refetch(); defaults.refetch(); },
     };

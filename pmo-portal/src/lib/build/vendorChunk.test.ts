@@ -5,6 +5,7 @@ describe('shared route modules', () => {
   it('groups common interface pieces without grouping a route, repository, or node_modules lookalike', () => {
     expect(sharedChunkFor('/repo/pmo-portal/src/components/blocks/Tabs.tsx')).toBe('app-shared');
     expect(sharedChunkFor('/repo/pmo-portal/src/components/templates/table/RowMenu.tsx')).toBe('app-shared');
+    expect(sharedChunkFor('/repo/pmo-portal/src/lib/lookupRecovery.ts')).toBe('app-shared');
     expect(sharedChunkFor('/repo/pmo-portal/src/hooks/useProjects.ts')).toBe('app-shared');
     expect(sharedChunkFor('/repo/pmo-portal/pages/Procurement.tsx')).toBeUndefined();
     expect(sharedChunkFor('/repo/pmo-portal/src/lib/repositories/projects.ts')).toBeUndefined();

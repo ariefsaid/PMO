@@ -30,6 +30,7 @@ import { EMPTY_WORK_ORDER_LISTS } from '@/src/hooks/useWorkOrderLists';
 import { bucketWorkOrders } from '@/src/lib/workOrderGrouping';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
@@ -91,9 +92,26 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const [creating, setCreating] = useState(false);
   // The project list is read when the form is asked for, not when the page opens: the page itself shows none of it.
   const projectChoices = useWorkOrderProjectChoices(canCreate && creating);
-  useEffect(() => { if (creating && projectChoices.isError && !projectChoices.data) setCreating(false); }, [creating, projectChoices.isError, projectChoices.data]);
+  const newOrderRef = React.useRef<HTMLButtonElement>(null);
+  const waitingForChoices = creating && !projectChoices.data;
+  const retryChoices = lookupRecovery(projectChoices);
+  const failed = projectChoices.isError && !projectChoices.isFetching;
+  const choiceFeedback = waitingForChoices && (
+    <div role={failed ? 'alert' : 'status'} className="flex flex-wrap items-center gap-2 text-control text-muted-foreground">
+      <span>{failed ? t('new.projectsFailed', "Projects couldn't load. Your work order form is not open yet.") : t('new.loadingProjects', 'Loading projects…')}</span>
+      {retryChoices.visible && (
+        <Button variant="outline" size="sm" {...retryChoices.button}>
+          {ts('ui.listState.retry', 'Retry')}
+        </Button>
+      )}
+      <Button variant="ghost" size="sm" onClick={() => { setCreating(false); newOrderRef.current?.focus(); }}>
+        {t('new.cancel', 'Cancel')}
+      </Button>
+    </div>
+  );
   const newButton = canCreate ? (
-    <Button id="new-work-order" variant="primary" onClick={() => setCreating(true)} disabled={creating && !projectChoices.data}>
+    <Button ref={newOrderRef} id="new-work-order" variant="primary" aria-disabled={waitingForChoices || undefined}
+      onClick={() => { if (!waitingForChoices) setCreating(true); }}>
       <Icon name="plus" />
       {t('new.action', 'New work order')}
     </Button>
@@ -419,14 +437,20 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const filterPending = (values.status === 'late' && all.exceptionPending) || (values.status === 'over' && all.costPending) || (Boolean(values.discipline) && all.disciplinePending);
   const filterError = (values.status === 'late' && all.exceptionError) || (values.status === 'over' && all.costError) || (Boolean(values.discipline) && all.disciplineError);
   const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
+  // A pending or failed list reports no total. An unanswered or failed filter keeps the known total but
+  // withholds the filtered figure, so a count never reads as a settled zero.
+  const totalKnown = !all.isPending && !all.isError;
+  const filteredKnown = totalKnown && !filterPending && !filterError;
   return (
     <ListPage
       sectionNavigation={sectionNavigation}
       embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
       headingLevel={projectId ? 2 : 1}
-      count={all.isPending ? undefined : rows.length}
+      count={totalKnown ? rows.length : undefined}
+      countLine={totalKnown ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }) : undefined}
       primaryAction={newButton}
+      banner={choiceFeedback}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
       exportImport={{
@@ -449,7 +473,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         ariaLabel: t('all.search', 'Search by number, title or project'),
         searchSurface: 'work-orders-list',
         module: 'work-orders',
-        resultCount: filtered.length,
+        resultCount: filteredKnown ? filtered.length : undefined,
       }}
       filterBuilder={filterDefs.length === 0 ? undefined : (
         <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
@@ -470,7 +494,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         options: groupOptions.map((option) => ({ ...option, label: option.value === 'none' || option.value === 'status' ? option.label : `${t('workOrders:projectBoard.groupBy.label', 'Group by')}: ${option.label}` })),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={{ shown: filtered.length, total: rows.length }}
+      showing={filteredKnown ? { shown: filtered.length, total: rows.length } : undefined}
       mobileOptionsLabel={t('ui:table.options', 'Options')}
       mobileToolbarTestId="work-orders-mobile-toolbar"
       desktopToolbarTestId="work-orders-toolbar-row"

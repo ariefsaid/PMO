@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -33,6 +33,7 @@ const hoursMinutes = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).pad
  */
 const CrewPunctuality: React.FC = () => {
   const { t } = useTranslation('siteReport');
+  const { t: tc } = useTranslation('common');
   const navigate = useNavigate();
   const today = checkpointToday();
   const [to, setTo] = useState(today);
@@ -41,6 +42,22 @@ const CrewPunctuality: React.FC = () => {
   const filter = useMemo(() => ({ from, to }), [from, to]);
   const crews = useCrewPunctuality(filter, valid);
   const lost = useLostTimeByCause(filter, valid);
+  // The headline of a failed read, kept while its Retry runs so the Retry button stays mounted and keeps focus.
+  const [crewsRetry, setCrewsRetry] = useState<string | null>(null);
+  const [lostRetry, setLostRetry] = useState<string | null>(null);
+  useEffect(() => { if (!crews.isFetching) setCrewsRetry(null); }, [crews.isFetching]);
+  useEffect(() => { if (!lost.isFetching) setLostRetry(null); }, [lost.isFetching]);
+  // Retry repeats one read, once: not while the range is invalid, not while a read is already running.
+  const retryCrews = () => {
+    if (!valid || crewsRetry !== null || crews.isFetching) return;
+    setCrewsRetry(classifyMutationError(crews.error).headline);
+    void crews.refetch()?.finally(() => setCrewsRetry(null));
+  };
+  const retryLost = () => {
+    if (!valid || lostRetry !== null || lost.isFetching) return;
+    setLostRetry(classifyMutationError(lost.error).headline);
+    void lost.refetch()?.finally(() => setLostRetry(null));
+  };
 
   return (
     <div className="space-y-6">
@@ -54,8 +71,8 @@ const CrewPunctuality: React.FC = () => {
       {!valid && <p role="alert" className="text-foreground">{t('crews.badRange', 'Choose a range of 1 to 92 days.')}</p>}
 
       <RecordSection title={t('crews.missedTitle', 'Missed the target time')} data-testid="crew-punctuality">
-        {!valid ? null : crews.isPending ? <ListState variant="loading" rows={4} />
-          : crews.isError ? <ListState variant="error" title={classifyMutationError(crews.error).headline} onRetry={() => void crews.refetch()} />
+        {!valid ? null : crews.isError || crewsRetry !== null ? <ListState variant="error" title={crews.isError ? classifyMutationError(crews.error).headline : crewsRetry ?? undefined} sub={crews.isError ? undefined : tc('ui.listState.loading', 'Loading…')} onRetry={retryCrews} />
+          : crews.isPending ? <ListState variant="loading" rows={4} />
           : crews.data.crews.length === 0 ? <ListState variant="empty" icon="reports" title={t('crews.empty', 'No crew days in this range')} />
           : (
             <>
@@ -96,8 +113,8 @@ const CrewPunctuality: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('lost.title', 'Lost time by cause')} subline={t('lost.subline', 'Idle time on submitted and validated site reports in the same dates.')} data-testid="lost-time">
-        {!valid ? null : lost.isPending ? <ListState variant="loading" rows={3} />
-          : lost.isError ? <ListState variant="error" title={classifyMutationError(lost.error).headline} onRetry={() => void lost.refetch()} />
+        {!valid ? null : lost.isError || lostRetry !== null ? <ListState variant="error" title={lost.isError ? classifyMutationError(lost.error).headline : lostRetry ?? undefined} sub={lost.isError ? undefined : tc('ui.listState.loading', 'Loading…')} onRetry={retryLost} />
+          : lost.isPending ? <ListState variant="loading" rows={3} />
           : lost.data.rows.length === 0 ? <p className="text-muted-foreground">{t('lost.none', 'No idle time recorded in this range')}</p>
           : (
             <>

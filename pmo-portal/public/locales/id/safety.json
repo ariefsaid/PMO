@@ -161,7 +161,13 @@
     "noAttendanceHours": "belum ada kehadiran terkunci atau disetujui pada bulan ini",
     "noAttendanceSafe": "belum ada kehadiran terkunci atau disetujui untuk dihitung",
     "target": "Target organisasi: {{value}}",
-    "targetError": "Target keselamatan tidak dapat dimuat"
+    "targetError": "Target keselamatan tidak dapat dimuat",
+    "projectsLoading": "Memuat proyek…",
+    "projectsError": "Proyek tidak dapat dimuat",
+    "projectMissing": "Proyek tidak ada dalam daftar",
+    "projectUnavailable": "Proyek terpilih (nama tidak tersedia)",
+    "projectLoading": "Memuat proyek…",
+    "retry": "Coba lagi"
   },
   "toast": {
     "corrected": "Koreksi dimulai",

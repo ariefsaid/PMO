@@ -16,6 +16,7 @@ import { ImportButton } from '@/src/components/import';
 import { makeStockItemImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useStockItemsPage, useStockMasterMutations, useStockMaterialCategories, useStockOnHand, useStockUnits } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { formatQuantity, sumDecimal } from '@/src/lib/stockFormat';
@@ -86,6 +87,21 @@ const Materials: React.FC = () => {
   const categories = useStockMaterialCategories();
   const onHand = useStockOnHand({ includeZero: true });
   const m = useStockMasterMutations();
+  const tagRetry = lookupRecovery(tags);
+  const tagsDown = tagsEnabled && tagRetry.visible;
+  const itemRetry = lookupRecovery(items);
+  const balanceRetry = lookupRecovery(onHand);
+  const missing = [
+    tagsDown && t('materialList.tagsUnavailable', 'Tag labels are unavailable right now.'),
+    balanceRetry.visible && t('materialList.balanceError', 'On-hand quantities could not be loaded.'),
+  ].filter(Boolean).join(' ');
+  const retryLookups = () => {
+    if (tagsDown) tagRetry.button.onClick();
+    if (balanceRetry.visible) balanceRetry.button.onClick();
+  };
+  const retrying = (!tagsDown || tagRetry.retrying) && (!balanceRetry.visible || balanceRetry.retrying);
+  const balanceState = balanceRetry.visible ? t('materialList.balanceMissing', 'Unavailable')
+    : onHand.isPending ? t('materialList.balanceLoading', 'Loading…') : undefined;
 
   const [form, setForm] = useState<{ item: StockItemPageRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<StockItemPageRow | null>(null);
@@ -116,9 +132,9 @@ const Materials: React.FC = () => {
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
   const filtered = Boolean(filters.q.trim() || categoryId || view === 'qc' || needsHeatNumber || includeArchived);
-  const state: 'loading' | 'empty' | 'error' | undefined = items.isPending || (tagsEnabled && tags.isPending)
+  const state: 'loading' | 'empty' | 'error' | undefined = (items.isPending && !itemRetry.visible) || (items.isPlaceholderData && rows.length === 0)
     ? 'loading'
-    : items.isError || !items.data || (tagsEnabled && tags.isError)
+    : itemRetry.visible || !items.data
       ? 'error'
       : total === 0 && !filtered
         ? 'empty'
@@ -126,10 +142,10 @@ const Materials: React.FC = () => {
 
   // A narrowed filter or a restored last page can leave the page past the end; correct it down.
   React.useEffect(() => {
-    if (!items.data || rows.length > 0 || total === 0 || page <= 1) return;
+    if (!items.data || items.isPlaceholderData || rows.length > 0 || total === 0 || page <= 1) return;
     setFilters({ page: '' }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.data, rows.length, total, page]);
+  }, [items.data, items.isPlaceholderData, rows.length, total, page]);
 
   const itemImport = useMemo(
     () => makeStockItemImportDescriptor((units.data ?? []).map((u) => ({ id: u.id, code: u.code })), async () => (await repositories.stock.master.listItems(true)).map((i) => i.code), t),
@@ -158,13 +174,15 @@ const Materials: React.FC = () => {
       cell: (r) => (r.needs_heat_number ? <StatusPill variant="warn">{t('materialList.heatRequired', 'Required')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.heatNone', 'Not needed')}</span>),
       exportValue: (r) => (r.needs_heat_number ? 'yes' : 'no'),
     },
-    ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), label: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
-    { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), label: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
+    ...(tagsEnabled && ((tags.data && tags.data.length > 0) || tagsDown) ? [{ key: 'tag', header: t('setup.form.item.tag'), label: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{!r.tag_id ? '–' : tagName.get(r.tag_id) ?? (tagsDown ? t('materialList.tagUnavailable', 'Unavailable') : '–')}</span> } as Column<StockItemPageRow>] : []),
+    { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), label: t('setup.columns.onHand', 'On hand'), align: 'num',
+      cell: (r) => <span className="tabular-nums">{balanceState ?? formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>,
+      exportValue: (r) => balanceState ? '' : onHandByItem.get(r.id) ?? '0' },
     { key: 'lead', header: t('setup.columns.leadTime'), label: t('setup.columns.leadTime'), align: 'num', sortKey: 'lead_time_days', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
     { key: 'description', header: t('setup.columns.description'), label: t('setup.columns.description'), colClassName: 'hidden xl:table-cell', cell: (r) => <span className="line-clamp-1 text-sm text-muted-foreground">{r.description ?? ''}</span> },
     { key: 'status', header: t('setup.columns.status'), label: t('setup.columns.status'), cell: (r) => archivedPill(r) ?? <span className="text-sm text-muted-foreground">{t('setup.active')}</span> },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- archivedPill reads only `t`, already in this list
-  ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, onHandByItem]);
+  ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, tagsDown, onHandByItem, balanceState]);
 
   const columnVisibility = useColumnVisibility('stock-materials', columns, currentUser?.id);
   const groupByFn = useMemo<((r: StockItemPageRow) => string) | undefined>(() => {
@@ -193,12 +211,14 @@ const Materials: React.FC = () => {
     }
   }
 
-  const clearAll = () => setFilters({ q: '', category: '', qc: '', archived: '', page: '' }, { replace: true });
+  const clearAll = () => setFilters({ q: '', category: '', qc: '', heat: '', archived: '', page: '' }, { replace: true });
 
   return (
     <ListPage sectionNavigation={<StockTabs />}
+      resultsPending={items.isPlaceholderData}
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
+      countLine={items.data ? t('materialList.count', { count: total, defaultValue_one: '{{count}} material', defaultValue_other: '{{count}} materials' }) : undefined}
       // The pager block under the list (#3478): one footer, padded like every list.
       pagination={{ page, pageSize: PAGE_SIZE, onPageChange: (next) => setFilters({ page: String(next) }, { replace: true }) }}
       paginationTotal={total}
@@ -214,7 +234,7 @@ const Materials: React.FC = () => {
       searchConfig={{
         value: search,
         onChange: setSearch,
-        placeholder: t('materialList.search.placeholder', 'Search by code or name…'),
+        placeholder: t('materialList.search.placeholder', 'Code or name'),
         ariaLabel: t('materialList.search.label', 'Search materials'),
         searchSurface: 'stock-materials',
         module: 'stock',
@@ -254,7 +274,13 @@ const Materials: React.FC = () => {
     >
       {state === 'loading' && <ListState variant="loading" shape="table" rows={6} framed />}
       {state === 'error' && (
-        <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} onRetry={() => void items.refetch()} />
+        <ListState variant="error" title={t('materialList.states.errorTitle', "Couldn't load the materials")} sub={t('setup.states.errorSub')} retryLabel={t('setup.actions.retry')} retrying={itemRetry.retrying} onRetry={() => { itemRetry.button.onClick(); retryLookups(); }} />
+      )}
+      {missing && (state === 'empty' || state === undefined) && (
+        <div data-testid={tagsDown ? 'stock-tags-unavailable' : undefined}>
+          <ListState variant="error" quiet title={missing}
+            retryLabel={t('setup.actions.retry')} retrying={retrying} onRetry={retryLookups} />
+        </div>
       )}
       {state === 'empty' && (
         <ListState
@@ -262,7 +288,7 @@ const Materials: React.FC = () => {
           icon="folder"
           title={t('setup.states.emptyItems.title')}
           sub={t('setup.states.emptyItems.sub')}
-          action={canCreate ? { label: t('setup.states.emptyItems.action'), onClick: () => setForm({ item: null }) } : undefined}
+          action={canCreate && tagsReady ? { label: t('setup.states.emptyItems.action'), onClick: () => setForm({ item: null }) } : undefined}
         />
       )}
       {state === undefined && (

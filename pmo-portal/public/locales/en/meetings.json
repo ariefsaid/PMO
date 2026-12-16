@@ -1,4 +1,8 @@
 {
+  "editor": {
+    "unavailable": "The minutes editor could not load.",
+    "retry": "Retry editor"
+  },
   "actions": {
     "restore": "Restore",
     "restoring": "Restoring…",
@@ -21,6 +25,9 @@
   },
   "editDetails": "Edit details",
   "filters": {
+    "loadError": "Couldn't load the project filter",
+    "loadingName": "Loading name…",
+    "nameUnavailable": "Name unavailable",
     "clear": "Clear all",
     "showArchived": "Show archived"
   },
@@ -28,12 +35,21 @@
     "label": "Group by"
   },
   "list": {
+    "oneMeeting": "1 meeting",
     "loadedCount": "{{count}} meetings loaded, more available",
     "loadMore": "Load more",
+    "loadMoreFailed": "Couldn't load more meetings",
     "mayBeMissing": "Some matches may be missing. Search again to retry."
   },
   "pill": {
     "archived": "Archived"
+  },
+  "projectLookup": {
+    "failed": "Projects could not be loaded.",
+    "loading": "Loading projects…",
+    "loadingOne": "Loading project…",
+    "retry": "Retry projects",
+    "unavailable": "Project unavailable"
   },
   "sharing": {
     "loadError": "Sharing details could not be loaded. Retry to check who has access.",

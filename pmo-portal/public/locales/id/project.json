@@ -888,6 +888,8 @@
       "doneManaging": "Selesai",
       "manage": "Perbarui tahapan",
       "error": "Linimasa tahapan tidak dapat dimuat",
+      "tasksError": "Jumlah tugas tidak dapat dimuat. Progres fase tetap ditampilkan tanpanya.",
+      "tasksPending": "Menghitung tugas fase…",
       "empty": "Belum ada tahapan. Tambahkan tahapan untuk melacak progres pelaksanaan.",
       "openTimeline": "Buka linimasa",
       "phasesDone": "{{done}} dari {{total}} fase selesai",
@@ -1404,12 +1406,14 @@
         "all": "Semua tugas"
       },
       "searchContains": "berisi",
-      "taskCount": "{{count}} tugas",
+      "taskCount_one": "{{count}} tugas",
+      "taskCount_other": "{{count}} tugas",
       "selectAll": "Pilih semua tugas",
       "statusTabs": "Tugas menurut status",
       "settings": "Pengaturan",
       "columns": "Kolom",
-      "showing": "Menampilkan {{shown}} dari {{total}} tugas"
+      "showing_one": "Menampilkan {{shown}} dari {{total}} tugas",
+      "showing_other": "Menampilkan {{shown}} dari {{total}} tugas"
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",

@@ -22,6 +22,9 @@ let realRole: Role = 'Project Manager';
 let effectiveRole: Role | null = null;
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: effectiveRole ?? realRole }) }));
 
+const { trackSearchUsed } = vi.hoisted(() => ({ trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/src/lib/analytics')>()), trackSearchUsed }));
+
 import StockReorder from './StockReorder';
 
 const wh = { id: 'w1', code: 'CEN', name: 'Central', kind: 'central', archived_at: null };
@@ -340,5 +343,57 @@ describe('StockReorder', () => {
     const { container } = renderPage();
     await screen.findByRole('table', { name: 'Below reorder level' });
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  describe('#3546 unknown worklist never reads as zero', () => {
+    const SHOWING = /showing \d+ of \d+/i;
+
+    it('withholds range and search result count while loading and keeps the panel', async () => {
+      reorder.worklist.mockReturnValue(new Promise(() => {}));
+      renderPage();
+      expect(await screen.findByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Set a reorder level' })).toBeInTheDocument();
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Item' }), 'x');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(trackSearchUsed).not.toHaveBeenCalled();
+    });
+
+    it('withholds the range on failure and sends one request for a double retry', async () => {
+      reorder.worklist.mockRejectedValue(new AppError('boom'));
+      renderPage();
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      reorder.worklist.mockClear();
+      reorder.worklist.mockReturnValue(new Promise(() => {}));
+      retry.focus();
+      await userEvent.click(retry);
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      expect(reorder.worklist).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+    });
+
+    it('sends one request for a double suggestion retry', async () => {
+      reorder.suggestion.mockRejectedValue(new AppError('STK_NOT_FOUND: nope', 'P0001'));
+      renderPage('Project Manager', null, '/reorder?item=i1&warehouse=w1');
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      reorder.suggestion.mockClear();
+      reorder.suggestion.mockReturnValue(new Promise(() => {}));
+      await userEvent.click(retry);
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      expect(reorder.suggestion).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a confirmed empty result and the settled range', async () => {
+      reorder.worklist.mockResolvedValue([]);
+      const { unmount } = renderPage();
+      expect(await screen.findByText('Nothing is below its reorder level')).toBeInTheDocument();
+      unmount();
+      reorder.worklist.mockResolvedValue([rowBelow]);
+      renderPage();
+      expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
+    });
   });
 });

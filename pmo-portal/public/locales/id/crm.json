@@ -1,4 +1,5 @@
 {
+  "directoryRangeChecked": "Memeriksa {{from}}–{{to}} dari {{total}}",
   "companyContactLabel": "Kontak",
   "mappingUnavailable": "Pemetaan perusahaan tidak dapat dimuat. Coba lagi nanti.",
   "mappingLoading": "Memeriksa pemetaan perusahaan…",
@@ -67,6 +68,10 @@
     },
     "meetings": {
       "title": "Rapat",
+      "loadMore": "Muat lebih banyak rapat",
+      "partial": "Tidak ada kecocokan dalam rapat yang sudah dimuat",
+      "noMatch": "Tidak ada rapat yang cocok dengan pencarian Anda",
+      "moreError": "Rapat sebelumnya tidak dapat dimuat.",
       "allMeetings": "Semua rapat",
       "col": {
         "title": "Rapat",
@@ -94,6 +99,9 @@
     "count_other": "{{count}} perusahaan",
     "columns": {"contacts": "Kontak", "projects": "Proyek aktif", "reference": "Referensi", "address": "Alamat", "paymentTerms": "Syarat pembayaran", "days_one": "{{count}} hari", "days_other": "{{count}} hari"},
     "filters": {
+      "pageScope": "{{count}} dari {{total}} di halaman ini cocok",
+      "pageMissTitle": "Tidak ada yang cocok di halaman ini",
+      "pageMissSub": "Halaman lain di direktori ini mungkin masih cocok. Gunakan kontrol halaman, atau hapus filter.",
       "riskActive": "Aktif / kosongkan",
       "supplyRisk": "Risiko pasokan"
     },
@@ -106,6 +114,9 @@
   },
   "contacts": {
     "filters": {
+      "pageScope": "{{count}} dari {{total}} di halaman ini cocok",
+      "pageMissTitle": "Tidak ada yang cocok di halaman ini",
+      "pageMissSub": "Halaman lain di direktori ini mungkin masih cocok. Gunakan kontrol halaman, atau hapus filter.",
       "hasEmail": "Punya email",
       "noEmail": "Tanpa email",
       "title": "Jabatan"

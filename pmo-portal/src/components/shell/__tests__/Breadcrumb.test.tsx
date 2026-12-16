@@ -6,9 +6,30 @@ import { join } from 'node:path';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { Breadcrumb } from '../Breadcrumb';
+import { breadcrumbForPath } from '../routeMatch';
 import { BackBar } from '../BackBar';
 
 describe('Breadcrumb', () => {
+  it.each(['/material-requests/new', '/meetings/new', '/projects/new', '/expenses/new', '/procurement/new'])(
+    'allows both translated route labels to wrap on %s while keeping the parent reachable',
+    path => {
+      const parts = breadcrumbForPath(path);
+      render(<Breadcrumb parts={parts} />);
+      const nav = screen.getByRole('navigation');
+      expect(nav).toHaveClass('route-labels');
+      expect(nav.querySelector('a')).toHaveAttribute('href', path.slice(0, -4));
+      expect(nav.querySelector('[aria-current="page"]')).toBeVisible();
+    },
+  );
+
+  it('keeps unpredictable record names and deeper paths bounded', () => {
+    const parts = breadcrumbForPath('/projects/new');
+    const { rerender } = render(<Breadcrumb parts={[parts[0], { label: 'A'.repeat(120) }]} />);
+    expect(screen.getByRole('navigation')).not.toHaveClass('route-labels');
+    rerender(<Breadcrumb parts={[parts[0], ...parts]} />);
+    expect(screen.getByRole('navigation')).not.toHaveClass('route-labels');
+  });
+
   it('treats the last crumb as the current page even when route data includes a link', () => {
     render(<Breadcrumb parts={[{ label: 'Projects', href: '/projects' }]} />);
     expect(screen.getByText('Projects')).toHaveAttribute('aria-current', 'page');

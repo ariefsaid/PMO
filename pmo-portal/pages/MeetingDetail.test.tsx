@@ -1188,3 +1188,38 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
     expect(screen.getByText('Putri Peer')).toBeInTheDocument();
   });
 });
+
+  it('a search that matches no action item explains the search instead of the empty advice', async () => {
+    actionItemsState.data = [
+      { id: 't1', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
+    ];
+    renderPage('Engineer', 'actionitems');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search this list' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matches for the current search or filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/Type \/action in the minutes/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByRole('link', { name: 'Order the flange samples' })).toBeInTheDocument();
+  });
+
+  it('keeps phone editing and recovery in the record, clear of the archive menu', async () => {
+    const previous = window.matchMedia;
+    window.matchMedia = ((media: string) => ({
+      media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    })) as typeof window.matchMedia;
+    try {
+      renderPage('Engineer');
+      const header = within(screen.getByTestId('record-header'));
+      await userEvent.click(header.getByRole('button', { name: 'Edit details' }));
+      const title = header.getByLabelText(/Title/);
+      expect(title).toHaveFocus();
+      await userEvent.type(title, ' revised');
+      expect(header.getByTestId('meeting-header-save')).toBeEnabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(header.getByTestId('meeting-header-cancel'));
+      expect(header.getByRole('button', { name: 'Edit details' })).toHaveFocus();
+      expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      window.matchMedia = previous;
+    }
+  });

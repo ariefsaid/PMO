@@ -43,6 +43,8 @@ export const WaitsOnYou: React.FC<{
   pending?: boolean;
   error?: boolean;
   onRetry: () => void;
+  errorTitle?: string;
+  retrying?: boolean;
   /** Overrides the shared title ("Waits on you"). */
   title?: string;
   emptyLabel?: string;
@@ -66,9 +68,11 @@ export const WaitsOnYou: React.FC<{
   waiting?: boolean;
   /** A new read identity restarts the slow-wait message while this region stays pending. */
   readKey?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey }) => {
+}> = ({ rows, pending = false, error = false, onRetry, errorTitle, retrying, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey }) => {
   const badge = count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
+  const failure = error && <ListState variant="error" quiet
+    title={errorTitle ?? t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} retrying={retrying} />;
   const held = band ? 1 : skeletonRows;
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
@@ -84,7 +88,7 @@ export const WaitsOnYou: React.FC<{
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} />
-          : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
+          : error && rows.length === 0 && !lead ? failure
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : (
                 <ul className={cn('divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
@@ -93,7 +97,7 @@ export const WaitsOnYou: React.FC<{
                 </ul>
               )}
         {(rows.length > 0 || lead) && (error
-          ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
+          ? failure
           : pending && !lead ? <ListState variant="loading" shape="items" rows={1} waiting={waiting} readKey={readKey} /> : null)}
       </div>
     </Card>
@@ -156,18 +160,20 @@ export const DashboardWaitsOnYou: React.FC<{
   overdueOnly?: boolean;
   skeletonRows?: number;
   tasksEnabled?: boolean;
+  /** The PM dashboard refreshes its project and personal tasks together. */
+  retryTasksWithQueue?: boolean;
   waiting?: boolean;
   readKey?: string;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, waiting, readKey }) => {
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
 
-  const taskRows = useMemo<WaitRow[]>(() => {
+  const taskRows = useMemo(() => {
     const open = (tasks.data ?? []).filter((task) => task.status !== 'Done');
     const overdueCount = open.filter((task) => task.end_date !== null && task.end_date < today).length;
     const dueTodayCount = open.filter((task) => task.end_date === today).length;
-    const next: WaitRow[] = [];
+    const next: (WaitRow & { count: number })[] = [];
 
     if (overdueCount > 0) {
       next.push({
@@ -190,10 +196,22 @@ export const DashboardWaitsOnYou: React.FC<{
     return next;
   }, [tasks.data, today, t]);
 
+  // With no cached rows a manual retry changes error to pending. isFetched
+  // distinguishes that retry from the initial load so the button keeps focus.
+  const taskRetrying = tasksEnabled && tasks.fetchStatus === 'fetching'
+    && (tasks.isError || (tasks.isPending && tasks.isFetched));
+  const taskError = tasksEnabled && tasks.isError;
   const retry = () => {
-    onRetry?.();
-    void tasks.refetch();
+    if (error) onRetry?.();
+    if (taskError || (tasksEnabled && error && retryTasksWithQueue)) void tasks.refetch({ cancelRefetch: false });
   };
+  // The supplied total covers the shared queue only. An unknown or partial
+  // source cannot be treated as zero when the personal rows are added.
+  const complete = tasksEnabled && !tasks.isPending && !taskError && !pending && !error
+    && rows.every((row) => typeof row.count === 'number');
+  const total = count !== undefined && complete
+    ? taskRows.reduce((sum, row) => sum + row.count, count)
+    : undefined;
   const rowsWithTasks = [...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
   const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';
   const readWaiting = waiting ?? pending;
@@ -205,7 +223,9 @@ export const DashboardWaitsOnYou: React.FC<{
       pending={pending || (tasks.isPending && rows.length === 0 && !lead)}
       waiting={readWaiting || taskWaiting}
       readKey={readKey}
-      error={error || (tasks.isError && rows.length === 0 && !lead)}
+      error={error || taskError || taskRetrying}
+      errorTitle={taskError && !error ? t('hub.engineer.tasksError', "Couldn't load your tasks") : undefined}
+      retrying={taskRetrying}
       onRetry={retry}
       title={title}
       emptyLabel={emptyLabel}
@@ -214,7 +234,7 @@ export const DashboardWaitsOnYou: React.FC<{
       actions={actions}
       className={className}
       plain={plain}
-      count={count}
+      count={total}
       linkCount={linkCount}
       band={band}
       skeletonRows={skeletonRows}

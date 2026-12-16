@@ -22,29 +22,32 @@ export const ResponsiblePersonSection: React.FC<{
   const canEdit = may('create', 'workOrder');
   const fromRecord = responsiblePersonId !== undefined;
   const own = useWorkOrderResponsiblePerson(workOrderId, !fromRecord);
-  const current = fromRecord ? { data: responsiblePersonId, isError: false, refetch: () => Promise.resolve() } : own;
+  const current = fromRecord ? { data: responsiblePersonId, isError: false, isFetching: false, refetch: () => Promise.resolve() } : own;
   // A named person needs the list to show their name, an editor needs it to choose from; an order with nobody named is not read until an editor opens the choice.
   const [opened, setOpened] = useState(false);
   const people = useResponsibleCandidates(!fromRecord || responsiblePersonId != null || opened);
   const set = useSetResponsiblePerson(workOrderId);
   const refusal = useRefusalLine();
-  if (current.isError || people.isError) return <RecordSection title={t('responsible.title', 'Responsible person')} subline={t('recordFrame.responsible', 'The person responsible for this work order.')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError) void current.refetch(); if (people.isError) void people.refetch(); }} /></RecordSection>;
+  if (current.isError || people.isError) return <RecordSection title={t('responsible.title', 'Responsible person')} subline={t('recordFrame.responsible', 'The person responsible for this work order.')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError && !current.isFetching) void current.refetch(); if (people.isError && !people.isFetching) void people.refetch(); }} /></RecordSection>;
   if (current.data === undefined) return null;
   // #3404: a person who has left is never offered, but the one this work order already names stays visible, marked inactive.
   const options = offerablePeople(people.data ?? [], current.data);
   const inactiveLabel = t('responsible.personInactive', 'Inactive');
   const labelOf = (o: { id: string; name: string; status: string }) => hasLeft(o) ? `${o.name} · ${inactiveLabel}` : o.name;
   const currentPerson = options.find((o) => o.id === current.data);
+  // A saved person the list has not named (yet) is never "Not set" and never a raw id: say loading, or unavailable once the list has answered.
+  const unresolved = current.data != null && !currentPerson;
+  const unresolvedLabel = people.data === undefined ? t('responsible.loading', 'Loading the site engineer…') : t('responsible.unavailable', 'The saved site engineer is not available to show.');
   return (
     <RecordSection title={t('responsible.title', 'Responsible person')} subline={t('recordFrame.responsible', 'The person responsible for this work order.')} data-testid="wo-responsible-person">
       {canEdit ? (
-        <SelectField label={t('responsible.label', 'Site engineer for this work order')} value={current.data ?? ''} disabled={set.isPending}
+        <SelectField label={t('responsible.label', 'Site engineer for this work order')} value={current.data ?? ''} disabled={set.isPending || (unresolved && people.data === undefined)} aria-busy={unresolved && people.data === undefined}
           onFocus={() => setOpened(true)} onPointerDown={() => setOpened(true)}
           onChange={(v) => set.mutate(v || null)}
-          options={[{ value: '', label: t('responsible.none', 'Not set') }, ...options.map((o) => ({ value: o.id, label: labelOf(o) }))]}
+          options={[{ value: '', label: t('responsible.none', 'Not set') }, ...(unresolved ? [{ value: current.data as string, label: unresolvedLabel }] : []), ...options.map((o) => ({ value: o.id, label: labelOf(o) }))]}
           helper={t('responsible.help', 'Material usage warnings for this work order go to this person. While it is not set they go to the project manager.')} />
       ) : (
-        <p className="text-foreground">{currentPerson ? labelOf(currentPerson) : t('responsible.noneReadOnly', 'Not set. Ask a project manager to name the site engineer.')}</p>
+        <p className="text-foreground" role={unresolved ? 'status' : undefined}>{currentPerson ? labelOf(currentPerson) : unresolved ? unresolvedLabel : t('responsible.noneReadOnly', 'Not set. Ask a project manager to name the site engineer.')}</p>
       )}
       {set.isError && <p role="alert" className="text-destructive">{refusal(set.error)}</p>}
     </RecordSection>

@@ -888,6 +888,8 @@
       "doneManaging": "Done",
       "manage": "Update phases",
       "error": "Couldn't load the phase timeline",
+      "tasksError": "Couldn't load task counts. Phase progress is shown without them.",
+      "tasksPending": "Counting phase tasks…",
       "empty": "No phases yet. Add phases to track delivery progress.",
       "openTimeline": "Open timeline",
       "phasesDone": "{{done}} of {{total}} phases complete",
@@ -1404,12 +1406,14 @@
         "all": "All tasks"
       },
       "searchContains": "contains",
-      "taskCount": "{{count}} tasks",
+      "taskCount_one": "{{count}} task",
+      "taskCount_other": "{{count}} tasks",
       "selectAll": "Select all tasks",
       "statusTabs": "Tasks by status",
       "settings": "Settings",
       "columns": "Columns",
-      "showing": "Showing {{shown}} of {{total}} tasks"
+      "showing_one": "Showing {{shown}} of {{total}} task",
+      "showing_other": "Showing {{shown}} of {{total}} tasks"
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",

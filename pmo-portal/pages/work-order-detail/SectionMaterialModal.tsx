@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { ListState } from '@/src/components/blocks/ListState';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -15,6 +16,8 @@ import { useSectionRefusal } from './useSectionRefusal';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 
 interface Props { workOrderId: string; section: SectionRollupRow; onClose: () => void }
+
+type ReadState = { data?: unknown; isPending?: boolean; isError?: boolean; fetchStatus?: string; refetch?: () => unknown };
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 
@@ -40,7 +43,30 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const sectionId = section.sectionId as string;
   const mine = (allocations.data ?? []).filter((a) => a.sectionId === sectionId);
   const itemOf = (id: string) => items.data?.find((i) => i.id === id);
-  const unit = (id: string) => units.data?.find((u) => u.id === itemOf(id)?.unit_id)?.code ?? '';
+  // A read that has not answered is neither an empty list nor a missing label: say which it is.
+  const failedOf = (q: ReadState) => Boolean(q.isError) && q.data === undefined;
+  const waitingOf = (q: ReadState) => !failedOf(q) && Boolean(q.isPending);
+  const allocFailed = failedOf(allocations);
+  const allocWaiting = waitingOf(allocations);
+  const itemsFailed = failedOf(items);
+  const unitsFailed = failedOf(units);
+  const planFailed = Boolean(itemId) && failedOf(plans);
+  const planWaiting = Boolean(itemId) && waitingOf(plans);
+  const nameOf = (id: string) => itemsFailed ? t('materials.itemUnavailable', 'Item unavailable')
+    : waitingOf(items) ? t('materials.itemLoading', 'Loading item…') : itemOf(id)?.name || t('materials.itemUnavailable', 'Item unavailable');
+  const unit = (id: string) => itemsFailed || unitsFailed ? t('materials.unitUnavailable', 'unit unavailable')
+    : waitingOf(items) || waitingOf(units) ? t('materials.unitLoading', 'loading unit…')
+    : units.data?.find((u) => u.id === itemOf(id)?.unit_id)?.code || t('materials.unitUnavailable', 'unit unavailable');
+  const problems = [
+    allocFailed && t('materials.allocFailed', 'Planned material could not be loaded.'),
+    itemsFailed && t('materials.itemsFailed', 'Items could not be loaded.'),
+    unitsFailed && t('materials.unitsFailed', 'Units could not be loaded.'),
+    planFailed && t('materials.planFailed', 'The work-order plan could not be loaded.'),
+  ].filter(Boolean) as string[];
+  // Only a failed read that is idle and active is requested again, so a second press while fetching sends nothing.
+  const sources: Array<[boolean, ReadState]> = [[allocFailed, allocations], [itemsFailed, items], [unitsFailed, units], [planFailed, plans]];
+  const retryable = sources.filter(([failed, query]) => failed && query.fetchStatus !== 'fetching');
+  const retry = () => { for (const [, query] of retryable) void query.refetch?.(); };
   const free = (items.data ?? []).filter((i) => !i.archived_at && !mine.some((a) => a.itemId === i.id));
 
   const plan = plans.data?.find((p) => p.itemId === itemId)?.planQty;
@@ -70,13 +96,21 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   return (
     <EntityFormModal open title={t('materials.title', 'Material check') + ' · ' + section.code} submitLabel={t('materials.add', 'Add')} onSubmit={(e) => void add(e)}
       onClose={onClose} loading={set.isPending} dirty={false} submitError={submitError} cancelLabel={t('materials.close', 'Close')}>
-      {mine.length === 0 ? (
+      {problems.length > 0 && (
+        <div data-testid="wos-material-read-failed">
+          <ListState variant="error" quiet title={problems.join(' ')} retryLabel={t('materials.retry', 'Retry')}
+            retrying={retryable.length === 0} onRetry={retry} />
+        </div>
+      )}
+      {allocFailed ? null : allocWaiting ? (
+        <p role="status" className="text-control text-muted-foreground" data-testid="wos-allocations-loading">{t('materials.loading', 'Loading planned material…')}</p>
+      ) : mine.length === 0 ? (
         <p className="text-control text-muted-foreground" data-testid="wos-allocations-empty">{t('materials.empty', 'No planned material yet.')}</p>
       ) : (
         <ul className="divide-y divide-border" data-testid="wos-allocations">
           {mine.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-              <span className="min-w-0 flex-[1_1_8rem]">{itemOf(a.itemId)?.name ?? '—'}</span>
+              <span className="min-w-0 flex-[1_1_8rem]">{nameOf(a.itemId)}</span>
               <span className="tabular-nums">{a.quantity} {unit(a.itemId)}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => void write(a.itemId, null)}>{t('materials.remove', 'Remove')}</Button>
             </li>
@@ -87,7 +121,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
         <SelectField label={t('materials.item', 'Item')} value={itemId} onChange={setItemId} fullWidth
           options={[{ value: '', label: t('materials.chooseItem', 'Choose an item') }, ...free.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))]} />
         <TextField label={t('materials.quantity', 'Planned quantity')} inputMode="decimal" value={qty} onChange={setQty}
-          helper={headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
+          helper={planWaiting ? t('materials.planLoading', 'Loading the work-order plan…') : headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
             plan: plan?.toFixed(3), other: headroom.allocated, room: headroom.remaining, sections: terms.sections.toLowerCase() }) : undefined}
           error={tried && (qty.trim() === '' || invalid) ? t('materials.format', 'Enter a quantity above zero, with up to 3 decimals.') : undefined} />
       </div>

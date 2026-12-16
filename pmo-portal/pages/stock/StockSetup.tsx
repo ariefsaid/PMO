@@ -3,6 +3,7 @@ import { AutoPagedDataTable as DataTable } from '@/src/components/templates/tabl
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { stockUnitName } from '@/src/lib/i18n/stockUnitLabel';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -89,7 +90,7 @@ const StockSetup: React.FC = () => {
 
   // Each tab reads only what its table shows; the other tab reads when opened.
   const onWarehouses = tab === 'warehouses';
-  const units = useStockUnits(showArchived);
+  const units = useStockUnits(showArchived, { enabled: !onWarehouses });
   const warehouses = useStockWarehouses(showArchived, { enabled: onWarehouses });
   const keepers = useStockKeepers(onWarehouses);
   const people = useStockKeeperCandidates(onWarehouses);
@@ -112,9 +113,19 @@ const StockSetup: React.FC = () => {
 
   const query = tab === 'units' ? units : warehouses;
   const rows = (query.data ?? []) as Array<StockUnitRow | StockWarehouseRow>;
-  // A tab's cells read lookups too (keepers, people, projects): any failed lookup is an error, never a blank or a zero.
-  const needed = tab === 'warehouses' ? [query, keepers, people, projects] : [query];
+  const needed = tab === 'warehouses' ? [query, projects] : [query];
   const state: 'loading' | 'empty' | 'error' | undefined = needed.some((q) => q.isError) ? 'error' : needed.some((q) => q.isPending) ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+
+  // A lost names or assignments read affects the keeper column and drawer only.
+  const keeperReads = [lookupRecovery(keepers), lookupRecovery(people)];
+  const keeperFailure = keeperReads.some((r) => r.visible);
+  const keeperWaiting = keepers.isPending || people.isPending;
+  const keeperUnavailable = keeperFailure || keeperWaiting;
+  const keeperFeedback = keeperFailure ? (
+    <ListState variant="error" quiet title={t('setup.keepersPanel.error')}
+      retryLabel={t('setup.actions.retry')} retrying={keeperReads.some((r) => r.retrying)}
+      onRetry={() => keeperReads.forEach((r) => { if (r.visible) r.button.onClick(); })} />
+  ) : keeperWaiting ? <p role="status" className="text-control text-muted-foreground">{t('setup.keepersPanel.loading')}</p> : null;
 
   const archivedPill = (r: { archived_at: string | null }) =>
     r.archived_at ? <StatusPill variant="neutral">{t('setup.archivedBadge')}</StatusPill> : null;
@@ -140,11 +151,14 @@ const StockSetup: React.FC = () => {
         key: 'keepers', header: t('setup.columns.keepers'),
         cell: (r) => {
           const ks = keepersOf(r.id);
-          const names = ks.map((k) => personName.get(k.user_id) || '').filter(Boolean).join(', ');
+          if (keeperUnavailable && (!keepers.data || !people.data)) {
+            return <span className="text-control text-muted-foreground">{t(keeperFailure ? 'setup.keepersPanel.unavailable' : 'setup.keepersPanel.waiting')}</span>;
+          }
+          const names = ks.map((k) => personName.get(k.user_id) || t('setup.keepersPanel.unknownName')).join(', ');
           const shown = names || t('setup.noKeepers');
           // C13: the writer used to see a bare count where everyone else saw the names — the same
           // evidence, whoever is looking. The panel control still opens from this cell.
-          return canKeepers ? (
+          return canKeepers && !keeperUnavailable ? (
             <Button variant="ghost" size="sm" className="max-w-56 justify-start" onClick={() => setKeepersFor(r as StockWarehouseRow)}>
               <span className="truncate">{t('setup.actions.keepers')} · {shown}</span>
             </Button>
@@ -156,7 +170,7 @@ const StockSetup: React.FC = () => {
       status,
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, tab, projectName, personName, keepers.data, canKeepers]);
+  }, [t, tab, projectName, personName, people.data, keepers.data, canKeepers, keeperUnavailable, keeperFailure]);
 
   const rowMenu = (r: StockUnitRow | StockWarehouseRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];
@@ -252,6 +266,7 @@ const StockSetup: React.FC = () => {
             action={canCreate ? { label: t(`setup.states.${emptyKey}.action`), onClick: () => setForm({ tab, row: null }) } : undefined}
           />
         )}
+        {onWarehouses && state === undefined && !keepersFor && keeperFeedback}
         {state === undefined && (
           <SettingsRecordList label={t(`setup.tabs.${tab}`)} entries={rows.map((row) => ({
             key: row.id,
@@ -301,16 +316,17 @@ const StockSetup: React.FC = () => {
           loading={m.setKeeper.isPending}
         >
           <p className="mb-3 text-sm text-muted-foreground">{t('setup.keepersPanel.subtitle')}</p>
-          {(people.data ?? []).length === 0 && <p className="text-sm">{t('setup.keepersPanel.empty')}</p>}
+          {keeperFeedback}
+          {!keeperUnavailable && people.data?.length === 0 && <p className="text-sm">{t('setup.keepersPanel.empty')}</p>}
           <ul className="divide-y divide-border">
-            {(people.data ?? []).map((p) => {
+            {keepers.data && people.data?.map((p) => {
               const on = !!keepersFor && keepersOf(keepersFor.id).some((k) => k.user_id === p.id);
               return (
                 <li key={p.id} className="flex items-center gap-3 py-2">
                   <Checkbox
                     checked={on}
                     label={`${t('setup.keepersPanel.toggleLabel')}: ${p.full_name ?? ''}`}
-                    disabled={m.setKeeper.isPending}
+                    disabled={m.setKeeper.isPending || keeperUnavailable}
                     onChange={(next) => {
                       if (!keepersFor) return;
                       m.setKeeper.mutateAsync({ warehouseId: keepersFor.id, userId: p.id, assigned: next })

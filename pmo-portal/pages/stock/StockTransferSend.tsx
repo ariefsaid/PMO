@@ -88,6 +88,14 @@ const StockTransferSend: React.FC = () => {
   const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
+  // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
+  const detailsFailed = [items, units].filter((q) => q.isError);
+  const detailsPending = items.isPending || units.isPending;
+  const retryDetails = () => { for (const q of detailsFailed) if (!q.isFetching) void q.refetch(); };
+  const detailsMissing = items.isSuccess && units.isSuccess && lines.some((l) => {
+    const item = l.itemId ? itemById.get(l.itemId) : undefined;
+    return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
+  });
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -175,6 +183,10 @@ const StockTransferSend: React.FC = () => {
           </div>
         </FormSection>
         <FormSection legend={t('form.sections.lines')}>
+          {detailsFailed.length > 0 && <ListState variant="error" quiet title={t('transfers.lineDetails.failedTitle')} sub={t('transfers.lineDetails.failedSub')}
+            retryLabel={t('transfers.lineDetails.retry')} onRetry={retryDetails} retrying={detailsFailed.every(q => q.isFetching)} />}
+          {detailsFailed.length === 0 && detailsPending && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.loading')}</p>}
+          {detailsMissing && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.missing')}</p>}
           <ul className="panel-card divide-y divide-border">{lines.map((l, i) => { const n = lines.length > 1 ? ` ${i + 1}` : ''; const unit = unitCodeOf(l.itemId); return (
             <li key={l.key} className="grid gap-3 p-[var(--panel-inset)] sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-start">
               <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={errors[`item${l.key}`]} />

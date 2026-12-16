@@ -173,7 +173,7 @@ describe('#2061 phone bottom navigation', () => {
   it('every item clears the 44px touch target', () => {
     renderBar();
     for (const el of [...screen.getAllByRole('link'), screen.getByRole('button', { name: 'Search' }), screen.getByRole('button', { name: 'More' })]) {
-      expect(el.className).toContain('min-h-11');
+      expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('touch-target');
     }
   });

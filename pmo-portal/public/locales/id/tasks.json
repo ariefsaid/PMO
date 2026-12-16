@@ -54,6 +54,9 @@
     "required": "Wajibkan bukti penyelesaian",
     "workOrder": "$t(common:terms.clientWorkOrder)",
     "noWorkOrder": "Tanpa $t(common:terms.clientWorkOrder)",
+    "workOrderLoadingLink": "Memuat $t(common:terms.clientWorkOrder)…",
+    "workOrderLoadFailedLink": "$t(common:terms.clientWorkOrder) tidak dapat dimuat",
+    "workOrderUnavailableLink": "$t(common:terms.clientWorkOrder) tertaut tidak tersedia",
     "refused": {
       "count": "Satu tugas memuat paling banyak 10 lampiran bukti.",
       "size": "Berkas itu lebih besar dari 15 MB.",

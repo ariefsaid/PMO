@@ -65,6 +65,32 @@ beforeEach(() => {
 });
 
 describe('R2 — on-hand filters live in the URL', () => {
+  it('keeps the item visible without reporting previous balance figures for a new search', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock');
+    await screen.findByText('CEM');
+    const summary = screen.getByTestId('list-page-summary');
+    expect(summary).toHaveTextContent(/1/);
+    let release!: (rows: (typeof row)[]) => void;
+    reports.onHand.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    const search = screen.getByLabelText('Search items');
+    await user.type(search, 'pipe');
+    await vi.waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=pipe'));
+    expect(screen.getByText('CEM')).toBeInTheDocument();
+    expect(search).toHaveFocus();
+    expect(screen.getByTestId('list-page-summary')).not.toHaveTextContent(/[0-9]/);
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent('Items');
+    expect(screen.getByRole('button', { name: 'Site balances' })).toBeEnabled();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    release([{ ...row, itemCode: 'PIPE', itemName: 'Pipe' }]);
+    await screen.findByText('PIPE');
+    expect(screen.getByText('1 stock balance')).toBeInTheDocument();
+    expect(screen.queryByText('Updating results…')).toBeNull();
+    expect(screen.getByTestId('list-page-summary')).toHaveTextContent(/1/);
+    expect(search).toHaveFocus();
+  });
+
   it('a refresh of ?warehouse=w1&zero=1 reopens that warehouse with zero balances shown', async () => {
     renderPage('/stock?warehouse=w1&zero=1');
     // The chip builder carries the warehouse and the zero view pill is the selected one.

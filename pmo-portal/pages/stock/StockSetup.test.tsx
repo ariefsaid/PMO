@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -51,7 +51,7 @@ const renderPage = (role: Role = 'Admin', viewingAs: Role = role, initialEntry =
   realRole = role;
   effectiveRole = viewingAs;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
         <MemoryRouter initialEntries={[initialEntry]}>
@@ -61,6 +61,7 @@ const renderPage = (role: Role = 'Admin', viewingAs: Role = role, initialEntry =
       </ToastProvider>
     </QueryClientProvider>,
   );
+  return qc;
 };
 
 beforeAll(() => {
@@ -115,6 +116,22 @@ describe('StockSetup screen states (AC-STK-032)', () => {
 });
 
 describe('StockSetup reads only the open tab', () => {
+  it('loads units only on their tab after a direct warehouse link', async () => {
+    renderPage('Admin', 'Admin', '/stock/setup?tab=warehouses');
+    expect(await screen.findByText('Central store')).toBeVisible();
+    expect(master.listUnits).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Units' }));
+    expect(await screen.findByText('Bag')).toBeVisible();
+    expect(master.listUnits).toHaveBeenCalledOnce();
+  });
+
+  it('names a single warehouse and a single unit in the singular', async () => {
+    renderPage();
+    expect(await screen.findByText('1 unit')).toBeVisible();
+    await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
+    expect(await screen.findByText('1 warehouse')).toBeVisible();
+  });
+
   it('the Units tab reads the units once; locations, keepers, people and projects wait for their tab', async () => {
     renderPage();
     expect(await screen.findByText('Bag')).toBeInTheDocument();
@@ -206,13 +223,82 @@ describe('StockSetup view-as and failed loads', () => {
     master.listKeepers.mockRejectedValueOnce(new AppError('boom'));
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
-    expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load warehouse keepers")).toBeInTheDocument();
+    expect(screen.getByText('Central store')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
     master.listKeepers.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('button', { name: /^Keepers ·/ })).toBeInTheDocument();
   });
 
+});
+
+describe('Warehouse keeper feedback (#3546)', () => {
+  const open = () => renderPage('Admin', 'Admin', '/stock/setup?tab=warehouses');
+  const assigned = [{ warehouse_id: 'w1', user_id: 'p1', org_id: 'org-1' }];
+
+  it('keeps the warehouse visible while names load and never asserts that no keeper exists', async () => {
+    master.listKeepers.mockResolvedValue(assigned);
+    profile.listOrgProfiles.mockReturnValueOnce(new Promise(() => {}));
+    open();
+    expect(await screen.findByText('Central store')).toBeInTheDocument();
+    expect(screen.getByText('Loading keepers…')).toBeInTheDocument();
+    expect(screen.queryByText(/No keeper/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Keepers ·/ })).toBeNull();
+  });
+
+  it('repeats just the missing names once, keeping Retry focused and the warehouse visible', async () => {
+    let finish!: (value: typeof members) => void;
+    master.listKeepers.mockResolvedValue(assigned);
+    profile.listOrgProfiles.mockRejectedValueOnce(new AppError('unavailable'))
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    open();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByText('Central store')).toBeInTheDocument();
+    await userEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'true'));
+    expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    finish(members);
+    expect(await screen.findByRole('button', { name: /Keepers · Ayu Keeper/ })).toBeInTheDocument();
+    expect(profile.listOrgProfiles).toHaveBeenCalledTimes(2);
+    expect(master.listKeepers).toHaveBeenCalledOnce();
+    expect(master.listWarehouses).toHaveBeenCalledOnce();
+    expect(project.listIdentity).toHaveBeenCalledOnce();
+  });
+
+  it('distinguishes a recorded keeper with an unavailable name from an unassigned warehouse', async () => {
+    master.listKeepers.mockResolvedValue([...assigned, { ...assigned[0], user_id: 'p2' }]);
+    open();
+    expect(await screen.findByRole('button', { name: /Ayu Keeper, Name unavailable/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Bima Gone|No keeper/)).toBeNull();
+  });
+
+  it('holds confirmed assignments during a failed drawer refresh and recovers without a write', async () => {
+    master.listKeepers.mockResolvedValue(assigned);
+    const client = open();
+    await userEvent.click(await screen.findByRole('button', { name: /Keepers · Ayu Keeper/ }));
+    const panel = within(await screen.findByRole('dialog'));
+    master.listKeepers.mockRejectedValueOnce(new AppError('interrupted'));
+    await act(async () => { await client.invalidateQueries({ queryKey: ['stock-keepers'] }); });
+    const retry = await panel.findByRole('button', { name: 'Retry' });
+    const check = panel.getByRole('checkbox', { name: /Ayu Keeper/ });
+    expect(check).toBeChecked();
+    expect(check).toBeDisabled();
+    expect(panel.queryByText('No active members to assign.')).toBeNull();
+    await userEvent.click(retry);
+    await waitFor(() => expect(check).toBeEnabled());
+    expect(check).toBeChecked();
+    expect(master.setKeeper).not.toHaveBeenCalled();
+    expect(profile.listOrgProfiles).toHaveBeenCalledOnce();
+  });
+
+  it('shows the empty choice message only for a confirmed empty directory', async () => {
+    profile.listOrgProfiles.mockResolvedValue([]);
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: /Keepers · No keeper/ }));
+    expect(await screen.findByText('No active members to assign.')).toBeInTheDocument();
+  });
 });
 
 describe('C13 the keepers fact reaches the writer, not only the reader', () => {

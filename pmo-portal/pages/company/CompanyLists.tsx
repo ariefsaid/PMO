@@ -29,7 +29,7 @@ export const CompanyContactsList: React.FC<{
     <ListPage embedded title={title} primaryAction={primaryAction} headerSecondaryActions={headerSecondaryActions} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingLabel={t('companyDetail.contacts.loading', 'Loading…')} loadingAriaLabel={t('companyDetail.contacts.loadingLabel', 'Loading contacts')} loadingRole="status" />
         : query.isError ? <ListState variant="error" title={t('crm:companyRecord.contacts.error', "Couldn't load contacts")} onRetry={() => void query.refetch()} />
-          : <DataTable<ContactRow> {...list.tableProps} rowKey={(c) => c.id}
+          : <DataTable<ContactRow> {...list.tableProps} {...list.missProps} rowKey={(c) => c.id}
             emptyTitle={t('companyDetail.contacts.empty', 'No contacts yet')}
             emptySub={t('crm:companyRecord.contacts.emptySub', 'Add the people you deal with at this company.')} />}
     </ListPage>
@@ -45,7 +45,7 @@ export const CompanyProjectsList: React.FC<{ query: Read<ProjectWithRefs> }> = (
     <ListPage embedded title={title} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
         : query.isError ? <ListState variant="error" title={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: title.toLowerCase() })} onRetry={() => void query.refetch()} />
-          : <DataTable<ProjectWithRefs> {...list.tableProps} rowKey={(p) => p.id} emptyTitle={t('companyDetail.relatedProjects.empty', 'No related projects yet')} />}
+          : <DataTable<ProjectWithRefs> {...list.tableProps} {...list.missProps} rowKey={(p) => p.id} emptyTitle={t('companyDetail.relatedProjects.empty', 'No related projects yet')} />}
     </ListPage>
   );
 };
@@ -59,7 +59,7 @@ export const CompanyProcurementList: React.FC<{ query: Read<ProcurementWithRefs>
     <ListPage embedded title={title} {...list.pageProps}>
       {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
         : query.isError ? <ListState variant="error" title={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: title.toLowerCase() })} onRetry={() => void query.refetch()} />
-          : <DataTable<ProcurementWithRefs> {...list.tableProps} rowKey={(p) => p.id} emptyTitle={t('companyDetail.relatedProcurement.empty', 'No procurement yet')} />}
+          : <DataTable<ProcurementWithRefs> {...list.tableProps} {...list.missProps} rowKey={(p) => p.id} emptyTitle={t('companyDetail.relatedProcurement.empty', 'No procurement yet')} />}
     </ListPage>
   );
 };

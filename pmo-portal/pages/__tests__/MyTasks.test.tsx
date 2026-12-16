@@ -25,6 +25,8 @@ const { tasksState } = vi.hoisted(() => ({
     data: null as Array<Record<string, unknown>> | null,
     isPending: true,
     isError: false,
+    isFetching: false,
+    isFetched: false,
     refetch: vi.fn(),
   },
 }));
@@ -58,6 +60,8 @@ beforeEach(() => {
   tasksState.data = null;
   tasksState.isPending = true;
   tasksState.isError = false;
+  tasksState.isFetching = false;
+  tasksState.isFetched = false;
   tasksState.refetch.mockClear();
 });
 
@@ -269,5 +273,55 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     expect(screen.getByText(/Start 14 Jun/)).toBeInTheDocument();
     expect(screen.getByText(/Due 1 Jul/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/2026-06-14|2026-07-01/);
+  });
+
+  describe('recovery (#3546)', () => {
+    const resultTotal = () => screen.queryByText(/\d+ results?/i);
+
+    it('a pending or failed read reports no result total or count', () => {
+      for (const failed of [false, true]) {
+        tasksState.isPending = !failed;
+        tasksState.isError = failed;
+        const { unmount } = renderMyTasks();
+        expect(resultTotal()).not.toBeInTheDocument();
+        expect(screen.queryByText(/showing/i)).not.toBeInTheDocument();
+        unmount();
+      }
+    });
+
+    it('a settled empty result still reports zero', () => {
+      tasksState.isPending = false;
+      tasksState.data = [{ id: 'a', name: 'Alpha', status: 'To Do', project_id: 'p1', project_name: 'P', end_date: null }];
+      renderMyTasks();
+      return userEvent.setup().type(screen.getByRole('searchbox'), 'zzz').then(() => {
+        expect(screen.getByText(/no tasks match your search/i)).toBeInTheDocument();
+      });
+    });
+
+    it('keeps the search text and the retry button through a retry, and sends one read for two activations', async () => {
+      const user = userEvent.setup();
+      tasksState.isPending = false;
+      tasksState.isError = true;
+      const view = renderMyTasks();
+      await user.type(screen.getByRole('searchbox'), 'pump');
+      await user.click(screen.getByRole('button', { name: /^retry$/i }));
+      expect(tasksState.refetch).toHaveBeenCalledTimes(1);
+      // React Query reports a retry of a read with no data as pending + fetching.
+      tasksState.isError = false;
+      tasksState.isPending = true;
+      tasksState.isFetching = true;
+      tasksState.isFetched = true;
+      view.rerender(
+        <QueryClientProvider client={new QueryClient()}><ImpersonationProvider realRole="Engineer"><MemoryRouter><ToastProvider><MyTasks /></ToastProvider></MemoryRouter></ImpersonationProvider></QueryClientProvider>,
+      );
+      const busy = screen.getByRole('button', { name: 'Updating…' });
+      expect(busy).toHaveFocus();
+      expect(busy).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('searchbox')).toHaveValue('pump');
+      await user.click(busy);
+      await user.keyboard('{Enter}');
+      expect(tasksState.refetch).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: /updating/i })).toHaveFocus();
+    });
   });
 });

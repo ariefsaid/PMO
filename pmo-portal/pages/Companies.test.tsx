@@ -20,6 +20,7 @@ import idCrm from '@/public/locales/id/crm.json';
 const h = vi.hoisted(() => ({
   directory: [] as Array<Record<string, unknown>>,
   pending: false,
+  placeholder: false,
   error: false,
   /** Overrides the stub's exact total (defaults to the filtered directory length). */
   totalOverride: null as number | null,
@@ -53,6 +54,7 @@ vi.mock('@/src/hooks/useCompanies', () => ({
         ? null
         : { rows: matching.slice(start, start + input.pageSize), total: h.totalOverride ?? matching.length },
       isPending: h.pending,
+      isPlaceholderData: h.placeholder,
       isError: h.error,
       isFetching: false,
       refetch: h.refetch,
@@ -133,6 +135,7 @@ const sizeMainScroll = (): HTMLElement => {
 beforeEach(() => {
   h.directory = [...seed];
   h.pending = false;
+  h.placeholder = false;
   h.error = false;
   h.totalOverride = null;
   h.allTotal = null;
@@ -199,6 +202,24 @@ describe('Companies index — rows + filters (AC-CO-001)', () => {
 });
 
 describe('Companies index — states', () => {
+  it('never calls the directory empty while clearing a previous zero-match search', () => {
+    h.directory = [];
+    h.placeholder = true;
+    renderPage('Admin');
+    expect(screen.queryByText(/No companies yet|No companies match/)).toBeNull();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Search companies/i)).toBeEnabled();
+  });
+
+  it('keeps the previous companies visible without claiming the new count or range', () => {
+    h.placeholder = true;
+    renderPage();
+    expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByLabelText(/Search companies/i)).toBeEnabled();
+  });
+
   it('AC-CO-001: loading skeleton while pending', () => {
     h.pending = true;
     renderPage();
@@ -708,4 +729,103 @@ it('keeps external companies from offering deletion', async () => {
   expect(screen.queryByRole('menuitem', { name: /delete/i })).not.toBeInTheDocument();
   expect(screen.getByRole('menuitem', { name: /archive/i })).toBeInTheDocument();
   expect(screen.getByText(/records managed in ERP can be archived/i)).toBeInTheDocument();
+});
+
+describe('Companies index — supply risk filter on the loaded page (#3551)', () => {
+  const directoryOf = (n: number, overrides: Record<number, Record<string, unknown>> = {}) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `co-${i}`,
+      name: `Company ${String(i + 1).padStart(3, '0')}`,
+      type: 'Vendor',
+      org_id: 'org-1',
+      supply_risk_status: null,
+      archived_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+      ...overrides[i],
+    }));
+  const search = () => screen.getByTestId('location-probe').getAttribute('data-search') ?? '';
+
+  it('a miss on this page, with more pages, says so and keeps the pager and the filter', async () => {
+    h.directory = directoryOf(59, { 55: { name: 'Risky Supplies', supply_risk_status: 'at_risk' } });
+    h.allTotal = 59;
+    renderPage('Admin', '/companies?risk=at_risk');
+    expect(await screen.findByText('No match on this page')).toBeInTheDocument();
+    expect(screen.queryByText('No companies match your filters')).not.toBeInTheDocument();
+    expect(screen.getByText('Checked 1–50 of 59')).toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(search()).toContain('risk=at_risk');
+  });
+
+  it('a later page holds the match: Next page finds it and the filter stays', async () => {
+    h.directory = directoryOf(59, { 55: { name: 'Risky Supplies', supply_risk_status: 'at_risk' } });
+    h.allTotal = 59;
+    renderPage('Admin', '/companies?risk=at_risk');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
+    expect(await screen.findByText('Risky Supplies')).toBeInTheDocument();
+    expect(screen.getByText('Checked 51–59 of 59')).toBeInTheDocument();
+    expect(search()).toContain('risk=at_risk');
+  });
+
+  it('an empty later page stays on that page instead of jumping to the last one', async () => {
+    h.directory = directoryOf(120);
+    h.allTotal = 120;
+    renderPage('Admin', '/companies?risk=at_risk');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: /Next page/i }));
+    expect(await screen.findByText('Checked 51–100 of 120')).toBeInTheDocument();
+    expect(screen.getByText('No match on this page')).toBeInTheDocument();
+  });
+
+  it('a miss when every record is on this page is a true empty result', async () => {
+    h.directory = directoryOf(12);
+    h.allTotal = 12;
+    renderPage('Admin', '/companies?risk=at_risk');
+    expect(await screen.findByText('No companies match your filters')).toBeInTheDocument();
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('0');
+  });
+
+  it('Clear filters resets the risk choice and brings the rows back', async () => {
+    h.directory = directoryOf(59);
+    h.allTotal = 59;
+    renderPage('Admin', '/companies?risk=at_risk');
+    await screen.findByText('No match on this page');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Company 001')).toBeInTheDocument();
+    expect(search()).not.toContain('risk=');
+  });
+
+  it('withholds the unfiltered total while its read has not answered', async () => {
+    h.directory = directoryOf(16, { 0: { name: 'Risky One', supply_risk_status: 'at_risk' }, 1: { name: 'Risky Two', supply_risk_status: 'at_risk' } });
+    h.allTotal = null;
+    renderPage('Admin', '/companies?risk=at_risk');
+    expect(await screen.findByText('Risky One')).toBeInTheDocument();
+    expect(screen.queryByText(/Showing 2 of 16/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2 companies');
+  });
+
+  it('claims no count while the page is pending or failed', async () => {
+    h.directory = directoryOf(59);
+    h.pending = true;
+    const { unmount } = renderPage('Admin', '/companies?risk=at_risk');
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    unmount();
+    h.pending = false;
+    h.error = true;
+    renderPage('Admin', '/companies?risk=at_risk');
+    expect(await screen.findByText("Couldn't load companies")).toBeInTheDocument();
+    expect(screen.queryByText('No match on this page')).not.toBeInTheDocument();
+  });
+
+  it('keeps the type and search choices while the risk filter narrows the page', async () => {
+    h.directory = directoryOf(59);
+    h.allTotal = 59;
+    renderPage('Admin', '/companies?type=Vendor&q=company&risk=at_risk');
+    await screen.findByText('No match on this page');
+    expect(search()).toContain('risk=at_risk');
+    expect(search()).toContain('q=company');
+    expect(search()).toContain('type=Vendor');
+  });
 });

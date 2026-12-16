@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
@@ -106,8 +107,10 @@ const StockAtRisk: React.FC = () => {
   }, [t, loc, currency, showCost, showGuardCover]);
 
   const columnVisibility = useColumnVisibility('stock-at-risk', columns);
+  const retry = lookupRecovery(atRisk);
   const state: 'loading' | 'empty' | 'error' | undefined =
-    atRisk.isError ? 'error' : atRisk.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+    retry.visible ? 'error' : atRisk.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+  const unknown = state === 'loading' || state === 'error';
   const filtered = Boolean(values.kind || values.project || values.exposed || search.trim());
 
   const filterDefs = [
@@ -134,7 +137,7 @@ const StockAtRisk: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('atRisk.columns.location'),
         ariaLabel: t('atRisk.columns.location'),
-        module: 'stock', searchSurface: 'stock-at-risk', resultCount: rows.length,
+        module: unknown ? undefined : 'stock', searchSurface: unknown ? undefined : 'stock-at-risk', resultCount: unknown ? undefined : rows.length,
       }}
       filterBuilder={<ListFilterChips defs={filterDefs} values={values} onChange={(next) => setFilters(next)} testId="stock-at-risk-filters" />}
       groupConfig={{
@@ -164,10 +167,10 @@ const StockAtRisk: React.FC = () => {
           ...(totalAtRisk === totalHeld ? [] : [{ key: 'held', iconName: 'dollar' as const, iconTone: 'info' as const, label: t('atRisk.summary.held'), value: formatBandMoney(totalHeld, currency), exactValue: formatStockValue(totalHeld, currency, loc) }]),
         ],
       } : undefined}
-      showing={{ shown: rows.length, total: all.length }}
+      showing={unknown ? undefined : { shown: rows.length, total: all.length }}
     >
       {!maySeePrices && state === undefined && <WithheldPrice />}
-      <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <span> {t('atRisk.noCoverRiskBasis')}</span>}</p>
+      {!unknown && <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}{noCoverCount > 0 && <span> {t('atRisk.noCoverRiskBasis')}</span>}</p>}
       {state === undefined && (
         /* The two data findings that sit under the figures: how many locations are above cover, and
            how many the list holds. They read the data, they are not list controls. */
@@ -188,7 +191,7 @@ const StockAtRisk: React.FC = () => {
           title={t('states.errorTitle')}
           sub={t('states.errorSub')}
           retryLabel={t('actions.retry')}
-          onRetry={() => { void atRisk.refetch(); }}
+          retrying={retry.retrying} onRetry={retry.button.onClick}
         />
       )}
       {state === 'empty' && (
