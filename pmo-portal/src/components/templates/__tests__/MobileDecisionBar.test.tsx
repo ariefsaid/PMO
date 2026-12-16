@@ -50,6 +50,8 @@ describe('#2061 mobile decision bar', () => {
     );
     expect(screen.getByTestId('mobile-decision-bar')).toBeInTheDocument();
     expect(screen.getByText('PR-0021 · HV Cabling')).toBeInTheDocument();
+    // #3590: the bar is opaque, so page text never shows through it in dark theme.
+    expect(screen.getByTestId('mobile-decision-bar').className).toMatch(/(^|\s)bg-card(\s|$)/);
 
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onApprove).toHaveBeenCalledTimes(1);

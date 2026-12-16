@@ -187,7 +187,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.floats = ok({ ...FLOAT, archived_at: '2026-11-01T00:00:00Z' });
     renderPage();
     // The project names the float; the short identifier follows it.
-    expect(screen.getByRole('heading', { name: /^Site Alpha\s*Ref. f1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Site Alpha$/ })).toBeInTheDocument();
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });

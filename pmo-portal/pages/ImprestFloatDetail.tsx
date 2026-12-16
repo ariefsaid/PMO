@@ -55,8 +55,9 @@ const REP_TO = { approveReplenishment: 'Approved', rejectReplenishment: 'Rejecte
 
 const PositionFigure: React.FC<{ label: string; value: React.ReactNode; id: string; lead?: boolean; note?: React.ReactNode }> = ({ label, value, id, lead, note }) => (
   <div data-testid={`figure-${id}`} className={lead ? 'col-span-full' : 'max-sm:last:col-span-2'}>
-    <dt className={lead ? 'text-control font-medium text-foreground' : 'text-control text-muted-foreground'}>{label}</dt>
-    <dd><MoneyFigure>{value}</MoneyFigure></dd>
+    <dt className="text-control text-muted-foreground">{label}</dt>
+    {/* The lead figure is the one the page exists for: it is the largest thing in the card. */}
+    <dd>{lead ? <span data-figure-tier="lead" className="whitespace-nowrap text-metric font-semibold tabular">{value}</span> : <MoneyFigure tier="table">{value}</MoneyFigure>}</dd>
     {note && <dd className="text-control text-muted-foreground">{note}</dd>}
   </div>
 );
@@ -252,7 +253,7 @@ const ImprestFloatDetail: React.FC = () => {
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
+      header={<RecordHeader panelInset name={flt.project?.name ?? '—'}
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
