@@ -35,9 +35,15 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
    [guard order](../../../docs/burst.md#guard-order). Use `node scripts/brief.mjs --kind <kind> <issue> [<issue> ...]` for the full tickets, limits
    and hand-back (see ux-delivery.md; `--verify` lists your pre-merge checks).
    Load Orca's guide with `orca skills get orchestration`. Assign one worker per independent
-   brief in a fresh worktree. Cap the machine at four workers, three unit runs and one browser
-   run. Respect the separate batch and test limits in `docs/burst.md` and `docs/runbooks/test-runs.md`.
-   Reserve shared files for one writer. Record worker, ticket, branch, scope and blockers.
+   brief in a fresh worktree. Scale independent work to available capacity without a fixed
+   worker count. Check provider availability, local CPU, memory and disk pressure, free test
+   slots and the integration queue. Keep one writer per shared file and one batch integrator.
+   Choose a capable available model for each task. If a provider stalls, recover the partial
+   work and confirm the old writer has stopped before reassigning the same task.
+   Keep lightweight work moving while heavy tests wait. Schedule independent checks in free
+   test-box slots and reserve the box exclusively for timing runs. Follow `docs/burst.md`
+   and `docs/runbooks/test-runs.md` for batch limits, local test limits and locks.
+   Record worker, provider, ticket, branch, scope and blockers.
    After each return, verify the work, refresh dependencies and refill free slots with eligible
    work. After dispatch, end the turn. Orca wakes you. Never poll for worker messages.
    *Done when* every ready build has a worker or a recorded reason to wait.
