@@ -16,6 +16,7 @@ import { useAllWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { isFeatureEnabled } from '@/src/lib/features';
+import { searchWords } from '@/src/lib/searchWords';
 
 /** Per-group result cap so the palette never becomes a wall of rows (AC-CMDK-006). */
 export const RECORD_GROUP_CAP = 8;
@@ -279,14 +280,17 @@ export interface RankedRecords {
   overflow: number;
 }
 
-/** Case-insensitive substring match across a palette row's searchable fields. */
+/**
+ * Word match across a palette row's searchable fields (#3591, the shared `searchWords` rule): every typed
+ * word must appear, case-insensitive, in the title, the context line, the code or one of the search codes,
+ * in any order. One word behaves as the old substring match.
+ */
 function matchesQuery(item: PaletteItem, q: string): boolean {
-  return (
-    item.title.toLowerCase().includes(q) ||
-    !!item.sub?.toLowerCase().includes(q) ||
-    !!item.code?.toLowerCase().includes(q) ||
-    !!item.searchCodes?.some((code) => code.toLowerCase().includes(q))
-  );
+  const fields = [item.title, item.sub, item.code, ...(item.searchCodes ?? [])]
+    .filter((field): field is string => Boolean(field))
+    .map((field) => field.toLowerCase());
+  const words = searchWords(q.toLowerCase());
+  return words.length > 0 && words.every((word) => fields.some((field) => field.includes(word)));
 }
 
 /**

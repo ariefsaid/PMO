@@ -101,3 +101,12 @@ it('names the project of a procurement case so two similar titles stay apart', (
   });
   expect(rankRecords(result.current.records, 'harbour').items.map((r) => r.id)).toEqual(['procurement:pr-2']);
 });
+
+it('matches words in any order spread over title, project and number', () => {
+  const { result } = renderHook(() => useRecordSearch(navigate), { wrapper: asRole('Project Manager') });
+  for (const query of ['kemang slab', 'slab   KEMANG', '014 basement']) {
+    expect(rankRecords(result.current.records, query).items.map((r) => r.id)).toEqual(['work-orders:wo-1']);
+  }
+  // Every word must match: one word that matches nothing hides the row.
+  expect(rankRecords(result.current.records, 'kemang roof').items).toEqual([]);
+});
