@@ -20,16 +20,22 @@ function useLocalSearch(options: ComboboxOption[], read: ReadState) {
 }
 
 /**
- * Crew choice. "No crew" is the cleared state (empty id). A saved crew that the list no longer offers (archived, no longer visible)
- * stays selected under a plain "no longer on the list" label, so saving never drops it unseen.
+ * Crew choice. "No crew" is the cleared state (empty id). A selected crew stays selected while
+ * its name is being read, when that read fails, and when a settled list no longer offers it.
  */
 export const CrewPicker: React.FC<{
   id?: string; value: string; onChange: (crewId: string) => void; crews: readonly CrewRow[]; read: ReadState; disabled?: boolean;
 }> = ({ id, value, onChange, crews, read, disabled }) => {
   const { t } = useTranslation('siteReport');
   const options = useMemo(() => crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, searchTerms: [c.code, c.name] })), [crews]);
-  const gone = Boolean(value) && !read.pending && !read.error && !options.some((o) => o.value === value);
-  const selectedOption = !value ? null : options.find((o) => o.value === value) ?? { value, label: gone ? t('who.crewGone', 'Saved crew (no longer on the list)') : t('new.loadingCrew', 'Loading crew…') };
+  const selectedOption = value ? options.find((option) => option.value === value) ?? {
+    value,
+    label: read.error
+      ? t('who.crewUnavailable', 'Saved crew (could not load details)')
+      : read.pending
+        ? t('new.loadingCrew', 'Loading crew…')
+        : t('who.crewGone', 'Saved crew (no longer on the list)'),
+  } : null;
   const search = useLocalSearch(options, read);
   return (
     <Combobox searchSurface="crew-picker" module="crews" id={id} label={t('who.crew', 'Crew')} value={value || null} selectedOption={selectedOption} disabled={disabled}

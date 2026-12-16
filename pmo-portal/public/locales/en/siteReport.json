@@ -376,6 +376,7 @@
     "areaDefault": "The work order's area",
     "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area.",
     "crewGone": "Saved crew (no longer on the list)",
+    "crewUnavailable": "Saved crew (could not load details)",
     "personGone": "Saved person (no longer on the list)",
     "crewSearch": "Search by crew code or name",
     "personSearch": "Search by name or staff code",
