@@ -53,7 +53,7 @@ function OdooLinkChoice({ scope, taken, saving, onSave }: {
         value={isTaken ? null : selected?.value ?? null}
         selectedOption={isTaken ? null : selected}
         onChange={(_id, option) => setSelected(option)}
-        fullWidth
+        className="w-full"
         emptyMessage={search.hasMore ? '' : undefined}
         serverSearch={{ ...search, options, moreLabel }}
       />
