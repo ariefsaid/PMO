@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -36,6 +36,7 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   detail: null as unknown,
+  observeDetailCache: false,
   revenue: [] as unknown[], revenuePending: false, revenueError: false, retryRevenue: vi.fn(),
   equipment: [] as unknown[],
   peopleHours: '8',
@@ -65,7 +66,14 @@ vi.mock('@/src/hooks/useWorkOrderSections', () => ({
 }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useMySupervisedWorkOrders: () => ({ data: h.supervisedWos }),
-  useDailySiteReport: () => ({ data: h.detail, isPending: false, isError: false, refetch: vi.fn() }),
+  useDailySiteReport: (id: string) => {
+    const cached = useQuery({
+      queryKey: ['daily-site-reports', 'o1', 'detail', id],
+      enabled: false,
+      subscribed: h.observeDetailCache,
+    });
+    return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: false, isError: false, refetch: vi.fn() };
+  },
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
   useDsrLookups: () => ({
@@ -143,6 +151,7 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
 );
 
 beforeEach(() => {
+  h.observeDetailCache = false;
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
@@ -654,14 +663,25 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.detail = make('draft');
     h.m.save.mutateAsync.mockResolvedValue('r1');
     h.m.submit.mutateAsync.mockRejectedValue(new TypeError('Failed to fetch'));
-    h.getReport.mockResolvedValue(withQuantity('draft', 15));
-    renderPage();
+    // In the app, reading the saved draft also updates the query observed by the page.
+    h.observeDetailCache = true;
+    h.getReport.mockResolvedValue(withQuantity('draft', 15, { updated_at: '2026-03-10T11:00:00Z' }));
+    const { container } = renderPage();
     await editQuantity('15');
-    const before = screen.queryAllByText('Sent for validation').length;
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(h.getReport).toHaveBeenCalled());
-    await screen.findAllByText(/Couldn.t reach the server|try again|Something went wrong|network/i).catch(() => undefined);
-    expect(screen.queryAllByText('Sent for validation')).toHaveLength(before);
+    // The live regions belong to this render. Sonner can replay notices from earlier renders.
+    const announcements = within(container);
+    expect(await announcements.findByText(/Update failed.*Failed to fetch/i, {
+      selector: '[role="alert"][aria-live="assertive"]',
+    })).toBeInTheDocument();
+    expect(announcements.getByText(/^Draft saved\b/, {
+      selector: '[role="status"][aria-live="polite"]',
+    })).toBeInTheDocument();
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1');
+    expect(h.getReport).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'draft');
+    await waitFor(() => expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('15'));
   });
 
   it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {
