@@ -403,7 +403,7 @@ export async function getOwnAdvanceFloatIds(claimantId: string, advanceIds: stri
   const out = new Map<string, string | null>();
   for (let i = 0; i < advanceIds.length; i += FLOAT_LOOKUP_CHUNK) {
     const { data, error } = await supabase.from('expense_claims').select('id, imprest_float_id')
-      .eq('kind', 'advance').eq('claimant_id', claimantId).in('id', advanceIds.slice(i, i + FLOAT_LOOKUP_CHUNK));
+      .eq('kind', 'advance').eq('claimant_id', claimantId).in('id', advanceIds.slice(i, i + FLOAT_LOOKUP_CHUNK)).limit(FLOAT_LOOKUP_CHUNK);
     if (error) throwWrite(error);
     for (const r of (data ?? []) as { id: string; imprest_float_id: string | null }[]) out.set(r.id, r.imprest_float_id);
   }
