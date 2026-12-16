@@ -6,7 +6,7 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, DateField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -50,8 +50,9 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const may = usePermission();
   const { currentUser } = useAuth();
   const selfId = may('manage', 'crew') ? null : currentUser?.id;
-  const userOptions = useMemo(() => [{ value: '', label: t('crews:noController', 'No field controller') },
-    ...offerablePeople(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
+  // Name first, email beneath. A person with neither reads as a plain fallback, never an id.
+  const userOptions = useMemo(() => offerablePeople(users.data ?? []).filter((u) => u.id !== selfId)
+    .map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null] }, t('crews:controllerUnnamed', 'Unnamed person'))), [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,8 +96,10 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <SelectField label={t('crews:discipline', 'Discipline')} value={form.values.discipline}
           onChange={(v) => form.setValue('discipline', v)}
           options={[{ value: '', label: t('crews:noDiscipline', 'No discipline') }, ...(disciplines.data ?? []).map((d) => ({ value: d.id, label: d.name }))]} />
-        <SelectField label={t('crews:controller', 'Field controller')} value={form.values.controller}
-          onChange={(v) => form.setValue('controller', v)} options={userOptions} />
+        <Combobox label={t('crews:controller', 'Field controller')} value={form.values.controller || null}
+          selectedOption={userOptions.find((o) => o.value === form.values.controller) ?? null}
+          onChange={(v) => form.setValue('controller', v)} clearable onClear={() => form.setValue('controller', '')}
+          loadOptions={() => Promise.resolve(userOptions)} placeholder={t('crews:noController', 'No field controller')} noun="person" />
       </FormGrid>
       <fieldset className="mt-4">
         <legend className="mb-2 text-sm font-medium text-foreground">{t('crews:standardRoles', 'Standard roles')}</legend>

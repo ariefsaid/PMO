@@ -1,11 +1,12 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
+import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid } from '@/src/components/blocks/form';
-import { NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, SelectField, TextArea, TextField, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -123,8 +124,7 @@ const LineModal: React.FC<{ crewId: string; line: ToolLineRow | null; onClose: (
         <TextField label={t('crewTools:serial', 'Serial number')} code value={serial} onChange={setSerial} helper={t('crewTools:serialHelp', 'A tool with a serial number counts as 1.')} />
         <NumberField label={t('crewTools:held', 'Held')} required value={serial.trim() ? '1' : held} onChange={setHeld} inputMode="numeric" disabled={Boolean(serial.trim())} />
         {line && (
-          <SelectField label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew}
-            options={(crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))} />
+          <CrewChoice label={t('crewTools:crew', 'Crew')} value={crew} onChange={setCrew} crews={crews.data ?? []} />
         )}
         <TextField label={t('crewTools:note', 'Note')} value={note} onChange={setNote} fullWidth />
       </FormGrid>
@@ -224,7 +224,7 @@ const SettingsCard: React.FC = () => {
   const coordValue = coordinator ?? (settled ? settings.data?.coordinator_id ?? '' : UNRESOLVED);
   const daysValue = days ?? (settled ? String(settings.data?.task_due_days ?? 3) : '');
   const all = users.data ?? [];
-  const activeOptions = all.filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name?.trim() || u.email || t('crewTools:nameUnavailable', 'Name unavailable') }));
+  const activeOptions = all.filter((u) => u.status === 'active').map((u) => personOption({ id: u.id, name: u.full_name?.trim() || u.email, context: [u.full_name?.trim() ? u.email : null] }, t('crewTools:nameUnavailable', 'Name unavailable')));
   const options = (() => {
     if (coordValue === UNRESOLVED) {
       return [{ value: UNRESOLVED, label: settings.isError ? t('crewTools:settingsUnavailable', 'Unavailable') : t('crewTools:settingsLoading', 'Loading…') }];
@@ -269,10 +269,13 @@ const SettingsCard: React.FC = () => {
         {settingsRetry.visible && <ListState variant="error" title={t('crewTools:settingsError', "Couldn't load coordinator settings")} retrying={settingsRetry.retrying} onRetry={retry(settingsRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         {usersRetry.visible && <ListState variant="error" title={t('crewTools:peopleError', "Couldn't load the people list")} retrying={usersRetry.retrying} onRetry={retry(usersRetry)} retryLabel={t('crewTools:retry', 'Retry')} />}
         <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
-          <SelectField id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue} onChange={setCoordinator}
+          <Combobox id="crew-tool-coordinator" label={t('crewTools:coordinator', 'Gets the replacement task')} value={coordValue === '' ? null : coordValue}
+            selectedOption={coordValue === '' ? null : options.find((o) => o.value === coordValue) ?? null}
+            onChange={setCoordinator} clearable onClear={() => setCoordinator('')} noun="person"
+            loadOptions={() => Promise.resolve(options.filter((o) => o.value !== '' && o.value !== UNRESOLVED))}
+            placeholder={t('crewTools:noCoordinator', 'No coordinator')}
             disabled={coordValue === UNRESOLVED} aria-busy={settings.isPending || undefined}
-            helper={coordValue === '' ? t('crewTools:noCoordinatorHelp', 'None: Admin and Project Manager users are told instead.') : undefined}
-            options={options} />
+            helper={coordValue === '' ? t('crewTools:noCoordinatorHelp', 'None: Admin and Project Manager users are told instead.') : undefined} />
           <NumberField label={t('crewTools:dueDays', 'Due in days')} value={daysValue} onChange={setDays} inputMode="numeric" />
           <Button variant="outline" onClick={save} disabled={!settings.isSuccess || setSettings.isPending || daysValue.trim() === '' || !Number.isInteger(Number(daysValue))}>{t('crewTools:save', 'Save')}</Button>
         </div>
@@ -484,8 +487,7 @@ export const CrewTools: React.FC = () => {
   return (
     <>
       <div className="mb-4 max-w-sm">
-        <SelectField label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId}
-          options={crewRows.map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))} />
+        <CrewChoice label={t('crewTools:crew', 'Crew')} value={crewId ?? ''} onChange={setCrewId} crews={crewRows} />
       </div>
       {problem && <p role="alert" className="mb-3 text-sm text-destructive-text">{problem}</p>}
       <Card seam>

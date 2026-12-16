@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -70,6 +70,8 @@ export function ProjectApprovalPins({ projectId, managerId }: { projectId: strin
       <ul className="space-y-2">
         {steps.map((s) => {
           const jobRole = s.jobRole ?? null;
+          const stepPeople = (st: typeof s) => (users.data ?? []).filter((u) => fillsStep(u, st.role, jobRole) || u.id === saved)
+            .map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null] }, t('projectDetail.approvalPins.unnamed', 'Unnamed person')));
           const saved = pinFor(s.position, s.role, jobRole);
           const value = pending[s.position] ?? saved;
           const role = jobRole ? roleName(jobRole) : labels.role[s.role] ?? s.role;
@@ -84,9 +86,11 @@ export function ProjectApprovalPins({ projectId, managerId }: { projectId: strin
             <li key={s.id} className="space-y-1.5">
               {canManage ? (
                 <>
-                  <SelectField label={stepName} value={value} fullWidth onChange={(v) => setPending((p) => ({ ...p, [s.position]: v }))}
-                    options={[{ value: '', label: t('projectDetail.approvalPins.anyone', 'Anyone with the role') },
-                      ...(users.data ?? []).filter((u) => fillsStep(u, s.role, jobRole) || u.id === saved).map((u) => ({ value: u.id, label: u.full_name }))]} />
+                  <Combobox label={stepName} value={value || null} onChange={(v) => setPending((p) => ({ ...p, [s.position]: v }))}
+                    clearable onClear={() => setPending((p) => ({ ...p, [s.position]: '' }))} noun="person"
+                    placeholder={t('projectDetail.approvalPins.anyone', 'Anyone with the role')}
+                    selectedOption={stepPeople(s).find((o) => o.value === value) ?? null}
+                    loadOptions={() => Promise.resolve(stepPeople(s))} />
                   {stuckNote}
                   {value !== saved && <Button size="sm" variant="outline" loading={m.setStepPin.isPending} onClick={() => void save(s.position, value)}>{t('projectDetail.approvalPins.save', 'Save')}</Button>}
                 </>

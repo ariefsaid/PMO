@@ -61,6 +61,7 @@
   "newPerson": "Atau orang baru",
   "newTitle": "Kru baru",
   "noController": "Tanpa pengawas lapangan",
+  "controllerUnnamed": "Orang tanpa nama",
   "noCrewThatDay": "Tidak ada kru yang melayani $t(common:terms.clientWorkOrder) ini hari itu",
   "noMembers": "Belum ada orang di kru ini",
   "noMembersDay": "Tidak ada yang ditempatkan di kru ini hari itu",

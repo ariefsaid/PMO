@@ -80,7 +80,7 @@ const TimesheetReviewPage: React.FC = () => {
   const personOptions = useMemo(() => {
     const byId = new Map<string, string>();
     for (const s of allSheets) {
-      const label = s.owner?.full_name ?? s.user_id;
+      const label = s.owner?.full_name?.trim() || t('timesheets:review.unnamedPerson', 'Unnamed person');
       if (!byId.has(s.user_id)) byId.set(s.user_id, label);
     }
     const sorted = [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]));

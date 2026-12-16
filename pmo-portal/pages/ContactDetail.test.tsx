@@ -1,4 +1,5 @@
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ownershipMock } from '@/test/domainOwnershipMock';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -486,7 +487,7 @@ describe('ContactDetail', () => {
     const nameField = within(dialog).getByLabelText(/full name/i);
     await userEvent.clear(nameField);
     await userEvent.type(nameField, 'Jane Smith');
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^company$/i), 'co2');
+    await pickOption(within(dialog).getByRole('combobox', { name: /^company$/i }), /Keystone Systems/);
     const titleField = within(dialog).getByLabelText(/^title$/i);
     await userEvent.clear(titleField);
     await userEvent.type(titleField, 'Account Lead');

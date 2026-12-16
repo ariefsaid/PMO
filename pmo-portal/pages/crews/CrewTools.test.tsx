@@ -204,8 +204,8 @@ describe('crew tools screen', () => {
       h.settings = ok({ coordinator_id: 'u-saved', task_due_days: 3 });
       h.users = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
       render(<ToastProvider><CrewTools /></ToastProvider>);
-      const select = screen.getByLabelText('Gets the replacement task') as HTMLSelectElement;
-      expect(select.selectedOptions[0]).toHaveTextContent('Loading name…');
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Loading name…');
       expect(select).not.toHaveTextContent('u-saved');
       expect(screen.queryByText(/None: Admin and Project Manager/)).not.toBeInTheDocument();
     });
@@ -214,8 +214,8 @@ describe('crew tools screen', () => {
       h.settings = { ...ok({ coordinator_id: 'u-saved', task_due_days: 3 }), refetch };
       h.users = { data: undefined, isPending: false, isError: true, refetch: usersRefetch };
       render(<ToastProvider><CrewTools /></ToastProvider>);
-      const select = screen.getByLabelText('Gets the replacement task') as HTMLSelectElement;
-      expect(select.selectedOptions[0]).toHaveTextContent('Name unavailable');
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Name unavailable');
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(usersRefetch).toHaveBeenCalledTimes(1); expect(refetch).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -243,19 +243,19 @@ describe('crew tools screen', () => {
       h.settings = ok({ coordinator_id: 'u2', task_due_days: 3 });
       h.users = { data: [{ id: 'u2', full_name: 'Gone Person', email: null, status: 'disabled' }], isPending: false, isError: false, refetch: vi.fn() };
       render(<ToastProvider><CrewTools /></ToastProvider>);
-      const select = screen.getByLabelText('Gets the replacement task') as HTMLSelectElement;
-      expect(select.selectedOptions[0]).toHaveTextContent('Gone Person (inactive)');
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Gone Person (inactive)');
     });
     it('a saved person missing from a successful list shows as not found, not unassigned', () => {
       h.settings = ok({ coordinator_id: 'u-x', task_due_days: 3 });
       render(<ToastProvider><CrewTools /></ToastProvider>);
-      const select = screen.getByLabelText('Gets the replacement task') as HTMLSelectElement;
-      expect(select.selectedOptions[0]).toHaveTextContent('Person not found');
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Person not found');
     });
     it('a genuinely empty coordinator shows No coordinator and its help', () => {
       h.settings = ok({ coordinator_id: null, task_due_days: 3 });
       render(<ToastProvider><CrewTools /></ToastProvider>);
-      expect((screen.getByLabelText('Gets the replacement task') as HTMLSelectElement).selectedOptions[0]).toHaveTextContent('No coordinator');
+      expect(screen.getByRole('combobox', { name: 'Gets the replacement task' })).toHaveTextContent('No coordinator');
       expect(screen.getByText(/None: Admin and Project Manager/)).toBeInTheDocument();
     });
   });

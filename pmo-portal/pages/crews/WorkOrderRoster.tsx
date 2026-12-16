@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
@@ -8,7 +9,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -68,8 +69,8 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={busy} dirty={Boolean(crewId)} submitDisabled={!crewId || !start}
       submitError={submitError}>
       <FormGrid>
-        <SelectField label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}
-          options={(crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))} />
+        <CrewChoice label={t('crews:crew', 'Crew')} required value={crewId} onChange={setCrewId} placeholder={t('crews:pickCrew', 'Choose a crew')}
+          crews={crews.data ?? []} />
         <DateField label={t('crews:from', 'From')} required value={start} onChange={setStart} />
         <DateField label={t('crews:to', 'To')} value={end} onChange={setEnd} min={start} />
       </FormGrid>

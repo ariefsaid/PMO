@@ -61,6 +61,7 @@
   "newPerson": "Or a new person",
   "newTitle": "New crew",
   "noController": "No field controller",
+  "controllerUnnamed": "Unnamed person",
   "noCrewThatDay": "No crew serves this work order that day",
   "noMembers": "No people in this crew yet",
   "noMembersDay": "Nobody is placed in this crew that day",

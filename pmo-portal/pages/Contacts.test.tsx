@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -423,9 +424,9 @@ describe('Contacts create form (AC-CRM-030)', () => {
     setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]);
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /New contact/i }));
-    const company = screen.getByLabelText(/^Company/i, { selector: 'select' });
-    expect(within(company).getByRole('option', { name: 'Cascade Port Authority' })).toBeInTheDocument();
-    expect(within(company).queryByRole('option', { name: 'Steelforge Fabrication' })).not.toBeInTheDocument();
+    const names = await optionNames(screen.getByRole('combobox', { name: /^Company/i }));
+    expect(names).toContain('Cascade Port Authority');
+    expect(names).not.toContain('Steelforge Fabrication');
   });
 
   it('explains the mapping prerequisite before contact entry or import', async () => {
@@ -442,7 +443,7 @@ describe('Contacts create form (AC-CRM-030)', () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /New contact/i }));
     await userEvent.type(screen.getByLabelText(/Full name/i), 'Nina Park');
-    await userEvent.selectOptions(screen.getByLabelText(/^Company/i, { selector: 'input, select, textarea' }), '11111111-1111-4111-8111-111111111111');
+    await pickOption(screen.getByRole('combobox', { name: /^Company/i }), /Cascade Port Authority/);
     await userEvent.click(screen.getByRole('button', { name: /^Create contact$/i }));
     await waitFor(() =>
       expect(mutations.create.mutateAsync).toHaveBeenCalledWith(
@@ -603,9 +604,10 @@ describe('Contacts row actions (AC-CRM-030)', () => {
     await openRowMenu('Jane Doe');
     expect(screen.queryByRole('menuitem', { name: /Delete/i })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: /Edit/i }));
-    for (const label of [/Full name/i, /^Company/i, /^Email/i, /^Phone/i]) {
+    for (const label of [/Full name/i, /^Email/i, /^Phone/i]) {
       expect(screen.getByLabelText(label, { selector: 'input, select, textarea' })).toBeDisabled();
     }
+    expect(screen.getByRole('combobox', { name: /^Company/i })).toBeDisabled();
     expect(screen.getByLabelText(/^Title/i)).toBeEnabled();
     expect(screen.getByLabelText(/^Notes/i)).toBeEnabled();
     await userEvent.clear(screen.getByLabelText(/^Title/i));

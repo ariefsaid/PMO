@@ -1535,6 +1535,7 @@
       "title": "Penyetuju per langkah",
       "intro": "Tetapkan satu orang untuk sebuah langkah di proyek ini. Tanpa penetapan, siapa pun dengan peran langkah itu dapat memutuskannya.",
       "anyone": "Siapa pun dengan peran ini",
+      "unnamed": "Orang tanpa nama",
       "pinnedTo": "Ditetapkan ke {{name}}",
       "unpinned": "Setiap {{role}}",
       "save": "Simpan",
