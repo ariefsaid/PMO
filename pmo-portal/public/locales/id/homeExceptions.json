@@ -1,0 +1,13 @@
+{
+  "listLabel": "Yang perlu perhatian, berurutan",
+  "startHere": "Mulai di sini",
+  "ownerYou": "Anda yang memutuskan",
+  "ownerFinance": "Tim keuangan menindaklanjuti",
+  "ownerPm": "Manajer proyek bertindak",
+  "oldestDays_one": "terlama {{count}} hari",
+  "oldestDays_other": "terlama {{count}} hari",
+  "waitingToday": "menunggu sejak hari ini",
+  "worst": "Terparah: {{name}}",
+  "orderTitle": "Cara urutan ini dibuat",
+  "orderRule": "Keputusan yang menunggu Anda tampil pertama, karena hanya Anda yang bisa menyelesaikannya. Tagihan klien yang lewat jatuh tempo menyusul, karena kasnya sudah terlambat. Proyek yang melenceng berikutnya. Fakta tanpa masalah tampil terakhir, tanpa nomor."
+}

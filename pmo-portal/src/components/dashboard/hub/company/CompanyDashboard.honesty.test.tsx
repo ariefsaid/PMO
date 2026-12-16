@@ -332,11 +332,11 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.dash = { ...base, active_delivery_projects: 11, attention_projects: [attn('p1', 'Late project', { attention_signals: 1, overdue_items: 1, overdue_milestones: 1 }), attn('p2', 'Calm project')] };
     renderExec();
     const finding = screen.getByTestId('home-finding');
-    expect(within(finding).getByRole('link', { name: '1 of 11 active projects off track' })).toHaveAttribute('href', '/projects');
+    expect(within(finding).getByRole('link', { name: '1 of 11 active projects off track' })).toHaveAttribute('href', '#project-health');
     expect(await within(finding).findByRole('link', { name: 'No client invoice overdue' })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
-  it('the operations and overdue clauses open the projects list and overdue receivables', () => {
+  it('the operations clause opens the Project health rows on Home and the overdue clause opens overdue receivables', () => {
     h.dash = { ...base, active_delivery_projects: 2, attention_projects: [attn('p1', 'Late project', { attention_signals: 1, overdue_items: 1 })] };
     h.invoices = [{ id: 'i1', status: 'Unpaid', currency: 'USD', invoice_date: '2026-06-01', erp_due_date: '2026-06-29', received_date: null, erp_outstanding_amount: 100_000, erp_payment_terms_days: 30 }];
     renderExec();
@@ -344,8 +344,10 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     const operations = within(finding).getByRole('link', { name: /active projects off track/ });
     const overdue = within(finding).getByRole('link', { name: /client invoice overdue/ });
 
+    // #3585: off track opens the same rows on Home (each links its project; the card keeps "All projects").
     fireEvent.click(operations);
-    expect(screen.getByTestId('location')).toHaveTextContent('/projects');
+    expect(document.activeElement).toBe(document.getElementById('project-health'));
+    expect(within(screen.getByTestId('project-health')).getByRole('link', { name: 'All projects' })).toHaveAttribute('href', '/projects');
     fireEvent.click(overdue);
     expect(screen.getByTestId('location')).toHaveTextContent('/finance/receivables?overdue=true');
   });
@@ -362,7 +364,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
 
     const { unmount } = renderExec();
     const finding = within(screen.getByTestId('home-finding')).getByRole('link', { name: '2 of 2 active projects off track' });
-    expect(finding).toHaveAttribute('href', '/projects');
+    expect(finding).toHaveAttribute('href', '#project-health');
     const findingCount = Number(finding.textContent?.match(/^\d+/)?.[0]);
     unmount();
 

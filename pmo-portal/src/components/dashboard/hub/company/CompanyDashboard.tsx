@@ -49,6 +49,7 @@ import { SalesFunnel } from './SalesFunnel';
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 import { useSupplierUnpaid } from './financeData';
 import { ApprovalItems } from './ApprovalItems';
+import { approvalItem } from './approvalItem';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
@@ -185,6 +186,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const healthDelivery = useProjectsDelivery(afterFirstData ? attention.map((row) => row.id) : []);
   const deliveryQuery = healthDelivery;
   const offTrackCount = offTrackRows.length;
+  // #3585: the summary names the worst off-track project and how long the oldest approval has waited (approvals come oldest first).
+  const worstOffTrack = healthOrder(offTrackRows, 1)[0];
+  const oldestApproval = needs.approvals?.[0];
+  const approvalsOldestDays = oldestApproval ? approvalItem(oldestApproval, (_key, fallback) => fallback).days : null;
   // The server sends the top five by attention; when all five are off track there may be more.
   const offTrackSaturated = attention.length >= 5 && offTrackCount === attention.length;
   const activeProjectCount = data?.active_delivery_projects ?? data?.active_projects;
@@ -579,7 +584,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             summary={(
               <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
-                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
+                <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked, worst: worstOffTrack ? projectDisplayName(worstOffTrack) : undefined }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length} approvalsOldestDays={approvalsOldestDays}
                   failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
               </div>
             )}
@@ -591,7 +596,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             asideFirst
             testId="home-grid"
           >
-            {healthCard}
+            {/* The off-track row of the summary moves focus here (#3585). */}
+            <div id="project-health" tabIndex={-1} className="min-w-0 scroll-mt-4 focus-visible:outline-none min-[900px]:col-span-12">{healthCard}</div>
             {finance ? owedCard : (
               <DashboardPair fit>
                 {owedCard}
