@@ -82,5 +82,24 @@ for (const width of [1440, 390]) {
     // Interruption: a reload keeps the same ordered list.
     await page.reload();
     expect(await rowTexts(page)).toEqual(before);
+
+    // Baseline finding 6: open "How this is counted" (a native disclosure, not a button), open a Waits on you row,
+    // go Back and reload. Baseline finding 5: Waits on you shows its entries within the 15 s action bound.
+    const waits = page.locator('[data-testid="waits-howcounted"]');
+    const started = Date.now();
+    await expect(waits).toBeVisible({ timeout: 15_000 });
+    test.info().annotations.push({ type: 'waits-on-you-ms', description: String(Date.now() - started) });
+    await waits.getByText('How this is counted').click();
+    await expect(waits.getByText(/Each entry is one line in a list below/)).toBeVisible();
+    const waitRow = page.getByTestId('approval-item').first().getByRole('link');
+    if (await waitRow.count()) {
+      const waitHref = await waitRow.getAttribute('href');
+      await waitRow.click();
+      await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === waitHref);
+      await page.goBack();
+      expect(await rowTexts(page)).toEqual(before);
+      await page.reload();
+      expect(await rowTexts(page)).toEqual(before);
+    }
   });
 }
