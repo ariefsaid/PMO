@@ -278,3 +278,57 @@ test('asset consumers forward the chosen ID to their typed destinations and new 
   assert.equal(result.records[0]?.rule, 'unregistered-asset-picker');
   assert.equal(result.records[0]?.status, 'unknown');
 });
+
+const JOB_OPTIONS = 'pmo-portal/src/hooks/useJobRoleOptions.ts';
+const JOB_CATALOG = 'pmo-portal/src/auth/builtInRoles.ts';
+const JOB_ORDER = 'pmo-portal/pages/admin/OrderJobRolesSection.tsx';
+const JOB_APPROVAL = 'pmo-portal/pages/MaterialRequestSettings.tsx';
+const JOB_CATEGORY = 'pmo-portal/pages/AdministrationDocumentCategories.tsx';
+const JOB_CLOSEOUT = 'pmo-portal/pages/work-order-detail/CloseoutSection.tsx';
+const jobFiles = [JOB_ORDER, JOB_APPROVAL, JOB_CATEGORY, JOB_CLOSEOUT,
+  'pmo-portal/pages/admin/WorkOrderCloseoutTemplate.tsx', 'pmo-portal/pages/admin-users/UserForms.tsx'];
+const scanJobs = (edits) => scanPreferences(edits, jobFiles);
+
+test('the grouped job role source proves six fields and retains the closeout container as an occurrence', () => {
+  const result = scanJobs();
+  assert.deepEqual(result.staleBindings, []);
+  const fields = result.records.filter((r) => r.boundedChoice === 'job-role');
+  assert.equal(fields.length, 6);
+  assert.ok(fields.every((r) => r.status === 'ok' && r.stores === 'key' && r.dependsOn.includes(JOB_CATALOG)));
+  assert.equal(fields.filter((r) => !r.tiers.includes('field')).length, 2);
+  assert.equal(result.records.find((r) => r.component === 'CloseoutBody')?.rule, 'wrapper-not-control');
+  assert.equal(result.records.find((r) => r.source === 'useInviteJobRoleOptions')?.status, 'unknown');
+});
+
+test('job role fields reject free text, transformed writes, and an alternative option source', () => {
+  for (const [search, replacement, rule] of [
+    ['<SelectField label={t(\'settings.jobRole\'', '<TextField label={t(\'settings.jobRole\'', 'wrong-bounded-choice-control'],
+    ['jobRole: v, role: base', 'jobRole: base, role: base', 'wrong-bounded-choice-value'],
+    ['options={jobRoleOptions}', 'options={roleOptions}', 'wrong-bounded-choice-source'],
+  ]) {
+    const result = scanJobs({ [JOB_APPROVAL]: (source) => replaceSource(source, search, replacement) });
+    assert.equal(result.records.find((r) => r.file === JOB_APPROVAL && r.boundedChoice)?.rule, rule);
+  }
+});
+
+test('job role tiers, disabled headings, and exclusion filters are part of the field contract', () => {
+  for (const [file, search, replacement, rule] of [
+    [JOB_ORDER, "['manager', 'officer']", "['manager', 'officer', 'field']", 'wrong-bounded-choice-scope'],
+    [JOB_CATEGORY, "o.value !== 'administrator' && !hidden.includes(o.value)", '!hidden.includes(o.value)', 'wrong-bounded-choice-scope'],
+    [JOB_OPTIONS, 'value: role.key', 'value: role.nameEn', 'wrong-bounded-choice-source'],
+    [JOB_OPTIONS, 'disabled: true', 'disabled: false', 'wrong-bounded-choice-source'],
+    ['pmo-portal/src/components/blocks/fields/SelectField.tsx', 'disabled={o.disabled}', 'disabled={false}', 'wrong-bounded-choice-control'],
+  ]) {
+    const result = scanJobs({ [file]: (source) => replaceSource(source, search, replacement) });
+    assert.ok(result.records.some((r) => r.boundedChoice && r.rule === rule), file);
+  }
+});
+
+test('a container that starts taking a field binding cannot be dismissed as a wrapper occurrence', () => {
+  const result = scanJobs({
+    [JOB_CLOSEOUT]: (source) => replaceSource(source, '({ workOrderId, projectId, status, footer, today', '({ workOrderId, projectId, status, footer, value, today'),
+  });
+  const wrapper = result.records.find((r) => r.component === 'CloseoutBody');
+  assert.equal(wrapper?.status, 'unknown');
+  assert.notEqual(wrapper.rule, 'wrapper-not-control');
+});
