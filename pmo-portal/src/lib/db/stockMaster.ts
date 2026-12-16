@@ -163,8 +163,14 @@ export const listWarehouseKeepers = () =>
  * #3564: ask the people who maintain the catalogue to add a material that is missing. Creates no item. Sending the same `requestId` again
  * (a lost reply) adds nothing. Resolves with the number of people told; refused with not-found when nobody in the organisation may add materials.
  */
-export async function requestMissingMaterial(i: { requestId: string; name: string; detail?: string | null; context?: string | null }): Promise<number> {
-  const { data, error } = await supabase.rpc('request_missing_material', { p_request_id: i.requestId, p_name: i.name, p_detail: i.detail ?? '', p_context: i.context ?? '' });
+export async function requestMissingMaterial(i: { requestId: string; name: string; detail?: string | null; context?: string | null; returnPath?: string | null }): Promise<number> {
+  const { data, error } = await supabase.rpc('request_missing_material', { p_request_id: i.requestId, p_name: i.name, p_detail: i.detail ?? '', p_context: i.context ?? '', p_return_path: i.returnPath ?? '' });
+  if (error) throw toAppError(error);
+  return data ?? 0;
+}
+/** #3564: a maintainer who added (or chose) the item answers a missing-material request; the server tells the requester once. Resolves with the number told (0 when already answered). */
+export async function answerMissingMaterial(i: { requestId: string; itemId: string }): Promise<number> {
+  const { data, error } = await supabase.rpc('answer_missing_material', { p_request_id: i.requestId, p_item_id: i.itemId });
   if (error) throw toAppError(error);
   return data ?? 0;
 }

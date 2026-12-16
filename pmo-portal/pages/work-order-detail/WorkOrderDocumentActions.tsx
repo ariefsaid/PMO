@@ -70,7 +70,7 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
 
   // F3: an entry whose file never landed is taken away again, so the panel gains no empty Draft.
   const discardDoc = useMutation({
-    mutationFn: (id: string) => repositories.document.delete(id),
+    mutationFn: (id: string) => repositories.document.discardEmptyDraft(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['project-documents', currentUser?.org_id, projectId] });
     },

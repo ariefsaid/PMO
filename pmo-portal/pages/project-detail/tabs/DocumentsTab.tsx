@@ -76,7 +76,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
   const { currentUser } = useAuth();
   const { toast } = useToast();
   const { data: orgProfiles } = useAssignableProfiles();
-  const { create, update, transition, bulkTransition, refresh, remove, link, unlink } = useDocumentMutations(projectId);
+  const { create, update, transition, bulkTransition, refresh, remove, discard, link, unlink } = useDocumentMutations(projectId);
   const { createRevision } = useRevision(projectId);
 
   const [search, setSearchValue] = useState('');
@@ -737,7 +737,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           if (!(await createWithFile(
             () => create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input),
             file,
-            (id) => remove.mutateAsync(id),
+            (id) => discard.mutateAsync(id),
           ))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);

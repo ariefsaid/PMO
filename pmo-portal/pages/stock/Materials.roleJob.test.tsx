@@ -20,7 +20,7 @@ import type { Role } from '@/src/auth/AuthContext';
 const h = vi.hoisted(() => ({
   master: {
     listItemsPage: vi.fn(), listMaterialCategories: vi.fn(), listItems: vi.fn(), listUnits: vi.fn(),
-    createItem: vi.fn(), updateItem: vi.fn(), archive: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn(),
+    createItem: vi.fn(), answerMissingMaterial: vi.fn(), updateItem: vi.fn(), archive: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn(),
     createUnit: vi.fn(), updateUnit: vi.fn(), createWarehouse: vi.fn(), updateWarehouse: vi.fn(), setKeeper: vi.fn(),
   },
   role: 'Engineer' as Role,
@@ -69,7 +69,8 @@ beforeEach(() => {
   h.master.listItems.mockResolvedValue([item]);
   h.master.listUnits.mockResolvedValue([unit]);
   h.master.updateItem.mockResolvedValue(undefined);
-  h.master.createItem.mockResolvedValue(undefined);
+  h.master.createItem.mockResolvedValue({ id: 'new-item' });
+  h.master.answerMissingMaterial.mockResolvedValue(1);
   h.master.archive.mockResolvedValue(undefined);
 });
 
@@ -140,6 +141,30 @@ describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByDisplayValue('Galvanised elbow 2 in')).toBeInTheDocument();
     expect(h.master.createItem).not.toHaveBeenCalled();
+  });
+
+  it('#3564 a maintainer who saves the item from a request answers that request with the new item, once', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock/materials?newItem=Galvanised%20elbow&request=req-1');
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^Code/), 'ELB-2');
+    await user.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await user.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await vi.waitFor(() => expect(h.master.answerMissingMaterial).toHaveBeenCalledWith({ requestId: 'req-1', itemId: 'new-item' }));
+    expect(h.master.answerMissingMaterial).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3564 an item added from the ordinary New item button answers no request', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^Code/), 'ELB-3');
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Elbow');
+    await user.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await user.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await vi.waitFor(() => expect(h.master.createItem).toHaveBeenCalled());
+    expect(h.master.answerMissingMaterial).not.toHaveBeenCalled();
   });
 
   it('#3564 someone who may not add materials opening that address gets no form', async () => {

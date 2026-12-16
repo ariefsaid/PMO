@@ -17,7 +17,7 @@ interface Values { code: string; name: string; unitId: string; leadTime: string;
  * Add or edit one material (#3275, moved out of Stock setup with the item list). The near-duplicate
  * warning (PU13, #2692) is advisory: it shows the existing item, and never blocks the save.
  */
-const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean; initialName?: string; onClose: () => void; onDone: (isEdit: boolean) => void }> = ({ item, tagsEnabled, initialName, onClose, onDone }) => {
+const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean; initialName?: string; onClose: () => void; onDone: (isEdit: boolean, createdId?: string) => void }> = ({ item, tagsEnabled, initialName, onClose, onDone }) => {
   const { t } = useTranslation('stock');
   const m = useStockMasterMutations();
   const refusal = useRefusalText();
@@ -76,9 +76,10 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
         consumable: v.consumable, needsQualityCheck: v.needsQualityCheck, needsHeatNumber: v.needsHeatNumber,
       };
       try {
+        let createdId: string | undefined;
         if (item) await m.updateItem.mutateAsync({ id: item.id, input });
-        else await m.createItem.mutateAsync(input);
-        onDone(isEdit);
+        else createdId = (await m.createItem.mutateAsync(input))?.id;
+        onDone(isEdit, createdId);
       } catch (err) {
         const r = refusal(err, { context: { operation: isEdit ? 'update' : 'create' } });
         setSaveError({ headline: r.headline, detail: r.detail });

@@ -16,7 +16,8 @@ export interface StockMasterRepository {
   listUnits(includeArchived?: boolean): Promise<StockUnitRow[]>;
   listItemTagNames(): Promise<StockItemTagName[]>;
   /** #3564: tell the catalogue maintainers a material is missing; creates no item. Resolves with how many people were told. */
-  requestMissingMaterial(i: { requestId: string; name: string; detail?: string | null; context?: string | null }): Promise<number>;
+  answerMissingMaterial(i: { requestId: string; itemId: string }): Promise<number>;
+  requestMissingMaterial(i: { requestId: string; name: string; detail?: string | null; context?: string | null; returnPath?: string | null }): Promise<number>;
   listItems(filters?: boolean | StockItemFilters): Promise<StockItemRow[]>;
   /** One server page of the material master list (#3275), filtered and searched server-side. */
   listItemsPage(filters?: StockItemPageFilter): Promise<StockItemPage>;

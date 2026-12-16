@@ -25,7 +25,7 @@ export const MissingMaterialRequest: React.FC<{ name: string; context?: string }
     running.current = true;
     setState({ kind: 'sending' });
     try {
-      const people = await repositories.stock.master.requestMissingMaterial({ requestId: ids.current.id, name: searched, context: context ?? null });
+      const people = await repositories.stock.master.requestMissingMaterial({ requestId: ids.current.id, name: searched, context: context ?? null, returnPath: window.location.pathname + window.location.search });
       setState({ kind: 'sent', people });
     } catch (err) {
       const code = (err as { code?: string }).code;

@@ -2,7 +2,7 @@
 import {
   listStockUnits, listStockItems, listStockItemsPage, listStockMaterialCategories, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, listMySupervisedSites, listKeptLocations, createStockUnit, updateStockUnit,
   createStockItem, updateStockItem, createStockWarehouse, updateStockWarehouse, setArchived as setStockArchived,
-  setWarehouseKeeper, listItemTagNames, requestMissingMaterial,
+  setWarehouseKeeper, listItemTagNames, requestMissingMaterial, answerMissingMaterial,
 } from '@/src/lib/db/stockMaster';
 import {
   cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listProjectIssueLinesPage, listStockDocuments, postStockDocument, saveStockDraft,
@@ -31,6 +31,7 @@ export const stockRepository: StockRepository = {
     listUnits: (i) => wrap(() => listStockUnits(i)),
     listItemTagNames: () => wrap(listItemTagNames),
     requestMissingMaterial: (i) => wrap(() => requestMissingMaterial(i)),
+    answerMissingMaterial: (i) => wrap(() => answerMissingMaterial(i)),
     listItems: (i) => wrap(() => listStockItems(i)),
     listItemsPage: (f) => wrap(() => listStockItemsPage(f)),
     listMaterialCategories: () => wrap(listStockMaterialCategories),

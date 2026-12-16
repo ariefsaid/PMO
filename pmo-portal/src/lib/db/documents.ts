@@ -340,6 +340,15 @@ export async function deleteProjectDocument(id: string): Promise<void> {
   }
 }
 
+/**
+ * #3515: the author takes away their own Draft entry that holds no file, no Microsoft link and no revision, e.g. after a
+ * failed upload. A narrow database action, so it works for every role that can add documents while Admin-only delete stays.
+ */
+export async function discardEmptyDraftDocument(id: string): Promise<void> {
+  const { error } = await supabase.rpc('discard_own_empty_draft_document', { p_doc_id: id });
+  if (error) throwWrite(error);
+}
+
 // ── Storage operations ──────────────────────────────────────────────────────
 
 import { buildStoragePath } from '@/src/lib/storageKey';

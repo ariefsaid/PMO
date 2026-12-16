@@ -104,17 +104,18 @@ const Materials: React.FC = () => {
   const balanceState = balanceRetry.visible ? t('materialList.balanceMissing', 'Unavailable')
     : onHand.isPending ? t('materialList.balanceLoading', 'Loading…') : undefined;
 
-  const [form, setForm] = useState<{ item: StockItemPageRow | null; initialName?: string } | null>(null);
+  const [form, setForm] = useState<{ item: StockItemPageRow | null; initialName?: string; requestId?: string } | null>(null);
   // #3564: a maintainer who opens a missing-material request lands here with the requested name; the New item form opens holding it. Nothing is created until they save.
   const [params, setParams] = useSearchParams();
   const requestedName = params.get('newItem');
+  const requestId = params.get('request') ?? undefined;
   const [archiveTarget, setArchiveTarget] = useState<StockItemPageRow | null>(null);
 
   const canCreate = may('create', 'stockItem', ctx);
   useEffect(() => {
     if (!requestedName) return;
-    if (canCreate) setForm({ item: null, initialName: requestedName });
-    const next = new URLSearchParams(params); next.delete('newItem'); setParams(next, { replace: true });
+    if (canCreate) setForm({ item: null, initialName: requestedName, requestId });
+    const next = new URLSearchParams(params); next.delete('newItem'); next.delete('request'); setParams(next, { replace: true });
   }, [requestedName, canCreate]); // eslint-disable-line react-hooks/exhaustive-deps
   const canEdit = may('edit', 'stockItem', ctx);
   const canArchive = may('archive', 'stockItem', ctx);
@@ -327,8 +328,10 @@ const Materials: React.FC = () => {
           initialName={form.initialName}
           tagsEnabled={tagsEnabled}
           onClose={() => setForm(null)}
-          onDone={(isEdit) => {
-            toast(isEdit ? t('setup.toast.updated') : t('setup.toast.created'), undefined, 'success');
+          onDone={(isEdit, createdId) => {
+            const answer = form.requestId && createdId ? repositories.stock.master.answerMissingMaterial({ requestId: form.requestId, itemId: createdId }) : null;
+            if (answer) answer.then(() => toast(t('setup.toast.created'), undefined, 'success'), () => toast(t('setup.toast.createdNotTold'), undefined, 'warning'));
+            else toast(isEdit ? t('setup.toast.updated') : t('setup.toast.created'), undefined, 'success');
             setForm(null);
           }}
         />

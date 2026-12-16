@@ -59,6 +59,8 @@ export function useStockItemSearch(input: { search: string; tagIds?: string[]; e
     initialPageParam: 1,
     getNextPageParam: (last, all) => (last.rows.length > 0 && all.reduce((n, p) => n + p.rows.length, 0) < last.total ? all.length + 1 : undefined),
     enabled: Boolean(orgId) && enabled && input.tagIds?.length !== 0,
+    // #3564: opening the picker again asks the server again: an item added since the last search (the answer to a missing-material request) must show.
+    staleTime: 0,
   });
 }
 /** #3557: only the named items (what a form already holds), archived ones too, so a saved line keeps its label and unit. */

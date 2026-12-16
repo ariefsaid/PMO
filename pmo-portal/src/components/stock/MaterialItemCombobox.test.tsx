@@ -243,7 +243,7 @@ describe('MaterialItemCombobox (server search)', () => {
         await userEvent.click(await screen.findByRole('button', { name: /Ask for "zzz" to be added/ }));
         expect(await screen.findByTestId('material-request-sent')).toHaveTextContent('This form stays as it is');
         expect(h.request).toHaveBeenCalledTimes(1);
-        expect(h.request.mock.calls[0][0]).toMatchObject({ name: 'zzz' });
+        expect(h.request.mock.calls[0][0]).toMatchObject({ name: 'zzz', returnPath: window.location.pathname + window.location.search });
         expect(onChange).not.toHaveBeenCalled();
       });
 

@@ -1,0 +1,2 @@
+# #3515: the author discards their own empty Draft document; refuses every other case with 42501 (3515 pgTAP).
+discard_own_empty_draft_document  # called by Add document after a failed upload
