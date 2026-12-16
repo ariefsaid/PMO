@@ -5,9 +5,9 @@
  * Partly built: a transfer in transit with a recorded shortfall of 1 is not built, so the shortfall is not asserted.
  */
 import { test } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, exactly, pickComboboxOption } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, expectOnHand, whLabel } from './support/stockUi';
+import { chooseItem, expectOnHand } from './support/stockUi';
 
 test.setTimeout(180_000);
 
@@ -20,7 +20,7 @@ test('JOB-F9 the site keeper confirms 9 of a delivery of 10 and site stock rises
 
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock/new/receive');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: whLabel(site) });
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name));
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('9');
   await page.getByLabel(/^Unit cost/).fill('25');

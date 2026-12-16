@@ -4,7 +4,7 @@
 // JOB-PC1 (project control): everything coded to its work order. The project administrator logs a timesheet line, an equipment use
 // and a stock issue, each naming the work order, and the work order's actual cost shows all three.
 import { test, expect } from '@playwright/test';
-import { pickComboboxOption } from './helpers';
+import { exactly, pickComboboxOption } from './helpers';
 import { need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
@@ -49,11 +49,12 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
     // 1. A timesheet line naming the work order.
     await page.goto('/timesheets');
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 30_000 });
-    const projectPicker = page.getByLabel('Add a project');
+    // The picker always reads as empty after a pick (it adds a row), so it is opened and chosen from directly.
+    const projectPicker = page.getByRole('combobox', { name: 'Add a project' });
     await expect(projectPicker).toBeVisible({ timeout: 30_000 });
-    const projectValue = await projectPicker.locator('option', { hasText: `${run} project` }).first().getAttribute('value');
-    expect(projectValue, 'the work order project is offered on the timesheet').toBeTruthy();
-    await projectPicker.selectOption(projectValue!);
+    await projectPicker.click();
+    await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(`${run} project`);
+    await page.getByRole('option', { name: exactly(`${run} project`) }).first().click();
     const monday = page.getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`, 'i') });
     await expect(monday).toBeVisible({ timeout: 15_000 });
     await monday.fill('4');
@@ -84,9 +85,9 @@ test('JOB-PC1 a project administrator logs a timesheet line, an equipment use an
 
     // 3. A stock issue naming the work order.
     await page.goto('/stock/new/issue');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: `${warehouse.code} - ${warehouse.name}` });
-    await page.getByLabel(/^Project/).selectOption({ label: `${run} project` });
-    await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(warehouse.name));
+    await pickComboboxOption(page, page, /^Project/, exactly(`${run} project`));
+    await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

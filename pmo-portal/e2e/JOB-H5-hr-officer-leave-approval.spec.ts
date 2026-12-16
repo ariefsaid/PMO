@@ -6,7 +6,7 @@
  * on both days of the leave.
  */
 import { test, expect } from '@playwright/test';
-import { visibleToast } from './helpers';
+import { visibleToast, exactly, pickComboboxOption } from './helpers';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { jobRoleUser } from './support/jobRole';
 import { orgDay } from './support/orgDay';
@@ -66,7 +66,7 @@ test('JOB-H5 HR officer files leave for a worker, the HR manager approves it, an
     await page.goto('/leave');
     await page.getByRole('button', { name: 'Request leave' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(/^Person/).selectOption(workerId);
+    await pickComboboxOption(dialog, page, /^Person/, exactly(`${run} Crew Worker`), `${run} Crew Worker`);
     await dialog.getByLabel(/^Type/).selectOption(leaveTypeId);
     await dialog.getByLabel(/^From/).fill(startDay);
     await dialog.getByLabel(/^Last day/).fill(endDay);
