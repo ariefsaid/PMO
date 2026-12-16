@@ -522,42 +522,9 @@ export const AppRoutes: React.FC = React.memo(function AppRoutes() {
 });
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
-/**
- * #3041: the palette is its own chunk. Once the opening screen's data has settled, fetch it on the person's first sign of presence
- * (pointer, touch, scroll or key) or after a long quiet, whichever is first, and only when the browser is idle. The download never
- * competes with the first screen on a slow link, and the shortcut still finds the chunk ready. (If the shortcut itself is first,
- * opening the palette starts the same download.)
- */
-const PALETTE_PREFETCH_QUIET_MS = 8000;
-const PALETTE_PRESENCE_EVENTS = ['pointermove', 'pointerdown', 'touchstart', 'scroll', 'keydown'] as const;
-const PalettePrefetch: React.FC = () => {
-  const settled = useAfterFirstData();
-  useEffect(() => {
-    if (!settled) return;
-    let idle: number | undefined;
-    let done = false;
-    const warm = () => { void CommandPaletteHost.preload(); };
-    const start = () => {
-      if (done) return;
-      done = true;
-      cleanupListeners();
-      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 5000 });
-      else warm();
-    };
-    const cleanupListeners = () => {
-      for (const type of PALETTE_PRESENCE_EVENTS) window.removeEventListener(type, start, true);
-      window.clearTimeout(timer);
-    };
-    for (const type of PALETTE_PRESENCE_EVENTS) window.addEventListener(type, start, { capture: true, passive: true, once: true });
-    const timer = window.setTimeout(start, PALETTE_PREFETCH_QUIET_MS);
-    return () => {
-      done = true;
-      cleanupListeners();
-      if (idle !== undefined) window.cancelIdleCallback(idle);
-    };
-  }, [settled]);
-  return null;
-};
+// #3041: the palette chunk loads when the person first reaches for it: the shortcut or the search button opens it, and hovering or focusing
+// the search button starts the same download early. No global pointer, key or timer prefetch runs on the opening screen.
+const warmPalette = () => { void CommandPaletteHost.preload(); };
 
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
@@ -852,7 +819,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   return (
     <>
       {/* ShellChrome already sits inside Shell's AfterFirstData gate, so the prefetch reads the same settled state. */}
-      <PalettePrefetch />
       <AppShell
         phoneNav={
           <PhoneNavBar
@@ -879,6 +845,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
           <ContextBar
             breadcrumb={breadcrumb}
             onOpenPalette={openPalette}
+            onWarmPalette={warmPalette}
             onOpenMore={toggleRail}
             moreOpen={railOpen}
             beforeBell={feedbackWidget}

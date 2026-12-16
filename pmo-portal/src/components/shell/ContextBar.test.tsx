@@ -47,7 +47,7 @@ describe('ContextBar legal entry points', () => {
   it('AC-LEG-025: the account menu hides Terms and Privacy and exposes Help with correct attrs', async () => {
     renderBar();
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    const menu = screen.getByRole('menu');
+    const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /^terms$/i })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: /^privacy$/i })).not.toBeInTheDocument();
     const help = within(menu).getByRole('menuitem', { name: /contact support via whatsapp/i });
@@ -59,7 +59,7 @@ describe('ContextBar legal entry points', () => {
   it('AC-LEG-023: the shared account menu hides Terms and Privacy and includes Help', async () => {
     renderBar();
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    const menu = screen.getByRole('menu');
+    const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /^terms$/i })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: /^privacy$/i })).not.toBeInTheDocument();
     const help = within(menu).getByRole('menuitem', { name: /contact support via whatsapp/i });
@@ -73,7 +73,7 @@ describe('ContextBar legal entry points', () => {
     expect(screen.queryByRole('link', { name: /contact support via whatsapp/i })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
-    const menu = screen.getByRole('menu');
+    const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /contact support via whatsapp/i })).toBeNull();
     expect(within(menu).queryByRole('menuitem', { name: /^terms$/i })).not.toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: /^privacy$/i })).not.toBeInTheDocument();
