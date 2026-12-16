@@ -36,11 +36,11 @@ insert into ids select 'crew', public.dsr_save_draft(jsonb_build_object('work_or
 select is((select crew_id from daily_site_reports where id = (select v from ids where k = 'crew')), '21300000-0000-0000-0000-000000000c01'::uuid, 'AC-SRC-001 a report is linked to a crew on create');
 
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'plain'), 'work_order_id', '21300000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-01', 'person_id', '21300000-0000-0000-0000-000000000d01'))$$, 'AC-SRC-001 an edit adds a named person');
+  'work_date', '2026-03-01', 'person_id', '21300000-0000-0000-0000-000000000d01', 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'plain'))))$$, 'AC-SRC-001 an edit adds a named person');
 select is((select person_id from daily_site_reports where id = (select v from ids where k = 'plain')), '21300000-0000-0000-0000-000000000d01'::uuid, 'AC-SRC-001 the person is stored');
 
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'plain'), 'work_order_id', '21300000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-01', 'crew_id', '21300000-0000-0000-0000-000000000c01', 'person_id', '21300000-0000-0000-0000-000000000d01'))$$, '23514', null,
+  'work_date', '2026-03-01', 'crew_id', '21300000-0000-0000-0000-000000000c01', 'person_id', '21300000-0000-0000-0000-000000000d01', 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'plain'))))$$, '23514', null,
   'AC-SRC-002 both a crew and a person is refused');
 select throws_ok($$select public.dsr_save_draft(jsonb_build_object('work_order_id', '21300000-0000-0000-0000-0000000000e1', 'work_date', '2026-03-03',
   'crew_id', '21300000-0000-0000-0000-000000000c02'))$$, '23503', null, 'AC-SRC-003 another organisation''s crew is refused');
@@ -49,11 +49,11 @@ select throws_ok($$select public.dsr_save_draft(jsonb_build_object('work_order_i
 
 -- an older payload with no link keys keeps the link
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'crew'), 'work_order_id', '21300000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-02', 'note', 'edited'))$$, 'AC-SRC-004 an edit without link keys saves');
+  'work_date', '2026-03-02', 'note', 'edited', 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'crew'))))$$, 'AC-SRC-004 an edit without link keys saves');
 select is((select crew_id from daily_site_reports where id = (select v from ids where k = 'crew')), '21300000-0000-0000-0000-000000000c01'::uuid, 'AC-SRC-004 and keeps the crew');
 -- an explicit null clears it
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'crew'), 'work_order_id', '21300000-0000-0000-0000-0000000000e1',
-  'work_date', '2026-03-02', 'crew_id', null))$$, 'AC-SRC-001 an explicit empty link clears it');
+  'work_date', '2026-03-02', 'crew_id', null, 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'crew'))))$$, 'AC-SRC-001 an explicit empty link clears it');
 select is((select crew_id from daily_site_reports where id = (select v from ids where k = 'crew')), null, 'AC-SRC-001 the crew is gone');
 
 -- a correction keeps the link

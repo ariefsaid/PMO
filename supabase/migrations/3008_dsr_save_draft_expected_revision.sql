@@ -1,7 +1,8 @@
 -- 3008_dsr_save_draft_expected_revision.sql — a report save can say which revision it was based on (#3570).
--- dsr_save_draft(p jsonb) keeps its signature. An optional key `expected_revision` (the report's updated_at as last read) makes the save refuse with
--- DS002 / 'DSR_STALE: ...' when the stored report has changed since. The comparison runs after the existing `for update` row lock and the status,
--- membership and project checks, in the same transaction as the update and the line replacement, so it is atomic. A payload without the key behaves exactly as before.
+-- dsr_save_draft(p jsonb) keeps its signature. Saving an EXISTING report now needs the key `expected_revision` (the report's updated_at as last read):
+-- a missing or null revision, or one that differs from the stored updated_at, is refused with DS002 / 'DSR_STALE: ...'. The comparison runs after the
+-- existing `for update` row lock and after the not-found, status and membership checks (those refusals are unchanged and still win), in the same
+-- transaction as the update and the line replacement, so it is atomic. A create (no id) and the replay of a create by client_request_id need no revision.
 -- Every earlier line of the 2132 definition is kept; the three additions are the v_expected declaration, its parse, and the check.
 -- A retry whose first write already landed is refused too (its updated_at moved): the client reads the report and treats it as saved only when the contents match.
 -- Reversal: rollback/3008_dsr_save_draft_expected_revision_down.sql. Proven by supabase/tests/3008_dsr_stale_write.test.sql.
@@ -64,8 +65,8 @@ begin
       raise exception 'you cannot edit this report' using errcode = '42501';
     end if;
     -- Checked under the row lock taken above, so a second writer cannot slip between this check and the update below.
-    if v_expected is not null and r.updated_at is distinct from v_expected then
-      raise exception 'DSR_STALE: the report changed since it was read' using errcode = 'DS002';
+    if v_expected is null or r.updated_at is distinct from v_expected then
+      raise exception 'DSR_STALE: read the report again before saving it' using errcode = 'DS002';
     end if;
   end if;
 
