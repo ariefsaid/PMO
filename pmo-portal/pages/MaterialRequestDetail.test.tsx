@@ -403,6 +403,13 @@ describe('material request detail', () => {
       expect(box.textContent).not.toMatch(/\bRp\b|\bIDR\b|\$|\bprice\b|\btotal\b/i);
     });
 
+    it('names no holder until the delivery document has loaded', () => {
+      h.req = { ...h.req as object, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = { data: undefined, isPending: true };
+      renderPage();
+      expect(screen.queryByTestId('mrq-trace-holder')).toBeNull();
+    });
+
     it('says plainly when no purchase is visible, and when the read fails', () => {
       const { unmount } = renderPage();
       expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('No purchase you can see orders these items on this project.');

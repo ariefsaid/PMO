@@ -58,12 +58,13 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
     <RecordSection title={t('title', 'Where it stands')}>
       <div className="space-y-3" data-testid="mrq-trace">
         <LifecycleStepper variant="bar" steps={steps} aria-label={t('title', 'Where it stands')} />
-        <div role="status" className="space-y-1">
+        {/* The holder waits for the delivery document, so a draft transfer is never first shown as "choose the warehouse". */}
+        {doc !== undefined && <div role="status" className="space-y-1">
           <p className="font-medium" data-testid="mrq-trace-holder">{holder}</p>
           {trace.daysWaiting !== null && trace.sinceDay && <p className="text-control text-muted-foreground" data-testid="mrq-trace-since">
             {trace.daysWaiting === 0 ? t('since.today', 'Since today') : t('since.days', { count: trace.daysWaiting, date: formatDay(trace.sinceDay), defaultValue_one: 'Since {{date}}, {{count}} day', defaultValue_other: 'Since {{date}}, {{count}} days' })}
           </p>}
-        </div>
+        </div>}
         {trace.lateDays !== null && <p className="flex items-start gap-2 font-medium text-warning-foreground" data-testid="mrq-trace-late">
           <Icon name="alert" className="mt-0.5 shrink-0" />
           {t('late', { count: trace.lateDays, date: formatDay(req.neededBy), defaultValue_one: 'Late by {{count}} day: needed by {{date}}', defaultValue_other: 'Late by {{count}} days: needed by {{date}}' })}
