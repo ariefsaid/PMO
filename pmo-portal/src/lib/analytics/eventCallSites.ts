@@ -36,6 +36,7 @@ export const EVENT_PRODUCERS: Record<AnalyticsEventName, { producer: string; kin
   coming_soon_clicked:       { producer: 'trackComingSoonClicked',      kind: 'facade' },
   form_validation_failed:    { producer: 'trackFormValidationFailed',   kind: 'facade' },
   form_outcome:              { producer: 'trackFormOutcome',             kind: 'facade' },
+  form_retried:              { producer: 'trackFormRetried',             kind: 'facade' },
   save_failed:               { producer: 'trackSaveFailed',            kind: 'facade' },
   bulk_import_failed:        { producer: 'trackBulkImportFailed',      kind: 'facade' },
   empty_state_seen:          { producer: 'trackEmptyStateSeen',         kind: 'facade' },

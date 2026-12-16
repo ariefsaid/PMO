@@ -80,6 +80,7 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
         if (item) await m.updateItem.mutateAsync({ id: item.id, input });
         else createdId = (await m.createItem.mutateAsync(input))?.id;
         onDone(isEdit, createdId);
+        return 'completed';
       } catch (err) {
         const r = refusal(err, { context: { operation: isEdit ? 'update' : 'create' } });
         setSaveError({ headline: r.headline, detail: r.detail });
@@ -98,6 +99,8 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
       submitLabel={t(`setup.form.item.${isEdit ? 'submitEdit' : 'submitNew'}`)}
       onSubmit={submit}
       onClose={onClose}
+      formSurface="stock-material-form"
+      module="stock"
       loading={form.isSubmitting}
       dirty={form.isDirty}
       submitDisabled={!form.isComplete || (tagsEnabled && !tagQuery.isSuccess)}

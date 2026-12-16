@@ -215,6 +215,12 @@ export function trackFormOutcome(formSurface: string, module: string, outcome: F
   });
 }
 
+/** One event per repeat save or send the person starts after a failure was shown. Never fired for the first attempt. */
+export function trackFormRetried(formSurface: string, module: string): void {
+  if (!isKnownFormIdentifiers(formSurface, module)) return;
+  analyticsClient.capture('form_retried', { form_surface: formSurface, module });
+}
+
 /** A project's detail route was opened from a list/board/card/calendar surface. */
 export function trackProjectDetailOpened(route: string, source: 'list' | 'card'): void {
   analyticsClient.capture('project_detail_opened', { route, source });

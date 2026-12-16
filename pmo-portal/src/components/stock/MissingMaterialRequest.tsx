@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
+import { trackFormOutcome, trackFormRetried } from '@/src/lib/analytics';
 
 type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent'; people: number } | { kind: 'error'; message: string };
 
@@ -23,10 +24,12 @@ export const MissingMaterialRequest: React.FC<{ name: string; context?: string }
   const send = async () => {
     if (running.current) return;
     running.current = true;
+    if (state.kind === 'error') trackFormRetried('missing-material-request', 'stock');
     setState({ kind: 'sending' });
     try {
       const people = await repositories.stock.master.requestMissingMaterial({ requestId: ids.current.id, name: searched, context: context ?? null, returnPath: window.location.pathname + window.location.search });
       setState({ kind: 'sent', people });
+      trackFormOutcome('missing-material-request', 'stock', 'completed');
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === 'not-found' || code === 'P0002') setState({ kind: 'error', message: t('form.itemRequestNobody', 'Nobody in your organisation can add materials yet. Ask an administrator.') });

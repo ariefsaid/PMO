@@ -13,6 +13,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
+import { trackFormOutcome, trackFormRetried } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
@@ -111,6 +112,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (error) trackFormRetried('new-site-report', 'site-reports');
     setError(null);
     const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
     try {
@@ -118,6 +120,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
         ...(crewId ? { crewId } : {}), ...(!crewId && pickedPerson ? { personId: pickedPerson } : {}), progress: [], idle: [], consumables: [] });
       if (scope) clearNewReportRequestId(scope);
       if (formScope) clearNewReportChoices(formScope);
+      trackFormOutcome('new-site-report', 'site-reports', 'completed');
       onCreated(id);
     } catch (err) {
       const code = (err as { code?: string }).code;
@@ -133,6 +136,8 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       submitLabel={t('new.create', 'Start report')}
       onSubmit={(e) => void submit(e)}
       onClose={onClose}
+      formSurface="new-site-report"
+      module="site-reports"
       submitDisabled={!workOrderId || !workDate}
       loading={save.isPending}
       submitError={error ? { headline: error } : null}

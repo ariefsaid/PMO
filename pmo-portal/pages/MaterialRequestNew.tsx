@@ -1,6 +1,7 @@
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { usePermission } from '@/src/auth/usePermission';
 import React, { useMemo, useState } from 'react';
+import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -151,8 +152,9 @@ const MaterialRequestNewPage: React.FC = () => {
   const patch = (key: string, p: Partial<FormLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
   const save = async (submit: boolean) => {
+    if (error) trackFormRetried('material-request-form', 'material-requests');
     setTouched(true); setError(null);
-    if (!complete) return;
+    if (!complete) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
     try {
       const id = await m.saveDraft.mutateAsync({
         id: requestId ?? null,
@@ -160,9 +162,11 @@ const MaterialRequestNewPage: React.FC = () => {
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity), overPlanReason: l.reason.trim() || null })),
         clientRequestId: requestId ? undefined : clientRequestId,
       });
+      trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
         catch (err) { setError(refusal(err)); navigate(`/material-requests/${id}/edit`, { replace: true }); return; }
+        trackFormOutcome('material-request-form', 'material-requests', 'completed');
         toast(t('form.submitted', 'Request sent for approval'), undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
       navigate(`/material-requests/${id}`);

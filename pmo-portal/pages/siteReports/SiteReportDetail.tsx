@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -270,6 +271,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     if (Object.keys(errors).length > 0) {
       toast(t('form.fixTitle', 'Check the marked fields'), t('form.fixDetail', 'Correct the fields marked in red, then save again.'), 'warning');
       setFocusInvalid((n) => n + 1);
+      trackFormValidationFailed('site-report-detail', Object.keys(errors).length, 'validation', 'site-reports');
       return false;
     }
     setSaveFailed(null);
@@ -293,10 +295,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     } else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
     return ok;
   };
-  const save = (recover?: () => Promise<boolean>) => {
+  const save = (recover?: () => Promise<boolean>, quiet = false) => {
     // A second tap while a save is in flight joins it: one write, one result.
     if (inFlight.current) return inFlight.current;
-    const p = saveNow(recover).finally(() => { inFlight.current = null; });
+    if (saveFailed) trackFormRetried('site-report-detail', 'site-reports');
+    // The server confirmed the save (written, or read back equal): only then a draft counts as saved. A submit's own save is not a second draft.
+    const p = saveNow(recover).then((ok) => { if (ok && !quiet) trackFormOutcome('site-report-detail', 'site-reports', 'draft_saved'); return ok; }).finally(() => { inFlight.current = null; });
     inFlight.current = p;
     return p;
   };
@@ -313,8 +317,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       toast(t('toast.needsPhotoFirst', 'Not sent: add a photo of the paper form first'), t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.'), 'warning');
       return;
     }
-    if (!(await save(confirmWrite(true)))) return;
-    await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmWrite(true));
+    if (!(await save(confirmWrite(true), true))) return;
+    if (await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmWrite(true))) trackFormOutcome('site-report-detail', 'site-reports', 'completed');
   };
   const withdraw = () => run(() => m.withdraw.mutateAsync(report.id), t('toast.withdrawn', 'Report taken back. You can edit it again.'));
   const validate = () => run(() => m.validate.mutateAsync(report.id), t('toast.validated', 'Report validated'));
