@@ -5,33 +5,9 @@
  * A change that re-adds one must name it here with the measured byte cost, never silently.
  */
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import ts from 'typescript';
-
-const ROOT = resolve(__dirname, '../../..');
-const EXTS = ['', '.ts', '.tsx', '.mjs', '.js', '/index.ts', '/index.tsx'];
-const resolveSpec = (from: string, spec: string): string | null => {
-  const base = spec.startsWith('@/') ? join(ROOT, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
-  if (!base) return null;
-  for (const ext of EXTS) { const p = base + ext; if (existsSync(p) && statSync(p).isFile()) return p; }
-  return null;
-};
-const staticImports = (file: string): string[] => {
-  if (!/\.(tsx?|mjs|js)$/.test(file)) return [];
-  const js = ts.transpileModule(readFileSync(file, 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, isolatedModules: true } }).outputText;
-  return [...js.matchAll(/^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-};
-const closure = (entry: string): Set<string> => {
-  const seen = new Set<string>();
-  const queue = [resolve(ROOT, entry)];
-  for (let f = queue.pop(); f; f = queue.pop()) {
-    if (seen.has(f)) continue;
-    seen.add(f);
-    for (const spec of staticImports(f)) { const r = resolveSpec(f, spec); if (r && !seen.has(r)) queue.push(r); }
-  }
-  return seen;
-};
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { ROOT, closure, staticImports } from './importGraph.testkit';
 const rel = (set: Set<string>) => [...set].map((f) => f.slice(ROOT.length + 1));
 
 describe('startup closure (static imports of startupApp.tsx)', () => {
@@ -52,7 +28,7 @@ describe('startup closure (static imports of startupApp.tsx)', () => {
   });
 
   it('keeps the account menu, the toast library and the document viewer dialog off the opening path', () => {
-    for (const part of ['components/shell/AccountMenu.tsx', 'components/shadcn/menu.tsx', 'components/documents/DocumentViewer.tsx']) {
+    for (const part of ['components/shell/AccountMenu.tsx', 'components/shadcn/menu.tsx', 'components/documents/DocumentViewer.tsx', 'components/blocks/Tooltip.tsx', 'components/shadcn/tooltip.tsx']) {
       expect(has(part), part).toBe(false);
     }
     // `sonner` and the menu library are packages: no module of the opening path may import them statically.

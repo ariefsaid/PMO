@@ -11,7 +11,7 @@ import {
   pendingPushAfterWrite,
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
-import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, OverdueInvoiceFact, PaidPaymentFact } from '@/src/lib/db/revenue';
+import type { SalesInvoiceRow, IncomingPaymentRow, RevenueByProjectRow, PaidPaymentFact } from '@/src/lib/db/revenue';
 import type { SalesInvoiceEvidence } from '@/src/lib/adapterSeam/erpnext/invoiceEvidence';
 import { getSalesInvoiceEvidence } from '@/src/lib/repositories/invoiceEvidence';
 import type { CommandIntent } from '@/src/lib/repositories/types';
@@ -42,17 +42,8 @@ export function useSalesInvoices(projectId?: string, { enabled = true }: { enabl
   });
 }
 
-/** Dashboard: open client invoices, narrow columns. Same `salesInvoices` key prefix, so every revenue mutation refreshes it. */
-export function useOverdueInvoiceFacts(enabled = true) {
-  const { currentUser } = useAuth();
-  const orgId = currentUser?.org_id;
-  return useQuery<OverdueInvoiceFact[]>({
-    queryKey: ['salesInvoices', orgId, 'overdue-facts'],
-    queryFn: () => repositories.revenue.listOverdueInvoiceFacts(),
-    enabled: enabled && Boolean(orgId),
-    ...MONEY_QUERY_OPTIONS,
-  });
-}
+// The rail's overdue badge reads this too, so it lives in its own module and the rail skips the revenue actions (#3534).
+export { useOverdueInvoiceFacts } from './useOverdueInvoiceFacts';
 
 /** Billed work facts for a bounded monthly chart. */
 export function useMonthlyInvoiceFacts(from: string, toExclusive: string, enabled = true) {

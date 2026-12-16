@@ -347,6 +347,7 @@
     "src/lib/build/apiPreconnect.ts",
     "src/lib/build/appFileCache.ts",
     "src/lib/build/catalogueVersion.ts",
+    "src/lib/build/importGraph.testkit.ts",
     "src/lib/build/inlineEnglishFallback.ts",
     "src/lib/build/routeRepositoryPreload.ts",
     "src/lib/build/startupGraph.ts",
