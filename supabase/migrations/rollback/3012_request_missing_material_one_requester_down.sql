@@ -96,4 +96,16 @@ begin
 end;
 $function$;
 
+alter table public.material_request_answers no force row level security;
+
+-- The four-argument form of 3009 stays for callers that have no screen to return to.
+create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text)
+ returns integer
+ language sql
+ security invoker
+ set search_path to 'public', 'pg_temp'
+as $function$ select public.request_missing_material(p_request_id, p_name, p_detail, p_context, null::text) $function$;
+revoke all on function public.request_missing_material(uuid, text, text, text) from public, anon;
+grant execute on function public.request_missing_material(uuid, text, text, text) to authenticated;
+
 drop table if exists public.missing_material_requests;

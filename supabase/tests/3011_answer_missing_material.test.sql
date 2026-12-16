@@ -29,7 +29,7 @@ insert into stock_items (id, org_id, code, name, unit_id, archived_at) values
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null), 2, 'setup: the request reaches the PM and the Admin and nobody else');
+select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null, null), 2, 'setup: the request reaches the PM and the Admin and nobody else');
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select throws_ok($$select public.answer_missing_material('30100000-0000-0000-0000-0000000000f1', '30100000-0000-0000-0000-0000000000e1')$$, '42501', null, 'AC-AMM-003 a person who cannot add materials is refused');
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b1","role":"authenticated"}';

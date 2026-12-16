@@ -75,8 +75,8 @@ create temp table amm_pid as
 -- 1. The same request, sent twice at once by the requester.
 select pg_temp.begin_as('amm_a', '30101000-0000-0000-0000-0000000000b1');
 select pg_temp.begin_as('amm_b', '30101000-0000-0000-0000-0000000000b1');
-select is(pg_temp.remote('amm_a', $q$select public.request_missing_material('30101000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null)$q$), 'OK', 'a: the first send is accepted (transaction still open)');
-select dblink_send_query('amm_b', $q$select public.request_missing_material('30101000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null)$q$);
+select is(pg_temp.remote('amm_a', $q$select public.request_missing_material('30101000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null, null)$q$), 'OK', 'a: the first send is accepted (transaction still open)');
+select dblink_send_query('amm_b', $q$select public.request_missing_material('30101000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null, null)$q$);
 select ok(pg_temp.waits_on_lock((select b from amm_pid)), '1 the second send of the same request waits on the requester''s advisory lock');
 select dblink_exec('amm_a', 'commit');
 select is(pg_temp.result_of('amm_b'), '0|OK', '1 once a has committed, b adds nothing (returns 0)');

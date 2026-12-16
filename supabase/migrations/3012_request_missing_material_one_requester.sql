@@ -1,4 +1,7 @@
 -- 3012_request_missing_material_one_requester.sql — one request id has one requester (#3564, private write-boundary correction to 3011).
+-- drops: answer_missing_material(uuid,uuid) | "select (n.metadata->>'requested_by')::uuid, n.metadata->>'return_path' into v_requester, v_return from public.notifications n" | the request now lives in missing_material_requests
+-- drops: answer_missing_material(uuid,uuid) | "where n.org_id = v_org and n.metadata->>'kind' = 'missing_material' and n.metadata->>'request_id' = p_request_id::text limit 1;" | the request now lives in missing_material_requests
+-- drops: request_missing_material(uuid,text,text,text,text) | "if exists (select 1 from public.notifications n where n.org_id = v_org and n.metadata->>'kind' = 'missing_material' and n.metadata->>'request_id' = p_request_id::text and n.metadata->>'requested_by' = v_uid::text) then" | the request now lives in missing_material_requests
 -- The replay check was scoped to the requester but the answer (answer_missing_material) finds the requester by organisation and request id alone, so two people sending the same
 -- client-chosen request id could leave the answer ambiguous. request_missing_material now serialises sends of one organisation and request id on an advisory lock (taken before the
 -- per-requester lock, always in that order, so it cannot deadlock), and refuses a different caller whose id already has a requester with 42501 and one plain message. The same caller
@@ -15,6 +18,9 @@ create table public.missing_material_requests (
   primary key (org_id, request_id)
 );
 alter table public.missing_material_requests enable row level security;
+alter table public.missing_material_requests force row level security;
+-- The answers table from 3011 is forced too, like every RLS table here (0005).
+alter table public.material_request_answers force row level security;
 revoke all on public.missing_material_requests from public, anon, authenticated;
 comment on table public.missing_material_requests is '#3564: one row per missing-material request, written only by request_missing_material and read by answer_missing_material.';
 
@@ -121,3 +127,6 @@ begin
   return v_n;
 end;
 $function$;
+
+-- One public function per client-callable name (0178): the four-argument form from 3011 goes. Every caller passes the screen (or null).
+drop function public.request_missing_material(uuid, text, text, text);

@@ -57299,18 +57299,6 @@
     },
     {
       "schema": "public",
-      "name": "request_missing_material",
-      "arguments": "p_request_id uuid, p_name text, p_detail text, p_context text",
-      "argumentNames": [
-        "p_request_id",
-        "p_name",
-        "p_detail",
-        "p_context"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "request_po_variation",
       "arguments": "p_po_id uuid, p_origin text, p_lines jsonb, p_reason text",
       "argumentNames": [

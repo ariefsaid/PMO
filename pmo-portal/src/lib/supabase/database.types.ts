@@ -41240,9 +41240,10 @@ export type Database = {
         Returns: undefined
       }
       answer_missing_material: { Args: { p_request_id: string; p_item_id: string }; Returns: number }
-      request_missing_material:
-        | { Args: { p_request_id: string; p_name: string; p_detail: string; p_context: string }; Returns: number }
-        | { Args: { p_request_id: string; p_name: string; p_detail: string; p_context: string; p_return_path: string }; Returns: number }
+      request_missing_material: {
+        Args: { p_request_id: string; p_name: string; p_detail: string; p_context: string; p_return_path: string }
+        Returns: number
+      }
       stock_my_default_kept_warehouses: { Args: never; Returns: string[] }
       stock_my_supervised_sites: { Args: never; Returns: string[] }
       stock_org_today: { Args: { p_org: string }; Returns: string }
