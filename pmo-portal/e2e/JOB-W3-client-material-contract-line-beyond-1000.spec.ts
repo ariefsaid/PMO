@@ -48,7 +48,10 @@ test('JOB-W3 the coordinator picks a contract line past the 1,000th from the rea
     await openWorkOrderArea(page, 'material');
     // No calculation over all the lines blocks the section: it opens, and nothing alerts about a limit.
     await expect(page.getByTestId('client-material-section')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    // The page keeps an empty toast live region (accessibility; it has no text). Only an alert that says something counts as an error.
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
+    await expect(page.getByTestId('client-material-section').getByText(/1[ ,.]?000|too many lines|line cap|limit of/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New requisition' })).toBeEnabled();
     await page.getByRole('button', { name: 'New requisition' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Client reference').fill(`CL-${sfx.slice(-6)}`);
