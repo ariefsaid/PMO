@@ -154,3 +154,52 @@ describe('TaskFormModal work order link while the lookup is not ready (#3546)', 
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TaskFormModal clears its optional links (FIX-TASK-OPTIONAL-CLEAR)', () => {
+  const task = { id: 't1', name: 'Pour', status: 'To Do', assignee_id: 'p1', start_date: null, end_date: null, description: null,
+    priority: null, milestone_id: 'm1', task_group_id: 'g1', work_order_id: 'wo-1', parent_task_id: null, archived_at: null, dependencies: [] };
+  const mount = (update = vi.fn(async () => undefined)) => {
+    h.profiles = { data: [{ id: 'p1', full_name: 'Sari Surveyor', role: 'Engineer', built_in_role: null, status: 'active' }], isPending: false, isError: false };
+    render(<TaskFormModal task={task as never} projectId="p" allTasks={[task as never]} canStructure
+      milestones={[{ id: 'm1', name: 'Phase one' }] as never} taskGroups={[{ id: 'g1', name: 'Group one' }] as never}
+      workOrders={[{ id: 'wo-1', title: 'Site works', wo_number: null, status: 'Draft' }]}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={update} onError={vi.fn()} />);
+    return update;
+  };
+
+  it('Clear on Phase, Task group, Work order and Assignee saves each link as empty', async () => {
+    const user = userEvent.setup();
+    const update = mount();
+    for (const noun of ['phase', 'group', 'work order', 'person']) await user.click(screen.getByRole('button', { name: `Clear ${noun}` }));
+    await user.click(screen.getByRole('button', { name: /save task/i }));
+    expect(update).toHaveBeenCalledWith('t1', expect.objectContaining({ assignee_id: null, milestone_id: null, task_group_id: null, work_order_id: null }), expect.anything(), expect.anything());
+  });
+
+  it('without the structure right a clear of the group is not sent (denied edit stays denied)', async () => {
+    const user = userEvent.setup();
+    h.profiles = { data: [], isPending: false, isError: false };
+    const update = vi.fn(async () => undefined);
+    render(<TaskFormModal task={task as never} projectId="p" allTasks={[task as never]} canLinkWorkOrder
+      milestones={[{ id: 'm1', name: 'Phase one' }] as never} taskGroups={[{ id: 'g1', name: 'Group one' }] as never}
+      workOrders={[{ id: 'wo-1', title: 'Site works', wo_number: null, status: 'Draft' }]}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={update} onError={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: 'Task group' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Clear work order' }));
+    await user.click(screen.getByRole('button', { name: /save task/i }));
+    const patch = (update.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+    expect(patch).toMatchObject({ work_order_id: null });
+    expect(patch).not.toHaveProperty('task_group_id');
+  });
+
+  it('subtask assignee: a failed people read shows the error with Retry, not an empty list', async () => {
+    const user = userEvent.setup();
+    const refetch = vi.fn();
+    h.profiles = { data: [], isPending: false, isError: true, refetch } as never;
+    render(<TaskFormModal task={null} projectId="p" allTasks={[]} startWithSubtask
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    const pickers = screen.getAllByRole('combobox', { name: 'Assignee' });
+    await user.click(pickers[pickers.length - 1]);
+    await user.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});

@@ -17,6 +17,8 @@ import { FormGrid, FormSection, FieldError } from '@/src/components/blocks/form'
 import { DateField, SelectField, TextField, type SelectOption } from '@/src/components/blocks/fields';
 import {
   ENTITY_WHITELIST,
+  MAX_PANEL_COLUMN_SPAN,
+  MAX_QUERY_LIMIT,
   VALID_FILTER_OPS,
 } from '@/src/lib/viewspec/types';
 import { registry } from '@/src/lib/viewspec/registry';
@@ -109,6 +111,14 @@ const FORM_FILTER_OPS: SelectOption[] = Array.from(VALID_FILTER_OPS)
 
 const PROJECT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// undefined omits the optional field, and null marks a draft value the author needs to fix.
+function parseOptionalWholeNumber(draft: string, max: number): number | undefined | null {
+  const value = draft.trim();
+  if (value === '') return undefined;
+  const number = Number(value);
+  return /^\d+$/.test(value) && number >= 1 && number <= max ? number : null;
+}
+
 interface PanelEditorFormProps {
   open: boolean;
   /** null = add mode; PanelSpec = edit mode (pre-populated) */
@@ -199,7 +209,11 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
     form.entity !== 'tasks' ||
     (form.filters.some(isProjectIdFilterValid) && !hasInvalidProjectFilter);
 
+  const limit = parseOptionalWholeNumber(form.limit, MAX_QUERY_LIMIT);
+  const colSpan = parseOptionalWholeNumber(form.colSpan, MAX_PANEL_COLUMN_SPAN);
   const isFormComplete =
+    limit !== null &&
+    colSpan !== null &&
     form.primitive !== '' &&
     form.entity !== '' &&
     form.selectedColumns.length > 0 &&
@@ -242,13 +256,13 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
       ...(form.orderByColumn && {
         orderBy: { column: form.orderByColumn, dir: form.orderByDir },
       }),
-      ...(form.limit && { limit: parseInt(form.limit, 10) }),
+      ...(limit !== undefined && { limit }),
     };
 
     const id = initialPanel?.id ?? crypto.randomUUID().slice(0, 8);
 
     const layout = { ...initialPanel?.layout };
-    if (form.colSpan) layout.colSpan = parseInt(form.colSpan, 10);
+    if (colSpan !== undefined) layout.colSpan = colSpan;
     else delete layout.colSpan;
 
     const props = { ...initialPanel?.props };
@@ -561,6 +575,7 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
           value={form.limit}
           onChange={(v) => setForm((p) => ({ ...p, limit: v }))}
           inputMode="numeric"
+          error={limit === null && t('viewBuilder:validation.wholeNumberRange', 'Enter a whole number from 1 to {{max}}.', { max: MAX_QUERY_LIMIT })}
         />
 
         {/* Panel label */}
@@ -576,6 +591,7 @@ const PanelEditorForm: React.FC<PanelEditorFormProps> = ({
           value={form.colSpan}
           onChange={(v) => setForm((p) => ({ ...p, colSpan: v }))}
           inputMode="numeric"
+          error={colSpan === null && t('viewBuilder:validation.wholeNumberRange', 'Enter a whole number from 1 to {{max}}.', { max: MAX_PANEL_COLUMN_SPAN })}
         />
       </FormGrid>
     </EntityFormModal>
