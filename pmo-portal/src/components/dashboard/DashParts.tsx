@@ -34,6 +34,7 @@ export interface WaitRow {
 }
 
 /** A person's own task rows (added by `DashboardWaitsOnYou`) are a separate list, never part of a group count. */
+// eslint-disable-next-line react-refresh/only-export-components -- the row rule is shared with its test
 export const isPersonalRow = (row: WaitRow): boolean => row.id.startsWith('my-');
 
 const Chevron = () => <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />;

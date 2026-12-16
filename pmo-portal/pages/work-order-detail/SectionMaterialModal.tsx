@@ -48,7 +48,8 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   // Only the allocated items are read, for their names and units; the picker searches the rest on the server.
   const items = useStockItemsByIds(mineIds);
   // Until the allocations are read the picker offers nothing, so an allocated item is never offered again.
-  const scope = useMemo(() => ({ excludeIds: mineIds, status: allocations.isError ? 'error' as const : allocations.isPending ? 'loading' as const : 'ready' as const, onRetry: () => void allocations.refetch() }), [mineIds, allocations.isError, allocations.isPending, allocations.refetch]);
+  const { isError: allocError, isPending: allocPending, refetch: allocRefetch } = allocations;
+  const scope = useMemo(() => ({ excludeIds: mineIds, status: allocError ? 'error' as const : allocPending ? 'loading' as const : 'ready' as const, onRetry: () => void allocRefetch() }), [mineIds, allocError, allocPending, allocRefetch]);
   const itemOf = (id: string) => items.data?.find((i) => i.id === id);
   // A read that has not answered is neither an empty list nor a missing label: say which it is.
   const failedOf = (q: ReadState) => Boolean(q.isError) && q.data === undefined;

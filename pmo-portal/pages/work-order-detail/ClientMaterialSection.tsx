@@ -99,7 +99,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
   // Items offered on the form: only those whose tag is zero-cost (the organisation names the tag; the rule is the flag).
   // The eligible tags come from a read: until it ends (or when it fails) the picker offers nothing; an empty set is a real empty result.
-  const scope = useMemo(() => ({ tagIds: zeroCostTagIds, status: tags.isError ? 'error' as const : tags.isPending ? 'loading' as const : 'ready' as const, onRetry: () => void tags.refetch() }), [zeroCostTagIds, tags.isError, tags.isPending, tags.refetch]);
+  const { isError: tagsError, isPending: tagsPending, refetch: tagsRefetch } = tags;
+  const scope = useMemo(() => ({ tagIds: zeroCostTagIds, status: tagsError ? 'error' as const : tagsPending ? 'loading' as const : 'ready' as const, onRetry: () => void tagsRefetch() }), [zeroCostTagIds, tagsError, tagsPending, tagsRefetch]);
 
   const tagRetry = lookupRecovery(tags);
   const itemRetry = lookupRecovery(items);

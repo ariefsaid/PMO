@@ -5,6 +5,7 @@ import { useProjectIssueLineSearch, useProjectIssueLinesByIds } from '@/src/hook
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 
 /** The material leads, the issue number and the remaining context tell two similar lines apart. The stored value is the issue LINE id, never the item id. */
+// eslint-disable-next-line react-refresh/only-export-components -- the option shape is shared with its test
 export const issueLineOption = (l: IssueLineRow): ComboboxOption => ({
   value: l.id,
   label: l.item?.name ?? l.item?.code ?? '',

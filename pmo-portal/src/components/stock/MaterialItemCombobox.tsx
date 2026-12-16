@@ -8,6 +8,7 @@ import { useStockItemSearch, useStockItemsByIds, useStockUnits } from '@/src/hoo
 export interface MaterialItem { id: string; code: string; name: string; description?: string | null; unit: string }
 
 /** One option per material: the name leads, and the code, unit and description (the specification) sit under it so similar items differ at a glance. */
+// eslint-disable-next-line react-refresh/only-export-components -- the option shape is shared with other pickers
 export const materialItemOption = (i: MaterialItem): ComboboxOption => ({
   value: i.id,
   label: i.name,
