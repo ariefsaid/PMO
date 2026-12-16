@@ -66,7 +66,7 @@ describe('VendorResponsePanel (#2702)', () => {
     expect(h.record).toHaveBeenCalledWith(expect.objectContaining({
       asset_id: 'a1', period_start: '2024-03-04', responded_at: new Date(2024, 2, 5, 0, 0).toISOString(), reported_at: null }));
     expect((await screen.findAllByText('Vendor response saved')).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Nothing was saved: your entries are still here.')).toBeNull();
+    expect(screen.queryByText('Your entries are still here.')).toBeNull();
   });
   it('shows the response time but no action to Finance', () => {
     h.role = 'Finance';

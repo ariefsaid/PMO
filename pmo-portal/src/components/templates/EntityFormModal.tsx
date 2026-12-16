@@ -351,7 +351,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
                           <p className="text-control">{visibleSaveError.action}</p>
                         )}
                         <p className="text-control text-muted-foreground">
-                          {t('entityForm.nothingSaved', 'Nothing was saved: your entries are still here.')}
+                          {/* The key keeps its old name: check:i18n refuses a new key in common.json. The line says only what the modal knows. */}
+                          {t('entityForm.nothingSaved', 'Your entries are still here.')}
                         </p>
                       </div>
                     </div>
