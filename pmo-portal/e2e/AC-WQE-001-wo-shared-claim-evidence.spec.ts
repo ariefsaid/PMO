@@ -1,7 +1,8 @@
 // @e2e-isolation: self-isolated — owns an inspector, client, work order, documents and claims.
 import { expect, test, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
+import { pickClaimScope } from './support/billingClaimPicker';
 import { siteRole } from './support/siteRoleJourney';
 import { createBillingFixture, cleanupBilling, type BillingFixture } from './support/billingFixture';
 import { ORG_ID, inDays, need } from './support/jobJourney';
@@ -37,7 +38,7 @@ async function cleanup(db: SupabaseClient, fixture: BillingFixture): Promise<voi
 async function claimReusesTheDocument(page: Page, fixture: BillingFixture, quantity: string, amount: string): Promise<void> {
   await page.getByRole('button', { name: 'New claim' }).click();
   const form = page.getByRole('dialog');
-  await form.getByLabel('Bills', { exact: true }).selectOption(fixture.workOrderId);
+  await pickClaimScope(form, page, fixture);
   await form.getByLabel(/SURVEY/).fill(quantity);
   await form.getByRole('button', { name: 'Create claim' }).click();
   const evidence = page.getByRole('dialog', { name: 'Attach billing evidence' });
@@ -90,7 +91,7 @@ test('AC-WQE-001 the inspector files a quality document once on the step marked 
     const quality = page.getByTestId('wo-billing-step').filter({ hasText: 'Quality evidence' });
     await expect(quality).toBeVisible({ timeout: 30_000 });
     const qualityUpdate = await openRowUpdate(page, 'Quality evidence');
-    await qualityUpdate.getByRole('combobox', { name: 'Additional document' }).selectOption(fixture.documentId);
+    await pickComboboxOption(qualityUpdate, page, /^Additional document$/, exactly(fixture.documentTitle));
     await qualityUpdate.getByRole('button', { name: 'Attach additional document' }).click();
     await expect(qualityUpdate.getByRole('link', { name: fixture.documentTitle })).toBeVisible();
 

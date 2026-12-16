@@ -7,6 +7,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jo
 import { orgToday } from './support/jobJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, type BillingFixture } from './support/billingFixture';
+import { pickClaimScope } from './support/billingClaimPicker';
 
 test.setTimeout(180_000);
 
@@ -58,7 +59,7 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
   await page.getByRole('link', { name: /claims and invoices/i }).click();
   await page.getByRole('button', { name: /new claim/i }).click();
   const form = page.getByRole('dialog');
-  await form.getByLabel(/^Bills$/i).selectOption(fx.workOrderId);
+  await pickClaimScope(form, page, fx);
   await form.getByLabel(/SURVEY/).fill('90');
   await expect(form.getByTestId(`claim-overclaim-${fx.boqId}`)).toContainText(/accepted 80/);
   await expect(form.getByTestId(`claim-overclaim-${fx.boqId}`)).toContainText('You can still raise the claim');

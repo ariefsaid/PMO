@@ -6,7 +6,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { orgToday } from './support/jobJourney';
-import { cleanupBilling, createBillingFixture, raiseClaimAndOpen, setStageTemplate, type BillingFixture } from './support/billingFixture';
+import { cleanupBilling, createBillingFixture, setStageTemplate, type BillingFixture } from './support/billingFixture';
+import { raiseClaimAndOpenViaPicker as raiseClaimAndOpen } from './support/billingClaimPicker';
 
 test.setTimeout(180_000);
 

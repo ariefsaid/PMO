@@ -8,7 +8,7 @@
  * the work order's cost section then lists the crane from that date.
  */
 import { test, expect } from '@playwright/test';
-import { signIn, visibleToast, pickComboboxOption } from './helpers';
+import { signIn, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { need, inDays, ORG_ID, serviceClient } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -66,7 +66,7 @@ test('JOB-E1 a crane registered as rented from a vendor shows its terms and is o
   // The terms are entered in their own dialog from the Rental terms section.
   await page.getByRole('button', { name: 'Add rental terms' }).click();
   const terms = page.getByRole('dialog');
-  await terms.getByLabel('Vendor', { exact: true }).selectOption({ label: vendorName });
+  await pickComboboxOption(terms, page, /^Vendor$/, exactly(vendorName), vendorName);
   await terms.getByLabel('Rate', { exact: true }).fill('1500000');
   await terms.getByLabel('Rental start').fill('2026-09-01');
   await terms.getByRole('button', { name: 'Save rental terms' }).click();
@@ -87,7 +87,7 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
   await form.getByLabel(/^Code/).fill(pmCode);
   await form.getByLabel(/^Name/).fill('Rented crane');
   await form.getByLabel('Owned or rented').selectOption('rented');
-  await form.getByLabel(/^Vendor/).selectOption({ label: vendorName });
+  await pickComboboxOption(form, page, /^Vendor/, exactly(vendorName), vendorName);
   await form.getByRole('textbox', { name: /^Rate/ }).fill('900000');
   await form.getByLabel('Rental start').fill('2026-09-01');
   await form.getByRole('button', { name: 'Create asset' }).click();
