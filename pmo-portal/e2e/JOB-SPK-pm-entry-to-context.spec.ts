@@ -37,8 +37,8 @@ test('JOB-SPK-pm-entry the PM saves an SPK from the Work orders list, returns to
       org_id: ORG_ID, name: `${run} harbour`, status: 'Ongoing Project', currency: 'USD', project_manager_id: pm.id,
       contract_value: 100_000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 11, tax_base_numerator: 11, tax_base_denominator: 12,
     }).select('id').single()).id as string;
-    areaId = need('area', await svc.from('work_order_areas').insert({ org_id: ORG_ID, code: run, name: `${run} area` }).select('id').single()).id as string;
-    groupId = need('group', await svc.from('work_order_groups').insert({ org_id: ORG_ID, code: run, name: `${run} group` }).select('id').single()).id as string;
+    areaId = need('area', await svc.from('work_order_areas').insert({ org_id: ORG_ID, code: run.slice(-12), name: `${run} area` }).select('id').single()).id as string;
+    groupId = need('group', await svc.from('work_order_groups').insert({ org_id: ORG_ID, code: run.slice(-12), name: `${run} group` }).select('id').single()).id as string;
 
     await pm.signIn(page);
     await page.goto('/work-orders');
