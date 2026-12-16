@@ -18920,6 +18920,53 @@
     },
     {
       "schema": "public",
+      "name": "missing_material_requests",
+      "kind": "r",
+      "description": "#3564: one row per missing-material request, written only by request_missing_material and read by answer_missing_material.",
+      "primaryKey": [
+        "org_id",
+        "request_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "requested_by",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "return_path",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "ms_graph_connections",
       "kind": "r",
       "description": "Microsoft Graph refresh/access tokens, server-only custody (ADR-0060). RLS forced, NO policy, NO client grant — service_role / security-definer edge function only. Tokens stored ONLY as ciphertext.",
