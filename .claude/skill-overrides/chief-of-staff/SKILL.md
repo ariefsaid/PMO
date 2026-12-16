@@ -62,10 +62,17 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
    *Done when* the owner can answer the whole page without opening anything but the gallery.
 6. **Land the batch.** Integrate prerequisite checks before dependent changes. Use one
    `batch/<date>-<topic>` branch. Follow `docs/ci-push-rules.md` and isolate sensitive changes.
-   Respect the active batch and release gates.
-   Run `scripts/prove.sh`, push once and open the pull request; start `scripts/prove.sh --box` with
-   CI for a screen change. Let the round finish, then fix every red in one push (`docs/burst.md`).
-   Merge to `dev` when CI and the box are green. A task still red in round 2 comes out of the batch.
+   Name one release agent who owns CI disposition and the merge. Respect the active batch and
+   release gates. Run `scripts/prove.sh`, push once and open the pull request. Let CI finish,
+   establish the cause of every red, then collect corrections in one push (`docs/burst.md`).
+   The release agent merges the exact approved head to `dev` as soon as required CI is green,
+   without waiting for coordinator confirmation or general test-box browser proof. A task still
+   red in round 2 comes out of the batch. New journeys still run once in a browser before `dev`.
+   After merging, pin the resulting `dev` SHA and run the integrated browser suite on that revision
+   and its matching schema. Record browser failures for the next batch; they do not hold a
+   CI-green dev merge. Keep protected-change reviews, proof requirements and CI round limits.
+   Readiness for `main` needs the applicable browser, schema and release acceptance evidence,
+   followed by the owner's authorization. A dev merge alone does not establish that readiness.
    *Done when* the batch is on `dev` or its blocker is on the owner's page.
 7. **Record.** Close only tickets with verified outcomes and required approvals. For each, add the line to its map's "Decisions so far", and
    write the state to a dated note under `docs/private/`. The next chief of staff starts from that

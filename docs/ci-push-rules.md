@@ -7,17 +7,27 @@ fourth CI round on one branch is refused without the owner's quoted OK.
 | Step | Command | What it does |
 |---|---|---|
 | Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
-| Browser journeys | `scripts/prove.sh --box` | Runs the journeys the diff reaches on the test box, at the same time as CI. CI runs no browser test on a pull request to `dev`. It pushes its own `box/` branch, which starts no CI. |
+| Affected browser and schema proof | `PROVE_BASE=<pre-merge-dev-sha> scripts/prove.sh --box` | On the pinned merged dev revision, compares with the recorded pre-merge dev SHA. Pushes its own `box/` branch without CI. This affected subset is not the full integrated browser suite. |
 
-1. **Every round shows every red.** Each CI step runs after an earlier red. Let the round and the box run
-   finish, then fix the whole list in one push.
+The release agent commissions the full integrated browser suite on a pushed ref pinned to the
+merged dev SHA, with matching schema and all applicable browser lanes. Record that ref and
+the result separately from affected checks. Never use the updated `origin/dev` as the diff
+base for post-merge affected proof: that would compare dev with itself and select no checks.
+The helper's older suggestion to start box proof with CI is advisory; the merge rule below governs.
+
+1. **Every round shows every red.** Each CI step runs after an earlier red. Let the CI round finish,
+   diagnose the complete failure list, then fix it in one push. An independent browser run does
+   not delay CI disposition or a CI-green dev merge.
 2. **Database change:** CI's `pgtap` job runs every pgTAP file, the isolation proof and the rollback harnesses.
    A red in one step no longer hides the next.
 3. **Two or three rounds.** Round 1 finds the reds, round 2 fixes them. A task still red in round 2 comes out of
    the batch in round 3.
-4. **Merge to `dev` when CI is green** (owner, 11 Dec 2026). Merge without asking. A browser journey that is
-   red on the test box does not hold the merge: its fix goes into the next batch. Merging to `main` needs the
-   owner's word. A new journey is run once in a browser before `dev`.
+4. **Merge to `dev` when CI is green** (owner, 11 Dec 2026; clarified 16 Dec 2026). The designated release
+   agent owns the exact-head checks and merge, without coordinator confirmation or a general box gate.
+   Pin the merged dev SHA and run the integrated browser suite with its matching schema. A browser red
+   goes into the next batch. A new journey still runs once in a browser before `dev`. Protected reviews,
+   proof requirements and round limits remain. Readiness for `main` requires the applicable browser,
+   schema and release acceptance evidence; merging to `main` needs the owner's word.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** the change that keeps failing comes out of the batch. Do not
