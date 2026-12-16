@@ -3,13 +3,25 @@
  * AC-SVL-012 — a vendor location in Stock setup, material sent out to it and back (#2683).
  * Goal oracle: while the pipe is out, the on-hand screen shows it AT the vendor (named); after the return the vendor holds none and the warehouse is whole again.
  */
-import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { test, expect, type Page } from '@playwright/test';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 import { addBuilderFilter } from './support/filter-builder';
-import { expectOnHand, onHandCell, postTransfer, whLabel } from './support/stockUi';
+import { expectOnHand, onHandCell, whLabel, chooseItem } from './support/stockUi';
 
 test.setTimeout(180_000);
+
+// stockUi.postTransfer still calls selectOption on the two warehouse fields, which are searchable pickers now; this copy picks them.
+async function postTransfer(page: Page, from: { code: string; name: string }, to: { code: string; name: string }, itemCode: string, qty: string) {
+  await page.goto('/stock/new/transfer');
+  await pickComboboxOption(page, page, /^From warehouse/, exactly(from.name), from.code);
+  await pickComboboxOption(page, page, /^To warehouse/, exactly(to.name), to.code);
+  await chooseItem(page, itemCode);
+  await page.getByLabel(/^Quantity/).fill(qty);
+  await page.getByRole('button', { name: 'Post stock transfer' }).click();
+  await page.getByRole('dialog', { name: 'Post this stock transfer?' }).getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+}
 
 test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes back', async ({ page }) => {
   const sfx = runSuffix();
@@ -27,7 +39,7 @@ test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes b
   await page.getByRole('textbox', { name: /^Name/ }).fill(`E2E coater ${sfx}`);
   await page.getByRole('combobox', { name: /^Kind/ }).selectOption('Vendor');
   await expect(page.getByRole('combobox', { name: /Site project/ })).toHaveCount(0);
-  await page.getByRole('combobox', { name: /Vendor company/ }).selectOption({ label: company.data!.name });
+  await pickComboboxOption(page, page, /Vendor company/, exactly(company.data!.name));
   await page.getByRole('button', { name: 'Create warehouse' }).click();
   await expect(page.getByText(`E2E-VND${sfx}`)).toBeVisible({ timeout: 20_000 });
   const vendor = { code: `E2E-VND${sfx}`, name: `E2E coater ${sfx}` };

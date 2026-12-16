@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated - creates its own uniquely-named item, warehouse, project work item and stock; the append-only ledger cannot be cleaned (PQ-10), so every code carries a per-run suffix.
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 import { onHandCell } from './support/stockUi';
 import { addBuilderFilter } from './support/filter-builder';
@@ -23,9 +23,9 @@ test('AC-STK-001: a storekeeper issues 30 of 100 bags to a project work item and
   // When: the Engineer issues 30 through the form
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock/new/issue');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: `${wh.code} - ${wh.name}` });
-  await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-  await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(wh.name), wh.code);
+  await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /^Work item/, exactly(`${work.item_code} - ${work.description}`));
   await page.getByRole('combobox', { name: /^Item/ }).click();
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
   await page.getByRole('option', { name: new RegExp(item.code) }).click();
