@@ -465,3 +465,42 @@ export async function recordOrderWithConfirm(page: Page, expectSupplier?: string
   if (expectSupplier) await expect(dialog).toContainText(expectSupplier);
   await dialog.getByRole('button', { name: 'Record order' }).click();
 }
+
+/**
+ * Choose an option on a field that is a native select on one screen and a searchable picker on another.
+ * `nativeLabel` is the option text a native select shows. `pickerText` is the text that names the option in the picker.
+ */
+export async function chooseOption(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  nativeLabel: string,
+  pickerText: string = nativeLabel,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption({ label: nativeLabel });
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
+}
+
+/** Like chooseOption, for a native select that was set by option value (an id). */
+export async function chooseOptionById(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  value: string,
+  pickerText: string,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption(value);
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
+}
