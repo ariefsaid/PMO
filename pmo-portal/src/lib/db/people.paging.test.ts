@@ -110,7 +110,7 @@ describe('AC-PPL-012 the register reads one server page with an exact total', ()
 
   it('applies a search on the SERVER before the range, escaping LIKE metacharacters', async () => {
     await listPeoplePage({ page: 1, pageSize: 50, search: '50%_off"\\x' });
-    expect(h.calls.or).toEqual(['name.ilike."%50\\%\\_off\\"\\\\x%",code.ilike."%50\\%\\_off\\"\\\\x%"']);
+    expect(h.calls.or).toEqual(['name.ilike."%50\\\\%\\\\_off\\"\\\\\\\\x%",code.ilike."%50\\\\%\\\\_off\\"\\\\\\\\x%"']);
     expect(h.calls.range).toEqual([[0, 49]]);
   });
 

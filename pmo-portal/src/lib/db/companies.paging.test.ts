@@ -119,7 +119,7 @@ describe('listCompaniesPage (server directory page, #1989)', () => {
   it('escapes LIKE wildcards in the search term', async () => {
     h.setResult({ data: [], error: null, count: 0 });
     await listCompaniesPage({ page: 1, pageSize: 50, search: '50%' });
-    expect(h.calls.or[0]).toContain('50\\%%');
+    expect(h.calls.or[0]).toContain('50\\\\%%');
   });
 
   it('ignores a blank search (whitespace-only is not a filter)', async () => {

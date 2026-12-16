@@ -103,12 +103,12 @@ describe('subcontractCertificates DAL', () => {
 
     // the title match is read first (PostgREST cannot OR an embedded column), then joined to the number match by id
     expect(h.calls.from).toEqual(['purchase_orders', 'procurements']);
-    expect(h.calls.ilike).toEqual([['title', '"%50\\%\\_\\"x%"']]);
+    expect(h.calls.ilike).toEqual([['title', '%50\\%\\_"x%']]);
     expect(h.calls.select[0]).toBe(
       'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
     );
     expect(h.calls.eq).toContainEqual(['procurements.is_subcontract', true]);
-    expect(h.calls.or).toEqual(['po_number.ilike."%50\\%\\_\\"x%",procurement_id.in.(proc-9)']);
+    expect(h.calls.or).toEqual(['po_number.ilike."%50\\\\%\\\\_\\"x%",procurement_id.in.(proc-9)']);
     expect(h.calls.order).toEqual([['created_at', { ascending: false }], ['id', { ascending: true }]]);
     expect(h.calls.range).toEqual([[25, 25 + SUBCONTRACT_PO_SEARCH_PAGE_SIZE]]);
     expect(page.rows).toHaveLength(SUBCONTRACT_PO_SEARCH_PAGE_SIZE);

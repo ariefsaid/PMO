@@ -139,7 +139,7 @@ describe('#1991 listIncidentsPage (server-side status filter, search, paging)', 
     h.result.value = { data: [], error: null, count: 0 };
     await listIncidentsPage({ page: 1, pageSize: 50, status: 'Closed', search: ' 100%_"x ' });
     expect(h.calls.eq).toContainEqual(['status', 'Closed']);
-    expect(h.calls.or).toContainEqual('type.ilike."%100\\%\\_\\"x%",location.ilike."%100\\%\\_\\"x%"');
+    expect(h.calls.or).toContainEqual('type.ilike."%100\\\\%\\\\_\\"x%",location.ilike."%100\\\\%\\\\_\\"x%"');
   });
 
   it('sends no status or search clause when unfiltered', async () => {
@@ -168,7 +168,7 @@ describe('#1991 listIncidents (full set for export, honours status + search)', (
     h.result.value = { data: [{ id: 'i1' }], error: null };
     await listIncidents({ status: 'Closed', search: ' 100% ' });
     expect(h.calls.eq).toContainEqual(['status', 'Closed']);
-    expect(h.calls.or).toContainEqual('type.ilike."%100\\%%",location.ilike."%100\\%%"');
+    expect(h.calls.or).toContainEqual('type.ilike."%100\\\\%%",location.ilike."%100\\\\%%"');
   });
 });
 

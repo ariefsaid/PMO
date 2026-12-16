@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
-import { likeAny } from '@/src/lib/postgrestLike';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -308,7 +308,7 @@ export async function searchSubcontractPos(
     // PostgREST cannot OR a column of the order with a column of its embedded procurement, so the title match is
     // read first as a bounded list of the subcontract procurements' ids and joined to the number match by id.
     const pattern = likeAny(term);
-    let pq = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('is_subcontract', true).ilike('title', pattern);
+    let pq = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('is_subcontract', true).ilike('title', likeContains(term));
     if (input.projectIds !== undefined) pq = pq.in('project_id', [...input.projectIds]);
     const { data: titled, error: titleError } = await pq.limit(SUBCONTRACT_PO_TITLE_MATCH_LIMIT);
     if (titleError) throwRpc(titleError);

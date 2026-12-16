@@ -18,7 +18,7 @@ describe('searchProjectPickerOptions (#3553)', () => {
     result.data = [row(1)];
     await searchProjectPickerOptions({ query: '50%_"x', offset: 25 });
     const or = calls.find((c) => c[0] === 'or')![1] as string;
-    expect(or).toBe('name.ilike."%50\\%\\_\\"x%",short_name.ilike."%50\\%\\_\\"x%",code.ilike."%50\\%\\_\\"x%"');
+    expect(or).toBe('name.ilike."%50\\\\%\\\\_\\"x%",short_name.ilike."%50\\\\%\\\\_\\"x%",code.ilike."%50\\\\%\\\\_\\"x%"');
     expect(calls.filter((c) => c[0] === 'order').map((c) => c[1])).toEqual(['name', 'id']);
     expect(calls.find((c) => c[0] === 'range')!.slice(1)).toEqual([25, 25 + PROJECT_SEARCH_PAGE_SIZE]);
     expect(calls.some((c) => c[0] === 'is' && c[1] === 'archived_at')).toBe(true);

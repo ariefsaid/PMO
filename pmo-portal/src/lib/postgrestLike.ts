@@ -1,14 +1,7 @@
-/**
- * One PostgREST `ilike` "contains" pattern. The term is quoted so a comma or
- * period in it cannot break the `or(...)` filter grammar, and the LIKE
- * metacharacters are escaped so a user searching `50%_off` matches that text
- * rather than acting as a wildcard.
- *
- * It lived as five copies (admin users, companies, contacts, incidents, Odoo
- * purchase pickers); this is the one owner.
- */
+/** A LIKE contains pattern quoted for one value inside a PostgREST OR filter. */
 export function likeAny(value: string): string {
-  return `"%${value.replace(/[\\%_"]/g, '\\$&')}%"`;
+  // PostgREST removes one escape layer when decoding the quoted value.
+  return '"' + likeContains(value).replace(/[\\"]/g, '\\$&') + '"';
 }
 
 /** Contains pattern for direct `.ilike(column, pattern)`, without OR grammar quotes. */
