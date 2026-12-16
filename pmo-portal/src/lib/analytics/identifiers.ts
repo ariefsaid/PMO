@@ -30,6 +30,7 @@ export const SEARCH_SURFACE_MODULES = {
   'pipeline-stage-picker': 'sales',
   'project-picker': ['administration', 'billing', 'equipment', 'imprest', 'incidents', 'journals', 'procurement', 'projects', 'salesInvoices', 'workOrders'],
   'purchase-picker': ['finance', 'journals', 'procurement'],
+  'receiving-order-picker': 'stock',
   'rate-item-picker': 'projects',
   'sales-invoice-picker': 'incomingPayments',
   'sales-item-picker': 'time_and_materials',

@@ -310,7 +310,9 @@
       "title": "Jadwalkan pengambilan",
       "date": "Tanggal pengambilan",
       "person": "Penjaga Gudang",
+      "personNoun": "penjaga gudang",
       "choose": "Pilih penjaga gudang",
+      "morePeople": "Tampilkan lebih banyak penjaga gudang",
       "scheduled": "Pengambilan dijadwalkan pada {{date}}",
       "task": "Ambil material klien {{number}}"
     },
@@ -328,6 +330,10 @@
     "form": {
       "addLine": "Tambah item",
       "allocation": "Baris kontrak (opsional)",
+      "allocationNoun": "baris kontrak",
+      "savedAllocation": "Baris kontrak tersimpan",
+      "retryAllocationName": "Coba lagi memuat baris kontrak",
+      "moreAllocations": "Tampilkan lebih banyak baris kontrak",
       "clientReference": "Referensi klien",
       "create": "Buat permintaan",
       "editTitle": "Ubah permintaan material klien",

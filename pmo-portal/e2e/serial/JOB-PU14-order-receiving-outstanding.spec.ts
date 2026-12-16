@@ -76,14 +76,17 @@ test.afterAll(async () => {
 test('JOB-PU14 the storekeeper receives 37 of 40 at the site and a purchasing user reads 3 outstanding on the order', async ({ page }) => {
   await storekeeper.signIn(page);
   await page.goto('/stock/new/receive');
-  await page.getByLabel(/^Purchase order/).selectOption({ label: poNumber });
+  await page.getByRole('combobox', { name: 'Purchase order', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Search purchase orders' }).fill(poNumber);
+  await page.getByRole('option').filter({ has: page.getByText(poNumber, { exact: true }) }).click();
 
   // Blind receipt: the storekeeper is not shown what was ordered or what is outstanding.
   await expect(page.getByLabel(/^Counted quantity/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Ordered 40/)).toHaveCount(0);
   await expect(page.getByText(/Outstanding \d/)).toHaveCount(0);
 
-  await page.getByLabel(/^Warehouse/).selectOption({ label: site.name });
+  await page.getByRole('combobox', { name: 'Warehouse', exact: true }).click();
+  await page.getByRole('option').filter({ has: page.getByText(site.name, { exact: true }) }).click();
   await page.getByLabel(/^Counted quantity/).fill('37');
   await page.getByRole('button', { name: 'Record receipt' }).click();
   await page.getByRole('dialog', { name: 'Record this counted quantity?' }).getByRole('button', { name: 'Record receipt' }).click();

@@ -1,6 +1,5 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useState } from 'react';
-import { personOption } from '@/src/lib/personLabel';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ImportButton } from '@/src/components/import';
@@ -18,7 +17,6 @@ import { getWorkOrderSiteLocation } from '@/src/lib/db/dsrStockIssue';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Action } from '@/src/auth/policy';
 import { useClientRequisitionMutations, useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { rollupClientRequisitions, rollupEvents, type CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
@@ -26,7 +24,7 @@ import type { ClientRequisitionLineRow, ClientRequisitionRow, ClientRequisitionS
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { OwnerMaterialPipeline } from './OwnerMaterialPipeline';
 import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, SchedulePickupDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
-import { useSubmitError, type Option } from './clientMaterialText';
+import { useSubmitError } from './clientMaterialText';
 import type { WarehouseChoice } from '@/src/components/stock/WarehouseField';
 
 interface Props {
@@ -35,8 +33,6 @@ interface Props {
   projectId: string;
   /** The work order's status: a Closed or Cancelled work order takes no new requisition. */
   workOrderStatus: string;
-  /** The work order's allocation rows as "item code - description" options (optional link of a line to a contract line). */
-  allocationOptions: Option[];
 }
 
 const STATUS_VARIANT: Record<ClientRequisitionStatus, StatusVariant> = { draft: 'draft', open: 'progress', cancelled: 'neutral' };
@@ -68,7 +64,7 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, allocationOptions }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
@@ -80,7 +76,6 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const q = useWorkOrderClientMaterial(workOrderId);
   const m = useClientRequisitionMutations();
   const maySchedule = !viewOnly && !isLightAccount(currentUser) && may('create', 'task');
-  const people = useAssignableProfiles({ enabled: maySchedule });
   const toast = useOptionalToast();
   const tags = useStockTags();
   const zeroCostTagIds = useMemo(() => (tags.data ?? []).filter((tg) => tg.zero_cost).map((tg) => tg.id), [tags.data]);
@@ -277,12 +272,12 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
       {dialog?.kind === 'new' && (
         <RequisitionFormDialog title={t('clientMaterial.form.newTitle', 'New client requisition')} submitLabel={t('clientMaterial.form.create', 'Create requisition')}
-          scope={scope} allocationOptions={allocationOptions} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
+          scope={scope} workOrderId={workOrderId} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
           onSave={(v) => m.create.mutateAsync({ workOrderId, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })), clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'edit' && (
         <RequisitionFormDialog title={t('clientMaterial.form.editTitle', 'Edit client requisition')} submitLabel={t('clientMaterial.form.save', 'Save changes')}
-          scope={scope} allocationOptions={allocationOptions} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
+          scope={scope} workOrderId={workOrderId} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
           onSave={(v) => m.updateDraft.mutateAsync({ id: dialog.requisition.id, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })) })} />
       )}
       {dialog?.kind === 'reserve' && (
@@ -290,7 +285,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
           onSave={(v) => m.recordReservation.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'schedule' && (
-        <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => personOption(p))} onClose={() => setDialog(null)}
+        <SchedulePickupDialog onClose={() => setDialog(null)}
           onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
       )}
       {dialog?.kind === 'release' && (
