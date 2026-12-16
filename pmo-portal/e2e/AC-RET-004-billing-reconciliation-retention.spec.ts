@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -142,7 +142,7 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await expect(terms).toBeHidden({ timeout: 15_000 });
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
-  await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);
+  await pickComboboxOption(claimForm, page, /^(Bills|Menagih)$/i, exactly(workOrderNumber));
   await claimForm.getByLabel(/SURVEY/).fill('4');
   await claimForm.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
 

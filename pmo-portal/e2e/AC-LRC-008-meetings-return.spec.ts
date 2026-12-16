@@ -3,7 +3,7 @@
 // meetings (Date.now()) via the app's one-page create route and deletes them again at the end
 // (finally block, retry-safe); it never touches a shared seed row.
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { login } from './helpers';
+import { login, pickComboboxOption, exactly } from './helpers';
 import { addBuilderFilter, builderFilter } from './support/filter-builder';
 
 /**
@@ -44,7 +44,7 @@ async function createMeeting(page: Page, title: string): Promise<string> {
   await page.getByRole('button', { name: /new meeting/i }).click();
   await expect(page).toHaveURL(/\/meetings\/new$/);
   await page.getByLabel(/^Title\s*\*?$/i).fill(title);
-  await page.getByLabel(/^Project$/i).selectOption({ label: PROJECT_NAME });
+  await pickComboboxOption(page, page, /^Project$/i, exactly(PROJECT_NAME), PROJECT_NAME);
   // ux/1110 renamed the create-page submit from "Save meeting" to "Save" (public/locales/en/meetingCreate.json).
   await page.getByRole('button', { name: /^save$/i }).click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]+$/i, { timeout: 15_000 });
