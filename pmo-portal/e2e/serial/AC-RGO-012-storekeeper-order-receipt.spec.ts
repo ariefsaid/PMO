@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — enables shared receiving, grants buyer ordering, and assigns the seed Engineer storekeeper and buyer jobs; restores all settings and the job.
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, chooseOptionById } from '../helpers';
 import { buyerTest as test } from '../support/buyerOrdering';
 import { serviceClient, need as needFor, ORG_ID, ENGINEER_ID } from '../support/jobJourney';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from '../support/stockFixture';
@@ -32,7 +32,7 @@ test('AC-RGO-012 storekeeper counts blind and buyer sees received and outstandin
 
     await signIn(page, 'engineer@acme.test');
     await page.goto(`/stock/new/receive?order=${po}`);
-    await page.getByLabel(/^Warehouse/).selectOption(warehouse.id);
+    await chooseOptionById(page, page, /^Warehouse/, warehouse.id, warehouse.name);
     await expect(page.getByText(/Ordered 40/)).toHaveCount(0);
     await expect(page.getByText(/Outstanding/)).toHaveCount(0);
     await page.getByLabel(/^Counted quantity/).fill('37');

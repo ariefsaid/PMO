@@ -1,7 +1,7 @@
 // @e2e-isolation: serial - turns the organisation's two-step transfer mode on for the journey (an org-wide switch every stock journey reads); reset in afterEach.
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signIn } from '../helpers';
+import { signIn, chooseOption } from '../helpers';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 
 test.setTimeout(240_000);
@@ -31,8 +31,8 @@ test('AC-TST-028 AC-WAIT-076 a keeper sends, the receiver counts short on a phon
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'admin@acme.test');
   await page.goto('/stock/transfers/new');
-  await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-  await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
+  await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+  await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
   await page.getByRole('combobox', { name: /^Item/ }).click();
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
   await page.getByRole('option', { name: new RegExp(item.code) }).click();
