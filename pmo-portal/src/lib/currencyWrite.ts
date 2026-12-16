@@ -1,13 +1,9 @@
 import { AppError } from '@/src/lib/appError';
+import { ISO_CURRENCIES } from '@/src/lib/isoCurrencies';
 
-/** ISO 4217 codes the runtime knows. An empty list (a runtime without Intl.supportedValuesOf) falls back to the shape check alone. */
-let iso: Set<string> | null = null;
-export function isSupportedCurrency(code: string): boolean {
-  if (!/^[A-Z]{3}$/.test(code)) return false;
-  iso ??= new Set((Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('currency') ?? []);
-  return iso.size === 0 || iso.has(code);
-}
-export const supportedCurrencies = (): string[] => { isSupportedCurrency('IDR'); return [...(iso ?? [])].sort(); };
+const ISO = new Set(ISO_CURRENCIES);
+export const isSupportedCurrency = (code: string): boolean => ISO.has(code);
+export const supportedCurrencies = (): string[] => [...ISO_CURRENCIES];
 
 /**
  * The write boundary the screens rely on (#3561 #3562 #3563): a new amount's currency must be a real ISO code, and a stored amount fits

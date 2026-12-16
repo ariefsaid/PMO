@@ -338,7 +338,7 @@
   "TPI_CANCEL_REASON": "Tulis alasan membatalkan inspeksi ini.",
   "TPI_CANCEL_REPORTED": "Inspeksi yang sudah dilaporkan tidak bisa dibatalkan.",
   "TPI_CANCEL_REQUIRED": "Inspeksi ini diwajibkan untuk satu tahap. Laporkan atau bebaskan saja.",
-  "TPI_ESTIMATE": "Perkiraan biaya perlu mata uangnya.",
+  "TPI_ESTIMATE": "Perkiraan biaya perlu mata uang yang valid dan jumlah nol atau lebih dengan paling banyak 2 desimal.",
   "TPI_EXECUTE": "Catat tanggal inspeksi dilakukan.",
   "TPI_EXECUTE_FUTURE": "Tanggal inspeksi tidak boleh di masa depan.",
   "TPI_FILE_APPEND_ONLY": "File yang sudah dihapus tidak bisa dipulihkan. Tambahkan lagi.",
