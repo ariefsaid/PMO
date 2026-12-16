@@ -51715,6 +51715,16 @@
     },
     {
       "schema": "public",
+      "name": "material_request_recipients",
+      "arguments": "p_org uuid, p_exclude uuid",
+      "argumentNames": [
+        "p_org",
+        "p_exclude"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "materialise_site_checkpoints",
       "arguments": "p_now timestamp with time zone DEFAULT now()",
       "argumentNames": [
@@ -57151,6 +57161,18 @@
         "p_original",
         "p_date",
         "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "request_missing_material",
+      "arguments": "p_request_id uuid, p_name text, p_detail text, p_context text",
+      "argumentNames": [
+        "p_request_id",
+        "p_name",
+        "p_detail",
+        "p_context"
       ],
       "execute": true
     },
