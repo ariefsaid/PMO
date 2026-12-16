@@ -378,10 +378,10 @@ describe('AC-PFE-009 files per document and folders', () => {
     renderIt([erpTarget]);
     await act(async () => { await h.picker.props!.onSelect(picked); });
     expect(h.hook.create.mutateAsync).not.toHaveBeenCalled();
-    const select = screen.getByLabelText('Attach to') as HTMLSelectElement;
-    expect(select.value).toBe('');
-    expect(within(select).getByRole('option', { name: 'This purchase' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'Supplier invoice ACC-PINV-0001' })).toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: 'Attach to' });
+    expect(select).toHaveTextContent('This purchase');
+    fireEvent.click(select);
+    expect(await screen.findByRole('option', { name: 'Supplier invoice ACC-PINV-0001' })).toBeInTheDocument();
   });
 
   it('the answer decides the write: this purchase by default, or the chosen document', async () => {
@@ -390,7 +390,8 @@ describe('AC-PFE-009 files per document and folders', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(h.hook.create.mutateAsync).toHaveBeenLastCalledWith({ reference: picked }));
     await act(async () => { await h.picker.props!.onSelect(picked); });
-    fireEvent.change(screen.getByLabelText('Attach to'), { target: { value: 'erp_document:d1' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Attach to' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Supplier invoice/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     await waitFor(() => expect(h.hook.create.mutateAsync).toHaveBeenLastCalledWith({ reference: picked, target: { recordKind: 'erp_document', recordId: 'd1' } }));
   });
@@ -401,7 +402,7 @@ describe('AC-PFE-009 files per document and folders', () => {
     await act(async () => { await h.picker.props!.onSelect(picked); });
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The reference was not changed');
-    expect(screen.getByLabelText('Attach to')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Attach to' })).toBeInTheDocument();
   });
 
   it('with several groups the purchase own links get the same kind of heading', () => {
