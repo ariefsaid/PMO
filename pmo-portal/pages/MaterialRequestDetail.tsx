@@ -1,6 +1,7 @@
 import { RequestBorrowingNotice } from '@/src/components/stock/RequestBorrowingNotice';
 import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ROW_RETURN_STATE_KEY, useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { cn } from '@/src/lib/ui/cn';
@@ -49,6 +50,9 @@ const MaterialRequestDetailPage: React.FC = () => {
   const { t: tc } = useTranslation('common');
   const { requestId } = useParams();
   const navigate = useNavigate();
+  const returnState = useLocation().state as Record<string, unknown> | null;
+  const fromQueue = Boolean(returnState?.[ROW_RETURN_STATE_KEY]);
+  const back = useQueueBack(() => navigate('/material-requests'));
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const may = usePermission();
@@ -87,7 +91,9 @@ const MaterialRequestDetailPage: React.FC = () => {
     <div>
       <ListState variant="error" title={q.isError ? t('detail.error', "Couldn't load this request") : t('detail.notFound', 'Request not found')}
         retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
-      <Link to="/material-requests" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{t('detail.backToList', 'Back to material requests')}</Link>
+      <Link to={fromQueue ? '/approvals' : '/material-requests'} onClick={(event) => {
+        if (fromQueue && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); back(); }
+      }} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{fromQueue ? t('detail.backToApprovals', 'Back to approvals') : t('detail.backToList', 'Back to material requests')}</Link>
     </div>
   );
 
@@ -160,9 +166,9 @@ const MaterialRequestDetailPage: React.FC = () => {
 
   return (
     <RecordShell
-      parentInBreadcrumb
+      parentInBreadcrumb={!fromQueue}
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
-      back={{ label: t('form.back', 'Material requests'), onBack: () => navigate('/material-requests'), className: 'hidden max-[920px]:block' }}
+      back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
       header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
         meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
         mobileActionsPersistent

@@ -80,6 +80,29 @@ describe('material request detail', () => {
     h.decide.mutateAsync = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('returns to approvals through the record Back action when opened from that queue', async () => {
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
+  });
+
+  it('keeps the queue destination when the opened request is unavailable', async () => {
+    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('link', { name: 'Back to approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
+  });
+
   it('AC-MRQ recovery offers retry and a list destination when a request is absent', async () => {
     h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
     renderPage();

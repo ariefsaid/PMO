@@ -49,6 +49,8 @@
     "requested": "Diminta",
     "retryLoad": "Coba lagi",
     "backToList": "Kembali ke permintaan material",
+    "backToApprovals": "Kembali ke persetujuan",
+    "approvals": "Persetujuan",
     "noPlanReason": "Belum ada rencana: {{reason}}"
   },
   "deliveryNote": {

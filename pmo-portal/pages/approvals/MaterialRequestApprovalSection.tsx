@@ -10,14 +10,17 @@ import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { RequestWorkOrder } from '../materialRequests/shared';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 
-const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | undefined }> = ({ step, request }) => {
+const rowKey = (step: WaitingStep) => `${step.requestId}:${step.stepPosition}`;
+const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | undefined; remember: ReturnType<typeof useRowReturn>['remember'] }> = ({ step, request, remember }) => {
   const { t } = useTranslation('materialRequests');
+  const returnState = useRowReturnState();
   // One link per row (the request number). The work order is its own link, so no anchor sits inside another.
   return (
-    <li className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+    <li data-return-row={rowKey(step)} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
       <span className="min-w-0">
-        <Link to={`/material-requests/${step.requestId}`} className="block font-semibold text-primary-text hover:underline">{request?.number ?? t('inbox.open', 'Open request')}</Link>
+        <Link to={`/material-requests/${step.requestId}`} state={returnState} data-return-open="request" onClick={(event) => remember(event, rowKey(step), 'request')} className="block font-semibold text-primary-text hover:underline">{request?.number ?? t('inbox.open', 'Open request')}</Link>
         <span className="block text-control text-muted-foreground">
           {t('inbox.step', 'Step {{n}}: {{label}}', { n: step.stepPosition, label: step.label })}
           {step.actingFor && <span className="ml-2">{t('inbox.standingIn', 'standing in')}</span>}
@@ -51,6 +54,10 @@ export const MaterialRequestApprovalSection: React.FC = () => {
     const request = byId.get(step.requestId);
     return matchesApprovalSearch(search, request?.number, request?.workOrder?.wo_number, request?.workOrder?.title, step.label, step.stepPosition);
   });
+  const { panelRef, remember } = useRowReturn({
+    scope: 'material-request-approvals', rowIds: visibleData.map(rowKey),
+    ready: !isPending && !isError && !headers.isPending && !headers.isError && ids.every((id) => byId.has(id)),
+  });
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {
     return (
@@ -69,7 +76,7 @@ export const MaterialRequestApprovalSection: React.FC = () => {
   const label = t('inbox.label', 'Material requests awaiting you');
   const uncertainCount = Boolean(search.trim()) && (incomplete || failed);
   return (
-    <section aria-label={label} className="mb-4">
+    <section ref={panelRef} aria-label={label} className="mb-4">
       <h2 className="mb-2 text-control font-semibold text-muted-foreground">
         {uncertainCount ? label : t('inbox.heading', 'Material requests awaiting you ({{count}})', { count: visibleData.length })}
       </h2>
@@ -90,7 +97,7 @@ export const MaterialRequestApprovalSection: React.FC = () => {
       {visibleData.length > 0 && (
         <Card>
           <ul className="divide-y divide-border">
-            {visibleData.map((step) => <Row key={`${step.requestId}:${step.stepPosition}`} step={step} request={byId.get(step.requestId)} />)}
+            {visibleData.map((step) => <Row key={rowKey(step)} step={step} request={byId.get(step.requestId)} remember={remember} />)}
           </ul>
         </Card>
       )}

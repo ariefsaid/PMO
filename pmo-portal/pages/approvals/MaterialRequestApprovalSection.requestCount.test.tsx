@@ -12,6 +12,8 @@ const repo = vi.hoisted(() => ({
   waitingForMe: vi.fn(), get: vi.fn(), headers: vi.fn(),
 }));
 const workOrderReads = vi.hoisted(() => [] as Array<string | undefined>);
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm1', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: repo }));
 vi.mock('@/src/hooks/useOrgId', () => ({ useOrgId: () => 'org-1' }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (id: string | undefined) => { workOrderReads.push(id); return { data: undefined }; } }));
