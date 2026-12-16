@@ -38,6 +38,24 @@ describe('RecordHeader', () => {
     expect(name).toHaveAttribute('aria-expanded', 'true');
     } finally { window.matchMedia = original; }
   });
+  it('keeps a record number whole on a phone instead of breaking it at the hyphen (#3589 craft)', () => {
+    render(<RecordHeader name="MRQ-2612160001" status={<StatusPill variant="won">Approved</StatusPill>} />);
+    const title = screen.getByRole('heading', { name: 'MRQ-2612160001' });
+    expect(title).not.toHaveClass('max-sm:break-words');
+    expect(title).not.toHaveClass('max-sm:whitespace-normal');
+    expect(title).toHaveClass('truncate');
+    expect(title).toHaveAttribute('title', 'MRQ-2612160001');
+  });
+  it('lets the status badge take its own line on a phone rather than cutting its word (#3589 craft)', () => {
+    render(<RecordHeader name="MRQ-2612160001" status={<StatusPill variant="won">Delivered</StatusPill>} />);
+    const row = screen.getByRole('heading', { name: 'MRQ-2612160001' }).parentElement;
+    expect(row).toHaveClass('max-sm:flex-wrap');
+    expect(row).toContainElement(screen.getByText('Delivered'));
+  });
+  it('still wraps a name with spaces between its words on a phone', () => {
+    render(<RecordHeader name="Kemang Office Tower Phase 1" status="Active" />);
+    expect(screen.getByRole('heading', { name: 'Kemang Office Tower Phase 1' })).toHaveClass('max-sm:whitespace-normal', 'max-sm:break-words');
+  });
   it('allows a long status to wrap without squeezing the record title', () => {
     render(<RecordHeader name="Invoice INV-1" status={<span>Waiting for a long list of approvers</span>} />);
     const status = screen.getByText('Waiting for a long list of approvers').parentElement;

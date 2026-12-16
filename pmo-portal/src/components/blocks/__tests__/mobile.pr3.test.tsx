@@ -189,7 +189,7 @@ describe('SalesKanbanBoard swipe→indicator sync (AC-IXD-MOBILE-W4-PR3-C5-scrol
 
 // ─── LifecycleStepper scroll-fade ─────────────────────────────────────────
 
-describe('LifecycleStepper — scroll-fade affordance (AC-IXD-MOBILE-W4-PR3-C4)', () => {
+describe('LifecycleStepper — every step readable on a phone', () => {
   const steps = [
     { label: 'Draft', state: 'done' as const },
     { label: 'Submitted', state: 'current' as const },
@@ -201,12 +201,17 @@ describe('LifecycleStepper — scroll-fade affordance (AC-IXD-MOBILE-W4-PR3-C4)'
 
 
 
-  it('the scroll-fade overlay element is aria-hidden and pointer-events-none (decorative)', () => {
+  it('wraps steps to a second row instead of scrolling, so every label shows at 390 px (#3589 craft)', () => {
     render(<LifecycleStepper variant="bar" steps={steps} aria-label="Lifecycle" />);
-    // The fade affordance itself (a pseudo or sibling element) must be decorative
-    const fade = document.querySelector('[data-testid="stepper-fade"]');
-    expect(fade).toBeInTheDocument();
-    expect(fade?.getAttribute('aria-hidden')).toBe('true');
+    const list = screen.getByRole('list', { name: 'Lifecycle' });
+    // jsdom has no layout: the track is a grid whose columns keep 4rem each and wrap when they do not fit.
+    expect(list).toHaveClass('grid', 'grid-cols-[repeat(auto-fit,minmax(min(100%,4rem),1fr))]');
+    for (const item of screen.getAllByRole('listitem')) expect(item.className).not.toMatch(/min-w-\[88px\]/);
+  });
+
+  it('shows no scroll fade, because nothing is hidden to scroll to (#3589 craft)', () => {
+    render(<LifecycleStepper variant="bar" steps={steps.slice(0, 4)} aria-label="Lifecycle" />);
+    expect(document.querySelector('[data-testid="stepper-fade"]')).toBeNull();
   });
 
   it('preserves all step labels and aria semantics', () => {
