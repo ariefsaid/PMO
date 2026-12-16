@@ -39,3 +39,24 @@ describe('SubtaskDrafts assignee picker (#3551)', () => {
     expect(screen.getByRole('combobox', { name: 'Assignee' })).toHaveTextContent('Sari Surveyor');
   });
 });
+
+describe('SubtaskDrafts optional assignee (FIX-TASK-OPTIONAL-CLEAR)', () => {
+  it('Clear empties the assignee of that row only', async () => {
+    const onChange = vi.fn();
+    render(<SubtaskDraftsEditor drafts={[draft({ assigneeId: 'p1', children: [draft({ key: 'd2', assigneeId: 'p2' })] })]} onChange={onChange} people={people} existing={[]} />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear person' })[1]);
+    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ key: 'd1', assigneeId: 'p1', children: [expect.objectContaining({ key: 'd2', assigneeId: '' })] })]);
+  });
+
+  it('shows a loading and a failed people read in the picker, and Retry calls the retry', async () => {
+    const onRetry = vi.fn();
+    const view = render(<SubtaskDraftsEditor drafts={[draft()]} onChange={vi.fn()} people={[]} peopleStatus="loading" existing={[]} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee' }));
+    expect(screen.queryByText(/No .* found|No matches/i)).toBeNull();
+    view.unmount();
+    render(<SubtaskDraftsEditor drafts={[draft()]} onChange={vi.fn()} people={[]} peopleStatus="error" onRetryPeople={onRetry} existing={[]} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee' }));
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

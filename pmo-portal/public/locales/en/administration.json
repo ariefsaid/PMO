@@ -1046,7 +1046,7 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",

@@ -7,7 +7,7 @@
  * AC-VB-006: tasks entity requires project_id filter; confirm disabled until present.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -52,6 +52,80 @@ describe('#2092 PanelEditorForm — numeric fields get the numeric keyboard', ()
       const field = screen.getByRole('textbox', { name });
       expect(field).toHaveAttribute('inputmode', 'numeric');
     }
+  });
+});
+
+describe('PanelEditorForm — optional whole numbers', () => {
+  const panel = {
+    id: 'panel',
+    primitive: 'DataTable',
+    querySpec: { entity: 'companies' as const, select: ['id'] },
+    layout: { rowSpan: 2 },
+  };
+
+  it.each<[RegExp, string, number]>([
+    [/^limit/i, 'abc', 500],
+    [/^limit/i, '12abc', 500],
+    [/^limit/i, '12.5', 500],
+    [/^limit/i, '0', 500],
+    [/^limit/i, '501', 500],
+    [/^column span/i, 'abc', 4],
+    [/^column span/i, '2px', 4],
+    [/^column span/i, '2.5', 4],
+    [/^column span/i, '-1', 4],
+    [/^column span/i, '5', 4],
+  ])('blocks %s value %s and allows correction', async (name, value, max) => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    openForm({ initialPanel: panel, onConfirm });
+    const input = screen.getByRole('textbox', { name });
+    const confirm = screen.getByRole('button', { name: /update panel/i });
+    const form = input.closest('form')!;
+    expect(confirm).toBeEnabled();
+
+    await user.type(input, value);
+    fireEvent.submit(form);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(`Enter a whole number from 1 to ${max}.`);
+    expect(confirm).toBeDisabled();
+
+    await user.clear(input);
+    await user.type(input, String(max));
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(confirm).toBeEnabled();
+  });
+
+  it('writes numeric values and then omits cleared values while preserving other layout properties', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const filters = [{ column: 'project_manager_id', op: 'eq' as const, value: '$current_user' }];
+    const initialPanel = {
+      ...panel,
+      querySpec: { ...panel.querySpec, entity: 'projects' as const, filters },
+    };
+    const { rerender } = openForm({ initialPanel, onConfirm });
+    const limit = screen.getByRole('textbox', { name: /^limit/i });
+    const span = screen.getByRole('textbox', { name: /^column span/i });
+    await user.type(limit, '12');
+    await user.type(span, '4');
+    await user.click(screen.getByRole('button', { name: /update panel/i }));
+    const submitted = onConfirm.mock.calls[0][0];
+    expect(submitted.querySpec.limit).toBe(12);
+    expect(submitted.querySpec.filters).toEqual(filters);
+    expect(submitted.layout).toEqual({ colSpan: 4, rowSpan: 2 });
+
+    rerender(<PanelEditorForm open initialPanel={submitted} onConfirm={onConfirm} onClose={noop} />);
+    expect(limit).toHaveValue('12');
+    expect(span).toHaveValue('4');
+    await user.clear(limit);
+    await user.clear(span);
+    await user.type(limit, ' ');
+    await user.click(screen.getByRole('button', { name: /update panel/i }));
+    const cleared = onConfirm.mock.calls[1][0];
+    expect(cleared.querySpec).not.toHaveProperty('limit');
+    expect(cleared.querySpec.filters).toEqual(filters);
+    expect(cleared.layout).toEqual({ rowSpan: 2 });
   });
 });
 

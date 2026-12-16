@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { DataTable, type Column } from '../DataTable';
 import { MemoryRouter } from 'react-router';
 import { renderWidget } from '@/src/components/panel/widgets/registry';
@@ -34,6 +35,7 @@ function stubScrollMetrics(
     Object.defineProperty(scrollport, key, {
       configurable: true,
       get: () => metrics[key],
+      ...(key === 'scrollLeft' && { set: (value: number) => { metrics.scrollLeft = value; } }),
     });
   }
   return metrics;
@@ -81,6 +83,69 @@ const columns: Column<Row>[] = [
 // cleared. The desktop module unmounts on that transition, so the report must live
 // at the DataTable owner level, which stays mounted across the switch.
 describe('DataTable overflow lifecycle (responsive switch)', () => {
+  it('offers keyboard scrolling only while the rendered grid overflows', async () => {
+    const user = userEvent.setup();
+    const viewport = stubMatchMedia(true);
+    TestResizeObserver.instances = [];
+    vi.stubGlobal('ResizeObserver', TestResizeObserver);
+    render(<DataTable engine="grid" rows={rows} columns={columns} rowKey={(row) => row.id}
+      rowMenu={() => [{ label: 'Edit', onClick: vi.fn() }]} />);
+
+    const scrollport = screen.getByTestId('dt-table-branch');
+    const table = screen.getByRole('table');
+    const metrics = stubScrollMetrics(scrollport, { scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
+    const observers = TestResizeObserver.instances.filter((entry) => entry.observedElements.includes(scrollport));
+    const resize = () => act(() => observers.forEach((entry) => entry.trigger()));
+    resize();
+    expect(screen.queryByRole('button', { name: /scroll columns/i })).not.toBeInTheDocument();
+    expect(scrollport).not.toHaveAttribute('tabindex');
+
+    // The table expands without a change in viewport width.
+    metrics.scrollWidth = 500;
+    resize();
+    const left = screen.getByRole('button', { name: 'Scroll columns left' });
+    const right = screen.getByRole('button', { name: 'Scroll columns right' });
+    expect(observers.some((entry) => entry.observedElements.includes(table))).toBe(true);
+    expect(right).toHaveAttribute('aria-controls', scrollport.id);
+    expect(left).toHaveAttribute('aria-disabled', 'true');
+
+    // Pinned identity and actions reduce the width of the visible middle.
+    const [identity, actions] = table.querySelectorAll<HTMLElement>('thead [data-pinned]');
+    Object.defineProperty(identity, 'offsetWidth', { value: 120 });
+    Object.defineProperty(actions, 'offsetWidth', { value: 40 });
+    await user.tab();
+    expect(left).toHaveFocus();
+    await user.tab();
+    expect(right).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(scrollport.scrollLeft).toBe(140);
+    await user.keyboard(' ');
+    expect(scrollport.scrollLeft).toBe(200);
+    expect(right).toHaveFocus();
+    expect(right).toHaveAttribute('aria-disabled', 'true');
+    expect(left).toHaveAttribute('aria-disabled', 'false');
+
+    metrics.scrollLeft = 40;
+    fireEvent.scroll(scrollport);
+    expect(right).toHaveAttribute('aria-disabled', 'false');
+    await user.tab({ shift: true });
+    expect(left).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(scrollport.scrollLeft).toBe(0);
+
+    metrics.clientWidth = 500;
+    resize();
+    expect(screen.queryByRole('button', { name: /scroll columns/i })).not.toBeInTheDocument();
+    expect(scrollport).not.toHaveAttribute('tabindex');
+
+    metrics.clientWidth = 300;
+    resize();
+    expect(screen.getByRole('button', { name: 'Scroll columns right' })).toBeInTheDocument();
+    act(() => viewport.setDesktop(false));
+    expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /scroll columns/i })).not.toBeInTheDocument();
+  });
+
   it('reports onOverflowChange(false) at an initial mobile render so a consumer mask never mounts over cards', () => {
     const onOverflowChange = vi.fn();
     stubMatchMedia(false);

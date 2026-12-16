@@ -30,6 +30,9 @@
     "short": "Verified {{verified}} of {{needed}} needed"
   },
   "chooseBackcharge": "Choose one",
+  "backchargeNoun": "backcharge",
+  "moreBackcharges": "Show more backcharges",
+  "noAvailableBackcharges": "No eligible backcharges for this certificate.",
   "chooseItem": "Choose an item",
   "choosePo": "Choose a purchase order",
   "clearFilter": "Show all",

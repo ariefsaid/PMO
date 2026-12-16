@@ -1043,7 +1043,7 @@
     "codeAuto": "Diberikan otomatis jika dikosongkan",
     "jobTitle": "Jabatan",
     "user": "Pengguna aplikasi (opsional)",
-    "userPlaceholder": "Bukan pengguna aplikasi",
+    "userUnavailable": "Nama pengguna tidak tersedia", "nameLoading": "Memuat nama…", "userPlaceholder": "Bukan pengguna aplikasi",
     "userSearch": "Cari pengguna",
     "edit": "Ubah",
     "editLabel": "Ubah {{name}}",

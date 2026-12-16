@@ -1074,6 +1074,7 @@
     "inTransit_other": "{{count}} stock transfers are in transit. Switch back to one step after they are received or recalled."
   },
   "workOrderTransfer": {
+    "recorded": "Recorded",
     "title": "Move leftover between work orders",
     "detailTitle": "Work-order transfer",
     "intro": "Leftover material moves from one work order to another as one document. The first work order is credited and the second is charged; the stock stays where it is.",

@@ -1,5 +1,5 @@
 import type {
-  BackchargeRow, BillCertificateInput, BillResult, CertificateFilters, CertificateRow, CertificateView, RateLineRow,
+  BackchargeRow, BillCertificateInput, BillResult, CertificateFilters, CertificateRow, CertificateView, OpenBackchargeScope, RateLineRow,
   RecordBackchargeInput, SetRateInput, SubcontractPoOption,
 } from '@/src/lib/db/subcontractCertificates';
 
@@ -17,7 +17,7 @@ export interface SubcontractCertificateRepository {
   prepareAcceptance(certificateId: string): Promise<string>;
   recordBackcharge(input: RecordBackchargeInput): Promise<string>;
   setBackcharge(certificateId: string, backchargeId: string, include: boolean): Promise<void>;
-  openBackcharges(vendorId: string, projectId: string): Promise<BackchargeRow[]>;
+  openBackcharges(scope: OpenBackchargeScope): Promise<BackchargeRow[]>;
   rateLines(vendorId?: string): Promise<RateLineRow[]>;
   setRate(input: SetRateInput): Promise<string>;
   subcontractPos(): Promise<SubcontractPoOption[]>;

@@ -70,6 +70,7 @@
     "taxDeposit": "Tax deposit"
   },
   "list": {
+    "origin": "Source",
     "emptySub": "Journals appear here for the selected dates.",
     "searchPlaceholder": "Search journals…",
     "searchAria": "Search journals",

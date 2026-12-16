@@ -1074,6 +1074,7 @@
     "inTransit_other": "{{count}} transfer stok sedang dalam perjalanan. Kembali ke satu langkah setelah diterima atau ditarik."
   },
   "workOrderTransfer": {
+    "recorded": "Tercatat",
     "title": "Pindahkan sisa material antar $t(common:terms.clientWorkOrder)",
     "detailTitle": "Transfer antar $t(common:terms.clientWorkOrder)",
     "intro": "Sisa material berpindah dari satu $t(common:terms.clientWorkOrder) ke $t(common:terms.clientWorkOrder) lain dalam satu dokumen. $t(common:terms.clientWorkOrder) pertama dikreditkan dan yang kedua dibebani; stok tetap di tempatnya.",

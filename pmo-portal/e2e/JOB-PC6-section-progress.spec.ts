@@ -44,7 +44,7 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     const boq = await db.from('boq_items').insert({ org_id: ORG_ID, project_id: wo.projectId, item_code: run, description: 'Measured work', unit: 'm', quantity: 100, rate: 5 }).select('id').single();
     if (boq.error) throw boq.error;
     boqId = boq.data.id;
-    const line = await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: wo.workOrderId, boq_item_id: boqId, quantity: 100 });
+    const line = await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: wo.workOrderId, boq_item_id: boqId, quantity: 100 }).select('id').single();
     if (line.error) throw line.error;
     await planner.signIn(page);
     await openFixtureWorkOrder(page, wo);
@@ -67,10 +67,11 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/i);
     reportId = new URL(page.url()).pathname.split('/').pop()!;
     await page.getByRole('button', { name: 'Add progress' }).click();
-    const contractItem = page.getByLabel('Contract item', { exact: true });
-    await contractItem.selectOption({ label: `${run} · Measured work` });
-    const contractItemId = await contractItem.inputValue();
-    expect(contractItemId).not.toBe('');
+    const contractItemLabel = `${run} · Measured work`;
+    const progress = page.getByTestId('dsr-progress');
+    await pickComboboxOption(progress, page, /^Contract item$/, new RegExp(`^${contractItemLabel}$`), run);
+    const contractItem = progress.getByRole('combobox', { name: 'Contract item', exact: true });
+    await expect(contractItem).toHaveText(contractItemLabel);
     const sectionPicker = page.getByLabel('Section', { exact: true });
     await sectionPicker.selectOption({ label: 'A · Front A' });
     const sectionAId = await sectionPicker.inputValue();
@@ -84,7 +85,10 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(visibleToast(page, 'Draft saved')).toBeVisible();
     await page.reload();
-    await expect(contractItem).toHaveValue(contractItemId);
+    await expect(contractItem).toHaveText(contractItemLabel);
+    const savedProgress = await db.from('dsr_progress_lines').select('work_order_line_id').eq('report_id', reportId).single();
+    if (savedProgress.error) throw savedProgress.error;
+    expect(savedProgress.data.work_order_line_id).toBe(line.data.id);
     await expect(sectionPicker).toHaveValue(sectionAId);
     await expect(quantity).toHaveValue('12.5');
     await expect(paperPhoto).toBeVisible();

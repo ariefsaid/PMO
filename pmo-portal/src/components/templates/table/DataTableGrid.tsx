@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   useTable,
   type ColumnDef,
@@ -15,6 +15,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from '@/src/lib/ui/cn';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from '@/src/components/blocks/RowOpenControl';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
@@ -185,14 +186,51 @@ export function DataTableGrid<Row>({
   // Fit flexible columns to the scroller, retaining room for unwrapped figures and dates.
   // When those columns need more space, the table scrolls within its card.
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerId = useId();
   const [available, setAvailable] = useState<number>();
+  const [scrollEdges, setScrollEdges] = useState({ left: false, right: false });
+  const updateScrollEdges = useCallback((scroller: HTMLDivElement) => {
+    const { clientWidth, scrollWidth, scrollLeft } = scroller;
+    const max = scrollWidth - clientWidth;
+    const overflowing = clientWidth > 0 && max > 1;
+    const left = overflowing && scrollLeft > 0.5;
+    const right = overflowing && max - scrollLeft > 0.5;
+    setScrollEdges((current) => current.left === left && current.right === right ? current : { left, right });
+  }, []);
+
   useEffect(() => {
     const element = scrollerRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || undefined));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    if (!element) return;
+    const update = () => {
+      setAvailable(element.clientWidth || undefined);
+      updateScrollEdges(element);
+    };
+    const onScroll = () => updateScrollEdges(element);
+    const tableElement = element.querySelector('table');
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    observer?.observe(element);
+    if (tableElement) observer?.observe(tableElement);
+    if (!observer) window.addEventListener('resize', update);
+    element.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', update);
+      element.removeEventListener('scroll', onScroll);
+    };
+  }, [updateScrollEdges]);
+
+  const scrollColumns = (direction: -1 | 1) => {
+    const element = scrollerRef.current;
+    if (!element) return;
+    const pinned = Array.from(element.querySelectorAll<HTMLElement>('thead th[data-pinned]'))
+      .reduce((width, header) => width + header.offsetWidth, 0);
+    // Advance at most the uncovered viewport width so a pinned column never causes us to skip cells.
+    const step = Math.max(1, element.clientWidth - pinned);
+    const max = element.scrollWidth - element.clientWidth;
+    element.scrollLeft = Math.max(0, Math.min(max, element.scrollLeft + direction * step));
+    updateScrollEdges(element);
+  };
   const measuredColumns = useMemo(() => columns.map((col) => ({ key: col.key, unwrapped: col.kind === 'date' || isNumericColumn(col) })), [columns]);
   const contentWidths = useUnwrappedColumnWidths(scrollerRef, measuredColumns, rows, t);
   const fittedSizing = useMemo(() => {
@@ -408,8 +446,30 @@ export function DataTableGrid<Row>({
         width: 'fixed',
       }}
     >
+      {(scrollEdges.left || scrollEdges.right) && (
+        <div className="flex justify-end gap-1 border-b border-border bg-card px-[var(--table-cell-inset)] py-1 print:hidden">
+          {([
+            { direction: -1, available: scrollEdges.left, label: t('ui:table.grid.scrollLeft', 'Scroll columns left') },
+            { direction: 1, available: scrollEdges.right, label: t('ui:table.grid.scrollRight', 'Scroll columns right') },
+          ] as const).map(({ direction, available: canScroll, label }) => (
+            <Button
+              key={direction}
+              variant="outline"
+              iconOnly
+              title={label}
+              aria-label={label}
+              aria-controls={scrollerId}
+              aria-disabled={!canScroll}
+              className="aria-disabled:opacity-50"
+              onClick={() => { if (canScroll) scrollColumns(direction); }}
+            >
+              <ChevronRightIcon aria-hidden="true" className={direction === -1 ? 'rotate-180' : undefined} />
+            </Button>
+          ))}
+        </div>
+      )}
       {/* Native horizontal overflow keeps wide tables reachable; normal lists grow with the page. */}
-      <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
+      <div id={scrollerId} ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'min-w-0 w-full max-w-full overflow-x-auto overflow-y-auto',
         // PMO theme tokens are HSL channels. ReUI needs resolved colors to mask cells that scroll under a pin.
         '[--data-grid-surface:hsl(var(--card))] [&_tr:not([data-row-id^=group]):hover>td[data-pinned]]:bg-[color:color-mix(in_oklab,hsl(var(--muted))_40%,hsl(var(--card)))]',
