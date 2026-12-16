@@ -2,6 +2,8 @@
 -- (name, short_name, code) read under the caller's own project visibility. Nothing else changes.
 -- Built on 2992, the current definition (it chooses the candidate source by price visibility).
 -- Rollback: rollback/3013_home_procurement_project_identity_down.sql.
+-- drops: my_home_needs(user_role,boolean) | "select p.id, p.title, p.total_value, p.currency, p.created_at, p.requested_by_id" | include the same row's project_id for its display identity lookup
+-- drops: my_home_needs(user_role,boolean) | "jsonb_build_object('requested_by', jsonb_build_object('full_name', p.full_name))) order by w.id), '[]') into v_part" | retain the requester and add the project display identity visible to this caller
 create or replace function public.my_home_needs(p_home_role user_role default null, p_waits_only boolean default false)
 returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare
