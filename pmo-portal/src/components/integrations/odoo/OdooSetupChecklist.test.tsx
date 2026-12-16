@@ -16,7 +16,9 @@ const h = vi.hoisted(() => ({
   journals: { data: { rows: [{ external_id: '7', name: 'Miscellaneous Operations', code: 'MISC', attrs: { type: 'general' } }], total: 1 }, isError: false, isPending: false },
   setDesk: vi.fn(),
   searchJournals: vi.fn(),
+  listMaster: vi.fn(),
 }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { odoo: { listMasterRecords: (...a: unknown[]) => h.listMaster(...a) } } }));
 vi.mock('@/src/hooks/useOdoo', () => ({
   useOdooConnection: () => h.conn,
   useOdooJournalProposal: () => h.proposal,
@@ -43,6 +45,10 @@ const render = (ui: ReactElement) => renderUi(
 );
 afterEach(cleanup);
 beforeEach(() => {
+  h.listMaster.mockImplementation(async (input: { search?: string }) => {
+    const rows = h.accounts.data.rows.filter((r) => !input.search || r.name.toLowerCase().includes(input.search.toLowerCase()) || r.code.includes(input.search));
+    return { rows, total: rows.length };
+  });
   h.searchJournals.mockImplementation(async (term: string, offset: number) => {
     const rows = h.journals.data.rows.filter((row) => row.name.includes(term) || row.code.includes(term))
       .map((row) => ({ id: row.external_id, name: row.name }));
@@ -193,9 +199,23 @@ describe('AC-OPP-081 / P8-T5 the payment journal default', () => {
     render(<OdooSetupChecklist />);
     const row = item('Payment journal');
     expect(within(row).getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Payment journal' }), '4');
+    await pickOption(within(row).getByRole('combobox', { name: 'Payment journal' }), /Petty cash/);
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
     expect(h.save).toHaveBeenCalledWith({ default_payment_journal_id: '4' });
+  });
+
+  it('with several journals the choice can be searched, and the saved id is the chosen one', async () => {
+    h.conn.data = read({});
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: String(100 + i), code: `B${i}`, name: `Bank ${i}` }));
+    h.proposal.data = { journal: { state: 'choose', candidates: many, current: null } };
+    h.save.mockResolvedValue({ saved: true });
+    render(<OdooSetupChecklist />);
+    const row = item('Payment journal');
+    await userEvent.click(within(row).getByRole('combobox', { name: 'Payment journal' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'Bank 37');
+    await userEvent.click(await screen.findByRole('option', { name: /Bank 37/ }));
+    await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(h.save).toHaveBeenCalledWith({ default_payment_journal_id: '137' });
   });
 
   it('a save Odoo or the database refuses says so instead of doing nothing', async () => {
@@ -224,15 +244,29 @@ describe('AC-OPP-081 / P8-T5 the payment journal default', () => {
   });
 });
 
+it('an account found by searching the server is saved with its mirror id', async () => {
+  h.can.setValue = true;
+  h.conn.data = read({});
+  h.proposal.data = { journal: { state: 'none', candidates: [], current: null } };
+  h.save.mockResolvedValue({ saved: true });
+  render(<OdooSetupChecklist />);
+  await userEvent.click(screen.getByRole('combobox', { name: 'Tax-prepaid account' }));
+  await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'prepay');
+  await userEvent.click(await screen.findByRole('option', { name: /Tax Prepayments/ }));
+  expect(h.listMaster).toHaveBeenCalledWith(expect.objectContaining({ kind: 'account', search: 'prepay' }));
+  await userEvent.click(within(item('Tax-prepaid account')).getByRole('button', { name: 'Save' }));
+  expect(h.save).toHaveBeenCalledWith({ tax_prepaid_account_id: '88' });
+});
+
 it('AC-OCI-091 saves the account defaults using the mirror ids', async () => {
   h.can.setValue = true;
   h.conn.data = read({});
   h.proposal.data = { journal: { state: 'none', candidates: [], current: null } };
   h.save.mockResolvedValue({ saved: true });
   render(<OdooSetupChecklist />);
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Customer-advance account' }), '210');
+  await pickOption(screen.getByRole('combobox', { name: 'Customer-advance account' }), /Advance Liability/);
   await userEvent.click(within(item('Customer-advance account')).getByRole('button', { name: 'Save' }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tax-prepaid account' }), '88');
+  await pickOption(screen.getByRole('combobox', { name: 'Tax-prepaid account' }), /Tax Prepayments/);
   await userEvent.click(within(item('Tax-prepaid account')).getByRole('button', { name: 'Save' }));
   expect(h.save).toHaveBeenNthCalledWith(1, { customer_advance_account_ref: 'account.account:210' });
   expect(h.save).toHaveBeenNthCalledWith(2, { tax_prepaid_account_id: '88' });

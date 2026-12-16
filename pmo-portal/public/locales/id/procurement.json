@@ -751,7 +751,8 @@
       "label": "Bayar dari",
       "default": "Jurnal bawaan",
       "emptyReason": "Belum ada jurnal pembayaran yang dibaca dari Odoo.",
-      "staleReason": "Daftar jurnal terakhir dibaca {{age}}; segarkan koneksi Odoo terlebih dahulu."
+      "staleReason": "Daftar jurnal terakhir dibaca {{age}}; segarkan koneksi Odoo terlebih dahulu.",
+      "saved": "Jurnal tersimpan {{id}}"
     },
     "accounts": {
       "choose": "Pilih akun",
@@ -770,6 +771,11 @@
       "fullUnavailable": "Jumlah per baris disimpan, tetapi tidak dapat dikirim selama penerimaan tingkat baris tidak tersedia. Kosongkan untuk menerima semua yang masih terbuka.",
       "retry": "Coba lagi",
       "clearAll": "Kosongkan jumlah dan terima semua yang masih terbuka"
+    },
+    "directory": {
+      "errorReason": "Daftar tidak dapat dibaca. Coba lagi.",
+      "retry": "Coba lagi",
+      "more": "Tampilkan lebih banyak"
     }
   },
   "approvalQueue": {

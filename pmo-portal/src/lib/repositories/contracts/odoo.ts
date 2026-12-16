@@ -30,6 +30,8 @@ export interface ListMasterInput {
   warehouseIds?: string[];
   /** Only journals of this Odoo type (`general` for desk entries, #895). */
   journalType?: string;
+  /** Only journals of these Odoo types (`bank` and `cash` for a payment), filtered before the page window. */
+  journalTypes?: string[];
 }
 
 export interface OdooConnectionRead {

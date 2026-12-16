@@ -751,7 +751,8 @@
       "label": "Pay from",
       "default": "Default journal",
       "emptyReason": "No payment journals have been read from Odoo yet.",
-      "staleReason": "The journal list was last read {{age}}; refresh the Odoo connection first."
+      "staleReason": "The journal list was last read {{age}}; refresh the Odoo connection first.",
+      "saved": "Saved journal {{id}}"
     },
     "accounts": {
       "choose": "Choose an account",
@@ -770,6 +771,11 @@
       "fullUnavailable": "Line quantities are kept, but they cannot be submitted while line-level receipts are unavailable. Clear them to receive everything still open.",
       "retry": "Retry",
       "clearAll": "Clear quantities and receive all open items"
+    },
+    "directory": {
+      "errorReason": "The list could not be read. Try again.",
+      "retry": "Try again",
+      "more": "Show more"
     }
   },
   "approvalQueue": {
