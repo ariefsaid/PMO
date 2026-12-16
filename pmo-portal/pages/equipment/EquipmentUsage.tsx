@@ -481,7 +481,7 @@ const EquipmentUsagePage: React.FC = () => {
                     value={draftRow.assetId} selectedOption={assetOptions.find((o) => o.value === draftRow.assetId) ?? null}
                     loadOptions={() => Promise.resolve(assetOptions)} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} /></div>
                   <div className="w-64"><ProjectSearchField label={t('equipment:usage.rowProject', 'Project')} required noneLabel={t('equipment:usage.projectPlaceholder', 'Choose a project')}
-                    value={draftRow.projectId} selected={projectById.get(draftRow.projectId) ?? null} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>
+                    value={draftRow.projectId ?? ''} selected={draftRow.projectId ? projectById.get(draftRow.projectId) ?? null : null} onChange={(v) => setDraftRow((d) => ({ ...d, projectId: v }))} /></div>
                   <div className="w-36"><SelectField label={t('equipment:usage.rowKind', 'Kind')} value={draftRow.kind} onChange={(v) => setDraftRow((d) => ({ ...d, kind: v as Kind }))}
                     options={[{ value: 'work', label: t('equipment:usage.kindWork', 'Work') }, { value: 'standby', label: t('equipment:usage.kindStandby', 'Standby') }]} /></div>
                   <CostAttributionFields idPrefix="equipment-row" itemClassName="w-64" projectId={draftRow.projectId} value={draftRow.attribution}
