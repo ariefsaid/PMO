@@ -43,7 +43,7 @@ export const OpenRequestsSection: React.FC<{ floatId: string; currency: string; 
         title={title}
         primaryAction={requests.length > 0 ? (
           <CanWrite entity="imprestPlan" action="create">
-            <Button variant="outline" size="sm" disabled={reason !== null} onClick={() => onStartPlan(seed.lines)}>
+            <Button variant="outline" size="sm" disabled={reason !== null} title={reason ?? undefined} aria-describedby={reason ? 'open-requests-reason' : undefined} onClick={() => onStartPlan(seed.lines)}>
               {t('imprest:open.startPlan', 'Start the plan from these')}
             </Button>
           </CanWrite>
@@ -58,13 +58,13 @@ export const OpenRequestsSection: React.FC<{ floatId: string; currency: string; 
             : <DataTable<OpenRequest> {...list.tableProps} rowKey={(r) => r.id}
               emptyTitle={t('imprest:open.emptyTitle', 'No open purchase requests')}
               emptySub={t('imprest:open.empty', "No open purchase requests on this site's project. Project members raise one under Procurement, and it shows here until it is ordered.")} />}
-        {reason && <div className="px-[var(--panel-inset)] pt-2 text-control text-muted-foreground" data-testid="open-requests-reason">{pricesHidden && <WithheldPrice />}{reason}</div>}
+        {reason && <div id="open-requests-reason" className="px-[var(--panel-inset)] py-2.5 text-control text-muted-foreground" data-testid="open-requests-reason">{pricesHidden && <WithheldPrice />}{reason}</div>}
         {!reason && seed.skipped > 0 && (
-          <p className="px-[var(--panel-inset)] pt-2 text-control text-muted-foreground" data-testid="open-requests-skipped">
+          <p className="px-[var(--panel-inset)] py-2.5 text-control text-muted-foreground" data-testid="open-requests-skipped">
             {t('imprest:open.skipped', '{{count}} request(s) with no purpose, no visible price or another currency are not counted in the plan.', { count: seed.skipped })}
           </p>
         )}
-        {q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] pt-2 text-control text-muted-foreground">
+        {q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] py-2.5 text-control text-muted-foreground">
           {t('imprest:open.truncated', 'Showing the first {{count}} lines only.', { count: OPEN_REQUEST_LIMIT })}
         </p>}
       </ListPage>
