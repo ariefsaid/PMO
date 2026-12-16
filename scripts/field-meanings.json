@@ -499,9 +499,89 @@
         "export": "DeferredAccountMenu",
         "loads": "AccountMenu"
       }
+    },
+    {
+      "file": "pmo-portal/src/components/equipment/AssetSearchField.tsx",
+      "key": "value",
+      "assetPicker": "shared",
+      "expect": {
+        "owner": "AssetSearchField"
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/EquipmentUsage.tsx",
+      "key": "assetFilter",
+      "assetPicker": "register",
+      "expect": {
+        "owner": "EquipmentUsagePage",
+        "value": "assetFilter",
+        "onChange": "(v) => setAssetFilter(v)",
+        "module": "equipment",
+        "flow": [
+          "setFilter('asset', next ?? '')",
+          "useEquipmentUsage({ from: weekStart, to: weekEnd, ...(assetFilter ? { assetId: assetFilter } : {}) })"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/EquipmentUsage.tsx",
+      "key": "assetId",
+      "assetPicker": "register",
+      "expect": {
+        "owner": "EquipmentUsagePage",
+        "value": "draftRow.assetId",
+        "onChange": "(v) => setDraftRow((d) => ({ ...d, assetId: v }))",
+        "module": "equipment",
+        "required": true,
+        "flow": [
+          "setAdded((rows) => [...rows, { assetId: draftRow.assetId!, projectId: draftRow.projectId!, kind: draftRow.kind, attribution: draftRow.attribution }])",
+          "save.mutateAsync(input)"
+        ],
+        "destination": {
+          "variable": "input",
+          "type": "UsageInput",
+          "key": "asset_id",
+          "value": "row.assetId"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/pages/equipment/RentalInvoiceCheck.tsx",
+      "key": "asset",
+      "assetPicker": "rented",
+      "expect": {
+        "owner": "RentalInvoiceCheck",
+        "value": "asset || null",
+        "onChange": "(v) => { clear(); setAsset(v ?? ''); }",
+        "module": "equipment",
+        "rentedOnly": true,
+        "flow": [
+          "check.mutateAsync({ assetId: asset, from, to, invoice: amount, reason: includeReason ? reason : undefined })"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/work-order-detail/WorkOrderEquipmentSection.tsx",
+      "key": "picked",
+      "assetPicker": "unassigned",
+      "expect": {
+        "owner": "WorkOrderEquipmentSection",
+        "value": "picked",
+        "onChange": "(assetId) => setPicked(assetId)",
+        "module": "workOrders",
+        "excludeIds": "takenIds",
+        "scopeFlow": [
+          "const q = useWorkOrderEquipment(workOrderId);",
+          "const rows = useMemo(() => q.data?.rows ?? [], [q.data]);",
+          "const takenIds = useMemo(() => rows.map((row) => row.asset_id), [rows]);"
+        ],
+        "flow": [
+          "assign.mutateAsync({ work_order_id: workOrderId, asset_id: picked })"
+        ]
+      }
     }
   ],
-  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition.",
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source.",
   "numeric": {
     "keys": [
       "quantity",
@@ -529,5 +609,24 @@
       "date",
       "dueDate"
     ]
+  },
+  "assetPicker": {
+    "file": "pmo-portal/src/components/equipment/AssetSearchField.tsx",
+    "component": "AssetSearchField",
+    "control": "pmo-portal/src/components/blocks/fields/index.ts",
+    "hook": {
+      "file": "pmo-portal/src/hooks/useEquipmentAssetSearch.ts",
+      "name": "useEquipmentAssetSearch"
+    },
+    "repository": {
+      "index": "pmo-portal/src/lib/repositories/index.ts",
+      "file": "pmo-portal/src/lib/repositories/equipment.ts",
+      "export": "equipmentRepository"
+    },
+    "source": {
+      "file": "pmo-portal/src/lib/db/equipment.ts",
+      "method": "searchAssetPickerOptions",
+      "table": "equipment_assets"
+    }
   }
 }

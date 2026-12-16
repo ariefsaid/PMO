@@ -205,3 +205,76 @@ test('a changed text-size vocabulary reaches the profile and all lazy mounts', (
   assert.deepEqual(sizes.map((r) => r.file).sort(), [PROFILE, ACCOUNT, CONTEXT_BAR, RAIL, APP_SHELL].sort());
   for (const r of sizes) assert.ok(result.affectedRecords.includes(`${r.file}:${r.line}`));
 });
+
+const ASSET_PICKER = 'pmo-portal/src/components/equipment/AssetSearchField.tsx';
+const ASSET_SEARCH = 'pmo-portal/src/hooks/useEquipmentAssetSearch.ts';
+const ASSET_DAL = 'pmo-portal/src/lib/db/equipment.ts';
+const ASSET_REPO = 'pmo-portal/src/lib/repositories/equipment.ts';
+const USAGE = 'pmo-portal/pages/equipment/EquipmentUsage.tsx';
+const RENTAL = 'pmo-portal/pages/equipment/RentalInvoiceCheck.tsx';
+const ORDER = 'pmo-portal/pages/work-order-detail/WorkOrderEquipmentSection.tsx';
+const assetFiles = [ASSET_PICKER, USAGE, RENTAL, ORDER];
+const scanAssets = (edits, files = assetFiles) => scanPreferences(edits, files);
+
+test('the shared asset picker and four callers prove server search, equipment IDs and per-use scope', () => {
+  const result = scanAssets();
+  assert.deepEqual(result.staleBindings, []);
+  const uses = result.records.filter((r) => r.assetPicker);
+  assert.deepEqual(uses.map((r) => r.scope).sort(), ['register', 'register', 'rented', 'shared', 'unassigned']);
+  assert.ok(uses.every((r) => r.status === 'ok' && r.searchMode === 'server' &&
+    r.entity === 'equipmentAsset' && r.stores === 'id' && r.source === 'useEquipmentAssetSearch' &&
+    r.dependsOn.includes(ASSET_DAL)));
+});
+
+test('a native select or text input cannot replace a declared asset search field', () => {
+  for (const tag of ['select', 'input', 'TextField']) {
+    const result = scanAssets({
+      [RENTAL]: (source) => replaceSource(source, '<AssetSearchField rentedOnly', `<${tag} rentedOnly`),
+    });
+    assert.equal(result.records.find((r) => r.file === RENTAL && r.assetPicker)?.rule, 'wrong-asset-control');
+  }
+  const result = scanAssets({ [ASSET_PICKER]: (source) => replaceSource(source, 'serverSearch={{', 'options={{') });
+  assert.ok(result.records.filter((r) => r.assetPicker).every((r) => r.rule === 'wrong-asset-search'));
+});
+
+test('asset source and option identity are checked through the repository and query, including when only a caller is scanned', () => {
+  for (const [file, search, replacement, rule] of [
+    [ASSET_PICKER, 'value: a.id', 'value: a.name', 'wrong-asset-identity'],
+    [ASSET_PICKER, 'onChange(v, row)', 'onChange(row?.name ?? null, row)', 'wrong-asset-identity'],
+    [ASSET_REPO, 'dal.searchAssetPickerOptions(input)', 'dal.listAssets(input.offset)', 'wrong-asset-source'],
+    [ASSET_DAL, "client.from('equipment_assets').select(ASSET_PICKER_COLUMNS)", "client.from('other_assets').select(ASSET_PICKER_COLUMNS)", 'wrong-asset-source'],
+  ]) {
+    const result = scanAssets({ [file]: (source) => replaceSource(source, search, replacement) }, [RENTAL]);
+    assert.equal(result.records.find((r) => r.assetPicker)?.rule, rule);
+  }
+});
+
+test('asset scope cannot be dropped by the caller, shared field, hook or DAL', () => {
+  for (const [file, search, replacement, scope] of [
+    [RENTAL, ' rentedOnly module=', ' module=', 'rented'],
+    [ORDER, 'excludeIds={takenIds}', 'excludeIds={[]}', 'unassigned'],
+    [ORDER, 'rows.map((row) => row.asset_id)', 'rows.map((row) => row.id)', 'unassigned'],
+    [USAGE, "required module=\"equipment\"", 'module="equipment"', 'register'],
+    [ASSET_PICKER, '{ rentedOnly, excludeIds }', '{ rentedOnly }', 'rented'],
+    [ASSET_SEARCH, "excludeIds: excludedKey.split(',')", 'excludeIds: []', 'unassigned'],
+    [ASSET_DAL, ".is('archived_at', null);\n  if (input.ownership)", ";\n  if (input.ownership)", 'rented'],
+  ]) {
+    const result = scanAssets({ [file]: (source) => replaceSource(source, search, replacement) });
+    assert.ok(result.records.some((r) => r.assetPicker && r.scope === scope && r.rule === 'wrong-asset-scope'), file);
+  }
+});
+
+test('asset consumers forward the chosen ID to their typed destinations and new callers remain open', () => {
+  const wrongWrite = scanAssets({
+    [ORDER]: (source) => replaceSource(source, 'asset_id: picked', 'asset_id: notice'),
+    [USAGE]: (source) => replaceSource(source, '({ ...d, assetId: v })', '({ ...d, assetId: "machine name" })'),
+  });
+  assert.equal(wrongWrite.records.filter((r) => r.assetPicker && r.rule === 'wrong-asset-identity').length, 2);
+  const extra = 'pmo-portal/pages/equipment/NewAssetUse.tsx';
+  const result = scanAssets({
+    [extra]: () => `import { AssetSearchField as Pick } from '@/src/components/equipment/AssetSearchField';
+      export const NewAssetUse = () => <Pick value={id} onChange={setId} module="equipment" />;`,
+  }, [extra]);
+  assert.equal(result.records[0]?.rule, 'unregistered-asset-picker');
+  assert.equal(result.records[0]?.status, 'unknown');
+});

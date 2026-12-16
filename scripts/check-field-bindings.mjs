@@ -558,13 +558,14 @@ function radioChoices(el, tag) {
   return { values, source: sources.size === 1 ? [...sources][0] : null, generated };
 }
 
-function writesSelectedValue(handler, writer) {
-  if (ident(handler) === writer) return true;
+function writesSelectedValue(handler, writer, extraArgs = []) {
+  if (ident(handler) === writer) return extraArgs.length === 0;
   if (!handler || !(ts.isArrowFunction(handler) || ts.isFunctionExpression(handler))) return false;
   const param = ident(handler.parameters[0]?.name);
   const calls = nodes(handler.body, (n) => ts.isCallExpression(n) && ident(n.expression) === writer);
-  return Boolean(param && calls.length === 1 && calls[0].arguments.length === 1 &&
-    ident(unwrap(calls[0].arguments[0])) === param);
+  return Boolean(param && calls.length === 1 && calls[0].arguments.length === 1 + extraArgs.length &&
+    ident(unwrap(calls[0].arguments[0])) === param &&
+    extraArgs.every((name, index) => ident(unwrap(calls[0].arguments[index + 1])) === name));
 }
 
 function preferenceState(info, ctx, key, expect) {
@@ -622,6 +623,170 @@ function classifyPreference(binding, r, n, attrs, info, ctx) {
   }
   return { ...data, status: 'ok', rule: 'governed-preference', reason: `options match ${vocabulary.type} and write ${key}`,
     source: choices.source, values: choices.values, generated: choices.generated };
+}
+
+// Compare parsed syntax for the equipment proof. Labels, comments, spacing and source
+// positions do not participate. Scope the evidence to the function or property it describes.
+function shape(n) {
+  if (!n) return null;
+  if (ts.isStringLiteral(n)) return [n.kind, n.text];
+  const children = [];
+  ts.forEachChild(n, (child) => { children.push(shape(child)); });
+  if (ts.isVariableDeclarationList(n)) return [n.kind, n.flags & ts.NodeFlags.BlockScoped, children];
+  if (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) return [n.kind, n.operator, children];
+  return [n.kind, children.length ? children : n.getText().trim()];
+}
+
+function parseEvidence(source) {
+  return ts.createSourceFile('evidence.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS).statements[0];
+}
+
+const signature = (n) => JSON.stringify(shape(unwrap(n)));
+const parseExpression = (source) => unwrap(parseEvidence(`(${source});`).expression);
+const matchesExpression = (n, source) => signature(n) === signature(parseExpression(source));
+const hasExpression = (root, source) => {
+  const expr = parseExpression(source);
+  const expected = signature(expr);
+  return nodes(root, (n) => n.kind === expr.kind && signature(n) === expected).length > 0;
+};
+const hasStatement = (root, source) => {
+  const statement = parseEvidence(source);
+  const expected = signature(statement);
+  return nodes(root, (n) => n.kind === statement.kind && signature(n) === expected).length > 0;
+};
+
+function property(object, name) {
+  const n = unwrap(object);
+  if (!n || !ts.isObjectLiteralExpression(n)) return null;
+  const props = n.properties.filter((p) => p.name && (ident(p.name) ?? string(p.name)) === name);
+  if (props.length !== 1) return null;
+  return ts.isPropertyAssignment(props[0]) ? props[0].initializer
+    : ts.isShorthandPropertyAssignment(props[0]) ? props[0].name : null;
+}
+
+function importedFrom(info, local, exported, file, reader) {
+  const imp = info?.imports.get(local);
+  return imp?.name === exported && resolveImport(imp.spec, info.file, reader) === file;
+}
+
+function verifyAssetSearch(asset, ctx) {
+  const { reader, memo } = ctx;
+  const { hook, repository, source } = asset;
+  const files = [asset.file, asset.control, hook.file, repository.index, repository.file, source.file];
+  const mismatch = (rule, reason) => ({ status: 'invalid', rule, reason, files });
+  const read = (file) => analyseFile(file, reader, memo);
+  const picker = read(asset.file);
+  const component = stripWrapperCall(picker?.comps.get(asset.component));
+  const el = opening(unwrap(returned(component?.body)));
+  const tag = el?.tagName.getText();
+  const attrs = el && jsxAttrs(el);
+  const server = unwrap(attrs?.serverSearch?.expression);
+  const wiring = { options: 'options', onQueryChange: 'search.onQueryChange', onOpenChange: 'search.onOpenChange',
+    hasMore: 'search.hasMore', onLoadMore: 'search.onLoadMore' };
+  if (!importedFrom(picker, tag, 'Combobox', asset.control, reader) || attrs.__spread || attrs.options || attrs.loadOptions ||
+      !server || !ts.isObjectLiteralExpression(server) || server.properties.some(ts.isSpreadAssignment) ||
+      !Object.entries(wiring).every(([key, expr]) => matchesExpression(property(server, key), expr))) {
+    return mismatch('wrong-asset-search', 'the shared equipment field must use the Combobox server-search interface');
+  }
+  if (!importedFrom(picker, hook.name, hook.name, hook.file, reader) ||
+      !hasStatement(component.body, `const search = ${hook.name}({ rentedOnly, excludeIds });`) ||
+      !matchesExpression(attrs.required?.expression, 'required') ||
+      !matchesExpression(attrs.clearable?.expression, '!required')) {
+    return mismatch('wrong-asset-scope', 'the equipment picker must forward the rental and exclusion scope and preserve required choices');
+  }
+  const mapper = unwrap(picker.consts.get('toOption')?.init);
+  const onChange = unwrap(attrs.onChange?.expression);
+  if (!matchesExpression(property(returned(mapper?.body), 'value'), `${ident(mapper?.parameters?.[0]?.name)}.id`) ||
+      !matchesExpression(attrs.value?.expression, 'value || null') ||
+      !hasStatement(component.body, 'const options = useMemo(() => search.rows.map((r) => toOption(r, subRef.current?.(r))), [search.rows]);') ||
+      !writesSelectedValue(onChange && ts.isArrowFunction(onChange) ? onChange : null, 'onChange', ['row'])) {
+    return mismatch('wrong-asset-identity', 'the shared field must map an equipment row to its id and forward the selected id');
+  }
+
+  const hookInfo = read(hook.file);
+  const hookBody = hookInfo?.sf.statements.find((n) => ts.isFunctionDeclaration(n) && ident(n.name) === hook.name)?.body;
+  const query = hookBody && nodes(hookBody, (n) => ts.isVariableDeclaration(n) && ident(n.name) === 'q')[0]?.initializer;
+  const queryOptions = query && ts.isCallExpression(query) ? query.arguments[0] : null;
+  const queryFn = unwrap(property(queryOptions, 'queryFn'));
+  const call = unwrap(returned(queryFn?.body));
+  const input = call && ts.isCallExpression(call) ? unwrap(call.arguments[0]) : null;
+  const repo = read(repository.file);
+  const barrel = read(repository.index);
+  const data = read(source.file);
+  const dalBody = data?.sf.statements.find((n) => ts.isFunctionDeclaration(n) && ident(n.name) === source.method)?.body;
+  const dalImport = repo?.sf.statements.find((n) => ts.isImportDeclaration(n) &&
+    n.importClause?.namedBindings && ts.isNamespaceImport(n.importClause.namedBindings) &&
+    ident(n.importClause.namedBindings.name) === 'dal');
+  const repoForward = property(repo?.consts.get(repository.export)?.init, source.method);
+  const equipmentRepo = property(barrel?.consts.get('repositories')?.init, 'equipment');
+  if (hookInfo?.imports.get('useInfiniteQuery')?.spec !== '@tanstack/react-query' ||
+      ident(query?.expression) !== 'useInfiniteQuery' ||
+      !importedFrom(hookInfo, 'repositories', 'repositories', repository.index, reader) ||
+      !matchesExpression(call?.expression, `repositories.equipment.${source.method}`) ||
+      !matchesExpression(property(input, 'query'), 'search') || !matchesExpression(property(input, 'offset'), 'pageParam') ||
+      !hasExpression(equipmentRepo, `import('./equipment').then((module) => module.${repository.export})`) ||
+      !dalImport || resolveImport(string(dalImport.moduleSpecifier), repo.file, reader) !== source.file ||
+      !matchesExpression(repoForward, `(input) => wrap(() => dal.${source.method}(input))`) ||
+      !hasExpression(dalBody, `client.from('${source.table}').select(ASSET_PICKER_COLUMNS)`) ||
+      !hasExpression(dalBody, 'q.order(\'code\', { ascending: true }).order(\'id\', { ascending: true }).range(input.offset, input.offset + ASSET_SEARCH_PAGE_SIZE)')) {
+    return mismatch('wrong-asset-source', 'equipment options must come from the paged equipment register search');
+  }
+  const hookReturn = unwrap(returned(hookBody));
+  const rowMemo = nodes(hookBody, (n) => ts.isVariableDeclaration(n) && ident(n.name) === 'rows')[0]?.initializer;
+  if (!matchesExpression(property(hookReturn, 'rows'), 'rows') ||
+      !matchesExpression(property(hookReturn, 'onQueryChange'), 'setTyped') ||
+      !hasExpression(hookBody, 'setSearch(typed.trim())') ||
+      !hasExpression(rowMemo, 'q.data?.pages.flatMap((p) => p.rows)') ||
+      !matchesExpression(property(queryOptions, 'enabled'), 'Boolean(orgId) && open') ||
+      !matchesExpression(property(queryOptions, 'queryKey'), "['equipment-assets', orgId, 'picker-search', scope.rentedOnly ? 'rented' : 'any', excludedKey, search]") ||
+      !hasStatement(hookBody, "const excludedKey = [...new Set(scope.excludeIds ?? [])].sort().join(',');") ||
+      !matchesExpression(input, "({ query: search, offset: pageParam, ...(scope.rentedOnly ? { ownership: 'rented' as const } : {}), ...(excludedKey ? { excludeIds: excludedKey.split(',') } : {}) })") ||
+      !hasStatement(dalBody, `let q = client.from('${source.table}').select(ASSET_PICKER_COLUMNS).is('archived_at', null);`) ||
+      !hasStatement(dalBody, "if (input.ownership) q = q.eq('ownership', input.ownership);") ||
+      !hasStatement(dalBody, 'const excluded = [...new Set(input.excludeIds ?? [])].slice(0, LIST_LIMIT);') ||
+      !hasStatement(dalBody, "if (excluded.length > 0) q = q.not('id', 'in', `(${excluded.join(',')})`);")) {
+    return mismatch('wrong-asset-scope', 'the equipment search must retain live, rented and excluded-ID eligibility through pagination');
+  }
+  return { status: 'ok', rule: 'asset-search-stores-id', reason: 'server-searched equipment register with scoped ID choices',
+    source: hook.name, entity: 'equipmentAsset', stores: 'id', searchMode: 'server', files };
+}
+
+function classifyAssetPicker(binding, r, attrs, info, ctx) {
+  const asset = ctx.m.assetPicker;
+  const scope = binding.assetPicker;
+  const expect = binding.expect;
+  const shared = scope === 'shared';
+  const data = { assetPicker: asset.component, assetPickerKey: binding.key, scope };
+  const fail = (rule, reason) => ({ ...data, status: 'invalid', rule, reason });
+  const wrappers = r.via.filter((step) => step.startsWith('wrapper:'));
+  if (r.part !== 'Combobox' || r.def.kind !== 'search-select' || !ctx.inside(expect.owner) ||
+      (!shared && !(r.files.includes(asset.file) && wrappers.length === 1 && wrappers[0] === `wrapper:${asset.component}`))) {
+    return fail('wrong-asset-control', 'this field must use the shared searchable equipment control');
+  }
+  if (!shared) {
+    const owner = stripWrapperCall(info.comps.get(expect.owner));
+    const flagsMatch = ['required', 'rentedOnly'].every((key) => expect[key]
+      ? attrs[key]?.text === 'true' || matchesExpression(attrs[key]?.expression, 'true')
+      : !attrs[key]);
+    const scopeMatches = expect.excludeIds
+      ? matchesExpression(attrs.excludeIds?.expression, expect.excludeIds) : !attrs.excludeIds;
+    const module = attrs.module?.literal ?? string(unwrap(attrs.module?.expression));
+    if (attrs.__spread || module !== expect.module || !flagsMatch || !scopeMatches ||
+        !(expect.scopeFlow ?? []).every((statement) => hasStatement(owner, statement))) {
+      return fail('wrong-asset-scope', 'the caller must retain its equipment selection scope');
+    }
+    const destination = expect.destination;
+    const sinkMatches = !destination || nodes(owner, (n) => ts.isVariableDeclaration(n) &&
+      ident(n.name) === destination.variable && n.type?.getText() === destination.type &&
+      n.initializer && ts.isConditionalExpression(n.initializer) &&
+      matchesExpression(property(n.initializer.whenFalse, destination.key), destination.value)).length === 1;
+    if (!matchesExpression(attrs.value?.expression, expect.value) || !matchesExpression(attrs.onChange?.expression, expect.onChange) ||
+        !expect.flow.every((expr) => hasExpression(owner, expr)) || !sinkMatches) {
+      return fail('wrong-asset-identity', 'the caller must preserve the chosen equipment id through its read or write');
+    }
+  }
+  ctx.memo.assetSearch ??= verifyAssetSearch(asset, ctx);
+  return { ...data, ...ctx.memo.assetSearch };
 }
 
 function classifyUse(use, m) {
@@ -773,6 +938,9 @@ export function scanFile(file, reader, m, memo, mounts = []) {
         const use = { part: r.part, def: r.def, attrs, keys, fixed: r.fixed && !optExpr ? r.fixed : (r.fixed && optExpr && opt?.unresolved === 'passed-in-by-caller' ? r.fixed : null), opt, elementText: n.parent && ts.isJsxElement(n.parent) ? n.parent.getText() : n.getText() };
         use.declared = lookupBinding(m, file, keys);
         const c = use.declared?.preference ? classifyPreference(use.declared, r, n, attrs, info, ctx)
+          : use.declared?.assetPicker ? classifyAssetPicker(use.declared, r, attrs, info, ctx)
+          : m.assetPicker && r.files.includes(m.assetPicker.file) && r.via.includes(`wrapper:${m.assetPicker.component}`)
+            ? { status: 'unknown', rule: 'unregistered-asset-picker', reason: 'the equipment picker has no declared scope and ID destination here' }
           : keys.some((key) => m.preferenceKeys.has(key))
             ? { status: 'unknown', rule: 'unregistered-preference', reason: 'preference field has no matching binding here' }
             : classifyUse(use, m);
@@ -780,9 +948,10 @@ export function scanFile(file, reader, m, memo, mounts = []) {
         records.push({
           file, line: lineOf(info, n), component: tag, part: r.part, via: [...(generated || c.generated ? ['generated'] : []), ...r.via],
           control: r.def.kind, keys, entity: c.entity ?? opt?.entity ?? r.fixed?.entity ?? r.def.entity ?? null,
-          source: c.source ?? opt?.source ?? r.fixed?.source ?? null, stores: c.values ? 'literal' : opt?.valueKind ?? r.fixed?.valueKind ?? r.def.stores ?? null,
+          source: c.source ?? opt?.source ?? r.fixed?.source ?? null, stores: c.stores ?? (c.values ? 'literal' : opt?.valueKind ?? r.fixed?.valueKind ?? r.def.stores ?? null),
           status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...files].sort(),
           ...(c.preference && { preference: c.preference, preferenceKey: c.preferenceKey, values: c.values ?? null }),
+          ...(c.assetPicker && { assetPicker: c.assetPicker, assetPickerKey: c.assetPickerKey, scope: c.scope, searchMode: c.searchMode ?? null }),
         });
       }
     }
@@ -923,6 +1092,16 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
   };
   for (const file of scan) result.records.push(...scanOne(file));
   result.staleBindings = [];
+  for (const binding of meanings.bindings.filter((b) => b.assetPicker)) {
+    if (!scanned.has(binding.file) && !changed?.includes(binding.file) && (files || changed || roots !== SCAN_ROOTS)) continue;
+    const matches = scanOne(binding.file).filter((r) => r.assetPickerKey === binding.key);
+    if (!matches.length) result.staleBindings.push({ file: binding.file, key: binding.key, scope: binding.assetPicker });
+    if (matches.length > 1) for (const match of matches) {
+      match.status = 'invalid';
+      match.rule = 'ambiguous-asset-picker';
+      match.reason = `multiple controls match ${binding.key} in this file`;
+    }
+  }
   const definitions = new Map();
   const mountChecks = new Map();
   for (const binding of meanings.preferences) {
@@ -1018,7 +1197,7 @@ function main(argv) {
     for (const r of res.records) if (r.status === 'invalid' || r.status === 'advisory') console.log(`${r.status.toUpperCase().padEnd(8)} ${r.file}:${r.line} ${r.component} [${r.rule}] ${r.reason}`);
   }
   for (const e of res.errors) console.log(`UNREAD   ${e.file}: ${e.error}`);
-  for (const b of res.staleBindings) console.log(`STALE    ${b.file} [${b.key}] has no matching preference control`);
+  for (const b of res.staleBindings) console.log(`STALE    ${b.file} [${b.key}] has no matching declared control`);
   console.log(`field bindings (${res.mode}, ${res.timing.filesScanned} files, ${res.timing.totalMs} ms): ${res.counts.invalid} invalid, ${res.counts.advisory} advisory, ${res.counts.unknown} unknown, ${res.counts.ok} ok`);
   if (argv.includes('--no-fail')) return 0;
   if (res.counts.invalid > 0 || res.staleBindings.length > 0) return 1;
