@@ -25,6 +25,7 @@ vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ d
 vi.mock('@/src/lib/repositories/workOrderCosts', () => ({ workOrderCostRepository: { setAttribution: h.setAttribution } }));
 vi.mock('@/src/lib/refusals', async (original) => ({ ...await original<typeof import('@/src/lib/refusals')>(), useRefusalLine: () => (e: unknown) => String((e as { message?: string })?.message ?? 'refused') }));
 
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { LinePlanPanel, type LinePlanPanelProps } from './LinePlanPanel';
 
 const ORDERS = [
@@ -148,9 +149,9 @@ describe('LinePlanPanel: when and for what each line is needed, in one table', (
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
-  it('AC-WPL-011 offers "same as the request" naming its work order, then the open work orders only', () => {
+  it('AC-WPL-011 offers "same as the request" naming its work order, then the open work orders only', async () => {
     renderPanel();
-    const labels = Array.from((screen.getByRole('combobox', { name: 'Work order for Cable' }) as HTMLSelectElement).options).map((o) => o.text);
+    const labels = await optionNames(screen.getByRole('combobox', { name: 'Work order for Cable' }));
     expect(labels).toEqual(['Same as the request (WO-2)', 'WO-1', 'WO-2']);
   });
 
@@ -162,8 +163,8 @@ describe('LinePlanPanel: when and for what each line is needed, in one table', (
 
   it('AC-WPL-011 saves only changed lines, grouped by what they name; "same as the request" clears the line', async () => {
     renderPanel();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Work order for Cable' }), 'w1');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Work order for Pipe' }), '');
+    await pickOption(screen.getByRole('combobox', { name: 'Work order for Cable' }), 'WO-1');
+    await pickOption(screen.getByRole('combobox', { name: 'Work order for Pipe' }), /^Same as the request/);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.setAttribution).toHaveBeenCalledTimes(2));
     expect(h.setAttribution).toHaveBeenCalledWith('procurement_item', ['l1'], { workOrderId: 'w1', disciplineId: null });
