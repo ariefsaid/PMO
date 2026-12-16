@@ -11,6 +11,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jo
 import { inDays, orgToday } from './support/jobJourney';
 import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, type BillingFixture } from './support/billingFixture';
+import { pickClaimScope } from './support/billingClaimPicker';
 import { openContractWork } from './support/contractWork';
 
 test.setTimeout(180_000);
@@ -76,7 +77,7 @@ test('JOB-BQ14 measured and accepted quantities show per item and a claim is pre
     await openContractWork(page, `/projects/${fx.projectId}/contract`);
     await page.getByRole('button', { name: /new claim/i }).click();
     const form = page.getByRole('dialog');
-    await form.getByLabel(/^Bills$/i).selectOption(fx.workOrderId);
+    await pickClaimScope(form, page, fx);
     // The form offers the surveyed quantities as its starting point (one click); the line then holds the accepted 12.
     await form.getByRole('button', { name: /^Start from the (surveyed|accepted BAST) quantities$/ }).click();
     await expect(form.getByLabel(/SURVEY/)).toHaveValue('12');

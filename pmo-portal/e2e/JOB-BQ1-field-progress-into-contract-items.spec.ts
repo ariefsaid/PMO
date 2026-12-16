@@ -7,6 +7,7 @@
  * validated report and the journey validates it before the quantity surveyor reads the total.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
 
@@ -41,13 +42,14 @@ test('JOB-BQ1 a quantity surveyor maps field progress to a contract item and the
     await qs.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order' }).selectOption({ label: `${run} pipe run` });
+    const newReport = page.getByRole('dialog', { name: 'New report', exact: true });
+    await pickComboboxOption(newReport, page, /^Project$/, exactly(`${run} project`), `${run} project`);
+    await pickComboboxOption(newReport, page, /^Work order$/, exactly(`${run} pipe run`), `${run} pipe run`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'W-1 · Weld joints' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('Weld joints'), 'W-1');
     await page.getByLabel(/^Quantity/).fill('12.5');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png', { timeout: 20_000 });

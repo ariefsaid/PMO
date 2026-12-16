@@ -10,7 +10,8 @@ import { runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 import { addBuilderFilter } from './support/filter-builder';
-import { expectOnHand, onHandCell, postTransfer } from './support/stockUi';
+import { expectOnHand, onHandCell } from './support/stockUi';
+import { postTransferViaPickers as postTransfer } from './support/stockTransferPickers';
 
 test.setTimeout(180_000);
 
