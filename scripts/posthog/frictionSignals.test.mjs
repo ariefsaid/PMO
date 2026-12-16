@@ -45,3 +45,18 @@ test('release coverage counts events without a release as unattributed', () => {
   assert.equal(releaseCoverage([row('r1', 'demo', 'search_used', '', 90), row('', 'demo', 'search_used', '', 10)]), 0.9);
   assert.equal(releaseCoverage([]), null);
 });
+
+const formRows = (release, cohort, started, completed, exits) => [
+  row(release, cohort, 'form_outcome', 'started', started),
+  row(release, cohort, 'form_outcome', 'completed', completed),
+  row(release, cohort, 'form_outcome', 'unexplained_exit', exits),
+];
+
+test('form rates divide by eligible starts, and an exit shift is flagged to investigate', () => {
+  const s = summarize([...formRows('r1', 'synthetic', 100, 90, 2), ...formRows('r2', 'synthetic', 100, 70, 22)]);
+  assert.equal(s.find((x) => x.release === 'r2').form.unexplained_exit_rate, 0.22);
+  const flagged = compareReleases(s, 'synthetic', 'r1', 'r2').filter((r) => r.status === 'investigate').map((r) => r.metric);
+  assert.deepEqual(flagged.sort(), ['completed_rate', 'unexplained_exit_rate']);
+  const [thin] = summarize(formRows('r1', 'demo', 5, 5, 0));
+  assert.equal(thin.form.completed_rate, null);
+});

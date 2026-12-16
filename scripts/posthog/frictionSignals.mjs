@@ -64,7 +64,7 @@ export function summarize(rows) {
     const g = (k) => c[k] ?? 0;
     const outcomes = ['matches', 'no_matches', 'unknown_count', 'failed'].reduce((s, d) => s + g(`search_outcome:${d}`), 0);
     const known = outcomes - g('search_outcome:unknown_count');
-    const terminal = ['completed', 'cancelled', 'draft_saved', 'unexplained_exit'].reduce((s, d) => s + g(`form_outcome:${d}`), 0);
+    const started = g('form_outcome:started');
     return {
       release,
       cohort,
@@ -78,13 +78,13 @@ export function summarize(rows) {
         selected_per_match: rate(g('search_result_selected'), g('search_outcome:matches')),
       },
       form: {
-        // ponytail: no form-start event exists, so terminal outcomes are the denominator.
-        // An open that leaves no event is invisible here. Treat these rates as "of forms that ended".
-        ended: terminal,
+        // Eligible starts are dialogs opened through EntityFormModal (`started`). A form page that
+        // is not a modal reports no start, so its outcomes are not counted here.
+        started,
         validation_failures: g('form_validation_failed'),
-        completed_rate: rate(g('form_outcome:completed'), terminal),
-        cancelled_rate: rate(g('form_outcome:cancelled'), terminal),
-        unexplained_exit_rate: rate(g('form_outcome:unexplained_exit'), terminal),
+        completed_rate: rate(g('form_outcome:completed'), started),
+        cancelled_rate: rate(g('form_outcome:cancelled'), started),
+        unexplained_exit_rate: rate(g('form_outcome:unexplained_exit'), started),
         recovered: g('form_outcome:recovered'),
       },
     };
@@ -102,8 +102,8 @@ const METRICS = [
   ['search', 'no_match_rate', 'settled'],
   ['search', 'failed_rate', 'settled'],
   ['search', 'retries_per_settled', 'settled'],
-  ['form', 'completed_rate', 'ended'],
-  ['form', 'unexplained_exit_rate', 'ended'],
+  ['form', 'completed_rate', 'started'],
+  ['form', 'unexplained_exit_rate', 'started'],
 ];
 
 /**
@@ -141,7 +141,7 @@ export function formatReport({ summary, coverage, since }) {
   for (const s of summary) {
     lines.push(`\n${s.release ?? '(no release)'} / ${s.cohort}`);
     lines.push(`  search  intents ${s.search.intents}, settled ${s.search.settled}, unknown count ${s.search.unknown_count}, no match ${pct(s.search.no_match_rate)}, failed ${pct(s.search.failed_rate)}, retries/settled ${pct(s.search.retries_per_settled)}, selected/match ${pct(s.search.selected_per_match)}`);
-    lines.push(`  form    ended ${s.form.ended}, validation failures ${s.form.validation_failures}, completed ${pct(s.form.completed_rate)}, cancelled ${pct(s.form.cancelled_rate)}, unexplained exit ${pct(s.form.unexplained_exit_rate)}`);
+    lines.push(`  form    started ${s.form.started}, validation failures ${s.form.validation_failures}, completed ${pct(s.form.completed_rate)}, cancelled ${pct(s.form.cancelled_rate)}, unexplained exit ${pct(s.form.unexplained_exit_rate)}`);
   }
   return lines.join('\n');
 }

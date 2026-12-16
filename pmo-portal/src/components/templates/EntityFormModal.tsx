@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
-import { trackFormOutcome } from '@/src/lib/analytics';
+import { trackFormClosed, trackFormOutcome, trackFormStarted } from '@/src/lib/analytics';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -176,6 +176,13 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   useEffect(() => {
     if (!open) cancellationReportedRef.current = false;
   }, [open]);
+
+  // Eligible start and unexplained exit (#3584). Analytics only: no form behaviour depends on it.
+  useEffect(() => {
+    if (!open || !formSurface || !module) return;
+    trackFormStarted(formSurface, module);
+    return () => trackFormClosed(formSurface, module);
+  }, [open, formSurface, module]);
 
   const closeAsCancelled = useCallback(() => {
     if (!cancellationReportedRef.current && formSurface && module) {
