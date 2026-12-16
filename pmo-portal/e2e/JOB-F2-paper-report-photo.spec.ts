@@ -7,7 +7,7 @@
  * validator (the app refuses to send it; the validator's Validate action is off without a paper photo).
  */
 import { test, expect } from '@playwright/test';
-import { visibleToast } from './helpers';
+import { visibleToast, pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { waitingReportLink } from './support/waitingReports';
@@ -46,12 +46,13 @@ test('JOB-F2 the office keys in a paper report with its photo and the project ma
     await admin.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order' }).selectOption({ label: `${run} pipe run` });
+    const newReport = page.getByRole('dialog', { name: 'New report', exact: true });
+    await pickComboboxOption(newReport, page, /^Project$/, exactly(`${run} project`), `${run} project`);
+    await pickComboboxOption(newReport, page, /^Work order$/, exactly(`${run} pipe run`), `${run} pipe run`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'W-1 · Weld joints' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('Weld joints'), 'W-1');
     await page.getByLabel(/^Quantity/).fill('12.5');
 
     // 2. Without the photo of the paper form the report is refused, and the screen says the validator cannot accept it.

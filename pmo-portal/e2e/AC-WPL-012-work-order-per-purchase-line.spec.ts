@@ -4,7 +4,7 @@
 // leave the header alone), and each line shows its own work order. Written for the orchestrator's browser run, not run by the builder.
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { login, pinEnglishLocale, requireServiceRoleKey } from './helpers';
+import { login, pinEnglishLocale, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(120_000);
@@ -61,7 +61,7 @@ test('AC-WPL-012 each purchase line names its work order; all-the-same is copied
     const section = page.getByTestId('line-plan-section');
     await expect(section).toBeVisible({ timeout: 15_000 });
     for (const line of ['Line one ' + suffix, 'Line two ' + suffix]) {
-      await section.getByRole('combobox', { name: 'Work order for ' + line }).selectOption({ label: 'WO1-' + suffix });
+      await pickComboboxOption(section, page, exactly('Work order for ' + line), exactly('WO1-' + suffix));
     }
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { name: 'Lines purchase ' + suffix })).toBeVisible({ timeout: 20_000 });
@@ -77,7 +77,7 @@ test('AC-WPL-012 each purchase line names its work order; all-the-same is copied
     await page.getByRole('tab', { name: /Line items/i }).click();
     const panel = page.getByTestId('line-plan-panel');
     await expect(panel).toBeVisible({ timeout: 15_000 });
-    await panel.getByRole('combobox', { name: 'Work order for Line two ' + suffix }).selectOption({ label: 'WO2-' + suffix });
+    await pickComboboxOption(panel, page, exactly('Work order for Line two ' + suffix), exactly('WO2-' + suffix));
     await panel.getByRole('button', { name: 'Save' }).click();
     await expect(panel.getByText('Saved')).toBeVisible({ timeout: 15_000 });
     await expect(panel.getByTestId('line-work-order-differs').first()).toBeVisible();
