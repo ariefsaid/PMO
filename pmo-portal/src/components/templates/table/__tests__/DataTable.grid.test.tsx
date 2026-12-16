@@ -265,7 +265,7 @@ describe('DataTable grid fitting with the pinned row menu', () => {
       { key: 'spent', header: 'Spent', kind: 'money', cell: () => '$1,780,000', size: 160, minSize: 112 },
       { key: 'share', header: '% used', kind: 'percent', cell: () => '104%', size: 176, minSize: 128 },
     ];
-    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={cols} rowKey={row => row.id} rowMenu={() => [{ label: 'Open', onSelect: () => {} }]} />);
+    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={cols} rowKey={row => row.id} rowMenu={() => [{ label: 'Open', onClick: () => {} }]} />);
     const widths = ['Project', 'Spent', '% used'].map((name) => Number(screen.getByRole('separator', { name: `Resize ${name} column` }).getAttribute('aria-valuenow')));
     // 40 px row menu + 40 px chrome are reserved, so the three columns fit in 440 px.
     expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(440);
