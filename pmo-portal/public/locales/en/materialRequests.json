@@ -49,6 +49,8 @@
     "requested": "Requested",
     "retryLoad": "Try again",
     "backToList": "Back to material requests",
+    "backToApprovals": "Back to approvals",
+    "approvals": "Approvals",
     "noPlanReason": "No plan yet: {{reason}}"
   },
   "deliveryNote": {

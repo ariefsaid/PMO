@@ -188,7 +188,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   return (
     <div data-testid="record-shell" className={cn('@container min-w-0', props.className)}>
       {items.length === 1 && <span id={tabId(props.idBase, items[0].value)} hidden>{items[0].label}</span>}
-      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn('sm:hidden', props.back.className)}>
+      {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn(props.back.phoneOnly === false ? undefined : 'sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
       {props.headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
