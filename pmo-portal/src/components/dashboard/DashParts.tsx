@@ -189,7 +189,7 @@ const WaitGroups: React.FC<{
  * One row of "Waits on you", the same design as an approval item: what (the count in words, in the exception
  * colour only when overdue), its one supporting fact under it, the amount in its own right-aligned column.
  */
-const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = false }) => band ? (
+export const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = false }) => band ? (
   // In a band each kind is a figure: the count large, what it counts under it, the chevron pinned to the cell's edge.
   <li className="min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0">
     <Link

@@ -201,10 +201,14 @@ describe('Work in hand screen', () => {
     expect(retry).toHaveClass('text-foreground');
 
     for (const { name, tokens } of THEME_TOKENS) {
-      const textToken = [...retry.classList].find((className) => className.startsWith('text-'))?.slice('text-'.length);
-      expect(textToken, `retry text token in ${name} theme`).toBe('foreground');
+      const textTokens = [...retry.classList]
+        .filter((className) => className.startsWith('text-'))
+        .map((className) => className.slice('text-'.length))
+        .filter((token) => Object.hasOwn(tokens, token));
+      expect(textTokens, `retry text token in ${name} theme`).toEqual(['foreground']);
+      const textToken = 'foreground';
       for (const surface of ['background', 'card'] as const) {
-        const ink = tokens[textToken!];
+        const ink = tokens[textToken];
         const paper = tokens[surface];
         expect(ink, `--${textToken} missing from ${name} theme`).toBeDefined();
         expect(paper, `--${surface} missing from ${name} theme`).toBeDefined();

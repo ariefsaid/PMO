@@ -35,7 +35,7 @@ import { PeriodPicker } from '@/src/components/dashboard/restructure/PeriodPicke
 import { usePeriod } from '@/src/components/dashboard/restructure/usePeriod';
 import type { DashboardFigure } from '@/src/components/dashboard/restructure/FigureGroup';
 import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
-import { Analysis, DashboardWaitsOnYou, ProjectRows, type ProjectRow, type WaitRow } from '@/src/components/dashboard/DashParts';
+import { Analysis, DashboardWaitsOnYou, ProjectRows, WaitItem, type ProjectRow, type WaitRow } from '@/src/components/dashboard/DashParts';
 import { StageSegments } from '@/src/components/dashboard/StageSegments';
 import { WinRateCard } from '@/src/components/dashboard/WinRateCard';
 import { chartTheme } from '@/src/components/blocks/figures';
@@ -506,17 +506,23 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       );
     const availableApprovals = needs.availableApprovals ?? needs.approvals;
     const approvalsTotal = availableApprovals?.length ?? 0;
-    const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
-    const nothingYet = otherWaits.length === 0 && approvalsTotal === 0;
+    const checkIns = waitRows.find((row) => row.id === 'check-ins-waiting');
+    const representedCheckIns = availableApprovals?.filter((entry) => entry.kind === 'check_in').length ?? 0;
+    const checkInCount = typeof checkIns?.count === 'number' ? checkIns.count : 0;
+    // The uncapped doorway belongs with decisions. Its requests may already appear in the approval preview.
+    const decisionsTotal = approvalsTotal + Math.max(0, checkInCount - representedCheckIns);
+    const followUpRows = waitRows.filter((row) => row.id !== 'approvals' && row.id !== 'check-ins-waiting');
+    const nothingYet = followUpRows.length === 0 && decisionsTotal === 0;
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
-    const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
+    const waitingTotal = decisionsTotal + followUpRows.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     // A final total needs every contributing read finished: the approval sources and every follow-up source (needs.isPending / isError), not approvals alone.
     const queueComplete = !needs.isPending && !needs.isError && !needs.approvalsPending && !needs.approvalsError && !(needs.approvalsPendingKinds?.length);
     const waits = (
-      <DashboardWaitsOnYou queueComplete={queueComplete} count={queueComplete ? waitingTotal || undefined : undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou queueComplete={queueComplete} count={queueComplete ? waitingTotal || undefined : undefined} linkCount={decisionsTotal} skeletonRows={finance ? 5 : 3} rows={followUpRows} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
-        lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
+        lead={checkIns || availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
+          {checkIns && <WaitItem row={checkIns} />}
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}
           {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
         </> : undefined}

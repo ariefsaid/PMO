@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { ImpersonationProvider } from '@/src/auth/impersonation';
 
 const h = vi.hoisted(() => ({ waiting: vi.fn(), picker: vi.fn() }));
 vi.mock('@/src/lib/repositories/materialRequests', async (importOriginal) => {
@@ -18,12 +19,23 @@ vi.mock('../materialRequests/shared', () => ({ RequestWorkOrder: () => <a href="
 import { MaterialRequestApprovalSection } from './MaterialRequestApprovalSection';
 import { MATERIAL_REQUEST_QUERY_ROOT } from '@/src/hooks/useMaterialRequests';
 
+function renderSection(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <ImpersonationProvider realRole="Finance">
+          <MaterialRequestApprovalSection />
+        </ImpersonationProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
 describe('AC-MRI-012 row markup', () => {
   it('no link sits inside another link, and the request number is the one link to the request', async () => {
     h.waiting.mockReset();
     h.waiting.mockResolvedValue([{ requestId: 'mr-7', stepPosition: 1, role: 'Finance', label: 'Stock check', actingFor: null, submittedAt: '2026-11-20T08:00:00Z' }]);
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { container } = render(<MemoryRouter><QueryClientProvider client={qc}><MaterialRequestApprovalSection /></QueryClientProvider></MemoryRouter>);
+    const { container } = renderSection();
     const number = await screen.findByRole('link', { name: 'MR-0007' });
     expect(number).toHaveAttribute('href', '/material-requests/mr-7');
     expect(container.querySelectorAll('a a').length).toBe(0);
@@ -36,7 +48,7 @@ describe('AC-MRI-015 the row leaves when its step is decided', () => {
     h.waiting.mockResolvedValueOnce([{ requestId: 'mr-7', stepPosition: 1, role: 'Finance', label: 'Stock check', actingFor: null, submittedAt: '2026-11-20T08:00:00Z' }]);
     h.waiting.mockResolvedValue([]);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<MemoryRouter><QueryClientProvider client={qc}><MaterialRequestApprovalSection /></QueryClientProvider></MemoryRouter>);
+    renderSection(qc);
     expect(await screen.findByText('MR-0007')).toBeInTheDocument();
     // What every decision mutation does on success (useMaterialRequestMutations).
     await qc.invalidateQueries({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, 'org-1'] });
@@ -46,19 +58,18 @@ describe('AC-MRI-015 the row leaves when its step is decided', () => {
 
 describe('PERF-3182 the project names the rows show', () => {
   const step = { requestId: 'mr-7', stepPosition: 1, role: 'Finance', label: 'Stock check', actingFor: null, submittedAt: '2026-11-20T08:00:00Z' };
-  const show = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MaterialRequestApprovalSection /></QueryClientProvider></MemoryRouter>);
   it('are asked for as soon as a step is waiting, not after its row has drawn', async () => {
     h.picker.mockReset();
     h.waiting.mockReset();
     h.waiting.mockResolvedValue([step]);
-    show();
+    renderSection();
     await waitFor(() => expect(h.picker).toHaveBeenLastCalledWith(true));
   });
   it('are not asked for when nothing waits', async () => {
     h.picker.mockReset();
     h.waiting.mockReset();
     h.waiting.mockResolvedValue([]);
-    show();
+    renderSection();
     await waitFor(() => expect(h.waiting).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
     expect(h.picker.mock.calls.every(([on]) => on === false)).toBe(true);

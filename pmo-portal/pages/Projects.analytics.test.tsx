@@ -24,6 +24,7 @@ vi.mock('@/src/lib/analytics', () => ({
   trackProjectDetailOpened: analytics.trackProjectDetailOpened,
   trackFilterApplied: analytics.trackFilterApplied,
   trackSearchUsed: analytics.trackSearchUsed,
+  trackSearchOutcome: vi.fn(),
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,
 }));
 

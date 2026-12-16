@@ -31,6 +31,7 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/lib/analytics', () => ({
   trackFilterApplied: analytics.trackFilterApplied,
   trackSearchUsed: analytics.trackSearchUsed,
+  trackSearchOutcome: vi.fn(),
   trackProcurementDetailOpened: analytics.trackProcurementDetailOpened,
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,
 }));

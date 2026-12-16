@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { PMDashboardProject } from '@/src/lib/db/dashboard';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
+import type { HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { openHiddenReasons } from '@/test/homeLayout';
 import { PMDashboard } from './PMDashboard';
 
@@ -24,6 +25,7 @@ const state = vi.hoisted(() => ({
   orgDay: { day: '2026-11-08' as string | null, isPending: false, isError: false, retry: vi.fn() },
   myTasks: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
   needs: {
+    sourceRead: undefined as HomeNeedsReader | undefined,
     items: [] as unknown[],
     pmOverdueTasksByProject: {} as Record<string, number>,
     isPending: false,
@@ -129,6 +131,7 @@ beforeEach(() => {
   state.projects.refetch.mockReset();
   state.procurements.refetch.mockReset();
   state.timesheets.refetch.mockReset();
+  state.needs.sourceRead = undefined;
   state.needs.items = approvalItems;
   state.needs.pmOverdueTasksByProject = {};
   state.needs.isPending = false;
@@ -199,12 +202,22 @@ describe('PM home — floor (floor-tests/home-pm.md)', () => {
 
   it('floor: the waits card Retry reruns the waits reads', async () => {
     state.needs.isError = true;
+    const refetchSnapshot = vi.fn().mockResolvedValue(undefined);
+    state.needs.sourceRead = <T,>(source: string) => ({
+      data: (source === 'pmProjects' ? state.projects.data : {}) as T,
+      isPending: false,
+      isError: false,
+      isSuccess: true,
+      fetchStatus: 'idle',
+      refetch: refetchSnapshot,
+    });
     renderDashboard();
     const waits = within(screen.getByTestId('waits-on-you'));
     const alert = waits.getByText("Couldn't load what waits on you").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(state.projects.refetch).toHaveBeenCalledOnce();
-    expect(state.myTasks.refetch).toHaveBeenCalledOnce();
+    expect(refetchSnapshot).toHaveBeenCalled();
+    expect(state.projects.refetch).not.toHaveBeenCalled();
+    expect(state.myTasks.refetch).not.toHaveBeenCalled();
     expect(state.timesheets.refetch).toHaveBeenCalledOnce();
     expect(state.procurements.refetch).toHaveBeenCalledOnce();
   });

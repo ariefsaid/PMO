@@ -4,6 +4,7 @@
  * with its age, and the step owner's role finds all three waiting in their needs-you list.
  */
 import { test, expect } from '@playwright/test';
+import { showHomeFollowUp } from './support/homeFollowUp';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
@@ -94,7 +95,8 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     // 4. Each step's owner role finds them waiting at home (the org-wide count is other work's, so only the pointer is asserted).
     const needsYou = async () => {
       await page.goto('/');
-      const pointer = page.getByRole('link', { name: /\d+ billing steps waiting on your role/i });
+      const pointer = page.getByTestId('waits-on-you').getByRole('link', { name: /\d+ billing steps waiting on your role/i });
+      await showHomeFollowUp(page, pointer);
       await expect(pointer).toBeVisible({ timeout: 15_000 });
       // The list counts the whole organisation's waiting steps, so it holds at least these three claims' steps.
       const count = Number(((await pointer.textContent()) ?? '').match(/(\d+) billing steps/)?.[1]);

@@ -192,6 +192,21 @@ describe('CompanyDashboard queue groups', () => {
     expect(within(queue).getByRole('link', { name: /7 client invoices overdue/ })).toHaveAttribute('href', '/finance/receivables?overdue=true');
   });
 
+  it('keeps the check-in decision within reach without counting it again as follow-up work', async () => {
+    const approvals = [
+      ...Array.from({ length: 4 }, (_, id) => ({ ...approval, key: `procurement:p${id}` })),
+      { key: 'check_in:c1', kind: 'check_in', createdAt: '2026-11-02T12:00:00Z', row: { id: 'c1' } },
+    ] as unknown as ApprovalPopulationEntry[];
+    const checkIn = { id: 'check-ins-waiting', label: 'check-in waiting for your decision', href: '/crews', count: 1, tone: 'warn' };
+    h.needs = { items: [followUp, checkIn], approvals, availableApprovals: approvals };
+    renderDashboard('Admin');
+    const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getByRole('link', { name: /1 check-in waiting for your decision/i })).toHaveAttribute('href', '/crews');
+    expect(within(queue).getByRole('tab', { name: /To decide\s*5/ })).toBeInTheDocument();
+    expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('12 entries in total');
+  });
+
   it('a follow-up source still loading withholds the total and marks the group counts as at least', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval], isPending: true };
     renderDashboard('Executive');

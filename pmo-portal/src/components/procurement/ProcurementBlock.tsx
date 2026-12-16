@@ -711,9 +711,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('projectDetail.procurement.table.procurement', 'Procurement'),
         kind: 'text',
         rowHeader: true,
-        // The name column: a preferred width so a purchase name reads in full at 1440 (two lines at most), shrinking to 220.
+        // Prefer room for the purchase name, but let it shrink before the fit check hides Raised by.
         size: 300,
-        minSize: 220,
+        minSize: 180,
         sortKey: 'title',
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (

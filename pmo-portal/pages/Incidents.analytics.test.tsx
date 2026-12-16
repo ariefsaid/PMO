@@ -14,6 +14,7 @@ const analytics = vi.hoisted(() => ({
 vi.mock('@/src/lib/analytics', () => ({
   trackFilterApplied: analytics.trackFilterApplied,
   trackSearchUsed: analytics.trackSearchUsed,
+  trackSearchOutcome: vi.fn(),
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,
 }));
 

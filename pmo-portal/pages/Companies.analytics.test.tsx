@@ -73,6 +73,7 @@ vi.mock('@/src/lib/analytics', () => ({
   trackFilterApplied: analytics.trackFilterApplied,
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,
   trackSearchUsed: analytics.trackSearchUsed,
+  trackSearchOutcome: vi.fn(),
 }));
 
 import Companies from './Companies';
