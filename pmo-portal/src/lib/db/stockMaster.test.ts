@@ -112,12 +112,46 @@ describe('stockMaster DAL', () => {
   });
 
   describe('#3557 the material picker page', () => {
-    it('searches code, name and description on the server and reads one bounded page', async () => {
+    it('searches code, name and description on the server, word by word, quoted and escaped, and reads one bounded page', async () => {
       h.queue.push({ data: [{ id: 'i1' }], error: null, count: 40 });
       const out = await listStockItemsPage({ search: 'galvanised, (2%)', page: 2, pageSize: 20 });
       expect(out.total).toBe(40);
-      expect(h.calls.or[0]).toBe('code.ilike.%galvanised   2%,name.ilike.%galvanised   2%,description.ilike.%galvanised   2%');
+      // #3581: one filter per word; a typed comma, parenthesis or percent stays literal inside the quoted value.
+      expect(h.calls.or).toEqual([
+        'code.ilike."%galvanised,%",name.ilike."%galvanised,%",description.ilike."%galvanised,%"',
+        'code.ilike."%(2\\\\%)%",name.ilike."%(2\\\\%)%",description.ilike."%(2\\\\%)%"',
+      ]);
       expect(h.calls.range).toEqual([[20, 39]]);
+    });
+    it('#3581 "cement 50 kg" finds the cement whose name and size sit in different columns; one word and a code behave as before', async () => {
+      const items = [
+        { id: 'c40', code: 'CEM-PC-40', name: 'Portland cement', description: 'Type I, 40 kg bag' },
+        { id: 'c50', code: 'CEM-PC-50', name: 'Portland cement', description: 'Type I, 50 kg bag' },
+        { id: 'r10', code: 'RB-D10', name: 'Deformed rebar', description: 'BjTS 420, 10 mm, 12 m length' },
+      ];
+      // Applies the recorded filters the way PostgREST would: separate calls ANDed, parts ORed, contains, case-insensitive.
+      const found = async (search: string) => {
+        h.calls.or.length = 0;
+        await listStockItemsPage({ search });
+        const keep = items.filter((row) => (h.calls.or as string[]).every((f) => f.split(/,(?=\w+\.ilike\.)/).some((part) => {
+          const [, column, word] = /^(\w+)\.ilike\."%(.*)%"$/.exec(part)!;
+          return String((row as Record<string, unknown>)[column] ?? '').toLowerCase().includes(word.toLowerCase());
+        })));
+        h.queue.push({ data: keep, error: null, count: keep.length });
+        return (await listStockItemsPage({ search })).rows.map((r) => r.id);
+      };
+      expect(await found('cement 50 kg')).toEqual(['c50']);
+      expect(await found('rebar')).toEqual(['r10']);
+      // One word: one filter (recorded once per read; `found` reads twice).
+      expect([...new Set(h.calls.or)]).toEqual(['code.ilike."%rebar%",name.ilike."%rebar%",description.ilike."%rebar%"']);
+      expect(await found('cem-pc-40')).toEqual(['c40']);
+    });
+    it('#3581 the picker (no chosen sort) puts an exact code first; a list with a chosen sort keeps its order', async () => {
+      const rows = [{ id: 'a', code: 'CEM-PC-500', name: 'Cement', description: null }, { id: 'b', code: 'CEM-PC-50', name: 'Cement', description: null }];
+      h.queue.push({ data: rows, error: null, count: 2 });
+      expect((await listStockItemsPage({ search: 'cem-pc-50' })).rows.map((r) => r.id)).toEqual(['b', 'a']);
+      h.queue.push({ data: rows, error: null, count: 2 });
+      expect((await listStockItemsPage({ search: 'cem-pc-50', sortKey: 'code' })).rows.map((r) => r.id)).toEqual(['a', 'b']);
     });
     it('keeps the eligibility: only the given tags, never the excluded items', async () => {
       await listStockItemsPage({ tagIds: ['t1'], excludeIds: ['x1'] });

@@ -1,6 +1,10 @@
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { usePermission } from '@/src/auth/usePermission';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/src/auth/useAuth';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { formatDay, formatInstantTime } from '@/src/lib/format';
+import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
@@ -88,6 +92,39 @@ const MaterialRequestNewPage: React.FC = () => {
     setLines(req.lines.map((l) => ({ key: l.id, itemId: l.itemId, quantity: String(l.quantity), reason: l.overPlanReason ?? '' })));
   }
 
+  // #3581: a NEW request survives an interruption. The kept copy is per organisation, user and sign-in (see the store), restored
+  // once on arrival with a notice that says so, refreshed on every change and removed when the request is saved or the person starts over.
+  const { currentUser, session } = useAuth();
+  const draftScope = !requestId && currentUser?.org_id && session?.user?.id
+    ? { orgId: currentUser.org_id, userId: session.user.id, signInAt: session.user.last_sign_in_at ?? '' } : null;
+  const [restoreChecked, setRestoreChecked] = useState(false);
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  if (draftScope && !restoreChecked) {
+    setRestoreChecked(true);
+    const kept = loadMaterialRequestDraft(draftScope);
+    if (kept) {
+      const d = kept.draft;
+      setProjectId(d.projectId); setPickedProject(d.project as ProjectChoice | null); setWorkOrderId(d.workOrderId); setSectionId(d.sectionId);
+      setNeededBy(d.neededBy || null); setToWarehouseId(d.toWarehouseId); setNote(d.note);
+      setLines(d.lines.length ? d.lines.map((l) => ({ ...l, key: crypto.randomUUID() })) : [newLine()]);
+      setRestoredAt(kept.savedAt);
+    }
+  }
+  useEffect(() => { watchSignOutForMaterialRequestDrafts(); }, []);
+  const scopeKey = draftScope ? `${draftScope.orgId}:${draftScope.userId}:${draftScope.signInAt}` : '';
+  useEffect(() => {
+    if (!draftScope || !restoreChecked) return;
+    saveMaterialRequestDraft(draftScope, {
+      projectId, project: pickedProject ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
+      workOrderId, sectionId, neededBy: pickedNeededBy ?? '', toWarehouseId, note, lines: lines.map(({ itemId, quantity, reason }) => ({ itemId, quantity, reason })),
+    });
+  }, [scopeKey, restoreChecked, projectId, pickedProject, workOrderId, sectionId, pickedNeededBy, toWarehouseId, note, lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startOver = () => {
+    if (draftScope) clearMaterialRequestDraft(draftScope);
+    setProjectId(''); setPickedProject(null); setWorkOrderId(''); setSectionId(''); setNeededBy(null); setToWarehouseId(''); setNote('');
+    setLines([newLine()]); setRestoredAt(null); setTouched(false);
+  };
+
   // The last return of this request (its reason), shown above the form until the request is sent again.
   const returnedReason = useMemo(() => {
     const events = req?.events ?? [];
@@ -162,6 +199,8 @@ const MaterialRequestNewPage: React.FC = () => {
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: quantityOf(l.quantity), overPlanReason: l.reason.trim() || null })),
         clientRequestId: requestId ? undefined : clientRequestId,
       });
+      // The request now exists on the server: the device copy has done its job.
+      if (draftScope) clearMaterialRequestDraft(draftScope);
       trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
@@ -182,6 +221,12 @@ const MaterialRequestNewPage: React.FC = () => {
       <BackBar label={t('form.back', 'Material requests')} onBack={() => navigate('/material-requests')} />
       <h1 className="mb-4 text-xl font-semibold">{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</h1>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
+      {restoredAt !== null && (
+        <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
+          <span>{t('form.restored', 'Your unsaved request from {{time}} is back.', { time: `${formatDay(new Date(restoredAt))}, ${formatInstantTime(new Date(restoredAt).toISOString())}` })}</span>
+          <Button variant="ghost" size="sm" onClick={startOver}>{t('form.startOver', 'Start over')}</Button>
+        </StatusNotice>
+      )}
       {returnedReason && (
         <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
@@ -194,6 +239,7 @@ const MaterialRequestNewPage: React.FC = () => {
           disabled={!projectId} helper={!projectId ? t('form.chooseProject', 'Choose a project to see its work orders.') : undefined}
           statusOverride={workOrders.isPending && projectId ? 'loading' : workOrders.isError ? 'error' : undefined} onRetry={() => void workOrders.refetch()}
           selectedOption={woOptions.find((o) => o.value === workOrderId) ?? null} loadOptions={() => Promise.resolve(woOptions)}
+          emptyMessage={(query) => (query ? undefined : t('form.noWorkOrders', 'This project has no open work order. Ask its project manager to issue one, or choose another project.'))}
           onChange={(v) => { setWorkOrderId(v); setSectionId(''); }} />
         {workOrderId && sectionRetry.visible && (
           <ListState variant="error" quiet title={t('form.sectionsError', "Couldn't load {{section}} choices", { section: sectionWord })}
@@ -225,7 +271,7 @@ const MaterialRequestNewPage: React.FC = () => {
         <DateField label={t('form.neededBy', 'Needed by')} required value={neededBy} onChange={setNeededBy} min={orgTz ? earliest : undefined} fullWidth
           error={touched && !neededBy ? t('form.neededByRequired', 'Choose the date you need it.') : undefined} />
 
-        <fieldset className="space-y-3">
+        <fieldset className="min-w-0 space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
           {itemIds.length > 0 && itemRead.isPending && !itemRetry.visible && <ListState variant="loading" rows={2} />}
           {itemRetry.visible && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={itemRetry.button.onClick} retrying={itemRetry.retrying} />}
