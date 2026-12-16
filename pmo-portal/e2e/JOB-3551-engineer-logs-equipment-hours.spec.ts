@@ -83,13 +83,13 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
     await page.getByRole('combobox', { name: 'Project', exact: true }).click();
     const projectDialog = page.getByRole('dialog', { name: 'Project', exact: true });
     const projectSearch = projectDialog.getByRole('combobox', { name: 'Search projects' });
-    const projects = projectDialog.getByRole('listbox', { name: 'projects' });
+    const projectList = projectDialog.getByRole('listbox', { name: 'projects' });
     await projectSearch.fill(familiarProject);
-    await expect(projects.getByRole('option', { name: new RegExp(`${escape(familiarProject)} 01\\b`) })).toBeVisible({ timeout: 20_000 });
-    await expect(projects.getByRole('option', { name: new RegExp(`${escape(familiarProject)} ${pad(COUNT)}\\b`) })).toHaveCount(0);
+    await expect(projectList.getByRole('option', { name: new RegExp(`${escape(familiarProject)} 01\\b`) })).toBeVisible({ timeout: 20_000 });
+    await expect(projectList.getByRole('option', { name: new RegExp(`${escape(familiarProject)} ${pad(COUNT)}\\b`) })).toHaveCount(0);
     await projectSearch.fill(wantedProject.code as string);
-    await expect(projects.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
-    await projects.getByRole('option', { name: new RegExp(escape(wantedProject.name as string)) }).click();
+    await expect(projectList.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
+    await projectList.getByRole('option', { name: new RegExp(escape(wantedProject.name as string)) }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
     // Failure first: 25 hours is refused in words and nothing is stored.
