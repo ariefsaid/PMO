@@ -164,6 +164,7 @@ function nextPageParam(last: { next: GraphReadRequest | null }, pages: { next: G
 
 function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
+  const { t: ta } = useTranslation('administration');
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id ?? null;
   const userId = currentUser?.id ?? null;
@@ -241,10 +242,13 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     : drives.isPending && !drivesError ? 'loading'
     : drivesError || cutShort ? 'error'
     : needMore ? 'loading' : 'ready';
+  // Libraries are loaded but the read stopped short (a failed next page, or a continuation we refuse): say so, and offer the matching recovery.
+  const partial = driveRows.length > 0 && (drivesError || cutShort);
   const retryDrives = () => void (drives.isFetchNextPageError ? fetchNextPage() : drives.refetch());
 
   const site = (pickedSite && pickedSite.id === siteId ? pickedSite : null) ?? siteRows.find((s) => s.id === siteId) ?? null;
   const drive = driveRows.find((d) => d.id === form.values.drive) ?? null;
+  const selectedDriveOption = drive ? driveOptions.find((o) => o.value === drive.id) : undefined;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -307,9 +311,10 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
           noun={t('m365Documents.defaultLibrary.library', 'Library').toLowerCase()}
           className="col-span-full"
           value={form.values.drive || null}
-          selectedOption={drive ? driveOptions.find((o) => o.value === drive.id) ?? { value: drive.id, label: drive.name } : null}
+          selectedOption={drive ? selectedDriveOption ?? { value: drive.id, label: drive.name } : null}
+          helper={drive && selectedDriveOption?.sub ? ta('m365Library.selectedAt', { name: drive.name, address: selectedDriveOption.sub, defaultValue: 'Selected: {{name}} ({{address}})' }) : undefined}
           onChange={(value) => form.setValue('drive', value)}
-          placeholder={t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
+          placeholder={drives.isFetching && !drive ? t('m365Documents.defaultLibrary.loading', 'Loading…') : t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
           disabled={siteId === ''}
           serverSearch={{
             options: shownDrives,
@@ -321,6 +326,12 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
             moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
           }}
         />
+        {partial && (
+          <div role="status" className="col-span-full flex flex-wrap items-center gap-x-3 text-control text-muted-foreground">
+            <span>{drivesError ? ta('m365Library.partialFailed', 'Not all libraries could be loaded. Showing the ones loaded so far.') : ta('m365Library.partialCut', 'The list is incomplete. Showing the libraries loaded so far.')}</span>
+            <Button variant="outline" size="sm" onClick={retryDrives}>{ta('m365App.retry', 'Try again')}</Button>
+          </div>
+        )}
       </FormGrid>
       {loadError && (
         <p role="status" className="mt-2 text-control text-destructive-text">

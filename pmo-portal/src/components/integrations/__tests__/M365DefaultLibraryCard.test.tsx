@@ -237,7 +237,7 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     const { user, lib } = await openLibrary();
     await user.click(lib);
     await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'archive');
-    const retry = await screen.findByRole('button', { name: /retry|try again/i });
+    const retry = (await screen.findAllByRole('button', { name: /retry|try again/i })).find((b) => !b.closest('[role="status"]'))!;
     expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
     fail = false;
     await user.click(retry);
@@ -276,7 +276,7 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     expect(await screen.findByRole('option', { name: 'Second page' })).toBeInTheDocument();
     await user.clear(search);
     await user.type(search, 'zzz');
-    expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /retry|try again/i })).length).toBeGreaterThan(0);
     expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
   });
 
@@ -286,10 +286,79 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     const { user, lib } = await openLibrary();
     await user.click(lib);
     await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'zzz');
-    expect(await screen.findByRole('button', { name: /retry|try again/i }, { timeout: 55000 })).toBeInTheDocument();
+    expect((await screen.findAllByRole('button', { name: /retry|try again/i }, { timeout: 55000 })).length).toBeGreaterThan(0);
     expect(n).toBeLessThanOrEqual(100);
     expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
   }, 60000);
+
+  it('a chosen duplicate-name library shows its address as visible text, by keyboard too, and the control points to it', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [{ ...drive('d1', 'Documents'), web_url: 'https://x.invalid/a' }, { ...drive('d2', 'Documents'), web_url: 'https://x.invalid/b' }], next: null });
+    const { user, dialog, lib } = await openLibrary();
+    lib.focus();
+    await user.keyboard('{Enter}{ArrowDown}{ArrowDown}{Enter}');
+    const note = await within(dialog).findByText(/Selected: Documents \(https:\/\/x\.invalid\/b\)/);
+    expect(lib.getAttribute('aria-describedby')).toContain(note.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Save default' }));
+    await waitFor(() => expect(mock.setDefault).toHaveBeenCalledWith({ site_id: 's1', site_name: 'Synthetic site', drive_id: 'd2', drive_name: 'Documents' }));
+  });
+
+  it('a uniquely named library adds no address note', async () => {
+    const { dialog } = await openLibrary().then(async (r) => { await pickOption(r.lib, 'Synthetic library'); return r; });
+    expect(within(dialog).queryByText(/^Selected:/)).not.toBeInTheDocument();
+  });
+
+  it('a failed next page announces partial results, keeps loaded libraries usable, and Try again reads only that page', async () => {
+    let fail = true;
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
+      if (!n) return { value: [drive('d1', 'Synthetic library')], next };
+      if (fail) throw new Error('boom');
+      return { value: [drive('d2', 'Field Archive')], next: null };
+    });
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    const notice = await within(dialog).findByRole('status');
+    expect(notice).toHaveTextContent(/not all libraries could be loaded/i);
+    await user.click(await screen.findByRole('option', { name: 'Synthetic library' }));
+    expect(lib).toHaveTextContent('Synthetic library');
+    fail = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(dialog).queryByRole('status')).not.toBeInTheDocument());
+    expect(mock.browseDrives.mock.calls.filter((c) => !c[1])).toHaveLength(1);
+    await user.click(lib);
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+  });
+
+  it('a cut-short list with matches announces that the list is incomplete and Try again starts the read over', async () => {
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => (n
+      ? { value: [drive('d2', 'Second page')], next }
+      : { value: [drive('d1', 'Synthetic library')], next }));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'second');
+    await screen.findByRole('option', { name: 'Second page' });
+    const notice = await within(dialog).findByRole('status');
+    expect(notice).toHaveTextContent(/list is incomplete/i);
+    const before = mock.browseDrives.mock.calls.filter((c) => !c[1]).length;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mock.browseDrives.mock.calls.filter((c) => !c[1]).length).toBe(before + 1));
+  });
+
+  it('a complete list and a failed first page show no partial notice', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [drive('d1', 'Synthetic library')], next: null });
+    const a = await openLibrary();
+    await a.user.click(a.lib);
+    await screen.findByRole('option', { name: 'Synthetic library' });
+    expect(within(a.dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('a failed first page shows no partial notice, only the control Retry', async () => {
+    mock.browseDrives.mockRejectedValue(new Error('boom'));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await screen.findByRole('button', { name: /retry|try again/i });
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
 
   it('a library failure shows only the library control\'s Retry; a site failure keeps its own message', async () => {
     mock.browseDrives.mockRejectedValue(new Error('boom'));

@@ -1507,5 +1507,10 @@
   "credits": {
     "balanceHelp": "Balance after credit grants and usage."
   },
+  "m365Library": {
+    "selectedAt": "Selected: {{name}} ({{address}})",
+    "partialFailed": "Not all libraries could be loaded. Showing the ones loaded so far.",
+    "partialCut": "The list is incomplete. Showing the libraries loaded so far."
+  },
   "taskTemplatesNav": "Task templates"
 }

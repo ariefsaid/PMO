@@ -1507,5 +1507,10 @@
   "credits": {
     "balanceHelp": "Saldo setelah pemberian dan pemakaian kredit."
   },
+  "m365Library": {
+    "selectedAt": "Dipilih: {{name}} ({{address}})",
+    "partialFailed": "Tidak semua pustaka dapat dimuat. Menampilkan yang sudah dimuat.",
+    "partialCut": "Daftar belum lengkap. Menampilkan pustaka yang sudah dimuat."
+  },
   "taskTemplatesNav": "Templat tugas"
 }
