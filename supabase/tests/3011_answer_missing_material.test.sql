@@ -6,7 +6,7 @@
 -- MUTATION: drop the stock_master_writer() check -> 003 goes red; drop `i.org_id = v_org` -> 004 goes red; drop the on conflict -> 002 goes red (unique violation).
 begin;
 create extension if not exists pgtap;
-select plan(15);
+select plan(20);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('30100000-0000-0000-0000-0000000000a1', 'AMM Org', 'USD', 'UTC'), ('30100000-0000-0000-0000-0000000000a2', 'AMM Other', 'USD', 'UTC');
@@ -56,6 +56,20 @@ select is((select requested_by::text || ' ' || item_id::text || ' ' || answered_
 select ok(not has_function_privilege('anon', 'public.answer_missing_material(uuid,uuid)', 'execute')
   and not has_table_privilege('authenticated', 'public.material_request_answers', 'select')
   and not has_table_privilege('authenticated', 'public.material_request_answers', 'insert'), 'AC-AMM-007 anon cannot run it and no signed-in role reads or writes the answers table');
+
+-- AC-AMM-009 the answer brings the requester back to the screen they were on: an in-app path is kept, anything else is dropped.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f2', 'Gate valve 3 in', null, null, '/material-requests/new?draft=1'), 2, 'AC-AMM-009 setup: a request sent with the screen the requester was on');
+select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f3', 'Check valve 3 in', null, null, '//evil.example/x'), 2, 'AC-AMM-009 setup: a request with an outside address is still sent');
+set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b3","role":"authenticated"}';
+select public.answer_missing_material('30100000-0000-0000-0000-0000000000f2', '30100000-0000-0000-0000-0000000000e1');
+select public.answer_missing_material('30100000-0000-0000-0000-0000000000f3', '30100000-0000-0000-0000-0000000000e1');
+reset role;
+select is((select metadata->'entity'->>'type' || ' ' || (metadata->'entity'->>'path') from notifications where metadata->>'request_id' = '30100000-0000-0000-0000-0000000000f2' and metadata->>'kind' = 'missing_material_answer'),
+  'missing_material_answer /material-requests/new?draft=1', 'AC-AMM-009 the requester''s notification opens the screen they sent the request from');
+select is((select count(*) from notifications where metadata->>'request_id' = '30100000-0000-0000-0000-0000000000f3' and metadata->>'kind' = 'missing_material_answer' and metadata ? 'entity'), 0::bigint, 'AC-AMM-009 an address outside the app is dropped: no destination is stored');
+select ok(not has_function_privilege('anon', 'public.request_missing_material(uuid,text,text,text,text)', 'execute'), 'AC-AMM-009 anon cannot run the five-argument request');
 
 select * from finish();
 rollback;

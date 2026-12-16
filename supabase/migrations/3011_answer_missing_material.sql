@@ -4,15 +4,16 @@
 -- 3. answer_missing_material(request id, item id) is for a person who can ALREADY add a catalogue item (stock_master_writer(): active member, same rank rule as the stock_items insert policy).
 --    The requester is read from the stored request, never from the caller. The item must be in the caller's organisation and not archived. The first answer tells the requester once, in their language,
 --    to select the item in the draft they kept; the same answer again, or another maintainer answering the same request, adds nothing. It creates no item and grants no right.
--- Reversal: rollback/3011_answer_missing_material_down.sql drops 2 and 3. The lock in 1 is harmless and stays.
-create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text)
+-- 4. The request also takes the screen the requester was on (an in-app path), and the answer notification opens it: the requester returns to the retained draft. The 4-argument form stays and passes no screen.
+-- Reversal: rollback/3011_answer_missing_material_down.sql drops 2 and 3 and the 5-argument form. The lock in 1 is harmless and stays.
+create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text, p_return_path text)
  returns integer
  language plpgsql
  security definer
  set search_path to 'public', 'pg_temp'
 as $function$
 declare
-  v_org uuid; v_uid uuid := auth.uid(); v_name text; v_detail text; v_context text; v_sender text; v_n integer;
+  v_org uuid; v_uid uuid := auth.uid(); v_name text; v_detail text; v_context text; v_sender text; v_n integer; v_return text;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -24,6 +25,8 @@ begin
   if char_length(v_name) < 2 or char_length(v_name) > 200 then raise exception 'name the missing material (2 to 200 characters)' using errcode = '22023'; end if;
   if char_length(coalesce(v_detail, '')) > 1000 or char_length(coalesce(v_context, '')) > 200 then raise exception 'the request text is too long' using errcode = '22023'; end if;
 
+  -- The screen the requester was on, so the answer can bring them back to their retained draft. Only an in-app path is kept: it starts with one slash, has no control characters and is at most 300 long.
+  v_return := case when p_return_path ~ '^/[^/\\[:cntrl:]][^[:cntrl:]]*$' and char_length(p_return_path) <= 300 then p_return_path else null end;
   -- Two sends of the same person's requests at once (a retry racing the first try) take turns: the checks below read committed rows, so without this both would pass them and notify twice.
   perform pg_advisory_xact_lock(hashtextextended('missing_material:' || v_org::text || ':' || v_uid::text, 0));
   -- The same request sent again (a lost reply) adds nothing.
@@ -43,7 +46,7 @@ begin
          case when lower(coalesce(rp.locale, o.default_locale, 'en')) like 'id%'
               then v_sender || ' meminta material ini ditambahkan: ' || v_name || coalesce(' · ' || v_detail, '') || coalesce(' (untuk ' || v_context || ')', '') || '. Buka untuk menambahkannya di layar Material.'
               else v_sender || ' asks for this material to be added: ' || v_name || coalesce(' · ' || v_detail, '') || coalesce(' (for ' || v_context || ')', '') || '. Open it to add it on the Materials screen.' end,
-         jsonb_build_object('kind', 'missing_material', 'request_id', p_request_id, 'requested_by', v_uid,
+         jsonb_build_object('kind', 'missing_material', 'request_id', p_request_id, 'requested_by', v_uid, 'return_path', v_return,
                             'entity', jsonb_build_object('type', 'missing_material_request', 'id', p_request_id, 'label', v_name))
     from public.material_request_recipients(v_org, v_uid) r(id)
     join public.profiles rp on rp.id = r.id
@@ -53,9 +56,19 @@ begin
   return v_n;
 end;
 $function$;
+revoke all on function public.request_missing_material(uuid, text, text, text, text) from public, anon;
+grant execute on function public.request_missing_material(uuid, text, text, text, text) to authenticated;
+comment on function public.request_missing_material(uuid, text, text, text, text) is '#3564: notify the organisation''s material maintainers that a requester needs a material that is not in the catalogue. Creates no item and grants nothing.';
+
+-- The four-argument form of 3009 stays for callers that have no screen to return to.
+create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text)
+ returns integer
+ language sql
+ security invoker
+ set search_path to 'public', 'pg_temp'
+as $function$ select public.request_missing_material(p_request_id, p_name, p_detail, p_context, null::text) $function$;
 revoke all on function public.request_missing_material(uuid, text, text, text) from public, anon;
 grant execute on function public.request_missing_material(uuid, text, text, text) to authenticated;
-comment on function public.request_missing_material(uuid, text, text, text) is '#3564: notify the organisation''s material maintainers that a requester needs a material that is not in the catalogue. Creates no item and grants nothing.';
 
 create table public.material_request_answers (
   org_id       uuid not null references public.organizations(id),
@@ -76,7 +89,7 @@ create or replace function public.answer_missing_material(p_request_id uuid, p_i
  set search_path to 'public', 'pg_temp'
 as $function$
 declare
-  v_org uuid; v_uid uuid := auth.uid(); v_requester uuid; v_item text; v_n integer;
+  v_org uuid; v_uid uuid := auth.uid(); v_requester uuid; v_item text; v_n integer; v_return text;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -86,7 +99,7 @@ begin
   -- Same authority as adding a catalogue item.
   if not public.stock_master_writer() then raise exception 'not allowed to maintain the material catalogue' using errcode = '42501'; end if;
 
-  select (n.metadata->>'requested_by')::uuid into v_requester from public.notifications n
+  select (n.metadata->>'requested_by')::uuid, n.metadata->>'return_path' into v_requester, v_return from public.notifications n
    where n.org_id = v_org and n.metadata->>'kind' = 'missing_material' and n.metadata->>'request_id' = p_request_id::text limit 1;
   if v_requester is null then raise exception 'no such material request' using errcode = 'P0002'; end if;
   if v_requester = v_uid then raise exception 'a request is answered by someone else' using errcode = '42501'; end if;
@@ -106,6 +119,7 @@ begin
               then v_item || ' sudah ada di katalog material. Buka draf Anda dan pilih material ini.'
               else v_item || ' is now in the material catalogue. Open your draft and select it.' end,
          jsonb_build_object('kind', 'missing_material_answer', 'request_id', p_request_id, 'item_id', p_item_id)
+         || case when v_return is null then '{}'::jsonb else jsonb_build_object('entity', jsonb_build_object('type', 'missing_material_answer', 'id', p_item_id, 'label', v_item, 'path', v_return)) end
     from public.profiles p join public.organizations o on o.id = v_org
    where p.id = v_requester and p.org_id = v_org and public.is_active_member(p.id);
   get diagnostics v_n = row_count;
