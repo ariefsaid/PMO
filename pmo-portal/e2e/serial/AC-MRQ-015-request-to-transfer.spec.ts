@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to PM → Finance → Executive and restores the prior chain in afterEach (#3417); its own item, unit, work order, central warehouse, site location and request keep the rest isolated; makes the Finance seed user keeper of its own central warehouse.
 /** AC-MRQ-015 — goal: a field controller on a phone raises an over-plan request, three approvers act in order, the last one keeping no warehouse, and the stock keeper then chooses the warehouse and the transfer draft with its delivery document is reachable from the request. */
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, pickComboboxOption, exactly } from '../helpers';
 import { SEED_PROJECT_ID, SEED_PROJECT_NAME, keeperOf, makeItem, runSuffix, userClient } from '../support/stockFixture';
 import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { ORG_ID } from '../support/jobFixtures';
@@ -70,8 +70,8 @@ test('AC-MRQ-015: a field controller raises an over-plan request on a phone, thr
   await page.goto('/material-requests/new');
   await pick(page, /^project/i, SEED_PROJECT_NAME);
   await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
-  await page.getByLabel('Deliver to').selectOption({ label: `${site.code} · ${site.name}` });
-  await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+  await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));
+  await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('7');
   await expect(page.getByTestId('mrq-plan')).toContainText('No plan yet');
   await page.getByRole('button', { name: 'Send for approval' }).click();
@@ -113,7 +113,7 @@ test('AC-MRQ-015: a field controller raises an over-plan request on a phone, thr
   await page.goto(requestUrl);
   await page.getByRole('button', { name: 'Choose warehouse and send', exact: true }).click();
   const sendDialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-  await sendDialog.getByLabel(/warehouse the material leaves from/i).selectOption({ label: `${warehouse.code} · ${warehouse.name}` });
+  await pickComboboxOption(sendDialog, page, /warehouse the material leaves from/i, exactly(warehouse.name));
   await sendDialog.getByRole('button', { name: 'Choose warehouse and send', exact: true }).click();
   await expect(sendDialog).toBeHidden({ timeout: 15_000 });
   await page.getByRole('link', { name: 'Open the delivery document' }).click();

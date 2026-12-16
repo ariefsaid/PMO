@@ -2,7 +2,7 @@
 /** JOB-W2 — an approved material request gives the material coordinator a printable delivery note: it prints with the request's lines and the
  *  signature blocks. */
 import { test, expect } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, pickComboboxOption, exactly } from '../helpers';
 import { ok, runId, serviceClient } from '../support/jobFixtures';
 import { mrqSetup, submittedRequest } from '../support/mrqJobFixture';
 import { roleJobUser } from '../support/roleJobUser';
@@ -23,7 +23,7 @@ test('JOB-W2 material coordinator prints the delivery note of an approved reques
     await page.goto(`/material-requests/${requestId}`);
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-    await dialog.getByLabel(/warehouse the material leaves from/i).selectOption({ label: `${source.code} · ${source.name}` });
+    await pickComboboxOption(dialog, page, /warehouse the material leaves from/i, exactly(source.name));
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     ok('delivery note on', await admin.rpc('mrq_set_delivery_note_settings', { p_enabled: true, p_signature_blocks: null }));

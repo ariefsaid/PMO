@@ -2,7 +2,7 @@
 /** AC-WOS-019 — goal: a project manager splits a work order into sections with foremen and planned amounts, a field controller requests material on one, the manager sets it ready, and the page's figures add up to the work order's (400 + 350 + 250 = 1,000; cable 40 + 10 + 20 = 70). */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from '../helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from '../helpers';
 import { revealDeferredSlots } from '../support/contractWork';
 import { inDays } from '../support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
@@ -92,7 +92,7 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   await block.getByRole('button', { name: 'Actions for A' }).click();
   await page.getByRole('menuitem', { name: 'Material' }).click();
   const material = page.getByRole('dialog');
-  await material.getByLabel('Item').selectOption({ label: `${item.code} · ${item.name}` });
+  await pickComboboxOption(material, page, /^Item$/, exactly(item.name), item.code);
   await material.getByLabel('Planned quantity').fill('60');
   await material.getByRole('button', { name: 'Add' }).click();
   await expect(material.getByTestId('wos-allocations')).toContainText('60.000');
@@ -128,8 +128,8 @@ test('AC-WOS-019: sections with foremen and planned amounts, a request on one, r
   await pick(page, /^project/i, SEED_PROJECT_NAME);
   await pick(page, /^work order/i, `${wo.wo_number} · ${wo.title}`);
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'A · North block' });
-  await page.getByLabel('Deliver to').selectOption({ label: `${site.code} · ${site.name}` });
-  await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+  await pickComboboxOption(page, page, /^Deliver to/, exactly(site.name));
+  await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('40');
   await expect(page.getByTestId('mrq-section-plan-qty')).toContainText(/^60\b/);
   await expect(page.getByLabel(/why do you need more than the plan/i)).toHaveCount(0);
