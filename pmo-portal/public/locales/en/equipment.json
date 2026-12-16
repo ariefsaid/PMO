@@ -101,6 +101,13 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "currencyLoading": "Loading the currency. You can enter the amount; saving waits.",
+    "currencyUnavailable": "The currency could not be loaded. Your amount is kept.",
+    "currencyRetry": "Try again",
+    "currencyOther": "Rented in another currency",
+    "currencyChoose": "Choose a currency…",
+    "currencyBack": "Use the organisation currency",
+    "currencyNeeded": "Wait for the currency, or choose one.",
     "countLine_one": "{{count}} machine",
     "countLine_other": "{{count}} machines",
     "loadedCount": "{{count}} machines loaded, more available",

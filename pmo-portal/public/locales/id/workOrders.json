@@ -197,7 +197,10 @@
     "requiredLegend": "Wajib sebelum",
     "estimateField": "Perkiraan (angka perencanaan)",
     "currencyField": "Mata uang",
-    "estimateInvalid": "Perkiraan memerlukan jumlah yang valid dan mata uang 3 huruf.",
+    "estimateInvalid": "Isi perkiraan sebagai angka dengan paling banyak 2 desimal, atau kosongkan.",
+    "currencyLoading": "Mata uang sedang dimuat. Anda bisa mengisi perkiraan; penyimpanan menunggu.",
+    "currencyUnavailable": "Mata uang tidak dapat dimuat. Perkiraan Anda tetap ada di form.",
+    "currencyRetry": "Coba lagi",
     "gate": {
       "readiness": "kesiapan",
       "billing": "penagihan"

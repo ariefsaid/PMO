@@ -197,7 +197,10 @@
     "requiredLegend": "Required before",
     "estimateField": "Estimate (planning figure)",
     "currencyField": "Currency",
-    "estimateInvalid": "An estimate needs a valid amount and a 3-letter currency.",
+    "estimateInvalid": "Enter the estimate as a number with at most 2 decimals, or leave it empty.",
+    "currencyLoading": "Loading the currency. You can enter the estimate; saving waits.",
+    "currencyUnavailable": "The currency could not be loaded. Your estimate is kept.",
+    "currencyRetry": "Try again",
     "gate": {
       "readiness": "readiness",
       "billing": "billing"

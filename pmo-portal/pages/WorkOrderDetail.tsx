@@ -474,7 +474,7 @@ const WorkOrderDetail: React.FC = () => {
             {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
           {area === 'checks' && checksReady && <>
-            <InspectionsSection workOrderId={row.id} />
+            <InspectionsSection workOrderId={row.id} currency={row.currency} />
             <CloseoutSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
             <MissingSection actions={<MaterialCompletionLink workOrderId={row.id} />} workOrderId={row.id} projectId={row.project_id} status={row.status} canBilling={canBilling}
               steps={woSteps.data ? missingStepsFromSource(woSteps.data, roleName) : undefined} stepsLoading={woSteps.isLoading} stepsError={woSteps.isError} onRetrySteps={() => void woSteps.refetch()}

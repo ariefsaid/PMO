@@ -60,4 +60,19 @@ describe('billing plan DAL (#2682)', () => {
     h.rpc.mockResolvedValue({ data: null, error: { message: 'x', code: '23514', details: 'target-currency-missing' } });
     await expect(savePlanSettings({ monthlyTarget: 1, targetCurrency: null, reminderOn: false })).rejects.toMatchObject({ code: 'target-currency-missing' });
   });
+
+  it('#3563 refuses an unsupported currency or an amount the column would round, before any request', async () => {
+    h.rpc.mockClear();
+    await expect(savePlanSettings({ monthlyTarget: 5, targetCurrency: 'XXZ', reminderOn: false })).rejects.toMatchObject({ details: 'target-currency-unsupported' });
+    await expect(savePlanSettings({ monthlyTarget: 5, targetCurrency: 'idr', reminderOn: false })).rejects.toMatchObject({ details: 'target-currency-unsupported' });
+    await expect(savePlanSettings({ monthlyTarget: 5.005, targetCurrency: 'IDR', reminderOn: false })).rejects.toMatchObject({ details: 'target-invalid' });
+    await expect(savePlanSettings({ monthlyTarget: -1, targetCurrency: 'IDR', reminderOn: false })).rejects.toMatchObject({ details: 'target-invalid' });
+    await expect(savePlanSettings({ monthlyTarget: 1, targetCurrency: null, reminderOn: false })).rejects.toMatchObject({ code: 'target-currency-missing' });
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+  it('#3563 a reminder-only save with no target needs no currency, and a foreign 3-decimal-currency target passes through exactly', async () => {
+    await savePlanSettings({ monthlyTarget: null, targetCurrency: null, reminderOn: true });
+    await savePlanSettings({ monthlyTarget: 1250.5, targetCurrency: 'KWD', reminderOn: true });
+    expect(h.rpc).toHaveBeenLastCalledWith('set_billing_plan_settings', { p_target: 1250.5, p_currency: 'KWD', p_reminder_on: true });
+  });
 });
