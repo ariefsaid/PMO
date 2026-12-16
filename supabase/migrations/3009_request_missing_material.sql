@@ -5,7 +5,7 @@
 -- material_request_recipients (below): an active member (is_active_member(uuid), the same check stock_master_writer uses), whose role passes stock_master_writer's own rank
 -- expression, in an organisation where the stock feature is on. supabase/tests/3009_request_missing_material.test.sql proves it person by person: a profile receives the request
 -- exactly when stock_master_writer() is true for that profile. It creates NO catalogue item and changes no permission. The same request id again (a lost reply) adds nothing.
--- At most 20 distinct requests per person per hour. Returns the number of people notified; raises P0002 when nobody in the organisation can add materials.
+-- Refused with feature_off (P0001) when the stock module is off for the organisation. At most 20 distinct requests per person per hour. Returns the number of people notified; raises P0002 when nobody in the organisation can add materials.
 -- The notification is in the recipient's own language (profile locale, else the organisation default; Indonesian or English) and opens the Materials screen with the New item form
 -- holding the requested name (metadata.entity.type = missing_material_request; the bell routes it).
 -- Reversal: rollback/3009_request_missing_material_down.sql.
@@ -37,6 +37,8 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
+  -- Same refusal the stock writes give when the module is off for the organisation: there is no catalogue to add to.
+  if not public.org_feature_enabled(v_org, 'stock') then raise exception 'feature_off' using errcode = 'P0001'; end if;
   if p_request_id is null then raise exception 'a request id is required' using errcode = '22023'; end if;
   v_name := btrim(coalesce(p_name, '')); v_detail := nullif(btrim(coalesce(p_detail, '')), ''); v_context := nullif(btrim(coalesce(p_context, '')), '');
   if char_length(v_name) < 2 or char_length(v_name) > 200 then raise exception 'name the missing material (2 to 200 characters)' using errcode = '22023'; end if;
