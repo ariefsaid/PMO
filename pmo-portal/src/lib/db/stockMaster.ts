@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type StockUnitRow = Tables<'stock_units'>;
@@ -95,17 +96,20 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
   if (f.categoryId) q = q.eq('material_category_id', f.categoryId);
   if (f.needsQualityCheck) q = q.eq('needs_quality_check', true);
   if (f.needsHeatNumber) q = q.eq('needs_heat_number', true);
-  // PostgREST `or` takes its own syntax: strip the separators a typed term could smuggle in.
-  const term = (f.search ?? '').trim().replace(/[,()%]/g, ' ').trim();
+  const term = (f.search ?? '').trim();
   if (f.tagIds) q = q.in('tag_id', f.tagIds);
   if (f.ids) q = q.in('id', f.ids);
   if (f.excludeIds?.length) q = q.not('id', 'in', `(${f.excludeIds.join(',')})`);
-  if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%,description.ilike.%${term}%`);
+  // #3581: every typed word must match the code, name or description ("cement 50 kg" finds "Portland cement", "Type I, 50 kg bag").
+  // Words are quoted and escaped by `searchWordFilters`, so separators a person types stay literal.
+  for (const filter of searchWordFilters(term, ['code', 'name', 'description'])) q = q.or(filter);
   const from = (page - 1) * pageSize;
   const sortKey = f.sortKey === 'name' || f.sortKey === 'lead_time_days' ? f.sortKey : 'code';
   const { data, error, count } = await q.order(sortKey, { ascending: f.sortDir !== 'desc' }).order('id').range(from, from + pageSize - 1);
   if (error) throw toAppError(error);
-  return { rows: (data ?? []) as unknown as StockItemPageRow[], total: count ?? 0 };
+  const rows = (data ?? []) as unknown as StockItemPageRow[];
+  // The picker asks without a sort: an exact code or a whole-phrase match leads. A list with a chosen sort keeps it.
+  return { rows: f.sortKey ? rows : rankSearchRows(rows, term, (r) => r.code, (r) => [r.name, r.description]), total: count ?? 0 };
 }
 
 /** The material categories a list can filter by (owner-material import's list, read-only here). */

@@ -66,3 +66,49 @@ describe('searchProjectPickerOptions (#3553)', () => {
     result.error = null;
   });
 });
+
+// #3581: the words a person knows, in any order, spread over name, short name and code.
+const KEMANG = [
+  { id: 'k1', name: 'Kemang Office Tower Phase 1', short_name: null, code: 'KOT-1' },
+  { id: 'k2', name: 'Kemang Office Tower Phase 2', short_name: null, code: 'KOT-2' },
+  { id: 'k3', name: 'Kemang Residence Tower', short_name: null, code: 'KRT-1' },
+  { id: 'm1', name: 'Meridian Steelworks Rooftop', short_name: null, code: 'SP-2401' },
+];
+/** Applies the recorded `or` filters the way PostgREST would: each call is ANDed, each part ORed, `%word%` contains, case-insensitive. */
+const matches = (row: Record<string, unknown>) => calls.filter((c) => c[0] === 'or').every((c) =>
+  (c[1] as string).split(/,(?=\w+\.ilike\.)/).some((part) => {
+    const [, column, word] = /^(\w+)\.ilike\."%(.*)%"$/.exec(part)!;
+    return String(row[column] ?? '').toLowerCase().includes(word.toLowerCase());
+  }));
+const searchKemang = async (query: string) => {
+  calls.length = 0; result.error = null; result.data = KEMANG;
+  await searchProjectPickerOptions({ query, offset: 0 });
+  result.data = KEMANG.filter(matches);
+  return (await searchProjectPickerOptions({ query, offset: 0 })).rows.map((r) => r.code);
+};
+
+describe('searchProjectPickerOptions by words (#3581)', () => {
+  it('"kemang tower" finds Kemang Office Tower Phase 1, with a word between the two typed words', async () => {
+    expect(await searchKemang('kemang tower')).toEqual(expect.arrayContaining(['KOT-1', 'KOT-2', 'KRT-1']));
+    expect(await searchKemang('kemang tower')).not.toContain('SP-2401');
+  });
+
+  it('a single word and a code behave as before: one filter over name, short name and code', async () => {
+    expect(await searchKemang('meridian')).toEqual(['SP-2401']);
+    calls.length = 0;
+    await searchProjectPickerOptions({ query: 'SP-2401', offset: 0 });
+    expect(calls.filter((c) => c[0] === 'or').map((c) => c[1])).toEqual(['name.ilike."%SP-2401%",short_name.ilike."%SP-2401%",code.ilike."%SP-2401%"']);
+  });
+
+  it('an exact code comes first, then the whole phrase', async () => {
+    expect((await searchKemang('kot-2'))[0]).toBe('KOT-2');
+    expect((await searchKemang('residence tower'))[0]).toBe('KRT-1');
+  });
+
+  it('keeps at most five words and the same one-page limit', async () => {
+    calls.length = 0; result.data = [];
+    await searchProjectPickerOptions({ query: 'a b c d e f g', offset: 0 });
+    expect(calls.filter((c) => c[0] === 'or')).toHaveLength(5);
+    expect(calls.find((c) => c[0] === 'range')!.slice(1)).toEqual([0, PROJECT_SEARCH_PAGE_SIZE]);
+  });
+});

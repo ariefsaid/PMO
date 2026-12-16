@@ -16,8 +16,8 @@ vi.mock('@/src/lib/repositories/workOrderLists', () => ({ workOrderListRepositor
 
 import BoqAreaRates from './BoqAreaRates';
 
-const renderIt = (catalogueItemId: string | null = null) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><BoqAreaRates boqItemId="b1" catalogueItemId={catalogueItemId} /></ToastProvider></QueryClientProvider>);
+const renderIt = (catalogueItemId: string | null = null, currency?: string) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><BoqAreaRates boqItemId="b1" catalogueItemId={catalogueItemId} currency={currency} /></ToastProvider></QueryClientProvider>);
 
 beforeEach(() => { h.may = true; h.set = vi.fn().mockResolvedValue(undefined); h.rates = [{ areaId: 'a1', rate: '8.5' }]; });
 
@@ -56,6 +56,28 @@ describe('BoqAreaRates', () => {
     await waitFor(() => expect(north).toHaveValue(rate));
     await user.click(within(north.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.set).toHaveBeenCalledWith('b1', 'a1', rate));
+  });
+
+  it('shows the project currency beside each area rate and keeps the exact stored rate on save', async () => {
+    h.rates = [{ areaId: 'a1', rate: '8.5' }];
+    const user = userEvent.setup();
+    renderIt(null, 'USD');
+    const north = await screen.findByRole('textbox', { name: 'Rate for North' });
+    await waitFor(() => expect(north).toHaveValue('8.5'));
+    expect(north.parentElement).toHaveTextContent('USD');
+    expect(north.parentElement).not.toHaveTextContent('IDR');
+    const south = screen.getByRole('textbox', { name: 'Rate for South' });
+    expect(south.parentElement).toHaveTextContent('USD');
+    await user.type(south, '9.25');
+    await user.click(within(south.closest('li') as HTMLElement).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.set).toHaveBeenCalledWith('b1', 'a2', '9.25'));
+  });
+
+  it('shows no guessed currency when the project currency is unavailable', async () => {
+    renderIt();
+    const north = await screen.findByRole('textbox', { name: 'Rate for North' });
+    await waitFor(() => expect(north).toHaveValue('8.5'));
+    expect(north.parentElement).not.toHaveTextContent(/USD|IDR/);
   });
 
   it('AC-ARA-002 accepts the full eight decimal places promised for an area rate', async () => {

@@ -202,12 +202,17 @@ export function trackSearchRetried(searchSurface: string, module: string): void 
   });
 }
 
-export const FORM_OUTCOMES = ['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const;
+export const FORM_OUTCOMES = ['started', 'draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const;
 export type FormOutcome = (typeof FORM_OUTCOMES)[number];
+
+/** Surfaces opened and not yet ended. Local only: it is never sent. */
+const openForms = new Set<string>();
+const ENDING_OUTCOMES: readonly FormOutcome[] = ['draft_saved', 'cancelled', 'completed', 'unexplained_exit'];
 
 /** Form lifecycle signals carry stable surface/module ids and a fixed outcome only. */
 export function trackFormOutcome(formSurface: string, module: string, outcome: FormOutcome): void {
   if (!(FORM_OUTCOMES as readonly string[]).includes(outcome) || !isKnownFormIdentifiers(formSurface, module)) return;
+  if (ENDING_OUTCOMES.includes(outcome)) openForms.delete(formSurface);
   analyticsClient.capture('form_outcome', {
     form_surface: formSurface,
     module,
@@ -219,6 +224,23 @@ export function trackFormOutcome(formSurface: string, module: string, outcome: F
 export function trackFormRetried(formSurface: string, module: string): void {
   if (!isKnownFormIdentifiers(formSurface, module)) return;
   analyticsClient.capture('form_retried', { form_surface: formSurface, module });
+}
+
+/** A form dialog opened. This is the eligible start that form outcome rates divide by. */
+export function trackFormStarted(formSurface: string, module: string): void {
+  if (!isKnownFormIdentifiers(formSurface, module)) return;
+  openForms.add(formSurface);
+  trackFormOutcome(formSurface, module, 'started');
+}
+
+/**
+ * A form dialog went away. If no ending outcome was reported by then, that is an unexplained exit.
+ * The check waits one task so a save that closes the dialog can report `completed` first.
+ */
+export function trackFormClosed(formSurface: string, module: string): void {
+  setTimeout(() => {
+    if (openForms.has(formSurface)) trackFormOutcome(formSurface, module, 'unexplained_exit');
+  }, 0);
 }
 
 /** A project's detail route was opened from a list/board/card/calendar surface. */

@@ -42,7 +42,7 @@ describe('UXS-038 expense breadcrumb labels', () => {
 });
 
 it('names the material request creation screen without a loading crumb', () => {
-  expect(breadcrumbForPath('/material-requests/new').at(-1)).toMatchObject({ i18nKey: 'materialRequests:form.title' });
+  expect(breadcrumbForPath('/material-requests/new').at(-1)).toMatchObject({ i18nKey: 'materialRequests:form.crumb' });
 });
 
 describe('UXS-007 shell label consistency', () => {

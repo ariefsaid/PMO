@@ -93,6 +93,20 @@
   "form": {
     "addLine": "Tambah barang",
     "back": "Permintaan material",
+    "blocked": {
+      "crumb": "Permintaan baru",
+    "destination": "Pilih tujuan pengiriman material.",
+      "generic": "Lengkapi kolom yang wajib diisi.",
+      "item": "Pilih item di setiap baris.",
+      "lines": "Perbaiki item yang bertanda di atas.",
+      "locationsFailed": "Lokasi pengiriman tidak termuat. Coba lagi di atas.",
+      "locationsLoading": "Memuat lokasi pengiriman…",
+      "neededBy": "Pilih tanggal material dibutuhkan.",
+      "noLocation": "Proyek ini belum punya lokasi pengiriman.",
+      "plan": "Menunggu kuantitas rencana dimuat.",
+      "project": "Pilih proyek terlebih dahulu.",
+      "workOrder": "Pilih work order."
+    },
     "chooseDestination": "Pilih lokasi",
     "chooseItem": "Pilih barang",
     "chooseProject": "Pilih proyek untuk melihat $t(common:terms.clientWorkOrder) di dalamnya.",
@@ -115,7 +129,7 @@
     "projectPlaceholder": "Pilih proyek",
     "sectionsError": "Pilihan {{section}} tidak dapat dimuat",
     "savedSectionMissing": "Pilihan {{section}} tersimpan tidak tersedia",
-    "sectionPlanError": "Rencana {{section}} tidak dapat dimuat",
+    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan.",
     "loadingSectionPlan": "Memuat rencana {{section}}…",
     "noSection": "Tanpa {{section}}",
     "note": "Catatan (opsional)",
@@ -169,7 +183,10 @@
       "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
     },
     "retry": "Coba lagi",
-    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan."
+    "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
+    "startOver": "Mulai ulang",
+    "noWorkOrders": "Proyek ini tidak punya $t(common:terms.clientWorkOrder) yang terbuka. Minta manajer proyeknya menerbitkannya, atau pilih proyek lain.",
+    "warehousesError": "Gagal memuat lokasi pengiriman"
   },
   "inbox": {
     "scope": "Permintaan material",
@@ -212,7 +229,9 @@
     "waiting": "Menunggu saya",
     "waitingEmpty": "Tidak ada yang menunggu Anda",
     "waitingError": "Persetujuan Anda tidak dapat dimuat",
-    "waitingForYou": "Menunggu Anda"
+    "waitingForYou": "Menunggu Anda",
+    "workOrdersFilterError": "Gagal memuat filter $t(common:terms.clientWorkOrder)",
+    "projectNamesError": "Gagal memuat nama proyek"
   },
   "nav": {
     "materialRequests": "Permintaan material"
@@ -323,7 +342,8 @@
     "minLeadError": "Hari paling awal tidak dapat dimuat",
     "minLeadDays": "Hari ke depan",
     "minLeadSaved": "Hari paling awal disimpan",
-    "saveMinLead": "Simpan hari paling awal"
+    "saveMinLead": "Simpan hari paling awal",
+    "signatureBlock": "Kolom tanda tangan"
   },
   "status": {
     "approved": "Disetujui",
