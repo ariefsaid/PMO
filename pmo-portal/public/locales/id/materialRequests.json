@@ -145,7 +145,8 @@
       "plan": "Rencana",
       "prior": "Sudah diminta",
       "total": "Total baru",
-      "sectionPlan": "Rencana {{section}}"
+      "sectionPlan": "Rencana {{section}}",
+      "sectionOver": "Melebihi rencana {{section}}"
     },
     "savedReason": "Alasan tersimpan",
     "noPlan": {
@@ -153,7 +154,9 @@
       "label": "Belum ada rencana",
       "link": "Susun rencana dari standar pemakaian",
       "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
-    }
+    },
+    "retry": "Coba lagi",
+    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan."
   },
   "inbox": {
     "scope": "Permintaan material",

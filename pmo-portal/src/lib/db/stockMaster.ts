@@ -25,6 +25,12 @@ export interface StockItemPageFilter {
   sortDir?: 'asc' | 'desc';
   /** Only items whose receipt needs a heat number (#3292). */
   needsHeatNumber?: boolean;
+  /** Only items carrying one of these tags (an empty list matches nothing), e.g. the zero-cost tags for client material. */
+  tagIds?: string[];
+  /** Only these items: the labels of what is already chosen (an empty list matches nothing). */
+  ids?: string[];
+  /** Never these items, e.g. those a section already allocates. */
+  excludeIds?: string[];
   page?: number;
   pageSize?: number;
 }
@@ -79,6 +85,7 @@ export type ReadStockItemTags = () => Promise<StockItemTagName[]>;
 /** One page of the material master list (#3275), filtered and searched on the server. The row carries
  *  its category name in the same read, so the list needs no second lookup. */
 export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<StockItemPage> {
+  if (f.tagIds?.length === 0 || f.ids?.length === 0) return { rows: [], total: 0 };
   const page = Math.max(1, Math.trunc(f.page ?? 1));
   const pageSize = Math.min(200, Math.max(1, Math.trunc(f.pageSize ?? 50)));
   let q = supabase
@@ -90,7 +97,10 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
   if (f.needsHeatNumber) q = q.eq('needs_heat_number', true);
   // PostgREST `or` takes its own syntax: strip the separators a typed term could smuggle in.
   const term = (f.search ?? '').trim().replace(/[,()%]/g, ' ').trim();
-  if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`);
+  if (f.tagIds) q = q.in('tag_id', f.tagIds);
+  if (f.ids) q = q.in('id', f.ids);
+  if (f.excludeIds?.length) q = q.not('id', 'in', `(${f.excludeIds.join(',')})`);
+  if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%,description.ilike.%${term}%`);
   const from = (page - 1) * pageSize;
   const sortKey = f.sortKey === 'name' || f.sortKey === 'lead_time_days' ? f.sortKey : 'code';
   const { data, error, count } = await q.order(sortKey, { ascending: f.sortDir !== 'desc' }).order('id').range(from, from + pageSize - 1);

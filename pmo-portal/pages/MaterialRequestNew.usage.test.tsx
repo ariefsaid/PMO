@@ -29,7 +29,11 @@ vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }] }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }], isPending: false, isError: false, refetch: vi.fn() }),
+  useStockItemSearch: (input: { search: string }) => {
+    const rows = ([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }] as Array<{ code: string; name: string; description?: string }>).filter((r) => `${r.code} ${r.name} ${r.description ?? ''}`.toLowerCase().includes(input.search.toLowerCase()));
+    return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
+  },
+  useStockItemsByIds: (ids: string[]) => ({ data: ([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }] as Array<{ id: string }>).filter((r) => ids.includes(r.id)), isError: false, refetch: vi.fn() }),
   useStockWarehouses: () => ({ data: h.warehouses, ...h.warehouseQuery }),
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'BAG', whole_only: false }, { id: 'u2', code: 'PCS', whole_only: true }] }),
 }));
@@ -40,6 +44,11 @@ vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ 
 
 import MaterialRequestNewPage from './MaterialRequestNew';
 
+const ITEM_NAME: Record<string, RegExp> = { i1: /^Cement/, i2: /^Brick/ };
+const pickItem = async (id: string, nth = 0) => {
+  await userEvent.click(screen.getAllByRole('combobox', { name: /^item/i })[nth]);
+  await userEvent.click(await screen.findByRole('option', { name: ITEM_NAME[id] }));
+};
 const pick = async (label: RegExp, option: string) => {
   await userEvent.click(screen.getByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: option }));
@@ -51,7 +60,7 @@ describe('AC-MUT-009 usage warning on the request form', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
     expect(await screen.findByTestId('mrq-usage-warning')).toHaveTextContent('Use reaches 70% of plan, past the 60% warning.');
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeEnabled();
@@ -60,7 +69,7 @@ describe('AC-MUT-009 usage warning on the request form', () => {
   it('shows nothing extra while the thresholds are unset', async () => {
     h.th = { pct1: null, pct2: null };
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
     expect(screen.queryByTestId('mrq-usage-warning')).not.toBeInTheDocument();
   });

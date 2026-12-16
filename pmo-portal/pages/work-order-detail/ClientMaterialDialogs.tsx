@@ -1,14 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { MaterialItemCombobox, type MaterialScope } from '@/src/components/stock/MaterialItemCombobox';
 import { DateField, NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
 import type { CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
-import type { StockItemRow } from '@/src/lib/db/stockMaster';
 import { readQuantity, useSubmitError, type Option } from './clientMaterialText';
 
 // ── requisition form (create / edit draft) ───────────────────────────────────────────────────────────────────
@@ -18,7 +18,8 @@ export interface RequisitionDraftLine { stockItemId: string; takeoff: string; re
 export interface RequisitionFormProps {
   title: string;
   submitLabel: string;
-  items: Array<Pick<StockItemRow, 'id' | 'code' | 'name'> & { unit: string }>;
+  /** Eligibility of the item search: the zero-cost tags only. */
+  scope: MaterialScope;
   allocationOptions: Option[];
   initial: { clientReference: string; lines: RequisitionDraftLine[] };
   onClose: () => void;
@@ -27,7 +28,7 @@ export interface RequisitionFormProps {
 
 const blankLine = (): RequisitionDraftLine => ({ stockItemId: '', takeoff: '', requested: '', allocationId: '' });
 
-export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, items, allocationOptions, initial, onClose, onSave }) => {
+export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, scope, allocationOptions, initial, onClose, onSave }) => {
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
   const [clientReference, setClientReference] = useState(initial.clientReference);
@@ -35,7 +36,6 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
-  const itemOptions = useMemo(() => items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name} (${i.unit})` })), [items]);
   const patch = (i: number, p: Partial<RequisitionDraftLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const dirty = clientReference !== initial.clientReference || JSON.stringify(lines) !== JSON.stringify(initial.lines.length ? initial.lines : [blankLine()]);
 
@@ -71,8 +71,8 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
         <div className="flex flex-col gap-4">
           {lines.map((l, i) => (
             <div key={i} className="flex flex-col gap-3 border-b border-border pb-4 last:border-b-0" data-testid={`csr-form-line-${i}`}>
-              <SelectField id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId} onChange={(v) => patch(i, { stockItemId: v })}
-                options={itemOptions} placeholder={t('clientMaterial.form.itemPlaceholder', 'Choose an item')} error={errors[`item${i}`]} required fullWidth />
+              <MaterialItemCombobox id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId || null} onChange={(v) => patch(i, { stockItemId: v })}
+                scope={scope} error={errors[`item${i}`]} required />
               <FormGrid>
                 <NumberField id={`csr-take-${i}`} label={t('clientMaterial.form.takeoff', 'Take-off quantity')} value={l.takeoff} localeAware required
                   onChange={(v) => patch(i, { takeoff: v })} error={errors[`take${i}`]} />

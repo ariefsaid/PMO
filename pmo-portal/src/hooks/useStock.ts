@@ -40,10 +40,37 @@ export function useStockItemsPage(filters: StockItemPageFilter, options?: { enab
   const pageSize = Math.min(200, Math.max(1, Math.trunc(filters.pageSize ?? 50)));
   const search = (filters.search ?? '').trim();
   return useQuery({
-    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.needsHeatNumber === true, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
+    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.needsHeatNumber === true, filters.tagIds ?? null, filters.ids ?? null, filters.excludeIds ?? null, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
     queryFn: () => repositories.stock.master.listItemsPage({ ...filters, search, page, pageSize }),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
+}
+
+/** #3557: the material picker's search. One small page per request, more on demand; the key carries the search text and the
+ *  eligibility (tags, excluded items), so a late answer to an earlier search lands under its own key and never in the current list. */
+export const MATERIAL_SEARCH_PAGE = 20;
+export function useStockItemSearch(input: { search: string; tagIds?: string[]; excludeIds?: string[] }, enabled: boolean) {
+  const orgId = useAuth().currentUser?.org_id;
+  const search = input.search.trim();
+  return useInfiniteQuery({
+    queryKey: ['stock-items', orgId, 'search', search, input.tagIds ?? null, input.excludeIds ?? null],
+    queryFn: ({ pageParam }) => repositories.stock.master.listItemsPage({ search, tagIds: input.tagIds, excludeIds: input.excludeIds, page: pageParam, pageSize: MATERIAL_SEARCH_PAGE }),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.rows.length > 0 && all.reduce((n, p) => n + p.rows.length, 0) < last.total ? all.length + 1 : undefined),
+    enabled: Boolean(orgId) && enabled && input.tagIds?.length !== 0,
+  });
+}
+/** #3557: only the named items (what a form already holds), archived ones too, so a saved line keeps its label and unit. */
+export function useStockItemsByIds(ids: string[]) {
+  const orgId = useAuth().currentUser?.org_id;
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ['stock-items', orgId, 'by-ids', unique],
+    queryFn: () => repositories.stock.master.listItemsPage({ ids: unique, includeArchived: true, page: 1, pageSize: 200 }),
+    select: (page) => page.rows,
+    placeholderData: keepPreviousData,
+    enabled: Boolean(orgId) && unique.length > 0,
   });
 }
 

@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useTerms } from '@/src/lib/i18n/terms';
-import { useStockItems, useStockUnits } from '@/src/hooks/useStock';
+import { useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 import { useLinePlans } from '@/src/hooks/useMaterialRequests';
 import { useSectionAllocations, useSetAllocation } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { parseDecimal } from '@/src/lib/exactDecimal';
@@ -30,7 +31,6 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const { toast } = useToast();
   const set = useSetAllocation(workOrderId);
   const allocations = useSectionAllocations(workOrderId);
-  const items = useStockItems();
   const units = useStockUnits();
   const [itemId, setItemId] = useState('');
   const [qty, setQty] = useState('');
@@ -38,10 +38,13 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const plans = useLinePlans(workOrderId, itemId ? [itemId] : [], null);
   const sectionId = section.sectionId as string;
-  const mine = (allocations.data ?? []).filter((a) => a.sectionId === sectionId);
+  const mine = useMemo(() => (allocations.data ?? []).filter((a) => a.sectionId === sectionId), [allocations.data, sectionId]);
+  const mineIds = useMemo(() => mine.map((a) => a.itemId), [mine]);
+  // Only the allocated items are read, for their names and units; the picker searches the rest on the server.
+  const items = useStockItemsByIds(mineIds);
+  const scope = useMemo(() => ({ excludeIds: mineIds }), [mineIds]);
   const itemOf = (id: string) => items.data?.find((i) => i.id === id);
   const unit = (id: string) => units.data?.find((u) => u.id === itemOf(id)?.unit_id)?.code ?? '';
-  const free = (items.data ?? []).filter((i) => !i.archived_at && !mine.some((a) => a.itemId === i.id));
 
   const plan = plans.data?.find((p) => p.itemId === itemId)?.planQty;
   const elsewhere = (allocations.data ?? []).filter((a) => a.itemId === itemId && a.sectionId !== sectionId).map((a) => a.quantity);
@@ -84,8 +87,7 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
         </ul>
       )}
       <div className="mt-4 space-y-3">
-        <SelectField label={t('materials.item', 'Item')} value={itemId} onChange={setItemId} fullWidth
-          options={[{ value: '', label: t('materials.chooseItem', 'Choose an item') }, ...free.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))]} />
+        <MaterialItemCombobox label={t('materials.item', 'Item')} value={itemId || null} onChange={setItemId} scope={scope} />
         <TextField label={t('materials.quantity', 'Planned quantity')} inputMode="decimal" value={qty} onChange={setQty}
           helper={headroom ? t('materials.headroom', 'Work-order plan {{plan}}; planned on other {{sections}} {{other}}; room {{room}}', {
             plan: plan?.toFixed(3), other: headroom.allocated, room: headroom.remaining, sections: terms.sections.toLowerCase() }) : undefined}

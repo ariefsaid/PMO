@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Combobox, DateField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -14,7 +15,7 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
-import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -42,7 +43,6 @@ const MaterialRequestNewPage: React.FC = () => {
   const refusal = useRefusalText();
   const existing = useMaterialRequest(requestId);
   const { data: projects } = useProjectPickerOptions();
-  const { data: items, isPending: itemsPending, isError: itemsError, refetch: refetchItems } = useStockItems();
   const { data: units } = useStockUnits();
   const { data: warehouses, isPending: warehousesPending, isError: warehousesError, refetch: refetchWarehouses } = useStockWarehouses();
   const warehousesReady = !warehousesPending && !warehousesError && warehouses !== undefined;
@@ -93,6 +93,8 @@ const MaterialRequestNewPage: React.FC = () => {
     .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), [warehouses, warehousesReady, projectId]);
   const destination = locations.length > 1 ? (locations.some((o) => o.value === toWarehouseId) ? toWarehouseId : '') : '';
   const itemIds = lines.map((l) => l.itemId).filter(Boolean);
+  // Only the items on the form are read (for their unit and whole-unit rule); the picker searches the rest on the server.
+  const { data: items, isError: itemsError, refetch: refetchItems } = useStockItemsByIds(itemIds);
   const plans = useLinePlans(workOrderId || undefined, itemIds, requestId);
   const usage = useUsageThresholds();
   const planOf = (itemId: string) => plans.data?.find((p) => p.itemId === itemId);
@@ -107,7 +109,6 @@ const MaterialRequestNewPage: React.FC = () => {
   const woOptions = useMemo(() => (workOrders.data ?? []).filter((w) => w.status === 'Issued' || w.status === 'Draft')
     .map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title })), [workOrders.data]);
   const unitName = (unitId: string) => units?.find((u) => u.id === unitId)?.code ?? '';
-  const itemOptions = useMemo(() => (items ?? []).filter((i) => !i.archived_at).map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` })), [items]);
 
   const planReady = !plans.isPending && !plans.isError;
   const errors = draftLineErrors(lines.map((l) => {
@@ -125,7 +126,9 @@ const MaterialRequestNewPage: React.FC = () => {
     if (isPositiveDecimal(v) && unitId && wholeByUnit.get(unitId) && !isWholeQuantity(v)) return 'wholeOnly';
     return undefined;
   });
-  const complete = warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
+  // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
+  const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
+  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
 
   const patch = (key: string, p: Partial<FormLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
@@ -189,7 +192,6 @@ const MaterialRequestNewPage: React.FC = () => {
 
         <fieldset className="space-y-3">
           <legend className="mb-1 text-control font-semibold">{t('form.items', 'Items')}</legend>
-          {itemsPending && <ListState variant="loading" rows={2} />}
           {itemsError && <ListState variant="error" title={t('form.itemsError', "Couldn't load stock items")} onRetry={() => void refetchItems()} />}
           {lines.map((l, i) => {
             const p = planOf(l.itemId);
@@ -197,13 +199,16 @@ const MaterialRequestNewPage: React.FC = () => {
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
             const err = touched ? errors[i] : undefined;
             const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
+            const q = quantityOf(l.quantity);
+            const exceeds = (prior: number, plan: number) => Math.round((prior + q) * 1000) > Math.round(plan * 1000);
+            const orderOver = Boolean(p) && exceeds(p!.priorQty, p!.planQty);
+            const sectionOver = Boolean(sp) && sp!.sectionPlanQty !== null && exceeds(sp!.sectionPriorQty ?? 0, sp!.sectionPlanQty);
             const overPlan = Boolean(st?.overPlan) && !noPlan;
             const item = items?.find((x) => x.id === l.itemId);
             return (
               <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
-                <SelectField label={t('form.item', 'Item')} required value={l.itemId} onChange={(v) => patch(l.key, { itemId: v })}
-                  error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined}
-                  options={[{ value: '', label: t('form.chooseItem', 'Choose an item') }, ...itemOptions]} fullWidth />
+                <MaterialItemCombobox label={t('form.item', 'Item')} required value={l.itemId || null} onChange={(v) => patch(l.key, { itemId: v })}
+                  error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
                 <TextField label={t('form.quantity', 'Quantity{{unit}}', { unit: item ? ` (${unitName(item.unit_id)})` : '' })} required inputMode="decimal"
                   value={l.quantity} onChange={(v) => patch(l.key, { quantity: v })}
                   error={touched && extraErrors[i] === 'quantityDecimals' ? t('form.quantityDecimals', 'Use at most three decimals.')
@@ -211,10 +216,16 @@ const MaterialRequestNewPage: React.FC = () => {
                     : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
                 {l.itemId && (plans.isPending ? <p className="text-control text-muted-foreground">…</p> : p
                   ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={item ? unitName(item.unit_id) : ''}
-                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={overPlan} noPlan={noPlan ? { project: projects?.find((x) => x.id === projectId) ?? null } : null}
+                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={orderOver && !noPlan} noPlan={noPlan ? { project: projects?.find((x) => x.id === projectId) ?? null } : null}
                     source={p.planSource ? t(`form.planSource.${p.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p.planSource]) : undefined}
-                    section={sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0 } : null} />
+                    section={sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: (Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000)) / 1000, over: sectionOver } : null} />
                   : <p className="text-control text-muted-foreground" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>)}
+                {l.itemId && sectionId && sectionPlans.isError && (
+                  <p role="alert" className="text-control text-warning-foreground" data-testid="mrq-section-plan-error">
+                    {t('form.sectionPlanError', "Couldn't read the {{section}} plan. Your entries are kept.", { section: sectionWord })}{' '}
+                    <button type="button" className="font-medium underline" onClick={() => void sectionPlans.refetch()}>{t('form.retry', 'Try again')}</button>
+                  </p>
+                )}
                 {l.itemId && p && !plans.isPending && <UsageWarning line={{ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity) }} thresholds={usage.thresholds} />}
                 {/* A reason already typed stays visible (and editable) even before the plan figures load, so a returned request never looks like it lost it. */}
                 {(overPlan || noPlan || l.reason.trim() !== '') && (

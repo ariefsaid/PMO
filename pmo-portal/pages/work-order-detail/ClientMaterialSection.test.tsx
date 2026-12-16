@@ -13,7 +13,7 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
  */
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
-  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[],
+  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[], searchInputs: [] as Array<{ tagIds?: string[] }>,
 }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (a: never, e: never, ctx?: object) => can(a, e, { realRole: h.role as never, ...ctx }),
@@ -31,6 +31,12 @@ vi.mock('@/src/hooks/useStock', () => ({
     h.stockItemsArgs.push(args);
     return ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', unit_id: 'un1', tag_id: 't2' }]);
   },
+  useStockItemSearch: (input: { tagIds?: string[] }) => {
+    h.searchInputs.push(input);
+    const rows = [{ id: 'i1', code: 'CEM', name: 'Cement', description: null, unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', description: null, unit_id: 'un1', tag_id: 't2' }].filter((r) => input.tagIds?.includes(r.tag_id));
+    return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
+  },
+  useStockItemsByIds: () => ok([]),
   useStockUnits: () => ok([{ id: 'un1', code: 'BAG' }]),
   useStockWarehouses: () => ok([{ id: 'w1', code: 'S1', name: 'Site', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'C', name: 'Central', kind: 'central', project_id: null }]),
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
@@ -68,7 +74,7 @@ beforeEach(async () => {
   h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
-  h.stockItemsArgs.length = 0;
+  h.stockItemsArgs.length = 0; h.searchInputs.length = 0;
 });
 
 describe('ClientMaterialSection', () => {
@@ -285,9 +291,12 @@ describe('ClientMaterialSection', () => {
     const { rerender } = renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
     const dialog = await screen.findByRole('dialog');
-    const options = within(dialog).getAllByRole('option').map((o) => o.textContent ?? '');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
     expect(options.some((o) => o.includes('CEM'))).toBe(true);
     expect(options.some((o) => o.includes('STL'))).toBe(false);
+    // the eligibility is a server filter on the search itself, so an off-colour item cannot appear on a later page either
+    expect(h.searchInputs.at(-1)).toMatchObject({ tagIds: ['t1'] });
     rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
   });
 
