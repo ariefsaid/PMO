@@ -178,39 +178,55 @@ describe('#3570 a lost reply to Start report', () => {
 });
 
 describe('NewSiteReportDialog interruption (#3570)', () => {
+  const choiceKeys = () => Object.keys(window.localStorage).filter((k) => k.includes('new-choices'));
+  const again = () => render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+  const seed = (over: Record<string, unknown> = {}, key = 'o1:u1') => window.localStorage.setItem(`pmo:dsr:v1:new-choices:${key}`, JSON.stringify({
+    projectId: 'p1', project: { id: 'p1', name: 'Pipeline', short_name: null, code: null }, workOrderId: 'w1', workDate: '2026-01-01', crewId: 'c1', personId: '', savedAt: Date.now(), ...over,
+  }));
+
   it('brings back the choices after the dialog is closed, and a confirmed create removes them', async () => {
     const first = await open();
     await first.user.selectOptions(screen.getByRole('combobox', { name: /Crew/ }), 'c1');
     first.view.unmount();
-    const again = render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
-    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('p1');
+    const view = again();
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent('Pipeline');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c1');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Start report' }));
     await waitFor(() => expect(h.save).toHaveBeenCalled());
-    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.includes('new-choices'))).toEqual([]));
-    again.unmount();
+    await waitFor(() => expect(choiceKeys()).toEqual([]));
+    view.unmount();
   });
 
   it('Start over removes the saved choices on purpose', async () => {
     const { user } = await open();
-    expect(Object.keys(window.localStorage).some((k) => k.includes('new-choices'))).toBe(true);
+    expect(choiceKeys()).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Start over' }));
-    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
-    expect(Object.keys(window.localStorage).some((k) => k.includes('new-choices'))).toBe(false);
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toBeDisabled();
+    expect(choiceKeys()).toEqual([]);
   });
 
-  it('does not show one person\'s choices to another user, and ignores a project that is gone', async () => {
-    window.localStorage.setItem('pmo:dsr:v1:new-choices:o1:u1', JSON.stringify({ projectId: 'gone', workOrderId: 'w9', workDate: '2026-01-01', crewId: null, personId: '', savedAt: Date.now() }));
+  it('another user or organisation does not see these choices', () => {
+    seed();
     h.userId = 'u2';
-    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
-    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
-    h.userId = 'u1';
+    again();
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /Project/ })).not.toHaveTextContent('Pipeline');
   });
 
-  it('a restored project that is no longer offered counts as empty', () => {
-    window.localStorage.setItem('pmo:dsr:v1:new-choices:o1:u1', JSON.stringify({ projectId: 'gone', workOrderId: 'w9', workDate: '2026-01-01', crewId: null, personId: '', savedAt: Date.now() }));
-    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
-    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
+  it('a saved work order that is no longer open, a person who left and an archived crew count as empty; "No crew" stays', async () => {
+    seed({ workOrderId: 'w-closed', crewId: 'c-archived', personId: 'gone' });
+    again();
+    await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c2');
+  });
+
+  it('a saved "No crew" with a person is restored as chosen', async () => {
+    seed({ workOrderId: 'w1', crewId: '', personId: 'p1' });
+    again();
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveValue('p1'));
   });
 });

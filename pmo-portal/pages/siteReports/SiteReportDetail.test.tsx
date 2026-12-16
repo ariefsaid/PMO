@@ -109,6 +109,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.qsRevenue }) }));
 
 import SiteReportDetail from './SiteReportDetail';
+import { siteReportFormFromDetail } from './siteReportForm';
 
 const make = (status: string, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => ({
   report: {
@@ -534,6 +535,13 @@ describe('QS report revenue scope', () => {
 it.each(["pending", "error"])("does not assert day revenue while rates are %s", (state) => { h.detail = make("submitted"); h.userId = "fin"; h.realRole = "Finance"; h.revenuePending = state === "pending"; h.revenueError = state === "error"; renderPage(); expect(screen.queryByTestId("dsr-total")).toBeNull(); expect(screen.queryAllByTestId("dsr-line-amount")).toHaveLength(0); });
 
 
+const withQuantity = (status: string, q: number, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => {
+  const base = make(status, extra);
+  return { ...base, progress: base.progress.map((p, i) => (i === 0 ? { ...p, quantity: q } : p)) };
+};
+const stale = () => Object.assign(new Error('DSR_STALE: the report changed since it was read'), { code: 'DS002' });
+
+
 describe('#3570 interruption and failed saves on the report form', () => {
   const editQuantity = async (value: string) => {
     const qty = screen.getAllByLabelText(/Quantity/)[0];
@@ -554,6 +562,8 @@ describe('#3570 interruption and failed saves on the report form', () => {
   it('a failed save keeps every typed value, says so, and a retry saves once the network is back', async () => {
     h.detail = make('draft');
     h.m.save.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue('r1');
+    // The first read (after the lost reply) shows the write did not land; the read after the retry shows it did.
+    h.getReport.mockResolvedValueOnce(make('draft')).mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -618,7 +628,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.detail = make('draft');
     h.m.save.mutateAsync.mockResolvedValue('r1');
     h.m.submit.mutateAsync.mockRejectedValue(new TypeError('Failed to fetch'));
-    h.getReport.mockResolvedValue({ ...make('draft') });
+    h.getReport.mockResolvedValue(withQuantity('draft', 15));
     renderPage();
     await editQuantity('15');
     const before = screen.queryAllByText('Sent for validation').length;
@@ -627,12 +637,6 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await screen.findAllByText(/Couldn.t reach the server|try again|Something went wrong|network/i).catch(() => undefined);
     expect(screen.queryAllByText('Sent for validation')).toHaveLength(before);
   });
-
-  const withQuantity = (status: string, q: number, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => {
-    const base = make(status, extra);
-    return { ...base, progress: base.progress.map((p, i) => (i === 0 ? { ...p, quantity: q } : p)) };
-  };
-  const stale = () => Object.assign(new Error('DSR_STALE: the report changed since it was read'), { code: 'DS002' });
 
   it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {
     h.detail = make('draft');
@@ -648,6 +652,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
     expect(h.m.save.mutateAsync.mock.calls[0][0]).toMatchObject({ expectedRevision: '2026-03-10T10:00:00Z' });
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
     await userEvent.click(within(box).getByTestId('dsr-conflict-keep'));
     expect(screen.queryByTestId('dsr-conflict')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -708,7 +713,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.detail = make('draft');
     let release: (v: string) => void = () => undefined;
     h.m.save.mutateAsync.mockImplementation(() => new Promise<string>((res) => { release = res; }));
-    h.getReport.mockResolvedValue(make('draft', { updated_at: '2026-03-10T11:00:00Z' }));
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
     const save = screen.getByRole('button', { name: 'Save draft' });
@@ -717,6 +722,88 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     release('r1');
     await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  const KEY = 'pmo:dsr:v1:draft:o1:eng:r1';
+
+  it('a save whose acknowledgement is followed by a failed read keeps the draft, and no second write is made until the report is read again', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('could not check the report');
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    // The read still fails: the next Save makes no write at all.
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.getReport.mock.calls.length).toBeGreaterThan(1));
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
+    // The read works and shows exactly what was sent: confirmed saved, draft cleared, still one write.
+    h.getReport.mockReset();
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a failed read, a report with different later contents is a conflict, not a save: the draft stays and nothing is written', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.getReport.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByTestId('dsr-save-failed');
+    h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-conflict')).toHaveTextContent('progress');
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    // Keeping mine writes once, from the revision just read.
+    await userEvent.click(screen.getByTestId('dsr-conflict-keep'));
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
+  });
+
+  it('a report with no revision is never written: the screen reads first', async () => {
+    h.detail = make('draft', { updated_at: undefined } as never);
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
+    expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('a restored draft that was saved with no revision is not written until the report is read', async () => {
+    h.detail = make('draft');
+    window.localStorage.setItem(KEY, JSON.stringify({ form: { ...siteReportFormFromDetail(h.detail), note: 'typed' }, baseSig: JSON.stringify(siteReportFormFromDetail(h.detail)), baseRevision: null, savedAt: Date.now() }));
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
+    expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it('two clients: a second client saved different contents, then this reply is lost: the draft stays and the compare choices show', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockRejectedValueOnce(stale());
+    h.getReport.mockResolvedValue(withQuantity('draft', 77, { updated_at: '2026-03-10T11:30:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-conflict')).toBeInTheDocument();
+    expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
   });
 });

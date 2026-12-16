@@ -36,8 +36,16 @@ describe('SiteReportWho', () => {
 
   it('AC-SRC-001 with no crew a named person can be chosen', async () => {
     const onChange = renderIt({ crewId: '', personId: '', areaId: '' });
-    await userEvent.selectOptions(await screen.findByRole('option', { name: 'Sari' }).then(() => screen.getByRole('combobox', { name: /Person/ })), 'p1');
+    await userEvent.selectOptions(await screen.findByRole('option', { name: 'Sari · P-1' }).then(() => screen.getByRole('combobox', { name: /Person/ })), 'p1');
     expect(onChange).toHaveBeenCalledWith({ personId: 'p1' });
+  });
+
+  it('a saved crew that the list no longer offers stays selected and visible, and a saved person likewise', async () => {
+    renderIt({ crewId: 'c-old', personId: '', areaId: '' });
+    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveValue('c-old');
+    expect(screen.getByRole('option', { name: 'Saved crew (no longer on the list)' })).toBeInTheDocument();
+    renderIt({ crewId: '', personId: 'p-old', areaId: '' });
+    await screen.findByRole('option', { name: 'Saved person (no longer on the list)' });
   });
 
   it('AC-ARA-005 an organisation with no areas sees no area choice', () => {

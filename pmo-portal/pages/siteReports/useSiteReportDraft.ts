@@ -34,8 +34,8 @@ export function useSiteReportDraft({ orgId, userId, reportId, editable, detail }
     const stored = editable && orgId && userId ? loadSiteReportDraft({ orgId, userId, reportId }) : null;
     if (!stored) return { scopeKey, form: serverForm, dirty: false, restored: null, baseSig: serverSig, baseRevision: serverRevision };
     return {
-      scopeKey, form: stored.form, dirty: true, baseSig: stored.baseSig, baseRevision: stored.baseRevision ?? serverRevision,
-      restored: { stale: stored.baseSig !== serverSig || (stored.baseRevision !== null && serverRevision !== null && stored.baseRevision !== serverRevision) },
+      scopeKey, form: stored.form, dirty: true, baseSig: stored.baseSig, baseRevision: stored.baseRevision,
+      restored: { stale: stored.baseSig !== serverSig || stored.baseRevision === null || (serverRevision !== null && stored.baseRevision !== serverRevision) },
     };
   };
   const [held, setHeld] = useState<DraftState>(build);

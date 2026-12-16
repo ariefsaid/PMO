@@ -361,7 +361,9 @@
     "personHelp": "A report names a crew or a person, not both. Clear the crew to name a person.",
     "area": "Rate area",
     "areaDefault": "The work order's area",
-    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area."
+    "areaHelp": "Prices the report's lines at that area's rates. Leave it to use the work order's area.",
+    "crewGone": "Saved crew (no longer on the list)",
+    "personGone": "Saved person (no longer on the list)"
   },
   "woSection": {
     "title": "Site reports",

@@ -6,7 +6,7 @@ import { EMPTY_SITE_REPORT_FORM } from './siteReportForm';
 import { useSiteReportDraft } from './useSiteReportDraft';
 
 const detail = (note: string | null): DsrReportDetail => ({
-  report: { start_time: null, end_time: null, weather_id: null, weather_note: null, note, crew_id: null, person_id: null, area_id: null },
+  report: { updated_at: 'rev-1', start_time: null, end_time: null, weather_id: null, weather_note: null, note, crew_id: null, person_id: null, area_id: null },
   progress: [], idle: [], consumables: [],
 } as unknown as DsrReportDetail);
 const scope = { orgId: 'o1', userId: 'u1', reportId: 'r1' };
@@ -28,7 +28,7 @@ describe('useSiteReportDraft', () => {
 
   it('restores a copy on the next visit and flags it stale only when the server report changed', () => {
     const base = JSON.stringify({ ...EMPTY_SITE_REPORT_FORM });
-    saveSiteReportDraft(scope, { form: { ...EMPTY_SITE_REPORT_FORM, note: 'kept' }, baseSig: base, baseRevision: null });
+    saveSiteReportDraft(scope, { form: { ...EMPTY_SITE_REPORT_FORM, note: 'kept' }, baseSig: base, baseRevision: 'rev-1' });
     const same = mount(detail(null));
     expect(same.result.current.form.note).toBe('kept');
     expect(same.result.current.dirty).toBe(true);
@@ -92,5 +92,13 @@ describe('useSiteReportDraft', () => {
     expect(later.result.current.dirty).toBe(false);
     expect(later.result.current.revision).toBe('rev-2');
     expect(loadSiteReportDraft(scope)).toBeNull();
+  });
+
+  it('a draft saved with no known revision is restored with no revision, so the next save must first read the report', () => {
+    saveSiteReportDraft(scope, { form: { ...EMPTY_SITE_REPORT_FORM, note: 'kept' }, baseSig: JSON.stringify({ ...EMPTY_SITE_REPORT_FORM }), baseRevision: null });
+    const { result } = mount(detail(null));
+    expect(result.current.revision).toBeNull();
+    expect(result.current.restored).toEqual({ stale: true });
+    expect(result.current.form.note).toBe('kept');
   });
 });

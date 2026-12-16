@@ -37,6 +37,8 @@ interface Props {
   id?: string;
   required?: boolean;
   disabled?: boolean;
+  /** The caller's `can('create', 'stockItem')`. Only then a missing item gets a link to the Materials screen; otherwise the person is told who to ask. Default: not permitted. */
+  mayAddMaterial?: boolean;
 }
 
 const DEBOUNCE_MS = 250;
@@ -45,7 +47,7 @@ const DEBOUNCE_MS = 250;
  * Find a material by name, code or specification and store its id. The server searches and pages (20 a time, more on demand),
  * only while the list is open, so no screen downloads the catalogue. The chosen item's label comes from a read of that one id.
  */
-export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled }) => {
+export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLabel, onChange, scope, error, id, required, disabled, mayAddMaterial = false }) => {
   const { t } = useTranslation('stock');
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -99,7 +101,20 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
         onLoadMore: () => { if (!found.isFetchingNextPage) void found.fetchNextPage(); },
         moreLabel: t('form.itemMore', 'Show more'),
       }}
-      emptyMessage={(query) => (emptyScope && !query ? t('form.itemNoneEligible', 'No items are eligible here.') : undefined)} />
+      emptyMessage={(query) => {
+        if (emptyScope && !query) return t('form.itemNoneEligible', 'No items are eligible here.');
+        // An empty catalogue and a search with no match are different: say which, then the way forward that this person is allowed.
+        // The Materials screen opens in a new tab, so this form and its typed values stay as they are; the item is picked from the list afterwards.
+        const lead = query ? t('form.itemNoMatch', { defaultValue: 'No item matches "{{query}}".', query }) : t('form.itemNoneYet', 'No items have been added yet.');
+        return (
+          <span className="flex flex-col items-center gap-1" data-testid="material-missing-help">
+            <span>{lead}</span>
+            {mayAddMaterial
+              ? <a className="font-semibold text-primary-text underline" href="/stock/materials" target="_blank" rel="noreferrer" data-testid="material-add-link">{t('form.itemAddLink', 'Add it on the Materials screen (opens in a new tab), then search again')}</a>
+              : <span data-testid="material-ask-help">{t('form.itemAskToAdd', 'You cannot add items. Ask someone who manages materials to add it. This form stays as it is.')}</span>}
+          </span>
+        );
+      }} />
     {showRetry && (
       <p role="alert" className="mt-1 text-control text-muted-foreground" data-testid="material-item-retry">
         {t('form.itemLoadFailedHelp', 'The saved item is kept. ')}

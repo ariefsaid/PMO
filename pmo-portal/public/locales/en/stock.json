@@ -511,7 +511,11 @@
       "confirm": "Post"
     },
     "clientMaterialCost": "Client-supplied: the cost is fixed at zero.",
-    "clientMaterialWorkOrder": "For a $t(common:terms.clientWorkOrder)? Record the pickup on the $t(common:terms.clientWorkOrder)."
+    "clientMaterialWorkOrder": "For a $t(common:terms.clientWorkOrder)? Record the pickup on the $t(common:terms.clientWorkOrder).",
+    "itemNoMatch": "No item matches \"{{query}}\".",
+    "itemNoneYet": "No items have been added yet.",
+    "itemAddLink": "Add it on the Materials screen (opens in a new tab), then search again",
+    "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is."
   },
   "count": {
     "sections": {

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
@@ -27,6 +27,7 @@ import {
 } from '@/src/hooks/useDailySiteReports';
 import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
+import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { dsrReportRevenue } from '@/src/lib/dsrRevenue';
@@ -184,6 +185,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const inFlight = useRef<Promise<boolean> | null>(null);
   const lastFresh = useRef<DsrReportDetail | null>(null);
   const staleHit = useRef(false);
+  const formRef = useRef(form);
+  formRef.current = form;
   const [focusInvalid, setFocusInvalid] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -215,8 +218,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         staleHit.current = true;
         const fresh = lastFresh.current ?? await readReport();
         if (fresh) {
-          const theirs = siteReportFormFromDetail(fresh);
-          setConflict({ theirs, revision: fresh.report.updated_at ?? null, keys: siteReportDiff(form, theirs) });
+          setConflict({ theirs: siteReportFormFromDetail(fresh), revision: fresh.report.updated_at ?? null, keys: siteReportDiff(form, siteReportFormFromDetail(fresh)) });
         }
         toast(t('conflict.toastTitle', 'Not saved: the report changed'), t('conflict.toastDetail', 'Someone saved a newer version. Your changes are kept. Choose what to do.'), 'warning');
         return false;
@@ -254,6 +256,15 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     if (needSent && fresh.report.status !== 'submitted') return false;
     return sameSiteReportContent(siteReportFormFromDetail(fresh), form);
   };
+  const settle = (fresh: DsrReportDetail, sent: SiteReportForm) => {
+    // Typing that began while the save ran is not the saved text: keep it, based on the new revision.
+    if (formRef.current !== sent) rebase(fresh.report.updated_at ?? null); else markSaved(fresh.report.updated_at ?? null);
+  };
+  const openConflict = (fresh: DsrReportDetail) => {
+    const theirs = siteReportFormFromDetail(fresh);
+    rebase(null);
+    setConflict({ theirs, revision: fresh.report.updated_at ?? null, keys: siteReportDiff(formRef.current, theirs) });
+  };
   const saveNow = async (recover?: () => Promise<boolean>) => {
     setShowErrors(true);
     if (Object.keys(errors).length > 0) {
@@ -263,8 +274,23 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     }
     setSaveFailed(null);
     staleHit.current = false;
+    const sent = form;
+    // Without a known revision no write is made: read the report first. Contents equal to this form mean an earlier save already landed;
+    // anything else is somebody's later version and goes to the compare choices. The draft stays until one of the two is settled.
+    if (!revision) {
+      const fresh = await readReport();
+      if (!fresh) { setSaveFailed(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.')); return false; }
+      if (sameSiteReportContent(siteReportFormFromDetail(fresh), sent)) { toast(t('toast.saved', 'Draft saved'), detail.workOrder?.label ?? '', 'success'); settle(fresh, sent); return true; }
+      openConflict(fresh);
+      return false;
+    }
     const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id, expectedRevision: revision })), t('toast.saved', 'Draft saved'), recover ?? confirmWrite(false));
-    if (ok) markSaved((await readReport())?.report.updated_at ?? null); else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
+    if (ok) {
+      const fresh = await readReport();
+      if (!fresh) { rebase(null); setSaveFailed(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.')); }
+      else if (sameSiteReportContent(siteReportFormFromDetail(fresh), sent)) settle(fresh, sent);
+      else openConflict(fresh);
+    } else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
     return ok;
   };
   const save = (recover?: () => Promise<boolean>) => {
@@ -563,7 +589,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           {form.consumables.length > 0 && <ul className="space-y-3">
             {form.consumables.map((c, i) => (
               <li key={i} className={stockOn && items.length > 1 ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
-                <MaterialItemCombobox label={t('consumables.item', 'Stock item')} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
+                <MaterialItemCombobox label={t('consumables.item', 'Stock item')} mayAddMaterial={can('create', 'stockItem', ctx)} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
                   onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })}
                   />
                 <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}

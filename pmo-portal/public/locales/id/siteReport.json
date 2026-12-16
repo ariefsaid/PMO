@@ -361,7 +361,9 @@
     "personHelp": "Laporan menyebut satu regu atau satu orang, bukan keduanya. Kosongkan regu untuk menyebut orang.",
     "area": "Wilayah tarif",
     "areaDefault": "Wilayah perintah kerja",
-    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja."
+    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja.",
+    "crewGone": "Regu tersimpan (tidak lagi ada di daftar)",
+    "personGone": "Orang tersimpan (tidak lagi ada di daftar)"
   },
   "woSection": {
     "title": "Laporan lapangan",

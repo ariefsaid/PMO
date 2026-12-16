@@ -54,7 +54,7 @@ describe('start-report request id', () => {
 
 describe('start dialog choices (#3570)', () => {
   const who = { orgId: 'o1', userId: 'u1' };
-  const choices = { projectId: 'p1', workOrderId: 'w1', workDate: '2026-12-15', crewId: null, personId: 'x' };
+  const choices = { projectId: 'p1', project: null, workOrderId: 'w1', workDate: '2026-12-15', crewId: null, personId: 'x' };
   it('keeps the choices per organisation and user, and clears them', () => {
     saveNewReportChoices(who, choices);
     expect(loadNewReportChoices(who)).toEqual(choices);

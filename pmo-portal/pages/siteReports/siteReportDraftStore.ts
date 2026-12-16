@@ -72,7 +72,7 @@ export function clearNewReportRequestId(scope: NewReportScope): void {
 
 // ── "Start report" choices ───────────────────────────────────────────────────
 /** What the person picked in the Start report dialog, kept so an interruption does not lose it. One per organisation and user. */
-export interface NewReportChoices { projectId: string; workOrderId: string; workDate: string; crewId: string | null; personId: string }
+export interface NewReportChoices { projectId: string; project: { id: string; name: string; short_name: string | null; code: string | null } | null; workOrderId: string; workDate: string; crewId: string | null; personId: string }
 export interface NewReportFormScope { orgId: string; userId: string }
 const choicesKey = (s: NewReportFormScope) => `${PREFIX}:new-choices:${s.orgId}:${s.userId}`;
 
@@ -86,7 +86,10 @@ export function loadNewReportChoices(scope: NewReportFormScope, now = Date.now()
     const ok = ['projectId', 'workOrderId', 'workDate', 'personId'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string')
       && (v.crewId === null || typeof v.crewId === 'string') && typeof v.savedAt === 'number' && now - v.savedAt <= SITE_REPORT_DRAFT_MAX_AGE_MS;
     if (!ok) { s.removeItem(choicesKey(scope)); return null; }
-    return { projectId: v.projectId!, workOrderId: v.workOrderId!, workDate: v.workDate!, crewId: v.crewId ?? null, personId: v.personId! };
+    const p = v.project as NewReportChoices['project'] | undefined;
+    const project = p && typeof p.id === 'string' && p.id === v.projectId && typeof p.name === 'string'
+      ? { id: p.id, name: p.name, short_name: typeof p.short_name === 'string' ? p.short_name : null, code: typeof p.code === 'string' ? p.code : null } : null;
+    return { projectId: v.projectId!, project, workOrderId: v.workOrderId!, workDate: v.workDate!, crewId: v.crewId ?? null, personId: v.personId! };
   } catch { return null; }
 }
 

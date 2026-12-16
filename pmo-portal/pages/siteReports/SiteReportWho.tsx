@@ -33,8 +33,16 @@ export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => 
     staleTime: 300_000,
   });
   const { liveAreas, areas } = useWorkOrderLists();
-  const crewOptions = useMemo(() => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })), [crews.data]);
-  const personOptions = useMemo(() => (people.data ?? []).map((p) => ({ value: p.id, label: p.name })), [people.data]);
+  // A saved crew or person that the lists no longer offer (archived, no longer visible) stays selected and shown, so saving never silently drops it.
+  const crewOptions = useMemo(() => {
+    const list = (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }));
+    return form.crewId && crews.data && !list.some((o) => o.value === form.crewId) ? [...list, { value: form.crewId, label: t('who.crewGone', 'Saved crew (no longer on the list)') }] : list;
+  }, [crews.data, form.crewId, t]);
+  // The code tells two people with one name apart.
+  const personOptions = useMemo(() => {
+    const list = (people.data ?? []).map((p) => ({ value: p.id, label: p.code ? `${p.name} · ${p.code}` : p.name }));
+    return form.personId && people.data && !list.some((o) => o.value === form.personId) ? [...list, { value: form.personId, label: t('who.personGone', 'Saved person (no longer on the list)') }] : list;
+  }, [people.data, form.personId, t]);
   const areaOptions = useMemo(() => {
     const live = liveAreas.map((a) => ({ value: a.id, label: a.name }));
     const kept = form.areaId && !live.some((o) => o.value === form.areaId) ? areas.filter((a) => a.id === form.areaId).map((a) => ({ value: a.id, label: a.name })) : [];
