@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { exactly, pickComboboxOption } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
@@ -97,8 +98,7 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await pick.getByLabel(/Quantity collected/).fill('5');
     await pick.getByLabel(/Collected by/).fill('Site Driver');
     // Since #3150 a storekeeper also keeps every store with no named keeper, so several locations are offered: they pick the site store.
-    await pick.getByLabel(/Received at/).selectOption(site.id);
-    await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
+    await pickComboboxOption(pick, page, /^Received at/, exactly(site.name));
     await pick.getByLabel(/Slip number/).fill(`PS-${sfx}`);
     await pick.getByLabel('Slip photo').setInputFiles({ name: 'picking-slip.png', mimeType: 'image/png', buffer: slip });
     await pick.getByRole('button', { name: 'Record pickup' }).click();
