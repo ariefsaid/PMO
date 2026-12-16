@@ -1,7 +1,8 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
-import type { Json } from '@/src/lib/supabase/database.types';
+import type { Json, Tables } from '@/src/lib/supabase/database.types';
 import { uploadStockDocumentFile } from './stockSiteWork';
 import { createTask } from './tasks';
 import type { CsrEvent, CsrEventKind, CsrLine } from '@/src/lib/clientRequisitionRollup';
@@ -82,6 +83,56 @@ const fail = (error: { message: string; code?: string }): never => { throw toApp
 
 
 const num = (v: unknown): string => String(v);
+
+export type ContractLineChoice = Pick<Tables<'work_order_lines'>, 'id' | 'boq_item_id'> & {
+  boq_items: Pick<Tables<'boq_items'>, 'item_code' | 'description' | 'unit'> | null;
+};
+
+const CONTRACT_LINE_COLUMNS = 'id, boq_item_id, boq_items(item_code, description, unit)';
+const CONTRACT_LINE_MATCH_COLUMNS = `${CONTRACT_LINE_COLUMNS}, code_match:boq_items(), description_match:boq_items(), unit_match:boq_items()` as const;
+const CONTRACT_LINE_PAGE_SIZE = 25;
+
+/** The picker reads the same allocations as the work-order scope, one page at a time. */
+export async function searchContractLines({ workOrderId, query, offset }: { workOrderId: string; query: string; offset: number }): Promise<{ rows: ContractLineChoice[]; hasMore: boolean }> {
+  const term = query.trim();
+  let read = supabase.from('work_order_lines').select(term ? CONTRACT_LINE_MATCH_COLUMNS : CONTRACT_LINE_COLUMNS)
+    .eq('work_order_id', workOrderId);
+  if (term) {
+    const pattern = likeContains(term);
+    // Empty embeds apply each text filter to the parent rows without changing the displayed contract item.
+    read = read.ilike('code_match.item_code', pattern)
+      .ilike('description_match.description', pattern).ilike('unit_match.unit', pattern)
+      .or('code_match.not.is.null,description_match.not.is.null,unit_match.not.is.null');
+  }
+  const { data, error } = await read.order('created_at').order('id').range(offset, offset + CONTRACT_LINE_PAGE_SIZE);
+  if (error) fail(error);
+  const rows = data ?? [];
+  return { rows: rows.slice(0, CONTRACT_LINE_PAGE_SIZE), hasMore: rows.length > CONTRACT_LINE_PAGE_SIZE };
+}
+
+export async function getContractLineById(workOrderId: string, allocationId: string): Promise<ContractLineChoice | null> {
+  const { data, error } = await supabase.from('work_order_lines').select(CONTRACT_LINE_COLUMNS)
+    .eq('work_order_id', workOrderId).eq('id', allocationId).limit(1);
+  if (error) fail(error);
+  return data?.[0] ?? null;
+}
+
+const PICKUP_STOREKEEPER_PAGE_SIZE = 25;
+
+/** The pickup assignee list uses the same active storekeeper accounts as the scheduling form. */
+export async function searchPickupStorekeepers({ query, offset }: { query: string; offset: number }) {
+  const term = query.trim();
+  let read = supabase.from('profiles').select('id, full_name, email')
+    .eq('status', 'active').eq('built_in_role', 'storekeeper');
+  if (term) {
+    const pattern = likeAny(term);
+    read = read.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
+  }
+  const { data, error } = await read.order('full_name').order('id').range(offset, offset + PICKUP_STOREKEEPER_PAGE_SIZE);
+  if (error) fail(error);
+  const rows = data ?? [];
+  return { rows: rows.slice(0, PICKUP_STOREKEEPER_PAGE_SIZE), hasMore: rows.length > PICKUP_STOREKEEPER_PAGE_SIZE };
+}
 
 /**
  * Everything the work order's "Client material" section shows (FR-CSR-018): the requisitions, the per-line rows (the

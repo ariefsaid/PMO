@@ -31,9 +31,21 @@ describe('work-order acceptance DAL', () => {
     expect(h.chain.select).toHaveBeenCalledWith('*, boq_items(*)');
     expect(h.chain.eq).toHaveBeenCalledWith('work_order_id', 'wo');
   });
-  it('refuses incomplete scope and propagates scope read errors', async () => {
-    h.result.data = Array.from({ length: 1000 }, () => ({ boq_items: null }));
-    await expect(listWorkOrderScope('wo')).rejects.toMatchObject({ code: 'list-saturated' });
+  it('returns one scope read below the 1,000-row cap and refuses a full response', async () => {
+    const rows = Array.from({ length: 1000 }, () => ({ boq_items: null }));
+    h.result.data = rows.slice(0, 999);
+    expect((await listWorkOrderScope('wo')).allocations).toHaveLength(999);
+    expect(h.from).toHaveBeenCalledTimes(1);
+    expect(h.chain.limit).toHaveBeenCalledExactlyOnceWith(1000);
+
+    h.result.data = rows;
+    await expect(listWorkOrderScope('wo')).rejects.toMatchObject({
+      code: 'list-saturated', message: 'Too many allocations to list safely.',
+    });
+    expect(h.from).toHaveBeenCalledTimes(2);
+  });
+
+  it('propagates scope read errors', async () => {
     h.result.error = { message: 'unavailable', code: '42P01' };
     await expect(listWorkOrderScope('wo')).rejects.toMatchObject({ code: '42P01' });
   });

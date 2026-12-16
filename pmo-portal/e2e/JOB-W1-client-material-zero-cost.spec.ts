@@ -16,7 +16,8 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
   const svc = serviceClient('JOB-W1');
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
-  const storekeeper = await roleJobUser(svc, 'storekeeper', runId('w1-sk'));
+  const storekeeperName = runId('w1-sk');
+  const storekeeper = await roleJobUser(svc, 'storekeeper', storekeeperName);
   const coordinator = await roleJobUser(svc, 'material_coordinator', runId('w1-mc'));
   const docIds: string[] = [];
   const tagName = `Client material ${sfx}`;
@@ -69,7 +70,9 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await page.getByRole('button', { name: 'Schedule pickup' }).click();
     const schedule = page.getByRole('dialog');
     await schedule.getByLabel(/Pickup date/).fill('2027-01-20');
-    await schedule.getByLabel(/Storekeeper/).selectOption(storekeeper.id);
+    await schedule.getByRole('combobox', { name: 'Storekeeper', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search storekeepers' }).fill(storekeeperName);
+    await page.getByRole('option', { name: storekeeperName, exact: true }).click();
     await schedule.getByRole('button', { name: 'Schedule pickup' }).click();
     await expect(schedule).toBeHidden({ timeout: 15_000 });
     const calloff = need('scheduled call-off', await svc.from('client_requisitions').select('number,pickup_task_id').eq('work_order_id', workOrderId).single());

@@ -20,5 +20,3 @@ export function readQuantity(raw: string): string | null {
   const n = parseMoneyInputAtScale(raw.trim(), 3);
   return n === null || n <= 0 ? null : String(n);
 }
-
-export interface Option { value: string; label: string }

@@ -192,14 +192,6 @@ const WorkOrderDetail: React.FC = () => {
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost');
   const decision = useWorkOrderDecision(wo.data ?? null);
 
-  const allocationOptions = useMemo(
-    () => (allocations.data ?? []).map((a) => {
-      const item = (boq.data ?? []).find((b) => b.id === a.boq_item_id);
-      return { value: a.id, label: item ? `${item.item_code} · ${item.description}` : a.boq_item_id };
-    }),
-    [allocations.data, boq.data],
-  );
-
   const surveyLines = useMemo(
     () => (allocations.data ?? []).flatMap((a) => {
       const item = (boq.data ?? []).find((b) => b.id === a.boq_item_id);
@@ -471,7 +463,7 @@ const WorkOrderDetail: React.FC = () => {
             )}
             {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             <WorkOrderEquipmentSection workOrderId={row.id} workOrderStatus={row.status} />
-            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
+            {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} workOrderNumber={row.wo_number ?? row.title} projectId={row.project_id} workOrderStatus={row.status} />}
           </>}
           {area === 'checks' && checksReady && <>
             <InspectionsSection workOrderId={row.id} currency={row.currency} />

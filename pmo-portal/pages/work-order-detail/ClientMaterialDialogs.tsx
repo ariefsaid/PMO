@@ -1,18 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { MaterialItemCombobox, type MaterialScope } from '@/src/components/stock/MaterialItemCombobox';
-import { DateField, NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, NumberField, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { WarehouseField, type WarehouseChoice } from '@/src/components/stock/WarehouseField';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
-import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
+import { personOption } from '@/src/lib/personLabel';
+import { clientRequisitionRepository, type ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
 import type { CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
-import { readQuantity, useSubmitError, type Option } from './clientMaterialText';
+import { readQuantity, useSubmitError } from './clientMaterialText';
+import { ContractLineField } from './ContractLineField';
 
 // ── requisition form (create / edit draft) ───────────────────────────────────────────────────────────────────
 
@@ -23,7 +27,7 @@ export interface RequisitionFormProps {
   submitLabel: string;
   /** Eligibility of the item search: the zero-cost tags only. */
   scope: MaterialScope;
-  allocationOptions: Option[];
+  workOrderId: string;
   /** The reads behind the choices: a loading note while any is pending, one retry per failed read. */
   choices?: { loading: boolean; failures: Array<{ key: 'tags' | 'items' | 'units'; retrying: boolean; onRetry: () => void }> };
   initial: { clientReference: string; lines: RequisitionDraftLine[] };
@@ -36,7 +40,7 @@ const draftValues = (lines: RequisitionDraftLine[]) => JSON.stringify(lines, ['s
 
 const blankLine = (): RequisitionDraftLine => ({ stockItemId: '', takeoff: '', requested: '', allocationId: '' });
 
-export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, scope, allocationOptions, choices, initial, onClose, onSave }) => {
+export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, scope, workOrderId, choices, initial, onClose, onSave }) => {
   const may = usePermission();
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
@@ -96,10 +100,8 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
                   onChange={(v) => patch(i, { requested: v })} error={errors[`req${i}`]}
                   helper={t('clientMaterial.form.requestedHelper', 'Leave blank to request the take-off quantity.')} />
               </FormGrid>
-              {allocationOptions.length > 0 && (
-                <SelectField id={`csr-alloc-${i}`} label={t('clientMaterial.form.allocation', 'Contract line (optional)')} value={l.allocationId}
-                  onChange={(v) => patch(i, { allocationId: v })} options={[{ value: '', label: t('clientMaterial.form.noAllocation', 'None') }, ...allocationOptions]} fullWidth />
-              )}
+              <ContractLineField id={`csr-alloc-${i}`} workOrderId={workOrderId} value={l.allocationId}
+                onChange={(v) => patch(i, { allocationId: v })} />
               {lines.length > 1 && (
                 <button type="button" className="self-start text-control text-muted-foreground underline" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
                   {t('clientMaterial.form.removeLine', 'Remove this item')}
@@ -125,28 +127,59 @@ interface LineDialogProps {
 }
 
 export const SchedulePickupDialog: React.FC<{
-  people: Option[]; onClose: () => void;
+  onClose: () => void;
   onSave: (date: string, assigneeId: string, onCreated: (id: string) => void, taskId?: string) => Promise<unknown>;
-}> = ({ people, onClose, onSave }) => {
+}> = ({ onClose, onSave }) => {
   const { t } = useTranslation('workOrders');
+  const orgId = useAuth().currentUser?.org_id;
   const submitError = useSubmitError();
   const [date, setDate] = useState('');
-  const [assignee, setAssignee] = useState('');
+  const [assignee, setAssignee] = useState<ComboboxOption | null>(null);
   const [taskId, setTaskId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SubmitError | null>(null);
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const storekeepers = useInfiniteQuery({
+    queryKey: ['pickup-storekeepers', orgId, query],
+    queryFn: ({ pageParam }) => clientRequisitionRepository.searchPickupStorekeepers({ query, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => last.hasMore ? pages.reduce((count, page) => count + page.rows.length, 0) : undefined,
+    enabled: Boolean(orgId) && open && !taskId,
+  });
+  const seen = new Set<string>();
+  const options = (storekeepers.data?.pages.flatMap((page) => page.rows) ?? [])
+    .filter((row) => !seen.has(row.id) && seen.add(row.id)).map(personOption);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!date || !assignee) return;
     setBusy(true); setError(null);
-    void onSave(date, assignee, setTaskId, taskId).then(onClose).catch((err: unknown) => setError(submitError(err))).finally(() => setBusy(false));
+    void onSave(date, assignee.value, setTaskId, taskId).then(onClose).catch((err: unknown) => setError(submitError(err))).finally(() => setBusy(false));
   };
   return <EntityFormModal open title={t('clientMaterial.schedule.title', 'Schedule pickup')} submitLabel={t('clientMaterial.schedule.title', 'Schedule pickup')}
-    onSubmit={submit} onClose={onClose} submitError={error} loading={busy} dirty={!!date || !!assignee}>
+    onSubmit={submit} onClose={onClose} submitError={error} loading={busy} dirty={!!date || !!assignee} submitDisabled={!assignee}>
     <FormGrid>
       <DateField id="csr-schedule-date" label={t('clientMaterial.schedule.date', 'Pickup date')} value={date} onChange={setDate} required disabled={!!taskId} />
-      <SelectField id="csr-schedule-person" label={t('clientMaterial.schedule.person', 'Storekeeper')} value={assignee} onChange={setAssignee} options={people}
-        placeholder={t('clientMaterial.schedule.choose', 'Choose a storekeeper')} required disabled={!!taskId} />
+      <Combobox id="csr-schedule-person" label={t('clientMaterial.schedule.person', 'Storekeeper')}
+        searchSurface="person-picker" module="workOrders"
+        value={assignee?.value ?? null} selectedOption={assignee} onChange={(_, option) => setAssignee(option)}
+        placeholder={t('clientMaterial.schedule.choose', 'Choose a storekeeper')}
+        noun={t('clientMaterial.schedule.personNoun', 'storekeeper')} required disabled={!!taskId}
+        serverSearch={{
+          options,
+          status: typed.trim() !== query || storekeepers.isPending || (storekeepers.isError && storekeepers.isFetching) ? 'loading' : storekeepers.isError ? 'error' : 'ready',
+          onOpenChange: setOpen,
+          onQueryChange: setTyped,
+          onRetry: () => { if (!storekeepers.isFetching) void storekeepers.refetch({ cancelRefetch: false }); },
+          hasMore: storekeepers.hasNextPage,
+          onLoadMore: () => { if (!storekeepers.isFetching) void storekeepers.fetchNextPage(); },
+          moreLabel: t('clientMaterial.schedule.morePeople', 'Show more storekeepers'),
+        }} />
     </FormGrid>
     {taskId && error && <p className="mt-3 text-control">{t('clientMaterial.schedule.retry', 'The task was created, but the pickup was not saved. Try again or open the task.')}{' '}
       <Link className="text-primary-text underline" to={`/tasks/${taskId}`}>{t('clientMaterial.schedule.viewTask', 'View pickup task')}</Link></p>}

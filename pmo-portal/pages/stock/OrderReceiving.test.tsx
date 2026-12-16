@@ -1,8 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
@@ -12,9 +12,10 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { tableCell } from '@/src/test/tableCell';
 
 const h = vi.hoisted(() => ({
-  purchaser: false, pending: false, failed: false, flagged: false, requests: [] as ReceiptCount[],
+  purchaser: false, failed: false, flagged: false, requests: [] as ReceiptCount[],
   role: 'Engineer' as 'Engineer' | 'Admin',
   receive: vi.fn(), map: vi.fn(), approve: vi.fn(), reverse: vi.fn(), retry: vi.fn(), setEnabled: vi.fn(),
+  searchOrders: vi.fn(), orderById: vi.fn(),
 }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' } }) }));
@@ -25,27 +26,148 @@ vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [{ id: 'wh', name: 'Warehouse A' }], isPending: false, isError: false, refetch: h.retry }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: h.retry }; })([{ warehouse_id: 'wh', user_id: 'me' }], 'me'),
 }));
-vi.mock('@/src/hooks/useOrderReceiving', () => ({
+vi.mock('@/src/hooks/useOrderReceiving', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useOrderReceiving')>(),
   useOrderReceivingEnabled: () => ({ data: true, isPending: false, isError: false }),
-  useReceivingOrders: () => ({ data: [{ id: 'po', number: 'PO-1' }], isPending: h.pending, isError: h.failed, refetch: h.retry }),
   useOrderReceiving: () => ({ data: { purchaser: h.purchaser, lines: [{ id: 'line', name: 'Goods', stock_name: 'Goods', unit: 'pc', stock_item_id: 'stock', needs_quality_check: h.flagged, ...(h.purchaser ? { ordered: '10', received: '4', outstanding: '6', status: 'partly_received' } : {}) }], requests: h.requests }, isPending: false, isError: false, refetch: h.retry }),
 }));
 vi.mock('@/src/components/stock/ItemPicker', () => ({ ItemPicker: ({ onChange }: { onChange: (id: string) => void }) => <button onClick={() => onChange('stock-new')}>Map stock</button> }));
-vi.mock('@/src/lib/repositories/orderReceiving', () => ({ orderReceivingRepository: { receive: h.receive, map: h.map, approve: h.approve, reverse: h.reverse, setEnabled: h.setEnabled } }));
+vi.mock('@/src/lib/repositories/orderReceiving', () => ({
+  orderReceivingRepository: { searchOrders: h.searchOrders, orderById: h.orderById, receive: h.receive, map: h.map, approve: h.approve, reverse: h.reverse, setEnabled: h.setEnabled },
+}));
 import OrderReceiving from './OrderReceiving';
 
-async function mount() {
+function LocationProbe() {
+  return <output data-testid="receipt-url">{useLocation().search}</output>;
+}
+
+async function mount(orderId = 'po') {
   const instance = i18next.createInstance();
   await instance.init({ lng: 'en', resources: { en: { stock: en } }, defaultNS: 'stock' });
-  render(<MemoryRouter initialEntries={['/stock/new/receive?order=po']}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nextProvider i18n={instance}><OrderReceiving /></I18nextProvider></QueryClientProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[`/stock/new/receive${orderId ? `?order=${orderId}` : ''}`]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nextProvider i18n={instance}><OrderReceiving /><LocationProbe /></I18nextProvider></QueryClientProvider></MemoryRouter>);
+  if (!h.failed) await screen.findByRole('combobox', { name: 'Purchase order' });
   return userEvent.setup();
 }
 beforeEach(() => {
-  vi.clearAllMocks(); h.flagged = false; h.purchaser = false; h.pending = false; h.failed = false; h.requests = []; h.role = 'Engineer';
+  vi.clearAllMocks(); h.flagged = false; h.purchaser = false; h.failed = false; h.requests = []; h.role = 'Engineer';
+  h.searchOrders.mockReset().mockResolvedValue({ rows: [{ id: 'po', number: 'PO-1', title: 'PO-1' }], hasMore: false });
+  h.orderById.mockReset().mockResolvedValue({ id: 'po', number: 'PO-1', title: 'PO-1' });
   h.receive.mockResolvedValue({ id: 'count', status: 'posted', document_id: 'doc' }); h.map.mockResolvedValue(undefined); h.approve.mockResolvedValue(undefined);
   h.setEnabled.mockResolvedValue(undefined);
 });
 describe('receive against order workflow', () => {
+  it('shows the title of a saved order outside the first page and keeps it named while searching', async () => {
+    h.orderById.mockResolvedValue({ id: 'saved', number: 'PO-90', title: 'Roof materials' });
+    const user = await mount('saved');
+    const picker = screen.getByRole('combobox', { name: 'Purchase order' });
+    await waitFor(() => expect(picker).toHaveTextContent('PO-90'));
+    expect(screen.getByText('Roof materials')).toBeVisible();
+    expect(h.orderById).toHaveBeenCalledWith('saved');
+    await user.click(picker);
+    await user.type(await screen.findByRole('combobox', { name: /Search purchase orders/ }), 'Roof materials');
+    await waitFor(() => expect(h.searchOrders).toHaveBeenLastCalledWith({ query: 'Roof materials', offset: 0 }));
+    expect(picker).toHaveTextContent('PO-90');
+  });
+
+  it('distinguishes look-alike orders by project and supplier in the results and selected order', async () => {
+    const matching = [
+      { id: 'north', number: 'PO-7', title: 'Roof sheets', project_name: 'North warehouse', supplier_name: 'Summit Metals' },
+      { id: 'south', number: 'PO-7', title: 'Roof sheets', project_name: 'South warehouse', supplier_name: 'Valley Metals' },
+    ];
+    h.searchOrders.mockResolvedValue({ rows: matching, hasMore: false });
+    h.orderById.mockResolvedValue({ ...matching[0], id: 'saved', project_name: 'Central warehouse', supplier_name: 'Union Metals' });
+    const user = await mount('saved');
+    const picker = screen.getByRole('combobox', { name: 'Purchase order' });
+    expect(await screen.findByText('Roof sheets · Central warehouse · Union Metals')).toBeVisible();
+    expect(h.orderById).toHaveBeenCalledWith('saved');
+
+    await user.click(picker);
+    expect(await screen.findByRole('option', { name: /PO-7.*Roof sheets · North warehouse · Summit Metals/ })).toBeVisible();
+    await user.click(screen.getByRole('option', { name: /PO-7.*Roof sheets · South warehouse · Valley Metals/ }));
+    expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=south');
+    expect(picker).toHaveAccessibleDescription('Roof sheets · South warehouse · Valley Metals');
+    expect(screen.getByText('Roof sheets · South warehouse · Valley Metals')).toBeVisible();
+  });
+
+  it('shows distinguishing titles for duplicate numbers and resets counts when the URL order changes', async () => {
+    h.flagged = true;
+    const matching = [
+      { id: 'north', number: 'PO-7', title: 'North wing supplies' },
+      { id: 'south', number: 'PO-7', title: 'South wing supplies' },
+      { id: 'fallback', number: 'Site equipment', title: 'Site equipment' },
+    ];
+    h.searchOrders.mockResolvedValue({ rows: matching, hasMore: false });
+    const user = await mount();
+    await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '5');
+    await user.type(screen.getByLabelText(/^Passed/), '4');
+    const picker = screen.getByRole('combobox', { name: 'Purchase order' });
+    await user.click(picker);
+    expect(await screen.findByRole('option', { name: /PO-7.*North wing supplies/ })).toBeVisible();
+    expect(await screen.findByRole('option', { name: 'Site equipment', exact: true })).toBeVisible();
+    await user.click(screen.getByRole('option', { name: /PO-7.*South wing supplies/ }));
+    expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=south');
+    expect(screen.getByLabelText('Counted quantity · Goods (pc)')).toHaveValue('');
+    expect(screen.queryByLabelText(/^Passed/)).toBeNull();
+    expect(screen.getByText('South wing supplies')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Clear purchase order' }));
+    expect(screen.getByTestId('receipt-url')).toBeEmptyDOMElement();
+  });
+
+  it('loads further orders from the next offset', async () => {
+    const firstPage = Array.from({ length: 25 }, (_, i) => ({ id: `first-${i}`, number: `PO-${i}`, title: 'Fittings' }));
+    h.searchOrders.mockResolvedValueOnce({ rows: firstPage, hasMore: true })
+      .mockResolvedValueOnce({ rows: [{ id: 'next', number: 'PO-88', title: 'Plumbing' }], hasMore: false });
+    const user = await mount('');
+    await user.click(screen.getByRole('combobox', { name: 'Purchase order' }));
+    await user.click(await screen.findByRole('button', { name: 'Show more orders' }));
+    expect(await screen.findByRole('option', { name: /PO-88.*Plumbing/ })).toBeVisible();
+    expect(h.searchOrders).toHaveBeenLastCalledWith({ query: '', offset: 25 });
+  });
+
+  it('retries a failed order search once, keeping the receipt draft and the latest search results', async () => {
+    const first = { id: 'old', number: 'PO-40', title: 'First match' };
+    const late = { id: 'late', number: 'PO-41', title: 'Late match' };
+    const current = { id: 'current', number: 'PO-52', title: 'Current match' };
+    let finishRetry!: (page: { rows: Array<typeof first>; hasMore: boolean }) => void;
+    const retryPage = new Promise<{ rows: Array<typeof first>; hasMore: boolean }>((resolve) => { finishRetry = resolve; });
+    let oldFirstPageReads = 0;
+    h.searchOrders.mockImplementation(async ({ query, offset }) => {
+      if (query === 'new') return { rows: [current], hasMore: false };
+      if (query !== 'old') return { rows: [], hasMore: false };
+      if (offset > 0) throw new Error('Page unavailable');
+      return oldFirstPageReads++ === 0 ? { rows: [first], hasMore: true } : retryPage;
+    });
+    const user = await mount();
+    const counted = screen.getByLabelText('Counted quantity · Goods (pc)');
+    await user.type(counted, '5');
+    const field = screen.getByRole('combobox', { name: 'Purchase order' });
+    await user.click(field);
+    const search = await screen.findByRole('combobox', { name: 'Search purchase orders' });
+    await user.type(search, 'old');
+    await user.click(await screen.findByRole('button', { name: 'Show more orders' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    await user.click(retry);
+    await user.click(retry);
+    expect(await screen.findByTestId('combo-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(h.searchOrders.mock.calls.filter(([input]) => input.query === 'old')).toHaveLength(3);
+    expect(field).toHaveTextContent('PO-1');
+    expect(counted).toHaveValue('5');
+
+    await user.clear(search);
+    await user.type(search, 'new');
+    expect(await screen.findByRole('option', { name: /Current match/ })).toBeVisible();
+    await act(async () => { finishRetry({ rows: [late], hasMore: false }); });
+    expect(screen.queryByRole('option', { name: /Late match/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Current match/ })).toBeVisible();
+    expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=po');
+  });
+
+  it('keeps the no-orders state when the first page is empty', async () => {
+    h.searchOrders.mockResolvedValue({ rows: [], hasMore: false });
+    await mount('');
+    expect(screen.getByText('No sent orders available.')).toBeVisible();
+  });
+
   it('records only the count after confirmation, without a price or mapping control for the receiver', async () => {
     const user = await mount();
     expect(screen.queryByText('Map stock')).not.toBeInTheDocument();
@@ -115,10 +237,12 @@ describe('receive against order workflow', () => {
     expect(h.approve).toHaveBeenCalledWith('r', 'Extra goods accepted');
   });
   it('keeps loading and failure states actionable', async () => {
-    h.failed = true; const user = await mount();
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load receiving.');
+    h.failed = true;
+    h.searchOrders.mockRejectedValueOnce(new Error('unavailable'));
+    const user = await mount();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load receiving.');
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(h.retry).toHaveBeenCalled();
+    expect(h.searchOrders).toHaveBeenCalledTimes(2);
   });
   it('confirms an organisation-wide mode change before discarding the current form', async () => {
     h.role = 'Admin'; const user = await mount();

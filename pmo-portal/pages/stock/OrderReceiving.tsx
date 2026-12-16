@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,7 +7,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -18,12 +18,12 @@ import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useOrderReceiving, useOrderReceivingEnabled, useReceivingOrders } from '@/src/hooks/useOrderReceiving';
+import { useOrderReceiving, useOrderReceivingEnabled, useReceivingOrderById, useReceivingOrders } from '@/src/hooks/useOrderReceiving';
 import { useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { orderReceivingRepository as repository } from '@/src/lib/repositories/orderReceiving';
-import type { ReceiptCount } from '@/src/lib/db/orderReceiving';
+import type { ReceiptCount, ReceivingOrderChoice } from '@/src/lib/db/orderReceiving';
 import { formatQuantity, isPositiveDecimal, normalizeDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { NO_QUALITY, qualityProblem, qualityWire, type QualityProblem, type QualityValue } from '@/src/lib/receiptQuality';
@@ -32,6 +32,12 @@ import { OrderReceivingLines } from './OrderReceivingLines';
 import { DataTable, type Column } from '@/src/components/templates/table';
 type ReceiptRow = { key: string; count: ReceiptCount; line: ReceiptCount['lines'][number]; first: boolean };
 const RECEIPT_VARIANT = { posted: 'won', approved: 'open', waiting: 'warn', reversed: 'neutral' } as const;
+const orderOption = (row: ReceivingOrderChoice): ComboboxOption => ({
+  value: row.id,
+  label: row.number,
+  sub: [row.title === row.number ? undefined : row.title, row.project_name, row.supplier_name].filter(Boolean).join(' · ') || undefined,
+  wrapLabel: true,
+});
 
 export function OrderReceivingSetting() {
   const { t } = useTranslation('stock');
@@ -63,11 +69,30 @@ export default function OrderReceiving() {
   const { t } = useTranslation('stock');
   const [search, setSearch] = useSearchParams();
   const orderId = search.get('order') ?? '';
-  const orders = useReceivingOrders(true);
+  const [typed, setTyped] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const orders = useReceivingOrders(query);
   const order = useOrderReceiving(orderId);
   const warehouses = useStockWarehouses();
   const mine = useMyStockLocations(true, { skipAdmin: true });
   const user = useAuth().currentUser;
+  const [picked, setPicked] = useState<{ orgId: string | undefined; option: ComboboxOption } | null>(null);
+  const known = picked?.orgId === user?.org_id && picked?.option.value === orderId ? picked.option : null;
+  const identity = useReceivingOrderById(orderId, !known);
+  const named = known ?? (identity.data ? orderOption(identity.data) : null);
+  const selected = named ?? (orderId ? {
+    value: orderId,
+    label: identity.isError ? t('receiving.orderNameError', 'Order name not loaded')
+      : identity.data === null ? t('receiving.orderUnavailable', 'Order unavailable')
+      : t('receiving.orderNameLoading', 'Loading order name…'),
+  } : null);
+  const seen = new Set<string>();
+  const orderOptions = (orders.data?.pages.flatMap((page) => page.rows) ?? [])
+    .filter((row) => !seen.has(row.id) && seen.add(row.id)).map(orderOption);
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;
   const may = usePermission();
@@ -86,6 +111,14 @@ export default function OrderReceiving() {
   const [confirm, setConfirm] = useState(false);
   const [decision, setDecision] = useState<{ count: ReceiptCount; reverse: boolean } | null>(null);
   const [reason, setReason] = useState('');
+  const changeOrder = (id: string, option?: ComboboxOption) => {
+    setPicked(option ? { orgId: user?.org_id, option } : null);
+    setSearch(id ? { order: id } : {});
+    setQuantities({});
+    setChecks({});
+    setProblems({});
+    setRequestId(crypto.randomUUID());
+  };
   const data = order.data;
   const editable = may('edit', 'orderReceiving', { record: { viewOnly, receivingPurchaser: data?.purchaser } });
   const canReceive = may('create', 'stockDocument', { record: { viewOnly, isKeeper: mine.keeps(warehouse) } });
@@ -118,8 +151,10 @@ export default function OrderReceiving() {
     setProblems(found);
     if (Object.values(found).every((p) => p === null)) setConfirm(true);
   };
-  const pending = orders.isPending || warehouses.isPending || mine.isPending;
-  const failure = orders.isError || warehouses.isError || mine.isError;
+  const initialOrders = query === '' && !orders.data;
+  const pending = (initialOrders && orders.isPending) || warehouses.isPending || mine.isPending;
+  const failure = (initialOrders && orders.isError) || warehouses.isError || mine.isError;
+  const retryOrders = () => { if (!orders.isFetching) void orders.refetch({ cancelRefetch: false }); };
   const lineName = (id: string) => data?.lines.find((l) => l.id === id);
   const receiptRows: ReceiptRow[] = (data?.requests ?? []).flatMap((count) => count.lines.map((line, index) => ({ key: `${count.id}-${line.item_id}`, count, line, first: index === 0 })));
   const receiptState = (count: ReceiptCount) => count.reversed ? 'reversed' : count.document_id ? 'posted' : count.approved ? 'approved' : 'waiting';
@@ -138,13 +173,30 @@ export default function OrderReceiving() {
   const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
   return <div className="space-y-6 pb-24 md:pb-0">
     <PageHeader title={t('receiving.title')} action={<OrderReceivingSetting />} />
-    {pending ? <ListState variant="loading" rows={3} /> : failure ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" onClick={() => { void orders.refetch(); void warehouses.refetch(); void mine.refetch(); }}>{t('receiving.retry')}</Button></div> : <>
+    {pending ? <ListState variant="loading" rows={3} /> : failure ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" disabled={orders.isFetching} onClick={() => { retryOrders(); void warehouses.refetch(); void mine.refetch(); }}>{t('receiving.retry')}</Button></div> : <>
       <div className="grid gap-4 md:grid-cols-3">
-        <SelectField id="receipt-order" label={t('receiving.order')} value={orderId} onChange={(id) => { setSearch(id ? { order: id } : {}); setQuantities({}); setChecks({}); setProblems({}); setRequestId(crypto.randomUUID()); }} options={(orders.data ?? []).map((o) => ({ value: o.id, label: o.number }))} placeholder={t('receiving.chooseOrder')} />
+        <Combobox id="receipt-order" label={t('receiving.order')} value={orderId || null} selectedOption={selected}
+          searchSurface="receiving-order-picker" module="stock"
+          onChange={changeOrder} clearable onClear={() => changeOrder('')} placeholder={t('receiving.chooseOrder')}
+          noun={t('receiving.orderNoun', 'purchase order')}
+          searchPlaceholder={t('receiving.searchOrders', 'Search by order number, title, project or supplier')}
+          helper={!named && identity.isError ? (
+            <Button variant="outline" size="sm" disabled={identity.isFetching}
+              onClick={() => { if (!identity.isFetching) void identity.refetch({ cancelRefetch: false }); }}>{t('receiving.retryOrderName', 'Retry loading order name')}</Button>
+          ) : named?.sub}
+          serverSearch={{
+            options: orderOptions,
+            status: typed.trim() !== query || orders.isPending || (orders.isError && orders.isFetching) ? 'loading' : orders.isError ? 'error' : 'ready',
+            onQueryChange: setTyped,
+            onRetry: retryOrders,
+            hasMore: orders.hasNextPage,
+            onLoadMore: () => { if (!orders.isFetching) void orders.fetchNextPage(); },
+            moreLabel: t('receiving.moreOrders', 'Show more orders'),
+          }} />
         <WarehouseField id="receipt-warehouse" label={t('form.warehouse')} placeholder={t('form.warehousePlaceholder')} value={warehouse} onChange={setWarehouse} warehouses={(warehouses.data ?? []).filter((w) => !w.archived_at)} />
         <DateField id="receipt-date" label={t('receiving.date')} value={date || day.day || ''} onChange={setDate} />
       </div>
-      {orders.data?.length === 0 && <p className="text-control text-muted-foreground">{t('receiving.noOrders')}</p>}
+      {typed.trim() === '' && query === '' && orders.isSuccess && orderOptions.length === 0 && <p className="text-control text-muted-foreground">{t('receiving.noOrders')}</p>}
       {orderId && (order.isPending ? <ListState variant="loading" rows={3} /> : order.isError ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" onClick={() => void order.refetch()}>{t('receiving.retry')}</Button></div> : data && <>
         <OrderReceivingLines lines={data.lines} purchaser={data.purchaser} quantities={quantities} disabled={busy || viewOnly}
           onChange={(id, q) => setQuantities((old) => ({ ...old, [id]: q }))} checks={checks} onCheck={(id, v) => setChecks((old) => ({ ...old, [id]: v }))} problems={problems}
