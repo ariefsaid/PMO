@@ -110,6 +110,10 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "customerReceiptReference": "{{customer}} · penerimaan {{reference}}",
+    "customerMatchNumber": "{{customer}} · pilihan {{number}}",
+    "customerNameMatches": "{{customer}} · semua pelanggan yang cocok",
+    "customerFilterUnavailable": "Pelanggan tidak tersedia",
     "reviewInvoice": "Tinjau invoice",
     "invoiceCount": "{{count}} tagihan",
     "paymentCount": "{{count}} pembayaran diterima",
