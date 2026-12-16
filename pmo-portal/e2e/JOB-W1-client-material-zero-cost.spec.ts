@@ -55,7 +55,10 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await page.getByRole('button', { name: 'New requisition' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Client reference').fill(`CL-${sfx.slice(-6)}`);
-    await form.getByLabel(/^Item/).selectOption({ label: `${item.code} · ${item.name} (${unitCode})` });
+    await form.getByRole('combobox', { name: 'Item', exact: true }).click();
+    const itemPopup = page.getByRole('dialog', { name: 'Item', exact: true });
+    await itemPopup.getByRole('combobox', { name: 'Search items', exact: true }).fill(item.code);
+    await itemPopup.getByRole('listbox', { name: 'items', exact: true }).getByRole('option').filter({ hasText: item.code }).click();
     await form.getByLabel(/Take-off quantity/).fill('8');
     await form.getByLabel(/Requested quantity/).fill('8');
     await form.getByRole('button', { name: 'Create requisition' }).click();
