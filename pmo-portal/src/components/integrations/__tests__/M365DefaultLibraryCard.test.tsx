@@ -295,7 +295,10 @@ describe('M365DefaultLibraryCard library picker over a paged site', () => {
     mock.browseDrives.mockResolvedValue({ value: [{ ...drive('d1', 'Documents'), web_url: 'https://x.invalid/a' }, { ...drive('d2', 'Documents'), web_url: 'https://x.invalid/b' }], next: null });
     const { user, dialog, lib } = await openLibrary();
     lib.focus();
-    await user.keyboard('{Enter}{ArrowDown}{ArrowDown}{Enter}');
+    await user.keyboard('{Enter}');
+    // The libraries load after the list opens; arrow keys sent before both options render land on the wrong row.
+    await waitFor(() => expect(screen.getAllByRole('option', { name: /Documents/ })).toHaveLength(2));
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     const note = await within(dialog).findByText(/Selected: Documents \(https:\/\/x\.invalid\/b\)/);
     expect(lib.getAttribute('aria-describedby')).toContain(note.id);
     await user.click(within(dialog).getByRole('button', { name: 'Save default' }));

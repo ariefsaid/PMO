@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hideColumnsThatDoNotFit } from '../ProcurementBlock';
+import { hideColumnsThatDoNotFit } from '../hideColumnsThatDoNotFit';
 
 // The All view's columns and their minimum widths as ProcurementBlock builds them.
 const allView = [

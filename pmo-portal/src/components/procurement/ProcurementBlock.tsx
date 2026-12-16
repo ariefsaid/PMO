@@ -71,6 +71,7 @@ import { allowedActions, sortActions, stateMainAction } from '@/src/lib/procurem
 import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
+import { hideColumnsThatDoNotFit } from './hideColumnsThatDoNotFit';
 
 import {
   DataTable,
@@ -303,17 +304,6 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   });
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
-
-/** The columns that do not fit leave first: Raised by, then Project. Minimums plus 32px padding each plus 80px for the actions column must fit the list width. */
-export function hideColumnsThatDoNotFit(columns: ReadonlyArray<{ key: string; minSize?: number; exportOnly?: boolean }>, start: ReadonlySet<string>, listWidth: number): Set<string> {
-  const hidden = new Set(start);
-  const need = () => 80 + columns.filter((col) => !col.exportOnly && !hidden.has(col.key)).reduce((sum, col) => sum + (col.minSize ?? 120) + 32, 0);
-  for (const key of ['owner', 'project']) {
-    if (need() <= listWidth) break;
-    if (columns.some((col) => col.key === key)) hidden.add(key);
-  }
-  return hidden;
-}
 
 export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
