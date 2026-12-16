@@ -220,6 +220,12 @@ export function trackFormOutcome(formSurface: string, module: string, outcome: F
   });
 }
 
+/** One event per repeat save or send the person starts after a failure was shown. Never fired for the first attempt. */
+export function trackFormRetried(formSurface: string, module: string): void {
+  if (!isKnownFormIdentifiers(formSurface, module)) return;
+  analyticsClient.capture('form_retried', { form_surface: formSurface, module });
+}
+
 /** A form dialog opened. This is the eligible start that form outcome rates divide by. */
 export function trackFormStarted(formSurface: string, module: string): void {
   if (!isKnownFormIdentifiers(formSurface, module)) return;

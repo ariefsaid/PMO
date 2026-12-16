@@ -31,7 +31,7 @@ export const COHORT = `multiIf(
   coalesce(properties.environment, '') = 'prod', 'customer',
   'unattributed')`;
 
-const EVENTS = ['search_used', 'search_outcome', 'search_result_selected', 'search_retried', 'form_validation_failed', 'form_outcome'];
+const EVENTS = ['search_used', 'search_outcome', 'search_result_selected', 'search_retried', 'form_validation_failed', 'form_retried', 'form_outcome'];
 
 export function buildCountsQuery(since = '7d') {
   return `select
@@ -82,6 +82,7 @@ export function summarize(rows) {
         // is not a modal reports no start, so its outcomes are not counted here.
         started,
         validation_failures: g('form_validation_failed'),
+        repeat_submits: g('form_retried'),
         completed_rate: rate(g('form_outcome:completed'), started),
         cancelled_rate: rate(g('form_outcome:cancelled'), started),
         unexplained_exit_rate: rate(g('form_outcome:unexplained_exit'), started),
