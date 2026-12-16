@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { DocumentViewer } from './DocumentViewer';
+import { DocumentViewerPending } from './DocumentViewerPending';
+import { loadDocumentViewer, loadedDocumentViewer } from './viewerDialogCode';
 import { DocumentViewerContext, type DocumentViewerApi, type ViewerState } from './viewerContext';
 import { PreviewFailure, type DocumentViewTarget } from './types';
 
@@ -8,7 +9,8 @@ import { PreviewFailure, type DocumentViewTarget } from './types';
  * One active document owns the viewer dialog (FR-001). It opens and shows its loading state before any
  * source I/O (NFR-004); `load` runs on open and on Retry only, a late result for a superseded or closed
  * document is dropped (FR-011), and the result (a short-lived URL) lives in this component's state only:
- * never in the query cache, a log or storage (NFR-002).
+ * never in the query cache, a log or storage (NFR-002). Until the dialog code has loaded once,
+ * DocumentViewerPending stands in for it; the read starts at once either way.
  */
 export function DocumentViewerProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ViewerState>({ phase: 'closed' });
@@ -18,6 +20,23 @@ export function DocumentViewerProvider({ children }: { children: ReactNode }) {
   /** The target of the committed failed state: Retry reads it here, so no side effect runs inside a state updater. */
   const failedTarget = useRef<DocumentViewTarget | null>(null);
   useEffect(() => { failedTarget.current = state.phase === 'failed' ? state.target : null; }, [state]);
+  /** 'pending' and 'failed' describe the dialog code, not the document. */
+  const [code, setCode] = useState<'ready' | 'pending' | 'failed'>(loadedDocumentViewer() ? 'ready' : 'pending');
+  /** This preview first showed the loading panel: the dialog that replaces it must not animate in again. */
+  const [replacesPending, setReplacesPending] = useState(false);
+
+  const loadCode = useCallback(() => {
+    if (loadedDocumentViewer()) { setCode('ready'); return; }
+    setCode('pending');
+    loadDocumentViewer().then(
+      () => setCode('ready'),
+      (reason: unknown) => {
+        setCode('failed');
+        // The stale-release guard (chunkReload.ts) reloads the tab once for a chunk that no longer exists.
+        window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason }));
+      },
+    );
+  }, []);
 
   const run = useCallback((target: DocumentViewTarget) => {
     controller.current?.abort();
@@ -39,8 +58,10 @@ export function DocumentViewerProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((target: DocumentViewTarget, opener?: HTMLElement | null) => {
     openerRef.current = opener ?? (document.activeElement as HTMLElement | null);
+    setReplacesPending(!loadedDocumentViewer());
+    loadCode();
     run(target);
-  }, [run]);
+  }, [run, loadCode]);
 
   const close = useCallback(() => {
     controller.current?.abort();
@@ -75,10 +96,13 @@ export function DocumentViewerProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => { controller.current?.abort(); }, []);
 
   const api = useMemo<DocumentViewerApi>(() => ({ open, close }), [open, close]);
+  const Dialog = loadedDocumentViewer();
   return (
     <DocumentViewerContext.Provider value={api}>
       {children}
-      <DocumentViewer state={state} onClose={close} onRetry={retry} onRenderError={renderFailed} />
+      {state.phase !== 'closed' && (Dialog
+        ? <Dialog state={state} instant={replacesPending} onClose={close} onRetry={retry} onRenderError={renderFailed} />
+        : <DocumentViewerPending target={state.target} failed={code === 'failed'} onRetry={loadCode} onClose={close} />)}
     </DocumentViewerContext.Provider>
   );
 }

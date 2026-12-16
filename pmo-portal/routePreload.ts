@@ -4,6 +4,7 @@ import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPre
 import { preloadAdministrationSection } from './pages/admin/panels';
 import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 
+export const LoginPage = lazyWithPreload(() => import('@/src/auth/LoginPage'));
 export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
 export const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
 export const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
@@ -139,6 +140,8 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
 interface PreloadRule { path: string; chunks: PreloadableRouteChunk[]; namespaces?: readonly string[]; }
 
 const PRELOAD_RULES: PreloadRule[] = [
+    // #3526: the sign-in form is its own chunk, started at entry on /login only (its own hook loads the `auth` namespace).
+    { path: '/login', chunks: [LoginPage] },
     { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand'] },
     { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
     { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Toaster, toast as sonnerToast, type ToastClassnames } from 'sonner';
+import type { ToastClassnames, ToasterProps } from 'sonner';
+import { getSonner, loadSonner, type SonnerModule } from '@/src/components/blocks/toastLibrary';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 
@@ -21,6 +22,22 @@ const KIND_ICON_TONE: Record<ToastKind, string> = {
 };
 
 const isUrgentKind = (kind: ToastKind) => kind === 'warning' || kind === 'error';
+
+/** Ids are the app's own so a notice can be dismissed before the library knows it. */
+const ID_BASE = 1_000_000_000;
+
+interface WaitingNotice extends ActiveNotice {
+  id: number;
+  title: string;
+  sub: string | undefined;
+  duration: number;
+  deadline: number;
+}
+
+const durationFor = (kind: ToastKind, message: string) =>
+  // Warnings and errors carry remedies, so they persist until dismissed; routine notices
+  // stay max(4s, 60ms per character), capped at 10s (DD-TOAST-1).
+  isUrgentKind(kind) ? Infinity : Math.min(10_000, Math.max(4_000, 60 * message.length));
 
 /**
  * #2502 — a notice may be painted over a control, but it never takes that control from the person.
@@ -44,7 +61,7 @@ const TOAST_CLASSNAMES: ToastClassnames = {
   success: 'save-pulse',
 };
 
-const TOAST_ICONS: React.ComponentProps<typeof Toaster>['icons'] = {
+const TOAST_ICONS: ToasterProps['icons'] = {
   info: <Icon name={KIND_ICON.info} className={KIND_ICON_TONE.info} />,
   success: <Icon name={KIND_ICON.success} className={KIND_ICON_TONE.success} />,
   warning: <Icon name={KIND_ICON.warning} className={KIND_ICON_TONE.warning} />,
@@ -92,6 +109,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const lastAnnouncement = useRef<{ urgent: boolean; message: string } | null>(null);
   const active = useRef(new Map<number, ActiveNotice>());
   const seq = useRef(0);
+  const [library, setLibrary] = useState<SonnerModule | null>(getSonner());
+  const toasterMounted = useRef(false);
+  const waiting = useRef<WaitingNotice[]>([]);
+  const [waitingView, setWaitingView] = useState<WaitingNotice[]>([]);
+  const waitingTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
   const putSlot = useCallback((urgent: boolean, message: string) => {
     if (urgent) {
@@ -135,6 +157,59 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [putSlot],
   );
 
+  const listRef = useRef<HTMLOListElement>(null);
+  const priorFocus = useRef<HTMLElement | null>(null);
+
+  /** Focus never falls to the page when a notice leaves: it goes to a neighbour, else back where it was. */
+  const showWaiting = useCallback(() => {
+    const next = [...waiting.current];
+    const list = listRef.current;
+    const holder = list && list.contains(document.activeElement) ? document.activeElement : null;
+    if (list && holder) {
+      const items = [...list.querySelectorAll<HTMLElement>('[data-toast-fallback-item]')];
+      const keep = (item: HTMLElement) => next.some((notice) => String(notice.id) === item.dataset.toastFallbackItem);
+      const own = items.findIndex((item) => item.contains(holder));
+      const neighbour = own < 0
+        ? undefined
+        : [...items.slice(own + 1), ...items.slice(0, own).reverse()].find(keep);
+      if (own >= 0 && keep(items[own])) {
+        // The focused notice stays.
+      } else if (neighbour) {
+        neighbour.querySelector<HTMLElement>('button')?.focus();
+      } else {
+        const back = priorFocus.current;
+        if (back?.isConnected) back.focus();
+        else (holder as HTMLElement).blur();
+      }
+    }
+    setWaitingView(next);
+  }, []);
+
+  const dropWaiting = useCallback(
+    (id: number) => {
+      const timer = waitingTimers.current.get(id);
+      if (timer !== undefined) clearTimeout(timer);
+      waitingTimers.current.delete(id);
+      const before = waiting.current.length;
+      waiting.current = waiting.current.filter((notice) => notice.id !== id);
+      if (waiting.current.length !== before) showWaiting();
+    },
+    [showWaiting],
+  );
+
+  const emit = useCallback(
+    (notice: WaitingNotice, duration: number) => {
+      void getSonner()?.toast[notice.kind](notice.title, {
+        id: notice.id,
+        description: notice.sub,
+        duration,
+        onDismiss: () => forget(notice.id),
+        onAutoClose: () => forget(notice.id),
+      });
+    },
+    [forget],
+  );
+
   const toast = useCallback(
     (title: string, subOrKind?: string, kind?: ToastKind): number => {
       const isKind = (value: string | undefined): value is ToastKind =>
@@ -142,27 +217,43 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const resolvedKind = kind ?? (isKind(subOrKind) ? subOrKind : 'info');
       const sub = kind || !isKind(subOrKind) ? subOrKind : undefined;
       const message = [title, sub].filter(Boolean).join(' ');
-      // Warnings and errors carry remedies, so they persist until dismissed; routine notices
-      // stay max(4s, 60ms per character), capped at 10s (DD-TOAST-1).
-      const id = sonnerToast[resolvedKind](title, {
-        description: sub,
-        duration: isUrgentKind(resolvedKind) ? Infinity : Math.min(10_000, Math.max(4_000, 60 * message.length)),
-        onDismiss: () => forget(id),
-        onAutoClose: () => forget(id),
-      }) as number;
-      active.current.set(id, { kind: resolvedKind, message, order: ++seq.current });
+      const duration = durationFor(resolvedKind, message);
+      const id = ID_BASE + ++seq.current;
+      const notice: WaitingNotice = { id, kind: resolvedKind, message, order: seq.current, title, sub, duration, deadline: Date.now() + duration };
+      active.current.set(id, notice);
       announce(resolvedKind, message);
+      if (toasterMounted.current && getSonner()) {
+        emit(notice, duration);
+        return id;
+      }
+      // The library is not on screen yet: show from the fallback list and start the load.
+      waiting.current = [...waiting.current, notice];
+      showWaiting();
+      if (duration !== Infinity) {
+        waitingTimers.current.set(
+          id,
+          setTimeout(() => {
+            dropWaiting(id);
+            forget(id);
+          }, duration),
+        );
+      }
+      loadSonner().then(
+        (loaded) => setLibrary(loaded),
+        () => undefined, // The fallback keeps showing every notice.
+      );
       return id;
     },
-    [announce, forget],
+    [announce, forget, emit, showWaiting, dropWaiting],
   );
 
   const dismiss = useCallback(
     (id: number) => {
       forget(id); // Announcement upkeep is synchronous; the library removes the element.
-      sonnerToast.dismiss(id);
+      dropWaiting(id);
+      getSonner()?.toast.dismiss(id);
     },
-    [forget],
+    [forget, dropWaiting],
   );
 
   const clear = useCallback(() => {
@@ -170,8 +261,54 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     lastAnnouncement.current = null;
     putSlot(false, '');
     putSlot(true, '');
-    sonnerToast.dismiss();
-  }, [putSlot]);
+    waitingTimers.current.forEach((timer) => clearTimeout(timer));
+    waitingTimers.current.clear();
+    waiting.current = [];
+    showWaiting();
+    getSonner()?.toast.dismiss();
+  }, [putSlot, showWaiting]);
+
+  // The library's stack subscribes in its own mount effect, which runs before this one: only
+  // now can it receive the notices that waited, with the time they have left.
+  useEffect(() => {
+    if (!library) return;
+    toasterMounted.current = true;
+    const replay = waiting.current;
+    waiting.current = [];
+    waitingTimers.current.forEach((timer) => clearTimeout(timer));
+    waitingTimers.current.clear();
+    for (const notice of replay) {
+      const left = notice.duration === Infinity ? Infinity : notice.deadline - Date.now();
+      if (left <= 0) forget(notice.id);
+      else emit(notice, left);
+    }
+    if (replay.length) showWaiting();
+  }, [library, emit, forget, showWaiting]);
+
+  // While notices wait, the library's own Alt+T / Escape are not there: the fallback list answers.
+  const hasWaiting = waitingView.length > 0;
+  useEffect(() => {
+    if (!hasWaiting) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.code !== 'KeyT' || !listRef.current) return;
+      event.preventDefault();
+      if (!listRef.current.contains(document.activeElement)) priorFocus.current = document.activeElement as HTMLElement | null;
+      listRef.current.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [hasWaiting]);
+
+  // Disposal (sign-out unmounts the provider) drops everything still waiting.
+  useEffect(() => {
+    const timers = waitingTimers.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+      waiting.current = [];
+      toasterMounted.current = false;
+    };
+  }, []);
 
   const api = useMemo<ToastApi>(() => ({ toast, dismiss, clear }), [toast, dismiss, clear]);
 
@@ -272,8 +409,45 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         {...(overlay.drawerInset !== null ? { 'data-overlay-drawer': 'true' } : {})}
         {...(overlay.drawerInset !== null ? { style: { '--toast-top-inset': `${overlay.drawerInset}px` } as React.CSSProperties } : {})}
       />
+      {waitingView.length > 0 && (
+        <ol
+          ref={listRef}
+          tabIndex={-1}
+          onFocus={(event) => {
+            const from = event.relatedTarget as HTMLElement | null;
+            if (!event.currentTarget.contains(from)) priorFocus.current = from ?? priorFocus.current;
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            const back = priorFocus.current;
+            if (back?.isConnected) back.focus();
+            else (document.activeElement as HTMLElement | null)?.blur();
+          }}
+          data-toast-fallback
+          className="pointer-events-none fixed z-[1000] m-0 flex list-none flex-col gap-2.5 p-0"
+          style={{ top: atTop || isPhone ? topOffset : undefined, bottom: atTop || isPhone ? undefined : bottomOffset, right: sideOffset, left: isPhone ? sideOffset : undefined }}
+        >
+          {waitingView.map((notice) => (
+            <li key={notice.id} data-toast-fallback-item={notice.id} className={`relative ${TOAST_CLASSNAMES.toast}`} style={NOTICE_PASS_THROUGH}>
+              <Icon name={KIND_ICON[notice.kind]} className={KIND_ICON_TONE[notice.kind]} />
+              <div className={TOAST_CLASSNAMES.content}>
+                <div className={TOAST_CLASSNAMES.title}>{notice.title}</div>
+                {notice.sub ? <div className={TOAST_CLASSNAMES.description}>{notice.sub}</div> : null}
+              </div>
+              <button
+                type="button"
+                aria-label={t('toast.dismiss', 'Dismiss notification')}
+                onClick={() => dismiss(notice.id)}
+                className="pointer-events-auto absolute left-2 top-2 z-10 flex size-[var(--control-height-sm)] items-center justify-center rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground active:bg-surface-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Icon name="x" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       <div aria-live="off">
-      <Toaster
+      {library && <library.Toaster
         // The two regions above own announcements; the library's own polite region would
         // read every toast a second time.
         ref={(section) => section?.removeAttribute('aria-live')}
@@ -295,7 +469,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           style: NOTICE_PASS_THROUGH,
         }}
         icons={TOAST_ICONS}
-      />
+      />}
       </div>
     </ToastCtx.Provider>
   );

@@ -9,7 +9,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { expenseClaimsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 export { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
 

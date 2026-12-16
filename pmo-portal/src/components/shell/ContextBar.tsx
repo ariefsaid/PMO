@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Breadcrumb, type BreadcrumbPart } from './Breadcrumb';
 import { NotificationBell } from './NotificationBell';
-import { AccountMenu } from './AccountMenu';
+import { DeferredAccountMenu } from './DeferredAccountMenu';
 
 interface ContextBarProps {
   breadcrumb: BreadcrumbPart[];
@@ -72,7 +72,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
       {/* The one responsive account menu owns identity, profile, theme, role-preview,
           legal and sign-out at every width (AC-ACCT-001). */}
       {/* From 1101px the sidebar foot carries the account menu; the bar keeps it below that. */}
-      <AccountMenu className="min-[1101px]:hidden" />
+      <DeferredAccountMenu className="min-[1101px]:hidden" />
     </header>
   );
 });

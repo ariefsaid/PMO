@@ -3,8 +3,8 @@ import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { hasDecisionStanding, listWaitingDecisions, type WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
-import { useInboxQueryFn } from './useApprovalsInbox';
-import { decisionStandingOf, waitingDecisionsOf } from '@/src/lib/approvals/inboxMappers';
+import { useInboxQueryFn } from '@/src/hooks/inboxQueryFn';
+import { decisionStandingOf, waitingDecisionsOf } from '@/src/lib/approvals/inboxShellMappers';
 
 export const waitingDecisionsKey = (orgId: string | undefined, userId: string | undefined) => ['waiting-decisions', orgId, userId] as const;
 export const decisionStandingKey = (orgId: string | undefined, userId: string | undefined) => ['decision-standing', orgId, userId] as const;

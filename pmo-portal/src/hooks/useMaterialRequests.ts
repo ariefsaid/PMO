@@ -7,7 +7,7 @@ import type {
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
 import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */

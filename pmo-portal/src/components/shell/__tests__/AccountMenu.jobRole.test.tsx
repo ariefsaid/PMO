@@ -14,7 +14,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 vi.mock('@/src/hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', setTheme: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: {} }) }));
 
-import { AccountMenu } from '../AccountMenu';
+import { DeferredAccountMenu as AccountMenu } from '../DeferredAccountMenu';
 
 function chip() {
   render(

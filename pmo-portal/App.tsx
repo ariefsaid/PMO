@@ -1,4 +1,4 @@
-import { TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage, ExecutiveDashboard,
+import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage, ExecutiveDashboard,
   Projects, ProjectNew, ProjectDetail, SalesPipeline, ProcurementPage, ProcurementDetails, ProcurementCreate,
   TimesheetsPage, TimesheetReviewPage, ImprestFloatsPage, WorkOrdersPage, WorkOrderDetailPage,
   ImprestFloatDetailPage, MaterialRequestsPage, MaterialRequestNewPage, MaterialRequestDetailPage,
@@ -53,10 +53,8 @@ import { AnalyticsProvider } from '@/src/lib/analytics';
 import { ImpersonationBanner } from '@/src/auth/ImpersonationBanner';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOperatorMembership } from '@/src/auth/useIsOperator';
-import LoginPage from '@/src/auth/LoginPage';
 import {
   AppShell,
-  Rail,
   ContextBar,
   PhoneNavBar,
   LegacyHomeRedirect,
@@ -96,15 +94,16 @@ import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
 import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import { AssistantPanelSlot } from '@/src/components/panel/AssistantPanelSlot';
-import { FeedbackWidget } from '@/src/components/feedback/FeedbackWidget';
-import { SurveyHost } from '@/src/components/feedback/SurveyHost';
 import { useAssistantHotkey } from '@/src/hooks/useAssistantHotkey';
 // ADR-0056: seeds the fail-closed task-write ownership cache load-on-auth (mounted once in Shell).
 // ADR-0045 §3: live context (route/entity/selection) source for agent runs.
 import { AgentContextProvider } from '@/src/lib/agent/context/AgentContextProvider';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
-import { AccountMenu } from '@/src/components/shell/AccountMenu';
+import { DeferredAccountMenu } from '@/src/components/shell/DeferredAccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
+import { RailSlot } from '@/src/components/shell/RailSlot';
+import { DeferredFeedbackWidget } from '@/src/components/shell/DeferredFeedbackWidget';
+import { DeferredSurveyHost } from '@/src/components/shell/DeferredSurveyHost';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
@@ -113,6 +112,9 @@ import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
 //    #1834 fires it on nav-link hover/focus/pointerdown and on route entry, so
 //    the chunk downloads in parallel with the route's data instead of after it) ─
+// AppShell mounts the rail on wide signed-in screens and on drawer open elsewhere.
+// Starting this import at module load would also fetch the rail on public and light-account routes.
+const LazyRail = lazyWithPreload(() => import('@/src/components/shell/Rail').then((m) => ({ default: m.Rail })));
 // Perf: the palette and cmdk are needed only once ⌘K / Search is first used. Own chunk, mounted on first open, then kept mounted.
 const CommandPaletteHost = lazyWithPreload(() => import('@/src/components/shell/CommandPaletteHost').then((m) => ({ default: m.CommandPaletteHost })));
 interface RouteDataContext {
@@ -678,7 +680,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   // Stable callbacks/elements so the memoised Rail and ContextBar skip shell re-renders.
   const closeRail = useCallback(() => setRailOpen(false), []);
   const toggleRail = useCallback(() => setRailOpen((v) => !v), []);
-  const feedbackWidget = useMemo(() => <FeedbackWidget />, []);
+  const feedbackWidget = useMemo(() => <DeferredFeedbackWidget />, []);
   const assistantPanel = useMemo(() => <AssistantPanelSlot open={assistantOpen} />, [assistantOpen]);
 
   // Breadcrumb derives from the ROUTE (URL is the source of truth) — no tab
@@ -859,9 +861,10 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
             moreOpen={railOpen}
           />
         }
-        drawerActions={<AccountMenu showIdentity />}
+        drawerActions={<DeferredAccountMenu showIdentity />}
         rail={
-          <Rail
+          <RailSlot
+            source={LazyRail}
             onNavigate={closeRail}
             onPreloadHref={preloadOnIntent}
             railActiveOverride={railActiveOverride}
@@ -890,7 +893,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       >
         <AppRoutes />
       </AppShell>
-      <SurveyHost />
+      <DeferredSurveyHost />
       {(paletteOpen || paletteSeen) && (
         <Suspense fallback={null}>
           <CommandPaletteHost
