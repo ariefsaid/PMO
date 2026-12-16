@@ -14,7 +14,16 @@ export const materialItemOption = (i: MaterialItem): ComboboxOption => ({
 });
 
 /** Who may be offered: tags limit the search to an eligible set (zero-cost client material), excluded items are never listed (already allocated). */
-export interface MaterialScope { tagIds?: string[]; excludeIds?: string[] }
+export interface MaterialScope {
+  tagIds?: string[];
+  excludeIds?: string[];
+  /**
+   * Whether the parent knows the eligibility yet. `loading` or `error` means the lists above are not final: the picker offers nothing
+   * and never searches without them. An empty `tagIds` once `ready` is a real empty result, never an unrestricted search.
+   */
+  status?: 'loading' | 'ready' | 'error';
+  onRetry?: () => void;
+}
 
 interface Props {
   label: React.ReactNode;
@@ -45,29 +54,57 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, onChange, 
 
   const units = useStockUnits(true);
   const unitCode = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.code])), [units.data]);
-  const found = useStockItemSearch({ search, tagIds: scope?.tagIds, excludeIds: scope?.excludeIds }, open);
+  // The unit tells two similar items apart, so it never silently drops out: a marker holds its place until the unit is known.
+  const unitOf = (unitId: string) => unitCode.get(unitId) ?? (units.isError ? t('form.unitUnavailable', 'unit unavailable') : '…');
+  const emptyScope = scope?.tagIds?.length === 0;
+  const scopeKnown = scope?.status === undefined || scope.status === 'ready';
+  // An empty tag set, or an eligibility that is not final, is never searched: the hook is off and cannot fall back to every item.
+  const found = useStockItemSearch({ search, tagIds: scope?.tagIds, excludeIds: scope?.excludeIds }, open && scopeKnown && !emptyScope);
   const toOption = (r: { id: string; code: string; name: string; description: string | null; unit_id: string }) =>
-    materialItemOption({ id: r.id, code: r.code, name: r.name, description: r.description, unit: unitCode.get(r.unit_id) ?? '' });
-  const options = useMemo(() => (found.data?.pages.flatMap((p) => p.rows) ?? []).map(toOption), [found.data, unitCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    materialItemOption({ id: r.id, code: r.code, name: r.name, description: r.description, unit: unitOf(r.unit_id) });
+  const offered = scopeKnown && !emptyScope; // nothing is offered from an eligibility that is empty or not final
+  const options = useMemo(() => (offered ? found.data?.pages.flatMap((p) => p.rows) ?? [] : []).map(toOption), [found.data, unitCode, units.isError, offered]); // eslint-disable-line react-hooks/exhaustive-deps
   // The picked item keeps its label while the list changes under a new search.
   const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const chosen = useStockItemsByIds(value && picked?.value !== value ? [value] : []);
   const row = chosen.data?.find((r) => r.id === value);
-  const selectedOption = !value ? null : picked?.value === value ? picked : row ? toOption(row) : { value, label: '…' };
+  const selectedOption = !value ? null : picked?.value === value ? picked : row ? toOption(row)
+    : { value, label: chosen.isError ? t('form.itemLoadFailed', 'This item could not be loaded')
+      : chosen.isPending || chosen.isFetching ? t('form.itemLoading', 'Loading item…') : t('form.itemMissing', 'This item is no longer available') };
+  // The saved item has no label yet: say why and, for a failed read, offer a retry that cannot stack.
+  const showRetry = Boolean(value) && picked?.value !== value && chosen.isError;
+  const listStatus: 'loading' | 'error' | 'ready' = scope?.status === 'error' || units.isError || found.isError ? 'error'
+    : scope?.status === 'loading' || units.isPending || (!emptyScope && (found.isPending || search !== typed.trim())) ? 'loading' : 'ready';
+  const retryList = () => {
+    if (scope?.status === 'error') scope.onRetry?.();
+    else if (units.isError) void units.refetch();
+    else void found.refetch();
+  };
 
   return (
+    <div>
     <Combobox id={id} label={label} required={required} disabled={disabled} value={value} error={error} selectedOption={selectedOption}
       placeholder={t('form.itemPlaceholder')} searchPlaceholder={t('form.itemSearch')} noun={t('form.itemNoun')}
       onChange={(v, o) => { setPicked(o); onChange(v); }}
       serverSearch={{
         options,
-        status: found.isError ? 'error' : found.isPending || search !== typed.trim() ? 'loading' : 'ready',
+        status: listStatus,
         onQueryChange: setTyped,
         onOpenChange: setOpen,
-        onRetry: () => void found.refetch(),
+        onRetry: retryList,
         hasMore: found.hasNextPage,
         onLoadMore: () => { if (!found.isFetchingNextPage) void found.fetchNextPage(); },
         moreLabel: t('form.itemMore', 'Show more'),
-      }} />
+      }}
+      emptyMessage={(query) => (emptyScope && !query ? t('form.itemNoneEligible', 'No items are eligible here.') : undefined)} />
+    {showRetry && (
+      <p role="alert" className="mt-1 text-control text-muted-foreground" data-testid="material-item-retry">
+        {t('form.itemLoadFailedHelp', 'The saved item is kept. ')}
+        <button type="button" className="font-semibold text-primary-text underline" disabled={chosen.isFetching} onClick={() => { if (!chosen.isFetching) void chosen.refetch(); }}>
+          {chosen.isFetching ? t('form.itemLoading', 'Loading item…') : t('form.itemRetry', 'Try again')}
+        </button>
+      </p>
+    )}
+    </div>
   );
 };

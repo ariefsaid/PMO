@@ -11,9 +11,11 @@ const h = vi.hoisted(() => ({
   isError: false,
   byIds: [] as unknown[],
   byIdsCalls: [] as string[][],
+  byIdsState: { isError: false, isPending: false, isFetching: false, refetch: vi.fn() },
+  unitsState: { data: [{ id: 'u1', code: 'm' }] as unknown, isPending: false, isError: false, refetch: vi.fn() },
 }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockUnits: () => ({ data: [{ id: 'u1', code: 'm' }] }),
+  useStockUnits: () => h.unitsState,
   // The server holds three pipes; only the page matching the typed text comes back.
   useStockItemSearch: (input: { search: string; tagIds?: string[]; excludeIds?: string[] }, enabled: boolean) => {
     h.searches.push({ input, enabled });
@@ -21,12 +23,16 @@ vi.mock('@/src/hooks/useStock', () => ({
     const rows = all.filter((r) => !input.search || `${r.code} ${r.name} ${r.description}`.toLowerCase().includes(input.search.toLowerCase()));
     return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: h.isError, isFetching: false, isFetchingNextPage: false, hasNextPage: h.hasNextPage, fetchNextPage: h.fetchNextPage, refetch: h.refetch };
   },
-  useStockItemsByIds: (ids: string[]) => { h.byIdsCalls.push(ids); return { data: ids.length ? h.byIds : [], isError: false }; },
+  useStockItemsByIds: (ids: string[]) => { h.byIdsCalls.push(ids); return { data: ids.length && !h.byIdsState.isPending && !h.byIdsState.isError ? h.byIds : undefined, ...h.byIdsState }; },
 }));
 
 import { MaterialItemCombobox, materialItemOption } from './MaterialItemCombobox';
 
-beforeEach(() => { h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; vi.clearAllMocks(); });
+beforeEach(() => {
+  h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; vi.clearAllMocks();
+  h.byIdsState = { isError: false, isPending: false, isFetching: false, refetch: vi.fn() };
+  h.unitsState = { data: [{ id: 'u1', code: 'm' }], isPending: false, isError: false, refetch: vi.fn() };
+});
 
 describe('MaterialItemCombobox (server search)', () => {
   it('shows the specification and unit so two pipes with one name can be told apart', () => {
@@ -87,5 +93,88 @@ describe('MaterialItemCombobox (server search)', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
     await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
     expect(h.refetch).toHaveBeenCalled();
+  });
+
+  describe('a saved item that is not shown yet', () => {
+    it('says it is loading, not an endless ellipsis', () => {
+      h.byIdsState = { ...h.byIdsState, isPending: true, isFetching: true };
+      render(<MaterialItemCombobox label="Item" value="i2" onChange={vi.fn()} />);
+      const trigger = screen.getByRole('combobox', { name: /item/i });
+      expect(trigger).toHaveTextContent(/loading item/i);
+      expect(trigger.textContent?.trim()).not.toBe('…');
+    });
+
+    it('says it could not be loaded, keeps the saved id and offers one guarded Retry', async () => {
+      const onChange = vi.fn();
+      h.byIdsState = { ...h.byIdsState, isError: true };
+      const view = render(<MaterialItemCombobox label="Item" value="i2" onChange={onChange} />);
+      expect(screen.getByRole('combobox', { name: /item/i })).toHaveTextContent(/could not be loaded/i);
+      await userEvent.click(screen.getByRole('button', { name: /try again|retry/i }));
+      expect(h.byIdsState.refetch).toHaveBeenCalledTimes(1);
+      expect(onChange).not.toHaveBeenCalled();
+      // while the retry runs, a second tap does not start another read
+      h.byIdsState = { ...h.byIdsState, isError: true, isFetching: true };
+      view.rerender(<MaterialItemCombobox label="Item" value="i2" onChange={onChange} />);
+      expect(screen.getByRole('button', { name: /try again|retry|loading/i })).toBeDisabled();
+    });
+
+    it('says the item is no longer available when the read succeeded without it, and offers no Retry', () => {
+      h.byIds = [];
+      render(<MaterialItemCombobox label="Item" value="i2" onChange={vi.fn()} />);
+      expect(screen.getByRole('combobox', { name: /item/i })).toHaveTextContent(/no longer available/i);
+      expect(screen.queryByRole('button', { name: /try again|retry/i })).toBeNull();
+    });
+  });
+
+  describe('the unit is part of the identity', () => {
+    it('does not offer items without a unit while units load: the list says loading', async () => {
+      h.unitsState = { ...h.unitsState, data: undefined, isPending: true };
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+      expect(screen.queryByRole('option')).toBeNull();
+    });
+
+    it('a failed unit read is an error with its own Retry, not a list that silently drops the unit', async () => {
+      h.unitsState = { ...h.unitsState, data: undefined, isError: true };
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(screen.queryByRole('option')).toBeNull();
+      await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
+      expect(h.unitsState.refetch).toHaveBeenCalled();
+    });
+
+    it('a saved item whose unit is still loading keeps a marker where the unit goes', () => {
+      h.byIds = [row('i2', 'PIP-02', '4 in black')];
+      h.unitsState = { ...h.unitsState, data: undefined, isPending: true };
+      render(<MaterialItemCombobox label="Item" value="i2" onChange={vi.fn()} />);
+      expect(screen.getByTitle(/PIP-02 · …/)).toBeInTheDocument();
+    });
+  });
+
+  describe('eligibility that is empty or not known yet', () => {
+    it('a confirmed empty tag set is an empty result, never loading and never an unrestricted search', async () => {
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} scope={{ tagIds: [], status: 'ready' }} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(await screen.findByText(/no items are eligible/i)).toBeInTheDocument();
+      expect(screen.queryByRole('option')).toBeNull();
+      expect(h.searches.every((s) => Array.isArray(s.input.tagIds) && s.input.tagIds.length === 0)).toBe(true);
+    });
+
+    it('while the eligibility is still loading the list says loading and the search is not asked', async () => {
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} scope={{ tagIds: [], status: 'loading' }} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+      expect(screen.queryByText(/no items are eligible/i)).toBeNull();
+      expect(h.searches.every((s) => s.enabled === false || s.input.tagIds?.length === 0)).toBe(true);
+    });
+
+    it('a failed eligibility read is an error and its Retry runs the parent retry', async () => {
+      const onRetry = vi.fn();
+      render(<MaterialItemCombobox label="Item" value={null} onChange={vi.fn()} scope={{ tagIds: [], status: 'error', onRetry }} />);
+      await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+      await userEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
+      expect(onRetry).toHaveBeenCalled();
+    });
   });
 });

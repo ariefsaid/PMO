@@ -99,7 +99,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const figuresByLine = useMemo(() => new Map(rollupClientRequisitions(data?.lines ?? [], sums).lines.map((f) => [f.lineId, f])), [data?.lines, sums]);
 
   // Items offered on the form: only those whose tag is zero-cost (the organisation names the tag; the rule is the flag).
-  const scope = useMemo(() => ({ tagIds: zeroCostTagIds }), [zeroCostTagIds]);
+  // The eligible tags come from a read: until it ends (or when it fails) the picker offers nothing; an empty set is a real empty result.
+  const scope = useMemo(() => ({ tagIds: zeroCostTagIds, status: tags.isError ? 'error' as const : tags.isPending ? 'loading' as const : 'ready' as const, onRetry: () => void tags.refetch() }), [zeroCostTagIds, tags.isError, tags.isPending, tags.refetch]);
 
   // Receiving locations: site, yard and staging locations of this project; a keeper offers the ones they keep, an Admin all.
   const projectLocations = useMemo(

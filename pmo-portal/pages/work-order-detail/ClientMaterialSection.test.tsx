@@ -14,6 +14,7 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
   query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[], searchInputs: [] as Array<{ tagIds?: string[] }>,
+  tags: null as null | Record<string, unknown>,
 }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (a: never, e: never, ctx?: object) => can(a, e, { realRole: h.role as never, ...ctx }),
@@ -42,7 +43,7 @@ vi.mock('@/src/hooks/useStock', () => ({
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'u-keeper', warehouse_id: 'w1' }], h.userId),
 }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
 
 // The owner-material stage table (#3010) has its own test file.
 vi.mock('./OwnerMaterialPipeline', () => ({ OwnerMaterialPipeline: () => null }));
@@ -74,7 +75,7 @@ beforeEach(async () => {
   h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
-  h.stockItemsArgs.length = 0; h.searchInputs.length = 0;
+  h.stockItemsArgs.length = 0; h.searchInputs.length = 0; h.tags = null;
 });
 
 describe('ClientMaterialSection', () => {
@@ -298,6 +299,34 @@ describe('ClientMaterialSection', () => {
     // the eligibility is a server filter on the search itself, so an off-colour item cannot appear on a later page either
     expect(h.searchInputs.at(-1)).toMatchObject({ tagIds: ['t1'] });
     rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+  });
+
+  it('#3557 with no zero-cost tag the item list is a genuine empty result and never every item', async () => {
+    h.tags = { data: [{ id: 't2', name: 'Own', zero_cost: false }], isPending: false, isError: false, refetch: vi.fn() };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByText(/no items are eligible/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('combo-loading')).toBeNull();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('#3557 while the tags are still being read the item list says loading, and a failed tag read offers Retry', async () => {
+    const refetch = vi.fn();
+    h.tags = { data: undefined, isPending: true, isError: false, refetch };
+    const first = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    first.unmount();
+    h.tags = { data: undefined, isPending: false, isError: true, refetch };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('NFR-CSR-003 every English string of the section has a Bahasa Indonesia counterpart, translated', () => {

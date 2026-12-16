@@ -13,12 +13,13 @@ import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections'
 const ITEMS = vi.hoisted(() => [{ id: 'i1', code: 'CBL', name: 'Cable', description: null, unit_id: 'u1' }, { id: 'i2', code: 'PIP', name: 'Pipe', description: null, unit_id: 'u1' }]);
 const h = vi.hoisted(() => ({
   searchInputs: [] as Array<{ excludeIds?: string[] }>,
+  allocationsPending: false,
   allocations: [] as Array<{ id: string; sectionId: string; itemId: string; quantity: string }>,
   set: vi.fn(),
   plan: 100,
 }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
-  useSectionAllocations: () => ({ data: h.allocations, isPending: false }),
+  useSectionAllocations: () => ({ data: h.allocationsPending ? undefined : h.allocations, isPending: h.allocationsPending, isError: false, refetch: vi.fn() }),
   useSetAllocation: () => ({ mutateAsync: h.set, isPending: false }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -43,7 +44,7 @@ async function mount() {
   return render(<I18nextProvider i18n={i18n}><ToastProvider><SectionMaterialModal workOrderId="w1" section={section} onClose={vi.fn()} /></ToastProvider></I18nextProvider>);
 }
 
-beforeEach(() => { h.allocations = []; h.set.mockReset(); h.set.mockResolvedValue(undefined); h.plan = 100; });
+beforeEach(() => { h.allocationsPending = false; h.allocations = []; h.set.mockReset(); h.set.mockResolvedValue(undefined); h.plan = 100; });
 
 const pickItem = async (name: RegExp) => {
   await userEvent.click(screen.getByRole('combobox', { name: 'Item' }));
@@ -96,6 +97,14 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     expect(screen.getByText('The planned quantities would add up to 110.000 against a work-order plan of 100.000.')).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Item' })).toHaveTextContent('Cable');
     expect(screen.getByLabelText('Planned quantity')).toHaveValue('110');
+  });
+
+  it('#3557 before the allocations are read no item is offered, so an allocated item is never offered again', async () => {
+    h.allocationsPending = true;
+    await mount();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Item' }));
+    expect(await screen.findByTestId('combo-loading')).toBeTruthy();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
   });
 
   it('removes an allocation', async () => {

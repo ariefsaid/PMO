@@ -42,7 +42,8 @@ export const SectionMaterialModal: React.FC<Props> = ({ workOrderId, section, on
   const mineIds = useMemo(() => mine.map((a) => a.itemId), [mine]);
   // Only the allocated items are read, for their names and units; the picker searches the rest on the server.
   const items = useStockItemsByIds(mineIds);
-  const scope = useMemo(() => ({ excludeIds: mineIds }), [mineIds]);
+  // Until the allocations are read the picker offers nothing, so an allocated item is never offered again.
+  const scope = useMemo(() => ({ excludeIds: mineIds, status: allocations.isError ? 'error' as const : allocations.isPending ? 'loading' as const : 'ready' as const, onRetry: () => void allocations.refetch() }), [mineIds, allocations.isError, allocations.isPending, allocations.refetch]);
   const itemOf = (id: string) => items.data?.find((i) => i.id === id);
   const unit = (id: string) => units.data?.find((u) => u.id === itemOf(id)?.unit_id)?.code ?? '';
 
