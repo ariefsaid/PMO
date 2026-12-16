@@ -93,7 +93,14 @@ vi.mock('@/src/hooks/useDsrValidationRoute', async (importOriginal) => {
     },
   };
 });
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: { listItems: async () => [] } }, dailySiteReport: { photoUrl: vi.fn() } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
+  listItemsPage: async (f: { search?: string; ids?: string[] }) => {
+    const all = [{ id: 'si1', code: 'PIP-01', name: 'Steel pipe', description: '2 in galvanised', unit_id: 'u1' }, { id: 'si2', code: 'PIP-02', name: 'Steel pipe', description: '4 in black', unit_id: 'u1' }];
+    const rows = all.filter((r) => (!f.ids || f.ids.includes(r.id)) && `${r.code} ${r.name} ${r.description}`.toLowerCase().includes((f.search ?? '').toLowerCase()));
+    return { rows, total: rows.length };
+  },
+  listUnits: async () => [{ id: 'u1', code: 'm' }],
+} }, dailySiteReport: { photoUrl: vi.fn() } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
@@ -192,6 +199,21 @@ describe('site report record — walk fixes', () => {
     h.detail = make('draft'); h.noItems = true;
     renderPage();
     expect(screen.getByTestId('dsr-no-items')).toHaveTextContent('This work order has no items yet. Ask Rina Wati.');
+  });
+
+  it('#3557 a consumable is found by its specification and unit, and the chosen item is the one stored', async () => {
+    h.detail = { ...make('draft'), consumables: [{ id: 'c1', stock_item_id: 'si1', quantity: 1, work_order_line_id: null } as never] };
+    renderPage();
+    const picker = await screen.findByRole('combobox', { name: /Stock item/ });
+    await userEvent.click(picker);
+    await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'black');
+    expect(screen.queryByRole('option', { name: /galvanised/ })).toBeNull();
+    await userEvent.click(await screen.findByRole('option', { name: /4 in black/ }));
+    expect(screen.getByRole('combobox', { name: /Stock item/ })).toHaveTextContent('Steel pipe');
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(h.m.save.mutateAsync).toHaveBeenCalled();
+    expect(JSON.stringify(h.m.save.mutateAsync.mock.calls[0])).toContain('si2');
   });
 
   it('#3297 the history names who removed a paper-form photo, when, and which file', () => {

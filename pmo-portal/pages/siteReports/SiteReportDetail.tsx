@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useQuery } from '@tanstack/react-query';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -26,7 +26,6 @@ import {
 } from '@/src/hooks/useDailySiteReports';
 import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { dsrReportRevenue } from '@/src/lib/dsrRevenue';
@@ -155,7 +154,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         : null;
 
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: hasLines });
-  const stock = useQuery({ queryKey: ['daily-site-reports', 'stock-items'], queryFn: () => repositories.stock.master.listItems(false), enabled: editable || detail.consumables.length > 0 });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
@@ -460,9 +458,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           {form.consumables.length > 0 && <ul className="space-y-3">
             {form.consumables.map((c, i) => (
               <li key={i} className={stockOn && items.length > 1 ? 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto] sm:items-end' : 'grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'}>
-                <SelectField label={t('consumables.item', 'Stock item')} value={c.stockItemId} disabled={!editable} error={errText(`consumables.${i}.item`)}
+                <MaterialItemCombobox label={t('consumables.item', 'Stock item')} value={c.stockItemId || null} disabled={!editable} error={errText(`consumables.${i}.item`)}
                   onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, stockItemId: v } : p)) })}
-                  options={[{ value: '', label: t('consumables.pickItem', 'Choose an item') }, ...(stock.data ?? []).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))]} />
+                  />
                 <TextField label={t('consumables.quantity', 'Quantity')} inputMode="decimal" value={c.quantity} disabled={!editable} error={errText(`consumables.${i}.quantity`)}
                   onChange={(v) => update({ consumables: form.consumables.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
                 {stockOn && items.length > 1 && (

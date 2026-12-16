@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Chainable, thenable query-builder mock: each awaited builder shifts the next queued result.
 const h = vi.hoisted(() => {
-  const queue: Array<{ data: unknown; error: unknown }> = [];
-  const calls = { from: [] as string[], range: [] as unknown[], is: [] as unknown[], in: [] as unknown[], eq: [] as unknown[], insert: [] as unknown[], update: [] as unknown[], not: [] as unknown[] };
+  const queue: Array<{ data: unknown; error: unknown; count?: number | null }> = [];
+  const calls = { from: [] as string[], range: [] as unknown[], is: [] as unknown[], in: [] as unknown[], eq: [] as unknown[], insert: [] as unknown[], update: [] as unknown[], not: [] as unknown[], or: [] as unknown[] };
   const builder: Record<string, unknown> = {};
-  const rec = (name: 'range' | 'is' | 'insert' | 'update' | 'in' | 'eq' | 'not') => (...a: unknown[]) => { calls[name].push(a.length === 1 ? a[0] : a); return builder; };
+  const rec = (name: 'range' | 'is' | 'insert' | 'update' | 'in' | 'eq' | 'not' | 'or') => (...a: unknown[]) => { calls[name].push(a.length === 1 ? a[0] : a); return builder; };
   for (const n of ['select', 'order', 'single']) builder[n] = () => builder;
-  builder.range = rec('range'); builder.is = rec('is'); builder.insert = rec('insert'); builder.update = rec('update'); builder.in = rec('in'); builder.eq = rec('eq'); builder.not = rec('not');
+  builder.range = rec('range'); builder.is = rec('is'); builder.insert = rec('insert'); builder.update = rec('update'); builder.in = rec('in'); builder.eq = rec('eq'); builder.not = rec('not'); builder.or = rec('or');
   builder.then = (resolve: (v: unknown) => unknown) => resolve(queue.shift() ?? { data: [], error: null });
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn(async () => queue.shift() ?? { data: null, error: null });
@@ -17,7 +17,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  archiveStockItem, createStockItem, listItemTagNames, listStockItems, setWarehouseKeeper, updateStockItem, updateStockUnit,
+  archiveStockItem, createStockItem, listItemTagNames, listStockItems, listStockItemsPage, setWarehouseKeeper, updateStockItem, updateStockUnit,
 } from './stockMaster';
 
 beforeEach(() => {
@@ -109,5 +109,29 @@ describe('stockMaster DAL', () => {
     h.queue.push({ data: [{ id: 'i1' }], error: null });
     await updateStockItem('i1', { code: 'ROD', name: 'Welding rod', description: null, unitId: 'u1', leadTimeDays: null });
     expect(h.calls.update[1]).not.toHaveProperty('consumable');
+  });
+
+  describe('#3557 the material picker page', () => {
+    it('searches code, name and description on the server and reads one bounded page', async () => {
+      h.queue.push({ data: [{ id: 'i1' }], error: null, count: 40 });
+      const out = await listStockItemsPage({ search: 'galvanised, (2%)', page: 2, pageSize: 20 });
+      expect(out.total).toBe(40);
+      expect(h.calls.or[0]).toBe('code.ilike.%galvanised   2%,name.ilike.%galvanised   2%,description.ilike.%galvanised   2%');
+      expect(h.calls.range).toEqual([[20, 39]]);
+    });
+    it('keeps the eligibility: only the given tags, never the excluded items', async () => {
+      await listStockItemsPage({ tagIds: ['t1'], excludeIds: ['x1'] });
+      expect(h.calls.in).toContainEqual(['tag_id', ['t1']]);
+      expect(h.calls.not).toContainEqual(['id', 'in', '(x1)']);
+    });
+    it('an empty eligible set or empty id lookup reads nothing', async () => {
+      expect(await listStockItemsPage({ tagIds: [] })).toEqual({ rows: [], total: 0 });
+      expect(await listStockItemsPage({ ids: [] })).toEqual({ rows: [], total: 0 });
+      expect(h.from).not.toHaveBeenCalled();
+    });
+    it('looks up named items by id for their labels', async () => {
+      await listStockItemsPage({ ids: ['i1', 'i2'], includeArchived: true });
+      expect(h.calls.in).toContainEqual(['id', ['i1', 'i2']]);
+    });
   });
 });

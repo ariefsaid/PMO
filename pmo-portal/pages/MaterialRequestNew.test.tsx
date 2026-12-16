@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   sections: [] as Array<{ id: string; code: string; name: string }>,
   sectionPlans: [] as Array<{ itemId: string; sectionPlanQty: number | null; sectionPriorQty: number | null }>,
   planSource: null as string | null,
+  linePlans: null as null | unknown[],
+  sectionError: false,
   prior: [] as Array<{ requestId: string; number: string; status: string; quantity: number; neededBy: string }>,
   warehouses: [{ id: 'wh1', code: 'S1', name: 'Site one', kind: 'site', archived_at: null, project_id: 'p1' }] as unknown[],
   warehouseEnabled: vi.fn(),
@@ -27,21 +29,22 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
   useMaterialRequestMinLead: () => ({ data: (h as { minLead?: number }).minLead ?? 0 }),
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
-  useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
+  useLinePlans: () => ({ data: h.linePlans ?? [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
 }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: h.sections, isPending: false, isError: false, ...h.query.sections }),
-  useSectionLinePlans: () => ({ data: h.sectionPlans, isPending: false, isError: false, ...h.query.sectionPlans }),
+  useSectionLinePlans: () => ({ data: h.sectionError ? undefined : h.sectionPlans, isPending: false, isError: h.sectionError, refetch: vi.fn(), ...h.query.sectionPlans }),
 }));
 vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }], ...h.query.projects }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }], isPending: false, isError: false, refetch: vi.fn(), ...h.query.items }),
-  useStockWarehouses: (_all: boolean, options?: { enabled: boolean }) => {
-    h.warehouseEnabled(options?.enabled ?? true);
-    return { data: h.warehouses, ...h.warehouseQuery, ...h.query.warehouses };
+  useStockItemSearch: (input: { search: string }) => {
+    const rows = ([{ id: 'i1', code: 'CEM', name: 'Cement', description: '50 kg bag, type I', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', description: null, unit_id: 'u2', archived_at: null }]).filter((r) => `${r.code} ${r.name} ${r.description ?? ''}`.toLowerCase().includes(input.search.toLowerCase()));
+    return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
   },
+  useStockItemsByIds: (ids: string[]) => ({ data: ([{ id: 'i1', code: 'CEM', name: 'Cement', description: '50 kg bag, type I', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', description: null, unit_id: 'u2', archived_at: null }]).filter((r) => ids.includes(r.id)), isError: false, refetch: vi.fn(), ...h.query.items }),
+  useStockWarehouses: (_all: boolean, options?: { enabled: boolean }) => { h.warehouseEnabled(options?.enabled ?? true); return { data: h.warehouses, ...h.warehouseQuery, ...h.query.warehouses }; },
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'BAG', whole_only: false }, { id: 'u2', code: 'PCS', whole_only: true }], ...h.query.units }),
 }));
 vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: h.tz }, isPending: false }) }));
@@ -52,6 +55,11 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import MaterialRequestNewPage from './MaterialRequestNew';
 
+const ITEM_NAME: Record<string, RegExp> = { i1: /^Cement/, i2: /^Brick/ };
+const pickItem = async (id: string, nth = 0) => {
+  await userEvent.click(screen.getAllByRole('combobox', { name: /^item/i })[nth]);
+  await userEvent.click(await screen.findByRole('option', { name: ITEM_NAME[id] }));
+};
 const pick = async (label: RegExp, option: string) => {
   await userEvent.click(screen.getByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: option }));
@@ -101,7 +109,8 @@ describe('recover material request lookups', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
     h.query.items = {};
     view.rerender(form());
-    expect(screen.getByRole('option', { name: 'CEM · Cement' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /^item/i }));
+    expect(await screen.findByRole('option', { name: /^Cement/ })).toBeInTheDocument();
   });
 
   it('reserves the section control while its choices arrive so the next field stays in place', async () => {
@@ -150,7 +159,7 @@ describe('recover material request lookups', () => {
     await pick(/^work order/i, 'WO-1 · Slab');
     await userEvent.selectOptions(screen.getByLabelText('Section'), 's1');
     expect(screen.queryByText(/loading the section plan/i)).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     expect(screen.getByText(/loading the section plan/i)).toBeInTheDocument();
     const qty = screen.getByLabelText(/^quantity/i);
     await userEvent.clear(qty);
@@ -186,9 +195,10 @@ describe('recover material request lookups', () => {
   it('keeps quantity and note through a unit retry, with no false plan wait before choosing work', async () => {
     const refetch = vi.fn();
     h.query.plans = { data: undefined, isPending: true };
-    h.query.units = { data: undefined, isPending: true };
     const view = render(form());
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
+    h.query.units = { data: undefined, isPending: true };
+    view.rerender(form());
     expect(screen.queryByText('…')).toBeNull();
     expect(screen.queryByText(/Quantity \(\)/)).toBeNull();
     expect(screen.getByText('Loading units…')).toBeInTheDocument();
@@ -214,7 +224,7 @@ describe('recover material request lookups', () => {
   it('distinguishes a missing unit from a failed read', async () => {
     h.query.units = { data: [] };
     render(form());
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     expect(screen.getByText('Unit unavailable for this item.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
@@ -225,10 +235,10 @@ describe('recover material request lookups', () => {
     const view = render(form());
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '2');
     await userEvent.click(screen.getByRole('button', { name: /add item/i }));
-    await userEvent.selectOptions(screen.getAllByLabelText(/^item/i)[1], 'i2');
+    await pickItem('i2', 1);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
     h.query.plans = {};
@@ -239,7 +249,7 @@ describe('recover material request lookups', () => {
 });
 
 describe('raise a material request on a section (#2576)', () => {
-  afterEach(() => { h.sections = []; h.sectionPlans = []; vi.clearAllMocks(); });
+  afterEach(() => { h.sections = []; h.sectionPlans = []; h.linePlans = null; h.sectionError = false; vi.clearAllMocks(); });
 
   it('FR-WOS-009 offers no section picker for a work order with none', async () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
@@ -253,7 +263,7 @@ describe('raise a material request on a section (#2576)', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     expect(screen.queryByTestId('mrq-prior-list')).toBeNull();
     await userEvent.click(screen.getByTestId('mrq-prior-toggle'));
     const list = screen.getByTestId('mrq-prior-list');
@@ -269,7 +279,7 @@ describe('raise a material request on a section (#2576)', () => {
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
     await userEvent.selectOptions(screen.getByLabelText('Section'), 's1');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
     // work order: plan 10, prior 4, new total 7 (within); section: plan 6, prior 4, new total 7 (over)
     expect(screen.getByTestId('mrq-plan-qty')).toHaveTextContent(/^10\b/);
@@ -292,10 +302,78 @@ describe('raise a material request on a section (#2576)', () => {
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
     await userEvent.selectOptions(screen.getByLabelText('Section'), 's1');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
     expect(screen.queryByTestId('mrq-section-plan')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Why do you need more/)).not.toBeInTheDocument();
+  });
+});
+
+describe('#3557 the new total is shown against each applicable limit', () => {
+  afterEach(() => { h.sections = []; h.sectionPlans = []; h.linePlans = null; h.sectionError = false; vi.clearAllMocks(); });
+  const setup = async (sectionPlan: number | null, qty: string) => {
+    h.sections = [{ id: 's1', code: 'A', name: 'North' }];
+    h.sectionPlans = [{ itemId: 'i1', sectionPlanQty: sectionPlan, sectionPriorQty: 4 }];
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await userEvent.selectOptions(screen.getByLabelText('Section'), 's1');
+    await pickItem('i1');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), qty);
+  };
+  it('equal to the section plan is within it: no warning, no reason asked', async () => {
+    await setup(6, '2');
+    expect(screen.getByTestId('mrq-section-new-total')).toHaveTextContent(/^6\b/);
+    expect(screen.queryByTestId('mrq-section-over')).toBeNull();
+    expect(screen.queryByText('Over plan')).toBeNull();
+    expect(screen.queryByLabelText(/Why do you need more/)).toBeNull();
+  });
+  it('fits the work order but exceeds the section: the warning sits beside the section, not the order', async () => {
+    await setup(6, '3');
+    expect(screen.getByTestId('mrq-new-total')).toHaveTextContent(/^7\b/);
+    expect(screen.getByTestId('mrq-section-new-total')).toHaveTextContent(/^7\b/);
+    expect(screen.getByTestId('mrq-section-over')).toHaveTextContent('Over section plan');
+    expect(screen.queryByText('Over plan')).toBeNull();
+    expect(screen.getByLabelText(/Why do you need more/)).toBeInTheDocument();
+  });
+  it('exceeds the work order but fits the section: only the order is marked', async () => {
+    await setup(20, '7');
+    expect(screen.getByText('Over plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('mrq-section-over')).toBeNull();
+  });
+  it('exceeds both: both are marked', async () => {
+    await setup(6, '7');
+    expect(screen.getByText('Over plan')).toBeInTheDocument();
+    expect(screen.getByTestId('mrq-section-over')).toBeInTheDocument();
+  });
+  it('an ordinary request within both limits saves the picked item and quantity, found by its specification', async () => {
+    await setup(null, '1');
+    await userEvent.click(screen.getByRole('combobox', { name: /^item/i }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'type I');
+    expect(await screen.findByRole('option', { name: /50 kg bag/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    const call = h.saveDraft.mutateAsync.mock.calls[0][0];
+    expect(call.lines).toEqual([{ itemId: 'i1', quantity: 1, overPlanReason: null }]);
+    expect(h.submit.mutateAsync).toHaveBeenCalled();
+  });
+  it('a plan that cannot be read says so and is not called a missing plan', async () => {
+    h.linePlans = [];
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    expect(screen.getByTestId('mrq-plan')).toHaveTextContent('Plan figures unavailable');
+    expect(screen.queryByTestId('mrq-no-plan')).toBeNull();
+  });
+  it('a failed section read keeps the draft, blocks the send and is not shown as an unplanned request', async () => {
+    h.sectionError = true;
+    await setup(6, '3');
+    expect(screen.getByTestId('mrq-section-plan-error')).toHaveTextContent(/Couldn't load/);
+    expect(screen.queryByTestId('mrq-no-plan')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^quantity/i)).toHaveValue('3');
   });
 });
 
@@ -305,21 +383,21 @@ describe('raise a material request', () => {
   ])('AC-CUS-008 the form names where the plan figure %s comes from', async (source, label) => {
     h.planSource = source;
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     expect(screen.getByTestId('mrq-plan-source')).toHaveTextContent(label);
     h.planSource = null;
   });
   it('FR-CUS-012 a plan with no source names none (nothing is guessed)', async () => {
     h.planSource = null;
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     expect(screen.queryByTestId('mrq-plan-source')).not.toBeInTheDocument();
   });
   it('AC-MRQ-001 an over-plan line asks for a reason and cannot be sent without one', async () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '8');
     expect(screen.getByTestId('mrq-plan-qty')).toHaveTextContent(/^10\b/);
     expect(screen.getByTestId('mrq-prior-qty')).toHaveTextContent(/^4\b/);
@@ -337,7 +415,7 @@ describe('raise a material request', () => {
 
   it('a line within plan shows no reason field', async () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
     expect(screen.queryByLabelText(/Why do you need more/)).not.toBeInTheDocument();
   });
@@ -351,7 +429,7 @@ describe('raise a material request', () => {
     </Routes></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '2');
     await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
     expect(await screen.findByText(/closed at 12:00.*earliest date/)).toBeInTheDocument();
@@ -362,7 +440,7 @@ describe('raise a material request', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
     await pick(/^work order/i, 'WO-1 · Slab');
-    await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+    await pickItem('i1');
     await userEvent.type(screen.getByLabelText(/^quantity/i), '2,5');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(h.saveDraft.mutateAsync.mock.calls[0][0].lines[0].quantity).toBe(2.5);
@@ -373,7 +451,7 @@ describe('raise a material request', () => {
       render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
       await pick(/^project/i, 'Site Alpha');
       await pick(/^work order/i, 'WO-1 · Slab');
-      await userEvent.selectOptions(screen.getByLabelText(/^item/i), itemId);
+      await pickItem(itemId);
       await userEvent.type(screen.getByLabelText(/^quantity/i), qty);
     };
     it('a fraction for an item counted in whole units is refused with a reason', async () => {
@@ -394,7 +472,7 @@ describe('raise a material request', () => {
       h.saveDraft.mutateAsync.mockClear();
       await fill('i1', '1');
       await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
-      await userEvent.selectOptions(screen.getAllByLabelText(/^item/i)[1], 'i1');
+      await pickItem('i1', 1);
       await userEvent.type(screen.getAllByLabelText(/^quantity/i)[1], '1');
       await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
       expect(await screen.findByText(/already on another line/)).toBeInTheDocument();
@@ -412,7 +490,7 @@ describe('raise a material request', () => {
       render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
       await pick(/^project/i, 'Site Alpha');
       await pick(/^work order/i, 'WO-1 · Slab');
-      await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+      await pickItem('i1');
       await userEvent.type(screen.getByLabelText(/^quantity/i), '2');
     };
     it('one location is left for the server to pick: no question is asked', async () => {
@@ -503,7 +581,7 @@ describe('raise a material request', () => {
       render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
       await pick(/^project/i, 'Site Alpha');
       await pick(/^work order/i, 'WO-1 · Slab');
-      await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+      await pickItem('i1');
       await userEvent.type(screen.getByLabelText(/^quantity/i), '2');
       await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
       expect(h.saveDraft.mutateAsync.mock.calls[0][0].header.neededBy).toBe('2026-11-22');

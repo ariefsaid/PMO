@@ -13,8 +13,10 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
  */
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
-  items: null as unknown, units: null as unknown, tags: null as unknown,
-  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[],
+  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[], searchInputs: [] as Array<{ tagIds?: string[] }>,
+  tags: null as null | Record<string, unknown>,
+  items: null as null | Record<string, unknown>,
+  units: null as null | Record<string, unknown>,
 }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (a: never, e: never, ctx?: object) => can(a, e, { realRole: h.role as never, ...ctx }),
@@ -33,6 +35,12 @@ vi.mock('@/src/hooks/useStock', () => ({
     if (h.items) return h.items;
     return ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', unit_id: 'un1', tag_id: 't2' }]);
   },
+  useStockItemSearch: (input: { tagIds?: string[] }) => {
+    h.searchInputs.push(input);
+    const rows = ((h.items?.data ?? [{ id: 'i1', code: 'CEM', name: 'Cement', description: null, unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', description: null, unit_id: 'un1', tag_id: 't2' }]) as Array<{ tag_id: string }>).filter((r) => input.tagIds?.includes(r.tag_id));
+    return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
+  },
+  useStockItemsByIds: (ids: string[]) => h.items ?? ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }].filter((r) => ids.includes(r.id))),
   useStockUnits: () => h.units ?? ok([{ id: 'un1', code: 'BAG' }]),
   useStockWarehouses: () => ok([{ id: 'w1', code: 'S1', name: 'Site', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'C', name: 'Central', kind: 'central', project_id: null }]),
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
@@ -71,8 +79,7 @@ beforeEach(async () => {
   h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
-  h.stockItemsArgs.length = 0;
-  h.tags = null; h.items = null; h.units = null;
+  h.stockItemsArgs.length = 0; h.searchInputs.length = 0; h.tags = null; h.items = null; h.units = null;
 });
 
 describe('ClientMaterialSection', () => {
@@ -289,10 +296,41 @@ describe('ClientMaterialSection', () => {
     const { rerender } = renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
     const dialog = await screen.findByRole('dialog');
-    const options = within(dialog).getAllByRole('option').map((o) => o.textContent ?? '');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
     expect(options.some((o) => o.includes('CEM'))).toBe(true);
     expect(options.some((o) => o.includes('STL'))).toBe(false);
+    // the eligibility is a server filter on the search itself, so an off-colour item cannot appear on a later page either
+    expect(h.searchInputs.at(-1)).toMatchObject({ tagIds: ['t1'] });
     rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+  });
+
+  it('#3557 with no zero-cost tag the item list is a genuine empty result and never every item', async () => {
+    h.tags = { data: [{ id: 't2', name: 'Own', zero_cost: false }], isPending: false, isError: false, refetch: vi.fn() };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByText(/no items are eligible/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('combo-loading')).toBeNull();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('#3557 while the tags are still being read the item list says loading, and a failed tag read offers Retry', async () => {
+    const refetch = vi.fn();
+    h.tags = { data: undefined, isPending: true, isError: false, refetch };
+    const first = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    first.unmount();
+    h.tags = { data: undefined, isPending: false, isError: true, refetch };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('NFR-CSR-003 every English string of the section has a Bahasa Indonesia counterpart, translated', () => {
@@ -324,15 +362,13 @@ describe('requisition form choices (#3546)', () => {
     const view = await openDraft();
     const dialog = within(await screen.findByRole('dialog'));
     const item = dialog.getByRole('combobox', { name: /Item/ }) as HTMLSelectElement;
-    expect(item).toHaveValue('i1');
-    expect(item).toHaveDisplayValue('CEM · Cement (BAG)');
-    expect(item.selectedOptions[0]).toBeDisabled();
+    expect(item).toHaveTextContent('CEM · Cement (BAG)');
     await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     h.items = ok([{ id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' }]);
     view.rerender(section());
-    expect(item).toHaveDisplayValue('CEM · Cement bulk (BAG)');
-    expect(item.selectedOptions[0]).toBeEnabled();
-    expect(within(item).getAllByRole('option', { name: /CEM/ })).toHaveLength(1);
+    expect(item).toHaveTextContent('Cement bulk');
+    await userEvent.click(item);
+    expect(await screen.findAllByRole('option', { name: /Cement bulk/ })).toHaveLength(1);
   });
 
   it('keeps an unlisted item on its own line without offering it to a new row', async () => {
@@ -341,10 +377,10 @@ describe('requisition form choices (#3546)', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: 'Add an item' }));
     const [existing, added] = dialog.getAllByRole('combobox', { name: /Item/ });
-    expect(existing).toHaveDisplayValue('CEM · Cement (BAG)');
-    expect(within(existing).getByRole('option', { name: /Cement/ })).toBeDisabled();
-    expect(within(added).queryByRole('option', { name: /Cement/ })).toBeNull();
-    expect(added).toHaveValue('');
+    expect(existing).toHaveTextContent('Cement');
+    await userEvent.click(added);
+    expect(screen.queryByRole('option', { name: /Cement/ })).toBeNull();
+    expect(added).not.toHaveTextContent('Cement');
   });
 
   it('does not treat a refreshed catalogue name as a change after restoring the original choice', async () => {
@@ -355,8 +391,10 @@ describe('requisition form choices (#3546)', () => {
     await openDraft();
     const dialog = within(await screen.findByRole('dialog'));
     const item = dialog.getByRole('combobox', { name: /Item/ });
-    await userEvent.selectOptions(item, 'i3');
-    await userEvent.selectOptions(item, 'i1');
+    await userEvent.click(item);
+    await userEvent.click(await screen.findByRole('option', { name: /Sand/ }));
+    await userEvent.click(item);
+    await userEvent.click(await screen.findByRole('option', { name: /Cement bulk/ }));
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Discard your changes?')).toBeNull();
@@ -418,7 +456,7 @@ describe('requisition form choices (#3546)', () => {
     const units = failed(); h.units = units;
     const dialog = await openNew();
     expect(within(dialog).getByText("Couldn't load the unit names")).toBeTruthy();
-    expect(within(dialog).getByRole('option', { name: 'CEM · Cement' })).toBeTruthy();
+    expect(within(dialog).getByRole('combobox', { name: /Item/ })).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(units.refetch).toHaveBeenCalledTimes(1);
   });

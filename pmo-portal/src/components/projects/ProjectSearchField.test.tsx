@@ -61,7 +61,7 @@ describe('ProjectSearchField (#3553)', () => {
   it('tells similar titles apart by code and contractual title, and finds by code', async () => {
     search.mockImplementation(async ({ query }: { query: string }) =>
       page([p('x1', 'Terminal Expansion', 'TE-01', 'Terminal'), p('x2', 'Terminal Expansion Phase 2', 'TE-02', 'Terminal')]
-        .filter((r) => !query || r.code.toLowerCase().includes(query.toLowerCase()))));
+        .filter((r) => !query || (r.code ?? '').toLowerCase().includes(query.toLowerCase()))));
     renderField();
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Project' }));

@@ -101,11 +101,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const figuresByLine = useMemo(() => new Map(rollupClientRequisitions(data?.lines ?? [], sums).lines.map((f) => [f.lineId, f])), [data?.lines, sums]);
 
   // Items offered on the form: only those whose tag is zero-cost (the organisation names the tag; the rule is the flag).
-  const unitCode = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.code])), [units.data]);
-  const formItems = useMemo(
-    () => (items.data ?? []).filter((i) => i.tag_id && zeroCostTagSet.has(i.tag_id)).map((i) => ({ id: i.id, code: i.code, name: i.name, unit: unitCode.get(i.unit_id) ?? '' })),
-    [items.data, zeroCostTagSet, unitCode],
-  );
+  // The eligible tags come from a read: until it ends (or when it fails) the picker offers nothing; an empty set is a real empty result.
+  const scope = useMemo(() => ({ tagIds: zeroCostTagIds, status: tags.isError ? 'error' as const : tags.isPending ? 'loading' as const : 'ready' as const, onRetry: () => void tags.refetch() }), [zeroCostTagIds, tags.isError, tags.isPending, tags.refetch]);
 
   const tagRetry = lookupRecovery(tags);
   const itemRetry = lookupRecovery(items);
@@ -278,12 +275,12 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
       {dialog?.kind === 'new' && (
         <RequisitionFormDialog title={t('clientMaterial.form.newTitle', 'New client requisition')} submitLabel={t('clientMaterial.form.create', 'Create requisition')}
-          items={formItems} allocationOptions={allocationOptions} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
+          scope={scope} allocationOptions={allocationOptions} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
           onSave={(v) => m.create.mutateAsync({ workOrderId, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })), clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'edit' && (
         <RequisitionFormDialog title={t('clientMaterial.form.editTitle', 'Edit client requisition')} submitLabel={t('clientMaterial.form.save', 'Save changes')}
-          items={formItems} allocationOptions={allocationOptions} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
+          scope={scope} allocationOptions={allocationOptions} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
           onSave={(v) => m.updateDraft.mutateAsync({ id: dialog.requisition.id, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })) })} />
       )}
       {dialog?.kind === 'reserve' && (

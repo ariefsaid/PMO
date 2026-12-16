@@ -44,8 +44,8 @@ interface Place {
   key: string;
   organisation: string;
   userId: string;
-  realRole: string | undefined;
-  effectiveRole: string | undefined;
+  realRole: string | null | undefined;
+  effectiveRole: string | null | undefined;
   rowId: string;
   opener: string;
   detail?: string;

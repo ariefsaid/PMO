@@ -1,15 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
+import { MaterialItemCombobox, type MaterialScope } from '@/src/components/stock/MaterialItemCombobox';
 import { DateField, NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ClientRequisitionLineRow } from '@/src/lib/repositories/clientRequisitions';
 import type { CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
-import type { StockItemRow } from '@/src/lib/db/stockMaster';
 import { readQuantity, useSubmitError, type Option } from './clientMaterialText';
 
 // ── requisition form (create / edit draft) ───────────────────────────────────────────────────────────────────
@@ -19,7 +19,8 @@ export interface RequisitionDraftLine { stockItemId: string; itemLabel?: string;
 export interface RequisitionFormProps {
   title: string;
   submitLabel: string;
-  items: Array<Pick<StockItemRow, 'id' | 'code' | 'name'> & { unit: string }>;
+  /** Eligibility of the item search: the zero-cost tags only. */
+  scope: MaterialScope;
   allocationOptions: Option[];
   /** The reads behind the choices: a loading note while any is pending, one retry per failed read. */
   choices?: { loading: boolean; failures: Array<{ key: 'tags' | 'items' | 'units'; retrying: boolean; onRetry: () => void }> };
@@ -33,7 +34,7 @@ const draftValues = (lines: RequisitionDraftLine[]) => JSON.stringify(lines, ['s
 
 const blankLine = (): RequisitionDraftLine => ({ stockItemId: '', takeoff: '', requested: '', allocationId: '' });
 
-export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, items, allocationOptions, choices, initial, onClose, onSave }) => {
+export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, submitLabel, scope, allocationOptions, choices, initial, onClose, onSave }) => {
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
   const [clientReference, setClientReference] = useState(initial.clientReference);
@@ -41,12 +42,6 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
-  const itemOptions = useMemo(() => items.map((i) => ({ value: i.id, label: i.unit ? `${i.code} · ${i.name} (${i.unit})` : `${i.code} · ${i.name}` })), [items]);
-  // Keep a draft selection visible without making an unlisted item eligible on another line.
-  const optionsFor = (line: RequisitionDraftLine) => {
-    if (!line.itemLabel || itemOptions.some((o) => o.value === line.stockItemId)) return itemOptions;
-    return [{ value: line.stockItemId, label: line.itemLabel, disabled: true }, ...itemOptions];
-  };
   const patch = (i: number, p: Partial<RequisitionDraftLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
   const dirty = clientReference !== initial.clientReference || draftValues(lines) !== draftValues(initial.lines.length ? initial.lines : [blankLine()]);
 
@@ -89,8 +84,8 @@ export const RequisitionFormDialog: React.FC<RequisitionFormProps> = ({ title, s
           ))}
           {lines.map((l, i) => (
             <div key={i} className="flex flex-col gap-3 border-b border-border pb-4 last:border-b-0" data-testid={`csr-form-line-${i}`}>
-              <SelectField id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId} onChange={(v) => patch(i, { stockItemId: v, itemLabel: itemOptions.find((o) => o.value === v)?.label })}
-                options={optionsFor(l)} placeholder={t('clientMaterial.form.itemPlaceholder', 'Choose an item')} error={errors[`item${i}`]} required fullWidth />
+              <MaterialItemCombobox id={`csr-item-${i}`} label={t('clientMaterial.form.item', 'Item')} value={l.stockItemId || null} selectedLabel={l.itemLabel} onChange={(v) => patch(i, { stockItemId: v, itemLabel: undefined })}
+                scope={scope} error={errors[`item${i}`]} required />
               <FormGrid>
                 <NumberField id={`csr-take-${i}`} label={t('clientMaterial.form.takeoff', 'Take-off quantity')} value={l.takeoff} localeAware required
                   onChange={(v) => patch(i, { takeoff: v })} error={errors[`take${i}`]} />

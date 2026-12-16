@@ -155,7 +155,8 @@
       "plan": "Plan",
       "prior": "Requested before",
       "total": "New total",
-      "sectionPlan": "{{section}} plan"
+      "sectionPlan": "{{section}} plan",
+      "sectionOver": "Over {{section}} plan"
     },
     "savedReason": "Saved reason",
     "noPlan": {
@@ -163,7 +164,9 @@
       "label": "No plan yet",
       "link": "Plan from the usage standard",
       "reason": "Why do you need this without a plan?"
-    }
+    },
+    "retry": "Try again",
+    "sectionPlanError": "Couldn't read the {{section}} plan. Your entries are kept."
   },
   "inbox": {
     "scope": "Material requests",
