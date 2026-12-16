@@ -737,10 +737,13 @@ export const ListPage: React.FC<ListPageProps> = ({
       : searchConfig?.value.trim() && searchConfig.resultCount === count
         ? t('ui:listPage.searchResults', { count, defaultValue: '{{count}} results' })
         : `${count} ${extractNodeText(title).toLocaleLowerCase()}`);
+  // A page-level list is three white cards on the canvas: the title, the figures, the table. Space
+  // separates them, not a line. An embedded list is one section of its record and stays one card.
+  const splitSections = !dashboard && !embedded && !hideHeader && hasListChrome;
   const header = !hideHeader && (
     <PageHeader
       framed={!dashboard && hasListChrome}
-      className={dashboard ? undefined : hasListChrome ? 'border-b' : 'mb-3'}
+      className={dashboard ? undefined : splitSections ? undefined : hasListChrome ? 'border-b' : 'mb-3'}
       data-testid="list-page-header"
       title={title}
       headingLevel={effectiveHeadingLevel}
@@ -756,11 +759,11 @@ export const ListPage: React.FC<ListPageProps> = ({
   const content = (
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
-      {!dashboard && header}
-      {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
+      {!dashboard && !splitSections && header}
+      {!dashboard && !splitSections && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {!dashboard && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {!dashboard && !splitSections && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
         {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
@@ -807,6 +810,19 @@ export const ListPage: React.FC<ListPageProps> = ({
         >
           {content}
         </DashboardPage>
+      ) : splitSections ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card data-testid="list-page-title-card" className="min-w-0 gap-0 overflow-visible bg-card py-0">
+            {header}
+            {sectionNavigation && <div className="px-3">{sectionNavigation}</div>}
+          </Card>
+          {summaryInCard && (
+            <Card data-testid="list-page-figures-card" className="min-w-0 gap-0 overflow-hidden bg-card py-0 [&_[data-testid=list-page-summary]]:border-b-0">
+              <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />
+            </Card>
+          )}
+          {content}
+        </div>
       ) : content}
     </div>
   );
