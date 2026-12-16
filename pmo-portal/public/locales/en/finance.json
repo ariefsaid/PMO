@@ -1197,6 +1197,8 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "filterOwner": "Waiting on",
+    "filterOverdue": "Past target",
     "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
