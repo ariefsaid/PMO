@@ -148,6 +148,7 @@
     },
     "toast": {
       "created": "Created",
+      "createdNotTold": "Created, but the person who asked was not told. Tell them it is in the catalogue.",
       "updated": "Saved",
       "archived": "Archived",
       "restored": "Restored",

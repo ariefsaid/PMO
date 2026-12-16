@@ -168,6 +168,12 @@ export async function requestMissingMaterial(i: { requestId: string; name: strin
   if (error) throw toAppError(error);
   return data ?? 0;
 }
+/** #3564: a maintainer who added (or chose) the item answers a missing-material request; the server tells the requester once. Resolves with the number told (0 when already answered). */
+export async function answerMissingMaterial(i: { requestId: string; itemId: string }): Promise<number> {
+  const { data, error } = await supabase.rpc('answer_missing_material', { p_request_id: i.requestId, p_item_id: i.itemId });
+  if (error) throw toAppError(error);
+  return data ?? 0;
+}
 /** 2825 RR-3: the keeperless locations the signed-in member keeps by default (stock_default_keeper decides). */
 export async function listMyDefaultKeptWarehouses(): Promise<string[]> {
   const { data, error } = await supabase.rpc('stock_my_default_kept_warehouses');

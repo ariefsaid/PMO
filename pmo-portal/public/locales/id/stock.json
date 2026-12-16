@@ -148,6 +148,7 @@
     },
     "toast": {
       "created": "Dibuat",
+      "createdNotTold": "Dibuat, tetapi peminta belum diberi tahu. Beri tahu mereka bahwa material ini sudah ada di katalog.",
       "updated": "Tersimpan",
       "archived": "Diarsipkan",
       "restored": "Dipulihkan",
