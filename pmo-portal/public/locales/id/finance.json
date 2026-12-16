@@ -1204,6 +1204,8 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "filterOwner": "Menunggu",
+    "filterOverdue": "Lewat target",
     "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",
