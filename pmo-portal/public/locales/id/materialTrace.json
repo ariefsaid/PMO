@@ -21,10 +21,11 @@
   "purchases": {
     "error": "Pembelian belum dapat dibaca. Buka Pengadaan di proyek untuk melihatnya.",
     "loading": "Mencari pembelian…",
-    "none": "Tidak ada pembelian yang dapat Anda lihat untuk barang ini pada $t(common:terms.clientWorkOrder) ini.",
+    "none": "Tidak ada pembelian yang dapat Anda lihat untuk barang ini di proyek ini.",
     "orders": "memesan {{amount}} {{item}}",
     "receivedGap": "Barang yang sudah diterima untuk suatu pembelian tampil di pembelian itu sendiri.",
-    "title": "Pembelian untuk barang ini pada $t(common:terms.clientWorkOrder) ini"
+    "title": "Pembelian barang ini di proyek ini",
+    "thisWorkOrder": "$t(common:terms.clientWorkOrder) ini"
   },
   "short_one": "{{count}} barang datang kurang. Bagian Barang menunjukkan sisanya.",
   "short_other": "{{count}} barang datang kurang. Bagian Barang menunjukkan sisanya.",

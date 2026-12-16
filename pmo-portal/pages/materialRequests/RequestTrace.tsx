@@ -49,7 +49,7 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
   }[trace.holder];
   const shortLines = req.lines.filter((l) => lineDelivery(l, doc).state === 'short').length;
   const itemIds = [...new Set(req.lines.map((l) => l.itemId))];
-  const purchases = useRequestPurchaseLines(req.workOrderId, itemIds);
+  const purchases = useRequestPurchaseLines(req.projectId, req.workOrderId, itemIds);
   const statusName = useProcurementStatusName();
   const lineOf = new Map(req.lines.map((l) => [l.itemId, l]));
   const loc = getNumberLocale();
@@ -75,10 +75,10 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
         {unreadable && <p className="text-control text-muted-foreground">{t('docUnreadable', 'You cannot open the delivery document, so delivered quantities are not shown.')}</p>}
 
         <div className="border-t border-border pt-3" data-testid="mrq-trace-purchases">
-          <h3 className="mb-1 text-control font-medium">{t('purchases.title', 'Purchases for these items on this work order')}</h3>
+          <h3 className="mb-1 text-control font-medium">{t('purchases.title', 'Purchases of these items on this project')}</h3>
           {purchases.isPending ? <p className="text-control text-muted-foreground">{t('purchases.loading', 'Looking for purchases…')}</p>
             : purchases.isError ? <p className="text-control text-muted-foreground">{t('purchases.error', 'Purchases could not be read just now. Open Procurement on the project to look.')}</p>
-            : (purchases.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('purchases.none', 'No purchase you can see orders these items for this work order.')}</p>
+            : (purchases.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('purchases.none', 'No purchase you can see orders these items on this project.')}</p>
             : <>
               <ul className="space-y-1">
                 {(purchases.data ?? []).map((p) => {
@@ -86,6 +86,7 @@ export const RequestTrace: React.FC<{ req: MaterialRequestDetail; waitingLine: s
                   return <li key={`${p.procurementId}-${p.stockItemId}`} className="flex flex-wrap items-baseline gap-x-2">
                     <Link to={`/procurement/${p.procurementId}`} className="font-medium text-primary-text hover:underline">{p.number}</Link>
                     <span>{statusName(p.status)}</span>
+                    {p.sameWorkOrder && <span className="text-control font-medium">{t('purchases.thisWorkOrder', 'This work order')}</span>}
                     <span className="text-muted-foreground">{t('purchases.orders', 'orders {{amount}} of {{item}}', { amount: `${formatQuantity(String(p.quantity), loc)} ${l?.unitCode ?? ''}`.trim(), item: l?.itemName ?? '' })}</span>
                   </li>;
                 })}

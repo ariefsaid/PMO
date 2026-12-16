@@ -21,10 +21,11 @@
   "purchases": {
     "error": "Purchases could not be read just now. Open Procurement on the project to look.",
     "loading": "Looking for purchases…",
-    "none": "No purchase you can see orders these items for this work order.",
+    "none": "No purchase you can see orders these items on this project.",
     "orders": "orders {{amount}} of {{item}}",
     "receivedGap": "What has arrived against a purchase shows on the purchase itself.",
-    "title": "Purchases for these items on this work order"
+    "title": "Purchases of these items on this project",
+    "thisWorkOrder": "This work order"
   },
   "short_one": "{{count}} item arrived short. Items shows what is still outstanding.",
   "short_other": "{{count}} items arrived short. Items shows what is still outstanding.",

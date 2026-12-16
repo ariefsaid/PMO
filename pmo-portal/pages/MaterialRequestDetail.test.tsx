@@ -392,11 +392,12 @@ describe('material request detail', () => {
       expect(screen.queryByRole('columnheader', { name: 'Outstanding' })).toBeNull();
     });
 
-    it('lists purchases ordering the item for this work order with a link and no price', () => {
-      h.purchases = { data: [{ procurementId: 'pc1', number: 'PO-0007', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20 }], isPending: false, isError: false };
+    it('lists purchases ordering the item on the project with a link, marks this work order, and shows no price', () => {
+      h.purchases = { data: [{ procurementId: 'pc1', number: 'PO-0007', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20, sameWorkOrder: true }], isPending: false, isError: false };
       renderPage();
       const box = screen.getByTestId('mrq-trace-purchases');
       expect(screen.getByRole('link', { name: 'PO-0007' })).toHaveAttribute('href', '/procurement/pc1');
+      expect(box).toHaveTextContent('This work order');
       expect(box).toHaveTextContent('orders 20');
       expect(box).toHaveTextContent('What has arrived against a purchase shows on the purchase itself.');
       expect(box.textContent).not.toMatch(/\bRp\b|\bIDR\b|\$|\bprice\b|\btotal\b/i);
@@ -404,7 +405,7 @@ describe('material request detail', () => {
 
     it('says plainly when no purchase is visible, and when the read fails', () => {
       const { unmount } = renderPage();
-      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('No purchase you can see orders these items for this work order.');
+      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('No purchase you can see orders these items on this project.');
       unmount();
       h.purchases = { data: [], isPending: false, isError: true };
       renderPage();

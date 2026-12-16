@@ -106,10 +106,10 @@ export function useStandIns() {
 }
 
 /** #2598: the approval steps pinned to a person on one project. */
-/** #3589: purchase lines ordering the request's items for its work order (price-masked views; empty when none is visible). */
-export function useRequestPurchaseLines(workOrderId: string | undefined, itemIds: string[]) {
+/** #3589: purchase lines ordering the request's items on its project (price-masked views; empty when none is visible). */
+export function useRequestPurchaseLines(projectId: string | undefined, workOrderId: string | undefined, itemIds: string[]) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'purchase-lines', workOrderId, itemIds], queryFn: () => repo.purchaseLines(workOrderId as string, itemIds), enabled: Boolean(orgId) && Boolean(workOrderId) && itemIds.length > 0 });
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'purchase-lines', projectId, workOrderId, itemIds], queryFn: () => repo.purchaseLines(projectId as string, workOrderId as string, itemIds), enabled: Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId) && itemIds.length > 0 });
 }
 
 export function useStepPins(projectId: string | undefined) {

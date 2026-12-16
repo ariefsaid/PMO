@@ -35,7 +35,7 @@ export const materialRequestRepository = {
   cancel: (id: string, reason?: string | null) => wrap(() => dal.cancelMaterialRequest(id, reason)),
   retryTransfer: (id: string, sourceWarehouseId: string) => wrap(() => dal.retryMaterialRequestTransfer(id, sourceWarehouseId)),
   setManifestNumber: (id: string, manifest: string) => wrap(() => dal.setMaterialRequestManifestNumber(id, manifest)),
-  purchaseLines: (workOrderId: string, itemIds: string[]) => wrap(() => dal.listRequestPurchaseLines(workOrderId, itemIds)),
+  purchaseLines: (projectId: string, workOrderId: string, itemIds: string[]) => wrap(() => dal.listRequestPurchaseLines(projectId, workOrderId, itemIds)),
   chain: () => wrap(() => dal.listApprovalChain()),
   setChain: (steps: dal.ChainStepInput[]) => wrap(() => dal.setApprovalChain(steps)),
   settings: () => wrap(() => dal.getMaterialRequestSettings()),
