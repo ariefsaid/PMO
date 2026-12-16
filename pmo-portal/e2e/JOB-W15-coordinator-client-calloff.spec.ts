@@ -92,7 +92,7 @@ test('JOB-W15 material coordinator calls off client material, hits the reservati
     const pick = page.getByRole('dialog');
     await pick.getByLabel(/Quantity collected/).fill('30');
     await pick.getByLabel(/Collected by/).fill('Site Driver');
-    await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
+    await expect(pick.getByRole('combobox', { name: /^Received at/ })).toContainText(site.name);
     await pick.getByRole('button', { name: 'Record pickup' }).click();
     await expect(pick).toBeHidden({ timeout: 20_000 });
 
