@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { roleJobUser } from './support/roleJobUser';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
-import { signIn, pinEnglishLocale } from './helpers';
+import { signIn, pinEnglishLocale, pickComboboxOption, exactly } from './helpers';
 
 // The journey is two tests so each stays well inside its time budget: the officer disputes the invoice, then Finance
 // finds the warning on the purchase. The second starts from the disputed check, saved as the first leaves it.
@@ -31,7 +31,7 @@ async function rentalFixture(label: string) {
     ids.purchase = must('purchase', await db.from('procurements').insert({ org_id: ORG_ID, title: `Rental ${run}`, code: `HRE-${run}`, vendor_id: ids.vendor, status: 'Vendor Invoiced', requested_by_id: officer.id, total_value: 17000 }).select('id').single()).id;
     ids.invoice = must('invoice', await db.from('procurement_invoices').insert({ org_id: ORG_ID, procurement_id: ids.purchase, vi_number: `VI-${run}`, status: 'Received', amount: 17000, tax_treatment: 'exclusive', tax_amount: 0 }).select('id').single()).id;
   } catch (error) { await cleanup(); throw error; }
-  return { db, must, run, officer, ...ids, paths, cleanup };
+  return { db, must, run, code, officer, ...ids, paths, cleanup };
 }
 
 test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check keeps the note', async ({ page }) => {
@@ -46,7 +46,7 @@ test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check k
     await officer.signIn(page);
     await page.goto('/equipment/availability');
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await page.getByLabel('Rented machine').selectOption(asset);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${fx.code} · Hourly crane`), fx.code);
     await page.getByLabel('Invoice period from').fill('2026-09-01');
     await page.getByLabel('Invoice period to').fill('2026-09-30');
     await page.getByLabel('Hourly rental', { exact: true }).check();
@@ -70,7 +70,7 @@ test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check k
     expect(saved.result.state).toBe('disputed'); expect(saved.created_by).toBe(officer.id);
     await page.reload();
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await page.getByLabel('Rented machine').selectOption(asset);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${fx.code} · Hourly crane`), fx.code);
     await page.getByLabel('Hourly rental', { exact: true }).check();
     await expect(page.getByRole('region', { name: 'Saved rental checks' }).getByRole('alert')).toContainText('Supplier billed the 40 broken hours');
   } finally { await fx.cleanup(); }

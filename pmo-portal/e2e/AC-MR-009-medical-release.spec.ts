@@ -8,7 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signIn, visibleToast } from './helpers';
+import { signIn, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { serviceClient, need, ORG_ID, PM_ID, inDays } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 
@@ -45,7 +45,7 @@ test('AC-MR-009 the people team opens a release, the direct manager approves it,
   await signIn(page, 'admin@acme.test');
   await page.goto('/approvals');
   await page.getByRole('button', { name: 'Open a release' }).click();
-  await page.getByRole('dialog').getByLabel(/^Person/).selectOption({ label: `${run} Worker` });
+  await pickComboboxOption(page.getByRole('dialog'), page, /^Person/, exactly(`${run} Worker`), `${run} Worker`);
   await page.getByLabel(/^Return date/).fill(today);
   await page.getByRole('button', { name: 'Open release' }).click();
   await expect(visibleToast(page, 'Release opened')).toBeVisible({ timeout: 15_000 });
