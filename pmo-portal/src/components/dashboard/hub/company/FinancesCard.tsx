@@ -8,7 +8,7 @@ import { moneyTileValue } from '@/src/components/dashboard/dashMoney';
 import { chartTheme, Figure } from '@/src/components/blocks/figures';
 import { SplitBar, type SplitBarPart } from '@/src/components/finance/SplitBar';
 import type { OwedSplit } from '@/src/components/dashboard/restructure/useCompanyFigures';
-import { CardLink } from './OverviewCards';
+import { CardLink } from './CardLink';
 import { owedShares, owedTotals } from './owedSplit';
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
@@ -79,20 +79,21 @@ const OwedFigure: React.FC<{
  * never cut, so the list reads the same at any width (a chart axis had to wrap and clip them).
  */
 const RankedBars: React.FC<{ rows: Array<{ id: string; name: string; value: number; label: string }>; ariaLabel: string }> = ({ rows, ariaLabel }) => {
-  const max = Math.max(1, ...rows.map((row) => row.value));
+  const max = Math.max(0, ...rows.map((row) => row.value));
+  const comparison = rows.length > 1;
   return (
     <ol aria-label={ariaLabel} className="grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-x-[var(--space-panel-gap)] gap-y-3 p-0">
       {rows.map((row) => (
         <li key={row.id} data-record-row className="grid gap-1.5">
-          <div aria-hidden className="flex items-baseline justify-between gap-4 text-control">
+          <div aria-hidden={comparison || undefined} className="flex items-baseline justify-between gap-4 text-control">
             <span className="min-w-0 break-words">{row.name}</span>
             <span className="shrink-0 font-semibold tabular">{row.label}</span>
           </div>
           {/* The bar is the row's accessible figure: its name says the project and the amount once. */}
-          <svg role="img" aria-label={`${row.name}: ${row.label}`} className="block h-2 w-full">
+          {comparison && <svg role="img" aria-label={`${row.name}: ${row.label}`} className="block h-2 w-full">
             <rect width="100%" height="8" rx="4" className="fill-muted" />
-            <rect width={`${Math.max(1, (row.value / max) * 100)}%`} height="8" rx="4" style={{ fill: chartTheme.series.primary }} />
-          </svg>
+            <rect width={`${max > 0 ? Math.max(0, (row.value / max) * 100) : 0}%`} height="8" rx="4" style={{ fill: chartTheme.series.primary }} />
+          </svg>}
         </li>
       ))}
     </ol>
