@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { MissingMaterialRequest } from './MissingMaterialRequest';
 import { useStockItemSearch, useStockItemsByIds, useStockUnits } from '@/src/hooks/useStock';
 
 export interface MaterialItem { id: string; code: string; name: string; description?: string | null; unit: string }
@@ -111,7 +112,10 @@ export const MaterialItemCombobox: React.FC<Props> = ({ label, value, selectedLa
             <span>{lead}</span>
             {mayAddMaterial
               ? <a className="font-semibold text-primary-text underline" href="/stock/materials" target="_blank" rel="noreferrer" data-testid="material-add-link">{t('form.itemAddLink', 'Add it on the Materials screen (opens in a new tab), then search again')}</a>
-              : <span data-testid="material-ask-help">{t('form.itemAskToAdd', 'You cannot add items. Ask someone who manages materials to add it. This form stays as it is.')}</span>}
+              : <>
+                  <span data-testid="material-ask-help">{t('form.itemAskToAdd', 'You cannot add items. Ask someone who manages materials to add it. This form stays as it is.')}</span>
+                  <MissingMaterialRequest name={query} />
+                </>}
           </span>
         );
       }} />

@@ -9,12 +9,14 @@ const h = vi.hoisted(() => ({
   refetch: vi.fn(),
   hasNextPage: false,
   emptyCatalogue: false,
+  request: vi.fn(),
   isError: false,
   byIds: [] as unknown[],
   byIdsCalls: [] as string[][],
   byIdsState: { isError: false, isPending: false, isFetching: false, refetch: vi.fn() },
   unitsState: { data: [{ id: 'u1', code: 'm' }] as unknown, isPending: false, isError: false, refetch: vi.fn() },
 }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: { requestMissingMaterial: (i: unknown) => h.request(i) } } } }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockUnits: () => h.unitsState,
   // The server holds three pipes; only the page matching the typed text comes back.
@@ -30,7 +32,7 @@ vi.mock('@/src/hooks/useStock', () => ({
 import { MaterialItemCombobox, materialItemOption } from './MaterialItemCombobox';
 
 beforeEach(() => {
-  h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; h.emptyCatalogue = false; vi.clearAllMocks();
+  h.searches.length = 0; h.byIdsCalls.length = 0; h.byIds = []; h.hasNextPage = false; h.isError = false; h.emptyCatalogue = false; vi.clearAllMocks(); h.request.mockReset();
   h.byIdsState = { isError: false, isPending: false, isFetching: false, refetch: vi.fn() };
   h.unitsState = { data: [{ id: 'u1', code: 'm' }], isPending: false, isError: false, refetch: vi.fn() };
 });
@@ -225,6 +227,50 @@ describe('MaterialItemCombobox (server search)', () => {
       await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
       expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
       expect(screen.queryByTestId('material-missing-help')).toBeNull();
+    });
+
+    describe('asking the catalogue maintainers (owner decision 16 Dec)', () => {
+      const search = async (onChange = vi.fn(), mayAddMaterial = false) => {
+        render(<MaterialItemCombobox label="Item" value={null} onChange={onChange} mayAddMaterial={mayAddMaterial} />);
+        await userEvent.click(screen.getByRole('combobox', { name: /item/i }));
+        await userEvent.type(await screen.findByRole('combobox', { name: /search/i }), 'zzz');
+        return onChange;
+      };
+
+      it('someone who may not add materials can ask for the searched one; the form value is untouched and nothing is created', async () => {
+        h.request.mockResolvedValue(2);
+        const onChange = await search();
+        await userEvent.click(await screen.findByRole('button', { name: /Ask for "zzz" to be added/ }));
+        expect(await screen.findByTestId('material-request-sent')).toHaveTextContent('This form stays as it is');
+        expect(h.request).toHaveBeenCalledTimes(1);
+        expect(h.request.mock.calls[0][0]).toMatchObject({ name: 'zzz' });
+        expect(onChange).not.toHaveBeenCalled();
+      });
+
+      it('a failed send says so and the retry is the same request, so the maintainers are told once', async () => {
+        h.request.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(1);
+        await search();
+        await userEvent.click(await screen.findByRole('button', { name: /Ask for "zzz"/ }));
+        expect(await screen.findByTestId('material-request-error')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /Ask for "zzz"/ }));
+        await screen.findByTestId('material-request-sent');
+        expect(h.request.mock.calls[1][0].requestId).toBe(h.request.mock.calls[0][0].requestId);
+      });
+
+      it('an organisation where nobody may add materials says so instead of pretending it was sent', async () => {
+        h.request.mockRejectedValue(Object.assign(new Error('nobody in this organisation can add materials'), { code: 'not-found' }));
+        await search();
+        await userEvent.click(await screen.findByRole('button', { name: /Ask for "zzz"/ }));
+        expect(await screen.findByTestId('material-request-error')).toHaveTextContent('Nobody in your organisation can add materials yet');
+        expect(screen.queryByTestId('material-request-sent')).toBeNull();
+      });
+
+      it('a permitted creator gets the Materials link and no request button', async () => {
+        await search(vi.fn(), true);
+        await screen.findByTestId('material-add-link');
+        expect(screen.queryByRole('button', { name: /Ask for/ })).toBeNull();
+        expect(h.request).not.toHaveBeenCalled();
+      });
     });
   });
 });
