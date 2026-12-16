@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { DateField } from '@/src/components/blocks/fields';
 import { usePermission } from '@/src/auth/usePermission';
 import { useBillingStageMutations, useClaimBillingTrace } from '@/src/hooks/useBillingStages';
@@ -227,12 +228,12 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
                 : skipped ? <span className="text-muted-foreground">{t('projectDetail.billing.stages.itemNotNeeded', 'Not needed')}</span>
                 : canRecord && !stage.completedOn
                   ? <span className="flex items-center gap-2">
-                      <SelectField compact inline hideLabel
+                      <DocumentChoice compact hideLabel
                         label={t('projectDetail.billing.stages.pickFor', 'Document for {{item}}', { item: item.name })}
                         placeholder={t('projectDetail.billing.stages.pick', 'Choose a document')}
                         value={picked[item.id] ?? ''}
                         onChange={(v) => setPicked((p) => ({ ...p, [item.id]: v }))}
-                        options={eligible.map((d) => ({ value: d.id, label: d.title ?? d.id }))} />
+                        documents={eligible} />
                       <Button variant="outline" size="sm" disabled={!picked[item.id] || attachDocument.isPending}
                         aria-label={t('projectDetail.billing.stages.attachTo', 'Attach to {{item}}', { item: item.name })}
                         onClick={() => void attach(item.id)}>{t('projectDetail.billing.stages.attach', 'Attach')}</Button>

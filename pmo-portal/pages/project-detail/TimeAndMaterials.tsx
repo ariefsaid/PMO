@@ -1,4 +1,5 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
@@ -718,10 +719,6 @@ const PrepareSignoffModal: React.FC<PrepareSignoffModalProps> = ({ claim, docume
   const [documentId, setDocumentId] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<SubmitError | null>(null);
-  const options = documents.map((document) => ({
-    value: document.id,
-    label: `${document.code ? `${document.code} · ` : ''}${document.title} (${document.status}${document.revision ? `, ${t('signoff.revision', 'rev {{revision}}', { revision: document.revision })}` : ''})`,
-  }));
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!documentId) return;
@@ -740,7 +737,7 @@ const PrepareSignoffModal: React.FC<PrepareSignoffModalProps> = ({ claim, docume
       : documentsPending ? <ListState variant="loading" rows={2} />
         : documents.length === 0 ? <p className="text-sm text-muted-foreground">{t('signoff.noDocuments', 'No issued or approved document with a file is available on this project.')}</p>
           : <FormGrid>
-            <SelectField label={t('signoff.document', 'Evidence document')} value={documentId} onChange={setDocumentId} options={options}
+            <DocumentChoice label={t('signoff.document', 'Evidence document')} value={documentId} onChange={setDocumentId} documents={documents}
               placeholder={t('signoff.chooseDocument', 'Choose a document')} required />
             <TextArea label={t('signoff.note', 'Note for the client')} value={note} onChange={setNote} rows={3} fullWidth />
           </FormGrid>}

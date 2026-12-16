@@ -8,6 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 /** #2670 (AC-LCM-018): Admin and Finance switch labour cost on, keep classes and rates; others do not see the section. */
 const h = vi.hoisted(() => ({
   role: 'Admin' as string,
+  users: [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u2', full_name: 'Pat', email: 'p@example.com', role: 'Finance' }] as Array<{ id: string; full_name: string | null; email: string | null; role: string }>,
   enabled: false,
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
   rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
@@ -30,7 +31,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
     };
   },
 }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u2', full_name: 'Pat', email: 'p@example.com', role: 'Finance' }] }) }));
+vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: h.users, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role } as never) };
@@ -111,6 +112,38 @@ describe('AC-LCM-018 labour cost settings', () => {
     await user.clear(name); await user.type(name, 'Site guard');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.repo.renameClass).toHaveBeenCalledWith({ id: 'c2', name: 'Site guard' }));
+  });
+
+  it('#3560 a person rate names each person by name with email and role, never an id, and the write carries the chosen id', async () => {
+    h.enabled = true;
+    h.users = [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u3', full_name: 'Sam', email: 's2@example.com', role: 'Finance' }, { id: 'u4', full_name: null, email: 'nobody@example.com', role: 'Engineer' }];
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Applies to/), 'person');
+    await user.click(within(dialog).getByRole('combobox', { name: /^Person/ }));
+    expect(await screen.findByRole('option', { name: /Sam.*s@example.com · Engineer/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /nobody@example.com/ })).not.toHaveTextContent('u4');
+    await user.click(screen.getByRole('option', { name: /Sam.*s2@example.com · Finance/ }));
+    await user.type(within(dialog).getByLabelText(/^Amount/), '60000');
+    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    await user.click(within(dialog).getByRole('button', { name: 'Save rate' }));
+    await waitFor(() => expect(h.repo.saveRate).toHaveBeenCalledWith(expect.objectContaining({ subjectKind: 'person', personId: 'u3', amount: '60000', effectiveFrom: '2026-12-01' })));
+  });
+
+  it('#3560 the optional empty choice clears the person and the save stays blocked', async () => {
+    h.enabled = true;
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(/^Applies to/), 'person');
+    await user.click(within(dialog).getByRole('combobox', { name: /^Person/ }));
+    await user.click(await screen.findByRole('option', { name: /Sam.*s@example/ }));
+    await user.click(within(dialog).getByRole('button', { name: /clear/i }));
+    expect(within(dialog).getByRole('combobox', { name: /^Person/ })).toHaveTextContent('Choose a person');
+    await user.type(within(dialog).getByLabelText(/^Amount/), '60000');
+    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    expect(within(dialog).getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });
 
   it('adds a role rate with the entered amount, overtime multiplier and start date', async () => {

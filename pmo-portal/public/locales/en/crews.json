@@ -331,7 +331,13 @@
       "pending": "Release pending",
       "approved": "Released",
       "deferred": "Release deferred"
-    }
+    },
+    "unnamed": "Unnamed person",
+    "searchPerson": "Search by name or staff code",
+    "personNoun": "person",
+    "morePeople": "Show more people",
+    "peopleFound_one": "{{count}} person found",
+    "peopleFound_other": "{{count}} people found"
   },
   "addFollower": "Add someone from another crew",
   "addFollowerPlaceholder": "Choose a person",

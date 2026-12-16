@@ -4,7 +4,6 @@ import { listLabourRates } from '../labourCost';
 import { listClearanceItems } from '../clearance';
 import { listCandidateRecords } from '../workOrderCandidateRecords';
 import { getMyDeliveries } from '../myHome';
-import { listReleasePeople } from '../medicalRelease';
 import { listResponsibleCandidates } from '../workOrderResponsible';
 import { listBoardWorkOrderSteps } from '../workOrderBillingSteps';
 import { getOpenMaterialAlertCount, getOpenMaterialAlertCounts } from '../workOrderMaterialAlerts';
@@ -57,7 +56,6 @@ describe('complete list and picker reads', () => {
     ['clearance items', 500, listClearanceItems],
     ['candidate records', 200, () => listCandidateRecords('project')],
     ['my deliveries', 20, () => getMyDeliveries('recipient')],
-    ['medical-release people', 500, listReleasePeople],
     ['responsible people', 500, listResponsibleCandidates],
     ['billing board work orders', 500, () => listBoardWorkOrderSteps('project')],
     ['prior material request lines', 200, () => listPriorRequestLines('work-order', 'item')],

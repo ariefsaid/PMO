@@ -4,7 +4,7 @@ const originalDeviceTimezone = process.env.TZ;
 afterEach(() => { resetActiveLocale(); if (originalDeviceTimezone === undefined) delete process.env.TZ; else process.env.TZ = originalDeviceTimezone; });
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -47,6 +47,10 @@ const talk = (over: Partial<SafetyTalk> = {}): SafetyTalk => ({
   attendees: [{ id: 'a1', worker_id: 'w1', visitor_name: null }, { id: 'a2', worker_id: null, visitor_name: 'Tono' }],
   photos: [], ...over,
 });
+const pickWorker = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => {
+  await user.click(screen.getByRole('combobox', { name: 'Worker on the roster' }));
+  await user.click(await screen.findByRole('option', { name }));
+};
 const view = (el: React.ReactElement) => render(<ToastProvider>{el}</ToastProvider>);
 /** Run `body` with the DEVICE timezone forced to `tz` (the org zone is pinned separately). */
 const withDeviceZone = async (tz: string, body: () => void | Promise<void>) => {
@@ -89,11 +93,11 @@ describe('FitnessPart', () => {
   it('records a roster worker check and resets the form', async () => {
     const user = userEvent.setup();
     view(<FitnessPart detail={base} roster={h.roster} editable seePeople />);
-    await user.selectOptions(screen.getByLabelText('Worker on the roster'), 'w1');
+    await pickWorker(user, 'Budi');
     await user.selectOptions(screen.getByLabelText('Check'), 'ct1');
     await user.click(screen.getByTestId('safety-fitness-add'));
     await waitFor(() => expect(h.m.saveFitness.mutateAsync).toHaveBeenCalledWith({ dayId: 'sd1', workerId: 'w1', visitorName: null, checkTypeId: 'ct1', result: 'fit', note: '' }));
-    expect(screen.getByLabelText('Worker on the roster')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Worker on the roster' })).toHaveTextContent('Choose a worker');
   });
 
   it('F23 one tap marks every rostered worker not yet checked as fit, with the chosen check', async () => {
@@ -117,7 +121,7 @@ describe('FitnessPart', () => {
   it('demands a note before a not-fit result can be added', async () => {
     const user = userEvent.setup();
     view(<FitnessPart detail={base} roster={h.roster} editable seePeople />);
-    await user.selectOptions(screen.getByLabelText('Worker on the roster'), 'w1');
+    await pickWorker(user, 'Budi');
     await user.selectOptions(screen.getByLabelText('Result'), 'not_fit');
     expect(screen.getByTestId('safety-fitness-add')).toBeDisabled();
     await user.type(screen.getByLabelText(/^Note \(required when not fit\)/), 'Fever');
@@ -138,6 +142,67 @@ describe('FitnessPart', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Budi' }));
     await waitFor(() => expect(h.m.deleteFitness.mutateAsync).toHaveBeenCalledWith('f1'));
     expect((await screen.findAllByText('Update failed')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('FitnessPart people identity (#3560)', () => {
+  const crewRoster = [
+    { worker_id: 'w1', display_name: 'Budi Santoso', crew_name: 'Welders', crew_code: 'CR-1' },
+    { worker_id: 'w2', display_name: 'Budi Santoso', crew_name: 'Riggers', crew_code: 'CR-2' },
+    { worker_id: 'w3', display_name: '', crew_name: 'Riggers', crew_code: 'CR-2' },
+  ];
+  it('two workers with one name in different crews are told apart in the options and the saved payload keeps the chosen id', async () => {
+    const user = userEvent.setup();
+    view(<FitnessPart detail={base} roster={crewRoster} editable seePeople />);
+    await user.click(screen.getByRole('combobox', { name: 'Worker on the roster' }));
+    expect(await screen.findByRole('option', { name: /Budi Santoso.*Welders · CR-1/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Budi Santoso.*Riggers · CR-2/ }));
+    expect(screen.getByRole('combobox', { name: 'Worker on the roster' })).toHaveTextContent('Budi Santoso');
+    await user.click(screen.getByTestId('safety-fitness-add'));
+    await waitFor(() => expect(h.m.saveFitness.mutateAsync).toHaveBeenCalledWith({ dayId: 'sd1', workerId: 'w2', visitorName: null, checkTypeId: null, result: 'fit', note: '' }));
+  });
+
+  it('a worker with no name stays pickable as a neutral "Worker" with the crew, never the id', async () => {
+    const user = userEvent.setup();
+    view(<FitnessPart detail={base} roster={crewRoster} editable seePeople />);
+    await user.click(screen.getByRole('combobox', { name: 'Worker on the roster' }));
+    const option = await screen.findByRole('option', { name: /^Worker.*Riggers · CR-2/ });
+    expect(option).not.toHaveTextContent('w3');
+  });
+
+  it('searching by crew code narrows the options', async () => {
+    const user = userEvent.setup();
+    view(<FitnessPart detail={base} roster={crewRoster} editable seePeople />);
+    await user.click(screen.getByRole('combobox', { name: 'Worker on the roster' }));
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'CR-1');
+    await waitFor(() => expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1));
+  });
+
+  it('the optional empty choice clears the worker and the visitor entry returns', async () => {
+    const user = userEvent.setup();
+    view(<FitnessPart detail={base} roster={crewRoster} editable seePeople />);
+    await pickWorker(user, /Welders/);
+    expect(screen.queryByLabelText('Or a named visitor')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /clear/i }));
+    expect(screen.getByLabelText('Or a named visitor')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Or a named visitor'), 'Tono');
+    await user.click(screen.getByTestId('safety-fitness-add'));
+    await waitFor(() => expect(h.m.saveFitness.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ workerId: null, visitorName: 'Tono' })));
+  });
+
+  it('a saved check shows the name with the crew, and a worker already checked is not offered again', async () => {
+    const user = userEvent.setup();
+    const done = { id: 'f1', worker_id: 'w1', visitor_name: null, check_type_id: null, result: 'fit' as const, note: null };
+    view(<FitnessPart detail={{ ...base, fitness: [done] }} roster={crewRoster} editable seePeople />);
+    expect(screen.getByTestId('safety-fitness-row')).toHaveTextContent('Budi Santoso · Welders · CR-1');
+    await user.click(screen.getByRole('combobox', { name: 'Worker on the roster' }));
+    expect(screen.queryByRole('option', { name: /Welders/ })).not.toBeInTheDocument();
+  });
+
+  it('a saved check whose worker is not on the roster the viewer holds stays a plain "Worker"', () => {
+    const gone = { id: 'f9', worker_id: 'zz', visitor_name: null, check_type_id: null, result: 'fit' as const, note: null };
+    view(<FitnessPart detail={{ ...base, fitness: [gone] }} roster={crewRoster} editable={false} seePeople />);
+    expect(screen.getByTestId('safety-fitness-row')).toHaveTextContent(/^Worker/);
   });
 });
 

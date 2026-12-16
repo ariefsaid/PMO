@@ -6,7 +6,7 @@ const h = vi.hoisted(() => {
   type Res = { data: unknown; error: unknown };
   const results: Res[] = [];
   const calls: Record<string, unknown[]> = {
-    from: [], rpc: [], select: [], insert: [], update: [], delete: [], eq: [], is: [], order: [], range: [], single: [], maybeSingle: [],
+    from: [], rpc: [], in: [], limit: [], select: [], insert: [], update: [], delete: [], eq: [], is: [], order: [], range: [], single: [], maybeSingle: [],
   };
   const next = (): Res => (results.length ? (results.shift() as Res) : { data: null, error: null });
   const builder: Record<string, unknown> = {};
@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
     calls[name].push(args.length <= 1 ? args[0] : args);
     return builder;
   };
-  for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'is', 'order', 'range'] as const) builder[m] = rec(m);
+  for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'is', 'in', 'limit', 'order', 'range'] as const) builder[m] = rec(m);
   builder.maybeSingle = () => { calls.maybeSingle.push(true); return Promise.resolve(next()); };
   builder.single = () => { calls.single.push(true); return Promise.resolve(next()); };
   builder.then = (res: (v: Res) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(next()).then(res, rej);
@@ -180,18 +180,21 @@ describe('days', () => {
   it('rosterWorkers flattens the crew rosters, dedupes a worker in two crews, sorts by display name', async () => {
     h.push({
       data: [
-        { members: [{ worker_id: 'w2', display_name: 'Budi' }, { worker_id: 'w1', display_name: 'Ani' }] },
-        { members: [{ worker_id: 'w1', display_name: 'Ani' }, { worker_id: 'w3', display_name: 'Citra' }] },
+        { crew_name: 'Pipe crew', crew_code: 'PC', members: [{ worker_id: 'w2', display_name: 'Budi' }, { worker_id: 'w1', display_name: 'Ani' }] },
+        { crew_name: 'Civil crew', crew_code: 'CV', members: [{ worker_id: 'w1', display_name: 'Ani' }, { worker_id: 'w3', display_name: 'Citra' }] },
         { members: null },
       ],
       error: null,
     });
+    h.push({ data: [{ id: 'w1', code: 'P-0001' }, { id: 'w2', code: 'P-0002' }, { id: 'w3', code: 'P-0003' }], error: null });
     await expect(rosterWorkers('wo1', '2026-03-02')).resolves.toEqual([
-      { worker_id: 'w1', display_name: 'Ani' },
-      { worker_id: 'w2', display_name: 'Budi' },
-      { worker_id: 'w3', display_name: 'Citra' },
+      { worker_id: 'w1', display_name: 'Ani', crew_name: 'Civil crew', crew_code: 'CV', code: 'P-0001' },
+      { worker_id: 'w2', display_name: 'Budi', crew_name: 'Pipe crew', crew_code: 'PC', code: 'P-0002' },
+      { worker_id: 'w3', display_name: 'Citra', crew_name: 'Civil crew', crew_code: 'CV', code: 'P-0003' },
     ]);
     expect(h.calls.rpc).toEqual([['work_order_roster', { p_work_order_id: 'wo1', p_date: '2026-03-02' }]]);
+    expect(h.calls.from).toContain('people_directory');
+    expect(h.calls.in).toEqual([['id', ['w2', 'w1', 'w3']]]);
   });
 });
 

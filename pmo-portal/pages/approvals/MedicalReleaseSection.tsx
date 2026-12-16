@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { resolveReadState } from '@/src/lib/ui/readStateModel';
 import { ReadState } from '@/src/components/blocks/ReadState';
@@ -6,13 +6,13 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead } from '@/src/components/blocks/Card';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextArea, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useCanEnterRelease, useMedicalReleaseMutations, useMedicalReleases, useReleasePeople } from '@/src/hooks/useMedicalRelease';
+import { useCanEnterRelease, useMedicalReleaseMutations, useMedicalReleases, useReleasePeopleSearch } from '@/src/hooks/useMedicalRelease';
 import type { MedicalReleaseRow } from '@/src/lib/repositories/medicalRelease';
 import { formatDay } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -27,10 +27,13 @@ const OpenReleaseForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { t } = useTranslation('crews');
   const writeError = useReleaseErrorText();
   const { toast } = useToast();
-  const people = useReleasePeople(true);
+  const people = useReleasePeopleSearch();
   const { create } = useMedicalReleaseMutations();
   const today = useOrgToday();
   const [personId, setPersonId] = useState('');
+  const [picked, setPicked] = useState<ComboboxOption | null>(null);
+  const unnamed = t('crews:release.unnamed', 'Unnamed person');
+  const options = useMemo(() => people.rows.map((p) => personOption({ id: p.id, name: p.name, code: p.code, context: [p.job_title] }, unnamed)), [people.rows, unnamed]);
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');
   const [error, setError] = useState<SubmitError | null>(null);
@@ -50,8 +53,13 @@ const OpenReleaseForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       onSubmit={(e) => void send(e)} onClose={onClose} loading={create.isPending} dirty={Boolean(personId || note)}
       submitDisabled={!personId || !date} submitError={error}>
       <FormGrid>
-        <SelectField label={t('crews:leave.person', 'Person')} required value={personId} onChange={setPersonId}
-          placeholder={t('crews:release.pickPerson', 'Choose a person')} options={(people.data ?? []).map((p) => ({ value: p.id, label: p.name }))} />
+        <Combobox label={t('crews:leave.person', 'Person')} required value={personId || null} selectedOption={picked}
+          onChange={(v, o) => { setPersonId(v); setPicked(o); }}
+          placeholder={t('crews:release.pickPerson', 'Choose a person')} searchPlaceholder={t('crews:release.searchPerson', 'Search by name or staff code')}
+          noun={t('crews:release.personNoun', 'person')}
+          serverSearch={{ options, status: people.status, onQueryChange: people.onQueryChange, onOpenChange: people.onOpenChange, onRetry: people.onRetry,
+            hasMore: people.hasMore, onLoadMore: people.onLoadMore, moreLabel: t('crews:release.morePeople', 'Show more people'),
+            announcement: people.status === 'ready' ? t('crews:release.peopleFound', { count: options.length, defaultValue_one: '{{count}} person found', defaultValue_other: '{{count}} people found' }) : undefined }} />
         <DateField label={t('crews:release.date', 'Return date')} required value={date} onChange={setDate} />
         <TextArea label={t('crews:release.note', 'Note (no medical detail)')} value={note} onChange={setNote} fullWidth />
       </FormGrid>

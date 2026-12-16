@@ -1,5 +1,6 @@
 /** AC-EQM-002 (unit layer): one form adds an owned or a rented machine (rental fields on the same form) and edits a machine. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -39,7 +40,7 @@ describe('asset form', () => {
     await userEvent.type(screen.getByLabelText(/^Code/), 'CR-7');
     await userEvent.type(screen.getByLabelText(/^Name/), 'Crane');
     await userEvent.selectOptions(screen.getByLabelText('Owned or rented'), 'rented');
-    await userEvent.selectOptions(screen.getByLabelText(/Vendor/), 'v1');
+    await pickOption(screen.getByRole('combobox', { name: /Vendor/ }), /Rental Co/);
     await userEvent.type(screen.getByRole('textbox', { name: /^Rate/ }), '1500000');
     await userEvent.type(screen.getByLabelText(/Rental start/), '2 Nov 2026');
     await userEvent.tab();

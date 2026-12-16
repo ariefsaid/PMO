@@ -5,7 +5,7 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -192,6 +192,8 @@ const RateFormModal: React.FC<{ classes: LabourClass[]; refusals: Record<string,
   const [to, setTo] = useState('');
   const [err, setErr] = useState<SubmitError | null>(null);
   const roles = useMemo(() => [...new Set((users.data ?? []).map((u) => String(u.role)))].sort(), [users.data]);
+  const unnamed = t('labourCost.unnamedPerson', 'Unnamed person');
+  const personOptions = useMemo(() => (users.data ?? []).map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null, String(u.role)] }, unnamed)), [users.data, unnamed]);
   const input: LabourRateInput = { subjectKind, personId, roleKey, classId, basis, amount, overtimeMultiplier: overtime, dayHours, monthHours, effectiveFrom: from, effectiveTo: to || null };
   const problem = validateRateInput(input);
   const bad = (p: string) => (problem === p ? t(`labourCost.problem.${p}`, 'Check this field.') : undefined);
@@ -203,8 +205,9 @@ const RateFormModal: React.FC<{ classes: LabourClass[]; refusals: Record<string,
         options={[{ value: 'role', label: t('labourCost.subjectRole', 'A role') }, { value: 'person', label: t('labourCost.subjectPerson', 'One person') },
           { value: 'class', label: t('labourCost.subjectClass', 'A labour class (people with no login)') }]} />
       {subjectKind === 'class' ? null : subjectKind === 'person'
-        ? <SelectField label={t('labourCost.person', 'Person')} value={personId} onChange={setPersonId} fullWidth
-            options={[{ value: '', label: t('labourCost.choosePerson', 'Choose a person') }, ...(users.data ?? []).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))]} />
+        ? <Combobox label={t('labourCost.person', 'Person')} value={personId || null} onChange={setPersonId} clearable onClear={() => setPersonId('')}
+            loadOptions={() => Promise.resolve(personOptions)} statusOverride={users.isError ? 'error' : users.data ? undefined : 'loading'} onRetry={() => void users.refetch()}
+            placeholder={t('labourCost.choosePerson', 'Choose a person')} searchPlaceholder={t('labourCost.searchPerson', 'Search by name, email or role')} noun={t('labourCost.personNoun', 'person')} />
         : <SelectField label={t('labourCost.role', 'Role')} value={roleKey} onChange={setRoleKey} fullWidth required
             options={[{ value: '', label: t('labourCost.chooseRole', 'Choose a role') }, ...roles.map((r) => ({ value: r, label: r }))]} />}
       <SelectField label={t('labourCost.class', 'Class')} value={classId} onChange={setClassId} fullWidth required options={classes.map((c) => ({ value: c.id, label: c.name }))} />

@@ -1,4 +1,5 @@
 import React, { useContext, useState } from 'react';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -164,12 +165,12 @@ const CloseoutBody: React.FC<CloseoutSectionProps> = ({ workOrderId, projectId, 
                 ? <Link to={`/projects/${encodeURIComponent(projectId)}/documents?open=${encodeURIComponent(item.documentId)}`}
                     className="text-control font-medium text-primary-text hover:underline">{titleOf(item.documentId)}</Link>
                 : canAttach && <span className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-                    <SelectField
+                    <DocumentChoice
                       label={t('projectDocuments', 'Project documents')}
                       placeholder={t('pick', 'Choose a project document')}
                       value={picked[item.id] ?? ''}
                       onChange={(v) => setPicked((p) => ({ ...p, [item.id]: v }))}
-                      options={eligible.map((d) => ({ value: d.id, label: d.title ?? d.id }))} className="min-w-0 flex-1" />
+                      documents={eligible} className="min-w-0 flex-1" />
                     <Button variant="outline" size="sm" disabled={!picked[item.id] || attachDocument.isPending}
                       aria-label={t('attachTo', 'Attach to {{item}}', { item: item.name })}
                       onClick={() => void attach(item.id)}>{t('attach', 'Attach')}</Button>

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -112,9 +113,11 @@ describe('ClaimBillingStages', () => {
   it('AC-BST-003 a Project Manager attaches an issued or approved document with a file to the current stage', async () => {
     const user = renderIt();
     const select = screen.getByRole('combobox', { name: 'Document for Survey minutes' });
-    const offered = within(select).getAllByRole('option').map((o) => o.textContent);
-    expect(offered).toEqual(['Choose a document', 'Measurement sheet March', 'Joint survey minutes']);
-    await user.selectOptions(select, 'd2');
+    const offered = await optionNames(select);
+    expect(offered).toHaveLength(2);
+    expect(offered[0]).toMatch(/^Measurement sheet March/);
+    expect(offered[1]).toMatch(/^Joint survey minutes/);
+    await pickOption(select, /^Joint survey minutes/);
     await user.click(screen.getByRole('button', { name: 'Attach to Survey minutes' }));
     expect(h.attach).toHaveBeenCalledWith({ itemId: 'i2', documentId: 'd2' });
   });

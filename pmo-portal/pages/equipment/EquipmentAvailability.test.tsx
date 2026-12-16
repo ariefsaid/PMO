@@ -1,6 +1,7 @@
 /** AC-EAV-013 (unit layer): the bulk "set today's status" screen sends only the machines the user changed, and a field
  *  controller sees no rental check. AC-EAV-014 (unit layer): Finance sees the deduction and the day-by-day proof list. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -128,7 +129,7 @@ describe('Equipment availability screen', () => {
     h.role = 'Finance';
     renderTerms('a1');
     await userEvent.click(screen.getByRole('button', { name: 'Add rental terms' }));
-    await userEvent.selectOptions(dlg().getByLabelText('Vendor'), 'v1');
+    await pickOption(dlg().getByRole('combobox', { name: 'Vendor' }), /Vendor/);
     await userEvent.type(dlg().getByLabelText('Rate'), '100');
     await userEvent.type(dlg().getByLabelText('Rental start'), '2026-01-01');
     await userEvent.click(screen.getByRole('button', { name: 'Save rental terms' }));

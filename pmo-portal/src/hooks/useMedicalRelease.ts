@@ -1,5 +1,5 @@
-import { useContext } from 'react';
-import { QueryClient, QueryClientContext, useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { QueryClient, QueryClientContext, useInfiniteQuery, useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { medicalReleaseRepository } from '@/src/lib/repositories/medicalRelease';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
 import { useInboxQueryFn } from './useApprovalsInbox';
@@ -26,9 +26,34 @@ export function useCanEnterRelease(): boolean {
   return useReleaseQuery(['medical-release-can-enter', orgId], canEnter, Boolean(orgId)).data === true;
 }
 
-export function useReleasePeople(enabled: boolean) {
+/** Type-ahead over the people a release can be opened for: one bounded server page at a time, read only while the picker is open.
+ *  The query is in the key, so a slow answer to earlier text never replaces the current rows. Spread into `<Combobox serverSearch>`. */
+export function useReleasePeopleSearch() {
   const orgId = useOptionalOrgId();
-  return useReleaseQuery(['medical-release-people', orgId], () => medicalReleaseRepository.people(), Boolean(orgId) && enabled);
+  const qc = useContext(QueryClientContext);
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const q = useInfiniteQuery({
+    queryKey: ['medical-release-people', orgId, search],
+    queryFn: ({ pageParam }) => medicalReleaseRepository.searchPeople({ query: search, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((n, p) => n + p.rows.length, 0) : undefined),
+    enabled: Boolean(orgId) && open && Boolean(qc),
+  }, qc ?? IDLE_CLIENT);
+  const rows = useMemo(() => {
+    const seen = new Set<string>();
+    return (q.data?.pages.flatMap((p) => p.rows) ?? []).filter((r) => !seen.has(r.id) && seen.add(r.id));
+  }, [q.data]);
+  const status: 'loading' | 'ready' | 'error' = q.isError ? 'error' : q.isPending || typed.trim() !== search ? 'loading' : 'ready';
+  return {
+    rows, status, onQueryChange: setTyped, onOpenChange: setOpen, onRetry: () => void q.refetch(),
+    hasMore: Boolean(q.hasNextPage), onLoadMore: () => { if (!q.isFetchingNextPage) void q.fetchNextPage(); },
+  };
 }
 
 /** Who is held from rostering on a date, by person id. Empty while nobody has an open release. */

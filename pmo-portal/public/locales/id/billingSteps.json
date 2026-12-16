@@ -82,5 +82,6 @@
   "update": "Perbarui",
   "updateNamed": "Perbarui {{item}}",
   "emptyShort": "Belum ada langkah penagihan.",
-  "openTemplates": "Buka templat penagihan"
+  "openTemplates": "Buka templat penagihan",
+  "personUnnamed": "Orang tanpa nama"
 }

@@ -1,4 +1,5 @@
 import 'jest-axe/extend-expect';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import React from 'react';
@@ -530,7 +531,7 @@ describe('TimeAndMaterials', () => {
     );
     await user.click(await screen.findByRole('button', { name: /Prepare sign-off/ }));
     const prepareDialog = screen.getByRole('dialog', { name: /Prepare client sign-off/ });
-    await user.selectOptions(within(prepareDialog).getByLabelText(/Evidence document/), 'doc-1');
+    await pickOption(within(prepareDialog).getByRole('combobox', { name: /Evidence document/ }), /Approved timesheet summary/);
     await user.click(within(prepareDialog).getByRole('button', { name: /Prepare sign-off/ }));
     await waitFor(() => expect(h.mutations.prepare).toHaveBeenCalledWith({ claimId: 'claim-1', documentId: 'doc-1', note: null }));
 
@@ -712,7 +713,7 @@ describe('TimeAndMaterials', () => {
     const drawer = await screen.findByRole('dialog', { name: /Time-and-materials claim/ });
     await user.click(within(drawer).getByRole('button', { name: /Prepare sign-off again/ }));
     const dialog = await screen.findByRole('dialog', { name: /Update client sign-off/ });
-    await user.selectOptions(within(dialog).getByLabelText(/Evidence document/), 'doc-1');
+    await pickOption(within(dialog).getByRole('combobox', { name: /Evidence document/ }), /Approved timesheet summary/);
     await user.click(within(dialog).getByRole('button', { name: /Prepare sign-off again/ }));
     await waitFor(() => expect(h.mutations.prepare).toHaveBeenCalledWith({ claimId: 'claim-1', documentId: 'doc-1', note: null }));
   });

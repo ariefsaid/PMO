@@ -1283,7 +1283,10 @@
       "multiplier": "Gunakan angka 1 sampai 5.",
       "dayHours": "Gunakan 1 sampai 24 jam.",
       "monthHours": "Gunakan 1 sampai 744 jam."
-    }
+    },
+    "unnamedPerson": "Orang tanpa nama",
+    "searchPerson": "Cari nama, email atau peran",
+    "personNoun": "orang"
   },
   "performanceIndices": {
     "title": "Kinerja biaya dan jadwal",

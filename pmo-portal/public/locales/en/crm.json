@@ -129,5 +129,6 @@
       "none": "Group by: None",
       "title": "Group by: Title"
     }
-  }
+  },
+  "unnamedContact": "Unnamed contact"
 }
