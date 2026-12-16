@@ -477,6 +477,7 @@
     "rowAsset": "Peralatan",
     "rowKind": "Jenis",
     "rowProject": "Proyek",
+    "projectPlaceholder": "Pilih proyek",
     "skippedNotPermitted": "{{count}} dilewati (bukan wewenang Anda)",
     "skippedOwn": "{{count}} dilewati (milik Anda sendiri)",
     "standby": "siaga",

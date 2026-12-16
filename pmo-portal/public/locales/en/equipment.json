@@ -477,6 +477,7 @@
     "rowAsset": "Equipment",
     "rowKind": "Kind",
     "rowProject": "Project",
+    "projectPlaceholder": "Choose a project",
     "skippedNotPermitted": "{{count}} skipped (not yours to approve)",
     "skippedOwn": "{{count}} skipped (your own)",
     "standby": "standby",

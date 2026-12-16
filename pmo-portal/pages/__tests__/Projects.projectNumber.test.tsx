@@ -93,13 +93,14 @@ describe('AC-CODE-003 active Projects identities', () => {
     expect(await cardFor('Active site')).not.toHaveTextContent('Client Project Code:');
   });
 
-  it('AC-CODE-003: keeps the identifier line readable on a narrow project row', () => {
+  it('AC-CODE-003: lets the identifier line wrap on a narrow project row', () => {
     mockMobileViewport();
     renderProjects('/projects?view=table');
     expect(screen.queryByText('More project references')).not.toBeInTheDocument();
     const ids = screen.getAllByTitle('PMO-26-7711 · CLIENT-81')[0];
-    // The identifier line does not wrap on a narrow row.
-    expect(ids).toHaveClass('whitespace-nowrap');
+    // The identifier line wraps instead of overflowing a narrow row.
+    expect(ids).toHaveClass('whitespace-normal', 'wrap-anywhere');
+    expect(ids).not.toHaveClass('whitespace-nowrap');
     expect(ids).toHaveTextContent('PMO-26-7711 · CLIENT-81');
   });
 

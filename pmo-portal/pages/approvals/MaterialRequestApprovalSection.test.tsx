@@ -11,6 +11,7 @@ vi.mock('@/src/lib/repositories/materialRequests', async (importOriginal) => {
   return { ...actual, materialRequestRepository: { ...actual.materialRequestRepository, waitingForMe: h.waiting, headers: async (ids: string[]) => ids.map((id) => ({ id, number: 'MR-0007', workOrderId: 'wo1', projectId: 'p1', neededBy: '2026-12-01' })) } };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Finance', effectiveRole: 'Finance' }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (enabled?: boolean) => { h.picker(enabled); return { data: undefined }; } }));
 // The real RequestWorkOrder renders a link; the row must not wrap it in another.
 vi.mock('../materialRequests/shared', () => ({ RequestWorkOrder: () => <a href="/work-orders/wo1">WO</a> }));

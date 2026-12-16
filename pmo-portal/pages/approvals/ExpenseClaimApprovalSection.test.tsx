@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import React from 'react';
@@ -71,8 +71,9 @@ describe('ExpenseClaimApprovalSection', () => {
     await user.click(screen.getByRole('button', { name: /preview claim evidence/i }));
     expect(screen.getByTestId('decision-context-summary')).toHaveTextContent('EXP-evidence');
     await user.click(screen.getByRole('button', { name: /preview receipt/i }));
-    expect(await screen.findByRole('dialog', { name: 'taxi-receipt.png' })).toBeInTheDocument();
-    expect(h.download).toHaveBeenCalledWith('claim/evidence/taxi-receipt.png');
+    // The viewer code loads on the first preview (#3534): a loading dialog is swapped for the loaded one, so read the dialog again once the file was asked for.
+    await waitFor(() => expect(h.download).toHaveBeenCalledWith('claim/evidence/taxi-receipt.png'));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'taxi-receipt.png' })).toBeInTheDocument());
   });
 
   it('AC-EXP-064 lists only records awaiting the viewer, each linking to its page', () => {
