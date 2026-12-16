@@ -77,6 +77,15 @@ describe('task templates data layer (#3194)', () => {
 
 describe('task template picker reads (#3551)', () => {
   type Row = Record<string, string | null | { count: number }[]>;
+  function matchesLike(value: string, pattern: string): boolean {
+    const regex = pattern.replace(/\\(.)|([%_])|(.)/gs, (_match, escaped, wildcard, literal) => {
+      if (wildcard === '%') return '.*';
+      if (wildcard === '_') return '.';
+      return (escaped ?? literal).replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+    });
+    return new RegExp('^' + regex + '$', 'is').test(value);
+  }
+
   function source(tables: Record<string, Row[]>) {
     const ranges = vi.fn();
     const filters = vi.fn();
@@ -89,15 +98,15 @@ describe('task template picker reads (#3551)', () => {
         is: (field: string, value: null) => { rows = rows.filter((row) => row[field] === value); return q; },
         ilike: (field: string, pattern: string) => {
           filters(pattern);
-          const term = pattern.slice(1, -1).replace(/\\(.)/g, '$1').toLowerCase();
-          rows = rows.filter((row) => String(row[field]).toLowerCase().includes(term));
+          rows = rows.filter((row) => matchesLike(String(row[field]), pattern));
           return q;
         },
         or: (filter: string) => {
           filters(filter);
-          const expressions = [...filter.matchAll(/(\w+)\.ilike\."%((?:\\.|[^"\\])*)%"/g)];
+          const expressions = [...filter.matchAll(/(\w+)\.ilike\."((?:\\.|[^"\\])*)"/g)];
+          // The quoted PostgREST argument consumes its escapes before PostgreSQL interprets LIKE escapes.
           rows = rows.filter((row) => expressions.some(([, field, pattern]) =>
-            String(row[field]).toLowerCase().includes(pattern.replace(/\\(.)/g, '$1').toLowerCase())));
+            matchesLike(String(row[field]), pattern.replace(/\\(.)/g, '$1'))));
           return q;
         },
         gte: (field: string, value: string) => { rows = rows.filter((row) => String(row[field]) >= value); return q; },
@@ -144,9 +153,13 @@ describe('task template picker reads (#3551)', () => {
       work_orders: [
         ...Array.from({ length: 501 }, (_, n) => ({ ...workOrder, id: String(n), wo_number: 'WO-' + n, created_at: '2026-12-16' })),
         { ...workOrder, id: 'target', wo_number: 'WO-600', title: 'Lift, 50%_off', created_at: '2025-01-01' },
+        { ...workOrder, id: 'nearby', wo_number: 'WO-601', title: 'Lift, 50Xaoff', created_at: '2025-01-01' },
         { ...workOrder, id: 'other', project_id: 'q', wo_number: 'WO-600', title: 'Lift, 50%_off' },
       ],
-      procurements: [{ id: 'purchase', project_id: 'p', code: 'WO-600', title: 'Lift, 50%_off' }],
+      procurements: [
+        { id: 'purchase', project_id: 'p', code: 'WO-600', title: 'Lift, 50%_off' },
+        { id: 'nearby-purchase', project_id: 'p', code: 'PR-601', title: 'Lift, 50Xaoff' },
+      ],
     });
     const search = (query: string, offset = 0) => searchTemplateRecords({ projectId: 'p', recordType: 'work_order', query, offset }, client);
     const first = await search('');
@@ -161,10 +174,12 @@ describe('task template picker reads (#3551)', () => {
         hasMore: false,
       });
     }
-    expect(filters).toHaveBeenCalledWith('wo_number.ilike."%Lift, 50\\%\\_off%",title.ilike."%Lift, 50\\%\\_off%"');
+    expect(filters).toHaveBeenCalledWith('wo_number.ilike."%Lift, 50\\\\%\\\\_off%",title.ilike."%Lift, 50\\\\%\\\\_off%"');
     expect(from).not.toHaveBeenCalledWith('procurements');
-    await expect(searchTemplateRecords({ projectId: 'p', recordType: 'purchase', query: 'WO-600', offset: 0 }, client))
-      .resolves.toMatchObject({ rows: [{ id: 'purchase', label: 'WO-600 · Lift, 50%_off' }], hasMore: false });
+    for (const query of ['WO-600', 'Lift, 50%_off']) {
+      await expect(searchTemplateRecords({ projectId: 'p', recordType: 'purchase', query, offset: 0 }, client))
+        .resolves.toMatchObject({ rows: [{ id: 'purchase', label: 'WO-600 · Lift, 50%_off' }], hasMore: false });
+    }
   });
 
   it('pages non-withdrawn claims on the searched day and handles an invalid date as no match', async () => {

@@ -210,7 +210,7 @@ describe('FR-MRQ-019 list', () => {
       ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
       ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
-    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\\\%\\\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
     expect(h.calls.range).toEqual([[100, 150]]);
 
     h.calls.from.length = 0;
@@ -227,7 +227,7 @@ describe('FR-MRQ-019 list', () => {
       ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
       ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
-    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\\\%\\\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
   });
   it('AC-3287 reads every filtered request for export with a stable id keyset', async () => {
     h.result.value = { data: [

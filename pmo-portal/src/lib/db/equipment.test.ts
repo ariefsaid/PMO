@@ -190,7 +190,7 @@ describe('asset picker search (ux3551): the register narrowed on the server', ()
     await dal.searchAssetPickerOptions({ query: '  loa ', offset: 0 });
     expect(h.calls.or).toEqual(['name.ilike."%loa%",code.ilike."%loa%"']);
     await dal.searchAssetPickerOptions({ query: '50%_off', offset: 0 });
-    expect(h.calls.or[1]).toBe('name.ilike."%50\\%\\_off%",code.ilike."%50\\%\\_off%"');
+    expect(h.calls.or[1]).toBe('name.ilike."%50\\\\%\\\\_off%",code.ilike."%50\\\\%\\\\_off%"');
   });
 
   it('the rented-only scope adds exactly the ownership filter the rental invoice check page had', async () => {

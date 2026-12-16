@@ -189,13 +189,13 @@ describe('AC-EXP-050 list', () => {
   it('AC-3287 searches claim number and title on the server before page and count', async () => {
     h.result.value = { data: [], error: null };
     await listExpenseClaimsPage({ search: '50%_off' }, 4);
-    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\%\\_off%",title.ilike."%50\\%\\_off%"']);
+    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\\\%\\\\_off%",title.ilike."%50\\\\%\\\\_off%"']);
     expect(h.calls.range).toEqual([[150, 200]]);
 
     h.calls.or.length = 0;
     h.result.value = { count: 7, error: null } as never;
     await expect(countExpenseClaims({ search: '50%_off' })).resolves.toBe(7);
-    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\%\\_off%",title.ilike."%50\\%\\_off%"']);
+    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\\\%\\\\_off%",title.ilike."%50\\\\%\\\\_off%"']);
   });
   it('AC-3287 exports every filtered claim past the REST cap with a stable keyset scan', async () => {
     h.query.table = 'expense_claims';
@@ -208,8 +208,8 @@ describe('AC-EXP-050 list', () => {
     expect(h.query.reads).toHaveLength(2);
     expect(h.query.reads.map((read) => read.cursor)).toEqual([null, '00999']);
     expect(h.calls.or).toEqual([
-      'claim_number.ilike."%North 50\\%\\_off%",title.ilike."%North 50\\%\\_off%"',
-      'claim_number.ilike."%North 50\\%\\_off%",title.ilike."%North 50\\%\\_off%"',
+      'claim_number.ilike."%North 50\\\\%\\\\_off%",title.ilike."%North 50\\\\%\\\\_off%"',
+      'claim_number.ilike."%North 50\\\\%\\\\_off%",title.ilike."%North 50\\\\%\\\\_off%"',
     ]);
   });
   it('AC-PAGE-012 a failed count throws instead of reporting a total', async () => {
