@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,16 +6,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 /** AC-SRC-001/002 and AC-ARA-004: the crew / person / rate-area choice on a site report. */
 const h = vi.hoisted(() => ({
   crews: [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }] as unknown[],
+  crewRead: {} as { data?: unknown[]; isPending?: boolean; isError?: boolean },
   people: [{ id: 'p1', name: 'Sari', code: 'P-1' }] as unknown[],
   lists: { areas: [] as unknown[], liveAreas: [] as unknown[] },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
-vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
+vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews, ...h.crewRead }) }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({ useWorkOrderLists: () => h.lists }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: { listLinkPeople: async () => h.people } } }));
 
 import { SiteReportWho } from './SiteReportWho';
 
+afterEach(() => { h.crewRead = {}; });
 
 const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: RegExp) => {
   await user.click(screen.getByRole('combobox', { name: field }));
@@ -103,5 +105,16 @@ describe('SiteReportWho', () => {
     renderIt({ crewId: 'c1', personId: '', areaId: '' }, false);
     expect(screen.getByRole('combobox', { name: 'Crew' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveTextContent('CR-1 · Pipe crew');
+  });
+
+  it('a read-only report keeps its selected crew visible and locked when the crew read fails', () => {
+    h.crewRead = { data: undefined, isPending: false, isError: true };
+    const onChange = renderIt({ crewId: 'c1', personId: '', areaId: '' }, false);
+    const picker = screen.getByRole('combobox', { name: 'Crew' });
+    expect(picker).toHaveTextContent('Saved crew (could not load details)');
+    expect(picker).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear crew' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
