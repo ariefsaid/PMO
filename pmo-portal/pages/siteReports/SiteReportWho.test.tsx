@@ -64,6 +64,21 @@ describe('SiteReportWho', () => {
     expect(onChange).toHaveBeenCalledWith({ personId: 'p1' });
   });
 
+  it('keyboard: the crew picker opens, a choice is made and focus is back on the control; Escape closes without choosing', async () => {
+    const onChange = renderIt({ crewId: '', personId: '', areaId: '' });
+    const user = userEvent.setup();
+    const crew = screen.getByRole('combobox', { name: 'Crew' });
+    crew.focus();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('option', { name: /Pipe crew/ }));
+    expect(onChange).toHaveBeenCalledWith({ crewId: 'c1', personId: '' });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Crew' })));
+    onChange.mockClear();
+    await user.click(screen.getByRole('combobox', { name: 'Crew' }));
+    await user.keyboard('{Escape}');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('AC-ARA-005 an organisation with no areas sees no area choice', () => {
     renderIt({ crewId: '', personId: '', areaId: '' });
     expect(screen.queryByRole('combobox', { name: 'Rate area' })).toBeNull();
