@@ -182,7 +182,7 @@
     "component": "config:project",
     "line": 31,
     "status": "advisory",
-    "rule": "growing-native-select"
+    "rule": "filter-renderer-unresolved"
    },
    {
     "component": "config:status",

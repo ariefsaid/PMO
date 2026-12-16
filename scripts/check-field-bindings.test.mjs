@@ -37,7 +37,7 @@ test('indirect growing lists are found through an alias, a wrapper, generated co
   assert.ok(adv.some((r) => r.via.includes('alias:Pick')));
   assert.ok(adv.some((r) => r.via.includes('wrapper:WorkItemSelect')));
   assert.ok(adv.some((r) => r.via.includes('generated')));
-  assert.ok(adv.some((r) => r.via.includes('config')));
+  assert.ok(res.records.some((r) => r.via.includes('config') && r.rule === 'filter-renderer-unresolved'));
   assert.equal(res.counts.invalid, 0);
 });
 
@@ -331,4 +331,108 @@ test('a container that starts taking a field binding cannot be dismissed as a wr
   const wrapper = result.records.find((r) => r.component === 'CloseoutBody');
   assert.equal(wrapper?.status, 'unknown');
   assert.notEqual(wrapper.rule, 'wrapper-not-control');
+});
+
+const FLOATS = 'pmo-portal/pages/ImprestFloats.tsx';
+const MATERIALS = 'pmo-portal/pages/MaterialRequests.tsx';
+const REVIEW = 'pmo-portal/pages/TimesheetReview.tsx';
+const ON_HAND = 'pmo-portal/pages/stock/StockOnHand.tsx';
+const FILTER_CHIPS = 'pmo-portal/pages/lists/ListFilterChips.tsx';
+const FILTER_EDITORS = 'pmo-portal/src/components/reui/filters/filters-editors.tsx';
+const filterFiles = [FLOATS, MATERIALS, REVIEW, ON_HAND];
+const scanReadFilters = (edits) => scanPreferences(edits, filterFiles);
+const provedFilters = (result) => result.records.filter((r) => r.usage === 'read-filter');
+
+test('four configured fields prove the shared searchable renderer and retain their URL filter IDs', () => {
+  const result = scanReadFilters();
+  const records = provedFilters(result);
+  assert.equal(records.length, 4);
+  assert.ok(records.every((r) => r.status === 'ok' && r.rule === 'searchable-read-filter' &&
+    r.searchMode === 'local' && r.stores === 'id' && r.dependsOn.includes(FILTER_EDITORS)));
+  assert.ok(result.records.some((r) => r.file === FLOATS && r.status === 'ok' &&
+    r.keys.includes('projectId') && r.usage === undefined));
+});
+
+test('a select configuration advises when the shared default or an explicit override disables search', () => {
+  for (const [file, from, to] of [
+    [FILTER_EDITORS, 'searchable={field.searchable ?? true}', 'searchable={field.searchable ?? false}'],
+    [FILTER_CHIPS, 'options: def.options ?? [],', 'options: def.options ?? [], searchable: false,'],
+    [FILTER_EDITORS, '!searchable && "sr-only"', 'searchable && "sr-only"'],
+  ]) {
+    const records = provedFilters(scanReadFilters({ [file]: (source) => replaceSource(source, from, to) }));
+    assert.equal(records.length, 4);
+    assert.ok(records.every((r) => r.status === 'advisory'), file);
+  }
+  const explicitlyEnabled = provedFilters(scanReadFilters({
+    [FILTER_CHIPS]: (source) => replaceSource(source, 'options: def.options ?? [],', 'options: def.options ?? [], searchable: true,'),
+    [FILTER_EDITORS]: (source) => replaceSource(source, 'searchable={field.searchable ?? true}', 'searchable={field.searchable ?? false}'),
+  }));
+  assert.equal(explicitlyEnabled.length, 4);
+  assert.ok(explicitlyEnabled.every((r) => r.status === 'ok'));
+  const forwarded = provedFilters(scanReadFilters({
+    [FILTER_CHIPS]: (source) => replaceSource(source, 'options: def.options ?? [],', 'options: def.options ?? [], searchable: def.searchable,'),
+    [ON_HAND]: (source) => replaceSource(source, "key: 'warehouse', label:", "key: 'warehouse', searchable: false, label:"),
+  }));
+  assert.equal(forwarded.find((r) => r.file === ON_HAND)?.rule, 'filter-search-disabled');
+  assert.equal(forwarded.filter((r) => r.status === 'ok').length, 3);
+});
+
+test('a wrong renderer or unsupported editor override leaves the declared configuration open', () => {
+  for (const [file, from, to] of [
+    [MATERIALS, '<ListFilterChips', '<OtherFilter'],
+    [FILTER_CHIPS, 'options: def.options ?? [],', "options: def.options ?? [], editor: 'text',"],
+    [FILTER_EDITORS, 'select: FilterSelectEditor', 'select: FilterTextEditor'],
+  ]) {
+    const records = provedFilters(scanReadFilters({ [file]: (source) => replaceSource(source, from, to) }));
+    assert.ok(records.some((r) => r.file === MATERIALS && r.status === 'advisory' && r.rule === 'filter-renderer-unresolved'));
+  }
+});
+
+test('declared read filters detect lost options, a different source and a label used instead of an ID', () => {
+  for (const [file, from, to, status, rule] of [
+    [ON_HAND, 'options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))', '', 'unknown', 'filter-options-unresolved'],
+    [MATERIALS, "useAllWorkOrders(view === 'all')", 'useProjectPickerOptions()', 'invalid', 'wrong-filter-source'],
+    [REVIEW, 'value: p.id, label: projectDisplayName(p)', 'value: p.name, label: projectDisplayName(p)', 'invalid', 'wrong-filter-value'],
+    [REVIEW, "project: next.project ?? ''", "project: next.person ?? ''", 'invalid', 'wrong-filter-value'],
+  ]) {
+    const r = provedFilters(scanReadFilters({ [file]: (source) => replaceSource(source, from, to) })).find((row) => row.file === file);
+    assert.equal(r?.status, status);
+    assert.equal(r?.rule, rule);
+  }
+});
+
+test('a declared code-based read filter can coexist with an invalid code written as a record ID', () => {
+  const file = 'pmo-portal/pages/ReadFilterFixture.tsx';
+  const options = '(warehouses.data ?? []).map((w) => ({ value: w.code, label: w.name }))';
+  const { readFilter } = loadMeanings().bindings.find((b) => b.file === ON_HAND && b.readFilter);
+  const declared = loadMeanings();
+  declared.bindings.push({ file, key: 'warehouse', readFilter: {
+    ...readFilter, owner: 'ReadFilterFixture', local: 'warehouseCode', options, stores: 'label',
+    read: ['rows.filter((row) => row.warehouseCode === warehouseCode)'],
+  } });
+  const fixture = `import { ListPage } from '@/src/components/templates/ListPage';
+    import { ListFilterChips } from '@/pages/lists/ListFilterChips';
+    import { useStockWarehouses } from '@/src/hooks/useStock';
+    import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+    import { SelectField } from '@/src/components/blocks/fields';
+    const ReadFilterFixture = () => {
+      const { values, setFilters } = useUrlFilters(['warehouse']);
+      const warehouseCode = values.warehouse;
+      const warehouses = useStockWarehouses(false);
+      const visible = rows.filter((row) => row.warehouseCode === warehouseCode);
+      return <ListPage filterBuilder={<ListFilterChips
+        defs={[{ key: 'warehouse', kind: 'select', options: ${options} }]}
+        values={{ warehouse: warehouseCode }} onChange={(next) => setFilters({ warehouse: next.warehouse ?? '' })} />}>
+          <SelectField value={warehouseId} onChange={setWarehouseId} options={${options}} />
+        </ListPage>;
+    };`;
+  const reader = makeReader();
+  const result = run({ meanings: declared, files: [file], reader: {
+    ...reader, read: (path) => path === file ? fixture : reader.read(path),
+  } });
+  assert.deepEqual(result.errors, []);
+  const filter = provedFilters(result)[0];
+  assert.equal(filter?.rule, 'searchable-read-filter');
+  assert.equal(filter?.stores, 'label');
+  assert.equal(result.records.find((r) => r.component === 'SelectField')?.rule, 'label-saved-as-id');
 });

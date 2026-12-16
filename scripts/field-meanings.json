@@ -693,9 +693,89 @@
           "onSubmitBuiltIn(user, values.builtIn === '' ? null : values.builtIn)"
         ]
       }
+    },
+    {
+      "file": "pmo-portal/pages/ImprestFloats.tsx",
+      "key": "project",
+      "readFilter": {
+        "owner": "ImprestFloatsPage",
+        "source": "useProjectPickerOptions",
+        "sourceFile": "pmo-portal/src/hooks/useProjects.ts",
+        "entity": "project",
+        "stores": "id",
+        "local": "projectId",
+        "options": "projectOptions.map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError }))",
+        "sourceCall": "const projectsQuery = useProjectPickerOptions();",
+        "optionFlow": [
+          "const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);"
+        ],
+        "read": [
+          "useImprestFloatPages(page, filters)",
+          "projectId ? { projectId } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/MaterialRequests.tsx",
+      "key": "workOrderId",
+      "readFilter": {
+        "owner": "MaterialRequestsPage",
+        "source": "useAllWorkOrders",
+        "sourceFile": "pmo-portal/src/hooks/useWorkOrders.ts",
+        "entity": "workOrder",
+        "stores": "id",
+        "local": "workOrderId",
+        "options": "workOrderOptions.map((option) => ({ ...option, disabled: workOrdersQuery.isPending || workOrdersQuery.isError }))",
+        "sourceCall": "const workOrdersQuery = useAllWorkOrders(view === 'all');",
+        "optionFlow": [
+          "const workOrderOptions = useMemo(() => (workOrdersQuery.data ?? []).map((workOrder) => ({ value: workOrder.id, label: [workOrder.wo_number, workOrder.title].filter(Boolean).join(' · ') })), [workOrdersQuery.data]);"
+        ],
+        "read": [
+          "useMaterialRequestPages(filter, page, view === 'all')",
+          "workOrderId ? { workOrderId } : {}"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/TimesheetReview.tsx",
+      "key": "project",
+      "readFilter": {
+        "owner": "TimesheetReviewPage",
+        "source": "useProjectPickerOptions",
+        "sourceFile": "pmo-portal/src/hooks/useProjects.ts",
+        "entity": "project",
+        "stores": "id",
+        "local": "projectId",
+        "options": "projectOptions.filter((option) => option.value).map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError }))",
+        "sourceCall": "const projectsQuery = useProjectPickerOptions();",
+        "optionFlow": [
+          "const projectOptions = useMemo(() => { const projects = projectsQuery.data ?? []; return [{ value: '', label: t('timesheets:review.allProjects', 'All projects') }, ...projects.map((p) => ({ value: p.id, label: projectDisplayName(p) }))]; }, [projectsQuery.data, t]);"
+        ],
+        "read": [
+          "projectId && !sheet.entries.some((e) => e.project_id === projectId)"
+        ]
+      }
+    },
+    {
+      "file": "pmo-portal/pages/stock/StockOnHand.tsx",
+      "key": "warehouse",
+      "readFilter": {
+        "owner": "StockOnHand",
+        "source": "useStockWarehouses",
+        "sourceFile": "pmo-portal/src/hooks/useStock.ts",
+        "entity": "warehouse",
+        "stores": "id",
+        "local": "warehouseId",
+        "options": "(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))",
+        "sourceCall": "const warehouses = useStockWarehouses(false);",
+        "read": [
+          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !belowOnly)",
+          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, belowOnly)"
+        ]
+      }
     }
   ],
-  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source. A bounded choice binds the caller’s tiers and key destination to a verified finite catalogue and its option builder.",
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition. Asset picker bindings name each caller and expected eligibility and ID flow. The shared binding checks the server search against the equipment repository and register source. A bounded choice binds the caller’s tiers and key destination to a verified finite catalogue and its option builder. Read filters name the renderer, allowed option source, selected value and read destination separately from record writes.",
   "numeric": {
     "keys": [
       "quantity",
@@ -754,5 +834,13 @@
       "groups": "BUILT_IN_ROLE_TIERS",
       "options": "[{ value: '', label: none }, ...tiers.flatMap((tier) => [{ value: `__${tier}`, label: tierLabel[tier], disabled: true }, ...BUILT_IN_ROLES.filter((role) => role.tier === tier).map((role) => ({ value: role.key, label: roleName(role.key) }))])]"
     }
+  },
+  "readFilterRenderer": {
+    "chips": "pmo-portal/pages/lists/ListFilterChips.tsx",
+    "page": "pmo-portal/src/components/templates/ListPage.tsx",
+    "filters": "pmo-portal/src/components/reui/filters/filters.tsx",
+    "editor": "pmo-portal/src/components/reui/filters/filters-editors.tsx",
+    "host": "pmo-portal/src/components/reui/filters/filters-chip.tsx",
+    "options": "pmo-portal/src/components/reui/filters/filters-lib.tsx"
   }
 }
