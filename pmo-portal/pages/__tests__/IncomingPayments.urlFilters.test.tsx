@@ -111,7 +111,7 @@ it('offers separately selectable customer identities when company names are the 
 
   await user.click(screen.getByRole('button', { name: 'Add filter' }));
   await user.click(await screen.findByRole('option', { name: 'Customer' }));
-  await user.click(await screen.findByRole('option', { name: 'is', exact: true }));
+  await user.click(await screen.findByRole('option', { name: /^is$/ }));
 
   const choices = await screen.findAllByRole('option', { name: /Acme Energy/ });
   expect(choices).toHaveLength(2);
@@ -173,7 +173,7 @@ it('can clear an unavailable customer scope without showing its identifier', asy
   expect(filters().getByText('Customer unavailable')).toBeInTheDocument();
   expect(screen.queryByText(absentId)).not.toBeInTheDocument();
   expect(screen.queryByText('RCV-2610070001')).not.toBeInTheDocument();
-  await user.click(filters().getByRole('button', { name: 'Customer filter options', exact: true }));
+  await user.click(filters().getByRole('button', { name: /^Customer filter options$/ }));
   await user.click(await screen.findByRole('menuitem', { name: 'Remove filter' }));
 
   expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=Acme');
