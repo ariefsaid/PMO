@@ -1,8 +1,8 @@
-// @e2e-isolation: self-isolated — owns its Engineer login, 27 look-alike projects and 27 look-alike machines (plus one archived machine and one finished project as eligibility decoys); removes them in finally.
+// @e2e-isolation: self-isolated — owns its Engineer login, 27 look-alike projects and 27 look-alike machines (plus one archived machine and one Declined project as eligibility decoys); removes them in finally.
 // JOB-3551-EQH An Engineer logs equipment hours from the normal entry (sign in, Equipment in the side navigation, Hours log), with no direct route.
 // The familiar name matches 27 projects and 27 machines, so the wanted one sits past the first server page of 25 in each picker (name/code order).
 // The Engineer first types the familiar name (page is full, wanted row absent), then the distinguishing code, and the server search reaches it.
-// Decoys must never be offered: an archived machine and a finished project share the code prefix. The machine is an hours machine, so the stored unit is hours.
+// Decoys must never be offered: an archived machine and a Declined project share the code prefix. The machine is an hours machine, so the stored unit is hours.
 // One explicit failure and correction: 25 hours is refused in words (one entry holds at most 24 hours) and stores nothing; 7.5 is then saved.
 // Stored readback (service role): project id, machine id, work date (organisation day), quantity, unit, author. Then reload: the same row and value come back.
 // Not proven here: the approval step (another job), and the 25-row page size itself (unit tests own it); this spec only needs the match count to exceed it.
@@ -39,8 +39,8 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
     ).select('id, name, code'));
     projectIds = projects.map((p) => p.id as string);
     const wantedProject = projects.find((p) => (p.name as string).endsWith(` ${pad(COUNT)}`))!;
-    const decoyProject = need('finished project', await svc.from('projects').insert({
-      org_id: ORG_ID, name: `${familiarProject} 99`, code: `QR${run}99`, status: 'Completed', project_manager_id: PM_ID,
+    const decoyProject = need('declined project', await svc.from('projects').insert({
+      org_id: ORG_ID, name: `${familiarProject} 99`, code: `QR${run}99`, status: 'Declined', project_manager_id: PM_ID,
     }).select('id').single());
     extraProjects.push(decoyProject.id as string);
 
@@ -74,7 +74,7 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
     await expect(page.getByRole('option')).toHaveCount(1, { timeout: 20_000 });
     await page.getByRole('option', { name: new RegExp(escape(wantedAsset.code as string)) }).click();
 
-    // Project picker: same, with the client code; the finished look-alike is never offered.
+    // Project picker: same, with the client code; the Declined look-alike is never offered (the picker offers on-hand and internal projects only).
     await page.getByRole('combobox', { name: 'Project' }).click();
     const projectSearch = page.getByRole('combobox', { name: /search/i });
     await projectSearch.fill(familiarProject);
