@@ -10,10 +10,11 @@ const h = vi.hoisted(() => ({
   people: [{ id: 'p1', name: 'Roster person', code: 'P-1' }] as unknown[],
   projects: { data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }] as unknown[] | undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn() },
   wo: vi.fn(), orderById: vi.fn(),
+  crewRead: { data: undefined as unknown[] | undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn(), isFetched: true } as Record<string, unknown>,
   crews: [{ id: 'c1', code: 'CR-1', name: 'Other crew', field_controller_id: 'u9' }, { id: 'c2', code: 'CR-2', name: 'Own crew', field_controller_id: 'u1' }] as unknown[],
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
-vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
+vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => h.crewRead }));
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: h.projects.data ?? [], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({ useDailySiteReportMutations: () => ({ save: { mutateAsync: h.save, isPending: false } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
@@ -59,6 +60,7 @@ const order = () => screen.getByRole('combobox', { name: /Work order/ });
 const readyOrder = () => waitFor(() => { expect(order()).toBeEnabled(); return order(); });
 const ISSUED = [{ id: 'w1', wo_number: 'WO-1', title: 'Pipe run', status: 'Issued' }];
 beforeEach(() => {
+  h.crewRead = { data: h.crews, isPending: false, isError: false, isFetching: false, isFetched: true, refetch: vi.fn() };
   h.userId = 'u1'; h.save = vi.fn().mockResolvedValue('r1'); window.localStorage.clear();
   h.projects = { data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }], isPending: false, isError: false, isFetching: false, refetch: vi.fn() };
   h.wo = vi.fn(async () => ISSUED);
@@ -98,6 +100,49 @@ describe('NewSiteReportDialog crew', () => {
 });
 
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+
+describe('NewSiteReportDialog crew read states', () => {
+  const view = () => render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+
+  it('while crews load the Crew picker stays and says loading', async () => {
+    h.crewRead = { ...h.crewRead, data: undefined, isPending: true, isFetched: false };
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('combobox', { name: /Crew/ }));
+    expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+  });
+
+  it('a failed crew read is said beside the field with a Retry, and the picker offers Retry too', async () => {
+    const refetch = vi.fn();
+    h.crewRead = { ...h.crewRead, data: undefined, isPending: false, isError: true, refetch };
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load crews.");
+    await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('combobox', { name: /Crew/ }));
+    const retries = await screen.findAllByRole('button', { name: 'Retry' });
+    await user.click(retries[retries.length - 1]);
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a loaded empty crew list hides the picker', () => {
+    h.crewRead = { ...h.crewRead, data: [] };
+    view();
+    expect(screen.queryByRole('combobox', { name: /Crew/ })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('when the read recovers, the foreman default crew applies', async () => {
+    h.crewRead = { ...h.crewRead, data: undefined, isPending: false, isError: true };
+    const v = view();
+    expect(screen.getByRole('combobox', { name: /Crew/ })).not.toHaveTextContent('Own crew');
+    h.crewRead = { data: h.crews, isPending: false, isError: false, isFetching: false, isFetched: true, refetch: vi.fn() };
+    v.rerender(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(await screen.findByRole('combobox', { name: /Crew/ })).toHaveTextContent('Own crew');
+  });
+});
 
 describe('NewSiteReportDialog choice lists (#3546)', () => {
   it('searches beyond the first page and keeps only orders for the current project', async () => {

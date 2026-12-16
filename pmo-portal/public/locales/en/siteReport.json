@@ -205,7 +205,8 @@
     "peopleError": "Couldn't load people.",
     "retryPeople": "Retry",
     "startOver": "Start over",
-    "loadingCrew": "Loading crew…"
+    "loadingCrew": "Loading crew…",
+    "crewsError": "Couldn't load crews."
   },
   "newReport": "New report",
   "note": {

@@ -199,10 +199,13 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
           }}
         />
         <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()} />
-        {(crews.data ?? []).length > 0 && (
-          <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []} read={{ pending: false, error: false, retry: () => undefined }}
+        {/* A loaded empty list hides the picker (no crews to choose); a pending or failed read keeps it, with its own loading or Retry. */}
+        {(crews.isPending || crews.isError || (crews.data ?? []).length > 0) && (<>
+          <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []}
+            read={{ pending: crews.isPending, error: crews.isError, retry: () => { if (!crews.isFetching) void crews.refetch(); } }}
             onChange={(v) => { setPickedCrew(v); if (v) setPickedPerson(''); }} />
-        )}
+          {crews.isError && feedback(crewField, crews, t('new.crewsError', "Couldn't load crews."), t('new.loadingCrew', 'Loading crew…'))}
+        </>)}
         <PersonPicker id={personField} value={pickedPerson} people={people.data ?? []}
           read={{ pending: people.isPending, error: false, retry: () => undefined }}
           helper={feedback(personField, people, t('new.peopleError', "Couldn't load people."), t('new.loadingPeople', 'Loading people…'))}

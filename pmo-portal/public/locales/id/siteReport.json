@@ -205,7 +205,8 @@
     "peopleError": "Daftar orang tidak dapat dimuat.",
     "retryPeople": "Coba lagi",
     "startOver": "Mulai dari awal",
-    "loadingCrew": "Memuat regu…"
+    "loadingCrew": "Memuat regu…",
+    "crewsError": "Tidak bisa memuat regu."
   },
   "newReport": "Laporan baru",
   "note": {
