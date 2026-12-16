@@ -4299,4 +4299,21 @@ An item is open (no record), waiting (a record with an expected date or a reason
 
 ## OD-CI-PROOF-1 — One dispatched full CI run proves an integration branch; CI confirms, it does not discover (owner, 2026-12-01)
 
+The pre-PR full-run requirement below is superseded by the 10–11 December CI policy and
+OD-DEV-DELIVERY-20261216. Retain this entry as the historical ruling.
+
 An integration branch is proven by one dispatched full, sharded CI run (`scripts/ci-e2e.sh <branch> --full`) before its PR to dev. CI confirms the proof already run; it does not discover a branch's state, and a push made to find out is the mistake. A timeout red is a speed signal: diagnose it from the trace and file the slowness, never widen a timeout to go green or merge a timing-only red. Cut CI minutes by removing duplicate work, not by testing on CI. Supersedes the timing-only wording in OD-CI-REDESIGN-LANE and the one-browser-run proof in DD-R1215-6.
+
+## OD-DEV-DELIVERY-20261216 — The release agent merges CI-green dev work, then verifies integrated dev (owner, 2026-12-16)
+
+After the fast proof and required CI pass on the exact PR head, the designated release agent
+merges to dev without coordinator confirmation or a general box-browser gate. Pin the resulting
+dev revision and run the integrated browser suite against its matching schema. Browser failures
+are fixed in a later batch. Keep the first browser run for a new journey, protected-change
+reviews, proof requirements, CI round limits and frozen batches. Diagnose a red from its actual
+failure condition before another corrective push; an isolated pass does not waive a CI failure.
+
+Dev delivery and main readiness are separate. The applicable browser, schema, UX and performance
+acceptance evidence is still required for release, and merging to main still needs the owner's
+authorization. Production requires separate explicit production authorization. This ruling
+supersedes any earlier instruction requiring both CI and general box proof before a dev merge.
