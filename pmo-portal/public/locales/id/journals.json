@@ -70,6 +70,7 @@
     "taxDeposit": "Setoran pajak"
   },
   "list": {
+    "origin": "Sumber",
     "emptySub": "Jurnal untuk tanggal yang dipilih akan muncul di sini.",
     "searchPlaceholder": "Cari jurnal…",
     "searchAria": "Cari jurnal",

@@ -233,6 +233,7 @@
     "applyRefused": "No tasks were created"
   },
   "detail": {
+    "loadingTitle": "Task",
     "notFoundTitle": "Task not found",
     "notFoundHint": "This task does not exist or you do not have permission to view it.",
     "backToTasks": "Back to tasks",
