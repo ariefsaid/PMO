@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import React from 'react';
 
-const h = vi.hoisted(() => ({ eligibility: 'pending' as 'pending' | 'eligible', listeners: new Set<() => void>(), ownershipCalls: 0 }));
+const h = vi.hoisted(() => ({ eligibility: 'pending' as 'pending' | 'eligible', listeners: new Set<() => void>(), ownershipCalls: 0, focusReturnCalls: 0 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ role: 'Admin', currentUser: { id: 'u1', org_id: 'o1' } }) }));
 vi.mock('@/src/hooks/useDemoEligibility', () => ({
   useDemoEligibility: () => React.useSyncExternalStore(
@@ -11,6 +11,7 @@ vi.mock('@/src/hooks/useDemoEligibility', () => ({
   ),
 }));
 vi.mock('@/src/hooks/useOwnershipCacheSync', () => ({ useOwnershipCacheSync: () => { h.ownershipCalls += 1; } }));
+vi.mock('@/src/lib/ui/openerFocus', () => ({ useOpenerFocusReturn: () => { h.focusReturnCalls += 1; } }));
 
 import { ShellSyncs, EligibleImpersonationProvider } from './ShellSyncs';
 
@@ -31,5 +32,6 @@ describe('shell perf: network hooks live in leaves, not in the provider chain ro
     const { container } = render(<ShellSyncs />);
     expect(container).toBeEmptyDOMElement();
     expect(h.ownershipCalls).toBe(1);
+    expect(h.focusReturnCalls).toBe(1);
   });
 });

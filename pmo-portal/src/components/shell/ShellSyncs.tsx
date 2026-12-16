@@ -5,6 +5,7 @@ import { useOwnershipCacheSync } from '@/src/hooks/useOwnershipCacheSync';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAfterFirstData } from './afterFirstDataContext';
 import { useOrgPlanGroup } from '@/src/hooks/useOrgPlanGroup';
+import { useOpenerFocusReturn } from '@/src/lib/ui/openerFocus';
 
 /** Analytics metadata is optional chrome and must not compete with the opening route. */
 export const AnalyticsPlanSync: React.FC = () => {
@@ -20,6 +21,8 @@ export const AnalyticsPlanSync: React.FC = () => {
  */
 export const ShellSyncs: React.FC = () => {
   useOwnershipCacheSync(useAfterFirstData());
+  // #3591: Cancel, Back or a breadcrumb return puts focus back on the control that left the screen.
+  useOpenerFocusReturn();
   return null;
 };
 
