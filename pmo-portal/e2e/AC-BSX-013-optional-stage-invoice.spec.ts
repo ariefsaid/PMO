@@ -9,7 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { userClient } from './support/stockFixture';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -134,7 +134,7 @@ test('AC-BSX-013 an optional stage is marked not needed with a reason, and the c
   await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
-  await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);
+  await pickComboboxOption(claimForm, page, /^(Bills|Menagih)$/i, exactly(workOrderNumber));
   await claimForm.getByLabel(/SURVEY/).fill('4');
   await claimForm.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
   const evidenceForm = page.getByRole('dialog');

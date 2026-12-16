@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — unique contact name + subject (Date.now()), admin creates contact + logs Call activity; no seed coupling.
 import { test, expect, type Page } from '@playwright/test';
-import { login } from './helpers';
+import { login, pickComboboxOption } from './helpers';
 
 /**
  * AC-CRM-032  CRM Contacts + activity — real user journey (binding BDD authoring principle).
@@ -50,10 +50,9 @@ test(
 
     // ── Step 2: fill name + pick a company → save ────────────────────────────
     await dialog.getByLabel(/full name/i).fill(name);
-    // The Company field is a native <select>; pick a named seed company, never the first option (the list is
+    // The Company field is a searchable picker; pick a named seed company, never the first option (the list is
     // shared, and a parallel journey's own company can sort first and be removed before Create).
-    const companySelect = dialog.getByLabel(/^Company/i);
-    await companySelect.selectOption({ label: 'Meridian Steelworks' });
+    await pickComboboxOption(dialog, page, /^Company/i, /^Meridian Steelworks/);
     await dialog.getByRole('button', { name: /create contact/i }).click();
 
     // GOAL ORACLE (create): modal closes; the new row is in the list.
