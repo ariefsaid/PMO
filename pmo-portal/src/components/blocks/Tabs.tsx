@@ -1,11 +1,50 @@
 import { useTranslation } from 'react-i18next';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Tabs as LibraryTabs, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { scrollBehavior } from '@/src/lib/motion';
 import { Link, NavLink, useLocation } from 'react-router';
+import { Menu } from '@/src/components/shadcn/menu';
+import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
+
+/** Below this width a line strip keeps the tabs that fit, the active one always, and lists the rest under More. */
+const NARROW_QUERY = '(max-width: 639px)';
+/** Room kept for the More button before it has been measured. */
+const MORE_FALLBACK_WIDTH = 88;
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.(NARROW_QUERY).matches));
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const query = window.matchMedia(NARROW_QUERY);
+    setNarrow(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setNarrow(event.matches);
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, []);
+  return narrow;
+}
+
+/**
+ * #3591: which tabs fit beside More. The active tab always shows; the others follow in their own order
+ * until the room runs out. `null` means every tab fits (or the widths are not measured yet).
+ */
+export function fitTabs(values: string[], active: string, widths: Map<string, number>, room: number, moreWidth: number): string[] | null {
+  const total = values.reduce((sum, value) => sum + (widths.get(value) ?? 0), 0);
+  if (total <= room) return null;
+  const shown = new Set([active]);
+  let used = widths.get(active) ?? 0;
+  for (const value of values) {
+    if (value === active) continue;
+    const width = widths.get(value) ?? 0;
+    if (used + width > room - moreWidth) break;
+    shown.add(value);
+    used += width;
+  }
+  return values.filter((value) => shown.has(value));
+}
 
 export interface TabItem<V extends string = string> {
   value: V;
@@ -130,6 +169,14 @@ export function Tabs<V extends string = string>({
   // registration, leaving this strip's own targeted reveal to handle deep links.
   const [registered, setRegistered] = useState(false);
   useEffect(() => setRegistered(true), []);
+  const { t: translate } = useTranslation('ui');
+  const narrow = useNarrow();
+  const fitsOverflow = narrow && !segmented && !isToggle;
+  const fitRef = useRef<HTMLDivElement>(null);
+  const tabWidths = useRef(new Map<string, number>());
+  const moreWidth = useRef(MORE_FALLBACK_WIDTH);
+  const [room, setRoom] = useState(0);
+  const [shown, setShown] = useState<string[] | null>(null);
 
   const syncOverflow = useCallback(() => {
     const list = listRef.current;
@@ -176,6 +223,35 @@ export function Tabs<V extends string = string>({
   const mounted = useRef(false);
   // Translated labels and arriving counts/details can widen tabs without resizing the strip.
   const widths = items.map((item) => `${item.label}\u0000${item.count ?? ''}\u0000${item.detail ?? ''}`).join('|');
+  // A changed label or count changes a tab's width: measure every tab again.
+  useEffect(() => { tabWidths.current.clear(); setShown(null); }, [widths]);
+  useEffect(() => {
+    const element = fitRef.current;
+    if (!fitsOverflow || !element) return undefined;
+    const measure = () => setRoom(element.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => observer?.disconnect();
+  }, [fitsOverflow]);
+  useLayoutEffect(() => {
+    if (!fitsOverflow) { setShown(null); return; }
+    const element = fitRef.current;
+    if (!element) return;
+    element.querySelectorAll<HTMLElement>('[role="tab"][data-value]').forEach((tab) => {
+      if (tab.offsetWidth > 0) tabWidths.current.set(tab.dataset.value as string, tab.offsetWidth);
+    });
+    const more = element.querySelector<HTMLElement>('[data-tabs-more]');
+    if (more && more.offsetWidth > 0) moreWidth.current = more.offsetWidth;
+    const values = items.map((item) => item.value as string);
+    if (values.some((v) => !tabWidths.current.has(v))) {
+      // Not every tab has been on screen yet: show them all for one pass so each can be measured.
+      setShown((current) => (current === null ? current : null));
+      return;
+    }
+    const next = fitTabs(values, value, tabWidths.current, room || element.clientWidth, moreWidth.current);
+    setShown((current) => (current?.join('|') === next?.join('|') ? current : next));
+  }); // eslint-disable-line react-hooks/exhaustive-deps -- measures after every render; state updates are guarded
   revealActive.current = () => {
     const list = listRef.current;
     if (!list) return;
@@ -275,7 +351,7 @@ export function Tabs<V extends string = string>({
 
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
-    <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-4')}>
+    <div ref={fitRef} data-tabs-fit="" className={cn('relative min-w-0', fitsOverflow && 'flex items-stretch', wrapperClassName ?? 'mb-4')}>
     {showScrollCue && overflow.left && <TabScrollCue direction="left" surface={cueSurface} className={cueWidths.leftCut ? (cueSurface === 'card' ? 'bg-card bg-none' : 'bg-surface-canvas bg-none') : undefined} width={cueWidths.left} onClick={() => nudge(-1)} />}
     <TabsList
       variant={segmented ? 'default' : 'line'}
@@ -294,7 +370,7 @@ export function Tabs<V extends string = string>({
         className,
       )}
     >
-      {items.map((t) => {
+      {(shown ? items.filter((item) => shown.includes(item.value)) : items).map((t) => {
         const active = t.value === value;
         const showCount = t.count != null && (t.count > 0 || showZeroCounts);
         const trigger = (
@@ -334,6 +410,27 @@ export function Tabs<V extends string = string>({
         return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{trigger}</span> : trigger;
       })}
     </TabsList>
+    {shown && (
+      <Menu.Root>
+        <Menu.Trigger data-tabs-more="" data-testid="tabs-more"
+          className="touch-target inline-flex h-11 flex-none shrink-0 items-center gap-1 border-b border-border px-3 text-sm text-muted-foreground hover:text-foreground">
+          {translate('ui:tabs.more', 'More')}
+          <Icon name="chev" aria-hidden className="size-3.5 rotate-90" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner align="end" sideOffset={4} collisionPadding={12} className="z-50">
+            <Menu.Popup aria-label={translate('ui:tabs.moreSections', 'More sections')} className={cn(menuPopupClass, 'min-w-48')} style={menuPopupOrigin}>
+              {items.filter((item) => !shown.includes(item.value)).map((item) => (
+                <Menu.Item key={item.value} data-value={item.value} className={cn(menuItemClass, 'min-h-10')} onClick={() => onChange(item.value)}>
+                  {item.label}
+                  {item.count != null && (item.count > 0 || showZeroCounts) && <span className="ml-auto tabular text-support text-muted-foreground">{item.count}</span>}
+                </Menu.Item>
+              ))}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    )}
     {showScrollCue && overflow.right && <TabScrollCue surface={cueSurface} className={cueWidths.rightCut ? (cueSurface === 'card' ? 'bg-card bg-none' : 'bg-surface-canvas bg-none') : undefined} width={cueWidths.right} onClick={() => nudge(1)} />}
     </div>
     </LibraryTabs>

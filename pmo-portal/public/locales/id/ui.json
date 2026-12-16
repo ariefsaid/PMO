@@ -5,7 +5,9 @@
     "hideDetails": "Sembunyikan detail",
     "showDetails": "Tampilkan detail",
     "scrollLeft": "Gulir tab ke kiri",
-    "scrollRight": "Gulir tab ke kanan"
+    "scrollRight": "Gulir tab ke kanan",
+    "more": "Lainnya",
+    "moreSections": "Bagian lainnya"
   },
   "table": {
     "settingsView": "Tampilan pengaturan",

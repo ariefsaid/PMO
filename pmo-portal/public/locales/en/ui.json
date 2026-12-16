@@ -5,7 +5,9 @@
     "hideDetails": "Hide details",
     "showDetails": "Show details",
     "scrollLeft": "Scroll tabs left",
-    "scrollRight": "Scroll tabs right"
+    "scrollRight": "Scroll tabs right",
+    "more": "More",
+    "moreSections": "More sections"
   },
   "table": {
     "settingsView": "Settings view",
