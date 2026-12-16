@@ -70,7 +70,7 @@ test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check k
     expect(saved.result.state).toBe('disputed'); expect(saved.created_by).toBe(officer.id);
     await page.reload();
     await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-    await page.getByLabel('Rented machine').selectOption(asset);
+    await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${fx.code} · Hourly crane`), fx.code);
     await page.getByLabel('Hourly rental', { exact: true }).check();
     await expect(page.getByRole('region', { name: 'Saved rental checks' }).getByRole('alert')).toContainText('Supplier billed the 40 broken hours');
   } finally { await fx.cleanup(); }
