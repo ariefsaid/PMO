@@ -33932,6 +33932,7 @@ export type Database = {
         Returns: undefined
       }
       dsr_reverse_stock: { Args: { p_report: string }; Returns: string }
+      discard_own_empty_draft_document: { Args: { p_doc_id: string }; Returns: undefined }
       dsr_save_draft: { Args: { p: Json }; Returns: string }
       dsr_seed_default_lists: { Args: { p_org: string }; Returns: undefined }
       dsr_stock_issue_on: { Args: { p_org: string }; Returns: boolean }

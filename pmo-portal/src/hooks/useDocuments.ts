@@ -120,6 +120,12 @@ export function useDocumentMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
+  // #3515: the failed-upload clean-up. Any role that can add a document may take away its own empty Draft.
+  const discard = useMutation({
+    mutationFn: (id: string) => repositories.document.discardEmptyDraft(id),
+    onSuccess: invalidate,
+  });
+
   // Reference link/unlink over the repository seam: one ordinary UPDATE each, no optimistic
   // overwrite — the register refetches, so a failed collision keeps the row's current source.
   const link = useMutation({
@@ -132,5 +138,5 @@ export function useDocumentMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
-  return { create, update, transition, bulkTransition, refresh: invalidate, remove, link, unlink };
+  return { create, update, transition, bulkTransition, refresh: invalidate, remove, discard, link, unlink };
 }
