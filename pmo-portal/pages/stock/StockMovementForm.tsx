@@ -7,7 +7,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
@@ -26,6 +26,7 @@ import { StockDispatchError } from '@/src/lib/stockDispatchError';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { usePermission } from '@/src/auth/usePermission';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
@@ -79,6 +80,8 @@ const StockMovementForm: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const may = usePermission();
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const { realRole, effectiveRole } = useEffectiveRole();
   const errorText = useStockErrorText();
   const notify = useStockFailureNotice();
@@ -351,9 +354,10 @@ const StockMovementForm: React.FC = () => {
                         </p>
                       )}
                       {kind === 'receive' && !clientTag(l) && (
-                        <TextField
+                        <NumberField
                           label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
                           required
+                          prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
                           value={l.unitCost}

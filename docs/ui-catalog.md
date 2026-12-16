@@ -172,5 +172,5 @@ until their move lands.
 | `TextField` | Block | A labelled single-line field with validation and optional secret entry | A form collects short text | `pages/Companies.tsx` |
 | `TextArea` | Block | A labelled multi-line field with validation | A form collects longer text | `pages/Companies.tsx` |
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
-| `Combobox` | Block | A searchable picker with asynchronously loaded options | A form selects a record | `pages/Companies.tsx` |
+| `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |

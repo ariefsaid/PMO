@@ -46,7 +46,7 @@ import * as ownership from '@/src/lib/adapterSeam/ownershipCache';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
 
-function renderVI(props: { vendorId?: string | null; itemsNet?: number | null } = {}, onStage = vi.fn()) {
+function renderVI(props: { vendorId?: string | null; itemsNet?: number | null; currency?: string | null } = {}, onStage = vi.fn()) {
   render(
     <FinanceI18nTestProvider>
       <ToastProvider>
@@ -85,6 +85,18 @@ describe('standalone bill (PMO authors the tax) — AC-VWH-030', () => {
       kind: 'createVI', amount: 1000000, taxTreatment: 'exclusive', taxAmount: 110000, withheldAmount: 20000,
       withheldPphType: 'pph23',
     }));
+  });
+
+  it('shows the bill currency beside the PPh amount and stages the exact amount in a foreign currency', async () => {
+    const onStage = renderVI({ vendorId: 'vendor-1', currency: 'USD' });
+    await userEvent.type(screen.getByTestId('vi-amount-input'), '1000000');
+    await userEvent.selectOptions(screen.getByTestId('vi-tax-treatment-select'), 'exclusive');
+    const withheld = await screen.findByTestId('vi-withheld-input');
+    await waitFor(() => expect(withheld).toHaveValue(formatMoneyInputValue(20000)));
+    expect(screen.getByLabelText('PPh amount · USD')).toBe(withheld);
+    expect(screen.queryByLabelText('PPh amount')).toBeNull();
+    await userEvent.click(screen.getByTestId('btn-save-vi'));
+    expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ withheldAmount: 20000, withheldPphType: 'pph23' }));
   });
 
   it('AC-VWH-030 an edited amount is kept: the VAT follows the bill amount, the edited PPh does not', async () => {
@@ -233,6 +245,22 @@ describe('ERP-connected bill (amounts sent as fixed rows) — AC-VWH-031', () =>
       kind: 'createVI', erpTaxAmounts: { vatAmount: 110000, withheldAmount: 20000, pphType: 'pph23' },
     }));
     expect(onStage.mock.calls[0][0]).not.toHaveProperty('taxTemplate');
+  });
+
+  it('shows the bill currency beside VAT and PPh amounts without converting the staged amounts', async () => {
+    const onStage = renderVI({ vendorId: 'vendor-1', itemsNet: 1000000, currency: 'USD' });
+    const vat = await screen.findByTestId('vi-erp-vat-input');
+    await waitFor(() => expect(vat).toHaveValue(formatMoneyInputValue(110000)));
+    expect(screen.getByLabelText('VAT amount · USD')).toBe(vat);
+    const withheld = await screen.findByTestId('vi-erp-withheld-input');
+    await waitFor(() => expect(withheld).toHaveValue(formatMoneyInputValue(20000)));
+    expect(screen.getByLabelText('PPh amount · USD')).toBe(withheld);
+    expect(screen.queryByLabelText('VAT amount')).toBeNull();
+    expect(screen.queryByLabelText('PPh amount')).toBeNull();
+    await userEvent.click(screen.getByTestId('btn-save-vi'));
+    expect(onStage).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'createVI', erpTaxAmounts: { vatAmount: 110000, withheldAmount: 20000, pphType: 'pph23' },
+    }));
   });
 
   it('AC-VWH-031 choosing a template hides the amounts and stages only the template', async () => {

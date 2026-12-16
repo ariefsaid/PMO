@@ -47,6 +47,59 @@ describe('AC-EXP-062 the claim form does not save past an unloaded advance list'
     const { submit } = renderForm({ isPending: false, isError: false });
     expect(submit()).toBeEnabled();
   });
+  describe('a complete list of advances is searchable in place', () => {
+    const OPTIONS = [{ value: 'adv-old', label: 'The advance already linked' }, { value: 'adv-1', label: 'ADV-0001 · Rp 5' }, { value: 'adv-2', label: 'ADV-0002 · Rp 6' }];
+    const mount = () => {
+      const onSubmit = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ToastProvider>
+          <ExpenseClaimFormModal kind="claim" advanceOptions={OPTIONS} advanceLoad={{ isPending: false, isError: false, refetch: vi.fn() }}
+            initial={{ ...INITIAL, advanceId: 'adv-old' }} onClose={vi.fn()} onSubmit={onSubmit} />
+        </ToastProvider>,
+      );
+      const dialog = screen.getByRole('dialog');
+      return { dialog, onSubmit, picker: () => within(dialog).getByRole('combobox', { name: 'Settle against advance' }) };
+    };
+
+    it('the linked advance keeps its label, typing narrows the list, and a pick is submitted', async () => {
+      const { dialog, onSubmit, picker } = mount();
+      expect(picker()).toHaveTextContent('The advance already linked');
+      fireEvent.click(picker());
+      fireEvent.change(await screen.findByRole('combobox', { name: /^(search|cari) /i }), { target: { value: '0002' } });
+      expect(screen.queryByRole('option', { name: /ADV-0001/ })).toBeNull();
+      fireEvent.click(await screen.findByRole('option', { name: /ADV-0002/ }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({ advanceId: 'adv-2' });
+    });
+
+    it('Clear drops the link and the claim is submitted with no advance', async () => {
+      const { dialog, onSubmit } = mount();
+      fireEvent.click(within(dialog).getByRole('button', { name: /Clear advance/i }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({ advanceId: null });
+    });
+  });
+
+  it('past the list cap the advance is searched, the linked advance stays shown, and a pick is submitted', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const onQueryChange = vi.fn();
+    render(
+      <ToastProvider>
+        <ExpenseClaimFormModal kind="claim" advanceOptions={[{ value: 'adv-old', label: 'The advance already linked' }]}
+          advanceLoad={{ isPending: false, isError: false, refetch: vi.fn() }}
+          advanceSearch={{ options: [{ value: 'adv-777', label: 'ADV-777 · Rp 5' }], status: 'ready', onQueryChange, onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }}
+          initial={{ ...INITIAL, advanceId: 'adv-old' }} onClose={vi.fn()} onSubmit={onSubmit} />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('combobox', { name: 'Settle against advance' })).toHaveTextContent('The advance already linked');
+    await pickOption(within(dialog).getByRole('combobox', { name: 'Settle against advance' }), /ADV-777/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ advanceId: 'adv-777' });
+  });
   it('editing an existing claim keeps its link and is not blocked, but still says the list failed', () => {
     const { dialog, submit } = renderForm({ isPending: false, isError: true }, INITIAL);
     expect(within(dialog).getByText(/Couldn't load your advances/)).toBeInTheDocument();

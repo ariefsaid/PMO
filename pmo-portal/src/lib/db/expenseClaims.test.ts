@@ -60,6 +60,7 @@ const h = vi.hoisted(() => {
   builder.order = (...args: unknown[]) => { rec('order')(...args); state.orders.push(args as [string, unknown]); return builder; };
   builder.gt = (...args: unknown[]) => { rec('gt')(...args); state.cursor = String(args[1]); return builder; };
   builder.limit = (...args: unknown[]) => { rec('limit')(...args); state.limit = Number(args[0]); return builder; };
+  builder.in = (...args: unknown[]) => { inReads.push(args); return builder; };
   builder.insert = rec('insert'); builder.update = rec('update');
   builder.delete = () => { calls.delete++; return builder; };
   builder.single = () => { calls.single++; return builder; };
@@ -69,25 +70,28 @@ const h = vi.hoisted(() => {
     return resolve(result.value);
   };
   // `table` (when set) stands in for the server: PostgREST applies `.eq` filters BEFORE `.range` on a set-returning rpc.
-  const rpcServer = { table: null as Array<Record<string, unknown>> | null, eq: [] as Array<[string, unknown]>, range: null as [number, number] | null };
+  const rpcServer = { table: null as Array<Record<string, unknown>> | null, eq: [] as Array<[string, unknown]>, like: [] as Array<[string, string]>, range: null as [number, number] | null };
+  const inReads: unknown[][] = [];
   const rpcBuilder: Record<string, unknown> = {};
   rpcBuilder.range = (...args: unknown[]) => { calls.range.push(args); rpcServer.range = args as [number, number]; return rpcBuilder; };
   rpcBuilder.eq = (col: string, val: unknown) => { rpcServer.eq.push([col, val]); return rpcBuilder; };
+  rpcBuilder.ilike = (col: string, pattern: string) => { rpcServer.like.push([col, pattern]); return rpcBuilder; };
   rpcBuilder.then = (resolve: (v: unknown) => unknown) => {
     if (!rpcServer.table) return resolve(rpcResult.value);
-    let rows = rpcServer.table.filter((r) => rpcServer.eq.every(([c, v]) => r[c] === v));
+    let rows = rpcServer.table.filter((r) => rpcServer.eq.every(([c, v]) => r[c] === v)
+      && rpcServer.like.every(([c, p]) => String(r[c]).toLowerCase().includes(p.replace(/^%|%$/g, '').replace(/\\([\\%_])/g, '$1').toLowerCase())));
     if (rpcServer.range) rows = rows.slice(rpcServer.range[0], rpcServer.range[1] + 1);
     return resolve({ data: rows, error: null });
   };
   const from = vi.fn((table: string) => { calls.from.push(table); resetState(table); return builder; });
   const rpc = vi.fn((name: string, args?: unknown) => { calls.rpc.push([name, args]); return rpcBuilder; });
-  return { from, rpc, calls, result, rpcResult, rpcServer, query };
+  return { from, rpc, calls, result, rpcResult, rpcServer, query, inReads };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
   listExpenseClaims, listExpenseClaimsPage, countExpenseClaims, listAllExpenseClaimRows, listExpenseClaimLines, createExpenseClaim, updateExpenseClaim, removeExpenseLine, transitionExpenseClaim,
-  getExpenseClaimRoutes, getExpenseAdvanceAging, getExpenseAdvanceAgingTotals, recordExpenseAdvanceReturn, EXPENSE_LIST_LIMIT, EXPENSE_PAGE_SIZE,
+  getOwnAdvanceFloatIds, searchOwnExpenseAdvances, getExpenseClaimRoutes, getExpenseAdvanceAging, getExpenseAdvanceAgingTotals, recordExpenseAdvanceReturn, EXPENSE_LIST_LIMIT, EXPENSE_PAGE_SIZE,
 } from './expenseClaims';
 
 beforeEach(() => {
@@ -98,7 +102,7 @@ beforeEach(() => {
   }
   h.result.value = { data: null, error: null };
   h.rpcResult.value = { data: null, error: null };
-  h.rpcServer.table = null; h.rpcServer.eq.length = 0; h.rpcServer.range = null;
+  h.rpcServer.table = null; h.rpcServer.eq.length = 0; h.rpcServer.like.length = 0; h.rpcServer.range = null; h.inReads.length = 0;
   h.query.table = null; h.query.rows = []; h.query.failAtCursor = null; h.query.reads.length = 0;
 });
 
@@ -318,6 +322,51 @@ function line(i: number, over: Record<string, unknown> = {}) {
     created_at: '2026-03-01T00:00:00+00:00', ...over,
   };
 }
+
+describe('own unsettled advances: search past the cap and authoritative floats', () => {
+  const row = (i: number, claimantId = 'me') => ({
+    advance_id: `a${i}`, claim_number: `ADV-${i}`, claimant_id: claimantId, claimant_name: null, project_id: null, project_name: null,
+    currency: 'IDR', amount: '100', settled: '0', returned: '0', outstanding: '100.50', paid_on: '2026-01-01', age_days: 10, bucket: '0-30',
+  });
+  const floatRows = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `a${from + i}`, imprest_float_id: i % 2 ? 'f1' : null }));
+
+  it('reaches the claimant\'s advance beyond the 500 cap, by claim number, narrowed to the claimant before the page is cut', async () => {
+    h.rpcServer.table = [...Array.from({ length: 700 }, (_, i) => row(i, 'someone-else')), ...Array.from({ length: 600 }, (_, i) => row(1000 + i))];
+    h.result.value = { data: [{ id: 'a1550', imprest_float_id: 'f1' }], error: null };
+    const out = await searchOwnExpenseAdvances({ claimantId: 'me', query: 'ADV-1550', offset: 0 });
+    expect(out.rows.map((r) => [r.advanceId, r.floatId, r.outstanding])).toEqual([['a1550', 'f1', 100.5]]);
+    expect(h.rpcServer.eq).toEqual([['claimant_id', 'me']]);
+    expect(h.rpcServer.like).toEqual([['claim_number', '%ADV-1550%']]);
+  });
+
+  it('escapes pattern characters in what is typed, and pages 25 at a time with hasMore', async () => {
+    h.rpcServer.table = Array.from({ length: 60 }, (_, i) => row(i));
+    h.result.value = { data: floatRows(25, 0), error: null };
+    const first = await searchOwnExpenseAdvances({ claimantId: 'me', query: '', offset: 0 });
+    expect(first.rows).toHaveLength(25);
+    expect(first.hasMore).toBe(true);
+    expect(h.rpcServer.range).toEqual([0, 25]);
+    await searchOwnExpenseAdvances({ claimantId: 'me', query: '50%_', offset: 25 }).catch(() => undefined);
+    expect(h.rpcServer.like.at(-1)).toEqual(['claim_number', '%50\\%\\_%']);
+  });
+
+  it('fails the page when an advance float cannot be read, instead of guessing off-float', async () => {
+    h.rpcServer.table = [row(1)];
+    h.result.value = { data: [], error: null };
+    await expect(searchOwnExpenseAdvances({ claimantId: 'me', query: '', offset: 0 })).rejects.toBeTruthy();
+  });
+
+  it('reads the float of the claimant\'s own advances only, in chunks, and reports an absent id as unknown', async () => {
+    h.result.value = { data: [{ id: 'a1', imprest_float_id: null }, { id: 'a2', imprest_float_id: 'f9' }], error: null };
+    const ids = Array.from({ length: 230 }, (_, i) => `a${i}`);
+    const map = await getOwnAdvanceFloatIds('me', ids);
+    expect(h.inReads).toHaveLength(3);
+    expect(h.calls.eq).toEqual(expect.arrayContaining([['kind', 'advance'], ['claimant_id', 'me']]));
+    expect(map.get('a1')).toBeNull();
+    expect(map.get('a2')).toBe('f9');
+    expect(map.has('a5')).toBe(false);
+  });
+});
 
 describe('AC-DATA28 complete claim detail lines', () => {
   it('AC-DATA28 reads all 1001 visible lines once and excludes another claim', async () => {

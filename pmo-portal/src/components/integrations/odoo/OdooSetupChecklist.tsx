@@ -1,11 +1,11 @@
 /** The Odoo setup steps (FR-ODC-110, plan S5-T6). A tier-keyed list: ERPNext's activity-type and budget-category steps never appear here. */
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
-import { Combobox, SelectField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { sendsFinished } from '@/src/lib/adapterSeam/odoo/sendsFinished';
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useMasterRecords, useOdooConnection, useOdooConfigProposal, useOdooConnectStatus, useOdooEmploy, useOdooJournalProposal, useOdooSetup, type JournalCandidate } from '@/src/hooks/useOdoo';
 import { useSetDeskJournal } from '@/src/hooks/useJournals';
 import { useAuth } from '@/src/auth/useAuth';
@@ -48,6 +48,9 @@ function JournalDefault({ proposal, canSet }: { proposal: ReturnType<typeof useO
   const [picked, setPicked] = useState('');
   const [failed, setFailed] = useState(false);
   const j = proposal?.journal;
+  // The server's list of bank and cash journals, searched here by name or code (the Combobox keeps the typed term).
+  const candidates = useMemo(() => (j?.candidates ?? []).map((c: JournalCandidate) => ({ value: c.id, label: c.name, sub: c.code || undefined, searchTerms: [c.code] })), [j?.candidates]);
+  const loadCandidates = useCallback(async () => candidates, [candidates]);
   if (!j) return null;
   const submit = async (id: string) => {
     setFailed(false);
@@ -70,13 +73,15 @@ function JournalDefault({ proposal, canSet }: { proposal: ReturnType<typeof useO
   }
   return (
     <span className="inline-flex flex-wrap items-end gap-2">
-      <SelectField
+      <Combobox
         label={t('administration:odoo.checklist.journal', 'Payment journal')}
         hideLabel
-        value={picked}
-        onChange={setPicked}
+        noun={t('administration:odoo.checklist.journalNoun', 'journal')}
+        value={picked || null}
+        selectedOption={candidates.find((o) => o.value === picked) ?? null}
+        onChange={(id) => setPicked(id)}
         placeholder={t('administration:odoo.checklist.journalChoose', 'Choose a journal')}
-        options={j.candidates.map((c: JournalCandidate) => ({ value: c.id, label: c.name }))}
+        loadOptions={loadCandidates}
       />
       <Button size="sm" variant="outline" disabled={!picked} loading={save.isPending} onClick={() => { void submit(picked); }}>{t('administration:odoo.checklist.journalSave', 'Save')}</Button>
       {failure}

@@ -549,7 +549,7 @@ export function breadcrumbForPath(
                 : pathname === '/expenses/new'
                   ? { label: 'New expense claim', i18nKey: 'expenses.form.claimTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
                   : pathname === '/material-requests/new'
-                    ? { label: 'New material request', i18nKey: 'materialRequests:form.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
+                    ? { label: 'New request', i18nKey: 'materialRequests:form.crumb' } // i18n-exempt: fallback label is replaced from i18nKey at render
                     : pathname === '/material-requests/settings'
                       ? { label: `${shippedTerm('en', 'materialRequest').singular} settings`, i18nKey: 'materialRequests:settings.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
                       : recordResolved

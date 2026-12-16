@@ -11,7 +11,7 @@ export type {
   MaterialRequestLine, MaterialRequestStep, MaterialRequestEvent, MaterialRequestDetail, WaitingStep, ChainStep,
   ChainStepInput, StandIn, StepPin, LinePlan, PlanSource, UsageThresholds, UsageWarning, MaterialRequestFilter, MaterialRequestPageFilter,
   MaterialRequestRefusal, DraftLineError,
-  DeliveryNoteSettings, PriorRequestLine, MaterialRequestSettings,
+  DeliveryNoteSettings, PriorRequestLine, RequestPurchaseLine, MaterialRequestSettings,
 } from '@/src/lib/db/materialRequests';
 export { hasNoPlan, linePlanStatus, lineUsageWarning, parseUsageThresholds, draftLineErrors, materialRequestRefusal, MATERIAL_REQUEST_PAGE_SIZE, DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS } from '@/src/lib/db/materialRequests';
 
@@ -35,6 +35,7 @@ export const materialRequestRepository = {
   cancel: (id: string, reason?: string | null) => wrap(() => dal.cancelMaterialRequest(id, reason)),
   retryTransfer: (id: string, sourceWarehouseId: string) => wrap(() => dal.retryMaterialRequestTransfer(id, sourceWarehouseId)),
   setManifestNumber: (id: string, manifest: string) => wrap(() => dal.setMaterialRequestManifestNumber(id, manifest)),
+  purchaseLines: (projectId: string, workOrderId: string, itemIds: string[]) => wrap(() => dal.listRequestPurchaseLines(projectId, workOrderId, itemIds)),
   chain: () => wrap(() => dal.listApprovalChain()),
   setChain: (steps: dal.ChainStepInput[]) => wrap(() => dal.setApprovalChain(steps)),
   settings: () => wrap(() => dal.getMaterialRequestSettings()),

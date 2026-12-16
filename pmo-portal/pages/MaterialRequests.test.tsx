@@ -117,9 +117,17 @@ describe('material requests list', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/work-orders/w');
   });
 
-  it('empty queue says nothing is waiting', () => {
+  it('#3589 opens on every request when nothing waits and no view is chosen, so a draft is not hidden', () => {
     h.waiting = [];
     renderPage();
+    expect(screen.queryByText('Nothing is waiting for you')).not.toBeInTheDocument();
+    expect(screen.getByText('MRQ-0001')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /All requests/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('empty queue says nothing is waiting when Waiting for me is chosen', () => {
+    h.waiting = [];
+    renderPage('/material-requests?view=waiting');
     const empty = screen.getByText('Nothing is waiting for you').parentElement!;
     expect(within(empty).getByRole('button', { name: /New request/ })).toBeInTheDocument();
     expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();

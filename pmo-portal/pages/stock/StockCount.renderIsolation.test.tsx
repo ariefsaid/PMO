@@ -19,6 +19,7 @@ const { master, documents, reports } = vi.hoisted(() => ({
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, documents, reports } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }) }));
 const rendered = { total: 0, lines: [] as string[] };
 vi.mock('@/src/components/stock/ItemPicker', () => ({
   ItemPicker: ({ label, value }: { label: string; value: string | null }) => {

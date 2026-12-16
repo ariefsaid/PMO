@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
+  advOptions: null as null | { value: string; label: string; floatId?: string | null }[], advTruncated: false,
   create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(),
   claims: [] as unknown[], readiness: 'ready' as string,
   limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(),
@@ -12,7 +13,10 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1' } }) }));
-vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [{ value: 'adv-1', label: 'EXP-1 · Rp 1' }], isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }) }));
+// An advance's float is read from the advance record itself; `h.claims` stands in for that record here.
+vi.mock('./expenses/useOwnAdvanceOptions', () => ({
+  useOwnAdvanceOptions: () => ({ options: h.advOptions ?? [{ value: 'adv-1', label: 'EXP-1 · Rp 1', floatId: (h.claims.find((c) => (c as { id: string }).id === 'adv-1') as { imprest_float_id?: string | null } | undefined)?.imprest_float_id ?? null }], truncated: h.advTruncated, isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }),
+}));
 const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }, { id: 'p2', name: 'Project two', short_name: null }]);
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
