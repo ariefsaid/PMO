@@ -86,8 +86,11 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
 
 ## What stays with the owner
 
-Production, a merge to `main`, dropping a feature, money and permission rules, and how a screen
-looks. Bring these as a recommendation on the owner's page and act on the answer.
+Production, a merge to `main`, dropping a feature, money and permission rules, a new design
+direction or a proposed waiver stay with the owner. Bring these as a recommendation on the
+owner's page and act on the answer. The coordinator builds, integrates and accepts conforming
+UI against the agreed direction and evidence in `ux-delivery.md`; routine screen appearance
+does not require another owner sign-off. Share the private gallery for optional feedback.
 
 ## Lessons
 - On the first day of this role, a worker's "77 tickets closed" went to the owner unchecked and
