@@ -7,7 +7,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
@@ -53,18 +53,21 @@ const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: ''
 const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v: string) => void; label: string; error?: string }> = ({ projectId, value, onChange, label, error }) => {
   const { t } = useTranslation('stock');
   const q = useIssuableWorkItems(projectId || undefined);
-  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}` }));
+  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}`, wrapLabel: true }));
   return (
-    <SelectField
+    <Combobox
       label={label}
+      noun="work item"
       required
-      value={value}
+      value={value || null}
+      selectedOption={options.find((o) => o.value === value) ?? null}
       onChange={onChange}
-      options={options}
+      loadOptions={() => Promise.resolve(options)}
       placeholder={q.isPending && projectId ? t('form.loading') : t('form.workItemPlaceholder')}
       disabled={!projectId}
       error={error ?? (q.isError ? t('form.loadFailed') : undefined)}
     />
+
   );
 };
 

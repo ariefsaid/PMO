@@ -99,7 +99,9 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
     && (route.data.kind === 'project' || route.data.kind === 'org' || route.data.kind === 'admin' || route.data.kind === 'senior_role');
   const busy = m.save.isPending || m.submit.isPending || m.approve.isPending || m.reject.isPending || m.reopen.isPending;
 
-  const woOptions = [{ value: '', label: t('line.noWorkOrder', 'No work order') }, ...(workOrders.data ?? []).map((w) => ({ value: w.id, label: w.title }))];
+  // The project's own work orders, as before; the number is the search term and the line under the title tells equal titles apart.
+  const woChoices = (workOrders.data ?? []).map((w) => ({ value: w.id, label: w.title, sub: w.wo_number ?? undefined, wrapLabel: true }));
+  const woOptions = [{ value: '', label: t('line.noWorkOrder', 'No work order') }, ...woChoices];
   const categoryOptions = (current: string) => [{ value: '', label: t('line.noCategory', 'No category') },
     ...(categories.data ?? []).filter((c) => c.active || c.id === current).map((c) => ({ value: c.id, label: c.name }))];
 
@@ -201,7 +203,9 @@ const PlanEditor: React.FC<{ projectId: string; month: string; plan: EquipmentPl
                       <div className="sm:col-span-2"><TextField label={t('line.description', 'What is needed')} value={l.description} onChange={(v) => patch(l.id, { description: v })} error={errors[`${l.id}.description`]} fullWidth /></div>
                       <Combobox label={t('line.vendor', 'Vendor')} noun="vendor" value={l.vendorId} selectedOption={(vendors.data ?? []).find((o) => o.value === l.vendorId) ?? null}
                         onChange={(v) => patch(l.id, { vendorId: v })} loadOptions={async () => vendors.data ?? []} error={errors[`${l.id}.vendor`]} disabled={vendors.isPending} />
-                      <SelectField label={t('line.workOrder', 'Work order')} value={l.workOrderId} onChange={(v) => patch(l.id, { workOrderId: v })} options={woOptions} fullWidth />
+                      <Combobox label={t('line.workOrder', 'Work order')} noun="work order" value={l.workOrderId || null} selectedOption={woChoices.find((o) => o.value === l.workOrderId) ?? null}
+                        placeholder={t('line.noWorkOrder', 'No work order')} clearable onClear={() => patch(l.id, { workOrderId: '' })}
+                        onChange={(v) => patch(l.id, { workOrderId: v })} loadOptions={() => Promise.resolve(woChoices)} />
                       <SelectField label={t('line.category', 'Category')} value={l.categoryId} onChange={(v) => patch(l.id, { categoryId: v })} options={categoryOptions(l.categoryId)} fullWidth />
                       <NumberField label={t('line.quantity', 'Quantity')} value={l.quantity} onChange={(v) => patch(l.id, { quantity: v })} error={errors[`${l.id}.quantity`]} fullWidth />
                       <NumberField label={t('line.rate', 'Rate')} value={l.rate} onChange={(v) => patch(l.id, { rate: v })} error={errors[`${l.id}.rate`]} fullWidth />

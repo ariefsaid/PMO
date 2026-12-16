@@ -5,7 +5,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { TextField, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -241,6 +241,7 @@ const StandardForm: React.FC<{
     validate, idPrefix: 'usage-standard-form', requiredFields: ['itemId', 'workUnit', 'qtyPerUnit'], module: 'stock',
   });
   const f = { item: form.fieldProps('itemId'), unit: form.fieldProps('workUnit'), prefix: form.fieldProps('boqCodePrefix'), qty: form.fieldProps('qtyPerUnit'), margin: form.fieldProps('marginPct') };
+  const itemChoices = items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
   const chosen = items.find((i) => i.id === form.values.itemId);
   const summary = (['itemId', 'workUnit', 'boqCodePrefix', 'qtyPerUnit', 'marginPct'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
@@ -256,9 +257,9 @@ const StandardForm: React.FC<{
       submitLabel={isEdit ? t('form.submitEdit', 'Save changes') : t('form.submitNew', 'Add standard')} onSubmit={submit} onClose={onClose}
       loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <SelectField id={f.item.id} label={t('form.item', 'Consumable')} required value={f.item.value} onChange={f.item.onChange} onBlur={f.item.onBlur} error={f.item.error}
+        <Combobox id={f.item.id} label={t('form.item', 'Consumable')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
           disabled={isEdit} helper={isEdit ? t('form.itemLocked', 'To change the item, archive this standard and add a new one.') : undefined}
-          placeholder={t('form.itemPlaceholder', 'Choose an item')} options={items.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))} />
+          placeholder={t('form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.unit.id} label={t('form.workUnit', 'Unit of work')} required helper={t('form.workUnitHelp', 'Matched to the contract line unit, ignoring case and spaces.')}
           value={f.unit.value} onChange={f.unit.onChange} onBlur={f.unit.onBlur} error={f.unit.error} fullWidth />
         <TextField id={f.prefix.id} label={t('form.prefix', 'Contract line code starts with (optional)')} helper={t('form.prefixHelp', 'Leave empty to apply to every contract line with this unit.')}

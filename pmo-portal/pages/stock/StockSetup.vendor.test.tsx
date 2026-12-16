@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -73,7 +74,7 @@ describe('StockSetup vendor location (AC-SVL-010)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Second coater');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Kind/ }), 'Vendor');
     expect(screen.queryByRole('combobox', { name: /Site project/ })).not.toBeInTheDocument();
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Vendor company/ }), 'Pipe Supply');
+    await pickOption(screen.findByRole('combobox', { name: /Vendor company/ }), /Pipe Supply/);
     await userEvent.click(screen.getByRole('button', { name: 'Create warehouse' }));
     await waitFor(() => expect(master.createWarehouse).toHaveBeenCalledWith({ code: 'COAT2', name: 'Second coater', kind: 'vendor', projectId: null, vendorCompanyId: 'c2', coverValue: null }));
   });

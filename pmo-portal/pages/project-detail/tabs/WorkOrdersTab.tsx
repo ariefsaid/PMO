@@ -4,7 +4,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -586,6 +586,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     .sort((a, b) => (a.wo_number ?? '').localeCompare(b.wo_number ?? ''));
   const draftOrders = rows.filter((row) => row.status === 'Draft')
     .sort((a, b) => (a.wo_number ?? a.title).localeCompare(b.wo_number ?? b.title));
+  const orderChoices = rows.map((row) => ({ value: row.id, label: row.wo_number ?? row.title, sub: row.wo_number ? row.title : undefined, wrapLabel: true }));
   const filteredOrders = rows.filter((row) => (orderFilter === 'all' || row.id === orderFilter)
     && (statusFilter === 'all' || row.status === statusFilter));
   const filteredOrderIds = new Set(filteredOrders.map((row) => row.id));
@@ -786,16 +787,17 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
 
         {/* Filters appear once there is an order to filter. */}
         {rows.length > 0 && <div className="flex flex-wrap items-end gap-2 px-[var(--panel-inset)] pt-4">
-          <SelectField
+          <Combobox
             label={t('projectDetail.workOrders.filter.orders', 'Order')}
-            value={orderFilter}
-            onChange={setOrderFilter}
-            options={[
-              { value: 'all', label: t('projectDetail.workOrders.filter.allOrders', 'All orders') },
-              ...rows.map((row) => ({ value: row.id, label: row.wo_number ?? row.title })),
-            ]}
-            wrapperClassName="min-w-[190px] flex-1 gap-1 sm:flex-none"
-            aria-label={t('projectDetail.workOrders.filter.orders', 'Order')}
+            noun="order"
+            value={orderFilter === 'all' ? null : orderFilter}
+            selectedOption={orderChoices.find((o) => o.value === orderFilter) ?? null}
+            placeholder={t('projectDetail.workOrders.filter.allOrders', 'All orders')}
+            clearable
+            onClear={() => setOrderFilter('all')}
+            onChange={(value) => setOrderFilter(value || 'all')}
+            loadOptions={() => Promise.resolve(orderChoices)}
+            className="min-w-[190px] flex-1 gap-1 sm:flex-none"
           />
           <SelectField
             label={t('projectDetail.workOrders.filter.status', 'Status')}

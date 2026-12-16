@@ -73,7 +73,7 @@ const serveLines = (rows: unknown[]) => documents.issueLinesPage.mockImplementat
 async function fillIssue(qty = '5') {
   await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
   await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
-  await userEvent.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+  await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
   await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
@@ -85,20 +85,21 @@ describe('StockMovementForm floor', () => {
     renderForm('issue', 'Engineer', '/stock/new/issue?project=p1');
 
     expect(await screen.findByLabelText(/^Project/)).toHaveTextContent('Tower A');
-    expect(await screen.findByRole('option', { name: 'W-1 - Slab pour' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByLabelText(/^Work item/));
+    expect(await screen.findByRole('option', { name: /W-1 - Slab pour/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'W-2 - Beam pour' })).not.toBeInTheDocument();
   });
 
   it('floor: changing project clears each line work item', async () => {
     renderForm('issue');
     await pickOption(await screen.findByLabelText(/^Project/), /Tower A/);
-    await userEvent.selectOptions((await screen.findAllByLabelText(/^Work item/))[0], 'b1');
+    await pickOption((await screen.findAllByLabelText(/^Work item/))[0], /W-1/);
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
-    await userEvent.selectOptions(await screen.findByLabelText(/^Work item 2/), 'b1');
+    await pickOption(await screen.findByLabelText(/^Work item 2/), /W-1/);
 
     await pickOption(screen.getByLabelText(/^Project/), /Tower B/);
 
-    expect(screen.getAllByLabelText(/^Work item/).map((field) => (field as HTMLSelectElement).value)).toEqual(['', '']);
+    expect(screen.getAllByLabelText(/^Work item/).map((field) => (field.textContent ?? '').trim())).toEqual(['Choose a work item', 'Choose a work item']);
   });
 
   it('floor: choosing a return source fills its item and warehouse and posts its reference', async () => {

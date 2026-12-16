@@ -357,25 +357,31 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             error={endField.error}
           />
           {showAreas && (
-            <SelectField
+            <Combobox
               id={areaField.id}
               label={t('projectDetail.workOrderForm.area', 'Area')}
-              value={areaField.value}
+              noun="area"
+              value={areaField.value || null}
+              selectedOption={areaOptions.find((o) => o.value === areaField.value) ?? null}
               onChange={areaField.onChange}
-              onBlur={areaField.onBlur}
-              options={[{ value: '', label: t('projectDetail.workOrderForm.noArea', 'No area') }, ...areaOptions]}
-              data-testid="wo-area"
+              clearable
+              onClear={() => areaField.onChange('')}
+              placeholder={t('projectDetail.workOrderForm.noArea', 'No area')}
+              loadOptions={() => Promise.resolve(areaOptions)}
             />
           )}
           {showGroups && (
-            <SelectField
+            <Combobox
               id={groupField.id}
               label={t('projectDetail.workOrderForm.group', 'Group')}
-              value={groupField.value}
+              noun="group"
+              value={groupField.value || null}
+              selectedOption={groupOptions.find((o) => o.value === groupField.value) ?? null}
               onChange={groupField.onChange}
-              onBlur={groupField.onBlur}
-              options={[{ value: '', label: t('projectDetail.workOrderForm.noGroup', 'No group') }, ...groupOptions]}
-              data-testid="wo-group"
+              clearable
+              onClear={() => groupField.onChange('')}
+              placeholder={t('projectDetail.workOrderForm.noGroup', 'No group')}
+              loadOptions={() => Promise.resolve(groupOptions)}
             />
           )}
           <TextArea

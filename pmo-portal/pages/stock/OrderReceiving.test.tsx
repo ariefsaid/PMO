@@ -8,6 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
 import en from '@/public/locales/en/stock.json';
 import type { ReceiptCount } from '@/src/lib/db/orderReceiving';
+import { pickOption } from '@/src/test/pickCombobox';
 import { tableCell } from '@/src/test/tableCell';
 
 const h = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const h = vi.hoisted(() => ({
   role: 'Engineer' as 'Engineer' | 'Admin',
   receive: vi.fn(), map: vi.fn(), approve: vi.fn(), reverse: vi.fn(), retry: vi.fn(), setEnabled: vi.fn(),
 }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/lib/refusals', () => ({ useRefusalLine: () => (e: unknown) => e instanceof Error ? e.message : 'Failed' }));
@@ -48,7 +50,7 @@ describe('receive against order workflow', () => {
     const user = await mount();
     expect(screen.queryByText('Map stock')).not.toBeInTheDocument();
     expect(screen.queryByText(/Ordered 10/)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Warehouse'), 'wh');
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '4');
     await user.click(screen.getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).not.toHaveBeenCalled();
@@ -59,7 +61,7 @@ describe('receive against order workflow', () => {
   it('D4 a line whose item needs a quality check asks how many passed and were rejected before it records, and sends the check with the count', async () => {
     h.flagged = true;
     const user = await mount();
-    await user.selectOptions(screen.getByLabelText('Warehouse'), 'wh');
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     expect(screen.queryByLabelText(/^Passed/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '6');
     await user.click(screen.getByRole('button', { name: 'Record receipt' }));
@@ -88,7 +90,7 @@ describe('receive against order workflow', () => {
   });
   it('accepts a decimal comma count and sends an exact decimal string', async () => {
     const user = await mount();
-    await user.selectOptions(screen.getByLabelText('Warehouse'), 'wh');
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
     await user.type(screen.getByLabelText('Counted quantity · Goods (pc)'), '1,5');
     expect(screen.getByRole('button', { name: 'Record receipt' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Record receipt' }));

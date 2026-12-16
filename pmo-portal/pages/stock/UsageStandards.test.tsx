@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pickOption, optionNames } from '@/src/test/pickCombobox';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -93,7 +94,7 @@ describe('usage standards screen (#2577)', () => {
   it('FR-CUS-001 a writer adds a standard: the typed decimals reach the repository as typed', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
-    await userEvent.selectOptions(screen.getByLabelText(/^Consumable/), 'i1');
+    await pickOption(screen.getByLabelText(/^Consumable/), /Welding rod/);
     await userEvent.type(screen.getByLabelText(/^Unit of work/), 'dia-inch');
     await userEvent.type(screen.getByLabelText(/^Quantity per unit of work/), '0.05');
     await userEvent.type(screen.getByLabelText('Waste margin %'), '10');
@@ -104,7 +105,7 @@ describe('usage standards screen (#2577)', () => {
   it('AC-CUS-014 an archived item is not offered for a new standard', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
-    const options = within(screen.getByLabelText(/^Consumable/)).getAllByRole('option').map((o) => o.textContent);
+    const options = await optionNames(screen.getByLabelText(/^Consumable/));
     expect(options.join('|')).toContain('ROD');
     expect(options.join('|')).not.toContain('OLD');
   });
@@ -112,7 +113,7 @@ describe('usage standards screen (#2577)', () => {
   it('FR-CUS-001 a quantity of zero is refused in the form before it is sent', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
-    await userEvent.selectOptions(screen.getByLabelText(/^Consumable/), 'i1');
+    await pickOption(screen.getByLabelText(/^Consumable/), /Welding rod/);
     await userEvent.type(screen.getByLabelText(/^Unit of work/), 'm');
     await userEvent.type(screen.getByLabelText(/^Quantity per unit of work/), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Add standard' }));
@@ -124,7 +125,7 @@ describe('usage standards screen (#2577)', () => {
     h.create.mutateAsync = vi.fn().mockRejectedValue(Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }));
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'New standard' }));
-    await userEvent.selectOptions(screen.getByLabelText(/^Consumable/), 'i1');
+    await pickOption(screen.getByLabelText(/^Consumable/), /Welding rod/);
     await userEvent.type(screen.getByLabelText(/^Unit of work/), 'dia-inch');
     await userEvent.type(screen.getByLabelText(/^Quantity per unit of work/), '1');
     await userEvent.click(screen.getByRole('button', { name: 'Add standard' }));

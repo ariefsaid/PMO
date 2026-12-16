@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -76,8 +76,7 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
   };
   const canLink = may('link', 'poVariation', { currentUserId });
   const workOrderOptions = [
-    { value: '', label: t('subcontract.variations.chooseWorkOrder', 'Choose a work order') },
-    ...(workOrders.data ?? []).map((order) => ({ value: order.id, label: `${order.wo_number ?? order.title} · ${statusLabel('workOrder', order.status, t)}` })),
+    ...(workOrders.data ?? []).map((order) => ({ value: order.id, label: `${order.wo_number ?? order.title} · ${statusLabel('workOrder', order.status, t)}`, wrapLabel: true })),
     { value: 'not-passed', label: t('subcontract.variations.notPassed', 'Not passed on') },
   ];
 
@@ -172,9 +171,11 @@ export const PoVariationsList: React.FC<PoVariationsListProps> = ({ readOnly = f
             </div>
             {canLink ? <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
               <div className="min-w-56 flex-1">
-                <SelectField id={`variation-link-${variation.id}`} label={t('subcontract.variations.linkLabel', 'Client work order')}
-                  value={selection} onChange={(value) => setLinkChoices((state) => ({ ...state, [variation.id]: value }))}
-                  options={workOrderOptions} disabled={workOrders.isPending || workOrders.isError} />
+                <Combobox id={`variation-link-${variation.id}`} label={t('subcontract.variations.linkLabel', 'Client work order')} noun="work order"
+                  value={selection || null} selectedOption={workOrderOptions.find((o) => o.value === selection) ?? null}
+                  placeholder={t('subcontract.variations.chooseWorkOrder', 'Choose a work order')}
+                  onChange={(value) => setLinkChoices((state) => ({ ...state, [variation.id]: value }))}
+                  loadOptions={() => Promise.resolve(workOrderOptions)} disabled={workOrders.isPending || workOrders.isError} />
               </div>
               {notPassed && <div className="min-w-56 flex-1">
                 <TextField id={`variation-not-passed-${variation.id}`} label={t('subcontract.variations.notPassedReason', 'Reason not passed on')}
