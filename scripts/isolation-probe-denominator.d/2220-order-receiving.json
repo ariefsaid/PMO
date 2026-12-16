@@ -13,6 +13,7 @@
     "approve_order_receiving(uuid,text)",
     "read_order_receiving(uuid)",
     "list_receiving_orders()",
+    "search_receiving_orders(text,integer,uuid)",
     "order_receiving_blind()",
     "set_order_receiving_enabled(boolean)",
     "reverse_order_receiving(uuid,text)",

@@ -39932,6 +39932,16 @@ export type Database = {
         Args: { p_limit?: number; p_query: string }
         Returns: Json
       }
+      search_receiving_orders: {
+        Args: { p_offset?: number; p_order_id?: string; p_query?: string }
+        Returns: {
+          id: string
+          number: string
+          project_name: string
+          supplier_name: string
+          title: string
+        }[]
+      }
       seed_document_categories: { Args: { p_org: string }; Returns: undefined }
       seed_org_defaults: { Args: { p_org_id: string }; Returns: undefined }
       seed_payment_channels: {
