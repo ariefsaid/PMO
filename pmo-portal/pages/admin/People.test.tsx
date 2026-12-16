@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
   people: { data: { rows: [] as unknown[], total: 0 }, isPending: false, isError: false, refetch: vi.fn() },
   create: vi.fn(), update: vi.fn(), markLeft: vi.fn(),
   // one stable function, like the real hook: a Combobox reloads when its loader's identity changes
-  loadProfiles: () => Promise.resolve([{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }, { id: 'u4', full_name: '', email: 'new.pm@example.test', status: 'active' }]),
+  read: 'ok' as 'ok' | 'fail' | 'wait', release: (() => undefined) as () => void,
+  loadProfiles: () => (h.read === 'fail' ? Promise.reject(new Error('profiles down')) : h.read === 'wait' ? new Promise<unknown[]>((r) => { h.release = () => r(h.list); }) : Promise.resolve(h.list)),
+  list: [{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }, { id: 'u4', full_name: '', email: 'new.pm@example.test', status: 'active' }],
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
@@ -35,7 +37,7 @@ const renderPage = (me?: { id: string; built_in_role: string | null }) => render
 
 describe('People register screen', () => {
   beforeEach(() => {
-    h.role = 'Admin';
+    h.role = 'Admin'; h.read = 'ok';
     h.people = { data: { rows: [person()], total: 1 }, isPending: false, isError: false, refetch: vi.fn() };
     h.create.mockReset().mockResolvedValue({}); h.update.mockReset().mockResolvedValue(undefined); h.markLeft.mockReset().mockResolvedValue(undefined);
   });
@@ -177,5 +179,68 @@ describe('People register screen', () => {
     await user.click(dialog.getByRole('combobox', { name: /Direct manager/ }));
     expect(await screen.findByRole('option', { name: /Rina Putri/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Sari Dewi/ })).toBeNull();
+  });
+
+  it('Clear on App user and Direct manager unlinks both and saves them as null (Admin)', async () => {
+    h.people = { ...h.people, data: { rows: [person({ profile_id: 'u1', manager_id: 'u3' })], total: 1 } };
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByRole('button', { name: /^Clear/ })).toHaveLength(2);
+    await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
+    await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
+    expect(dialog.queryByRole('button', { name: /^Clear/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save person' }));
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: null } });
+  });
+
+  it('1930 without the manager right the manager Clear is disabled and the link is kept', async () => {
+    h.people = { ...h.people, data: { rows: [person({ manager_id: 'u3' })], total: 1 } };
+    const user = userEvent.setup();
+    h.role = 'Project Manager';
+    renderPage({ id: 'u9', built_in_role: 'project_manager' });
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: /^Clear/ })).toBeDisabled();
+  });
+
+  it('a saved app user and manager never show their raw id while names are unavailable, keep their ids, and take their names on Retry', async () => {
+    h.people = { ...h.people, data: { rows: [person({ profile_id: 'u1', manager_id: 'u3' })], total: 1 } };
+    h.read = 'fail';
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    const appUser = dialog.getByRole('combobox', { name: /App user/ });
+    const manager = dialog.getByRole('combobox', { name: /Direct manager/ });
+    await vi.waitFor(() => expect(appUser).toHaveTextContent('User name unavailable'));
+    expect(manager).toHaveTextContent('Manager name unavailable');
+    expect(appUser).not.toHaveTextContent('u1');
+    expect(manager).not.toHaveTextContent('u3');
+    h.read = 'ok';
+    await user.click(appUser);
+    await user.click(await screen.findByRole('button', { name: /retry/i }));
+    await vi.waitFor(() => expect(appUser).toHaveTextContent('Sari Dewi'));
+    expect(manager).toHaveTextContent('Rina Putri');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Save person' }));
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: 'u1', manager_id: 'u3' }) });
+  });
+
+  it('while the names load the saved links say so, then show the names; Clear still unlinks', async () => {
+    h.people = { ...h.people, data: { rows: [person({ profile_id: 'u1', manager_id: 'u3' })], total: 1 } };
+    h.read = 'wait';
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('combobox', { name: /App user/ })).toHaveTextContent('Loading name…');
+    await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
+    expect(dialog.getByRole('combobox', { name: /App user/ })).not.toHaveTextContent('Loading name…');
+    h.release();
+    await vi.waitFor(() => expect(dialog.getByRole('combobox', { name: /Direct manager/ })).toHaveTextContent('Rina Putri'));
+    await user.click(screen.getByRole('button', { name: 'Save person' }));
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: null, manager_id: 'u3' }) });
   });
 });

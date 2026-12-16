@@ -70,6 +70,9 @@ export type WhitelistedEntity =
 
 // ── QuerySpec (FR-VC-010) ──────────────────────────────────────────────────────
 
+export const MAX_QUERY_LIMIT = 500;
+export const MAX_PANEL_COLUMN_SPAN = 4;
+
 export interface QuerySpec {
   entity: WhitelistedEntity;
   select: string[];
@@ -259,6 +262,7 @@ export type ValidationErrorCode =
   | 'UNKNOWN_OP'
   | 'NON_NUMERIC_AGGREGATE'
   | 'INVALID_LIMIT'
+  | 'INVALID_COLUMN_SPAN'
   | 'UNKNOWN_TOKEN'
   | 'MISSING_REQUIRED_FILTER'
   | 'UNRESOLVABLE_TOKEN'

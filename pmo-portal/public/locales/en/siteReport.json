@@ -294,6 +294,7 @@
     "moreItems": "Show more contract items",
     "loadingItem": "Loading contract item…",
     "itemUnavailable": "Contract item unavailable",
+    "savedItemsError": "Couldn't load saved contract items.",
     "itemNoun": "contract item",
     "pickItem": "Choose an item",
     "quantity": "Quantity",

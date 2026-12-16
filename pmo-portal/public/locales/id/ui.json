@@ -35,7 +35,9 @@
       "empty": "Belum ada data",
       "allRowsLoaded": "Semua data sudah dimuat",
       "rowActions": "Tindakan baris",
-      "resizeColumn": "Ubah lebar kolom {{column}}"
+      "resizeColumn": "Ubah lebar kolom {{column}}",
+      "scrollLeft": "Gulir kolom ke kiri",
+      "scrollRight": "Gulir kolom ke kanan"
     }
   },
   "listPage": {
