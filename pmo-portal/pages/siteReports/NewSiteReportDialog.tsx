@@ -4,13 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { DateField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
 
 /**
@@ -23,7 +22,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const crews = useCrews();
-  const projects = useProjectPickerOptions();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const requestId = useRef(crypto.randomUUID());
   const [projectId, setProjectId] = useState('');
   const [workOrderId, setWorkOrderId] = useState('');
@@ -43,7 +42,6 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
     enabled: Boolean(orgId),
     staleTime: 300_000,
   });
-  const projectOptions = useMemo(() => (projects.data ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })), [projects.data]);
   const workOrderOptions = useMemo(() => (workOrders.data ?? [])
     .filter((w) => w.status !== 'Cancelled' && w.status !== 'Closed')
     .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · ') })), [workOrders.data]);
@@ -79,12 +77,13 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       loading={save.isPending}
       submitError={error ? { headline: error } : null}
     >
-      <SelectField
+      <ProjectSearchField
         label={t('new.project', 'Project')}
         required
         value={projectId}
-        onChange={(v) => { setProjectId(v); setWorkOrderId(''); }}
-        options={[{ value: '', label: t('new.pickProject', 'Choose a project') }, ...projectOptions]}
+        selected={pickedProject}
+        onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); }}
+        noneLabel={t('new.pickProject', 'Choose a project')}
       />
       <SelectField
         label={t('new.workOrder', 'Work order')}

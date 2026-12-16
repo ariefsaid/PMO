@@ -58,6 +58,8 @@ export interface ComboboxServerSearch {
   onLoadMore?: () => void;
   /** Label of the Show more button (translated by the caller's namespace). */
   moreLabel?: string;
+  /** Polite live-region text for the current results ("3 projects found"), translated by the caller. Shown to assistive tech only. */
+  announcement?: string;
 }
 
 export interface ComboboxProps {
@@ -509,6 +511,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
                   )}
                 </>
               )}
+
+              {ss?.announcement && state === 'ready' && <span role="status" aria-live="polite" className="sr-only">{ss.announcement}</span>}
 
               {state === 'ready' && ss?.hasMore && ss.onLoadMore && (
                 <button type="button" onClick={ss.onLoadMore} className="w-full border-t border-border px-3 py-2 text-control font-semibold text-primary-text hover:bg-accent">

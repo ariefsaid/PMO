@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
@@ -13,7 +14,6 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatClockTime, formatDay, instantToZonedDatetimeLocal, zonedDatetimeLocalToInstant } from '@/src/lib/format';
 import type { MeetingWithRefs } from '@/src/lib/db/meetings';
-import type { ProjectPickerOption } from '@/src/lib/db/projects';
 
 interface HeaderDraft {
   title: string;
@@ -24,8 +24,6 @@ interface HeaderDraft {
 
 interface MeetingHeaderProps {
   meeting: MeetingWithRefs;
-  projects: ProjectPickerOption[];
-  onEditingChange?: (editing: boolean) => void;
   canEdit: boolean;
   canArchive: boolean;
   canDelete: boolean;
@@ -49,8 +47,6 @@ const sameHeaderDraft = (left: HeaderDraft, right: HeaderDraft): boolean =>
 
 const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   meeting,
-  projects,
-  onEditingChange,
   canEdit,
   canArchive,
   canDelete,
@@ -69,7 +65,8 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Facts first: the edit form opens from one action, never as the header's resting state.
   const [editing, setEditing] = useState(false);
-  useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
+  // The project just picked in the edit form; the saved one comes with the meeting.
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const headerDraftRef = useRef(headerDraft);
   headerDraftRef.current = headerDraft;
   const syncedHeaderRef = useRef<{ meetingId: string; draft: HeaderDraft } | null>(null);
@@ -147,15 +144,13 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
             value={headerDraft.location}
             onChange={(value) => setHeaderDraft((draft) => ({ ...draft, location: value }))}
           />
-          <SelectField
+          <ProjectSearchField
             id="meeting-header-project"
             label={t('meetingDetail.form.project.label', 'Project')}
             value={headerDraft.projectId}
-            onChange={(value) => setHeaderDraft((draft) => ({ ...draft, projectId: value }))}
-            options={[
-              { value: '', label: t('meetingDetail.form.project.none', 'No project') },
-              ...projects.map((item) => ({ value: item.id, label: projectDisplayName(item) })),
-            ]}
+            selected={headerDraft.projectId === meeting.project_id ? meeting.project : pickedProject}
+            onChange={(projectId, project) => { setPickedProject(project); setHeaderDraft((draft) => ({ ...draft, projectId })); }}
+            noneLabel={t('meetingDetail.form.project.none', 'No project')}
           />
         </div>
       ) : (

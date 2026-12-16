@@ -8,13 +8,17 @@ import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/
 const h = vi.hoisted(() => ({ create: vi.fn(), positions: [{ id: 'd1', code: 'WLD', name: 'Welder' }] as unknown[] }));
 vi.mock('@/src/hooks/useManpowerNeeds', () => ({ useManpowerMutations: () => ({ create: { mutateAsync: h.create } }) }));
 vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: h.positions, isSuccess: true }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'pr1', name: 'Site One' }, { id: 'pr2', name: 'Site Two' }] }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'pr1', name: 'Site One', short_name: null, code: 'S-1' }, { id: 'pr2', name: 'Site Two', short_name: null, code: 'S-2' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: [] }),
   useCrewWorkOrders: () => ({ data: [{ id: 'w1', wo_number: 'WO-1', title: 'Shutdown', project_id: 'pr1' }, { id: 'w2', wo_number: 'WO-2', title: 'Other', project_id: 'pr2' }] }),
 }));
 import { ManpowerNeedForm } from './ManpowerNeedForm';
 
+const pickProject = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(screen.getByRole('combobox', { name: /Project/ }));
+  await user.click(await screen.findByRole('option', { name: new RegExp(name) }));
+};
 const view = () => render(<ToastProvider><ManpowerNeedForm onClose={vi.fn()} /></ToastProvider>);
 
 describe('AC-MPN-008 manpower need form', () => {
@@ -24,7 +28,7 @@ describe('AC-MPN-008 manpower need form', () => {
     const user = userEvent.setup();
     h.create.mockResolvedValue(undefined);
     view();
-    await user.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'pr1');
+    await pickProject(user, 'Site One');
     expect(screen.queryByRole('option', { name: /WO-2/ })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
     await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
@@ -37,6 +41,17 @@ describe('AC-MPN-008 manpower need form', () => {
     expect(h.create.mock.calls[0][0]).not.toHaveProperty('org_id');
   });
 
+  it('#3555 changing the project drops a work order that belongs to the first one', async () => {
+    const user = userEvent.setup();
+    view();
+    await pickProject(user, 'Site One');
+    await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
+    await pickProject(user, 'Site Two');
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('');
+    expect(screen.getByRole('option', { name: /WO-2/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /WO-1/ })).not.toBeInTheDocument();
+  });
+
   it('#1126 "needed by" starts on the organisation\'s day, not the browser\'s', async () => {
     const user = userEvent.setup();
     h.create.mockResolvedValue(undefined);
@@ -46,7 +61,7 @@ describe('AC-MPN-008 manpower need form', () => {
     setActiveOrgTimezone('Asia/Jakarta');
     try {
       view();
-      await user.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'pr1');
+      await pickProject(user, 'Site One');
       await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
       await user.click(screen.getByRole('button', { name: 'Record need' }));
       await waitFor(() => expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ needed_by: '2026-11-26' })));
@@ -60,7 +75,7 @@ describe('AC-MPN-008 manpower need form', () => {
     const user = userEvent.setup();
     h.create.mockRejectedValue({ code: '23505', message: 'MPN_DUPLICATE: this person is already linked to this need' });
     view();
-    await user.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'pr1');
+    await pickProject(user, 'Site One');
     await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
     await user.click(screen.getByRole('button', { name: 'Record need' }));
     expect(await screen.findByText(/already linked to this need/)).toBeInTheDocument();

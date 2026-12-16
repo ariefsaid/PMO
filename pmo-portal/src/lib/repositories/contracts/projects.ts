@@ -19,6 +19,8 @@ export interface ProjectRepository {
   getWithRefs(id: string): Promise<ProjectWithRefs | null>;
   listPipelineStageConfig(): Promise<PipelineStageConfig[]>;
   listPickerOptions(): Promise<ProjectPickerOption[]>;
+  /** One server-searched page (name, short name, code) of the active picker scope; never the whole list. */
+  searchPickerOptions(input: { query: string; offset: number }): Promise<{ rows: ProjectPickerOption[]; hasMore: boolean }>;
   listIdentity(): Promise<Array<Pick<ProjectRow, 'id' | 'name'>>>;
   listNumbers(ids: readonly string[]): Promise<Array<Pick<ProjectRow, 'id' | 'pmo_project_number'>>>;
   get(id: string): Promise<OpportunityRow | null>;
