@@ -187,6 +187,28 @@ describe('StockReorder', () => {
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60' });
   });
 
+  it('a level and quantity typed with a decimal comma are saved with a point, and a pasted word is refused', async () => {
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.click(level);
+    await userEvent.paste('lots');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(await screen.findByText('Enter a level of 0 or more, with at most 3 decimals.')).toBeInTheDocument();
+    expect(reorder.setLevel).not.toHaveBeenCalled();
+    await userEvent.clear(level);
+    await userEvent.paste('45,5');
+    const quantity = screen.getByRole('textbox', { name: /^Order quantity/ });
+    await userEvent.clear(quantity);
+    await userEvent.click(quantity);
+    await userEvent.paste('60,25');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60.25' });
+  });
+
   it('asks before discarding an edited reorder level and Stay keeps both values', async () => {
     renderPage();
     await pickPair();

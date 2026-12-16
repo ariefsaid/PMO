@@ -98,7 +98,10 @@
         "qualityCheck": "Needs a quality check on receipt",
         "qualityCheckHelp": "A receipt of this item records a quality result before the stock is accepted.",
         "needsHeatNumber": "Needs a heat number on receipt",
-        "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted."
+        "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted.",
+        "unitLoading": "Loading units…",
+        "unitLoadError": "Couldn't load units.",
+        "unitsEmpty": "No units are set up yet. An Admin adds units in Stock setup."
       },
       "warehouse": {
         "newTitle": "New warehouse",

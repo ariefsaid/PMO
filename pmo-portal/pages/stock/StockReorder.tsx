@@ -20,7 +20,7 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBelowReorder, useReorderSuggestion, useSetReorderLevel, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { formatQuantity } from '@/src/lib/stockFormat';
+import { formatQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
@@ -100,11 +100,14 @@ const StockReorder: React.FC = () => {
 
   const submitEdit = () => {
     const errs: { level?: string; quantity?: string } = {};
-    if (!LEVEL_RE.test(level)) errs.level = t('reorder.errors.levelInvalid');
-    if (quantity !== '' && !isPositive(quantity)) errs.quantity = t('reorder.errors.quantityInvalid');
+    // A decimal-comma locale types "45,5"; the RPC takes the point form.
+    const lv = normalizeDecimal(level);
+    const qty = normalizeDecimal(quantity);
+    if (!LEVEL_RE.test(lv)) errs.level = t('reorder.errors.levelInvalid');
+    if (qty !== '' && !isPositive(qty)) errs.quantity = t('reorder.errors.quantityInvalid');
     setFormErrors(errs);
     if (errs.level || errs.quantity) return;
-    void save({ level, quantity: quantity === '' ? null : quantity }, 'saved');
+    void save({ level: lv, quantity: qty === '' ? null : qty }, 'saved');
   };
 
   const loaded = useMemo(() => worklist.data ?? [], [worklist.data]);

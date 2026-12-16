@@ -197,6 +197,22 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByText('Forecast quantity at completion')).not.toBeInTheDocument();
   });
 
+  it('the forecast dialog takes a decimal comma, names a pasted word as invalid and saves the corrected figure', async () => {
+    h.over = [overRow()];
+    const user = userEvent.setup();
+    view('/quantity-changes?project=p1');
+    await user.click(screen.getByRole('button', { name: 'Record forecast' }));
+    const field = screen.getByLabelText(/Expected final quantity/);
+    await user.click(field);
+    await user.paste('about 1050');
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeDisabled();
+    expect(screen.getByText(/Enter a quantity above 0, up to 3 decimals/)).toBeInTheDocument();
+    await user.clear(field);
+    await user.paste('1050,5');
+    await user.click(screen.getByRole('button', { name: 'Save forecast' }));
+    await waitFor(() => expect(h.m.recordForecast.mutateAsync).toHaveBeenCalledWith({ boqItemId: 'b1', quantity: '1050.5', note: null }));
+  });
+
   it('a refused forecast shows the classifier words in the dialog', async () => {
     h.over = [overRow()];
     h.m.recordForecast.mutateAsync.mockRejectedValue(new Error('boom'));

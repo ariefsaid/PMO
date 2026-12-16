@@ -100,6 +100,17 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     expect((await optionNames(screen.getByRole('combobox', { name: /To work order/ }))).some((n) => /WO-1/.test(n))).toBe(false);
   });
 
+  it('#3556 changing the project drops both work orders, the location and the lines, so nothing posts against the old project', async () => {
+    renderPage();
+    await fill('2');
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-2/);
+    expect(screen.getByRole('combobox', { name: /From work order/ })).toHaveTextContent(/^(?!.*WO-1)/);
+    expect(screen.getByRole('combobox', { name: /To work order/ })).toHaveTextContent(/^(?!.*WO-2)/);
+    expect(screen.getByRole('textbox', { name: /Quantity 1/ })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    expect(h.post).not.toHaveBeenCalled();
+  });
+
   it('AC-WOT-016 a quantity above what the work order holds is refused before submitting, in the person\'s words', async () => {
     renderPage();
     await fill('5');

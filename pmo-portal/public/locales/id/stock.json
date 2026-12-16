@@ -98,7 +98,10 @@
         "qualityCheck": "Perlu pemeriksaan mutu saat penerimaan",
         "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima.",
         "needsHeatNumber": "Perlu nomor heat saat penerimaan",
-        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima."
+        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima.",
+        "unitLoading": "Memuat satuan…",
+        "unitLoadError": "Tidak bisa memuat satuan.",
+        "unitsEmpty": "Belum ada satuan. Admin menambahkan satuan di Pengaturan stok."
       },
       "warehouse": {
         "newTitle": "Gudang baru",

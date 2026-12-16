@@ -43,6 +43,7 @@ const fk = vi.hoisted(() => ({
   } as {
     data: { value: string; label: string }[] | undefined;
     isError: boolean;
+    isPending?: boolean;
     refetch: () => Promise<void>;
   },
 }));
@@ -377,5 +378,39 @@ describe('UX-081 resolved approval route (S-32)', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(listOrgProfiles).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText("Couldn't read the people this screen checks")).not.toBeInTheDocument());
+  });
+
+  describe('the project picker states inside the add dialog', () => {
+    const openProjectPicker = async () => {
+      const user = userEvent.setup();
+      renderPanel('Admin');
+      await user.click(await screen.findByRole('button', { name: 'Add project approver' }));
+      await user.click(await screen.findByRole('combobox', { name: 'Project' }));
+      return user;
+    };
+    const EMPTY = /Nothing is available to select yet/;
+
+    it('while the projects load, the picker says loading and never reads as empty', async () => {
+      fk.projectOptions = { data: undefined, isError: false, isPending: true, refetch: async () => undefined };
+      await openProjectPicker();
+      expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+      expect(screen.queryByText(EMPTY)).toBeNull();
+    });
+
+    it('after a failed read, the open picker offers Retry that refetches the projects, not an empty list', async () => {
+      const refetch = vi.fn(async () => undefined);
+      fk.projectOptions = { data: undefined, isError: true, isPending: false, refetch };
+      const user = await openProjectPicker();
+      expect(screen.queryByText(EMPTY)).toBeNull();
+      const retries = await screen.findAllByRole('button', { name: 'Retry' });
+      await user.click(retries[retries.length - 1]);
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a loaded empty list is still said as empty', async () => {
+      fk.projectOptions = { data: [], isError: false, isPending: false, refetch: async () => undefined };
+      await openProjectPicker();
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    });
   });
 });
