@@ -547,6 +547,36 @@ describe('timesheet-entry: project picker (Task 15)', () => {
     expect(screen.getByRole('combobox', { name: /add a project/i })).toHaveTextContent('Select a project…');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /add a project/i })).toHaveFocus());
   });
+
+  it('keeps eligible projects beyond 100 reachable both by typing and through the visible continuation button', async () => {
+    projectsState.data = Array.from({ length: 105 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0');
+      return { id: `p-${n}`, name: `Project ${n}`, code: `C-${n}`, status: 'Ongoing Project', client: null, pm: null };
+    });
+    tsState.data = [];
+    tsState.isPending = false; tsState.isError = false;
+    renderPage();
+    const user = userEvent.setup();
+    const picker = screen.getByRole('combobox', { name: /add a project/i });
+
+    // 1. Reachable through typing across the full eligible set before paging.
+    await user.click(picker);
+    expect(await screen.findByRole('button', { name: 'Show more projects' })).toBeInTheDocument();
+    const searchInput = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(searchInput, '105');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    expect(screen.getByRole('option', { name: /Project 105/ })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(picker).toHaveAttribute('aria-expanded', 'false'));
+
+    // 2. Reachable through the visible continuation path ("Show more projects") without typing.
+    await user.click(picker);
+    expect(screen.queryByRole('option', { name: /Project 105/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Show more projects' }));
+    const tailOption = await screen.findByRole('option', { name: /Project 105/ });
+    await user.click(tailOption);
+    expect(screen.getByLabelText('Project 105, Mon hours')).toBeInTheDocument();
+  });
 });
 
 describe('timesheet-entry: Save (Tasks 16–17)', () => {

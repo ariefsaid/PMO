@@ -110,6 +110,8 @@
       "journalNone": "Belum ada jurnal bank atau kas yang dibaca dari Odoo.",
       "journalProposed": "Diusulkan: {{name}}",
       "journalAccept": "Terima {{name}}",
+      "journalNoun": "jurnal",
+      "moreJournals": "Tampilkan lebih banyak jurnal",
       "journalChoose": "Pilih jurnal",
       "journalSave": "Simpan",
       "journalFailed": "Jurnal tidak dapat disimpan. Coba lagi.",
@@ -270,6 +272,10 @@
       "waitSends": "Tunggu sampai semua data sampai di Odoo."
     },
     "projectLink": {
+      "planNoun": "rencana analitik",
+      "accountNoun": "akun biaya",
+      "morePlans": "Tampilkan lebih banyak rencana analitik",
+      "moreAccounts": "Tampilkan lebih banyak akun biaya",
       "title": "Akun biaya Odoo",
       "loadFailed": "Tautan Odoo tidak dapat dimuat",
       "retry": "Coba lagi",
@@ -777,6 +783,11 @@
       }
     },
     "spendApprovers": {
+      "form": {
+        "personNoun": "orang",
+        "personNounPlural": "orang",
+        "morePeople": "Tampilkan lebih banyak orang"
+      },
       "tiers": {
         "switch": "Pilih penyetuju berdasarkan jumlah",
         "on": "Penyetuju dipilih berdasarkan jumlah.",

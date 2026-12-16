@@ -2,43 +2,37 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextArea, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useLeaveMutations, useLeaveTypes } from '@/src/hooks/useLeave';
-import { supabase } from '@/src/lib/supabase/client';
-import { toAppError } from '@/src/lib/appError';
+import { listRequestablePeople, searchRequestablePeople } from '@/src/lib/db/leaveRequestablePeople';
+import { usePagedPickerSearch } from '@/src/hooks/usePagedPickerSearch';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useLeaveErrorText } from '../crews/crewErrors';
-
-interface Requestable { id: string; name: string; is_self: boolean }
-
-function useRequestablePeople() {
-  const orgId = useAuth().currentUser?.org_id;
-  return useQuery({
-    queryKey: ['leave-requestable', orgId],
-    enabled: Boolean(orgId),
-    queryFn: async (): Promise<Requestable[]> => {
-      const { data, error } = await supabase.rpc('leave_requestable_people');
-      if (error) throw toAppError(error);
-      return data ?? [];
-    },
-  });
-}
 
 /** Request leave or report sickness (FR-LV-002): a person, a type from the organisation's list, a range, an optional reason. */
 export const LeaveRequestForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { t } = useTranslation('crews');
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
-  const people = useRequestablePeople();
+  const orgId = useAuth().currentUser?.org_id;
+  const people = useQuery({
+    queryKey: ['leave-requestable', orgId],
+    enabled: Boolean(orgId),
+    queryFn: listRequestablePeople,
+  });
+  const { rows, ...peopleSearch } = usePagedPickerSearch(
+    ['leave-requestable-search', orgId], Boolean(orgId), searchRequestablePeople,
+  );
+  const personOptions = rows.map((p) => ({ value: p.id, label: p.name }));
   const types = useLeaveTypes();
   const { submit } = useLeaveMutations();
   const today = useOrgToday();
   const liveTypes = (types.data ?? []).filter((x) => !x.archived_at);
-  const [personId, setPersonId] = useState('');
+  const [person, setPerson] = useState<ComboboxOption | null>(null);
   const [typeId, setTypeId] = useState('');
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState('');
@@ -46,7 +40,7 @@ export const LeaveRequestForm: React.FC<{ onClose: () => void }> = ({ onClose })
   const [error, setError] = useState<SubmitError | null>(null);
   // Nobody is pre-chosen when there is a choice to make; only a person who can request for no one but themselves needs no pick.
   const onlySelf = (people.data ?? []).length === 1 ? (people.data ?? [])[0].id : '';
-  const effectivePerson = personId || onlySelf;
+  const effectivePerson = person?.value || onlySelf;
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (people.isError || types.isError || people.isPending || types.isPending) return;
@@ -69,9 +63,13 @@ export const LeaveRequestForm: React.FC<{ onClose: () => void }> = ({ onClose })
         ? <p className="text-control text-muted-foreground" data-testid="leave-nobody">{t('crews:leave.nobodyToFileFor', 'You can file leave only for yourself and the people you manage. Ask your line manager or an Admin to file it.')}</p>
         : <FormGrid>
         {(people.data ?? []).length > 1 && (
-          <SelectField label={t('crews:leave.person', 'Person')} required value={effectivePerson} onChange={setPersonId}
+          <Combobox searchSurface="person-picker" module="crews"
+            label={t('crews:leave.person', 'Person')} required noun={t('crews:leave.personNoun', 'person')}
+            nounPlural={t('crews:leave.personNounPlural', 'people')}
+            value={effectivePerson} selectedOption={person}
+            onChange={(_id, option) => setPerson(option)}
             placeholder={t('crews:leave.pickPerson', 'Choose a person')}
-            options={(people.data ?? []).map((p) => ({ value: p.id, label: p.name }))} />
+            serverSearch={{ ...peopleSearch, options: personOptions, moreLabel: t('crews:leave.morePeople', 'Show more people') }} />
         )}
         {!types.isPending && liveTypes.length === 0
           ? <p className="text-control text-muted-foreground" data-testid="leave-no-types">{t('crews:leave.noTypesToChoose', 'No leave types yet. An Admin adds them under Leave settings.')}</p>
