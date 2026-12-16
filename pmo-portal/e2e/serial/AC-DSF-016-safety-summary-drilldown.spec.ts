@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, pinEnglishLocale } from '../helpers';
+import { signIn, requireServiceRoleKey, pinEnglishLocale, chooseOption } from '../helpers';
 import { orgToday } from '../support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 
@@ -67,14 +67,14 @@ test('AC-DSF-016 a count on the monthly safety summary opens exactly the rows be
   await page.goto('/safety');
   await page.getByLabel('Month').fill(`${month}-01`);
 
-  await page.getByLabel('Project').selectOption({ label: `${tag} worked` });
+  await chooseOption(page, page, /^Project/, `${tag} worked`, `${tag} worked`, `${tag} worked`);
   const without = page.getByTestId('safety-figure-daysWithoutRecord');
   await expect(without).toHaveText('2', { timeout: 20_000 });
   await expect(page.getByTestId('safety-figure-workedMinutes')).toHaveText('18 h'); // a3c69453a: whole hours print with no zero-minutes part
   await page.getByTestId('safety-drill-daysWithoutRecord').click();
   await expect(page.getByTestId('safety-detail-row')).toHaveCount(2);
 
-  await page.getByLabel('Project').selectOption({ label: `${tag} quiet` });
+  await chooseOption(page, page, /^Project/, `${tag} quiet`, `${tag} quiet`, `${tag} quiet`);
   await expect(page.getByTestId('safety-figure-workedMinutes')).toHaveText('—', { timeout: 20_000 });
   // The reasons sit behind the "Why" button of the hidden-figures line (shared figure strip, 793010959).
   await expect(page.getByTestId('safety-hidden')).toContainText('figures hidden');

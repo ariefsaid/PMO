@@ -2,7 +2,7 @@
 /** AC-MAP-011 — with proof allowed to follow, a transfer posts without its signed paper and appears on the stock home's "Waiting for proof" list;
  *  the keeper follows the row, attaches the paper, and the movement leaves the list. */
 import { test, expect } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, chooseOption } from '../helpers';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { chooseItem, label } from '../support/jobStock';
 
@@ -26,8 +26,8 @@ test('AC-MAP-011 a transfer posted without its paper is listed, and leaves the l
 
     await signIn(page, 'admin@acme.test');
     await page.goto('/stock/new/transfer');
-    await page.getByLabel('From warehouse').selectOption({ label: label(from) });
-    await page.getByLabel('To warehouse').selectOption({ label: label(to) });
+    await chooseOption(page, page, /^From warehouse/, label(from), from.name);
+    await chooseOption(page, page, /^To warehouse/, label(to), to.name);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('4');
     await page.getByRole('button', { name: 'Post stock transfer' }).click();

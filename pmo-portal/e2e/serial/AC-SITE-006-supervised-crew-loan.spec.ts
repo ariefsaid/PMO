@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { serviceClient, need, ORG_ID, PM_ID, inDays } from '../support/jobJourney';
 import { siteRole } from '../support/siteRoleJourney';
 import { markEveryonePresent } from '../support/crewJourney';
+import { chooseOptionById } from '../helpers';
 const db = serviceClient('AC-SITE-006');
 const must = need('AC-SITE-006');
 test('AC-SITE-006 a supervisor lends between work-order crews controlled by a separate foreman', async ({ page }) => {
@@ -26,7 +27,7 @@ test('AC-SITE-006 a supervisor lends between work-order crews controlled by a se
   must('placement',await db.from('crew_members').insert({org_id:ORG_ID,crew_id:crews[0],worker_id:worker,valid_from:inDays(-1)}).select('id').single());
   await page.goto('/login'); await page.getByLabel(/email/i).fill(email); await page.getByLabel(/password/i).fill(password); await page.getByRole('button',{name:/sign in/i}).click(); await expect(page).toHaveURL(/\/$/);
   await page.goto('/crews'); await page.getByTestId('crew-loans').getByRole('button',{name:'Lend worker'}).first().click();
-  const dialog=page.getByRole('dialog'); await dialog.getByRole('combobox',{name:'Home crew'}).selectOption(crews[0]); await dialog.getByRole('combobox',{name:'Person'}).selectOption(worker); await dialog.getByRole('combobox',{name:'Host crew'}).selectOption(crews[1]);
+  const dialog=page.getByRole('dialog'); await chooseOptionById(dialog, page, /^Home crew/, crews[0], `${run} Home`); await chooseOptionById(dialog, page, /^Person/, worker, `${run} Worker`); await chooseOptionById(dialog, page, /^Host crew/, crews[1], `${run} Host`);
   await dialog.getByLabel(/^From/).fill(inDays(0));await dialog.getByLabel(/^From/).press('Tab');await dialog.getByLabel(/^To/).fill(inDays(0));await dialog.getByLabel(/^To/).press('Tab');
   await dialog.getByRole('button',{name:'Lend worker'}).click(); await expect(dialog).toHaveCount(0);
   await page.reload(); await expect(page.getByTestId('crew-loans').getByRole('row',{name:new RegExp(`${run} Worker`)})).toContainText(`${run} Host`);

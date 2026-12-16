@@ -3,7 +3,7 @@
  *  and the transfer shows the sent, counted and rejected quantities. */
 import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
-import { visibleToast } from '../helpers';
+import { visibleToast, chooseOption } from '../helpers';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { chooseItem } from '../support/jobStock';
@@ -40,8 +40,8 @@ test('JOB-W18 the receiver counts less and rejects part, and the transfer shows 
     // 1. Storekeeper sends 10 to the site, addressed to the receiving storekeeper.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
     await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('10');
