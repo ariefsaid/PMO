@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
+import { focusInPage } from '@/src/lib/ui/focusInPage';
 import { useFigureReport } from '@/src/components/blocks/figures';
 import type { OverdueInvoiceNeeds } from '@/src/components/dashboard/restructure/useNeedsYou';
 
@@ -17,18 +18,9 @@ const TONE_ICON: Record<ClauseTone, { icon: IconName; cls: string }> = {
 
 type Clause = { key: string; to: string; text: string; tone: ClauseTone; owner?: string; detail?: string };
 
-/** Moves focus to an anchor on this page (the Project health card), so the off-track row opens those rows in place. */
-const focusAnchor = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-  const target = document.getElementById(id);
-  if (!target) return;
-  event.preventDefault();
-  target.scrollIntoView?.({ block: 'start' });
-  target.focus({ preventScroll: true });
-};
-
 const ClauseLink: React.FC<{ clause: Clause; className: string; children: React.ReactNode }> = ({ clause, className, children }) => (
   clause.to.startsWith('#')
-    ? <a href={clause.to} onClick={(event) => focusAnchor(event, clause.to.slice(1))} className={className}>{children}</a>
+    ? <a href={clause.to} onClick={(event) => focusInPage(event, clause.to)} className={className}>{children}</a>
     : <Link to={clause.to} className={className}>{children}</Link>
 );
 

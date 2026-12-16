@@ -84,7 +84,7 @@ const tableHold = <ListState variant="loading" shape="rows" rows={4} />;
 // #3490: the chart's own code is a separate chunk, so the opening screen does not parse and run it for its first paint.
 const PlanVsActualChart = React.lazy(() => import('./PlanVsActualChart').then((module) => ({ default: module.PlanVsActualChart })));
 
-type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; trend?: number[]; trendLabel?: string };
+type TileOpts = { icon?: IconName; tone?: KPITone; label?: string; sublabel?: string; linkLabel?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean; to?: string; trend?: number[]; trendLabel?: string };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
@@ -96,6 +96,7 @@ const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
 
 export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | 'Admin' | 'Finance'> }) {
   const { t } = useTranslation('dashboard');
+  const { t: tx } = useTranslation('homeExceptions');
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
   // #3490: the plan chart and the project health table wait for the opening screen's data, so they never work at first paint.
@@ -285,7 +286,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
+    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={opts.to ?? figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -487,7 +488,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       moneyTile(todayFigure('contract-on-hand'), { icon: 'doc', tone: 'blue', label: t('hub.company.contractOnHandShort', 'Contract on hand'), sublabel: t('hub.company.excludingTax', 'excl. tax'), linkLabel: t('figures.contractOnHand', 'Contract on hand · excl. tax'), caption: onHandCount === undefined ? '' : t('home.signedContractCount', { count: onHandCount, defaultValue_one: '{{count}} with a signed contract', defaultValue_other: '{{count}} with a signed contract' }), reason: t('home.reasonContract', 'contract values are missing') }),
       moneyTile(invoiced, { icon: 'invoices', tone: 'violet', label: t('home.invoiced', 'Invoiced'), caption: periodLabel, trend: figures.trendInvoicedByMonth && figures.trendInvoicedByMonth.length >= 3 ? figures.trendInvoicedByMonth.map((month) => month.amount) : undefined, trendLabel: t('home.invoicedByMonth', 'Invoiced · last 12 completed months') }),
       moneyTile(collected, { ...collectedOpts, icon: 'payments', tone: 'green', trend: !collectedUnsynced && figures.collectedByMonth && trendMonths.length >= 3 ? trendMonths.map((month) => figures.collectedByMonth?.get(month) ?? 0) : undefined, trendLabel: t('home.collectedByMonth', 'Collected · last 12 completed months') }),
-      moneyTile(leftToBill, { icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
+      // #3585: the tile opens Home's own list of projects, most left to bill first; that list keeps "Open reports".
+      moneyTile(leftToBill, { to: '#left-to-bill', linkLabel: tx('leftToBillTile', 'Left to bill, by project on this page'), icon: 'clock', tone: 'amber', label: t('home.leftToBill', 'Left to bill'), caption: leftToBillNote ?? t('home.onSignedContracts', 'On signed contracts') }),
       // One label in every state: the figure is always the known amount (AC-1414), so it says so before its read lands.
       // While loading, the tile is held only if it showed last time, so the band does not settle from five to four.
       (marginStatus.pending && marginShownBefore) || marginStatus.error || margin?.amounts
@@ -542,7 +544,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         <CardPad className="grid gap-y-5">
           <InvoicedCollectedCard className="min-w-0" embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
           <div className="flex min-w-0 flex-col gap-5">
-            <LeftToBillSection limit={finance ? 3 : 5} currency={orgCurrency} rows={figures.leftToBillByProject} pending={figures.figureStatus('left-to-bill').pending} error={figures.figureStatus('left-to-bill').error} retry={retryOwed} />
+            <div id="left-to-bill" tabIndex={-1} className="scroll-mt-4 focus-visible:outline-none"><LeftToBillSection limit={finance ? 3 : 5} currency={orgCurrency} rows={figures.leftToBillByProject} pending={figures.figureStatus('left-to-bill').pending} error={figures.figureStatus('left-to-bill').error} retry={retryOwed} /></div>
             {/* Finance: what clients owe, by how long it has been due, under what is left to bill. */}
             {finance && <ReceivablesAgeCard embedded rowPitch={36} ageing={financePosition.position.receivablesAgeing} unknownCount={financePosition.position.receivablesUnknownCount} noDueDateCount={financePosition.position.receivablesNoDueDateCounts?.[orgCurrency] ?? 0} currency={orgCurrency} pending={financePosition.isPending} error={financePosition.isError} retry={financePosition.retry} />}
           </div>

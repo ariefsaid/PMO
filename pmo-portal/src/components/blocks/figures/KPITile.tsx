@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from './cn';
+import { focusInPage } from '@/src/lib/ui/focusInPage';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { FigureContent, FIGURE_LINE_CLASS } from './FigureContent';
 import { Figure } from './Figure';
@@ -98,6 +99,7 @@ export interface KPITileProps {
   /**
    * When set, the tile has a full-surface router `<Link>` doorway (Wave-5 N15).
    * Help remains an independent button above the link, never nested in the anchor.
+   * A "#id" target opens that part of the same page: focus moves there and the route stays (#3585).
    */
   to?: string;
   /** Accessible name for the link variant (e.g. "Awaiting your approval: 3 items"). */
@@ -297,6 +299,7 @@ export function KPITile({
       <div data-kpi-tile data-testid={testId} className={rootClass}>
         <Link
           to={to}
+          onClick={to.startsWith('#') ? (event) => focusInPage(event, to) : undefined}
           aria-label={linkLabel ?? label}
           className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
         />
