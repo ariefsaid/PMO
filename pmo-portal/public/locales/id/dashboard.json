@@ -963,6 +963,8 @@
     "openPayables": "Buka utang",
     "receivablesError": "Invoice gagal dimuat",
     "payablesError": "Invoice gagal dimuat",
+    "rankedHighestFirst": "{{shown}} teratas dari {{total}} proyek, yang paling banyak belum ditagih lebih dulu",
+    "rankedOnly": "Satu-satunya proyek dengan nilai yang belum ditagih",
     "leftToBillByProject": "Sisa ditagih per proyek",
     "openReports": "Buka laporan",
     "leftToBillError": "Sisa tagihan gagal dimuat",

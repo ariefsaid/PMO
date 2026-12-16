@@ -963,6 +963,8 @@
     "openPayables": "Open payables",
     "receivablesError": "Couldn't load invoices",
     "payablesError": "Couldn't load invoices",
+    "rankedHighestFirst": "Top {{shown}} of {{total}} projects, most left to bill first",
+    "rankedOnly": "The only project with an amount left to bill",
     "leftToBillByProject": "Left to bill by project",
     "openReports": "Open reports",
     "leftToBillError": "Couldn't load what is left to bill",

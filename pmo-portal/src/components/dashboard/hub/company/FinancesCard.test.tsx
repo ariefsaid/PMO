@@ -33,6 +33,8 @@ describe('LeftToBillSection', () => {
     const section = screen.getByTestId('left-to-bill-projects');
     expect(within(section).getByText('Canal works')).toBeVisible();
     expect(within(section).queryByRole('img')).toBeNull();
+    expect(within(section).queryByTestId('rank')).toBeNull();
+    expect(within(section).getByTestId('left-to-bill-rank')).toHaveTextContent('The only project with an amount left to bill');
     expect(within(section).getByRole('link', { name: /open reports/i })).toHaveAttribute('href', '/finance/reports');
     expect(section).toHaveTextContent(/2[.,]5/);
   });
@@ -53,6 +55,8 @@ describe('LeftToBillSection', () => {
     // Each project's bar is a figure named with the project and its amount; the sixth is left to the report.
     const bars = within(section).getAllByRole('img').map((bar) => bar.getAttribute('aria-label'));
     expect(bars).toHaveLength(5);
+    expect(within(section).getByTestId('left-to-bill-rank')).toHaveTextContent('Top 5 of 7 projects, most left to bill first');
+    expect(within(section).getAllByTestId('rank').map((n) => n.textContent)).toEqual(['1', '2', '3', '4', '5']);
     expect(bars[0]).toMatch(/^Project 1: /);
     expect(bars[4]).toMatch(/^Project 5: /);
     expect(bars.join(' ')).not.toContain('Project 6');
