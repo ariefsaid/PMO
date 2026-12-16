@@ -34,6 +34,7 @@ import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type DatabaseList
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
+import { useRowReturn } from '@/src/hooks/useRowReturn';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
@@ -274,6 +275,14 @@ const ApprovalsPageBody: React.FC = () => {
     if (!isLargeScreen) document.getElementById('approvals-preview')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
   };
   const selectedItem = queueItems.find((item) => item.key === selectedKey) ?? null;
+  // Back from a followed record: reselect the queue item that was open and focus its Open link.
+  const queueKeys = useMemo(() => queueItems.map((item) => item.key), [queueItems]);
+  const { panelRef, remember } = useRowReturn({
+    scope: 'queue',
+    rowIds: queueKeys,
+    ready: !procPending && !tsPending,
+    onRestore: (detail) => { if (detail) setSelectedKey(detail); },
+  });
 
   if (!canApproveProcurement && !canApproveTimesheets && !canShowInvoices && !canShowMaterial && extraKinds.length === 0 && !canShowBast && !standing.data && !standing.isPending) {
     return (
@@ -386,7 +395,7 @@ const ApprovalsPageBody: React.FC = () => {
       desktopToolbarTestId="approvals-scope-scroll" mobileToolbarTestId="approvals-scope-scroll"
       className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0"
     >
-    <div className="min-w-0 p-3">
+    <div ref={panelRef as React.RefObject<HTMLDivElement>} className="min-w-0 p-3">
 
       {allCaughtUp ? (
         <QueueSummary tone="empty" data-testid="approvals-caught-up">
@@ -524,13 +533,14 @@ const ApprovalsPageBody: React.FC = () => {
               role="region"
               aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
               id="approvals-preview"
+              data-return-row={selectedItem?.key}
               data-testid="approvals-preview-region"
               className="min-w-0 max-lg:px-4 max-lg:pb-4"
             >
               {selectedItem && <Button variant="outline" className="mb-3 lg:hidden" onClick={() => { setSelectedKey(null); document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView(); }}>{t('ui:back', 'Back')}</Button>}
               {selectedItem ? (
                 selectedItem.kind === 'procurement' ? (
-                  <ProcurementApprovalPreview row={selectedItem.row} surface="panel" />
+                  <ProcurementApprovalPreview row={selectedItem.row} surface="panel" onOpenRecord={(e) => remember(e, selectedItem.key, 'open', selectedItem.key)} />
                 ) : (
                   <TimesheetApprovalPreview sheet={selectedItem.row} surface="panel" eligibleFromQueue />
                 )
