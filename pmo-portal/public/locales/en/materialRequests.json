@@ -169,7 +169,7 @@
       "reason": "Why do you need this without a plan?"
     },
     "retry": "Try again",
-    "restored": "Your unsaved request from {{time}} is back. Check it, then save or send it.",
+    "restored": "Your unsaved request from {{time}} is back.",
     "startOver": "Start over",
     "noWorkOrders": "This project has no open work order. Ask its project manager to issue one, or choose another project.",
     "warehousesError": "Couldn't load delivery locations"

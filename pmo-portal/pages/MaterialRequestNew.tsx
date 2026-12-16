@@ -3,7 +3,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDateTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
 import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
@@ -223,7 +223,7 @@ const MaterialRequestNewPage: React.FC = () => {
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {restoredAt !== null && (
         <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
-          <span>{t('form.restored', 'Your unsaved request from {{time}} is back. Check it, then save or send it.', { time: formatDateTime(new Date(restoredAt)) })}</span>
+          <span>{t('form.restored', 'Your unsaved request from {{time}} is back.', { time: `${formatDay(new Date(restoredAt))}, ${formatInstantTime(new Date(restoredAt).toISOString())}` })}</span>
           <Button variant="ghost" size="sm" onClick={startOver}>{t('form.startOver', 'Start over')}</Button>
         </StatusNotice>
       )}

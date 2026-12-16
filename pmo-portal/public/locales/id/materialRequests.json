@@ -169,7 +169,7 @@
       "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
     },
     "retry": "Coba lagi",
-    "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan. Periksa, lalu simpan atau kirim.",
+    "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
     "startOver": "Mulai ulang",
     "noWorkOrders": "Proyek ini tidak punya $t(common:terms.clientWorkOrder) yang terbuka. Minta manajer proyeknya menerbitkannya, atau pilih proyek lain.",
     "warehousesError": "Gagal memuat lokasi pengiriman"
