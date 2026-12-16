@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import ProjectFormModal from './ProjectFormModal';
 
 vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ useProjectClassificationOptions: () => ({ data: { serviceLines: [], sectors: [] }, isError: false }) }));
@@ -70,6 +71,26 @@ describe('ProjectFormModal manager pickers (#3404)', () => {
 });
 
 describe('ProjectFormModal manager picker finds a newly invited manager (#3486)', () => {
+  it.each([
+    { managerId: 'm-new', pmName: '', label: 'new.pm@example.test', kind: 'historical' },
+    { managerId: 'm-eli', pmName: 'Eli Active', label: 'Eli Active', kind: 'named' },
+  ])('shows the saved $kind manager in the closed picker on reopen and retains the id', async ({ managerId, pmName, label }) => {
+    const auth = { role: 'Admin', currentUser: { id: 'admin', role: 'Admin', built_in_role: null } } as AuthContextValue;
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AuthContext.Provider value={auth}>
+        <ProjectFormModal mode="editHeader" onClose={vi.fn()} onError={vi.fn()} onSave={onSave}
+          initial={{ id: 'p1', name: 'Contractual delivery', code: null, client_id: 'c1', project_manager_id: managerId, pmName }} />
+      </AuthContext.Provider>,
+    );
+
+    const picker = screen.getByRole('combobox', { name: 'Project manager' });
+    expect(picker).toHaveAttribute('aria-expanded', 'false');
+    expect(picker).toHaveTextContent(label);
+    await userEvent.click(screen.getByRole('button', { name: 'Save project' }));
+    expect(onSave).toHaveBeenCalledWith('p1', expect.objectContaining({ project_manager_id: managerId }));
+  });
+
   it('labels a nameless manager by email and finds them by an email search', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('combobox', { name: 'Project manager' }));

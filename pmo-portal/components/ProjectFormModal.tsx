@@ -324,6 +324,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   });
   const currentManagerId = form.values.pmId;
   const currentManager = managers.find((m) => m.id === currentManagerId) ?? null;
+  const currentManagerLabel = pmLabel?.trim() || (currentManager && personLabel(currentManager));
   const currentDeputy = managers.find((m) => m.id === form.values.deputyId) ?? null;
 
   const loadManagers = async (): Promise<ComboboxOption[]> => {
@@ -548,8 +549,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             label={t('projectForm.pm.label', 'Project manager')}
             value={form.values.pmId}
             selectedOption={
-              form.values.pmId && pmLabel
-                ? { value: form.values.pmId, label: pmLabel, initials: initialsOf(pmLabel), ...(currentManager && hasLeft(currentManager) ? { sub: inactiveLabel } : {}) }
+              form.values.pmId && currentManagerLabel
+                ? { value: form.values.pmId, label: currentManagerLabel, initials: initialsOf(currentManagerLabel), ...(currentManager && hasLeft(currentManager) ? { sub: inactiveLabel } : {}) }
                 : null
             }
             onChange={(v, opt) => {
