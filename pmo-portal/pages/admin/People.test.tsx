@@ -96,6 +96,20 @@ describe('People register screen', () => {
     expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: 'u1' } });
   });
 
+  it('#3486 shows the email of a saved nameless account in the register and edit form', async () => {
+    h.people = { ...h.people, data: { rows: [person({ profile_id: 'u4', manager_id: 'u4' })], total: 1 } };
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = screen.getByRole('row', { name: /Budi Santoso/ });
+    await user.click(within(row).getByRole('button', { name: /Edit Budi Santoso/ }));
+
+    expect(await within(row).findByText('new.pm@example.test')).toBeInTheDocument();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('combobox', { name: /App user/ })).toHaveTextContent('new.pm@example.test');
+    expect(dialog.getByRole('combobox', { name: /Direct manager/ })).toHaveTextContent('new.pm@example.test');
+  });
+
   it('AC-PPL-009 a duplicate code names the code field', async () => {
     h.update.mockRejectedValue(Object.assign(new Error('duplicate key value violates unique constraint "people_code_live"'), { code: '23505' }));
     const user = userEvent.setup();
