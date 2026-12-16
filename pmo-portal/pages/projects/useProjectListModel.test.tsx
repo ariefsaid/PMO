@@ -9,7 +9,7 @@ import React from 'react';
 import * as projectHealth from '@/src/lib/projects/projectHealth';
 
 const { state } = vi.hoisted(() => ({ state: {
-  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[], clientOptions: undefined as unknown, companyOptions: undefined as unknown, managerOptions: undefined as unknown,
+  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[], clientOptions: undefined as unknown, search: '', companyOptions: undefined as unknown, managerOptions: undefined as unknown,
 } }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: state.projects, isPending: false, isError: false }),
@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useProjectListHealth', async () => {
 });
 vi.mock('@/src/hooks/useListWorkingSet', () => ({
   useListWorkingSet: (_l: string, o: unknown) => (state.lastOptions = o, { workingSet: { filter: state.filter, client: 'All', endClient: 'All', pm: 'All', view: 'table', q: '' }, setWorkingSet: vi.fn() }),
-  useUrlSearchInput: () => ['', vi.fn()],
+  useUrlSearchInput: () => [state.search, vi.fn()],
 }));
 vi.mock('@/src/hooks/useProjectView', async (original) => ({ ...(await original<typeof import('@/src/hooks/useProjectView')>()), readProjectView: () => 'table', writeProjectView: vi.fn() }));
 
@@ -48,7 +48,7 @@ const money = { ledgerBasis: 'pmo', actuals: { currency: 'USD', total: '950', co
   activeBudgetAmount: '1000', activeBudgetCurrency: 'USD', hasActiveBudget: true, budgetPosition: position('pmo') };
 const t = ((key: string, fallback: string) => fallback || key) as TFunction;
 
-beforeEach(() => { state.projects = [safe, risky]; state.money = { risk: money }; state.pending = false; state.error = false; state.filter = 'All'; state.tasks = []; state.tasksPending = false; state.lastOptions = undefined; state.tasksEnabled = undefined; state.healthPending = false; });
+beforeEach(() => { state.projects = [safe, risky]; state.money = { risk: money }; state.pending = false; state.error = false; state.filter = 'All'; state.tasks = []; state.tasksPending = false; state.lastOptions = undefined; state.tasksEnabled = undefined; state.healthPending = false; state.search = ''; });
 
 describe('project risk classification', () => {
   it('loads filter options after the project list first content', () => {
@@ -186,4 +186,18 @@ describe('own-tasks read', () => {
       expect(state.tasksEnabled).toBe(expected);
     },
   );
+});
+
+describe('#3591 list search by words and codes', () => {
+  const meridian = { id: 'm', name: 'Meridian Steelworks Rooftop PV', status: 'Ongoing Project', currency: 'USD', code: 'SP-2401', pmo_project_number: 'PRJ-26-0001', client: { name: 'Meridian Steel' } } as unknown as ProjectWithRefs;
+  const harbour = { id: 'h', name: 'Harbour Depot', status: 'Ongoing Project', currency: 'USD', code: 'SP-2402', pmo_project_number: 'PRJ-26-0002', client: { name: 'Port Authority' } } as unknown as ProjectWithRefs;
+  it.each([
+    ['sp-2401', ['m']], ['PRJ-26-0002', ['h']], ['rooftop meridian', ['m']], ['port depot', ['h']], ['meridian depot', []],
+  ])('"%s" finds %j', (query, ids) => {
+    state.projects = [meridian, harbour];
+    state.money = {};
+    state.search = query;
+    const { result } = renderHook(() => useProjectListModel('Executive', null, t));
+    expect(result.current.filtered.map((p) => p.id)).toEqual(ids);
+  });
 });

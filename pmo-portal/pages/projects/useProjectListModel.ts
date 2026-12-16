@@ -18,6 +18,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectManagerLabel, UNASSIGNED_PROJECT_MANAGER } from '@/src/lib/projects/projectManagerLabel';
 import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { searchWords } from '@/src/lib/searchWords';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectStatus as ProjectStatusEnum } from '../../types';
 
@@ -144,7 +145,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   const lateDays = React.useCallback((p: ProjectWithRefs) => projectLateDays(p, orgToday), [orgToday]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const words = searchWords(search.toLowerCase());
     const rows = all
       .filter((p) => {
         switch (filter) {
@@ -184,18 +185,13 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
       // #1983: customer, end customer, project manager, status, dates, contract value and the
       // classification fields all come from the filter builder's URL keys (projectFilterQuery).
       .filter((p) => matchesProjectBuilder(p, workingSet, canViewMoney))
-      .filter(
-        (p) =>
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          (p.short_name ?? '').toLowerCase().includes(q) ||
-          (p.pmo_project_number ?? '').toLowerCase().includes(q) ||
-          (p.code ?? '').toLowerCase().includes(q) ||
-          (p.client?.name ?? '').toLowerCase().includes(q) ||
-          (p.client?.short_name ?? '').toLowerCase().includes(q) ||
-          (p.end_client?.name ?? '').toLowerCase().includes(q) ||
-          (p.end_client?.short_name ?? '').toLowerCase().includes(q),
-      );
+      .filter((p) => {
+        // #3591: the shared word rule of command search: every word in the name, a code or a client, any order.
+        if (words.length === 0) return true;
+        const fields = [p.name, p.short_name, p.pmo_project_number, p.code, p.client?.name, p.client?.short_name,
+          p.end_client?.name, p.end_client?.short_name].map((field) => (field ?? '').toLowerCase());
+        return words.every((word) => fields.some((field) => field.includes(word)));
+      });
     // AC-IXD-DASH-W5-C2C N18 + #design-1115: worst first — at risk, then over budget, then late
     // (longest late first). Stable: rows with no exception keep their original relative order.
     // Applied to all views so the ordering is consistent regardless of the active segment.
