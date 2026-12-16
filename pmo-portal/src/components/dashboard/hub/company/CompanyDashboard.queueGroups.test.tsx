@@ -167,6 +167,14 @@ const followUp = { id: 'overdue-invoices', label: 'client invoices overdue', hre
 describe('CompanyDashboard queue groups', () => {
   beforeEach(() => { localStorage.removeItem('home-layout'); h.workOrders = { data: [], isPending: false, isError: false, refetch: vi.fn() }; h.needs = {}; });
 
+  it('a procurement approval names its project beside who asked, so two similar titles read apart', async () => {
+    const named = { ...approval, row: { ...(approval as unknown as { row: object }).row, project: { name: 'Harbour Upgrade', short_name: 'Harbour', code: 'HU' } } } as unknown as ApprovalPopulationEntry;
+    h.needs = { items: [followUp], approvals: [named], availableApprovals: [named] };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getByRole('link', { name: /Site lighting/ })).toHaveTextContent('Harbour · Dana Ruiz');
+  });
+
   it('six decisions with four shown say so and open the whole list', async () => {
     const six = Array.from({ length: 6 }, (_, i) => ({ ...approval, key: `procurement:p${i}`, row: { ...(approval as unknown as { row: object }).row, id: `p${i}`, title: `Order ${i}` } })) as unknown as ApprovalPopulationEntry[];
     h.needs = { items: [followUp], approvals: six, availableApprovals: six };
