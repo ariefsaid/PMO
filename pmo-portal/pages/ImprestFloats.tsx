@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
@@ -91,7 +92,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   // Finance members, plus the chosen project's manager (the server's eligibility rule, DD-IMP-7).
   const managerId = (projects ?? []).find((p) => p.id === form.values.projectId)?.project_manager_id ?? null;
   const custodianOptions = useMemo(
-    () => offerablePeople(users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => ({ value: u.id, label: u.full_name })),
+    () => offerablePeople(users ?? []).filter((u) => u.role === 'Finance' || (managerId !== null && u.id === managerId)).map((u) => personOption(u)),
     [users, managerId],
   );
   const projectField = form.fieldProps('projectId');
@@ -152,7 +153,7 @@ const ImprestFloatsPage: React.FC = () => {
   const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);
   const custodiansQuery = useUsers();
   const custodianOptions = useMemo(() => (custodiansQuery.data ?? [])
-    .map((person) => ({ value: person.id, label: person.full_name }))
+    .map((person) => personOption(person))
     .sort((a, b) => a.label.localeCompare(b.label)), [custodiansQuery.data]);
   const filters = useMemo(() => ({
     ...(search.trim() ? { search: search.trim() } : {}),

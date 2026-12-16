@@ -15,18 +15,20 @@ describe('Invite with a job role', () => {
     const onSubmit = mount(true);
     const user = userEvent.setup();
     expect(screen.queryByLabelText(/^Access level/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Full name/), 'Sari Wulandari');
     await user.type(screen.getByLabelText(/^Email/), 'new@example.com');
     await user.click(screen.getByRole('combobox', { name: /Job role/ }));
     await user.type(screen.getByPlaceholderText('Search job roles'), 'store');
     await user.click(await screen.findByRole('option', { name: /Storekeeper/ }));
     expect(screen.getByText('Access level: Engineer (set by the job role)')).toBeInTheDocument();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invite user' }));
-    expect(onSubmit).toHaveBeenCalledWith('new@example.com', 'Engineer', null, 'storekeeper');
+    expect(onSubmit).toHaveBeenCalledWith({ fullName: 'Sari Wulandari', email: 'new@example.com', role: 'Engineer', pOrgId: null, builtIn: 'storekeeper' });
   });
 
   it('will not send without a job role', async () => {
     const onSubmit = mount(true);
     const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Full name/), 'Sari Wulandari');
     await user.type(screen.getByLabelText(/^Email/), 'new@example.com');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invite user' }));
     expect(onSubmit).not.toHaveBeenCalled();
@@ -36,9 +38,19 @@ describe('Invite with a job role', () => {
   it('with the set off, asks the access level as before', async () => {
     const onSubmit = mount(false);
     const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Full name/), 'Sari Wulandari');
     await user.type(screen.getByLabelText(/^Email/), 'new@example.com');
     await user.selectOptions(screen.getByLabelText(/^Access level/), 'Finance');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invite user' }));
-    expect(onSubmit).toHaveBeenCalledWith('new@example.com', 'Finance', null, null);
+    expect(onSubmit).toHaveBeenCalledWith({ fullName: 'Sari Wulandari', email: 'new@example.com', role: 'Finance', pOrgId: null, builtIn: null });
+  });
+
+  it('#3486 will not send without the person\'s full name', async () => {
+    const onSubmit = mount(false);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Email/), 'new@example.com');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Invite user' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect((await screen.findAllByText('Full name is required.')).length).toBeGreaterThan(0);
   });
 });

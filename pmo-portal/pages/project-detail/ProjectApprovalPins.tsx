@@ -71,7 +71,7 @@ export function ProjectApprovalPins({ projectId, managerId }: { projectId: strin
         {steps.map((s) => {
           const jobRole = s.jobRole ?? null;
           const stepPeople = (st: typeof s) => (users.data ?? []).filter((u) => fillsStep(u, st.role, jobRole) || u.id === saved)
-            .map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null] }, t('projectDetail.approvalPins.unnamed', 'Unnamed person')));
+            .map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('projectDetail.approvalPins.unnamed', 'Unnamed person')));
           const saved = pinFor(s.position, s.role, jobRole);
           const value = pending[s.position] ?? saved;
           const role = jobRole ? roleName(jobRole) : labels.role[s.role] ?? s.role;

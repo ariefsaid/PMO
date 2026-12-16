@@ -1,6 +1,7 @@
 import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
+import { personOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -387,7 +388,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, eligible, sub
   // UX mirror of the RLS rank floor (ADR-0070), mapped from the parent's eligibility — the
   // modal does not re-query or re-filter (OE04-005).
   const personOptions = useMemo(
-    () => eligible.map((p) => ({ value: p.id, label: p.full_name })),
+    () => eligible.map((p) => personOption(p)),
     [eligible],
   );
   const projectQuery = useProjectOptions();

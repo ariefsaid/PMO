@@ -1,3 +1,4 @@
+import { personOption } from '@/src/lib/personLabel';
 import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ const MeetingCreate: React.FC = () => {
     const picked = new Set(pickedKey ? pickedKey.split(',') : []);
     const profiles = await loadProfiles();
     return profiles.filter((profile) => profile.id !== selfId && !picked.has(profile.id))
-      .map((profile) => ({ value: profile.id, label: profile.full_name }));
+      .map((profile) => personOption(profile));
   }, [loadProfiles, pickedKey, selfId]);
   const onSave = (event: React.FormEvent) => {
     event.preventDefault();

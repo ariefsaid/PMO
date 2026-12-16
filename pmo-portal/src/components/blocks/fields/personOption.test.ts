@@ -15,4 +15,10 @@ describe('personOption (#3560)', () => {
     expect(personText({ id: 'a', name: 'Budi' }, 'Unnamed')).toBe('Budi');
     expect(personText({ id: 'a', name: 'Budi', context: ['Welders'] }, 'Unnamed')).toBe('Budi · Welders');
   });
+  it('#3486 a historical profile with no saved name is named by its email and found by it; a named one shows the email beneath', () => {
+    expect(personOption({ id: 'a', name: '', email: 'ani@example.test' }, 'Unnamed')).toMatchObject({ label: 'ani@example.test', sub: undefined, searchTerms: ['ani@example.test'] });
+    expect(personOption({ id: 'b', name: 'Ani', email: 'ani@example.test' }, 'Unnamed')).toMatchObject({ label: 'Ani', sub: 'ani@example.test' });
+    expect(personText({ id: 'a', name: null, email: 'ani@example.test' }, 'Unnamed')).toBe('ani@example.test');
+    expect(personOption({ id: 'c', name: null, email: null }, 'Unnamed').label).toBe('Unnamed');
+  });
 });

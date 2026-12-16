@@ -52,7 +52,7 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const selfId = may('manage', 'crew') ? null : currentUser?.id;
   // Name first, email beneath. A person with neither reads as a plain fallback, never an id.
   const userOptions = useMemo(() => offerablePeople(users.data ?? []).filter((u) => u.id !== selfId)
-    .map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null] }, t('crews:controllerUnnamed', 'Unnamed person'))), [users.data, selfId, t]);
+    .map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('crews:controllerUnnamed', 'Unnamed person'))), [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

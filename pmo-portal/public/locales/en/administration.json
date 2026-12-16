@@ -736,7 +736,8 @@
         "profileCreateFailed": "Invitation email sent, account setup incomplete",
         "profileCreateFailedDetail": "{{email}} received the invitation email, but their member record was not created, so they are not in the member list yet. Invite the same address again: the pending invitation link is re-sent and the member record is attempted once more. If it fails the same way, tell your Operator.",
         "unconfirmed": "Could not confirm the invitation",
-        "unconfirmedDetail": "We could not confirm whether the invitation email went out — no answer came back from the server. What you typed is still here: check the address, then invite the same person again. If the first invite landed, you will be told it is already invited instead of getting a second email. If it keeps failing, tell your Operator."
+        "unconfirmedDetail": "We could not confirm whether the invitation email went out — no answer came back from the server. What you typed is still here: check the address, then invite the same person again. If the first invite landed, you will be told it is already invited instead of getting a second email. If it keeps failing, tell your Operator.",
+        "badName": "Enter the person's full name, up to 200 characters."
       },
       "statusError": {
         "seatLimit": "Your plan has no seats left",
@@ -768,7 +769,12 @@
         "clear": "Clear"
       },
       "viewSettings": "View settings",
-      "columnsLabel": "Columns"
+      "columnsLabel": "Columns",
+      "inviteForm": {
+        "fullName": "Full name",
+        "fullNameRequired": "Full name is required.",
+        "fullNameTooLong": "Use {{max}} characters or fewer."
+      }
     },
     "spendApprovers": {
       "tiers": {

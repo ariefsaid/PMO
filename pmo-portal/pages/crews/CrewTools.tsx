@@ -224,7 +224,7 @@ const SettingsCard: React.FC = () => {
   const coordValue = coordinator ?? (settled ? settings.data?.coordinator_id ?? '' : UNRESOLVED);
   const daysValue = days ?? (settled ? String(settings.data?.task_due_days ?? 3) : '');
   const all = users.data ?? [];
-  const activeOptions = all.filter((u) => u.status === 'active').map((u) => personOption({ id: u.id, name: u.full_name?.trim() || u.email, context: [u.full_name?.trim() ? u.email : null] }, t('crewTools:nameUnavailable', 'Name unavailable')));
+  const activeOptions = all.filter((u) => u.status === 'active').map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('crewTools:nameUnavailable', 'Name unavailable')));
   const options = (() => {
     if (coordValue === UNRESOLVED) {
       return [{ value: UNRESOLVED, label: settings.isError ? t('crewTools:settingsUnavailable', 'Unavailable') : t('crewTools:settingsLoading', 'Loading…') }];

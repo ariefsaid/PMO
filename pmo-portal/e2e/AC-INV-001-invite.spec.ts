@@ -77,9 +77,10 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     await page.getByRole('button', { name: /invite user/i }).click();
     const inviteDialog = page.getByRole('dialog');
     await expect(inviteDialog).toBeVisible({ timeout: 8_000 });
-    await expect(inviteDialog.getByText(/invite someone/i)).toBeVisible();
+    await expect(inviteDialog.getByRole('heading', { name: 'Invite user' })).toBeVisible();
 
     // Fill the fresh email + pick the Engineer role, then arm the network oracle BEFORE submit.
+    await inviteDialog.getByLabel(/full name/i).fill('E2E Invited Engineer');
     await inviteDialog.getByLabel(/email/i).fill(email);
     await inviteDialog.getByLabel(/role/i).selectOption('Engineer');
 

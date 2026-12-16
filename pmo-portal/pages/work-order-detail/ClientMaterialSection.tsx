@@ -1,5 +1,6 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ImportButton } from '@/src/components/import';
@@ -288,7 +289,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
           onSave={(v) => m.recordReservation.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'schedule' && (
-        <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => ({ value: p.id, label: p.full_name }))} onClose={() => setDialog(null)}
+        <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => personOption(p))} onClose={() => setDialog(null)}
           onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
       )}
       {dialog?.kind === 'release' && (

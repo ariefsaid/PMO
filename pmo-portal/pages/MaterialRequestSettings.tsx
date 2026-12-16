@@ -283,7 +283,7 @@ const StandInEditor: React.FC = () => {
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const people = (users ?? []).filter((u) => u.status === 'active')
-    .map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null] }, t('settings.unnamedPerson', 'Unnamed person')));
+    .map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('settings.unnamedPerson', 'Unnamed person')));
   // #3404: a stand-in or delegator whom HR marked as left keeps their row, their name marked inactive.
   const statusById = useMemo(() => new Map((users ?? []).map((u) => [u.id, u.status])), [users]);
   const displayName = (id: string) => {

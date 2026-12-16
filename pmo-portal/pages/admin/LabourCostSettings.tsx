@@ -193,7 +193,7 @@ const RateFormModal: React.FC<{ classes: LabourClass[]; refusals: Record<string,
   const [err, setErr] = useState<SubmitError | null>(null);
   const roles = useMemo(() => [...new Set((users.data ?? []).map((u) => String(u.role)))].sort(), [users.data]);
   const unnamed = t('labourCost.unnamedPerson', 'Unnamed person');
-  const personOptions = useMemo(() => (users.data ?? []).map((u) => personOption({ id: u.id, name: u.full_name ?? u.email, context: [u.full_name ? u.email : null, String(u.role)] }, unnamed)), [users.data, unnamed]);
+  const personOptions = useMemo(() => (users.data ?? []).map((u) => personOption({ id: u.id, name: u.full_name, email: u.email, context: [String(u.role)] }, unnamed)), [users.data, unnamed]);
   const input: LabourRateInput = { subjectKind, personId, roleKey, classId, basis, amount, overtimeMultiplier: overtime, dayHours, monthHours, effectiveFrom: from, effectiveTo: to || null };
   const problem = validateRateInput(input);
   const bad = (p: string) => (problem === p ? t(`labourCost.problem.${p}`, 'Check this field.') : undefined);

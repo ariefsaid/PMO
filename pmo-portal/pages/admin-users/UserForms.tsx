@@ -37,10 +37,23 @@ function useInviteJobRoleOptions(levelLabel: (role: UserRole) => string, roleNam
 }
 
 interface InviteFormValues {
+  fullName: string;
   email: string;
   role: UserRole;
   /** The built-in (job) role key, asked instead of the access level once the organisation has the set on. */
   builtIn: string;
+}
+
+/** #3486: the same limit the invite function holds. */
+const FULL_NAME_MAX = 200;
+
+/** What the invite dialog sends: the person, their access level, and the job role when the set is on. */
+export interface InviteSubmission {
+  fullName: string;
+  email: string;
+  role: UserRole;
+  pOrgId: string | null;
+  builtIn: string | null;
 }
 
 const makeValidateInvite =
@@ -48,6 +61,9 @@ const makeValidateInvite =
   (v: InviteFormValues): Partial<Record<keyof InviteFormValues, string>> => {
     const errors: Partial<Record<keyof InviteFormValues, string>> = {};
     const email = v.email.trim();
+    const fullName = v.fullName.trim();
+    if (!fullName) errors.fullName = t('administration:admin.users.inviteForm.fullNameRequired', 'Full name is required.');
+    else if (fullName.length > FULL_NAME_MAX) errors.fullName = t('administration:admin.users.inviteForm.fullNameTooLong', 'Use {{max}} characters or fewer.', { max: FULL_NAME_MAX });
     if (builtInEnabled && !v.builtIn) errors.builtIn = t('administration:admin.users.builtIn.inviteRequired', 'Choose the job role.');
     if (!email) errors.email = t('admin.users.inviteForm.emailRequired', 'Email is required.');
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
@@ -62,7 +78,7 @@ export const InviteFormModal: React.FC<{
   /** #559: owned by the page (which owns the mutation), rendered here. */
   submitError: SubmitError | null;
   onClose: () => void;
-  onSubmit: (email: string, role: UserRole, pOrgId: string | null, builtIn: string | null) => void;
+  onSubmit: (invite: InviteSubmission) => void;
   /** True once the organisation has the built-in role set on: the job role is asked, and the access level follows from it. */
   builtInEnabled?: boolean;
 }> = ({ isOperator, loading, submitError, onClose, onSubmit, builtInEnabled = false }) => {
@@ -71,12 +87,13 @@ export const InviteFormModal: React.FC<{
   const roleDisplayName = useBuiltInRoleName();
   const validate = useMemo(() => makeValidateInvite(t, builtInEnabled), [t, builtInEnabled]);
   const form = useEntityForm<InviteFormValues>({
-    initialValues: { email: '', role: 'Engineer', builtIn: '' },
+    initialValues: { fullName: '', email: '', role: 'Engineer', builtIn: '' },
     validate,
     idPrefix: 'invite-form',
-    requiredFields: ['email'],
+    requiredFields: ['fullName', 'email'],
     module: 'administration',
   });
+  const fullNameField = form.fieldProps('fullName');
   const emailField = form.fieldProps('email');
   const roleField = form.fieldProps('role');
   const builtInField = form.fieldProps('builtIn');
@@ -85,6 +102,7 @@ export const InviteFormModal: React.FC<{
   const chosenBase = baseLevelOf(builtInField.value || null);
 
   const errorSummary = [
+    ...(form.errors.fullName ? [{ fieldId: fullNameField.id, message: form.errors.fullName }] : []),
     ...(form.errors.email ? [{ fieldId: emailField.id, message: form.errors.email }] : []),
     ...(form.errors.builtIn ? [{ fieldId: builtInField.id, message: form.errors.builtIn }] : []),
   ];
@@ -94,8 +112,9 @@ export const InviteFormModal: React.FC<{
     void form.handleSubmit((values) => {
       // The Operator cross-org path (p_org_id) is added when the org-switcher lands (S5);
       // for now every invite (Operator or org-Admin) targets the caller's own org.
-      if (builtInEnabled) onSubmit(values.email.trim(), baseLevelOf(values.builtIn) ?? values.role, null, values.builtIn);
-      else onSubmit(values.email.trim(), values.role, null, null);
+      const person = { fullName: values.fullName.trim(), email: values.email.trim(), pOrgId: null };
+      if (builtInEnabled) onSubmit({ ...person, role: baseLevelOf(values.builtIn) ?? values.role, builtIn: values.builtIn });
+      else onSubmit({ ...person, role: values.role, builtIn: null });
     });
   };
 
@@ -112,6 +131,18 @@ export const InviteFormModal: React.FC<{
       errorSummary={errorSummary.length ? errorSummary : undefined}
     >
       <FormSection legend={t('admin.users.inviteForm.legend', 'Invite details')}>
+        <TextField
+          id={fullNameField.id}
+          label={t('administration:admin.users.inviteForm.fullName', 'Full name')}
+          required
+          autoComplete="off"
+          maxLength={FULL_NAME_MAX}
+          value={fullNameField.value}
+          onChange={fullNameField.onChange}
+          onBlur={fullNameField.onBlur}
+          error={form.errors.fullName}
+          fullWidth
+        />
         <TextField
           id={emailField.id}
           label={t('admin.users.inviteForm.email', 'Email')}

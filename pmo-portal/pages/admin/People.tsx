@@ -1,4 +1,5 @@
 import React, { useContext, useMemo, useState } from 'react';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
@@ -52,10 +53,10 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
       return e;
     },
   });
-  const loadOptions = useMemo(() => async () => (await loadProfiles()).map((p) => ({ value: p.id, label: p.full_name })), [loadProfiles]);
+  const loadOptions = useMemo(() => async () => (await loadProfiles()).map((p) => ({ value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p) })), [loadProfiles]);
   // The manager is chosen from active members only: a manager who has left would be warned into nothing.
   const self = managerMode.kind === 'others' ? managerMode.self : null;
-  const loadManagers = useMemo(() => async () => (await loadProfiles()).filter((p) => p.status === 'active' && p.id !== self).map((p) => ({ value: p.id, label: p.full_name })), [loadProfiles, self]);
+  const loadManagers = useMemo(() => async () => (await loadProfiles()).filter((p) => p.status === 'active' && p.id !== self).map((p) => ({ value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p) })), [loadProfiles, self]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

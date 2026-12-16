@@ -15,7 +15,8 @@ const h = vi.hoisted(() => ({
     { id: 'm-eli', full_name: 'Eli Active', role: 'Project Manager', status: 'active' },
     { id: 'm-gus', full_name: 'Gus Gone', role: 'Project Manager', status: 'disabled' },
     { id: 'm-gina', full_name: 'Gina Left', role: 'Project Manager', status: 'disabled' },
-  ] as Array<{ id: string; full_name: string; role: string; status: string }>,
+    { id: 'm-new', full_name: '', email: 'new.pm@example.test', role: 'Project Manager', status: 'active' },
+  ] as Array<{ id: string; full_name: string; email?: string; role: string; status: string }>,
 }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useClientCompanies: () => ({ data: [{ id: 'c1', name: 'Client Legal', type: 'Client' }], isError: false }),
@@ -65,5 +66,22 @@ describe('ProjectFormModal manager pickers (#3404)', () => {
     expect(options).not.toContain('Gus Gone');
     expect(options).toContain('Gina Left');
     expect(options).toContain('Inactive');
+  });
+});
+
+describe('ProjectFormModal manager picker finds a newly invited manager (#3486)', () => {
+  it('labels a nameless manager by email and finds them by an email search', async () => {
+    renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Project manager' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'new.pm@');
+    expect(await screen.findByRole('option', { name: /new\.pm@example\.test/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Eli Active/ })).toBeNull();
+  });
+  it('finds a named manager by email too', async () => {
+    h.managers[0] = { ...h.managers[0], email: 'eli@example.test' };
+    renderForm();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Project manager' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'eli@example');
+    expect(await screen.findByRole('option', { name: /Eli Active/ })).toBeInTheDocument();
   });
 });

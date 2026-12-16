@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +90,7 @@ const StockTransferSend: React.FC = () => {
   const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
-  const receiverChoices = useMemo(() => candidates.map((p) => ({ value: p.id, label: p.full_name ?? '', wrapLabel: true })), [candidates]);
+  const receiverChoices = useMemo(() => candidates.map((p) => ({ ...personOption(p), wrapLabel: true })), [candidates]);
   // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
   const detailsFailed = [items, units].filter((q) => q.isError);
   const detailsPending = items.isPending || units.isPending;

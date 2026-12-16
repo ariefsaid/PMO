@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   people: { data: { rows: [] as unknown[], total: 0 }, isPending: false, isError: false, refetch: vi.fn() },
   create: vi.fn(), update: vi.fn(), markLeft: vi.fn(),
   // one stable function, like the real hook: a Combobox reloads when its loader's identity changes
-  loadProfiles: () => Promise.resolve([{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }]),
+  loadProfiles: () => Promise.resolve([{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }, { id: 'u4', full_name: '', email: 'new.pm@example.test', status: 'active' }]),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
@@ -67,6 +67,18 @@ describe('People register screen', () => {
     await user.clear(code); await user.type(code, 'EMP-7');
     await user.click(screen.getByRole('button', { name: 'Save person' }));
     expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'EMP-7', job_title: 'Welder', profile_id: null, manager_id: null } });
+  });
+
+  it.each([['App user', /App user/], ['Direct manager', /Direct manager/]])('#3486 the %s picker shows a nameless account by its email and finds it by email', async (_name, label) => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('combobox', { name: label }));
+    const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
+    await user.type(search, 'new.pm@');
+    expect(await screen.findByRole('option', { name: /new\.pm@example\.test/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Sari Dewi/ })).toBeNull();
   });
 
   it('AC-EXM-006 the person form sets the direct manager from active members only', async () => {

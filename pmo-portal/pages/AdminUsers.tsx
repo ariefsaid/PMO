@@ -18,6 +18,7 @@ import { baseLevelOf } from '@/src/auth/builtInRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useTranslation } from 'react-i18next';
 import { UserDirectory } from './admin-users/UserDirectory';
+import type { InviteSubmission } from './admin-users/UserForms';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 
 const InviteFormModal = lazy(() => import('./admin-users/UserForms').then((module) => ({ default: module.InviteFormModal })));
@@ -311,11 +312,11 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
 
   const KNOWN_INVITE_CODES = new Set(['DUPLICATE_EMAIL', 'INVITE_UNAUTHORIZED', 'INVALID_ROLE', 'UNKNOWN_ORG', 'INVITE_NOT_ADDABLE', 'INVITE_RETRY', 'SEAT_LIMIT_REACHED']);
   // ── Invite (FR-INV-004/005): admin-invite-user edge fn — Admin-in-org OR Operator. ──
-  const submitInvite = async (email: string, role: UserRole, pOrgId: string | null, builtIn: string | null) => {
+  const submitInvite = async ({ fullName, email, role, pOrgId, builtIn }: InviteSubmission) => {
     // A fresh attempt starts clean — an earlier failure never resurfaces in a new dialog.
     setInviteError(null);
     try {
-      const outcome = await invite.mutateAsync({ email, role, pOrgId, builtInRole: builtIn });
+      const outcome = await invite.mutateAsync({ fullName, email, role, pOrgId, builtInRole: builtIn });
       // #2252: an identical repeat says whether a fresh link went out.
       if (outcome === 'already_invited') {
         toast(
@@ -408,6 +409,7 @@ const AdminUsers: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         DUPLICATE_EMAIL: t('admin.users.inviteError.duplicateEmail', 'That person is already in your workspace.'),
         INVITE_UNAUTHORIZED: t('admin.users.inviteError.unauthorized', "You don't have permission to invite users."),
         INVALID_ROLE: t('admin.users.inviteError.invalidRole', 'Choose a valid role.'),
+        BAD_NAME: t('administration:admin.users.inviteError.badName', "Enter the person's full name, up to 200 characters."),
         UNKNOWN_ORG: t('admin.users.inviteError.unknownOrg', "That organization doesn't exist."),
         // #2252: one neutral outcome for an address that cannot be added, whatever the reason.
         INVITE_NOT_ADDABLE: t('administration:admin.users.inviteError.notAddable', "This address can't be invited"),
