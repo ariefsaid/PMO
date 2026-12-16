@@ -15,6 +15,7 @@ import type { CertificateView } from '@/src/lib/db/subcontractCertificates';
 /** AC-SPC-019 — the certificate screen in each state, in English and Bahasa Indonesia: every figure, exclusion reason and refusal renders. */
 const h = vi.hoisted(() => ({
   view: null as unknown, isError: false, userId: 'u-prep', realRole: 'Finance', pm: 'pm1',
+  backchargeRead: vi.fn(),
   m: new Proxy({} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>, {
     get(target, key: string) { return (target[key] ??= { mutateAsync: vi.fn(), isPending: false }); },
   }),
@@ -22,7 +23,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useSubcontractCertificates', () => ({
   useCertificateView: () => ({ data: h.isError ? undefined : h.view, isPending: false, isError: h.isError, refetch: vi.fn() }),
   useCertificateMutations: () => h.m,
-  useOpenBackcharges: () => ({ data: [{ id: 'bc2', amount: 12, currency: 'IDR', reason_code: 'safety', reason_text: null, claimed_by_certificate_id: null }] }),
+  useOpenBackcharges: (...args: unknown[]) => h.backchargeRead(...args),
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: { id: 'p1', name: 'Pipeline', project_manager_id: h.pm } }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: () => ({ data: [{ value: 'v1', label: 'Vendor One' }] }) }));
@@ -89,9 +90,58 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
   </I18nextProvider>,
 );
 
-beforeEach(() => { h.isError = false; h.userId = 'u-prep'; h.realRole = 'Finance'; h.pm = 'pm1'; Object.keys(h.m).forEach((k) => delete h.m[k]); });
+const bc = (id: string, amount: number, extra: Record<string, unknown> = {}) => ({
+  id, amount, currency: 'IDR', reason_code: 'safety', reason_text: null, claimed_by_certificate_id: null,
+  vendor_company_id: 'v1', project_id: 'p1', work_order_id: null, archived_at: null, ...extra,
+});
+
+beforeEach(() => {
+  h.isError = false; h.userId = 'u-prep'; h.realRole = 'Finance'; h.pm = 'pm1'; Object.keys(h.m).forEach((k) => delete h.m[k]);
+  h.backchargeRead.mockReset().mockReturnValue({ data: [bc('bc2', 12)] });
+});
 
 describe('subcontract certificate screen', () => {
+  it('finds, selects, clears and includes a backcharge beyond the first 100, and offers only eligible ones', async () => {
+    h.view = make('draft');
+    const many = Array.from({ length: 150 }, (_, i) => bc(`bc-${i}`, i + 1, { reason_text: `Note ${i}` }));
+    h.backchargeRead.mockReturnValue({ data: [
+      ...many,
+      bc('other-cur', 9, { currency: 'USD', reason_text: 'Wrong currency' }),
+      bc('other-wo', 9, { work_order_id: 'w2', reason_text: 'Other work order' }),
+      bc('claimed', 9, { claimed_by_certificate_id: 'c-9', reason_text: 'Claimed elsewhere' }),
+    ] });
+    renderPage();
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Include a recorded backcharge' }));
+    await userEvent.click(await screen.findByLabelText('Search backcharges'));
+    await userEvent.paste('Note 140');
+    expect(screen.queryByText(/Wrong currency|Other work order|Claimed elsewhere/)).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('option', { name: /Note 140/ }));
+    const include = screen.getByRole('button', { name: 'Include' });
+    expect(include).toBeEnabled();
+    await userEvent.click(include);
+    expect(h.m.setBackcharge!.mutateAsync).toHaveBeenCalledWith({ certificateId: 'c-1', backchargeId: 'bc-140', include: true });
+  });
+
+  it('keeps two backcharges with the same description apart by id', async () => {
+    h.view = make('draft');
+    h.backchargeRead.mockReturnValue({ data: [bc('bc-a', 5), bc('bc-b', 5)] });
+    renderPage();
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Include a recorded backcharge' }));
+    expect(await screen.findByRole('option', { name: /bc-a/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /bc-b/ })).toBeInTheDocument();
+  });
+
+  it('offers retry when the scoped backcharge read fails', async () => {
+    h.view = make('draft');
+    const refetch = vi.fn();
+    h.backchargeRead.mockReturnValue({ isError: true, refetch });
+    renderPage();
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Include a recorded backcharge' }));
+    expect(await screen.findByText("Couldn't load backcharges.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it('renders inside the record template', () => {
     h.view = make('draft');
     renderPage();
