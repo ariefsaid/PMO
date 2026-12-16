@@ -374,8 +374,15 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
       expect(panelBox).not.toBeNull();
       expect(gridBox).not.toBeNull();
       expect(activityBox).not.toBeNull();
-      expect(panelBox!.width).toBeGreaterThan((gridBox!.width - activityBox!.width) * 0.9);
-      expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(activityBox!.x);
+      // The record's side panel sits beside the body only when the page is 72rem (1152px) wide; below that it
+      // stacks under the body (RecordShell @6xl). At 1440 the page is narrower than that, so it stacks.
+      if (gridBox!.width >= 1152) {
+        expect(panelBox!.width).toBeGreaterThan((gridBox!.width - activityBox!.width) * 0.9);
+        expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(activityBox!.x);
+      } else {
+        expect(panelBox!.width).toBeGreaterThan(gridBox!.width * 0.9);
+        expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(activityBox!.y + 1);
+      }
     }
   }
 }

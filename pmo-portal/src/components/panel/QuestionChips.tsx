@@ -122,7 +122,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
                   setChoice({ optionId: 'free-text' });
                 }}
                 onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
-                className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                className="mt-2 h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                 placeholder={t('answerPlaceholder', 'Type an answer…')}
               />
             </div>

@@ -101,7 +101,7 @@ export function useEmbeddedList<Row>({
     total: narrowed.length,
     paginateRows: true,
     pagination: { page, pageSize, onPageChange: setPage, onPageSizeChange: (size: number) => { setPageSize(size); setPage(1); },
-      rangeLabel: partial ? (range: { from: string; to: string; total: string }) => t('ui:listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined },
+      rangeLabel: partial ? (range: { from: string; to: string; total: string }) => t('ui:listPage.showingLoaded', { ...range, defaultValue: 'Showing {{from}} to {{to}} of {{total}} loaded' }) : undefined },
     footerNote: partial ? t('ui:listPage.moreAvailable', 'More entries are available') : undefined,
     columns,
     hiddenColumns: visibility.hiddenColumns,

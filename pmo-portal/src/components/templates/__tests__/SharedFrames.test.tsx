@@ -18,7 +18,7 @@ describe('shared frames', () => {
   it('keeps a toolbar and figure row inside one clipped frame', () => {
     render(<FigureBandPanel><ToolbarRow variant="filters"><button>Filter</button></ToolbarRow><div>Figures</div></FigureBandPanel>);
     const panel = screen.getByText('Figures').parentElement;
-    expect(panel).toHaveClass('overflow-hidden', 'rounded-lg', 'border', 'bg-card');
+    expect(panel).toHaveClass('overflow-hidden', 'rounded-card', 'border', 'bg-card');
     expect(screen.getByRole('button', { name: 'Filter' }).parentElement).toHaveClass('border-b', 'p-3');
   });
   it('keeps the stacked toolbar layout for tabs', () => {
@@ -33,7 +33,7 @@ describe('shared frames', () => {
     const { rerender } = render(<ToolbarPanel><span>Tabs</span></ToolbarPanel>);
     expect(screen.getByText('Tabs').parentElement).toHaveClass('overflow-hidden', 'bg-card', 'py-0');
     rerender(<SettingsContentFrame framed><span>Setting</span></SettingsContentFrame>);
-    expect(screen.getByText('Setting').parentElement).toHaveClass('rounded-xl', 'border', 'bg-card', 'p-4');
+    expect(screen.getByText('Setting').parentElement).toHaveClass('rounded-card', 'border', 'bg-card', 'p-4');
   });
   it('lays out named figure details with their original spacing', () => {
     const { rerender } = render(<FigureDetailsGrid variant="receipt"><div>Paid</div></FigureDetailsGrid>);

@@ -48,6 +48,14 @@ describe('MobileActionBar #953', () => {
     expect(onSave).toHaveBeenCalledOnce();
   });
 
+  it('provides both a small-screen dock and a phone-only action bar', () => {
+    render(<><MobileActionBar dock="small" data-testid="small"><button>Approve</button></MobileActionBar><MobileActionBar dock="phone" data-testid="phone"><button>Return</button></MobileActionBar></>);
+    expect(screen.getByTestId('small')).toHaveClass('fixed', 'sm:static');
+    expect(screen.getByTestId('phone')).toHaveClass('fixed', 'sm:hidden');
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeEnabled();
+  });
+
   it('#953 keeps a shorter bar published when the tallest bar is hidden', () => {
     render(
       <>

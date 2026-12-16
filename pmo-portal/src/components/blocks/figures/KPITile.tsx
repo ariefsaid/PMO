@@ -24,6 +24,11 @@ export type { KPITone };
 const TONE_ROLE: Record<KPITone, Tone> = {
   blue: 'info', violet: 'accent', amber: 'warning', red: 'danger', green: 'positive',
 };
+/** A tile that waits on the person takes its state's soft tint and a thin border of the same hue. */
+const TINT_LINE: Record<Tone, string> = {
+  neutral: 'border-hl-badge-neutral-line', positive: 'border-hl-badge-positive-line', warning: 'border-hl-badge-warning-line',
+  danger: 'border-hl-badge-danger-line', info: 'border-hl-badge-info-line', accent: 'border-hl-badge-accent-line',
+};
 const PROGRESS_TONE: Record<KPITone, ProgressTone> = {
   blue: 'primary', violet: 'primary', amber: 'warning', red: 'destructive', green: 'success',
 };
@@ -223,14 +228,13 @@ export function KPITile({
   const rootClass = cn(
     row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
       'relative flex min-w-0 flex-col',
-      'h-full gap-2 rounded-xl border border-border p-3',
-      tint ? FIGURE_TONE[TONE_ROLE[tone]] : 'bg-card',
-      row === 'panel' && 'px-4',
+      'h-full gap-2 rounded-card border p-4',
+      tint ? cn(FIGURE_TONE[TONE_ROLE[tone]], TINT_LINE[TONE_ROLE[tone]]) : 'border-border bg-card',
     ),
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
-    isLink && (inRow ? 'transition-colors hover:bg-accent/60' : 'transition-shadow hover:shadow-[0_2px_10px_hsl(240_6%_10%/0.06)]'),
+    isLink && ('transition-colors hover:bg-accent/60'),
     className
   );
 
@@ -278,7 +282,7 @@ export function KPITile({
     return <svg role={trendLabel ? 'img' : undefined} aria-label={trendLabel} aria-hidden={trendLabel ? undefined : true} viewBox="0 0 100 20" preserveAspectRatio="none" className="h-6 w-full text-primary"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>;
   })() : null;
   const valueLine = row === 'band'
-    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
+    ? <><div data-band-value-line tabIndex={0} className="flex min-w-0 items-baseline gap-x-2 overflow-x-auto whitespace-nowrap max-sm:flex-col max-sm:items-start max-sm:gap-y-0.5">{figure}{!stackCaptions && captionLine}{progress && !loading && !error && !unknownRaw && <span className="text-label text-muted-foreground">{progress.caption}</span>}{!stackCaptions && footerContent}</div>{stackCaptions && captionLine}{stackCaptions && footerContent && <div className="min-w-0">{footerContent}</div>}</>
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
@@ -321,10 +325,9 @@ export function KPITile({
  */
 export function KPITileError({ label, sublabel, caption, onRetry, testId }: { label: string; sublabel?: string; caption?: string; onRetry: () => void; testId?: string }) {
   const { t } = useTranslation('dashboard');
-  const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card py-3', row === 'panel' ? 'px-4' : 'px-3')}>
+    <div data-testid={testId} className={cn('flex h-full min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card p-4')}>
       <span className="break-words text-label font-medium text-muted-foreground min-[900px]:self-start">{label}</span>
       {sublabel && <span className="text-label text-muted-foreground">{sublabel}</span>}
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />

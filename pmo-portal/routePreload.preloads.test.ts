@@ -6,7 +6,8 @@ vi.mock('@/src/lib/repositories/revenue', () => { loaded.push('revenue'); return
 vi.mock('@/src/lib/repositories/projects', () => { loaded.push('projects'); return {}; });
 vi.mock('@/src/lib/repositories/workOrders', () => { loaded.push('workOrders'); return {}; });
 
-import { preloadForPath, preloadsForPath } from './routePreload';
+import { preloadForPath, preloadsForPath, namespacesForPath } from './routePreload';
+import * as i18n from '@/src/lib/i18n';
 import { BudgetTab, OverviewContent } from './pages/project-detail/lazyProjectChunks';
 
 it('preloads the overview only for its own route, while Budget starts its own tab', () => {
@@ -30,4 +31,12 @@ it.each([
 ])('#3392 %s starts its first-read repository module with the route', async (path, repo) => {
   preloadForPath(path);
   await vi.waitFor(() => expect(loaded).toContain(repo));
+});
+
+it('starts the project task catalogue with the route rather than waiting for task rows', () => {
+  expect(namespacesForPath('/projects/p1/tasks')).toContain('tasks');
+  const preload = vi.spyOn(i18n, 'preloadNamespaces').mockImplementation(() => undefined);
+  preloadForPath('/projects/p1/tasks');
+  expect(preload).toHaveBeenCalledWith(expect.arrayContaining(['tasks']));
+  preload.mockRestore();
 });

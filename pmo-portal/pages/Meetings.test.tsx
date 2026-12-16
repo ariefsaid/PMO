@@ -241,7 +241,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 2 of 2')).toBeInTheDocument();
   });
 
   it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
@@ -268,7 +268,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.hasNextPage = true;
     listState.total = 250;
     renderPage();
-    expect(screen.getAllByText('Showing 1–50 of 250')).toHaveLength(1);
+    expect(screen.getAllByText('Showing 1 to 50 of 250')).toHaveLength(1);
     expect(screen.queryByText('200 loaded, more available')).toBeNull();
     for (let page = 1; page <= 4; page += 1) {
       await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
@@ -283,7 +283,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.isPartial = true;
     renderPage();
     expect(screen.queryByText(/Showing 25 of 250/)).toBeNull();
-    expect(screen.getByText('Showing 1–25 of 25 loaded')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 25 of 25 loaded')).toBeInTheDocument();
     expect(screen.getByText('More entries are available')).toBeInTheDocument();
   });
 

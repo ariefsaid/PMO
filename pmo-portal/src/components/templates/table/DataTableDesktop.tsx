@@ -376,7 +376,7 @@ function DataTableRowInner<Row>({
               ...(columnMaxSize(col) !== undefined ? { maxWidth: columnMaxSize(col) } : {}),
             }}
             className={cn(
-              'h-[var(--table-row-min-height)] break-words px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] align-middle [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip',
+              'h-[var(--table-row-min-height)] break-words border-r border-border/60 last:border-r-0 px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] align-middle [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip',
               compactRows ? 'py-0.5' : 'py-2',
               col.kind === 'date' ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : '[&_.truncate]:whitespace-normal',
               col.stickyLeft && cn('sticky left-0 z-[1]', stickyRowSurface),
@@ -409,6 +409,14 @@ function DataTableRowInner<Row>({
     </tr>
   );
 }
+
+/** A group row wears the soft tint of its state: `GroupHeader` marks its tone, the row takes the matching wash. */
+const GROUP_ROW_CLASS = cn(
+  'h-[41px] bg-muted/50',
+  'has-[[data-group-tone=warning]]:bg-hl-badge-warning/50 has-[[data-group-tone=danger]]:bg-hl-badge-danger/50',
+  'has-[[data-group-tone=positive]]:bg-hl-badge-positive/50 has-[[data-group-tone=info]]:bg-hl-badge-info/50',
+  'has-[[data-group-tone=accent]]:bg-hl-badge-accent/50',
+);
 
 const DataTableRow = memo(DataTableRowInner, dataTableRowPropsEqual) as typeof DataTableRowInner;
 
@@ -539,11 +547,11 @@ function DataTableTableBodyInner<Row>({
       ) : (
         groupedRows.map((entry, entryIndex) => {
           if (entry.type === 'heading') return (
-            <tr key={`group-${entry.label}-${entryIndex}`} className="h-[41px] bg-muted/50">
+            <tr key={`group-${entry.label}-${entryIndex}`} className={GROUP_ROW_CLASS}>
               {selection && <td className="px-2" />}
               <th scope="row" colSpan={groupHeaderSpan ? columns.length : undefined} className="px-[var(--table-cell-inset)] text-left text-control font-semibold text-foreground"><div className="flex flex-wrap items-center justify-between gap-x-4">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</div></th>
               {!groupHeaderSpan && columns.slice(1).map((column) => <td key={column.key} className={cn('px-[var(--table-cell-inset)]', columnAlignmentClass(column), numericColumnClass(column))} />)}
-              {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-muted/50')} />}
+              {rowMenu && <td className={cn(ROW_MENU_STICKY_CLASS, 'bg-inherit')} />}
             </tr>
           );
           if (entry.group && collapsedGroups.has(entry.group)) return null;
@@ -762,6 +770,8 @@ export function DataTableDesktop<Row>({
         aria-label={accessibleName}
         style={{
           ...columnSizeVars,
+          // A table whose first cell carries a name and a second line gives every row the height of two lines.
+          ...(columns.some((column) => column.kind === 'primary') ? { '--table-row-min-height': '56px' } : {}),
           minWidth: columns.filter((column) => !/(^|\s)hidden($|\s)/.test(column.colClassName ?? "")).reduce((sum, column) => sum + (columnMinSize(column) ?? 120), 0) + (rowMenu ? 40 : 0) + (selection ? 40 : 0),
           ...(hasUserColumnSizing ? { minWidth: Math.max(0, table.getTotalSize() - hiddenColumnSize) + (rowMenu ? 40 : 0) + (selection ? 40 : 0), tableLayout: 'fixed' as const } : {}),
         }}
@@ -791,7 +801,7 @@ export function DataTableDesktop<Row>({
                     ? { width: columnWidthVar(col.key), minWidth: columnMinSize(col) ?? 120, ...(columnMaxSize(col) !== undefined ? { maxWidth: columnMaxSize(col) } : {}) }
                     : { minWidth: columnMinSize(col) ?? 120 }}
                   className={cn(
-                    'group relative sticky top-0 z-[2] hover:z-[5] focus-within:z-[5] h-[var(--table-head-height)] border-b border-border bg-surface-table-head px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] text-control font-semibold text-foreground break-normal whitespace-nowrap select-none',
+                    'group relative sticky top-0 z-[2] hover:z-[5] focus-within:z-[5] h-[var(--table-head-height)] border-b border-border bg-surface-table-head px-[var(--table-cell-inset)] first:pl-[var(--table-edge-inset,var(--table-cell-inset))] last:pr-[var(--table-edge-inset,var(--table-cell-inset))] border-r border-border/60 last:border-r-0 text-control font-normal text-muted-foreground break-normal whitespace-nowrap select-none',
                     col.stickyLeft && 'left-0 z-[3]',
                     columnAlignmentClass(col),
                     numericColumnClass(col),

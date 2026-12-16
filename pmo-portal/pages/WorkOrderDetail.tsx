@@ -251,9 +251,9 @@ const WorkOrderDetail: React.FC = () => {
   }
   const row = wo.data;
   if (!row) {
-    return <><BackBar label={backLabel} onBack={() => navigate('/work-orders')} />
-      <ListState variant="empty" icon="doc" title={t('notFound', 'Work order not found')}
-        sub={t('notFoundSub', "It doesn't exist, or you don't have access to it.")} /></>;
+    return <ListState variant="empty" framed icon="doc" title={t('notFound', 'Work order not found')}
+      sub={t('notFoundSub', "It doesn't exist, or you don't have access to it.")}
+      action={{ label: t('common:shell.backBar.label', 'Back to {{label}}', { label: backLabel }), onClick: () => navigate('/work-orders') }} />;
   }
   const billingRow = (billing.data ?? []).find((b) => b.workOrderId === row.id) ?? null;
   const issueWaitingText = operationalWaitingForText(issueWaiting.data, t, { roleLabel, empty: 'none' });

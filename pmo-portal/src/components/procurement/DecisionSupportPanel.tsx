@@ -68,13 +68,16 @@ export interface DecisionSupportPanelProps {
   currency: string;
   /** Inside a record header's band: no frame of its own, a rule above it (the header panel is the frame). */
   bare?: boolean;
+  /** Keeps the card layout but drops its own inset, so the panel shares the left edge of the sections around it. */
+  flush?: boolean;
   /** Record page only: the decision's own facts and note, placed under the decision figure (or at the end in other states). */
   aside?: React.ReactNode;
 }
 
 /** The panel's frame: a card on its own, or a bare block inside the record header's band (the page draws its rule or surface). */
-const Frame: React.FC<{ bare: boolean; children: React.ReactNode }> = ({ bare, children }) => (bare
+const Frame: React.FC<{ bare: boolean; flush?: boolean; children: React.ReactNode }> = ({ bare, flush = false, children }) => (bare
   ? <section className="@container">{children}</section>
+  : flush ? <section className="mb-4 @container">{children}</section>
   : <Card className="mb-4"><CardPad>{children}</CardPad></Card>);
 
 export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
@@ -87,6 +90,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   status,
   currency,
   bare = false,
+  flush = false,
   aside = null,
 }) => {
   const { t } = useTranslation('procurement');
@@ -170,7 +174,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   // ── Loading state ──────────────────────────────────────────────────────────
   if (isPending) {
     return (
-      <Frame bare={bare}>
+      <Frame bare={bare} flush={flush}>
           {heading}
           <div className="flex flex-col gap-2" aria-label={t('decisionSupport.loading', 'Loading budget impact')}>
             <div className="skel h-[18px] w-3/4" />
@@ -185,7 +189,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   // ── Error state ────────────────────────────────────────────────────────────
   if (isError) {
     return (
-      <Frame bare={bare}>
+      <Frame bare={bare} flush={flush}>
           {heading}
           <p className="text-control text-muted-foreground">
             {t('decisionSupport.budgetUnavailable', "Budget unavailable: budget impact can't be shown right now.")}
@@ -201,7 +205,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   // ── No active budget ───────────────────────────────────────────────────────
   if (budgetAmount === 0) {
     return (
-      <Frame bare={bare}>
+      <Frame bare={bare} flush={flush}>
           {heading}
           <p className="text-control text-muted-foreground">
             {t('decisionSupport.noActiveBudget', 'No active budget set for this project.')}
@@ -220,7 +224,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   if (!currency || !projectCurrency || !budgetCurrency ||
       (!requestInOtherCurrency && (currency !== projectCurrency || budgetCurrency !== projectCurrency))) {
     return (
-      <Frame bare={bare}>{heading}
+      <Frame bare={bare} flush={flush}>{heading}
         <UnavailableComparison reason={t('decisionSupport.currencyUnavailable', 'Budget comparison unavailable for these currencies.')} />
         {totalRow}
           {decision}
@@ -252,7 +256,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
       projectCurrency, budgetCurrency, requestCurrency: requestInOtherCurrency ? projectCurrency : currency,
     });
   } catch {
-    return <Frame bare={bare}>{heading}
+    return <Frame bare={bare} flush={flush}>{heading}
       <UnavailableComparison reason={t('decisionSupport.amountUnavailable', 'Budget comparison unavailable for these amounts.')} />
       {totalRow}
           {decision}
@@ -392,7 +396,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   );
 
   return (
-    <Frame bare={bare}>
+    <Frame bare={bare} flush={flush}>
         {heading}
 
         {bare ? (

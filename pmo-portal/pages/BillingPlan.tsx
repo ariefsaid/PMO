@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ import { useBillingPlanCandidates, useBillingPlanSettings, useBillingUnacceptedP
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addMonths, doneNotClaimedAge, groupByProject, isOverLimit, monthOf, overClaimWarning, planTotals, resolveTarget, type PlanCandidate } from '@/src/lib/billingPlan';
 import { PLAN_LIMIT } from '@/src/lib/db/billingPlan';
 import { formatCurrency, formatMonthYearShort, formatNumberExact } from '@/src/lib/format';
@@ -118,7 +120,8 @@ const BillingPlan: React.FC = () => {
   }, [unacceptedPageRows]);
 
   // The month on screen starts at the organisation's today (from the server), never the device clock.
-  const today = all.data?.rows[0]?.today ?? unacceptedAll.data?.rows[0]?.today ?? null;
+  const orgToday = useOrgToday();
+  const today = all.data?.rows[0]?.today ?? unacceptedAll.data?.rows[0]?.today ?? orgToday;
   const [offset, setOffset] = useState(0);
   const month = today ? addMonths(monthOf(today), offset) : null;
   const settings = settingsQuery.data ?? null;
@@ -155,7 +158,7 @@ const BillingPlan: React.FC = () => {
     <ListPage
       title={t('billingPlan.title', 'Billing plan')}
       count={query.isSuccess ? rows.length : undefined}
-      countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue: '{{count}} billing candidates' }) : undefined}
+      countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue_one: '{{count}} line to claim', defaultValue_other: '{{count}} lines to claim' }) : undefined}
       primaryAction={may('edit', 'billingStage') && settings
         ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
         : undefined}
@@ -166,7 +169,7 @@ const BillingPlan: React.FC = () => {
       )}
     >
       <div className="min-w-0 p-3">
-      <section aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4 rounded-md border border-border bg-card p-3">
+      <InsetSection variant="surface" compact radius="compact" aria-label={t('billingPlan.summary', 'Month summary')} data-testid="billing-plan-summary" className="sticky top-0 z-10 mb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" onClick={() => setOffset((o) => o - 1)} aria-label={t('billingPlan.prevMonth', 'Previous month')}>‹</Button>
@@ -190,7 +193,7 @@ const BillingPlan: React.FC = () => {
             {t('billingPlan.otherCurrency', { defaultValue: '{{amount}} picked in {{currency}}, not counted toward the target.', amount: formatCurrency(o.total, o.currency), currency: o.currency })}
           </p>
         ))}
-      </section>
+      </InsetSection>
 
       <div className="mb-4 max-w-sm">
         <Combobox

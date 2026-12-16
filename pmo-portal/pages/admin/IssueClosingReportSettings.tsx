@@ -1,3 +1,4 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
@@ -145,7 +146,7 @@ export const IssueClosingReportSettings: React.FC = () => {
             {t('issueClosingReport.empty', 'No department groups configured yet. Issues will group by raw issue type.')}
           </p>
         ) : (
-          <ul className="divide-y divide-border border border-border rounded-control bg-card">
+          <FramedList radius="control" surface>
             {(groupsQuery.data ?? []).map((grp) => (
               <li key={grp.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                 {editingGroup?.id === grp.id ? (
@@ -206,7 +207,7 @@ export const IssueClosingReportSettings: React.FC = () => {
                 )}
               </li>
             ))}
-          </ul>
+          </FramedList>
         )}
 
         {/* Add Group Form */}

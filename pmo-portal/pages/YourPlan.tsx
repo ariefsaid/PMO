@@ -1,3 +1,4 @@
+import { ListFrame } from '@/src/components/blocks/FramedList';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -174,7 +175,7 @@ export const YourPlan: React.FC = () => {
     <ListState variant="loading" rows={6} testId="your-plan-loading" />
   ) : featuresError ? featuresErrorState : (
     <>
-        <div data-testid="your-plan-features-card" className="rounded-lg border border-border bg-card">
+        <ListFrame data-testid="your-plan-features-card">
           <ul className="divide-y divide-border">
             {grouped.map((group) => (
               <li key={group.id} className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[8rem_1fr]">
@@ -195,7 +196,7 @@ export const YourPlan: React.FC = () => {
               <span className="text-control">{CORE_FEATURES.map((key) => featureLabel(t, key)).join(' · ')}</span>
             </li>
           </ul>
-        </div>
+        </ListFrame>
     </>
   );
 

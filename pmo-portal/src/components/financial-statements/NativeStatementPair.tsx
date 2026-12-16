@@ -329,7 +329,7 @@ function StatementTable({ headingId, lines, account, valueColumns, presentation,
       role="region"
       aria-labelledby={headingId}
       tabIndex={0}
-      className="relative max-h-[75dvh] min-w-0 overflow-auto rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative max-h-[75dvh] min-w-0 overflow-auto rounded-card border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Table containerClassName="contents" aria-labelledby={headingId} className="w-full border-separate max-sm:block border-spacing-0 text-[length:inherit]">
         <thead className="max-sm:hidden">

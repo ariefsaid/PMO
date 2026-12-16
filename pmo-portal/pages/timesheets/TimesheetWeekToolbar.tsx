@@ -1,3 +1,4 @@
+import { sectionLinkClass } from '@/src/components/blocks/Tabs';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -59,18 +60,18 @@ export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover,
             competes as a second approvals surface. HR Officers get a read-only Review timesheets doorway. */}
         <nav
           aria-label={t('uxs28.nav.label', 'Timesheet views')}
-          className="inline-flex items-center gap-1"
+          className="inline-flex items-center gap-0.5"
         >
           <span
             aria-current="page"
-            className="inline-flex h-8 items-center rounded-md bg-accent px-2.5 text-control font-semibold text-foreground"
+            className={sectionLinkClass({ isActive: true })}
           >
             {t('uxs28.nav.myTime', 'My time')}
           </span>
           {isApprover ? (
             <Link
               to="/approvals?scope=timesheets"
-              className="touch-target inline-flex h-8 items-center rounded-md px-2.5 text-control font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className={sectionLinkClass({ isActive: false })}
             >
               {canReview
                 ? pendingCount !== null && pendingCount > 0
@@ -83,7 +84,7 @@ export function TimesheetWeekToolbar({ weekRangeLabel, projectCount, isApprover,
           ) : (
             <Link
               to="/timesheets/review"
-              className="touch-target inline-flex h-8 items-center rounded-md px-2.5 text-control font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className={sectionLinkClass({ isActive: false })}
             >
               {t('timesheets:review.navLink', 'Review timesheets')}
             </Link>

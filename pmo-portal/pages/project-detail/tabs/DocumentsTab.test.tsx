@@ -682,6 +682,8 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
     const dialog = screen.getByRole('dialog');
     await userEvent.upload(within(dialog).getByLabelText('File'), new File(['x'], 'run.exe', { type: 'application/octet-stream' }), { applyAccept: false });
     expect(await within(dialog).findByText(/File type not allowed/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('run.exe')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('No file chosen')).toBeInTheDocument();
     expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
   });
 
@@ -1586,7 +1588,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     const assembly = screen.getByTestId('documents-register-assembly');
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1–11 of 11');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1 to 11 of 11');
   });
 
 
@@ -1596,11 +1598,11 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     renderTab();
     const assembly = screen.getByTestId('documents-register-assembly');
     const pager = within(assembly).getByRole('navigation', { name: 'Pagination' });
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1–50 of 120');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1 to 50 of 120');
     expect(screen.queryByText('Additional Document 100')).not.toBeInTheDocument();
     await user.click(within(pager).getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 51–100 of 120');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 51 to 100 of 120');
     await user.click(within(pager).getByRole('button', { name: 'Previous page' }));
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
   });
@@ -1608,12 +1610,12 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
   it('care-10e F2: opening on ?page=3 shows the last page; searching returns to page 1 and counts the matches', async () => {
     listState.data = withDocumentCount(120);
     renderTab('Admin', 'admin-1', '/?page=3');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 101–120 of 120');
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 101 to 120 of 120');
     // A search that still matches more than one page: only the reset (not the out-of-range clamp) returns it to page 1.
     // Three characters are enough to match every generated row; each keystroke re-renders a 50-row page (~0.3 s in jsdom).
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'Add');
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1–50 of 1\d\d/);
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 50 of 1\d\d/);
   });
 
   it('care-10g (a): opening on ?page=2 while the rows are still loading keeps ?page=2 and shows page 2 once they arrive', () => {
@@ -1633,7 +1635,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.isPending = false;
     view.rerender(tree());
     expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 51–100 of 120');
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 51 to 100 of 120');
   });
 
   it('care-10g (b): the drawer shows the code in the app font, not the code typeface', () => {
@@ -1650,7 +1652,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     expect(field).toHaveAttribute('autocapitalize', 'off');
   });
 
-  it('care-10g: a search with no match shows the message and no "Showing 0–0 of 0" count', async () => {
+  it('care-10g: a search with no match shows the message and no "Showing 0 to 0 of 0" count', async () => {
     renderTab('Admin');
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'zzzz-no-match');
     const assembly = screen.getByTestId('documents-register-assembly');
@@ -1662,7 +1664,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'steel');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1–1 of 1\b/);
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 1 of 1\b/);
   });
 
   it('care-10c: a writer can start adding a document from the empty register', () => {

@@ -2,6 +2,7 @@ import React, { useContext, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useBoardWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -31,7 +32,7 @@ const Body: React.FC<{ projectId: string | null }> = ({ projectId }) => {
     <ul className="grid gap-3 md:grid-cols-2">
       {groups.map(({ id, steps }) => {
         const first = steps[0];
-        return <li key={id} className="rounded-md border border-border bg-card p-3 text-control">
+        return <FramedListItem key={id} inset radius="compact" surface className="text-control">
           <Link to={`/work-orders/${encodeURIComponent(id)}`} className="block min-h-11 font-medium text-primary-text hover:underline">
             {t('boardWorkOrder', 'Work order {{label}}', { label: first.workOrderLabel })}
             <span className="ml-2 font-normal text-muted-foreground">{first.projectName}</span>
@@ -54,7 +55,7 @@ const Body: React.FC<{ projectId: string | null }> = ({ projectId }) => {
               </li>;
             })}
           </ol>
-        </li>;
+        </FramedListItem>;
       })}
     </ul>
   </section>;

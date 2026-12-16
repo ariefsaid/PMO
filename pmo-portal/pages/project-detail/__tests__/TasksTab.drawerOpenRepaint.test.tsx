@@ -168,7 +168,7 @@ describe('#2905 the Tasks tab does not repaint its rows when the task drawer ope
 
     statusCellRenders.watch = true;
     await userEvent.click(screen.getByRole('button', { name: 'Open task Survey the site' }));
-    expect(screen.getByRole('dialog', { name: 'Survey the site' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Survey the site' })).toBeInTheDocument();
     // The open task still lands in the URL (a PUSH, so Back closes the drawer) exactly as before.
     expect(screen.getByTestId('location-probe')).toHaveTextContent('?open=t1|PUSH');
     await settle();

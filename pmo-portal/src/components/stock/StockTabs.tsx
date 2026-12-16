@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { SectionNavigation, sectionLinkClass } from '@/src/components/blocks/Tabs';
@@ -12,18 +12,17 @@ export const StockFilters: React.FC<{ children: React.ReactNode }> = ({ children
 );
 
 /** Section strip shared by every /stock page: On hand | Materials | Documents | Ledger | Reorder | Setup (Setup only for master-data writers). */
-/** #2690: the Transfers tab exists only once an organisation turns two-step transfers on. */
-const TransfersTab: React.FC<{ current: boolean }> = ({ current }) => {
+/** #2690: the Transfers tab exists only once an organisation turns two-step transfers on. Opening stock and Move leftover are not tabs: they open from Setup and from On hand's movements menu, with a breadcrumb back. */
+const TransfersTab: React.FC = () => {
   const { t } = useTranslation('stock');
   const twoStep = useIsTwoStep();
-  return twoStep || current ? <NavLink to="/stock/transfers" end={false} className={sectionLinkClass}>{t('tabs.transfers')}</NavLink> : null;
+  return twoStep ? <NavLink to="/stock/transfers" end={false} className={sectionLinkClass}>{t('tabs.transfers')}</NavLink> : null;
 };
 
 export const StockTabs: React.FC = () => {
   const { t } = useTranslation('stock');
   const may = usePermission();
   const auth = React.useContext(AuthContext);
-  const { pathname } = useLocation();
   const hasProviders = Boolean(auth); // the Transfers tab reads the organisation's setting
   const tabs = [
     { to: '/stock', label: t('tabs.onHand'), end: true },
@@ -35,12 +34,10 @@ export const StockTabs: React.FC = () => {
     { to: '/stock/usage-standards', label: t('tabs.usageStandards', 'Usage standards'), end: true },
     { to: '/stock/at-risk', label: t('tabs.atRisk'), end: true },
     ...(may('create', 'stockItem') ? [{ to: '/stock/setup', label: t('tabs.setup'), end: true }] : []),
-    ...(pathname === '/stock/opening' ? [{ to: '/stock/opening', label: t('opening.title'), end: true }] : []),
-    ...(pathname === '/stock/work-order-transfer' ? [{ to: '/stock/work-order-transfer', label: t('workOrderTransfer.title'), end: true }] : []),
   ];
   return (
     <SectionNavigation items={tabs} ariaLabel={t('tabs.label')}>
-      {hasProviders ? <TransfersTab current={pathname.startsWith('/stock/transfers')} /> : pathname.startsWith('/stock/transfers') && <NavLink to="/stock/transfers" className={sectionLinkClass}>{t('tabs.transfers')}</NavLink>}
+      {hasProviders && <TransfersTab />}
     </SectionNavigation>
   );
 };

@@ -2,10 +2,24 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button } from '..';
+import { buttonClasses } from '../buttonClasses';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('Button', () => {
+
+  it('gives a navigation link the shared outline action treatment', () => {
+    render(<a href="/settings" className={buttonClasses('outline')}>Settings</a>);
+    const link = screen.getByRole('link', { name: 'Settings' });
+    expect(link).toHaveAttribute('href', '/settings');
+    expect(link).toHaveClass('touch-target');
+  });
+
+  it('keeps a compact outline navigation action as a link', () => {
+    render(<a href="/integrations" className={buttonClasses('outline', 'sm')}>My integrations</a>);
+    expect(screen.getByRole('link', { name: 'My integrations' })).toHaveAttribute('href', '/integrations');
+    expect(screen.getByRole('link', { name: 'My integrations' })).toHaveClass('touch-target');
+  });
 
   it('activates a compact outline action from the keyboard', async () => {
     const onClick = vi.fn();

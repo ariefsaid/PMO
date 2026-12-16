@@ -9,3 +9,9 @@ export function InlinePreviewPanel({ compact = false, className, ...props }: Rea
     className,
   )} {...props} />;
 }
+
+/** A fact or line item inside a record's review evidence. */
+export function EvidenceFrame({ as = 'div', className, ...props }: React.HTMLAttributes<HTMLElement> & { as?: 'div' | 'li' }) {
+  const classes = cn('rounded-lg border border-border/70 px-3 py-2', className);
+  return as === 'li' ? <li className={classes} {...props} /> : <div className={classes} {...props} />;
+}

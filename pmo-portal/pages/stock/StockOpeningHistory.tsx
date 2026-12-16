@@ -193,16 +193,13 @@ const StockOpeningHistory: React.FC = () => {
               <DateField label={t('stock:opening.asOf')} value={asOf} onChange={setAsOf} max={todayIso()} required />
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex">
-                <span className="touch-target inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border px-3 text-sm font-medium text-foreground focus-within:outline focus-within:outline-2 focus-within:outline-ring">
-                  {file ? t('stock:opening.file.change') : t('stock:opening.file.choose')}
-                </span>
-                <FileInput
-                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" data-testid="opening-file"
-                  aria-label={t('stock:opening.file.choose')}
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void selectFile(f); e.target.value = ''; }}
-                />
-              </label>
+              <FileInput
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-testid="opening-file"
+                aria-label={t('stock:opening.file.choose')}
+                chooseLabel={file ? t('stock:opening.file.change') : t('stock:opening.file.choose')}
+                hideFileName
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void selectFile(f); e.target.value = ''; }}
+              />
               {file && <span className="text-sm text-muted-foreground">{file.name} · {t('stock:opening.file.rows', { count: file.rows.length })}</span>}
             </div>
             {file?.problem && <p role="alert" className="text-sm font-medium text-destructive-text">{file.problem}</p>}

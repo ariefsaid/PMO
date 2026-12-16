@@ -218,7 +218,7 @@ export const EmployeeLinkConfirm: React.FC<EmployeeLinkConfirmProps> = ({
         return (
           <div
             key={link.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-card px-3 py-2.5"
           >
             <div className="min-w-0">
               {/* C-7: the ERP side — name if known, else the stable employee number, else the email. */}

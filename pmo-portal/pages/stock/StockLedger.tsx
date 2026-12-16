@@ -93,7 +93,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     },
     { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
     {
-      key: 'project', header: t('ledger.columns.project'), size: 120, minSize: 120, maxSize: 160, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
+      key: 'project', header: t('ledger.columns.project'), size: 160, minSize: 150, maxSize: 180, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
       // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
       // code can be longer than its column, so the code emergency-breaks inside the cell
       // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
@@ -204,7 +204,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
             total={rows.length}
             paginateRows
             pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
-              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}} to {{to}} of {{total}} loaded' }) : undefined,
               onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
             footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />
           {!ledger.hasNextPage && <p className="mt-3 text-center text-sm text-muted-foreground">{t('ledger.end', { count: total })}</p>}

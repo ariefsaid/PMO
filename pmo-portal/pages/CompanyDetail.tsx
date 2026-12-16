@@ -241,7 +241,7 @@ const CompanyDetail: React.FC = () => {
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         panelInset
-        meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><dl><PrimaryContactField companyId={company.id} /></dl></>}
+        meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><PrimaryContactField companyId={company.id} /></>}
         stats={[
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
           ...(company.client_number_segment ? [{ label: t('companyDetail.field.clientNumberSegment', 'Client number segment'), value: <span className="record-id text-foreground">{company.client_number_segment}</span> }] : []),
@@ -255,7 +255,7 @@ const CompanyDetail: React.FC = () => {
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
-          <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
+          <Button variant="outline" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
             <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}

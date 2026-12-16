@@ -1,3 +1,4 @@
+import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -189,7 +190,7 @@ const SpendApprovers: React.FC = () => {
       </>
     ) : (
       <>
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <FramedList radius="panel">
           {rows.map((r) => (
             <li key={r.id} data-testid={`spend-approver-row-${r.id}`} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-control">
               <span className="min-w-0">
@@ -215,7 +216,7 @@ const SpendApprovers: React.FC = () => {
               )}
             </li>
           ))}
-        </ul>
+        </FramedList>
         {renderRoute(rows, scope)}
       </>
     );

@@ -90,13 +90,18 @@ describe('analytics facade helpers', () => {
   });
 
   it('trackFormValidationFailed captures the same safe props the builder produces', () => {
-    trackFormValidationFailed('company-form', 1, 'required', 'companies');
+    trackFormValidationFailed('company-form', 1, 'validation', 'companies');
     expect(mockCapture).toHaveBeenCalledWith('form_validation_failed', {
       form_id: 'company-form',
       field_count: 1,
-      reason_code: 'required',
+      reason_code: 'validation',
       module: 'companies',
     });
+  });
+
+  it('drops caller-provided validation reasons', () => {
+    trackFormValidationFailed('company-form', 1, 'required', 'companies');
+    expect(mockCapture).not.toHaveBeenCalled();
   });
 
   it('trackSaveFailed captures the same safe props the builder produces', () => {

@@ -39,7 +39,8 @@ test('AC-CODE-003: PMO Project Number and Client Project Code are separately vis
     const search = page.getByLabel('Search projects');
     await search.fill(value);
     await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(value);
-    const projectCard = page.getByTestId('projects-table-container').getByRole('listitem')
+    // At 1280px the Table view is a real table (cards only below a 900px container), so the project is a row.
+    const projectCard = page.getByTestId('projects-table-container').getByRole('row')
       .filter({ has: page.getByRole('link', { name: projectName, exact: true }) });
     await expect(projectCard).toBeVisible({ timeout: 15_000 });
     await expect(projectCard).toContainText(pmoNumber);

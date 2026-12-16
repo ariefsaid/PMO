@@ -1,3 +1,4 @@
+import { ListFrame } from '@/src/components/blocks/FramedList';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useState } from 'react';
@@ -26,7 +27,7 @@ const Section: React.FC<{ title: string; sub?: string; children: React.ReactNode
       <h4 className="text-group font-semibold">{title}</h4>
       {sub && <p className="text-control text-muted-foreground">{sub}</p>}
     </div>
-    <div data-testid={testId} className="min-w-0 rounded-lg border border-border bg-card">{children}</div>
+    <ListFrame data-testid={testId} className="min-w-0">{children}</ListFrame>
   </section>
 );
 

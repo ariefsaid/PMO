@@ -258,29 +258,8 @@ function isInvisible(value: string): boolean {
   return false;
 }
 
-/**
- * Paint a 1px swatch of the given CSS color on a canvas and read back the
- * actual RGB the browser rasterizes — format-agnostic (rgb/oklab/color-mix).
- * Lets us assert the *hue* of `text-primary` without parsing every color space.
- */
-async function rasterize(
-  page: import('@playwright/test').Page,
-  cssColor: string
-): Promise<[number, number, number, number]> {
-  return page.evaluate((color) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-    return [r, g, b, a];
-  }, cssColor);
-}
-
-
 export async function assertDashboardPaintAndDesktopAccount(page: Page) {
-  // --- Active nav item: bg-primary/10 + text-primary must actually render. ---
+  // --- Active nav item: its neutral fill must actually render. ---
   const activeNav = page
     .locator('nav[aria-label="Primary navigation"] a[aria-current="page"]')
     .first();
@@ -298,13 +277,7 @@ export async function assertDashboardPaintAndDesktopAccount(page: Page) {
     `active nav background should be a visible tint, got ${navStyle.bg}`
   ).toBe(false);
 
-  // text-primary must be the brand blue (#3b82f6-ish: blue-dominant), NOT the
-  // near-black foreground hsl(240 10% 3.9%) ≈ rgb(9,9,11). Rasterize to compare
-  // hue regardless of the computed color space the browser reports.
-  const [r, g, b] = await rasterize(page, navStyle.color);
-  expect(b, `active nav text should be blue-dominant, got ${navStyle.color}`).toBeGreaterThan(150);
-  expect(b, `active nav text blue channel should exceed red, got ${navStyle.color}`).toBeGreaterThan(r);
-  expect(b, `active nav text blue channel should exceed green, got ${navStyle.color}`).toBeGreaterThan(g);
+  // The current item is a neutral grey pill (DESIGN.md, Sidebar), so only the visible fill is asserted.
 
   // --- ⌘K command palette: the pre-selected option carries bg-primary/10. ---
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');

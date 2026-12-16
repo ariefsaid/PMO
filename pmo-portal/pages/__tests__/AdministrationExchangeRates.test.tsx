@@ -158,16 +158,16 @@ describe('AC-FX-008 Administration exchange-rate list', () => {
   it('C18 states its position in the history, not only a cursor behind Previous and Next', async () => {
     renderPage();
     await screen.findByRole('table');
-    expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('1–50 of 51');
+    expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('Showing 1 to 50 of 51');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await waitFor(() => expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('51–51 of 51'));
+    await waitFor(() => expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('Showing 51 to 51 of 51'));
   });
 
   it('derives the total when the first cursor page is complete', async () => {
     h.list.mockResolvedValueOnce({ rows: rows.slice(0, 5), nextCursor: null, total: null });
     renderPage();
     await screen.findByRole('table');
-    expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('1–5 of 5');
+    expect(screen.getByTestId('fx-rates-range')).toHaveTextContent('Showing 1 to 5 of 5');
   });
 
   it('AC-FX-007 connects Upload to preview and saves once with committed counts', async () => {

@@ -34,6 +34,10 @@ const Loc = () => <span data-testid="loc">{useLocation().pathname}</span>;
 const renderPage = (url = '/material-requests') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><MaterialRequestsPage /><Loc /></ToastProvider></MemoryRouter>);
 
 describe('material requests list', () => {
+  it('keeps the settings destination available from the list', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Approval settings' })).toHaveAttribute('href', '/material-requests/settings');
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('batches 60 waiting headers without request detail reads', () => {

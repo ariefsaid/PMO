@@ -6,6 +6,10 @@ inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.m
 follows the tracked `restructure` skill. Shared style never requires a route to download code it
 does not use.
 
+**Minimal code on a screen means the library.** The shortest correct change composes a vendored or
+shared component. A hand-written control, table or layout is the over-build. Every harness's UI
+brief carries this line (`node scripts/brief.mjs --kind field|redesign`).
+
 A person works by sight and habit: position, size, colour and icon first, words last. Every rule below
 removes reading or makes the same thing identical everywhere.
 
@@ -119,7 +123,16 @@ Emphasis:
 - No decorative bar: a bar that always reads 100% (e.g. "Contract") is removed; bars compare at least two values.
 
 ## Layout
-The rendered proof (`scripts/proof.mjs`) shows the screen beside its reference at 1440 and 390 px and at three text sizes. It runs the taste inspector in app mode and the impeccable detector on every render and stops on a failure. The reviewer's eye judges the rest of these rules.
+Run `node scripts/proof.mjs /route --ref <live-url> --as <seed-role-email>` for both themes at
+1440 and 390 px and all three text sizes. Use `--click <selector> --expect '[role=dialog]'` to
+require the open dialog. The Impeccable detector sees that state. Taste checks the base route
+in app mode. Keep the pictures and `findings.json` private and record the tested application
+revision alongside the proof tool revision. A failed detector or wrong page blocks the proof.
+Review the result against all five audit dimensions. An allowed finding still needs its scoped decision.
+
+To check the detector locally, `node scripts/proof-dialog.mjs` exits 0 for the valid control.
+Add `--plant-dark-defect` and expect exit 1 with `side-tab` on `#summary` in the six dark renders
+only. This browser fixture stays outside routine CI.
 1. One left edge per surface (measured): every block in a panel starts at the same x (the panel inset); on the
    page, flat content and panels share the gutter. Tables stay flush; their cells keep the 16px cell inset.
    Selectable record text shares a rail within its card; the selection control and gutter belong to the card inset.

@@ -1,3 +1,4 @@
+import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { salesInvoiceColumns } from './sales-invoices/salesInvoiceColumns';
@@ -654,7 +655,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       kind: column.kind,
-      size: ({ client: 200, si_number: 148, status: 100, due_date: 150, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
+      size: ({ client: 200, si_number: 148, status: 100, due_date: 120, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />
@@ -710,6 +711,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       ) : undefined}
       hideHeader={embedded}
       desktopToolbarClassName={queue ? FLUSH_TOOLBAR : undefined}
+      viewsOwnRow={queue}
       searchConfig={{
         value: search,
         onChange: (value) => updateListParam('q', value),
@@ -760,7 +762,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     >
       {/* Body */}
       {contextError && (
-        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
+        <AttentionRow role="alert" className="mb-3 gap-3 text-sm">
           <p className="text-muted-foreground">
             {contextError === 'options'
               ? t('uxs15.contextOptionsUnavailable', 'Project and customer options could not be loaded. Retry to confirm the invoice context.')
@@ -775,7 +777,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
               {t('uxs15.retryContext', 'Retry context')}
             </Button>
           )}
-        </div>
+        </AttentionRow>
       )}
       {search.trim() && projectOptionsQuery.isPending && <p role="status" className="text-sm text-muted-foreground">{t('finance:receivables.projectSearchLoading', 'Loading projects for search…')}</p>}
       {searchParams.get('overdue') === 'true' && !organizationToday && !orgDayError && <p role="status" className="text-sm text-muted-foreground">{t('finance:receivables.businessDayLoading', 'Loading the business day; overdue results cannot be calculated yet.')}</p>}
@@ -829,7 +831,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
           selected={localSelectedKeys}
           onSelectedChange={handleSelectionChange}
           selectLabel={(inv) => t('finance:table.selectRow', 'Select {{name}}', { name: invoiceName(inv) })}
-          nextStep={(invoice) => nextStepFor(invoice) ?? { label: t('finance:receivables.reviewInvoice', 'Review invoice'), onClick: () => openInvoicePanel(invoice) }}
+          nextStep={(invoice) => nextStepFor(invoice) ?? (invoice.status === 'Paid' || invoice.status === 'Cancelled' ? null : { label: t('finance:receivables.reviewInvoice', 'Review invoice'), onClick: () => openInvoicePanel(invoice) })}
           nextStepHeader={t('finance:receivables.groupStep', 'Next step')}
           rowMenu={(inv) => { const items = rowMenu(inv); return items.length > 0 ? <MenuButton items={items} /> : null; }}
           sort={sort}

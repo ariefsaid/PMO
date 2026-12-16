@@ -56,3 +56,12 @@ export const FormLineFigure: React.FC<{ label: React.ReactNode; children: React.
     <span className="text-control tabular-nums">{children}</span>
   </div>
 );
+
+/** A line's label, quantity control and unit stay within a narrow form. */
+export const FormLineControl: React.FC<{ label: React.ReactNode; unit: React.ReactNode; children: React.ReactNode }> = ({ label, unit, children }) => (
+  <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,14rem)_6rem_auto] items-center gap-2">
+    <span className="min-w-0 break-words">{label}</span>
+    {children}
+    <span className="text-muted-foreground">{unit}</span>
+  </label>
+);

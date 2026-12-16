@@ -24,7 +24,7 @@ describe('renderWidget registry (FR-ATC-005)', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Alpha' })).toBeInTheDocument();
     expect(screen.getByText('1')).toBeInTheDocument();
-    expect(screen.getByText('Open').parentElement).toHaveClass('rounded-full');
+    expect(screen.getByText('Open').parentElement).toHaveClass('rounded-badge');
     await user.click(screen.getByRole('button', { name: 'Project' }));
     expect(screen.getByRole('columnheader', { name: 'Project' })).toHaveAttribute('aria-sort', 'ascending');
     expect(document.querySelector('pre')).toBeNull();
@@ -89,7 +89,7 @@ describe('renderWidget registry (FR-ATC-005)', () => {
 
     expect(screen.getByRole('link', { name: /beta/i })).toHaveAttribute('href', '/projects/row-b');
     expect(screen.queryByRole('link', { name: /alpha/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Open').parentElement).toHaveClass('rounded-full');
+    expect(screen.getByText('Open').parentElement).toHaveClass('rounded-badge');
     expect(screen.getByText('1')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /beta/i }));
     expect(screen.getByRole('status', { name: 'Current path' })).toHaveTextContent('/projects/row-b');

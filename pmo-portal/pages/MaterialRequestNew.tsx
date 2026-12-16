@@ -1,3 +1,4 @@
+import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
@@ -7,7 +8,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
-import { FormErrorStrip } from '@/src/components/blocks/form';
+import { FormErrorStrip, FormLine } from '@/src/components/blocks/form';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { addDays } from '@/src/lib/reports/months';
@@ -157,10 +158,8 @@ const MaterialRequestNewPage: React.FC = () => {
       <h1 className="mb-4 text-xl font-semibold">{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</h1>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
       {returnedReason && (
-        <div role="status" data-testid="mrq-returned-reason" className="mb-4 rounded-md border border-border bg-waiting-surface px-3 py-2 text-control">
-          <strong className="block font-semibold">{t('form.returnedTitle', 'Sent back to you')}</strong>
-          <span className="break-words">{returnedReason}</span>
-        </div>
+        <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
+          title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <div className="space-y-4">
         <Combobox label={t('form.project', 'Project')} required noun={t('form.projectNoun', 'project')} value={projectId || null}
@@ -201,7 +200,7 @@ const MaterialRequestNewPage: React.FC = () => {
             const overPlan = Boolean(st?.overPlan) && !noPlan;
             const item = items?.find((x) => x.id === l.itemId);
             return (
-              <div key={l.key} className="space-y-2 rounded-md border border-border p-3" data-testid="mrq-line">
+              <FormLine key={l.key} className="space-y-2" data-testid="mrq-line">
                 <SelectField label={t('form.item', 'Item')} required value={l.itemId} onChange={(v) => patch(l.key, { itemId: v })}
                   error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined}
                   options={[{ value: '', label: t('form.chooseItem', 'Choose an item') }, ...itemOptions]} fullWidth />
@@ -224,7 +223,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
                 )}
                 {lines.length > 1 && <Button variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine', 'Remove item')}</Button>}
-              </div>
+              </FormLine>
             );
           })}
           <Button variant="outline" onClick={() => setLines((ls) => [...ls, newLine()])}>{t('form.addLine', 'Add item')}</Button>

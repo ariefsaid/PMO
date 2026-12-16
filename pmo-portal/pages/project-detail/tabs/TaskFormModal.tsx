@@ -1,3 +1,4 @@
+import { RemovableListItem } from '@/src/components/blocks/FramedList';
 /**
  * Task create/edit modal (XG03-005 / T-44) — extracted from TasksTab. Owns the form's
  * local state and validation: the field validator, the priority options, the OD-INT-9
@@ -485,10 +486,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           ) : (
             <ul className="flex flex-col gap-1.5">
               {deps.map((d) => (
-                <li
-                  key={d}
-                  className="flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm"
-                >
+                <RemovableListItem key={d}>
                   <span className="min-w-0 flex-1 truncate">{taskName(d)}</span>
                   <Button
                     type="button"
@@ -503,7 +501,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
                   >
                     <Icon name="x" />
                   </Button>
-                </li>
+                </RemovableListItem>
               ))}
             </ul>
           )}

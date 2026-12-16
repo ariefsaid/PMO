@@ -1,3 +1,4 @@
+import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -65,8 +66,8 @@ const StockWorkOrderTransferDetail: React.FC = () => {
         </RecordSection>
         <RecordSection title={t('workOrderTransfer.halves')} data-testid="work-order-transfer-halves">
           <ul className="space-y-2">
-            {ret && <li className="rounded-lg border border-border p-3"><Link className="font-medium hover:underline" to={`/stock/documents/${ret.id}`}>{ret.number}</Link><span className="block text-sm text-muted-foreground">{t('workOrderTransfer.returnHalf')}</span></li>}
-            {iss && <li className="rounded-lg border border-border p-3"><Link className="font-medium hover:underline" to={`/stock/documents/${iss.id}`}>{iss.number}</Link><span className="block text-sm text-muted-foreground">{t('workOrderTransfer.issueHalf')}</span></li>}
+            {ret && <FramedListItem inset><Link className="font-medium hover:underline" to={`/stock/documents/${ret.id}`}>{ret.number}</Link><span className="block text-sm text-muted-foreground">{t('workOrderTransfer.returnHalf')}</span></FramedListItem>}
+            {iss && <FramedListItem inset><Link className="font-medium hover:underline" to={`/stock/documents/${iss.id}`}>{iss.number}</Link><span className="block text-sm text-muted-foreground">{t('workOrderTransfer.issueHalf')}</span></FramedListItem>}
           </ul>
         </RecordSection>
       </RecordStack>

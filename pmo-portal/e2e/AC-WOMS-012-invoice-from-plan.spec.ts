@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { formatMoneyInputValue } from '../src/lib/format';
+import { revealDeferredSlots } from './support/contractWork';
 
 test.setTimeout(60_000);
 
@@ -70,8 +71,9 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     await page.goto('/projects/' + projectId + '/overview');
     // AC-PERF-003: the Overview count links to the owning Orders list, whose order card carries
     // the derived milestone status and the invoice action.
-    // The count sits on the Money position foot and mounts when that foot nears the viewport (6552da65b), so scroll to it first.
-    await page.getByTestId('money-position-details').scrollIntoViewIfNeeded();
+    // For a role that sees money, the count sits in a slot under the Money position block that mounts
+    // once it nears the viewport, so the journey scrolls it into reach as a person does.
+    await revealDeferredSlots(page);
     const milestonesLink = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
     await milestonesLink.scrollIntoViewIfNeeded();
     await milestonesLink.click();
@@ -100,7 +102,9 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     expect(Number(saved.data.amount)).toBe(amount);
 
     await page.goto('/projects/' + projectId + '/overview');
-    await page.getByTestId('money-position-details').scrollIntoViewIfNeeded();
+    // For a role that sees money, the count sits in a slot under the Money position block that mounts
+    // once it nears the viewport, so the journey scrolls it into reach as a person does.
+    await revealDeferredSlots(page);
     const milestonesLinkAgain = page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') });
     await milestonesLinkAgain.scrollIntoViewIfNeeded();
     await milestonesLinkAgain.click();

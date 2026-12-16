@@ -9,7 +9,7 @@ import React, { useMemo } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Kanban, KanbanColumn } from '@/src/components/blocks/Kanban';
+import { Kanban, KanbanCardSurface, KanbanColumn } from '@/src/components/blocks/Kanban';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/src/components/shadcn/dropdown-menu';
@@ -111,9 +111,9 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
       columnLabel={(id) => id}
       renderOverlay={(id) => (
         // The card being held, at its own width (dnd-kit sizes the overlay to the source card).
-        <div className="w-full min-w-0 rounded-md border border-border bg-card px-3 py-2.5 shadow-[0_10px_30px_hsl(240_10%_8%/0.16)]">
+        <KanbanCardSurface overlay>
           <span className="block whitespace-normal break-words text-sm font-semibold leading-snug">{byId.get(id)?.name}</span>
-        </div>
+        </KanbanCardSurface>
       )}
     >
     <Kanban className="gap-3">
@@ -131,7 +131,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
             totals={<HelpPopover subject={s} ariaLabel={t('projectDetail.tasks.board.countHelp', 'Explain status count')}>{t('projectDetail.tasks.board.countTooltip', 'Count of current filtered project tasks in this status. Source: the current task list and filters.')}</HelpPopover>}
           >
             {col.map((task) => <DraggableCard key={task.id} id={task.id} disabled={!canSetStatus(task)} moveState={moves.stateOf(task.id)}>
-            <div onClick={() => onActivate(task)} className="min-w-0 cursor-pointer rounded-md border border-border bg-card px-3 py-2.5 hover:border-muted-foreground/35 hover:bg-accent/40">
+            <KanbanCardSurface onClick={() => onActivate(task)}>
               <div className="flex items-start justify-between gap-2">
                 <button type="button" aria-label={t('projectDetail.tasks.openTask', 'Open task {{name}}', { name: task.name })} onClick={(event) => { event.stopPropagation(); onActivate(task); }} className="min-w-0 text-left text-sm font-semibold leading-snug hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="block whitespace-normal break-words">{task.name}</span>
@@ -155,7 +155,7 @@ const TaskBoard: React.FC<TaskBoardProps> = ({
               {moves.stateOf(task.id) === 'saving' && (
                 <p className="mt-1 text-sm text-muted-foreground">{t('boardDrag:saving', 'Saving…')}</p>
               )}
-            </div>
+            </KanbanCardSurface>
             </DraggableCard>)}
           </KanbanColumn>
             )}

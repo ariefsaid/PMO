@@ -500,11 +500,11 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
             aria-pressed={active}
             onClick={() => setFilter(value)}
             className={[
-              'inline-flex h-7 items-center rounded-full border px-2.5 text-sm font-medium transition-colors',
+              'inline-flex h-7 items-center rounded-badge border px-2.5 text-sm font-medium transition-colors',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               active
-                ? 'border-primary/30 bg-primary/10 text-[hsl(var(--nav-active-text))]'
-                : 'border-input bg-background text-muted-foreground hover:text-foreground',
+                ? 'border-border bg-secondary text-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground',
             ].join(' ')}
           >
             {value === 'all' ? t('timeline.all', 'All') : value === 'financial' ? t('timeline.financial', 'Financial') : t('timeline.hasFile', 'Has file')}

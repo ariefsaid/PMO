@@ -8,7 +8,7 @@ import { loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
-  <p className={cn('rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground', className)} {...props} />
+  <p className={cn('rounded-lg border border-border bg-muted/30 px-4 py-6 text-center text-control text-muted-foreground', className)} {...props} />
 );
 
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
@@ -46,8 +46,8 @@ interface ListStateBaseProps {
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
-  /** Put a loading silhouette in the standard card frame. */
-  framed?: boolean;
+  /** Put a loading silhouette in the standard card frame, or a compact queue frame. */
+  framed?: boolean | 'compact';
   /** Keep an existing test identifier on the loading frame. */
   frameTestId?: string;
   /** Number of skeleton rows for the loading variant. */
@@ -134,7 +134,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
     return (
       <div data-skeleton-shape="cards" aria-hidden="true" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-          <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+          <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
             <Skeleton className="h-3 w-1/2" />
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-3 w-3/4" />
@@ -153,7 +153,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-            <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+            <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
               <Skeleton className="h-3 w-1/2" />
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-3 w-3/4" />
@@ -289,7 +289,13 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
   return body;
 }
 
-const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
+/**
+ * The one frame of a whole-page empty, not-found or locked state: a bordered card with a least height, so the
+ * frame keeps its height whatever the copy. `ListState` (`framed`) and `AccessDenied` both use it.
+ */
+export const EMPTY_PAGE_FRAME = 'flex min-h-64 flex-col items-center justify-center gap-3 rounded-card border border-border bg-card px-6 py-10 text-center';
+
+export const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
   <Icon name={name} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
 );
 
@@ -371,7 +377,7 @@ export const ListState: React.FC<ListStateProps> = ({
         aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
         aria-live={wait !== null ? 'polite' : 'off'}
-        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
+        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', className)}
         style={minHeight ? { minHeight } : undefined}
       >
         <span className="sr-only">{slowLoading ? loadingCopy().sectionSlow : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
@@ -379,7 +385,7 @@ export const ListState: React.FC<ListStateProps> = ({
         {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{loadingCopy().sectionSlow}</span>}
       </div>
     );
-    return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;
+    return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
   }
 
   if (variant === 'partial') {
@@ -449,7 +455,7 @@ export const ListState: React.FC<ListStateProps> = ({
     <div
       data-testid={testId}
       className={cn(
-        'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
+        framed ? EMPTY_PAGE_FRAME : 'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
         className
       )}
     >
@@ -457,7 +463,7 @@ export const ListState: React.FC<ListStateProps> = ({
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
+        <Button variant={actionVariant} onClick={action.onClick} className="mt-1">
           {action.label}
         </Button>
       )}

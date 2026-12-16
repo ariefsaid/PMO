@@ -112,7 +112,7 @@ describe('R2 — incidents pagination lives in the URL', () => {
   it('a refresh of ?page=2 reopens page 2 and asks the server for it', () => {
     renderPage('/incidents?page=2');
     // The visible window is rows 51–100 of 120, and the server read asked for page 2.
-    expect(screen.getByText('Showing 51–100 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51 to 100 of 120')).toBeInTheDocument();
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?page=2');
   });

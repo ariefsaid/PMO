@@ -34,8 +34,8 @@ const IntegrationsPage: React.FC = () => {
         title={t('administration:integrationsPersonal.section', 'Microsoft 365')}
         description={t('integrations.personal.description', 'Your own Microsoft 365 account, so PMO Portal can reach the content it has access to. Separate from the organization setup under Administration.')}
       >
-        <div className="max-w-xl px-4 pt-4">
-          <M365ConnectionCard showUnavailable />
+        <div className="max-w-xl p-4">
+          <M365ConnectionCard showUnavailable bare />
         </div>
       </SettingsSection>
     </SettingsPage>

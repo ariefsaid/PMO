@@ -1,0 +1,29 @@
+{
+  "ticket": 3571,
+  "dispatchedBaseline": "439e17a52dce056f9b05c4e35ca3452fd9a1f3fb",
+  "mergedDevBaseline": "c15ab7c374c6272b700cd8b768116151e45b700f",
+  "journeys": {
+    "purchaseApproval": {
+      "spec": "UXS-3571-purchase-approval-handover.spec.ts",
+      "goal": "I need to request materials for a project, get the named decision, and hand the approved purchase to the person who places the order.",
+      "sender": "engineer",
+      "recipient": "finance_manager",
+      "nextRecipient": "procurement_manager",
+      "rejectedViewer": "quantity_surveyor"
+    },
+    "attendance": {
+      "spec": "UXS-3571-attendance-handover.spec.ts",
+      "goal": "I have logged this crew's hours for its work order. Get them approved by someone else.",
+      "sender": "engineer",
+      "recipient": "project_manager",
+      "rejectedViewer": "quantity_surveyor"
+    },
+    "claimEvidence": {
+      "spec": "UXS-3571-claim-evidence-handover.spec.ts",
+      "goal": "I have completed the quality check and need the evidence to be available with the current progress claim to Finance.",
+      "sender": "quality_inspector",
+      "recipient": "finance_officer",
+      "rejectedViewer": "engineer"
+    }
+  }
+}

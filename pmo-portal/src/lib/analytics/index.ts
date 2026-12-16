@@ -31,6 +31,7 @@ import type { CaptureExceptionInput } from './client';
 import type { AuthMethod, AuthFailureReason, DemoPersonaLabel } from './events';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { SAFE_TAB_ID } from './route';
+import { isKnownFormIdentifiers, resolveSearchIdentifiers } from './identifiers';
 
 /** True when analytics is enabled, Do Not Track is off and this browser has not opted out (pure read, valid before init). */
 export function isAnalyticsConsentActive(): boolean {
@@ -74,6 +75,13 @@ export function trackFormValidationFailed(
   reasonCode: string,
   module: string,
 ): void {
+  if (
+    !isKnownFormIdentifiers(formId, module)
+    || reasonCode !== 'validation'
+    || !Number.isInteger(fieldCount)
+    || fieldCount < 1
+    || fieldCount > 1_000
+  ) return;
   analyticsClient.capture('form_validation_failed', {
     form_id: formId,
     field_count: fieldCount,
@@ -123,9 +131,88 @@ export function trackEmptyStateSeen(stateId: string, role: string, module: strin
 }
 
 /** `search_used` (AC-PH-DISC-005-ish): fired once per search intent by `SearchMini`
- * (debounced/on-Enter there — never per keystroke, never the query text itself). */
-export function trackSearchUsed(searchSurface: string, resultCount: number, module: string): void {
-  analyticsClient.capture('search_used', { search_surface: searchSurface, result_count: resultCount, module });
+ * (debounced/on-Enter there — never per keystroke, never the query text itself). A null count means
+ * the caller has no reliable count; zero remains a known empty result. */
+export function trackSearchUsed(searchSurface: string, resultCount: number | null | undefined, module: string): void {
+  const identifiers = resolveSearchIdentifiers(searchSurface, module);
+  if (!identifiers) return;
+  const count = typeof resultCount === 'number'
+    && Number.isSafeInteger(resultCount)
+    && resultCount >= 0
+    && resultCount <= 100_000
+    ? resultCount
+    : null;
+  analyticsClient.capture('search_used', {
+    search_surface: identifiers.searchSurface,
+    result_count: count,
+    module: identifiers.module,
+  });
+}
+
+/** Safe lookup result states. Only a known result set carries a count. */
+export type SearchOutcome =
+  | { state: 'matches'; resultCount: number }
+  | { state: 'no_matches' }
+  | { state: 'unknown_count' }
+  | { state: 'failed' };
+
+/**
+ * Track a lookup result without accepting the query or selected record. A count that is missing,
+ * negative, fractional or too large is reported as unknown rather than as a successful result.
+ */
+export function trackSearchOutcome(searchSurface: string, module: string, outcome: SearchOutcome): void {
+  const identifiers = resolveSearchIdentifiers(searchSurface, module);
+  if (!identifiers) return;
+  const { searchSurface: search_surface, module: safeModule } = identifiers;
+  if (outcome.state === 'no_matches') {
+    analyticsClient.capture('search_outcome', { search_surface, module: safeModule, result_state: 'no_matches', result_count: 0 });
+    return;
+  }
+  if (outcome.state === 'matches') {
+    const count = outcome.resultCount;
+    if (Number.isSafeInteger(count) && count > 0 && count <= 100_000) {
+      analyticsClient.capture('search_outcome', { search_surface, module: safeModule, result_state: 'matches', result_count: count });
+      return;
+    }
+  }
+  analyticsClient.capture('search_outcome', {
+    search_surface,
+    module: safeModule,
+    result_state: outcome.state === 'failed' ? 'failed' : 'unknown_count',
+  });
+}
+
+/** One event per chosen result; never pass its value, label, id or record. */
+export function trackSearchResultSelected(searchSurface: string, module: string): void {
+  const identifiers = resolveSearchIdentifiers(searchSurface, module);
+  if (!identifiers) return;
+  analyticsClient.capture('search_result_selected', {
+    search_surface: identifiers.searchSurface,
+    module: identifiers.module,
+  });
+}
+
+/** One event per repeat lookup attempt. Each genuine retry remains countable. */
+export function trackSearchRetried(searchSurface: string, module: string): void {
+  const identifiers = resolveSearchIdentifiers(searchSurface, module);
+  if (!identifiers) return;
+  analyticsClient.capture('search_retried', {
+    search_surface: identifiers.searchSurface,
+    module: identifiers.module,
+  });
+}
+
+export const FORM_OUTCOMES = ['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const;
+export type FormOutcome = (typeof FORM_OUTCOMES)[number];
+
+/** Form lifecycle signals carry stable surface/module ids and a fixed outcome only. */
+export function trackFormOutcome(formSurface: string, module: string, outcome: FormOutcome): void {
+  if (!(FORM_OUTCOMES as readonly string[]).includes(outcome) || !isKnownFormIdentifiers(formSurface, module)) return;
+  analyticsClient.capture('form_outcome', {
+    form_surface: formSurface,
+    module,
+    outcome,
+  });
 }
 
 /** A project's detail route was opened from a list/board/card/calendar surface. */

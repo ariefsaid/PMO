@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { companyIdentityChanged } from '@/src/lib/crmOwnership';
 import React, { useMemo, useState } from 'react';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -265,17 +266,12 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
     >
       {identityChanged && <p className="mb-3 text-sm text-muted-foreground">{t('crm:ownershipChanged', 'Ownership changed while you were editing. Close and reopen the form to continue.')}</p>}
       {partialSave && (
-        <div
-          data-testid="company-partial-save"
-          role="alert"
-          aria-label={partialSave.headline}
-          className="mb-4 flex gap-2.5 rounded-md border border-warning/40 bg-warning/[0.07] px-3.5 py-3"
-        >
+        <StatusNotice tone="warning" density="roomy" flow data-testid="company-partial-save" role="alert" aria-label={partialSave.headline} className="mb-4">
           <div className="min-w-0">
             <div className="text-control font-semibold">{partialSave.headline}</div>
             <p className="text-control text-muted-foreground">{partialSave.detail}</p>
           </div>
-        </div>
+        </StatusNotice>
       )}
       {pendingPush.status !== 'idle' && (
         <div className="mb-3.5 flex justify-end">

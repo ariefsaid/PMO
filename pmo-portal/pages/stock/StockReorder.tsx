@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -201,7 +202,7 @@ const StockReorder: React.FC = () => {
         />
       )}
 
-      <section aria-labelledby="reorder-panel-title" className="mt-6 rounded-lg border border-border bg-card p-4">
+      <InsetSection variant="surface" aria-labelledby="reorder-panel-title" className="mt-6">
         <h2 id="reorder-panel-title" className="mb-3 text-base font-semibold">{t('reorder.panel.title')}</h2>
         {!canEdit && <p className="mb-3 text-control" data-testid="reorder-who-sets">{t('reorder.whoSets')}</p>}
         {(!itemId || !warehouseId) && <p className="mb-3 text-control text-muted-foreground">{t('reorder.panel.pick')}</p>}
@@ -291,7 +292,7 @@ const StockReorder: React.FC = () => {
             </div>
           </form>
         )}
-      </section>
+      </InsetSection>
 
       <ConfirmDialog
         open={clearTarget !== null}

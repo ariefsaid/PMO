@@ -150,7 +150,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
 
   if (isPending) {
     return (
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-card border border-border bg-card">
         <ListState variant="loading" rows={4} />
       </div>
     );
@@ -172,7 +172,7 @@ export const AgentCostMetrics: React.FC<AgentCostMetricsProps> = ({
       <ListState
         variant="empty"
         quiet
-        className="rounded-lg border border-border bg-card px-4 py-4"
+        className="rounded-card border border-border bg-card px-4 py-4"
         icon="admin"
         title={t('agentCost.emptyTitle', 'No agent cost data yet')}
         sub={t('agentCost.emptySub', 'Agent cost telemetry appears here once your workspace starts using the assistant.')}
