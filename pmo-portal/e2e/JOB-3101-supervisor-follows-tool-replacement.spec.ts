@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
-import { visibleToast, pickComboboxOption, exactly } from './helpers';
+import { visibleToast, exactly } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -31,7 +31,12 @@ test('JOB-3101 the site supervisor sees the replacement task and its status on t
     await supervisor.signIn(page);
     await page.goto('/crews?view=tools');
     // The shared Crew control is a searchable combobox.
-    await pickComboboxOption(page, page, /^Crew$/, exactly(`${run} ground crew`), run);
+    // The page may already show this crew (the supervisor's only one), so the pick is checked by the chip, not by a change.
+    const crewPicker = page.getByRole('combobox', { name: 'Crew', exact: true });
+    await crewPicker.click();
+    await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(run);
+    await page.getByRole('listbox').getByRole('option', { name: exactly(`${run} ground crew`) }).click();
+    await expect(crewPicker).toContainText(`${run} ground crew`);
     const toolRow = page.getByRole('row', { name: new RegExp(`${run} hammer`) });
     await expect(toolRow).toBeVisible({ timeout: 20_000 });
     await toolRow.getByRole('button', { name: 'Report a problem' }).click();
