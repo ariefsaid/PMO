@@ -173,7 +173,7 @@ describe('CompanyDashboard queue groups', () => {
     const queue = await screen.findByTestId('waits-on-you');
     expect(within(queue).getByRole('tab', { name: /To decide\s*1/ })).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries across the groups');
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries in total');
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toHaveAttribute('href', '/procurement/p1');
     expect(within(queue).getByRole('link', { name: 'All 1 approvals' })).toHaveAttribute('href', '/approvals');
     await userEvent.click(within(queue).getByRole('tab', { name: /Follow-up work/ }));

@@ -66,8 +66,10 @@ describe('WaitsOnYou groups: decisions and follow-up work (#3568, #3569)', () =>
     const block = screen.getByTestId('waits-on-you');
     expect(within(block).getByRole('tab', { name: /To decide\s*2/ })).toHaveAttribute('aria-selected', 'true');
     expect(within(block).getByRole('tab', { name: /Follow-up work\s*8/ })).toHaveAttribute('aria-selected', 'false');
-    expect(within(block).getByTestId('waits-count')).toHaveTextContent('12 entries across the groups');
-    expect(within(block).getByTestId('waits-breakdown')).toHaveTextContent('2 to decide, 8 follow-up, 2 your own tasks. A record that fits more than one is counted in each.');
+    expect(within(block).getByTestId('waits-count')).toHaveTextContent('12 entries in total');
+    expect(within(block).getByTestId('waits-breakdown')).toHaveTextContent('2 to decide · 8 follow-up · 2 your own');
+    // the overlap rule is one click away, never a paragraph the glance has to read
+    expect(within(block).getByTestId('waits-howcounted')).toHaveTextContent('A record that fits two lists is one entry in each.');
     // The approval items and the header link stay reachable; the follow-up rows wait behind their tab; personal tasks are always listed.
     expect(within(block).getByRole('link', { name: 'Purchase order PO-1' })).toHaveAttribute('href', '/approvals/1');
     expect(within(block).getByRole('link', { name: 'All 2 approvals' })).toHaveAttribute('href', '/approvals');
