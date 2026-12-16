@@ -84,6 +84,19 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       if (route === 'external') return { ok: false, error: { error: EXTERNAL_TASKS_REFUSAL } };
       if (route === 'unknown') return { ok: false, error: { error: 'Unable to resolve the request.' } };
     }
+    if (action.name === 'save_site_report_draft') {
+      // The revision the approval is based on is read here, from the stored report, never taken from the model. Changing an existing report without one is refused by the database.
+      const { expectedRevision: _ignored, ...rest } = result.value.args;
+      if (typeof rest.report === 'string') {
+        let revision: unknown = null;
+        try {
+          const row = await readOne<Record<string, unknown>>(asLoose(ctx.supabase).from('daily_site_reports').select('updated_at').eq('id', rest.report).maybeSingle());
+          revision = row?.updated_at;
+        } catch { revision = null; }
+        if (typeof revision !== 'string' || !revision) return { ok: false, error: { error: 'Unable to resolve the request.' } };
+        result.value.args = { ...rest, expectedRevision: revision };
+      } else result.value.args = rest;
+    }
     const labels: Record<string, string> = {};
     const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;
     try {
