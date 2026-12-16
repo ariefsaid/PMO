@@ -77,8 +77,10 @@ test('JOB-3564 a requester asks for a missing material, a catalogue maintainer a
     await expect(form).toBeHidden({ timeout: 20_000 });
 
     // 5. The request is answered once: one stored link to the new item, and one notification for the requester that opens the screen they sent the request from.
-    const answered = must('answers', await db.from('material_request_answers').select('requested_by, item_id').eq('org_id', org.id));
-    expect(answered).toHaveLength(1);
+    // The form closes before the answer call returns (Materials.tsx onDone), so wait for the stored row.
+    const readAnswers = async () => must('answers', await db.from('material_request_answers').select('requested_by, item_id').eq('org_id', org.id));
+    await expect.poll(async () => (await readAnswers()).length, { timeout: 15_000 }).toBe(1);
+    const answered = await readAnswers();
     expect(answered[0].requested_by).toBe(requester.id);
     const told = must('answer notifications', await db.from('notifications').select('owner_id, metadata').eq('org_id', org.id).eq('metadata->>kind', 'missing_material_answer'));
     expect(told.map((n) => n.owner_id)).toEqual([requester.id]);
