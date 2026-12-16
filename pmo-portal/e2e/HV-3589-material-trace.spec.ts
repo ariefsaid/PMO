@@ -64,15 +64,17 @@ async function signIn(browser: Browser, email: string, width: number, prefs: { t
 
 /** From the landing screen to Material requests by the menu: the sidebar on a desk, More on a phone. */
 async function openRequestsByMenu(page: Page) {
-  const direct = page.getByRole('link', { name: /^(material requests|permintaan material)$/i }).first();
-  if (!(await direct.isVisible().catch(() => false))) await page.getByRole('button', { name: /^(more|lainnya)$/i }).first().click();
+  // A phone keeps Material requests behind More in the bottom bar; a desk shows it in the sidebar once the shell has drawn.
+  if ((page.viewportSize()?.width ?? 1440) < 768) await page.getByRole('button', { name: /^(more|lainnya)$/i }).first().click();
   await page.getByRole('link', { name: /^(material requests|permintaan material)$/i }).first().click();
   await page.waitForURL(/\/material-requests$/);
   const all = page.getByRole('button', { name: /^(all requests|semua permintaan)$/i }).first();
   if (await all.isVisible().catch(() => false)) await all.click();
 }
 
-test.describe.serial('HV-3589 trace a material exception through procurement and receipt', () => {
+test.describe('HV-3589 trace a material exception through procurement and receipt', () => {
+  // One worker shares the organisation; a red test does not skip the pictures and the storekeeper's walk after it.
+  test.describe.configure({ mode: 'default' });
   test.beforeAll(async () => {
     test.setTimeout(300_000);
     mkdirSync(OUT, { recursive: true });
