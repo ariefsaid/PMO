@@ -45,6 +45,7 @@
     "line": "Baris tarif",
     "person": "Orang",
     "personNoun": "orang",
+    "lineNoun": "baris tarif",
     "chooseLine": "Pilih baris tarif",
     "choosePerson": "Pilih orang aktif",
     "validation": {

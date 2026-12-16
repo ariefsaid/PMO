@@ -344,7 +344,8 @@ describe('TimeAndMaterials', () => {
 
     await user.click(screen.getByRole('button', { name: /Assign person/ }));
     const assignDialog = screen.getByRole('dialog', { name: /Assign a person to a rate/ });
-    await user.selectOptions(within(assignDialog).getByLabelText(/Rate line/), 'labour-1');
+    await user.click(within(assignDialog).getByRole('combobox', { name: 'Rate line' }));
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Rate line' })).findByRole('option', { name: 'Site engineer · hour' }));
     await user.click(within(assignDialog).getByRole('combobox', { name: 'Person' }));
     await user.click(await screen.findByRole('option', { name: 'Site engineer' }));
     await user.click(within(assignDialog).getByRole('button', { name: /Assign person/ }));
@@ -849,14 +850,31 @@ describe('TimeAndMaterials', () => {
     })]));
   });
 
-  it('T5 review: the assign form offers labour rates only', async () => {
-    h.rates = { ...h.rates, data: { rows: [rate, equipmentRate], truncated: false } };
+  it('searches past the initial rate options and assigns the selected labour key and unit', async () => {
+    const later = { ...rate, id: 'later-version', line_key: 'later-line', label: 'Zeta technician', unit: 'day' };
+    h.rates = { ...h.rates, data: { rows: [
+      ...Array.from({ length: 110 }, (_, index) => ({ ...rate, id: `rate-${index}`, line_key: `labour-${index}`, label: `Labour ${index}` })),
+      equipmentRate, later,
+    ], truncated: false } };
     const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: /Assign person/ }));
-    const dialog = screen.getByRole('dialog', { name: /Assign a person to a rate/ });
-    const options = within(within(dialog).getByLabelText(/Rate line/)).getAllByRole('option').map((option) => option.textContent);
-    expect(options.join('|')).toContain('Site engineer');
-    expect(options.join('|')).not.toContain('Excavator hire');
+    await user.click(await screen.findByRole('button', { name: 'Assign person' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Assign a person to a rate' }));
+    const picker = dialog.getByRole('combobox', { name: 'Rate line' });
+    expect(picker).not.toBeInstanceOf(HTMLSelectElement);
+    await user.click(picker);
+    const popup = within(await screen.findByRole('dialog', { name: 'Rate line' }));
+    const search = popup.getByRole('combobox', { name: /^search /i });
+    await user.click(search);
+    await user.paste('Excavator');
+    expect(popup.queryByRole('option', { name: /Excavator hire/ })).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.paste('Zeta');
+    await user.click(await popup.findByRole('option', { name: 'Zeta technician · day' }));
+    expect(picker).toHaveTextContent('Zeta technician · day');
+    await user.click(dialog.getByRole('combobox', { name: 'Person' }));
+    await user.click(await screen.findByRole('option', { name: 'Site engineer' }));
+    await user.click(dialog.getByRole('button', { name: 'Assign person' }));
+    expect(h.mutations.assign).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', lineKey: 'later-line', userId: 'u-engineer', to: null }));
   });
 
   it('T5 review: unrated equipment names its machine and a standby claim line says standby', async () => {
