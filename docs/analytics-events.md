@@ -99,6 +99,12 @@ recovery, successful completion or unexplained exits because those transitions a
 owning page/modal callbacks. Central verification must wire these boundaries before requesting
 PostHog receipt. No dashboard tile is provisioned for these events yet.
 
+**Reading them (#3584).** `node scripts/posthog/friction-signals.mjs --since 7d --from <release> --to <release>`
+prints search and form outcomes per release and cohort (synthetic, demo, customer, unattributed), with
+sample sizes. A rate under 30 events is `unknown`. A flag means "investigate", never "confused": a
+repeat search that ends in a selection is deliberation. `form_outcome` has no start event, so form
+rates are "of forms that ended". `unexplained_exit` has no producer yet.
+
 **`empty_state_seen` coverage note (FIX 1, 2026-07-13):** the shared boundary lives in `ListState.tsx`
 and is opt-in (`stateId`/`role`/`module` all required to fire). It is currently wired only at the 5
 primary "no records at all" empty states listed above — `companies-empty`, `projects-empty`,
