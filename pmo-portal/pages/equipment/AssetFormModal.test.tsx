@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ create: vi.fn(), createRented: vi.fn(), update: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn(), createRented: vi.fn(), update: vi.fn(), org: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useCreateAsset: () => ({ mutateAsync: h.create, isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: h.createRented, isPending: false }),
@@ -21,7 +22,7 @@ const open = (props: Partial<React.ComponentProps<typeof AssetFormModal>> = {}) 
   return onClose;
 };
 
-beforeEach(() => { h.create = vi.fn().mockResolvedValue({}); h.createRented = vi.fn().mockResolvedValue('a9'); h.update = vi.fn().mockResolvedValue(undefined); });
+beforeEach(() => { h.org = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }; h.create = vi.fn().mockResolvedValue({}); h.createRented = vi.fn().mockResolvedValue('a9'); h.update = vi.fn().mockResolvedValue(undefined); });
 
 describe('asset form', () => {
   it('AC-EQM-002 an owned machine is created without any rental field', async () => {
@@ -84,5 +85,39 @@ describe('asset form', () => {
     await userEvent.type(screen.getByLabelText(/^Name/), 'Excavator 20t');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.update).toHaveBeenCalledWith({ id: 'a1', patch: expect.objectContaining({ code: 'EX-1', name: 'Excavator 20t', default_unit: 'hours' }) }));
+  });
+});
+
+describe('rented machine currency (#3561)', () => {
+  const fillRented = async () => {
+    await userEvent.type(screen.getByLabelText(/^Code/), 'CR-9');
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Crane 9');
+    await userEvent.selectOptions(screen.getByLabelText('Owned or rented'), 'rented');
+    await userEvent.selectOptions(screen.getByLabelText(/Vendor/), 'v1');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Rate/ }), '1500000');
+    await userEvent.type(screen.getByLabelText(/Rental start/), '2 Nov 2026');
+    await userEvent.tab();
+  };
+  it('the currency is a fixed unit from the organisation, not a text box', async () => {
+    open();
+    await userEvent.selectOptions(screen.getByLabelText('Owned or rented'), 'rented');
+    expect(screen.queryByRole('textbox', { name: 'Currency' })).not.toBeInTheDocument();
+    expect(screen.getByText('IDR')).toBeInTheDocument();
+  });
+  it('while the organisation currency loads, nothing is saved and no fallback is written', async () => {
+    h.org = { ...h.org, data: undefined };
+    open();
+    await fillRented();
+    expect(screen.getByRole('button', { name: 'Create asset' })).toBeDisabled();
+    expect(h.createRented).not.toHaveBeenCalled();
+  });
+  it('a foreign rental is a deliberate choice and is saved with that currency', async () => {
+    open();
+    await fillRented();
+    await userEvent.click(screen.getByRole('button', { name: 'Rented in another currency' }));
+    expect(screen.getByRole('button', { name: 'Create asset' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Currency'), 'USD');
+    await userEvent.click(screen.getByRole('button', { name: 'Create asset' }));
+    await waitFor(() => expect(h.createRented).toHaveBeenCalledWith(expect.objectContaining({ rate: '1500000', currency: 'USD' })));
   });
 });

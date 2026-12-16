@@ -16,8 +16,10 @@ const h = vi.hoisted(() => ({
   costs: { data: [] as unknown[] },
   files: { data: [] as unknown[] },
   fileReads: vi.fn(),
+  org: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() },
   mutations: {} as Record<string, { mutate: ReturnType<typeof vi.fn>; mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>,
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org }));
 const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 const mut = () => ({ mutate: vi.fn(), mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
@@ -36,6 +38,7 @@ const insp = (extra: Record<string, unknown>) => ({
 });
 
 beforeEach(() => {
+  h.org = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   h.mayOrder = false;
   h.role = 'Project Manager';
   h.list = { data: [], isPending: false, isError: false, refetch: vi.fn() };
@@ -170,4 +173,52 @@ it("JOB-BQ9 Buyer opens the linked quality purchase", () => {
  h.list.data = [insp({ id: "buyer-inspection", status: "purchase_raised", procurement_id: "purchase" })];
  render(<InspectionsSection workOrderId="wo" />);
  expect(screen.getByRole("link", { name: "Purchase raised, no cost yet" })).toHaveAttribute("href", "/procurement/purchase");
+});
+
+describe('#3562 the estimate is entered in the governing currency, never typed', () => {
+  const openForm = async (order?: string | null) => {
+    h.mayOrder = true;
+    render(<InspectionsSection workOrderId="wo" currency={order} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Request inspection' }));
+    await userEvent.type(screen.getByLabelText(/What is being tested/), 'Weld test');
+  };
+  const request = () => userEvent.click(screen.getByRole('button', { name: 'Request' }));
+  it('an IDR task: a formatted amount, no currency box, saved in the organisation currency', async () => {
+    await openForm();
+    expect(screen.queryByRole('textbox', { name: 'Currency' })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /Estimate/ }), '1500000');
+    expect(screen.getByRole('textbox', { name: /Estimate/ })).toHaveValue('1,500,000');
+    await request();
+    expect(h.mutations.create.mutate).toHaveBeenCalledWith(expect.objectContaining({ estimate: 1500000, estimateCurrency: 'IDR' }), expect.anything());
+  });
+  it('a foreign work order governs: the estimate takes its currency', async () => {
+    await openForm('USD');
+    await userEvent.type(screen.getByRole('textbox', { name: /Estimate/ }), '2500.5');
+    await request();
+    expect(h.mutations.create.mutate).toHaveBeenCalledWith(expect.objectContaining({ estimate: 2500.5, estimateCurrency: 'USD' }), expect.anything());
+  });
+  it('blank is no estimate, and zero is an estimate of zero', async () => {
+    await openForm();
+    await request();
+    expect(h.mutations.create.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ estimate: null, estimateCurrency: null }), expect.anything());
+    await userEvent.type(screen.getByRole('textbox', { name: /Estimate/ }), '0');
+    await request();
+    expect(h.mutations.create.mutate).toHaveBeenLastCalledWith(expect.objectContaining({ estimate: 0, estimateCurrency: 'IDR' }), expect.anything());
+  });
+  it('missing settings: an estimate waits, nothing is written, and a blank estimate still saves', async () => {
+    h.org = { ...h.org, data: undefined };
+    await openForm();
+    await userEvent.type(screen.getByRole('textbox', { name: /Estimate/ }), '500');
+    expect(screen.getByRole('button', { name: 'Request' })).toBeDisabled();
+    await userEvent.clear(screen.getByRole('textbox', { name: /Estimate/ }));
+    await request();
+    expect(h.mutations.create.mutate).toHaveBeenCalledWith(expect.objectContaining({ estimate: null, estimateCurrency: null }), expect.anything());
+  });
+  it('an unsupported value is refused and nothing is sent', async () => {
+    await openForm();
+    await userEvent.type(screen.getByRole('textbox', { name: /Estimate/ }), '12.345');
+    await request();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at most 2 decimals/);
+    expect(h.mutations.create.mutate).not.toHaveBeenCalled();
+  });
 });

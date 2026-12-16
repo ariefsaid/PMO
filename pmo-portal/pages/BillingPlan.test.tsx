@@ -39,6 +39,7 @@ vi.mock('@/src/hooks/useBillingPlan', () => ({
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => state.may }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: state.managementViews }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }) }));
 
 import BillingPlan from './BillingPlan';
 

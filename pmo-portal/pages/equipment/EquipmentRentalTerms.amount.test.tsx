@@ -12,7 +12,9 @@ const h = vi.hoisted(() => ({
   changeRate: vi.fn(),
   endTerm: vi.fn(),
   terms: [] as RentalTermRow[],
+  org: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() },
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [{ id: 'v1', name: 'Vendor' }] }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useRentalTerms: () => ({ mutateAsync: h.saveTerm, isPending: false }),
@@ -31,7 +33,7 @@ const fill = async () => {
   await userEvent.selectOptions(dlg().getByLabelText('Vendor'), 'v1');
   await userEvent.type(dlg().getByLabelText('Rental start'), '2026-01-01');
 };
-beforeEach(() => { vi.clearAllMocks(); h.saveTerm.mockResolvedValue(undefined); h.changeRate.mockResolvedValue(undefined); });
+beforeEach(() => { h.org = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }; vi.clearAllMocks(); h.saveTerm.mockResolvedValue(undefined); h.changeRate.mockResolvedValue(undefined); });
 afterEach(() => { vi.restoreAllMocks(); h.terms = []; resetActiveLocale(); });
 
 describe('#2618 rental rate is read in the viewer\'s number convention', () => {
@@ -102,4 +104,45 @@ it.each([1440, 390])('the rental action is labelled once at %ipx', (width) => {
   render(<ToastProvider><EquipmentRentalTerms asset={{ id: 'a1', ownership: 'rented' }} /></ToastProvider>);
   expect(screen.getByRole('button', { name: 'End rental period' })).toBeInTheDocument();
   expect(screen.getAllByText('End rental period')).toHaveLength(1);
+});
+
+describe('#3561 rental currency is governed, not typed', () => {
+  it('a new term is saved in the organisation currency shown as a unit', async () => {
+    use('en', 'en-US');
+    await fill();
+    expect(dlg().queryByRole('textbox', { name: 'Currency' })).not.toBeInTheDocument();
+    await userEvent.type(dlg().getByLabelText('Rate'), '1500000');
+    await userEvent.click(screen.getByRole('button', { name: 'Save rental terms' }));
+    expect(h.saveTerm).toHaveBeenCalledWith(expect.objectContaining({ rate: '1500000', currency: 'IDR' }));
+  });
+  it('while the organisation currency loads the save is blocked and nothing is written', async () => {
+    use('en', 'en-US');
+    h.org = { ...h.org, data: undefined };
+    await fill();
+    await userEvent.type(dlg().getByLabelText('Rate'), '1500000');
+    expect(screen.getByRole('button', { name: 'Save rental terms' })).toBeDisabled();
+    expect(h.saveTerm).not.toHaveBeenCalled();
+  });
+  it('a permitted foreign rental is a deliberate choice', async () => {
+    use('en', 'en-US');
+    await fill();
+    await userEvent.type(dlg().getByLabelText('Rate'), '250.50');
+    await userEvent.click(dlg().getByRole('button', { name: 'Rented in another currency' }));
+    expect(screen.getByRole('button', { name: 'Save rental terms' })).toBeDisabled();
+    await userEvent.selectOptions(dlg().getByLabelText('Currency'), 'USD');
+    await userEvent.click(screen.getByRole('button', { name: 'Save rental terms' }));
+    expect(h.saveTerm).toHaveBeenCalledWith(expect.objectContaining({ rate: '250.5', currency: 'USD' }));
+  });
+  it('a rate change on a foreign term shows its own currency and sends no currency', async () => {
+    use('en', 'en-US');
+    h.terms = [{ id: 'open', vendor_id: 'v1', rate: 100, basis: 'day', currency: 'KWD', rented_from: '2026-02-01', rented_to: null }];
+    render(<ToastProvider><EquipmentRentalTerms asset={{ id: 'a1', ownership: 'rented' }} /></ToastProvider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Other asset actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Change rate from date' }));
+    expect(dlg().getByText('KWD')).toBeInTheDocument();
+    await userEvent.type(dlg().getByLabelText('New rate from'), '2026-03-01');
+    await userEvent.type(dlg().getByLabelText('Rate'), '120.5');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Change rate from date' }));
+    expect(h.changeRate).toHaveBeenCalledWith({ assetId: 'a1', date: '2026-03-01', rate: '120.5' });
+  });
 });
