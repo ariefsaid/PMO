@@ -188,6 +188,8 @@
     "dueDate": "Due date",
     "supplierReference": "Supplier reference",
     "files": "files",
+    "paysBill": "Pays bill {{bill}}",
+    "paysBillUnavailable": "Bill not available to show",
     "submitted": "Submitted for approval",
     "approved": "Approved",
     "returnedRejected": "Returned or rejected",

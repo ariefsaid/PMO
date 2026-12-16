@@ -438,7 +438,13 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
     const recordEntries: TimelineEntry[] = ledgerRows
       .map((row) => ({
         id: row.id, date: row.date, label: t(`timeline.record.${row.type}`, typeLabel[row.type]), number: row.systemNumber,
-        facts: [row.externalRef, row.groupRef, row.fileCount ? `${row.fileCount} ${t('timeline.files', 'files')}` : null].filter((fact): fact is string => Boolean(fact)),
+        facts: [
+          row.externalRef,
+          // A payment names the supplier bill it was recorded against (stored link only); an older payment with no link says nothing.
+          row.paidBill?.kind === 'named' ? t('timeline.paysBill', { defaultValue: 'Pays bill {{bill}}', bill: row.paidBill.label })
+            : row.paidBill?.kind === 'unavailable' ? t('timeline.paysBillUnavailable', 'Bill not available to show') : null,
+          row.groupRef, row.fileCount ? `${row.fileCount} ${t('timeline.files', 'files')}` : null,
+        ].filter((fact): fact is string => Boolean(fact)),
         amount: !maySeePrices || (isEngineer && (row.type === 'Invoice' || row.type === 'Payment')) ? null : row.amount,
         currency: row.currency, source: 'procurement', ledger: row, statusBadge: recordStatusLabel(t, row.status), tone: timelineTone(row.status),
         icon: row.type === 'PO' ? 'cart' : row.type === 'GR' ? 'inbox' : row.type === 'Invoice' ? 'invoices' : row.type === 'Payment' ? 'payments' : 'doc',
