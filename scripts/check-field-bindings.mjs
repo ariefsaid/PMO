@@ -25,7 +25,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP = 'pmo-portal';
 const ts = createRequire(join(REPO, APP, 'package.json'))('typescript');
 const SKIP = /node_modules|\.test\.|\.spec\.|\/e2e\/|\/__tests__\/|\/dist\//;
-const SCAN_ROOTS = [`${APP}/pages`, `${APP}/src/components`];
+const SCAN_ROOTS = [`${APP}/pages`, `${APP}/src/components`, `${APP}/App.tsx`];
 
 const git = (args) => spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -74,7 +74,8 @@ export function loadMeanings(path = join(REPO, 'scripts/field-meanings.json')) {
   for (const k of d.narrative.keys) put(k, { type: 'narrative' });
   const sourceEntity = new Map();
   for (const [name, e] of Object.entries(d.entities)) for (const s of e.sources) sourceEntity.set(s, name);
-  return { ...d, keyMeaning, sourceEntity };
+  const preferences = (d.bindings ?? []).filter((b) => b.preference);
+  return { ...d, keyMeaning, sourceEntity, preferences, preferenceKeys: new Set(preferences.map((b) => b.key)) };
 }
 
 // ---------------------------------------------------------------- per-file analysis
@@ -82,6 +83,20 @@ export function loadMeanings(path = join(REPO, 'scripts/field-meanings.json')) {
 const lowerFirst = (s) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 const unwrap = (n) => { while (n && (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression?.(n))) n = n.expression; return n; };
 const textOf = (n) => (n ? n.getText().replace(/\s+/g, ' ') : '');
+const ident = (n) => n && ts.isIdentifier(n) ? n.text : null;
+const string = (n) => n && ts.isStringLiteral(n) ? n.text : null;
+const opening = (n) => n && (ts.isJsxElement(n) ? n.openingElement : ts.isJsxSelfClosingElement(n) ? n : null);
+const returned = (body) => body && (ts.isBlock(body) ? body.statements.find(ts.isReturnStatement)?.expression : body);
+
+function nodes(root, match) {
+  const found = [];
+  const visit = (n) => {
+    if (match(n)) found.push(n);
+    ts.forEachChild(n, visit);
+  };
+  if (root) visit(root);
+  return found;
+}
 
 /** Parse once per file and build the small symbol tables the tracing needs. */
 function analyseFile(file, reader, memo) {
@@ -331,7 +346,7 @@ function storedKeys(attrs, info) {
   };
   const valueAttr = attrs.value;
   if (valueAttr?.expression) fromValue(valueAttr.expression);
-  const handler = attrs.onChange?.expression ? unwrap(attrs.onChange.expression) : null;
+  const handler = unwrap((attrs.onChange ?? attrs.onValueChange)?.expression);
   const walkHandler = (fn) => {
     const params = new Set((fn.parameters ?? []).map((p) => p.name.getText()));
     const usesParam = (n) => { let hit = false; const v = (x) => { if (ts.isIdentifier(x) && params.has(x.text)) hit = true; ts.forEachChild(x, v); }; v(n); return hit; };
@@ -370,6 +385,13 @@ function resolveTag(tag, info, ctx, depth = 0, seen = new Set()) {
   const key = `${info.file}::${tag}`;
   if (seen.has(key)) return null;
   seen.add(key);
+  if (tag.includes('.')) {
+    const [namespace, member, extra] = tag.split('.');
+    const imp = info.imports.get(namespace);
+    const file = imp && resolveImport(imp.spec, info.file, ctx.reader);
+    const def = !extra && (ctx.m.memberControls ?? []).find((d) => d.file === file && d.export === imp?.name && d.member === member);
+    if (def) return { part: `${def.export}.${member}`, def, optionTag: `${namespace}.${def.option}`, via: [], files: [info.file, file] };
+  }
   if (ctx.m.controls[tag] && (!info.imports.has(tag) || info.imports.get(tag).spec.startsWith('@/') || info.imports.get(tag).spec.startsWith('.'))) {
     if (!info.comps.has(tag) || !/^[A-Z]/.test(tag)) {
       const imp = info.imports.get(tag);
@@ -473,6 +495,135 @@ function lookupBinding(m, file, keys) {
   return (m.bindings ?? []).find((b) => b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
 }
 
+// A preference needs all selectable values. The ordinary record-source tracer can stop at a
+// likely source or at one branch of a conditional, which is insufficient for a finite vocabulary.
+function literalChoices(expr, objectOptions) {
+  let list = expr;
+  if (ident(expr)) {
+    const name = expr.text;
+    list = null;
+    for (let scope = expr.parent; scope; scope = scope.parent) {
+      if (scope.parameters?.some((p) => ident(p.name) === name)) return null;
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+      const declaration = scope.statements.filter(ts.isVariableStatement).flatMap((s) => [...s.declarationList.declarations])
+        .find((d) => ident(d.name) === name);
+      if (!declaration) continue;
+      if (declaration.parent.flags & ts.NodeFlags.Const) list = unwrap(declaration.initializer);
+      break;
+    }
+  }
+  if (!list || !ts.isArrayLiteralExpression(list)) return null;
+  return list.elements.map((entry) => {
+    const e = unwrap(entry);
+    if (!objectOptions) return string(e);
+    if (!ts.isObjectLiteralExpression(e) || e.properties.some((p) => !p.name || ts.isComputedPropertyName(p.name))) return null;
+    const value = e.properties.filter((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'value');
+    return value.length === 1 ? string(unwrap(value[0].initializer)) : null;
+  });
+}
+
+function radioChoices(el, tag) {
+  if (!ts.isJsxElement(el)) return null;
+  const values = [];
+  const sources = new Set();
+  let generated = false;
+  for (const child of el.children) {
+    if (ts.isJsxText(child) && !child.getText().trim()) continue;
+    const direct = opening(child);
+    if (direct?.tagName.getText() === tag) {
+      const attrs = jsxAttrs(direct);
+      if (attrs.__spread) return null;
+      values.push(attrs.value?.literal ?? string(unwrap(attrs.value?.expression)));
+      sources.add('inline');
+      continue;
+    }
+    if (!ts.isJsxExpression(child)) return null;
+    let expr = unwrap(child.expression);
+    if (!expr) continue; // JSX comment
+    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+        ident(unwrap(expr.left))) expr = unwrap(expr.right);
+    if (!ts.isCallExpression(expr) || !ts.isPropertyAccessExpression(expr.expression) || expr.expression.name.text !== 'map') return null;
+    const callback = unwrap(expr.arguments[0]);
+    if (!callback || !ts.isArrowFunction(callback) || ts.isBlock(callback.body)) return null;
+    const item = opening(unwrap(callback.body));
+    const attrs = item && jsxAttrs(item);
+    const param = ident(callback.parameters[0]?.name);
+    const source = unwrap(expr.expression.expression);
+    const choices = literalChoices(source, false);
+    if (item?.tagName.getText() !== tag || attrs.__spread || !param || !choices) return null;
+    values.push(...choices.map((value) => ident(unwrap(attrs.value?.expression)) === param ? value : null));
+    sources.add(ident(source) ?? 'inline');
+    generated = true;
+  }
+  return { values, source: sources.size === 1 ? [...sources][0] : null, generated };
+}
+
+function writesSelectedValue(handler, writer) {
+  if (ident(handler) === writer) return true;
+  if (!handler || !(ts.isArrowFunction(handler) || ts.isFunctionExpression(handler))) return false;
+  const param = ident(handler.parameters[0]?.name);
+  const calls = nodes(handler.body, (n) => ts.isCallExpression(n) && ident(n.expression) === writer);
+  return Boolean(param && calls.length === 1 && calls[0].arguments.length === 1 &&
+    ident(unwrap(calls[0].arguments[0])) === param);
+}
+
+function preferenceState(info, ctx, key, expect) {
+  const { state, writer, vocabulary } = expect;
+  let current = info.consts.get(key);
+  if (state.type || state.initial) {
+    const init = unwrap(current?.init);
+    const react = init && ts.isCallExpression(init) && info.imports.get(ident(init.expression));
+    if (!current?.state || info.setters.get(writer) !== key || react?.spec !== 'react' || react.name !== 'useState') return false;
+    if (state.type) return init.typeArguments?.[0]?.getText() === state.type;
+    if (ident(unwrap(init.arguments[0])) !== state.initial) return false;
+    current = info.consts.get(state.initial);
+  } else {
+    const setter = info.consts.get(writer);
+    if (!setter || setter.prop !== writer || setter.init !== current?.init) return false;
+  }
+  const hook = unwrap(current?.init);
+  const imp = hook && ts.isCallExpression(hook) && info.imports.get(ident(hook.expression));
+  return Boolean(current?.prop === (state.initial ?? key) && imp?.name === state.hook &&
+    resolveImport(imp.spec, info.file, ctx.reader) === vocabulary.file);
+}
+
+function classifyPreference(binding, r, n, attrs, info, ctx) {
+  const { expect, preference, key } = binding;
+  const { vocabulary } = expect;
+  const dependency = analyseFile(vocabulary.file, ctx.reader, ctx.memo);
+  const type = dependency?.sf.statements.find((s) => ts.isTypeAliasDeclaration(s) && s.name.text === vocabulary.type)?.type;
+  const typeOptions = type && ts.isUnionTypeNode(type) ? type.types : type ? [type] : [];
+  const allowed = typeOptions.map((t) => ts.isLiteralTypeNode(t) ? string(t.literal) : null);
+  const data = { preference, preferenceKey: key, files: [vocabulary.file] };
+  const fail = (rule, reason) => ({ ...data, status: 'invalid', rule, reason });
+  if (!r.files.includes(expect.control) || r.def.kind !== expect.kind || r.via.some((v) => v.startsWith('wrapper:'))) {
+    return fail('wrong-preference-control', `${preference} requires its governed select or radio group`);
+  }
+  if (binding.mount && !ctx.inside(binding.mount.loads)) {
+    return fail('wrong-preference-control', `${preference} must be defined inside ${binding.mount.loads}`);
+  }
+  if (ident(unwrap(attrs.value?.expression)) !== key || attrs.__spread ||
+      !writesSelectedValue(unwrap((attrs.onChange ?? attrs.onValueChange)?.expression), expect.writer) ||
+      !preferenceState(info, ctx, key, expect)) {
+    return fail('wrong-preference-writer', `${preference} must read ${key} and forward the selected value to ${expect.writer}`);
+  }
+  const expr = unwrap(attrs.options?.expression);
+  const choices = r.def.kind === 'radio-group' ? radioChoices(n.parent, r.optionTag)
+    : { values: literalChoices(expr, true), source: ident(expr) ?? 'inline' };
+  if (choices && choices.source !== expect.optionSource) {
+    return fail('wrong-preference-source', `${preference} requires options from ${expect.optionSource}`);
+  }
+  if (!allowed.length || allowed.includes(null)) {
+    return fail('wrong-preference-values', `${vocabulary.type} must declare a finite string vocabulary`);
+  }
+  if (!choices?.values || choices.values.length !== allowed.length ||
+      new Set(choices.values).size !== allowed.length || choices.values.some((value) => !allowed.includes(value))) {
+    return fail('wrong-preference-values', `${preference} options must match ${vocabulary.type}: ${allowed.join(', ')}`);
+  }
+  return { ...data, status: 'ok', rule: 'governed-preference', reason: `options match ${vocabulary.type} and write ${key}`,
+    source: choices.source, values: choices.values, generated: choices.generated };
+}
+
 function classifyUse(use, m) {
   const { part, def, attrs, keys, fixed, opt } = use;
   const id = (reason, status, rule, extra = {}) => ({ status, rule, reason, ...extra });
@@ -553,9 +704,34 @@ function classifyUse(use, m) {
   return id(`${entity} id from a searchable picker`, 'ok', 'search-picker-stores-id', { entity });
 }
 
+function isPreferenceMount(binding, ctx) {
+  const { mount } = binding;
+  const info = analyseFile(mount.file, ctx.reader, ctx.memo);
+  const component = info?.comps.get(mount.export);
+  if (!component) return false;
+  const rendered = new Set(nodes(component, (n) => ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n))
+    .map((el) => el.tagName.getText()));
+  return nodes(component, (n) => ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) &&
+    n.expression.name.text === 'then').some((call) => {
+    const load = unwrap(call.expression.expression);
+    const spec = load && ts.isCallExpression(load) && load.expression.kind === ts.SyntaxKind.ImportKeyword && string(load.arguments[0]);
+    if (!spec || resolveImport(spec, info.file, ctx.reader) !== binding.file) return false;
+    const callback = unwrap(call.arguments[0]);
+    if (!callback || !ts.isArrowFunction(callback)) return false;
+    const module = ident(callback.parameters[0]?.name);
+    return Boolean(module && nodes(callback.body, (n) => ts.isCallExpression(n) &&
+      rendered.has(info.setters.get(ident(n.expression)))).some((set) => {
+      const factory = unwrap(set.arguments[0]);
+      const target = factory && ts.isArrowFunction(factory) && unwrap(returned(factory.body));
+      return target && ts.isPropertyAccessExpression(target) &&
+        ident(target.expression) === module && target.name.text === mount.loads;
+    }));
+  });
+}
+
 // ---------------------------------------------------------------- scanning a file
 
-export function scanFile(file, reader, m, memo) {
+export function scanFile(file, reader, m, memo, mounts = []) {
   const info = analyseFile(file, reader, memo);
   if (!info) return [];
   const ctxBase = { m, reader, memo };
@@ -566,7 +742,16 @@ export function scanFile(file, reader, m, memo) {
     if (isFn) stack.push(n);
     if (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) {
       const tag = n.tagName.getText();
-      const ctx = { ...ctxBase, isParam: (x) => stack.some((f) => paramSet(f)(x)) };
+      const ctx = { ...ctxBase, isParam: (x) => stack.some((f) => paramSet(f)(x)),
+        inside: (name) => stack.includes(stripWrapperCall(info.comps.get(name))) };
+      const imp = info.imports.get(tag);
+      for (const binding of m.preferences) {
+        if (!binding.mount || !imp || ![binding.mount.export, binding.mount.loads].includes(imp.name)) continue;
+        const direct = imp.name === binding.mount.loads;
+        const target = direct ? binding.file : binding.mount.file;
+        if (resolveImport(imp.spec, info.file, reader) !== target) continue;
+        mounts.push({ binding, file, line: lineOf(info, n), tag, direct });
+      }
       let r = null;
       if (tag === 'input') {
         const attrs0 = jsxAttrs(n);
@@ -576,7 +761,8 @@ export function scanFile(file, reader, m, memo) {
       if (r && r.via.some((v) => v.startsWith('wrapper:'))) {
         // a component that merely contains a control (a page, a table footer) is not that control: the use must feed it
         const a0 = jsxAttrs(n);
-        if (!(a0.value || a0.onChange || a0.options || a0.loadOptions || a0.serverSearch || a0.__spread)) r = null;
+        if (!(a0.value || a0.onChange || a0.options || a0.loadOptions || a0.serverSearch || a0.__spread ||
+            (r.def.kind === 'radio-group' && a0.onValueChange))) r = null;
       }
       if (r) {
         const attrs = jsxAttrs(n);
@@ -586,13 +772,17 @@ export function scanFile(file, reader, m, memo) {
         const keys = storedKeys(attrs, info);
         const use = { part: r.part, def: r.def, attrs, keys, fixed: r.fixed && !optExpr ? r.fixed : (r.fixed && optExpr && opt?.unresolved === 'passed-in-by-caller' ? r.fixed : null), opt, elementText: n.parent && ts.isJsxElement(n.parent) ? n.parent.getText() : n.getText() };
         use.declared = lookupBinding(m, file, keys);
-        const c = classifyUse(use, m);
-        const files = new Set([file, ...r.files, ...(opt?.files ?? []), ...(r.fixed?.files ?? [])]);
+        const c = use.declared?.preference ? classifyPreference(use.declared, r, n, attrs, info, ctx)
+          : keys.some((key) => m.preferenceKeys.has(key))
+            ? { status: 'unknown', rule: 'unregistered-preference', reason: 'preference field has no matching binding here' }
+            : classifyUse(use, m);
+        const files = new Set([file, ...r.files, ...(opt?.files ?? []), ...(r.fixed?.files ?? []), ...(c.files ?? [])]);
         records.push({
-          file, line: lineOf(info, n), component: tag, part: r.part, via: [...(generated ? ['generated'] : []), ...r.via],
+          file, line: lineOf(info, n), component: tag, part: r.part, via: [...(generated || c.generated ? ['generated'] : []), ...r.via],
           control: r.def.kind, keys, entity: c.entity ?? opt?.entity ?? r.fixed?.entity ?? r.def.entity ?? null,
-          source: opt?.source ?? r.fixed?.source ?? null, stores: opt?.valueKind ?? r.fixed?.valueKind ?? r.def.stores ?? null,
+          source: c.source ?? opt?.source ?? r.fixed?.source ?? null, stores: c.values ? 'literal' : opt?.valueKind ?? r.fixed?.valueKind ?? r.def.stores ?? null,
           status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...files].sort(),
+          ...(c.preference && { preference: c.preference, preferenceKey: c.preferenceKey, values: c.values ?? null }),
         });
       }
     }
@@ -609,7 +799,10 @@ export function scanFile(file, reader, m, memo) {
         const def = { kind: isSelect ? 'search-select' : 'free-text' };
         const keys = [lowerFirst(key)];
         const use = { part: 'config', def: isSelect ? { kind: 'native-select' } : def, attrs: {}, keys, fixed: null, opt, elementText: n.getText(), declared: lookupBinding(m, file, keys) };
-        const c = classifyUse(use, m);
+        const preference = m.preferences.find((b) => keys.includes(b.key));
+        const c = preference
+          ? { status: 'unknown', rule: 'unregistered-preference', reason: 'configured preference field has no matching binding' }
+          : classifyUse(use, m);
         records.push({ file, line: lineOf(info, n), component: `config:${key}`, part: 'config', via: ['config'], control: isSelect ? 'config-select' : 'config-text', keys,
           entity: c.entity ?? opt?.entity ?? null, source: opt?.source ?? null, stores: opt?.valueKind ?? null, status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...new Set([file, ...(opt?.files ?? [])])].sort() });
       }
@@ -628,6 +821,10 @@ function listFiles(reader, roots = SCAN_ROOTS, ext = /\.tsx$/) {
   const walk = (dir) => {
     const abs = join(reader.root, dir);
     if (!existsSync(abs)) return;
+    if (statSync(abs).isFile()) {
+      if (ext.test(dir) && !SKIP.test(dir)) out.push(dir);
+      return;
+    }
     for (const name of readdirSync(abs)) {
       const rel = `${dir}/${name}`;
       if (SKIP.test(rel)) continue;
@@ -643,12 +840,12 @@ function listFiles(reader, roots = SCAN_ROOTS, ext = /\.tsx$/) {
 /** Cheap import graph (regex, no parse) used to find the consumers of a changed file. */
 function importGraph(files, reader) {
   const reverse = new Map();
-  const re = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/g;
+  const re = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
   for (const f of files) {
     const text = reader.read(f);
     if (!text) continue;
     for (const mm of text.matchAll(re)) {
-      const target = resolveImport(mm[1], f, reader);
+      const target = resolveImport(mm[1] ?? mm[2], f, reader);
       if (target) { if (!reverse.has(target)) reverse.set(target, new Set()); reverse.get(target).add(f); }
     }
   }
@@ -660,20 +857,21 @@ export const importedPackages = (text) => new Set([...text.matchAll(/(?:from|imp
 /** Packages the new text imports that the old text did not: the first sign of a heavier opening path (bytes are measured by the central route comparison, #3576). */
 export const addedPackages = (before, after) => { const b = importedPackages(before); return [...importedPackages(after)].filter((x) => !b.has(x)); };
 
-const CONTROLISH = /<(SelectField|Combobox|TextField|TextArea|NumberField|DateField|select|input|textarea)\b|Picker|SearchField|Select\b|Combobox|kind:\s*'select'/;
+const CONTROLISH = /<(SelectField|Combobox|TextField|TextArea|NumberField|DateField|select|input|textarea)\b|Picker|SearchField|Select\b|Combobox|RadioGroup|kind:\s*'select'/;
 
 export function run({ reader = makeReader(), meanings = loadMeanings(), files = null, changed = null, roots = SCAN_ROOTS } = {}) {
   const t0 = performance.now();
   const memo = { files: new Map(), wrappers: new Map() };
   const all = files ?? listFiles(reader, roots);
-  const result = { schema: 'field-bindings/v1', revision: git(['rev-parse', 'HEAD']).stdout.trim(), mode: changed ? 'incremental' : 'full', changed: changed ?? [], affected: [], records: [], counts: {}, importDelta: [], timing: {} };
+  const result = { schema: 'field-bindings/v1', revision: git(['rev-parse', reader.rev ?? 'HEAD']).stdout.trim(), mode: changed ? 'incremental' : 'full', changed: changed ?? [], affected: [], records: [], counts: {}, importDelta: [], timing: {} };
   let scan = all;
   if (changed) {
     const t1 = performance.now();
     const universe = listFiles(reader, roots);
     // the import graph also covers hooks, helpers and barrel files, which the scan itself does not read for controls
-    const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`] : roots, /\.tsx?$/), reader);
-    const touched = new Set(changed.filter((f) => /\.(tsx?|json)$/.test(f)));
+    const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`, `${APP}/App.tsx`] : roots, /\.tsx?$/), reader);
+    const touched = new Set(changed.filter((f) => /\.(tsx?|json|mjs)$/.test(f)));
+    const mountFiles = new Set(meanings.preferences.flatMap((b) => b.mount ? [b.mount.file] : []));
     const affected = new Map();
     const queue = [];
     for (const f of touched) { affected.set(f, { file: f, reason: 'changed', via: [] }); queue.push([f, 0, []]); }
@@ -688,7 +886,7 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
       const text = reader.read(f) ?? '';
       // expand through shared parts, wrappers and hooks; stop at leaf screens and very wide utilities
       const barrel = /^\s*export\s+(\*|\{[^}]*\})\s+from\s/m.test(text) && !/\b(const|function|class)\b/.test(text);
-      const expand = d === 0 || barrel || CONTROLISH.test(text) || /\/hooks\/|\/lib\/db\//.test(f);
+      const expand = d === 0 || barrel || mountFiles.has(f) || CONTROLISH.test(text) || /\/hooks\/|\/lib\/db\//.test(f);
       if (expand && importers.size > 80) { result.truncated.push(f); continue; }
       if (!expand) continue;
       for (const imp of importers) {
@@ -712,9 +910,48 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
   const t2 = performance.now();
   result.errors = [];
   memo.undeclared = new Map();
-  for (const f of scan) {
+  const mounts = [];
+  const scanned = new Map();
+  const scanOne = (file) => {
+    if (scanned.has(file)) return scanned.get(file);
+    let records = [];
     // one file the check cannot read must never hide the rest, and never count as valid
-    try { result.records.push(...scanFile(f, reader, meanings, memo)); } catch (err) { result.errors.push({ file: f, error: String(err?.message ?? err).slice(0, 200) }); }
+    try { records = scanFile(file, reader, meanings, memo, mounts); }
+    catch (err) { result.errors.push({ file, error: String(err?.message ?? err).slice(0, 200) }); }
+    scanned.set(file, records);
+    return records;
+  };
+  for (const file of scan) result.records.push(...scanOne(file));
+  result.staleBindings = [];
+  const definitions = new Map();
+  const mountChecks = new Map();
+  for (const binding of meanings.preferences) {
+    const mounted = mounts.some((m) => m.binding === binding);
+    if (!scanned.has(binding.file) && !mounted && !changed?.includes(binding.file)) continue;
+    const matches = scanOne(binding.file).filter((r) => r.preferenceKey === binding.key);
+    if (matches.length === 1) definitions.set(binding, matches[0]);
+    if (!matches.length) result.staleBindings.push({ file: binding.file, key: binding.key, preference: binding.preference });
+    if (matches.length > 1) for (const match of matches) {
+      match.status = 'invalid';
+      match.rule = 'ambiguous-preference-binding';
+      match.reason = `multiple controls match ${binding.key} in this file`;
+    }
+    if (mounted) mountChecks.set(binding, isPreferenceMount(binding, { reader, memo }));
+  }
+  for (const { binding, file, line, tag, direct } of mounts) {
+    const shared = definitions.get(binding);
+    const proved = shared && (direct || mountChecks.get(binding));
+    const wrapper = direct ? [] : [binding.mount.file];
+    result.records.push({
+      ...shared, file, line, component: tag, preference: binding.preference, preferenceKey: binding.key,
+      part: shared?.part ?? null, control: shared?.control ?? null, keys: shared?.keys ?? [binding.key],
+      source: proved ? shared.source : null, stores: proved ? shared.stores : null, values: proved ? shared.values : null,
+      via: [direct ? `consumer:${binding.mount.loads}` : `wrapper:${binding.mount.export}`, ...(shared?.via ?? [])], definitionFile: binding.file,
+      status: proved ? shared.status : 'unknown',
+      rule: proved ? shared.rule : 'preference-mount-unresolved',
+      reason: proved ? shared.reason : `the mount could not be linked to one current ${binding.preference} control`,
+      dependsOn: [...new Set([file, ...wrapper, binding.file, ...(shared?.dependsOn ?? [])])].sort(),
+    });
   }
   result.timing.scanMs = Math.round(performance.now() - t2);
   result.timing.totalMs = Math.round(performance.now() - t0);
@@ -781,9 +1018,10 @@ function main(argv) {
     for (const r of res.records) if (r.status === 'invalid' || r.status === 'advisory') console.log(`${r.status.toUpperCase().padEnd(8)} ${r.file}:${r.line} ${r.component} [${r.rule}] ${r.reason}`);
   }
   for (const e of res.errors) console.log(`UNREAD   ${e.file}: ${e.error}`);
+  for (const b of res.staleBindings) console.log(`STALE    ${b.file} [${b.key}] has no matching preference control`);
   console.log(`field bindings (${res.mode}, ${res.timing.filesScanned} files, ${res.timing.totalMs} ms): ${res.counts.invalid} invalid, ${res.counts.advisory} advisory, ${res.counts.unknown} unknown, ${res.counts.ok} ok`);
   if (argv.includes('--no-fail')) return 0;
-  if (res.counts.invalid > 0) return 1;
+  if (res.counts.invalid > 0 || res.staleBindings.length > 0) return 1;
   if (argv.includes('--strict') && res.counts.advisory > 0) return 1;
   return 0;
 }

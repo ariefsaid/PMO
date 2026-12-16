@@ -76,6 +76,15 @@
       "stores": "id"
     }
   },
+  "memberControls": [
+    {
+      "file": "pmo-portal/src/components/shadcn/menu.tsx",
+      "export": "Menu",
+      "member": "RadioGroup",
+      "option": "RadioItem",
+      "kind": "radio-group"
+    }
+  ],
   "nativeInputTypesNotText": [
     "checkbox",
     "radio",
@@ -386,9 +395,92 @@
         "stores": "id"
       },
       "reason": "The options are the contract (BOQ) items of the one chosen purchase order from getPoPosition, so the list is bounded by that order; the option value is the BOQ item id."
+    },
+    {
+      "file": "pmo-portal/pages/ProfileSettings.tsx",
+      "key": "languageChoice",
+      "preference": "language",
+      "expect": {
+        "control": "pmo-portal/src/components/blocks/fields/index.ts",
+        "kind": "native-select",
+        "optionSource": "languageOptions",
+        "writer": "setLanguageChoice",
+        "state": {
+          "type": "LocaleChoice"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/pages/ProfileSettings.tsx",
+          "type": "LocaleChoice"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/pages/ProfileSettings.tsx",
+      "key": "textDraft",
+      "preference": "text-size",
+      "expect": {
+        "control": "pmo-portal/src/components/blocks/fields/index.ts",
+        "kind": "native-select",
+        "optionSource": "inline",
+        "writer": "setTextDraft",
+        "state": {
+          "initial": "textSize",
+          "hook": "useTextSize"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTextSize.ts",
+          "type": "TextSize"
+        }
+      }
+    },
+    {
+      "file": "pmo-portal/src/components/shell/AccountMenu.tsx",
+      "key": "theme",
+      "preference": "theme",
+      "expect": {
+        "control": "pmo-portal/src/components/shadcn/menu.tsx",
+        "kind": "radio-group",
+        "optionSource": "inline",
+        "writer": "setTheme",
+        "state": {
+          "hook": "useTheme"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTheme.ts",
+          "type": "Theme"
+        }
+      },
+      "mount": {
+        "file": "pmo-portal/src/components/shell/DeferredAccountMenu.tsx",
+        "export": "DeferredAccountMenu",
+        "loads": "AccountMenu"
+      }
+    },
+    {
+      "file": "pmo-portal/src/components/shell/AccountMenu.tsx",
+      "key": "textSize",
+      "preference": "text-size",
+      "expect": {
+        "control": "pmo-portal/src/components/shadcn/menu.tsx",
+        "kind": "radio-group",
+        "optionSource": "TEXT_SIZES",
+        "writer": "setTextSize",
+        "state": {
+          "hook": "useTextSize"
+        },
+        "vocabulary": {
+          "file": "pmo-portal/src/hooks/useTextSize.ts",
+          "type": "TextSize"
+        }
+      },
+      "mount": {
+        "file": "pmo-portal/src/components/shell/DeferredAccountMenu.tsx",
+        "export": "DeferredAccountMenu",
+        "loads": "AccountMenu"
+      }
     }
   ],
-  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails.",
+  "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails. A preference binding also checks the control module, the option source and the writer against the referenced finite source type. A mount links placements of a lazy component to the binding at its definition.",
   "numeric": {
     "keys": [
       "quantity",
