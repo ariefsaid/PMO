@@ -1,10 +1,10 @@
--- 3010_answer_missing_material.sql — a maintainer's answer to a missing-material request reaches the requester once (#3564).
+-- 3011_answer_missing_material.sql — a maintainer's answer to a missing-material request reaches the requester once (#3564).
 -- 1. request_missing_material (3009) now takes a transaction advisory lock per organisation and requester before its duplicate and rate checks, so two retries at once cannot both notify.
 -- 2. material_request_answers records, once per request, which same-organisation catalogue item answered it. The table has no policies: only answer_missing_material writes it.
 -- 3. answer_missing_material(request id, item id) is for a person who can ALREADY add a catalogue item (stock_master_writer(): active member, same rank rule as the stock_items insert policy).
 --    The requester is read from the stored request, never from the caller. The item must be in the caller's organisation and not archived. The first answer tells the requester once, in their language,
 --    to select the item in the draft they kept; the same answer again, or another maintainer answering the same request, adds nothing. It creates no item and grants no right.
--- Reversal: rollback/3010_answer_missing_material_down.sql drops 2 and 3. The lock in 1 is harmless and stays.
+-- Reversal: rollback/3011_answer_missing_material_down.sql drops 2 and 3. The lock in 1 is harmless and stays.
 create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text)
  returns integer
  language plpgsql

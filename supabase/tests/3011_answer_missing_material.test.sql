@@ -1,4 +1,4 @@
--- 3010_answer_missing_material.test.sql — a maintainer answers a missing-material request and the requester is told once (#3564).
+-- 3011_answer_missing_material.test.sql — a maintainer answers a missing-material request and the requester is told once (#3564).
 -- AC-AMM-001 a catalogue maintainer links the request to a same-organisation item: the requester gets one notification, in their language, and the link is stored with the requester read from the request ·
 -- 002 the same answer again, and another maintainer answering the same request, add nothing · 003 a person who cannot add materials is refused (42501) and nothing is stored ·
 -- 004 an item of another organisation, an archived item and an unknown item are refused (P0002) · 005 a request of another organisation is unknown to the caller (P0002) ·
@@ -29,7 +29,7 @@ insert into stock_items (id, org_id, code, name, unit_id, archived_at) values
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null), 3, 'setup: the request reaches the PM, the Admin and nobody else');
+select is(public.request_missing_material('30100000-0000-0000-0000-0000000000f1', 'Galvanised elbow 2 in', null, null), 2, 'setup: the request reaches the PM and the Admin and nobody else');
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select throws_ok($$select public.answer_missing_material('30100000-0000-0000-0000-0000000000f1', '30100000-0000-0000-0000-0000000000e1')$$, '42501', null, 'AC-AMM-003 a person who cannot add materials is refused');
 set local request.jwt.claims = '{"sub":"30100000-0000-0000-0000-0000000000b1","role":"authenticated"}';

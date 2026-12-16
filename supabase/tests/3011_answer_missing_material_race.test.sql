@@ -1,9 +1,9 @@
--- 3010_answer_missing_material_race.test.sql — migration 3010: concurrent retries and concurrent answers notify once (#3564).
+-- 3011_answer_missing_material_race.test.sql — migration 3011: concurrent retries and concurrent answers notify once (#3564).
 -- Independent sessions over dblink (pattern: 3008_dsr_stale_write_race.test.sql). Sessions: setup (autocommit fixtures and reads), a and b.
 --   1 the requester's request is sent from two sessions at once with the same request id: b WAITS on the advisory lock until a commits, then returns 0; each maintainer has exactly one notification;
 --   2 two maintainers answer the same request at once: the second WAITS on the first, then returns 0; the requester has exactly one answer notification and one stored link.
 -- Fixtures use the 30101000- prefix; the pre-clean at the top and the cleanup at the end remove them.
--- Run (coordinator, under the DB lock, test box): scripts/with-db-lock.sh supabase test db supabase/tests/3010_answer_missing_material_race.test.sql
+-- Run (coordinator, under the DB lock, test box): scripts/with-db-lock.sh supabase test db supabase/tests/3011_answer_missing_material_race.test.sql
 -- MUTATION: delete the pg_advisory_xact_lock line from request_missing_material -> the first wait assertion goes red (b does not wait) and the notification count goes red;
 -- delete `on conflict (org_id, request_id) do nothing` from answer_missing_material -> the second b result goes red (unique violation instead of 0).
 begin;
