@@ -89,6 +89,8 @@ test('JOB-3564 a requester asks for a missing material, a catalogue maintainer a
     await mine.getByRole('combobox', { name: /^item/i }).click();
     await mine.getByRole('combobox', { name: /search/i }).fill(itemName);
     await mine.getByRole('option', { name: new RegExp(itemName) }).click();
+    // The work order has no plan for this item, so the form asks for a reason.
+    await mine.getByLabel(/why do you need this without a plan/i).fill('Quay slab edge work');
     await mine.getByRole('button', { name: 'Save draft' }).click();
     await expect(mine).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   } finally {
