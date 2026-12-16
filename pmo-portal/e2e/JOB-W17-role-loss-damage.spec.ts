@@ -6,8 +6,9 @@
  * ledger shows -1.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { chooseItem, confirmPost, label } from './support/jobStock';
+import { chooseItem, confirmPost } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
@@ -37,7 +38,7 @@ test('JOB-W17 storekeeper drafts a loss adjustment with a reason and material co
     // 1. Storekeeper creates an outbound loss/damage adjustment draft with a reason.
     await storekeeper.signIn(page);
     await page.goto('/stock/new/adjustment');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(store) });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(store.name), store.code);
     await page.getByLabel(/^Reason/).fill('Broken during handling in store');
     await chooseItem(page, item.code);
     await expect(page.getByLabel(/^Direction/)).toHaveValue('out');

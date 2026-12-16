@@ -8,7 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { visibleToast } from './helpers';
+import { visibleToast, pickComboboxOption, exactly } from './helpers';
 import { need, orgToday, serviceClient } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
@@ -107,8 +107,8 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     await expect(page.getByRole('combobox', { name: /From warehouse/ }).getByRole('option', { name: `${site.code} - ${site.name}` })).toHaveCount(0);
     await keeper.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${site.code} - ${site.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${central.code} - ${central.name}` });
+    await pickComboboxOption(page, page, /From warehouse/, exactly(site.name), site.code);
+    await pickComboboxOption(page, page, /To warehouse/, exactly(central.name), central.code);
     await chooseItem(page, `PIPE${sfx}`);
     await page.getByRole('textbox', { name: /^Quantity/ }).fill('2');
     await page.getByRole('button', { name: 'Send stock transfer' }).click();

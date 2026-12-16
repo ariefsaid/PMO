@@ -6,6 +6,7 @@
  * and verifies reserved (50), collected (30), still to collect (20), and zero-value site stock.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, runSuffix, userClient } from './support/stockFixture';
@@ -58,7 +59,7 @@ test('JOB-W15 material coordinator calls off client material, hits the reservati
     await page.getByRole('button', { name: 'New requisition' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Client reference').fill(`CL-${sfx.slice(-6)}`);
-    await form.getByLabel(/^Item/).selectOption({ label: `${item.code} · ${item.name} (${unit.code})` });
+    await pickComboboxOption(form, page, /^Item/, exactly(item.name), item.code);
     await form.getByLabel(/Take-off quantity/).fill('100');
     await form.getByLabel(/Requested quantity/).fill('100');
     await form.getByRole('button', { name: 'Create requisition' }).click();

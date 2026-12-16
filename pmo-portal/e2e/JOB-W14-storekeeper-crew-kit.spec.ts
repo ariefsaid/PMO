@@ -5,6 +5,7 @@
  * Crews -> Tools, adds a kit line with code and held quantity, and verifies the held and usable counts persist.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -45,7 +46,7 @@ test('JOB-W14 storekeeper registers a crew hand-tool kit line and sees its held 
     // 1. Storekeeper opens Crews -> Tools and picks the crew working at their site store today.
     await storekeeper.signIn(page);
     await page.goto('/crews?view=tools');
-    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    await pickComboboxOption(page, page, /^Crew/, exactly(`${run} crew`), `${run} crew`);
 
     // 2. Storekeeper adds a standard tool kit line.
     const toolName = `${run} torque wrench`;
@@ -67,7 +68,7 @@ test('JOB-W14 storekeeper registers a crew hand-tool kit line and sees its held 
     await expect(cells.nth(3)).toHaveText('2');
 
     await page.reload();
-    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    await pickComboboxOption(page, page, /^Crew/, exactly(`${run} crew`), `${run} crew`);
     await expect(page.getByRole('row', { name: new RegExp(toolName) })).toBeVisible({ timeout: 20_000 });
   } finally {
     if (crewId) {
