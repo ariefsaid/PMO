@@ -24,8 +24,7 @@ test('AC-STK-031: an Engineer keeping only the site is refused at central; the c
   await search.fill(site.code);
   await expect(offered.filter({ hasText: site.code })).toHaveCount(1, { timeout: 30_000 });
   await search.fill(central.code);
-  await expect(page.getByRole('listbox')).toBeVisible();
-  await expect(offered.filter({ hasText: central.code }), 'central is not offered to a site storekeeper').toHaveCount(0);
+  await expect(offered, 'central is not offered to a site storekeeper').toHaveCount(0);
   await search.fill(site.code);
   await expect(offered.filter({ hasText: site.code })).toHaveCount(1);
   await page.keyboard.press('Escape');

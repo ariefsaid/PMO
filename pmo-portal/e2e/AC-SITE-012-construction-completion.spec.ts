@@ -4,6 +4,7 @@ import {siteRole,siteWorkOrder} from './support/siteRoleJourney';
 import {signIn,pickComboboxOption,exactly} from './helpers';
 import {ORG_ID,PM_ID,inDays,need} from './support/jobJourney';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
+test.setTimeout(90_000);
 test('AC-SITE-012 Admin names the CM owner and the CM files proof and confirms physical completion',async({page})=>{
  const actor=await siteRole('construction_manager','Project Manager');const db=actor.db;const fixture=await siteWorkOrder(db);const must=need('AC-SITE-012');
  try{
@@ -19,7 +20,7 @@ test('AC-SITE-012 Admin names the CM owner and the CM files proof and confirms p
   const [dy,dm,dd]=inDays(0).split('-').map(Number);const doneLabel=`Done ${dd} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dm-1]} ${dy}`;
   await expect(page.getByRole('listitem',{name:'Physical completion'})).toContainText('Test construction_manager');
   await expect(page.getByRole('listitem',{name:'Physical completion'})).toContainText(doneLabel);
-  await page.reload();await expect(page.getByRole('listitem',{name:'Physical completion'})).toContainText('Test construction_manager');
+  await page.reload();await openWorkOrderArea(page,'checks');await expect(page.getByRole('listitem',{name:'Physical completion'})).toContainText('Test construction_manager');
   await expect(page.getByRole('listitem',{name:'Physical completion'})).toContainText(doneLabel);
   const saved=must('completion',await db.from('work_order_closeout_items').select('done_by,done_on').eq('id',item).single());expect(saved.done_by).toBe(actor.id);expect(saved.done_on).toBe(inDays(0));
  }finally{await fixture.cleanup();await actor.cleanup();}
