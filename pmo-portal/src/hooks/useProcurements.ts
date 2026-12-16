@@ -4,7 +4,7 @@ import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnersh
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
 import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys';
 import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
 
 export { procurementsKey } from './approvalsQueryKeys';

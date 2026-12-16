@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { QueryClient, QueryClientContext, useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { medicalReleaseRepository } from '@/src/lib/repositories/medicalRelease';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { medicalCanEnterOf, medicalOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Medical releases over the repository seam (ADR-0017). Keys carry org_id. The holds read sits on shared roster chrome, so

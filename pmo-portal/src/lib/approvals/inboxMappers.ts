@@ -1,8 +1,6 @@
 import { inboxFlag, inboxRows, type ApprovalsInboxRaw } from '@/src/lib/db/approvalsInbox';
-import { toWaitingDecisionRows } from '@/src/lib/db/waitingDecisions';
 import { toWaitingSteps } from '@/src/lib/db/materialRequests';
 import { sortAcceptancesAwaiting } from '@/src/lib/db/workOrderAcceptances';
-import { toLeaveRequestRows } from '@/src/lib/db/leave';
 import { toMedicalReleaseRows } from '@/src/lib/db/medicalRelease';
 import { finishAwaitingApproval, finishReopenableApproved, type TimesheetApprovalViewerRole } from '@/src/lib/db/timesheetTransition';
 import { attachRawApprovalRoutes } from '@/src/lib/db/approvalRoutes';
@@ -16,11 +14,10 @@ import type { PushNeedingAttention } from '@/src/lib/db/timesheetPush';
  * N7: each kind's rows out of the one `approvals_inbox()` read, shaped exactly as that kind's own list read returned them.
  * The page's own filters (who may decide what) still run on the result; these only map.
  */
-export const waitingDecisionsOf = (i: ApprovalsInboxRaw) => toWaitingDecisionRows(inboxRows(i, 'decisions') as unknown as Parameters<typeof toWaitingDecisionRows>[0]);
-export const decisionStandingOf = (i: ApprovalsInboxRaw) => inboxFlag(i, 'standing', 'standing');
+// The rail reads these two, so they live apart from the feature mappers below (#3534).
+export { waitingDecisionsOf, decisionStandingOf } from './inboxShellMappers';
 export const waitingStepsOf = (i: ApprovalsInboxRaw) => toWaitingSteps(inboxRows(i, 'material') as unknown as Parameters<typeof toWaitingSteps>[0]);
 export const acceptancesOf = (i: ApprovalsInboxRaw) => sortAcceptancesAwaiting(inboxRows(i, 'acceptances') as unknown as Parameters<typeof sortAcceptancesAwaiting>[0]);
-export const leaveOf = (i: ApprovalsInboxRaw) => toLeaveRequestRows(inboxRows(i, 'leave') as unknown as Parameters<typeof toLeaveRequestRows>[0]);
 export const medicalOf = (i: ApprovalsInboxRaw) => toMedicalReleaseRows(inboxRows(i, 'medical') as unknown as Parameters<typeof toMedicalReleaseRows>[0]);
 export const medicalCanEnterOf = (i: ApprovalsInboxRaw) => inboxFlag(i, 'medicalCanEnter', 'medical');
 

@@ -79,6 +79,8 @@ export interface DocumentViewerProps {
   onClose: () => void;
   onRetry: () => void;
   onRenderError: () => void;
+  /** The dialog replaces the loading panel of a first preview (#3534): it appears without the entry animation. */
+  instant?: boolean;
 }
 
 /**
@@ -90,7 +92,7 @@ export function DocumentViewer({ state, ...rest }: DocumentViewerProps) {
   return state.phase === 'closed' ? null : <ViewerDialog state={state} {...rest} />;
 }
 
-function ViewerDialog({ state, onClose, onRetry, onRenderError }: DocumentViewerProps & { state: Exclude<ViewerState, { phase: 'closed' }> }) {
+function ViewerDialog({ state, onClose, onRetry, onRenderError, instant }: DocumentViewerProps & { state: Exclude<ViewerState, { phase: 'closed' }> }) {
   const { t } = useTranslation('documentViewer');
   const { t: tc } = useTranslation();
   const isDesktop = useIsDesktop();
@@ -109,7 +111,7 @@ function ViewerDialog({ state, onClose, onRetry, onRenderError }: DocumentViewer
       <Dialog.Portal>
         {/* Same band as the other modals (800/810): it opens above a record drawer (780/790) and closing returns to it. */}
         <div data-overlay-layer className={cn('fixed inset-0 z-[800] flex', isDesktop ? 'p-6 lg:p-8' : '')}>
-          <Dialog.Backdrop data-testid="viewer-scrim" className={cn('z-[800]', overlayBackdropClassName)} style={overlayBackdropStyle} />
+          <Dialog.Backdrop data-testid="viewer-scrim" className={cn('z-[800]', overlayBackdropClassName)} style={instant ? { ...overlayBackdropStyle, animation: 'none' } : overlayBackdropStyle} />
           <Dialog.Popup
             initialFocus={closeRef}
             finalFocus={false}
@@ -118,6 +120,7 @@ function ViewerDialog({ state, onClose, onRetry, onRenderError }: DocumentViewer
               if (event.key === 'Escape') event.stopPropagation();
             }}
             aria-modal="true"
+            style={instant ? { animation: 'none' } : undefined}
             className={cn(
               isDesktop ? overlayDesktopContainerClassName : overlayMobileContainerClassName,
               'flex h-full w-full flex-col overflow-hidden outline-none',

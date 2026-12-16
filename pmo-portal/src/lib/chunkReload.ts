@@ -28,6 +28,20 @@ export function shouldReloadForChunkError(message: string, alreadyReloaded: bool
 export const CHUNK_RELOAD_SESSION_KEY = 'pmo_chunk_reloaded';
 
 /**
+ * The one-shot rule itself: when `message` is a stale-chunk failure and this tab session has not reloaded
+ * for one yet, mark the session and reload. Returns true when it reloaded. Shared by the window guard and by
+ * an error boundary that consumed the failure before any window event (a lazy component React caught).
+ * Throws if sessionStorage does; callers that must not throw wrap it.
+ */
+export function reloadOnceForChunkError(message: string): boolean {
+  const alreadyReloaded = window.sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY) === '1';
+  if (!shouldReloadForChunkError(message, alreadyReloaded)) return false;
+  window.sessionStorage.setItem(CHUNK_RELOAD_SESSION_KEY, '1');
+  window.location.reload();
+  return true;
+}
+
+/**
  * Installs the `window` `error`/`unhandledrejection` listeners that reload the tab
  * ONCE when a lazy-route chunk import fails (stale post-deploy manifest). Routed
  * through `safeTrack` (NFR-APH-REL-001 pattern) so a fault in the guard itself
@@ -38,12 +52,7 @@ export function installChunkReloadGuard(): void {
   const handle = (message: string): void => {
     // NFR-APH-REL-001 pattern (safeTrack): a broken guard (e.g. sessionStorage
     // disabled) must never crash error handling itself.
-    safeTrack(() => {
-      const alreadyReloaded = window.sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY) === '1';
-      if (!shouldReloadForChunkError(message, alreadyReloaded)) return;
-      window.sessionStorage.setItem(CHUNK_RELOAD_SESSION_KEY, '1');
-      window.location.reload();
-    });
+    safeTrack(() => { reloadOnceForChunkError(message); });
   };
 
   window.addEventListener('error', (event: ErrorEvent) => handle(event.message ?? ''));

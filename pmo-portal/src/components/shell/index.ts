@@ -1,5 +1,4 @@
 export { AppShell } from './AppShell';
-export { Rail } from './Rail';
 export { PhoneNavBar, type PhoneNavBarProps } from './PhoneNavBar';
 export { LegacyHomeRedirect } from './LegacyHomeRedirect';
 export { ContextBar } from './ContextBar';

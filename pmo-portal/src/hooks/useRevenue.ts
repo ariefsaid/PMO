@@ -18,7 +18,7 @@ import type { CommandIntent } from '@/src/lib/repositories/types';
 import type { AssignInvoiceProjectInput } from '@/src/lib/projectFinances';
 import type { BillingKind } from '@/src/lib/billingKind';
 import { efakturRefusal } from '@/src/lib/efaktur';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { draftInvoicesOf } from '@/src/lib/approvals/inboxMappers';
 import { nativeDraftInvoicesKey } from './approvalsQueryKeys';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';

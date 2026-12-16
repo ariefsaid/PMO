@@ -12,7 +12,7 @@ import { useApprovalsEntryOffered } from '@/src/hooks/useWaitingForYou';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { FEATURE_ENV_DEFAULT, type OrgFeatureKey } from '@/src/lib/features';
 import { UserRole } from '@/types';
-import { visibleNavItems, type NavItem } from './Rail';
+import { visibleNavItems, type NavItem } from './navVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { PHONE_DESTINATION_SLOTS, ROLE_PHONE_DESTINATIONS } from './navigationOrder';
 

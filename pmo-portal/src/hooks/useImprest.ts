@@ -5,7 +5,7 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 import type { BudgetCategory, ImprestFloatFilters, ImprestRequesterAction, ImprestRequesterRoute, ImprestRequesterRouteKind, ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { imprestAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Site imprest (#1515) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */

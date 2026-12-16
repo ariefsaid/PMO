@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { ContextBar } from '../ContextBar';
 
 vi.mock('../NotificationBell', () => ({ NotificationBell: () => null }));
-vi.mock('../AccountMenu', () => ({ AccountMenu: () => null }));
+vi.mock('../DeferredAccountMenu', () => ({ DeferredAccountMenu: () => null }));
 
 describe('ContextBar tablet navigation', () => {
   it('opens the same More drawer with an accessible 44px target', async () => {

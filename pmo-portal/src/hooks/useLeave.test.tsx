@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   peopleModuleOn: true,
 }));
 vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: h }));
+vi.mock('@/src/lib/repositories/leaveSettings', () => ({ leaveSettingsRepository: { settings: () => h.settings() } }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useModuleOn: () => h.peopleModuleOn }));
 import { AuthContext } from '@/src/auth/AuthContext';
 const authWrapper = () => {

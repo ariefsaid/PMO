@@ -1,44 +1,16 @@
-import { useContext } from 'react';
-import { QueryClient, QueryClientContext, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leaveRepository, type LeaveRequestInput, type LeaveSettings } from '@/src/lib/repositories/leave';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
-import { useModuleOn } from '@/src/hooks/useOrgSwitch';
-import { useInboxQueryFn } from './useApprovalsInbox';
-import { leaveOf } from '@/src/lib/approvals/inboxMappers';
+import { useLeaveAvailability, useLeaveEnabled, useLeaveQuery } from '@/src/hooks/useLeaveEnabled';
+import { useInboxQueryFn } from './inboxQueryFn';
+import { leaveOf } from '@/src/lib/approvals/leaveInboxMapper';
+
+/** The settings read and the on/off hooks live in `useLeaveEnabled` (#3534) so the rail skips the inbox. Re-exported here. */
+export { useLeaveEnabled, useLeaveSettings } from '@/src/hooks/useLeaveEnabled';
 
 /** Leave requests (#2708) over the repository seam (ADR-0017). Keys carry org_id. Off means off: every read below the
  *  settings read waits for `enabled`, so an organisation that never switched it on makes no leave call but one. */
 const ROOTS = ['leave-requests', 'leave-on-date'] as const;
-// The leave reads sit on shared chrome (rail, approvals, roster). Outside a query provider or a session they are simply
-// off: no throw, no request, so the shell never depends on this feature being mounted.
-const IDLE_CLIENT = new QueryClient();
-function useLeaveQuery<T>(key: QueryKey, fn: () => Promise<T>, enabled: boolean) {
-  const qc = useContext(QueryClientContext);
-  return useQuery({ queryKey: key, queryFn: fn, enabled: enabled && Boolean(qc) }, qc ?? IDLE_CLIENT);
-}
-
-export function useLeaveSettings(enabled = true) {
-  const orgId = useOptionalOrgId();
-  return useLeaveQuery(['leave-settings', orgId], () => leaveRepository.settings(), Boolean(orgId) && enabled);
-}
-
-function useLeaveAvailability(enabled = true) {
-  const qc = useContext(QueryClientContext);
-  const orgId = useOptionalOrgId();
-  const settings = useLeaveSettings(enabled);
-  const moduleOn = useModuleOn('modulePeopleCrews', enabled);
-  return {
-    enabled: Boolean(qc && orgId && settings.data?.enabled === true && moduleOn),
-    prerequisitePending: Boolean(qc && orgId && moduleOn && settings.data === undefined && settings.isPending),
-    prerequisiteError: Boolean(qc && orgId && moduleOn && settings.data === undefined && settings.isError),
-    refetchPrerequisite: settings.refetch,
-  };
-}
-
-/** True only when the organisation switched leave requests on. Unknown (loading, failed, gated) is false. */
-export function useLeaveEnabled(enabled = true): boolean {
-  return useLeaveAvailability(enabled).enabled;
-}
 
 export function useLeaveTypes() {
   const orgId = useOptionalOrgId();
