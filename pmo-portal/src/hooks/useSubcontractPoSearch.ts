@@ -45,13 +45,14 @@ export function useSubcontractPoSearch(scope: { projectIds?: readonly string[] }
     return (q.data?.pages.flatMap((p) => p.rows) ?? []).filter((r: SubcontractPoOption) => !seen.has(r.po_id) && seen.add(r.po_id));
   }, [q.data]);
   const settled = typed.trim() === search;
-  const status: 'loading' | 'ready' | 'error' = q.isError ? 'error' : q.isPending || !settled ? 'loading' : 'ready';
+  // A retry in flight reads as loading, not as the old error.
+  const status: 'loading' | 'ready' | 'error' = q.isError && !q.isFetching ? 'error' : q.isPending || q.isFetching && q.isError || !settled ? 'loading' : 'ready';
   return {
     rows,
     status,
     onQueryChange: setTyped,
     onOpenChange: setOpen,
-    onRetry: () => void q.refetch(),
+    onRetry: () => { if (!q.isFetching) void q.refetch(); },
     hasMore: Boolean(q.hasNextPage),
     onLoadMore: () => { if (!q.isFetchingNextPage) void q.fetchNextPage(); },
   };
