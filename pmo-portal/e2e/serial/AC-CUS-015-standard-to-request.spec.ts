@@ -118,6 +118,8 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     await expect(page.getByText(/give a reason/i)).toBeVisible();
     await page.getByLabel(/why do you need more than the plan/i).fill('Extra pipe spools');
     await page.getByRole('button', { name: 'Send for approval' }).click();
+    await page.waitForTimeout(4000);
+    console.log('DBG', page.url(), JSON.stringify(await page.locator('[role=alert], [role=status]').allInnerTexts()));
     await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     await expect(page.getByTestId('mrq-detail-plan-source')).toContainText('From usage standards');
   } finally {
