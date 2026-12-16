@@ -218,7 +218,7 @@ const Meetings: React.FC = () => {
       total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (
-          <Button variant="primary" onClick={() => openRecord('/meetings/new')}>
+          <Button variant="primary" onClick={() => openRecord('/meetings/new')} data-list-return-focus="meetings:new">
             <Icon name="plus" />
             {t('meetings.actions.new', 'New meeting')}
           </Button>
