@@ -492,7 +492,7 @@ function jsxAttrs(el) {
 // ---------------------------------------------------------------- classification
 
 function lookupBinding(m, file, keys) {
-  return (m.bindings ?? []).find((b) => !b.boundedChoice && b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
+  return (m.bindings ?? []).find((b) => !b.boundedChoice && !b.readFilter && b.file === file && (!b.key || keys.includes(lowerFirst(b.key))));
 }
 
 function variableIn(scope, name) {
@@ -671,6 +671,160 @@ function property(object, name) {
 function importedFrom(info, local, exported, file, reader) {
   const imp = info?.imports.get(local);
   return imp?.name === exported && resolveImport(imp.spec, info.file, reader) === file;
+}
+
+function namedFunction(info, name) {
+  return info?.sf.statements.find((n) => ts.isFunctionDeclaration(n) && ident(n.name) === name);
+}
+
+function oneJsx(root, name) {
+  const elements = nodes(root, (n) => (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) &&
+    n.tagName.getText() === name);
+  return elements.length === 1 ? elements[0] : null;
+}
+
+function readFilterEditor(ctx) {
+  const { chips, filters, editor, host, options } = ctx.m.readFilterRenderer;
+  const read = (file) => analyseFile(file, ctx.reader, ctx.memo);
+  const shared = read(chips);
+  const filtersInfo = read(filters);
+  const editors = read(editor);
+  const component = stripWrapperCall(shared?.comps.get('ListFilterChips'));
+  const jsx = oneJsx(component, 'Filters');
+  const attrs = jsx && jsxAttrs(jsx);
+  const map = unwrap(returned(namedFunction(shared, 'listFilterFields')?.body));
+  const callback = map && ts.isCallExpression(map) && map.arguments[0];
+  const field = unwrap(returned(callback?.body));
+  const operators = unwrap(property(field, 'operators'));
+  if (!jsx || !importedFrom(shared, 'Filters', 'Filters', filters, ctx.reader) || attrs.__spread || attrs.editors ||
+      !matchesExpression(attrs.fields?.expression, 'fields') ||
+      !hasStatement(component.body, 'const fields = useMemo(() => listFilterFields(defs, t), [defs, t]);') ||
+      !matchesExpression(map?.expression, 'defs.map') ||
+      !field || !ts.isObjectLiteralExpression(field) || field.properties.some((p) => !ts.isPropertyAssignment(p) ||
+        ts.isComputedPropertyName(p.name)) ||
+      !matchesExpression(property(field, 'id'), 'def.key') ||
+      !matchesExpression(property(field, 'type'), "'select'") ||
+      !matchesExpression(property(field, 'options'), 'def.options ?? []') ||
+      !operators || !ts.isArrayLiteralExpression(operators) || operators.elements.length !== 1 ||
+      !matchesExpression(property(operators.elements[0], 'arity'), "'one'")) return null;
+  const override = property(field, 'editor');
+  if (override && string(unwrap(override)) !== 'select') return null;
+
+  const root = namedFunction(filtersInfo, 'Filters');
+  const registry = editors?.consts.get('DEFAULT_FILTER_EDITORS')?.init;
+  const select = oneJsx(namedFunction(editors, 'FilterSelectEditor'), 'OptionEditor');
+  const optionEditor = namedFunction(editors, 'OptionEditor');
+  const menu = oneJsx(optionEditor, 'FilterMenu');
+  const menuProps = menu && jsxAttrs(menu);
+  const list = namedFunction(editors, 'FilterMenu');
+  const hostInfo = read(host);
+  const hostFunction = namedFunction(hostInfo, 'FilterValueEditor');
+  const optionService = namedFunction(editors, 'useFilterOptions');
+  if (!importedFrom(filtersInfo, 'DEFAULT_FILTER_EDITORS', 'DEFAULT_FILTER_EDITORS', editor, ctx.reader) ||
+      !importedFrom(filtersInfo, 'resolveFilterEditor', 'resolveFilterEditor', editor, ctx.reader) ||
+      !hasExpression(root, '({ ...DEFAULT_FILTER_EDITORS, ...editorsProp })') ||
+      !hasExpression(root, 'resolveFilterEditor(field, operator, editors)') ||
+      !hasStatement(namedFunction(editors, 'resolveFilterEditor')?.body, 'return editors[field.type ?? "text"] ?? editors.text;') ||
+      !matchesExpression(property(registry, 'select'), 'FilterSelectEditor') ||
+      !select || !matchesExpression(jsxAttrs(select).multiple?.expression, 'false') || !jsxAttrs(select).__spread ||
+      !hostFunction || !hasExpression(hostFunction, 'actions.resolveEditor(field, operator)') ||
+      !importedFrom(hostInfo, 'useFilterOptions', 'useFilterOptions', editor, ctx.reader) ||
+      !hasStatement(hostFunction.body, 'const options = useFilterOptions<V, O>(field, open);') ||
+      !hasExpression(hostFunction, 'React.createElement(editor, editorProps)') ||
+      !menuProps || menuProps.__spread || !matchesExpression(menuProps.items?.expression, 'options.items') ||
+      !matchesExpression(menuProps.onQueryChange?.expression, 'options.setQuery') ||
+      !oneJsx(list, 'CascaderInput') || !hasExpression(list, '!searchable && "sr-only"') ||
+      !hasExpression(list, 'onSelectionChange(value ? [value] : [])') ||
+      !importedFrom(editors, 'filterFilterOptions', 'filterFilterOptions', options, ctx.reader) ||
+      !hasStatement(optionService?.body, 'const staticOptions = field?.options;') ||
+      !hasExpression(optionService, 'filterFilterOptions(staticOptions ?? [], normalizedQuery)') ||
+      !hasExpression(namedFunction(read(options), 'filterFilterOptions'), 'foldFilterText(option.label).includes(normalizedQuery)')) return null;
+  const selected = menuProps.onSelectionChange?.expression;
+  const wire = matchesExpression(attrs.onQueryChange?.expression, '(next) => { setLocalQuery(next); onChange(valuesFromFilterQuery(defs, next)); }') &&
+    hasStatement(namedFunction(shared, 'valuesFromFilterQuery')?.body, 'const value = entry.value;') &&
+    hasExpression(hostFunction, 'actions.updateRule(rule.id, { value: (next === undefined ? draft : next) as V })') &&
+    hasStatement(selected, 'const values = applyFilterExclusiveSelection(raw, selected, (value) => Boolean(options.resolve(value)?.exclusive));') &&
+    hasStatement(selected, 'const next = values[0];') && hasExpression(selected, 'commit(next as V)') &&
+    nodes(list, (p) => ts.isPropertyAssignment(p) && ident(p.name) === 'value' &&
+      matchesExpression(p.initializer, 'item.value')).length > 0;
+  return { field, menuProps, wire };
+}
+
+// A configured select only knows its search setting after the field and editor are resolved.
+function filterSearchSetting(field, menu, configuration) {
+  const declared = property(configuration, 'searchable');
+  const forwarded = property(field, 'searchable');
+  const positive = (expr) => matchesExpression(expr, 'true');
+  const negative = (expr) => matchesExpression(expr, 'false');
+  const known = (expr) => positive(expr) || negative(expr);
+  if (declared && (!known(declared) || !matchesExpression(forwarded, 'def.searchable'))) return null;
+  const override = matchesExpression(forwarded, 'def.searchable') ? declared : forwarded;
+  if (override && !known(override)) return null;
+  const enabled = menu.searchable?.expression;
+  if (known(enabled)) return positive(enabled);
+  if (matchesExpression(enabled, 'field.searchable ?? true')) return !negative(override);
+  if (matchesExpression(enabled, 'field.searchable ?? false')) return positive(override);
+  return null;
+}
+
+function classifyReadFilter(binding, n, props, opt, info, ctx) {
+  const expect = binding.readFilter;
+  const renderer = ctx.m.readFilterRenderer;
+  const data = { usage: 'read-filter', files: [...Object.values(renderer), expect.sourceFile] };
+  const result = (status, rule, reason) => ({ ...data, status, rule, reason });
+  if (!props.has('options') || !opt || (!opt.source && opt.unresolved)) {
+    return result('unknown', 'filter-options-unresolved', 'the declared filter option source is missing or unresolved');
+  }
+  const defs = n.parent && ts.isArrayLiteralExpression(n.parent) && n.parent.parent?.parent;
+  const rendered = defs && ts.isJsxAttribute(defs) && defs.name.getText() === 'defs' && defs.parent.parent;
+  let slot = rendered && rendered.parent;
+  while (slot && !ts.isJsxAttribute(slot)) slot = slot.parent;
+  const listPage = slot?.parent?.parent;
+  const owner = stripWrapperCall(info.comps.get(expect.owner));
+  const insideOwner = owner && n.pos >= owner.pos && n.end <= owner.end;
+  if (!rendered || !slot || slot.name.getText() !== 'filterBuilder' || !insideOwner ||
+      !importedFrom(info, rendered.tagName.getText(), 'ListFilterChips', renderer.chips, ctx.reader) ||
+      !importedFrom(info, listPage?.tagName?.getText(), 'ListPage', renderer.page, ctx.reader) ||
+      n.properties.some((p) => !ts.isPropertyAssignment(p) || ts.isComputedPropertyName(p.name)) ||
+      string(props.get('kind')) !== 'select' || props.has('editor')) {
+    return result('advisory', 'filter-renderer-unresolved', 'the configuration is not linked to the supported shared filter slot');
+  }
+  if (!Object.hasOwn(ctx.memo, 'readFilterEditor')) ctx.memo.readFilterEditor = readFilterEditor(ctx);
+  const shared = ctx.memo.readFilterEditor;
+  const searched = shared && filterSearchSetting(shared.field, shared.menuProps, n);
+  if (!shared || searched === null || jsxAttrs(rendered).__spread || jsxAttrs(rendered).editors) {
+    return result('advisory', 'filter-renderer-unresolved', 'the configured filter editor or its search settings could not be proved');
+  }
+  if (!searched) return result('advisory', 'filter-search-disabled', 'the configured filter explicitly resolves to search off');
+
+  if (opt.source !== expect.source || !importedFrom(info, expect.source, expect.source, expect.sourceFile, ctx.reader) ||
+      !hasStatement(owner.body, expect.sourceCall)) {
+    return result('invalid', 'wrong-filter-source', 'the filter choices do not come from the declared read source');
+  }
+  const attrs = jsxAttrs(rendered);
+  const writer = unwrap(attrs.onChange?.expression);
+  const writeCall = writer && ts.isArrowFunction(writer) && unwrap(returned(writer.body));
+  const next = writer && ts.isArrowFunction(writer) && ident(writer.parameters[0]?.name);
+  const url = info.consts.get('values')?.init;
+  const urlHook = url && ts.isCallExpression(url) && ident(url.expression);
+  const urlFile = `${APP}/src/hooks/${urlHook}.ts`;
+  const key = binding.key;
+  const state = nodes(attrs.values?.expression, (p) => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p));
+  const valueWired = state.some((p) => ident(p.name) === key &&
+    matchesExpression(ts.isPropertyAssignment(p) ? p.initializer : p.name, expect.local));
+  if (opt.valueKind !== expect.stores || !matchesExpression(props.get('options'), expect.options) ||
+      !(expect.optionFlow ?? []).every((statement) => hasStatement(owner.body, statement)) ||
+      !['useUrlFilters', 'useDebouncedUrlFilters'].includes(urlHook) || !importedFrom(info, urlHook, urlHook, urlFile, ctx.reader) ||
+      !literalChoices(unwrap(url.arguments[0]), false)?.includes(key) ||
+      info.consts.get('setFilters')?.init !== url || !valueWired || !next ||
+      !hasStatement(owner.body, `const ${expect.local} = values.${key};`) ||
+      !writeCall || !ts.isCallExpression(writeCall) || ident(writeCall.expression) !== 'setFilters' ||
+      !matchesExpression(property(writeCall.arguments[0], key), `${next}.${key} ?? ''`) ||
+      !shared.wire || !expect.read.every((expr) => hasExpression(owner.body, expr))) {
+    return result('invalid', 'wrong-filter-value', 'the option value does not match the declared URL filter and list read');
+  }
+  return { ...result('ok', 'searchable-read-filter', 'the shared editor searches the declared choices and passes the selected value to the list read'),
+    entity: expect.entity, source: expect.source, stores: expect.stores, searchMode: 'local', files: [...data.files, urlFile] };
 }
 
 function verifyBoundedChoice(source, ctx) {
@@ -975,7 +1129,8 @@ function classifyUse(use, m) {
   const ent = m.entities[entity];
   if (valueKind !== 'id' && !def.entity) return id(`${entity} options, but the stored value is not resolved (${t?.valueText ?? 'unknown'})`, 'unknown', 'stored-value-unresolved', { entity });
   if (kind === 'native-select' && ent?.growing) return id(`${entity} records in a native list that grows with the organisation; use a searchable picker`, 'advisory', 'growing-native-select', { entity });
-  if (kind === 'native-select' && ent && !ent.growing) return id(`${entity} list bounded by ${ent.boundedBy ?? 'its parent'}`, 'ok', 'bounded-by-parent', { entity });
+  if (kind === 'config-select' && ent?.growing) return id('record choices grow with the organisation; the configuration does not establish the renderer or search mode', 'advisory', 'filter-renderer-unresolved', { entity });
+  if ((kind === 'native-select' || kind === 'config-select') && ent && !ent.growing) return id(`${entity} list bounded by ${ent.boundedBy ?? 'its parent'}`, 'ok', 'bounded-by-parent', { entity });
   return id(`${entity} id from a searchable picker`, 'ok', 'search-picker-stores-id', { entity });
 }
 
@@ -1080,20 +1235,26 @@ export function scanFile(file, reader, m, memo, mounts = []) {
       const props = new Map(n.properties.filter(ts.isPropertyAssignment).map((p) => [p.name.getText().replace(/['"]/g, ''), p.initializer]));
       const kindProp = props.get('kind') ?? props.get('type');
       const kindText = kindProp && ts.isStringLiteral(kindProp) ? kindProp.text : null;
-      if (!props.has('cell') && !props.has('header') && !props.has('accessorKey') && props.has('key') && ts.isStringLiteral(props.get('key')) && kindText && /^(select|multiselect|text|number|string)$/.test(kindText) && (props.has('options') || kindText === 'text' || kindText === 'string')) {
+      const key = string(props.get('key'));
+      const readFilter = key && m.bindings.find((b) => b.file === file && b.key === key && b.readFilter);
+      const fieldConfig = kindText && /^(select|multiselect|text|number|string)$/.test(kindText) &&
+        (props.has('options') || kindText === 'text' || kindText === 'string');
+      if (!props.has('cell') && !props.has('header') && !props.has('accessorKey') && key && (fieldConfig || readFilter)) {
         const ctx = { ...ctxBase, isParam: (x) => stack.some((f) => paramSet(f)(x)) };
-        const key = props.get('key').text;
-        const isSelect = /select/.test(kindText);
+        const isSelect = Boolean(readFilter || (kindText && /select/.test(kindText)));
         const opt = props.has('options') ? traceOptions(props.get('options'), info, ctx) : null;
-        const def = { kind: isSelect ? 'search-select' : 'free-text' };
+        const def = { kind: isSelect ? 'config-select' : 'free-text' };
         const keys = [lowerFirst(key)];
-        const use = { part: 'config', def: isSelect ? { kind: 'native-select' } : def, attrs: {}, keys, fixed: null, opt, elementText: n.getText(), declared: lookupBinding(m, file, keys) };
+        const use = { part: 'config', def, attrs: {}, keys, fixed: null, opt, elementText: n.getText(), declared: lookupBinding(m, file, keys) };
         const preference = m.preferences.find((b) => keys.includes(b.key));
-        const c = preference
+        const c = readFilter ? classifyReadFilter(readFilter, n, props, opt, info, ctx)
+          : preference
           ? { status: 'unknown', rule: 'unregistered-preference', reason: 'configured preference field has no matching binding' }
           : classifyUse(use, m);
         records.push({ file, line: lineOf(info, n), component: `config:${key}`, part: 'config', via: ['config'], control: isSelect ? 'config-select' : 'config-text', keys,
-          entity: c.entity ?? opt?.entity ?? null, source: opt?.source ?? null, stores: opt?.valueKind ?? null, status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...new Set([file, ...(opt?.files ?? [])])].sort() });
+          entity: c.entity ?? opt?.entity ?? null, source: c.source ?? opt?.source ?? null, stores: c.stores ?? opt?.valueKind ?? null,
+          status: c.status, rule: c.rule, reason: c.reason, dependsOn: [...new Set([file, ...(opt?.files ?? []), ...(c.files ?? [])])].sort(),
+          ...(c.usage && { usage: c.usage, searchMode: c.searchMode ?? null }) });
       }
     }
     ts.forEachChild(n, visit);
@@ -1160,7 +1321,8 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
     // the import graph also covers hooks, helpers and barrel files, which the scan itself does not read for controls
     const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`, `${APP}/App.tsx`] : roots, /\.tsx?$/), reader);
     const touched = new Set(changed.filter((f) => /\.(tsx?|json|mjs)$/.test(f)));
-    const mountFiles = new Set(meanings.preferences.flatMap((b) => b.mount ? [b.mount.file] : []));
+    const sharedFiles = new Set([...meanings.preferences.flatMap((b) => b.mount ? [b.mount.file] : []),
+      ...Object.values(meanings.readFilterRenderer ?? {})]);
     const affected = new Map();
     const queue = [];
     for (const f of touched) { affected.set(f, { file: f, reason: 'changed', via: [] }); queue.push([f, 0, []]); }
@@ -1175,7 +1337,7 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
       const text = reader.read(f) ?? '';
       // expand through shared parts, wrappers and hooks; stop at leaf screens and very wide utilities
       const barrel = /^\s*export\s+(\*|\{[^}]*\})\s+from\s/m.test(text) && !/\b(const|function|class)\b/.test(text);
-      const expand = d === 0 || barrel || mountFiles.has(f) || CONTROLISH.test(text) || /\/hooks\/|\/lib\/db\//.test(f);
+      const expand = d === 0 || barrel || sharedFiles.has(f) || CONTROLISH.test(text) || /\/hooks\/|\/lib\/db\//.test(f);
       if (expand && importers.size > 80) { result.truncated.push(f); continue; }
       if (!expand) continue;
       for (const imp of importers) {
