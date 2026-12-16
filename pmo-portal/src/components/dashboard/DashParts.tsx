@@ -149,17 +149,23 @@ const WaitGroups: React.FC<{
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
         <span className="inline-flex flex-col items-start gap-y-1">
           <span className="whitespace-nowrap">{name}</span>
-          {total !== undefined ? <span data-testid="waits-count" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">{t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry across the groups', defaultValue_other: '{{count}} entries across the groups' })}</span> : null}
+          {total !== undefined ? <span data-testid="waits-count" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">{t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })}</span> : null}
         </span>
       </CardHead>
       <div className="flex flex-col px-[var(--panel-inset)] pb-2">
-        <p data-testid="waits-breakdown" className="pb-1 text-control text-muted-foreground">
+        <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
           {complete && followUp !== undefined
             ? (mine > 0
-              ? t('home.queueBreakdownMine', { decisions, followUp, mine, defaultValue: '{{decisions}} to decide, {{followUp}} follow-up, {{mine}} your own tasks. A record that fits more than one is counted in each.' })
-              : t('home.queueBreakdown', { decisions, followUp, defaultValue: '{{decisions}} to decide, {{followUp}} follow-up. A record that fits both is counted in each.' }))
-            : t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}
+              ? t('home.queueStripMine', { decisions, followUp, mine, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up · {{mine}} your own' })
+              : t('home.queueStrip', { decisions, followUp, defaultValue: '{{decisions}} to decide · {{followUp}} follow-up' }))
+            : <span className="text-muted-foreground">{t('home.queueBreakdownPartial', 'Some sources are still loading or unavailable, so these counts may rise.')}</span>}
         </p>
+        {complete && followUp !== undefined && (
+          <details data-testid="waits-howcounted" className="pb-1 text-control text-muted-foreground">
+            <summary className="w-fit cursor-pointer font-medium text-primary-text">{t('home.howCounted', 'How this is counted')}</summary>
+            <p className="pt-1">{t('home.howCountedBody', 'Each entry is one line in a list below. A record that fits two lists is one entry in each.')}</p>
+          </details>
+        )}
         <Tabs value={tab} onValueChange={(value) => setTab(value as 'decide' | 'follow')}>
           <TabsList variant="line" aria-label={name} className="h-auto w-full justify-start gap-3 border-b border-border">
             <TabsTrigger value="decide" className="min-h-11 flex-none px-2">{t('home.groupDecide', 'To decide')}<GroupCount value={decisions} atLeast={!complete} /></TabsTrigger>

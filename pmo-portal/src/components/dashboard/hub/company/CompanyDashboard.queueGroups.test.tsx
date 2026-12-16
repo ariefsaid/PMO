@@ -167,13 +167,25 @@ const followUp = { id: 'overdue-invoices', label: 'client invoices overdue', hre
 describe('CompanyDashboard queue groups', () => {
   beforeEach(() => { localStorage.removeItem('home-layout'); h.workOrders = { data: [], isPending: false, isError: false, refetch: vi.fn() }; h.needs = {}; });
 
+  it('six decisions with four shown say so and open the whole list', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ ...approval, key: `procurement:p${i}`, row: { ...(approval as unknown as { row: object }).row, id: `p${i}`, title: `Order ${i}` } })) as unknown as ApprovalPopulationEntry[];
+    h.needs = { items: [followUp], approvals: six, availableApprovals: six };
+    renderDashboard('Executive');
+    const queue = await screen.findByTestId('waits-on-you');
+    expect(within(queue).getAllByTestId('approval-item')).toHaveLength(4);
+    const more = within(queue).getByTestId('approval-items-more');
+    expect(more).toHaveTextContent('Showing 4 of 6');
+    expect(within(more).getByRole('link')).toHaveAttribute('href', '/approvals');
+    expect(more).toHaveTextContent('Open all 6 approvals');
+  });
+
   it('a mixed queue shows two parallel groups with their own counts, and every approval and follow-up destination stays reachable', async () => {
     h.needs = { items: [followUp], approvals: [approval], availableApprovals: [approval] };
     renderDashboard('Executive');
     const queue = await screen.findByTestId('waits-on-you');
     expect(within(queue).getByRole('tab', { name: /To decide\s*1/ })).toBeInTheDocument();
     expect(within(queue).getByRole('tab', { name: /Follow-up work\s*7/ })).toBeInTheDocument();
-    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries across the groups');
+    expect(within(queue).getByTestId('waits-count')).toHaveTextContent('8 entries in total');
     expect(within(queue).getByRole('link', { name: /Site lighting/ })).toHaveAttribute('href', '/procurement/p1');
     expect(within(queue).getByRole('link', { name: 'All 1 approvals' })).toHaveAttribute('href', '/approvals');
     await userEvent.click(within(queue).getByRole('tab', { name: /Follow-up work/ }));

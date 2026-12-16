@@ -97,6 +97,17 @@
   "open": "Terbuka",
   "openProcurement": "Buka pesanan subkontrak",
   "po": "Purchase order subkontrak",
+  "poSearch": {
+    "found_one": "{{count}} purchase order ditemukan",
+    "found_other": "{{count}} purchase order ditemukan",
+    "more": "Tampilkan purchase order lainnya",
+    "placeholder": "Cari nomor atau judul purchase order",
+    "loadingName": "Memuat purchase order…",
+    "missing": "Purchase order tidak tersedia",
+    "nameError": "Nama purchase order belum termuat",
+    "nameErrorHelp": "Nama purchase order ini tidak dapat dimuat.",
+    "retry": "Coba lagi"
+  },
   "prepare": "Siapkan sertifikat",
   "prepareRemedy": "Sertifikat disiapkan dari pesanan subkontrak oleh Keuangan atau manajer proyek.",
   "putBack": "Kembalikan",

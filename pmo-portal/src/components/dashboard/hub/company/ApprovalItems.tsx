@@ -28,6 +28,14 @@ export const ApprovalItems: React.FC<{ entries: ApprovalPopulationEntry[]; limit
           </li>
         );
       })}
+      {entries.length > limit && (
+        <li data-testid="approval-items-more">
+          <Link to="/approvals" className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 py-2.5 text-control text-muted-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <span>{t('home.approvalsShown', { shown: limit, total: entries.length, defaultValue: 'Showing {{shown}} of {{total}}' })}</span>
+            <span className="font-medium text-primary-text">{t('home.approvalsOpenAll', { count: entries.length, defaultValue_one: 'Open all {{count}} approval', defaultValue_other: 'Open all {{count}} approvals' })}</span>
+          </Link>
+        </li>
+      )}
     </>
   );
 };

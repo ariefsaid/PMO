@@ -96,7 +96,7 @@ describe('dashboard personal task recovery (#3546)', () => {
       { status: 'Done', end_date: '2026-12-15' }, { status: 'Open', end_date: '2026-12-17' },
     ];
     rerender(queue());
-    expect(screen.getByTestId('waits-count')).toHaveTextContent('5 entries across the groups');
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('5 entries in total');
   });
 
   it('never adds a partial row to an exact total', () => {

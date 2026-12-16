@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { DocumentChoice } from './DocumentChoice';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 
-const DOCS = [
+const DOCS: React.ComponentProps<typeof DocumentChoice>['documents'] = [
   { id: 'd1', title: 'Signed BAST', code: 'DOC-01', status: 'Issued', revision: 'A' },
   { id: 'd2', title: 'Signed BAST', code: 'DOC-02', status: 'Approved', revision: null },
 ];

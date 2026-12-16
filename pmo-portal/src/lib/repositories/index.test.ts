@@ -443,6 +443,9 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     expect(Object.keys(repositories.incident).sort()).toEqual(
       ['addTask', 'count', 'create', 'createTask', 'delete', 'fileUrl', 'get', 'list', 'listFiles', 'listPage', 'mayTaskIncident', 'setRootCause', 'transition', 'update', 'uploadFile'].sort(),
     );
+    expect(Object.keys(repositories.subcontractCertificates).sort()).toEqual(
+      ['approve', 'bill', 'cancel', 'getSubcontractPoById', 'list', 'openBackcharges', 'prepare', 'prepareAcceptance', 'rateLines', 'recordBackcharge', 'returnToPreparer', 'searchSubcontractPos', 'setBackcharge', 'setDeselection', 'setRate', 'submit', 'subcontractPos', 'view'].sort(),
+    );
     expect(Object.keys(repositories.comment).sort()).toEqual(['archive', 'create', 'list']);
   });
 });
