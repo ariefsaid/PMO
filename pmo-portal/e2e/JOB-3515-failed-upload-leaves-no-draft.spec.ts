@@ -14,7 +14,7 @@ test('JOB-3515 a failed upload leaves no empty Draft for Finance, and the form k
   const suffix = crypto.randomUUID().slice(0, 8);
   const title = `Failed upload ${suffix}`;
   const org = must('organisation', await db.from('organizations').insert({ name: `Failed upload ${suffix}`, default_currency: 'USD', built_in_roles_enabled: true }).select('id').single());
-  const finance = await createJobRoleUser(db, org.id, 'finance');
+  const finance = await createJobRoleUser(db, org.id, 'finance_officer');
   const manager = await createJobRoleUser(db, org.id, 'project_manager');
   const context = await browser.newContext();
   try {
