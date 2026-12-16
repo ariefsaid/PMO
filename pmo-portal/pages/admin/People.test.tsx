@@ -178,4 +178,28 @@ describe('People register screen', () => {
     expect(await screen.findByRole('option', { name: /Rina Putri/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Sari Dewi/ })).toBeNull();
   });
+
+  it('Clear on App user and Direct manager unlinks both and saves them as null (Admin)', async () => {
+    h.people = { ...h.people, data: { rows: [person({ profile_id: 'u1', manager_id: 'u3' })], total: 1 } };
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByRole('button', { name: /^Clear/ })).toHaveLength(2);
+    await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
+    await user.click(dialog.getAllByRole('button', { name: /^Clear/ })[0]);
+    expect(dialog.queryByRole('button', { name: /^Clear/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save person' }));
+    expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: { name: 'Budi Santoso', code: 'P-0001', job_title: 'Welder', profile_id: null, manager_id: null } });
+  });
+
+  it('1930 without the manager right the manager Clear is disabled and the link is kept', async () => {
+    h.people = { ...h.people, data: { rows: [person({ manager_id: 'u3' })], total: 1 } };
+    const user = userEvent.setup();
+    h.role = 'Project Manager';
+    renderPage({ id: 'u9', built_in_role: 'project_manager' });
+    await user.click(screen.getByRole('button', { name: /Edit Budi Santoso/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: /^Clear/ })).toBeDisabled();
+  });
 });

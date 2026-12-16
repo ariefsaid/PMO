@@ -97,6 +97,7 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
           selectedOption={linked ? { value: linked, label: profileNames.get(linked) ?? linked } : null}
           loadOptions={loadOptions} placeholder={t('administration:people.userPlaceholder', 'Not an app user')}
           searchPlaceholder={t('administration:people.userSearch', 'Search users')}
+          onClear={() => form.setValue('profile_id', '')}
           onChange={(value) => form.setValue('profile_id', value)} />
         <Combobox searchSurface="person-picker" module="people" label={t('administration:people.manager', 'Direct manager (optional)')} value={form.values.manager_id || null} clearable
           selectedOption={form.values.manager_id ? { value: form.values.manager_id, label: profileNames.get(form.values.manager_id) ?? form.values.manager_id } : null}
@@ -104,6 +105,7 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
           searchPlaceholder={t('administration:people.managerSearch', 'Search users')}
           disabled={managerMode.kind === 'none'}
           helper={managerMode.kind === 'none' ? t('administration:people.managerReadOnly', 'Only an Admin or the people team (HR) can change the direct manager.') : undefined}
+          onClear={() => form.setValue('manager_id', '')}
           onChange={(value) => form.setValue('manager_id', value)} />
         <p className="col-span-full text-control text-muted-foreground">{t('administration:people.managerHelp', "The manager is warned first when this person's documents are about to expire, and records the renewal.")}</p>
       </FormGrid>

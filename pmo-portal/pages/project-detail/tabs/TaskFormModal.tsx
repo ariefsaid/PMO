@@ -353,6 +353,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             loadOptions={async () => assigneeOptions}
             statusOverride={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
             onRetry={() => void refetchProfiles()}
+            clearable
+            onClear={() => assigneeField.onChange('')}
             onChange={(v) => assigneeField.onChange(v)}
             placeholder={
               profilesPending
@@ -411,6 +413,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               value={milestoneId}
               selectedOption={selectedMilestone}
               loadOptions={async () => milestoneOptions}
+              clearable
+              onClear={() => setMilestoneId(null)}
               onChange={(v) => setMilestoneId(v || null)}
               placeholder={t('projectDetail.tasks.noMilestone', 'No phase')}
               searchPlaceholder={t('projectDetail.tasks.form.searchMilestones', 'Search phases…')}
@@ -423,6 +427,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               value={taskGroupId}
               selectedOption={taskGroups.map((g) => ({ value: g.id, label: g.name })).find((o) => o.value === taskGroupId) ?? null}
               loadOptions={async () => taskGroups.map((g) => ({ value: g.id, label: g.name }))}
+              clearable
+              onClear={() => setTaskGroupId(null)}
               onChange={(v) => setTaskGroupId(v || null)}
               placeholder={t('projectDetail.tasks.form.noTaskGroup', 'No group')}
               searchPlaceholder={t('projectDetail.tasks.form.searchTaskGroups', 'Search groups…')}
@@ -437,6 +443,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               loadOptions={async () => workOrderOptions}
               statusOverride={workOrdersStatus === 'ready' ? undefined : workOrdersStatus}
               onRetry={onRetryWorkOrders}
+              clearable
+              onClear={() => setWorkOrderId(null)}
               onChange={(v) => setWorkOrderId(v || null)}
               placeholder={tTasks('proof.noWorkOrder')}
               noun="work order"
@@ -482,6 +490,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           drafts={drafts}
           onChange={setDrafts}
           people={assigneeOptions}
+          peopleStatus={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
+          onRetryPeople={() => void refetchProfiles()}
           existing={existingSubtasks}
           autoFocusFirst={startWithSubtask}
         />

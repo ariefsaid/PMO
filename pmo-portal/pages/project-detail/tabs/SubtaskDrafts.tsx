@@ -19,11 +19,14 @@ const update = (drafts: SubtaskDraft[], key: string, fn: (d: SubtaskDraft) => Su
     return [{ ...d, children: update(d.children, key, fn) }];
   });
 
-export function SubtaskDraftsEditor({ drafts, onChange, people, existing, autoFocusFirst }: {
+export function SubtaskDraftsEditor({ drafts, onChange, people, peopleStatus, onRetryPeople, existing, autoFocusFirst }: {
   drafts: SubtaskDraft[];
   onChange: (next: SubtaskDraft[]) => void;
   /** The same searchable person options the parent task form's assignee picker reads (#3551). */
   people: ComboboxOption[];
+  /** The person read is still loading or failed: the picker says so instead of showing an empty list. */
+  peopleStatus?: 'loading' | 'error';
+  onRetryPeople?: () => void;
   /** Names of the task's subtasks that already exist (edit), listed above the new rows. */
   existing: string[];
   autoFocusFirst?: boolean;
@@ -86,6 +89,10 @@ export function SubtaskDraftsEditor({ drafts, onChange, people, existing, autoFo
             value={d.assigneeId || null}
             selectedOption={people.find((o) => o.value === d.assigneeId) ?? null}
             loadOptions={async () => people}
+            statusOverride={peopleStatus}
+            onRetry={onRetryPeople}
+            clearable
+            onClear={() => onChange(update(drafts, d.key, (x) => ({ ...x, assigneeId: '' })))}
             onChange={(assigneeId) => onChange(update(drafts, d.key, (x) => ({ ...x, assigneeId })))}
             placeholder={t('projectDetail.tasks.subtasks.assigneePlaceholder', 'Assignee')}
             searchPlaceholder={t('projectDetail.tasks.form.searchPeople', 'Search people…')}
