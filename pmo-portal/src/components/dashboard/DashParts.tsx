@@ -34,7 +34,7 @@ export interface WaitRow {
 }
 
 /** A person's own task rows (added by `DashboardWaitsOnYou`) are a separate list, never part of a group count. */
-export const isPersonalRow = (row: WaitRow): boolean => row.id.startsWith('my-');
+const isPersonalRow = (row: WaitRow): boolean => row.id.startsWith('my-');
 
 const Chevron = () => <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />;
 
@@ -252,11 +252,11 @@ export const DashboardWaitsOnYou: React.FC<{
   const tasks = useMyTasks(tasksEnabled);
   const today = useOrgToday();
 
-  const taskRows = useMemo<WaitRow[]>(() => {
+  const taskRows = useMemo(() => {
     const open = (tasks.data ?? []).filter((task) => task.status !== 'Done');
     const overdueCount = open.filter((task) => task.end_date !== null && task.end_date < today).length;
     const dueTodayCount = open.filter((task) => task.end_date === today).length;
-    const next: WaitRow[] = [];
+    const next: (WaitRow & { count: number })[] = [];
 
     if (overdueCount > 0) {
       next.push({
