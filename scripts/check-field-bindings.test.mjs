@@ -86,3 +86,122 @@ test('a reference commit is scanned in place through git, not merged', () => {
   const res = run({ reader: makeReader(rev), files: ['pmo-portal/pages/MaterialRequestNew.tsx'] });
   assert.ok(res.records.some((r) => r.part === 'MaterialItemCombobox' && r.status === 'ok'));
 });
+
+const PROFILE = 'pmo-portal/pages/ProfileSettings.tsx';
+const ACCOUNT = 'pmo-portal/src/components/shell/AccountMenu.tsx';
+const DEFERRED = 'pmo-portal/src/components/shell/DeferredAccountMenu.tsx';
+const CONTEXT_BAR = 'pmo-portal/src/components/shell/ContextBar.tsx';
+const RAIL = 'pmo-portal/src/components/shell/Rail.tsx';
+const APP_SHELL = 'pmo-portal/App.tsx';
+const TEXT_SIZE = 'pmo-portal/src/hooks/useTextSize.ts';
+const preferenceFiles = [PROFILE, ACCOUNT, DEFERRED, CONTEXT_BAR, RAIL, APP_SHELL];
+
+function scanPreferences(edits = {}, files = preferenceFiles) {
+  const reader = makeReader();
+  const read = (file) => edits[file] ? edits[file](reader.read(file) ?? '') : reader.read(file);
+  const result = run({ reader: { ...reader, read, exists: (file) => read(file) !== null }, files });
+  assert.deepEqual(result.errors, []);
+  return result;
+}
+
+function replaceSource(source, search, replacement) {
+  assert.ok(source.includes(search), `mutation target missing: ${search}`);
+  return source.replace(search, replacement);
+}
+
+test('the live preference bindings prove each definition and the same two controls at all three lazy account menu mounts', () => {
+  const result = scanPreferences();
+  assert.deepEqual(result.staleBindings, []);
+  const preferences = result.records.filter((r) => r.preference);
+  const count = (name) => preferences.filter((r) => r.preference === name).length;
+  assert.deepEqual([count('language'), count('theme'), count('text-size')], [1, 4, 5]);
+  assert.ok(preferences.every((r) => r.status === 'ok' && r.rule === 'governed-preference'));
+  assert.ok(preferences.every((r) => !Object.hasOwn(r, 'accepted')));
+  const sizes = preferences.filter((r) => r.preference === 'text-size');
+  assert.ok(sizes.every((r) => r.values.join('/') === 'default/large/larger' && r.dependsOn.includes(TEXT_SIZE)));
+  assert.ok(sizes.find((r) => r.file === ACCOUNT).via.includes('generated'));
+  for (const file of [CONTEXT_BAR, RAIL, APP_SHELL]) {
+    const mounted = preferences.filter((r) => r.file === file);
+    assert.equal(mounted.length, 2);
+    assert.ok(mounted.every((r) => r.dependsOn.includes(ACCOUNT) && r.dependsOn.includes(DEFERRED)));
+  }
+  assert.equal(result.records.find((r) => r.file === ACCOUNT && r.keys.includes('effectiveRole')).status, 'unknown');
+  assert.ok(!result.records.some((r) => r.file === DEFERRED || r.component === 'Menu.RadioItem' || r.component === 'SettingRow'));
+});
+
+test('a preference cannot become free text, or take a growing record selector', () => {
+  for (const [control, options] of [
+    ['TextField', 'languageOptions'],
+    ['Combobox', 'languageOptions'],
+    ['SelectField', "useProjects().data.map((project) => ({ value: project.id, label: project.name }))"],
+  ]) {
+    const { records } = scanPreferences({
+      [PROFILE]: (source) => source.replace(/<SelectField(\s+label=\{t\('profileSettings\.language\.label'[\s\S]*?)options=\{languageOptions\}/, `<${control}$1options={${options}}`),
+    });
+    const language = records.find((r) => r.preference === 'language');
+    assert.equal(language?.status, 'invalid');
+    assert.equal(language.rule, control === 'SelectField' ? 'wrong-preference-source' : 'wrong-preference-control');
+  }
+});
+
+test('preference values must match their source type and generated radio items must forward the source value', () => {
+  for (const edits of [
+    { [ACCOUNT]: (source) => replaceSource(source, "['default', 'large', 'larger']", "['default', 'large', 'enormous']") },
+    { [ACCOUNT]: (source) => replaceSource(source, "['default', 'large', 'larger']", "[{ value: 'default' }, { value: 'large' }, { value: 'larger' }]") },
+    { [ACCOUNT]: (source) => replaceSource(source, 'const zoom =', "const TEXT_SIZES = ['default', 'large', 'enormous']; const zoom =") },
+    { [ACCOUNT]: (source) => replaceSource(source, 'key={size} value={size}', 'key={size} value={textSizeLabel(size)}') },
+    { [TEXT_SIZE]: (source) => replaceSource(source, "'default' | 'large' | 'larger'", "'default' | 'large' | 'enormous'") },
+    { [ACCOUNT]: (source) => replaceSource(source, '<Menu.RadioItem value="dark"', '<Menu.RadioItem value="system"') },
+  ]) {
+    const result = scanPreferences(edits);
+    assert.ok(result.records.some((r) => r.file === ACCOUNT && r.status === 'invalid' && r.rule === 'wrong-preference-values'));
+  }
+});
+
+test('matching uses data bindings instead of labels or lines and detects a writer that rewrites the selected value', () => {
+  const moved = scanPreferences({ [PROFILE]: (source) => '\n\n' + source.replaceAll('Interface language', 'Translated copy') });
+  assert.equal(moved.records.find((r) => r.preference === 'language')?.status, 'ok');
+  const drift = scanPreferences({ [PROFILE]: (source) => replaceSource(source, 'setLanguageChoice(value as LocaleChoice)', 'setLanguageChoice(value.trim() as LocaleChoice)') });
+  assert.equal(drift.records.find((r) => r.preference === 'language')?.rule, 'wrong-preference-writer');
+  const missing = scanPreferences({ [PROFILE]: (source) => source.replace(/<SelectField\s+label=\{t\('profileSettings\.language\.label'[\s\S]*?\/>/, '') });
+  assert.deepEqual(missing.staleBindings.map((b) => b.key), ['languageChoice']);
+  assert.ok(!missing.records.some((r) => r.preference === 'language'));
+});
+
+test('new preference inputs remain visible and ambiguous matches fail', () => {
+  const extra = 'pmo-portal/pages/NewPreferences.tsx';
+  const control = '<input value={languageChoice} onChange={setLanguageChoice} />';
+  const result = scanPreferences({ [extra]: () => `const NewPreferences = () => ${control}` }, [...preferenceFiles, extra]);
+  assert.equal(result.records.find((r) => r.file === extra)?.rule, 'unregistered-preference');
+  assert.equal(result.records.find((r) => r.file === extra)?.status, 'unknown');
+  const duplicate = scanPreferences({ [PROFILE]: (source) => source + `\nconst More = () => ${control};\n` });
+  assert.equal(duplicate.records.filter((r) => r.rule === 'ambiguous-preference-binding').length, 2);
+});
+
+test('a direct account menu import links its controls even when only the consumer is scanned', () => {
+  const file = 'pmo-portal/pages/NewPreferences.tsx';
+  const result = scanPreferences({
+    [file]: () => `import { AccountMenu as Menu } from '../src/components/shell/AccountMenu';
+      const NewPreferences = () => <Menu />;`,
+  }, [file]);
+  assert.deepEqual(result.records.map((r) => r.preference), ['theme', 'text-size']);
+  assert.ok(result.records.every((r) => r.status === 'ok' && r.definitionFile === ACCOUNT));
+});
+
+test('a lazy preference mount requires a rendered component fed by the real dynamic import', () => {
+  const result = scanPreferences({
+    [DEFERRED]: (source) => replaceSource(source, 'module.AccountMenu', 'module.OtherMenu'),
+  });
+  for (const file of [CONTEXT_BAR, RAIL, APP_SHELL]) {
+    const uses = result.records.filter((r) => r.file === file && r.preference);
+    assert.equal(uses.length, 2);
+    assert.ok(uses.every((r) => r.status === 'unknown' && r.rule === 'preference-mount-unresolved'));
+  }
+});
+
+test('a changed text-size vocabulary reaches the profile and all lazy mounts', () => {
+  const result = run({ changed: [TEXT_SIZE] });
+  const sizes = result.records.filter((r) => r.preference === 'text-size');
+  assert.deepEqual(sizes.map((r) => r.file).sort(), [PROFILE, ACCOUNT, CONTEXT_BAR, RAIL, APP_SHELL].sort());
+  for (const r of sizes) assert.ok(result.affectedRecords.includes(`${r.file}:${r.line}`));
+});
