@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
@@ -55,7 +55,15 @@ export const ManpowerNeedForm: React.FC<{ onClose: () => void }> = ({ onClose })
   });
   const workOrders = useCrewWorkOrders(Boolean(form.values.project));
   const choose = (label: string) => ({ value: '', label });
-  const projectWorkOrders = (workOrders.data ?? []).filter((w) => w.project_id === form.values.project);
+  const projectWorkOrders = useMemo(
+    () => (workOrders.data ?? []).filter((w) => w.project_id === form.values.project),
+    [workOrders.data, form.values.project],
+  );
+  const workOrderOptions = useMemo<ComboboxOption[]>(() => [
+    { value: '', label: t('crews:manpower.noWorkOrder', 'Whole project') },
+    ...projectWorkOrders.map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} ${w.title}` : w.title })),
+  ], [projectWorkOrders, t]);
+  const loadWorkOrders = useCallback(() => Promise.resolve(workOrderOptions), [workOrderOptions]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -91,12 +99,19 @@ export const ManpowerNeedForm: React.FC<{ onClose: () => void }> = ({ onClose })
             ...(positions.data ?? []).map((d) => ({ value: d.id, label: d.name }))]} />
         <TextField label={t('crews:headcount', 'Headcount')} required inputMode="numeric" {...form.fieldProps('headcount')} error={form.errors.headcount} />
         <DateField label={t('crews:manpower.neededBy', 'Needed by')} required value={form.values.neededBy} onChange={(v) => form.setValue('neededBy', v)} />
-        <SelectField label={t('crews:workOrder', 'Work order')} value={form.values.workOrder} onChange={(v) => form.setValue('workOrder', v)}
+        <Combobox searchSurface="work-order-picker" module="crews" id="manpower-work-order"
+          label={t('crews:workOrder', 'Work order')} value={form.values.workOrder}
+          selectedOption={workOrderOptions.find((o) => o.value === form.values.workOrder) ?? null}
+          onChange={(v) => form.setValue('workOrder', v)} loadOptions={loadWorkOrders}
           disabled={!form.values.project}
+          statusOverride={!form.values.project ? undefined : workOrders.isPending ? 'loading' : workOrders.isError ? 'error' : undefined}
+          onRetry={() => void workOrders.refetch()}
           {...workOrdersState}
           helper={!form.values.project ? t('crews:manpower.workOrderNeedsProject', 'Choose a project first.') : workOrdersState.helper}
-          options={[choose(t('crews:manpower.noWorkOrder', 'Whole project')),
-            ...projectWorkOrders.map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} ${w.title}` : w.title }))]} />
+          clearable onClear={() => form.setValue('workOrder', '')}
+          placeholder={t('crews:manpower.noWorkOrder', 'Whole project')}
+          searchPlaceholder={t('crews:searchWorkOrders', 'Search work orders…')}
+          noun={t('crews:workOrderNoun', 'work order')} nounPlural={t('crews:workOrderNounPlural', 'work orders')} />
         <CrewChoice label={t('crews:manpower.crew', 'Crew')} value={form.values.crew} onChange={(v) => form.setValue('crew', v)}
           {...crewsState} optional placeholder={t('crews:manpower.noCrew', 'Any crew')}
           crews={(crews.data ?? []).filter((c) => !c.archived_at)} />

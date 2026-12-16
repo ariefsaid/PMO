@@ -153,6 +153,40 @@ describe('attendance tick screen (#2528)', () => {
     expect(screen.queryByText("Couldn't load the roster")).toBeNull();
   });
 
+  it('searches the full rostered crew list and switches the tick roster by the saved crew id', async () => {
+    const user = userEvent.setup();
+    h.roster = {
+      data: [
+        {
+          crew_id: 'c1', crew_code: 'CR-1', crew_name: 'Crew one', field_controller_id: 'fc1', roles: [], shortfall: 0,
+          members: [{ worker_id: 'w1', display_name: 'Ana', kind: 'own', has_login: true, standard_role_id: null, off_rotation: false }],
+        },
+        {
+          crew_id: 'c2', crew_code: 'CR-2', crew_name: 'Crew two', field_controller_id: 'fc1', roles: [], shortfall: 0,
+          members: [{ worker_id: 'z1', display_name: 'Zaki', kind: 'own', has_login: true, standard_role_id: null, off_rotation: false }],
+        },
+      ],
+      isPending: false, isError: false, refetch: vi.fn(),
+    };
+    renderAt();
+    const picker = screen.getByRole('combobox', { name: /^Crew/ });
+    await user.click(picker);
+    const search = await screen.findByRole('combobox', { name: /Search crews/ });
+    expect(await screen.findByRole('option', { name: /CR-1 · Crew one/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /CR-2 · Crew two/ })).toBeInTheDocument();
+    await user.type(search, 'CR-2');
+    expect(screen.queryByRole('option', { name: /CR-1 · Crew one/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: /CR-2 · Crew two/ }));
+    expect(picker).toHaveTextContent('CR-2 · Crew two');
+    expect(screen.getByRole('row', { name: /Zaki/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Ana/ })).not.toBeInTheDocument();
+    await user.selectOptions(within(screen.getByRole('row', { name: /Zaki/ })).getByRole('combobox', { name: /Status for Zaki/ }), 'present');
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+    await waitFor(() => expect(h.record).toHaveBeenCalledWith(expect.objectContaining({
+      workOrderId: 'wo1', date: '2026-11-18', rows: [expect.objectContaining({ worker_id: 'z1', status: 'present' })],
+    })));
+  });
+
   it('#1126 the day defaults to the organisation\'s day, not the browser\'s', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-25T18:00:00Z'));

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
@@ -48,7 +49,7 @@ describe('AC-MPN-008 manpower need form', () => {
     await pickProject(user, 'pr1');
     expect(screen.queryByRole('option', { name: /WO-2/ })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
-    await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
+    await pickOption(screen.getByRole('combobox', { name: /Work order/ }), /WO-1 Shutdown/);
     await user.clear(screen.getByLabelText(/Headcount/));
     await user.type(screen.getByLabelText(/Headcount/), '4');
     await user.click(screen.getByRole('button', { name: 'Record need' }));
@@ -191,5 +192,50 @@ describe('AC-MPN-008 manpower need form', () => {
     expect(screen.getByText('Choose a project first.')).toBeInTheDocument();
     await pickProject(user, 'pr1');
     expect(screen.getByText('Loading…')).toBeInTheDocument();
+  });
+
+  it('searches the chosen project’s full work-order list, keeps drafts and sends the stable work-order id', async () => {
+    const user = userEvent.setup();
+    h.create.mockResolvedValue(undefined);
+    h.workOrders = idle([
+      { id: 'w1', wo_number: 'WO-1', title: 'Shutdown', project_id: 'pr1' },
+      { id: 'w2', wo_number: 'WO-2', title: 'Other', project_id: 'pr2' },
+      { id: 'w3', wo_number: 'WO-3', title: 'Tank repair', project_id: 'pr1' },
+    ]);
+    view();
+    await pickProject(user, 'pr1');
+    await user.type(screen.getByLabelText(/Note/), 'keep this draft');
+    await user.click(screen.getByRole('combobox', { name: /Work order/ }));
+    const search = await screen.findByRole('combobox', { name: /Search work orders/ });
+    expect(screen.getByRole('option', { name: 'Whole project' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'WO-3 Tank repair' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /WO-2/ })).not.toBeInTheDocument();
+    await user.type(search, 'Tank');
+    expect(screen.queryByRole('option', { name: 'WO-1 Shutdown' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'WO-3 Tank repair' }));
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('WO-3 Tank repair');
+    await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
+    await user.click(screen.getByRole('button', { name: 'Record need' }));
+    await waitFor(() => expect(h.create).toHaveBeenCalledWith(expect.objectContaining({
+      project_id: 'pr1', discipline_id: 'd1', work_order_id: 'w3', note: 'keep this draft',
+    })));
+  });
+
+  it('clears a chosen work order back to whole project and clears it when the project changes', async () => {
+    const user = userEvent.setup();
+    h.create.mockResolvedValue(undefined);
+    view();
+    await pickProject(user, 'pr1');
+    await pickOption(screen.getByRole('combobox', { name: /Work order/ }), /WO-1 Shutdown/);
+    await user.click(screen.getByRole('button', { name: 'Clear work order' }));
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('Whole project');
+    await pickOption(screen.getByRole('combobox', { name: /Work order/ }), /WO-1 Shutdown/);
+    await pickProject(user, 'pr2');
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('Whole project');
+    await user.selectOptions(screen.getByRole('combobox', { name: /Position/ }), 'd1');
+    await user.click(screen.getByRole('button', { name: 'Record need' }));
+    await waitFor(() => expect(h.create).toHaveBeenCalledWith(expect.objectContaining({
+      project_id: 'pr2', work_order_id: null,
+    })));
   });
 });

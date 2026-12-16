@@ -26,6 +26,7 @@ import type { AttendanceDayRow, RosterCrew, RosterMember } from '@/src/lib/repos
 import { addFollower, buildTickRows, initialTickState, isoWeekStart, type TickError, type TickState, type TickStatus } from '@/src/lib/attendanceTick';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { WorkOrderPicker } from './CrewPickers';
 import { useCrewErrorText } from './crewErrors';
 import { HeadCountSection } from './HeadCountSection';
@@ -404,7 +405,8 @@ export const AttendanceTick: React.FC = () => {
     if (roster.isError) void roster.refetch();
     if (day.isError) void day.refetch();
   };
-  const crews = roster.data ?? [];
+  const crews = useMemo(() => roster.data ?? [], [roster.data]);
+  const crewChoices = useMemo(() => crews.map((c) => ({ id: c.crew_id, code: c.crew_code, name: c.crew_name })), [crews]);
   const crew = crews.find((c) => c.crew_id === values.crew) ?? crews[0] ?? null;
   const canRecord = crew ? may('create', 'attendance', { currentUserId: userId, record: { field_controller_id: crew.field_controller_id, viewOnly } }) : false;
   const reports = useManagedPeople(userId);
@@ -422,8 +424,8 @@ export const AttendanceTick: React.FC = () => {
         <WorkOrderPicker id="attendance-work-order" remember value={workOrderId} onChange={(v) => setFilters({ wo: v ?? '', crew: '' })} />
         <DateField className="max-sm:[&_input]:h-11" label={t('crews:date', 'Date')} value={date} max={today} onChange={(v) => setFilter('date', v === today ? '' : v)} />
         {crews.length > 1 && (
-          <SelectField wrapperClassName="max-lg:col-span-2" label={t('crews:crew', 'Crew')} value={crew?.crew_id ?? ''} onChange={(v) => setFilter('crew', v)}
-            options={crews.map((c) => ({ value: c.crew_id, label: `${c.crew_code} · ${c.crew_name}` }))} />
+          <CrewChoice className="max-lg:col-span-2" label={t('crews:crew', 'Crew')} value={crew?.crew_id ?? ''}
+            onChange={(v) => setFilter('crew', v)} crews={crewChoices} />
         )}
       </div>
       {!workOrderId && <p className="text-sm text-muted-foreground">{t('crews:pickWorkOrderTick', 'Choose a work order to record its crew\'s day')}</p>}
