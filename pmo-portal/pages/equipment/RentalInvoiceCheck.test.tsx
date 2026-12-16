@@ -1,9 +1,9 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>> }));
+const h = vi.hoisted(() => ({ reset: vi.fn(), mutate: vi.fn(), proofUrl: vi.fn(), unproven: false, diff: '500.00', searchScope: vi.fn(), searchPages: {} as Record<string, Array<{ id: string; code: string; name: string }>> }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useRentalCheck: () => ({
   data: { rental_amount: '30000.00', deduction: '3000.00', expected_amount: '27000.00', difference: h.diff, currency: 'IDR', unproven_days: h.unproven ? ['2026-09-22'] : [], included_unproven_reason: null,
     days: [{ date: '2026-09-21', status: 'broken', proven: true, deducted: true, proofs: [{ id: 'p1', file_name: 'ticket.pdf', file_path: 'org/a/p/ticket.pdf' }] }] },
@@ -13,7 +13,8 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { equipmentAvailability
 vi.mock('@/src/hooks/useEquipmentAssetSearch', async () => {
   const React = await import('react');
   return {
-    useEquipmentAssetSearch: () => {
+    useEquipmentAssetSearch: (scope: { rentedOnly?: boolean }) => {
+      h.searchScope(scope);
       const [query, setQuery] = React.useState('');
       return {
         rows: h.searchPages[query] ?? h.searchPages[''] ?? [], status: 'ready',
@@ -63,9 +64,34 @@ describe('rental invoice check', () => {
     expect(screen.getByText(/Only an Admin or Finance user can include them/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Reason to include unproven days')).not.toBeInTheDocument();
   });
-  it('explains when the current equipment page has no rented assets', () => {
-    render(<RentalInvoiceCheck assets={[]} today="2026-09-30" monthFrom="2026-09-01" statusLabel={() => 'Broken'} />);
-    expect(screen.getByText('No rented equipment on this page')).toBeInTheDocument();
+  it('finds and checks a later rented machine when the loaded asset pages contain no rentals', async () => {
+    const later = { id: 'a-far', code: 'EQU-FAR', name: 'Far machine' };
+    h.searchPages = { '': [], far: [later] };
+    const user = userEvent.setup();
+    const props = { today: '2026-09-30', monthFrom: '2026-09-01', statusLabel: () => 'Broken' };
+    const view = render(<RentalInvoiceCheck {...props} assets={[]} />);
+
+    const machine = screen.getByRole('combobox', { name: 'Rented machine' });
+    const checkInvoice = screen.getByRole('button', { name: 'Check invoice' });
+    const invoiceAmount = screen.getByLabelText('Vendor invoice amount');
+    expect(screen.getByText('0 machines on the loaded pages. The search lists every rented machine.')).toBeInTheDocument();
+    expect(checkInvoice).toBeDisabled();
+    expect(h.searchScope).toHaveBeenCalledWith(expect.objectContaining({ rentedOnly: true }));
+    await user.type(invoiceAmount, '42');
+    await user.click(machine);
+    const picker = within(await screen.findByRole('dialog', { name: 'Rented machine' }));
+    await user.type(picker.getByRole('combobox', { name: /^search /i }), 'far');
+    await user.click(await picker.findByRole('option', { name: /EQU-FAR · Far machine/ }));
+
+    expect(machine).toHaveTextContent('EQU-FAR · Far machine');
+    h.reset.mockClear();
+    view.rerender(<RentalInvoiceCheck {...props} assets={[later]} />);
+    view.rerender(<RentalInvoiceCheck {...props} assets={[]} />);
+    expect(machine).toHaveTextContent('EQU-FAR · Far machine');
+    expect(invoiceAmount).toHaveValue('42');
+    expect(h.reset).not.toHaveBeenCalled();
+    await user.click(checkInvoice);
+    expect(h.mutate).toHaveBeenCalledWith({ assetId: later.id, from: '2026-09-01', to: '2026-09-30', invoice: '42', reason: undefined });
   });
   it('AC-EAV-014 displays the actual RPC amounts and lets Finance open the supporting proof', async () => {
     renderCheck();
