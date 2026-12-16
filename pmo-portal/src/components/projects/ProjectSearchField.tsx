@@ -22,11 +22,13 @@ export interface ProjectSearchFieldProps {
   /** Text of the optional empty choice, shown as the placeholder and the clear label. */
   noneLabel: string;
   disabled?: boolean;
+  /** A required picker has no empty choice: no clear button. */
+  required?: boolean;
   error?: React.ReactNode;
 }
 
 /** Searchable project picker for a growing list (#3553): the binding other forms copy. Optional "no project" via clear. */
-export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, error }) => {
+export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, error }) => {
   const { t } = useTranslation('meetingCreate');
   const search = useProjectSearch();
   const options = useMemo(() => search.rows.map(toOption), [search.rows]);
@@ -38,7 +40,8 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
       value={value || null}
       selectedOption={selectedOption}
       onChange={(v) => onChange(v, search.rows.find((r) => r.id === v) ?? null)}
-      clearable
+      required={required}
+      clearable={!required}
       onClear={() => onChange('', null)}
       disabled={disabled}
       error={error}

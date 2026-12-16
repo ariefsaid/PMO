@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Pipeline', short_name: null, project_code: null }] }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Pipeline', short_name: null, code: 'PL-1' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({ useDailySiteReportMutations: () => ({ save: { mutateAsync: h.save, isPending: false } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   workOrder: { list: async () => [{ id: 'w1', wo_number: 'WO-1', title: 'Pipe run', status: 'Issued' }] },
@@ -24,7 +24,8 @@ const open = async () => {
   const user = userEvent.setup();
   const onCreated = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider>);
-  await user.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'p1');
+  await user.click(screen.getByRole('combobox', { name: /Project/ }));
+  await user.click(await screen.findByRole('option', { name: /Pipeline/ }));
   await waitFor(() => expect(screen.getByRole('option', { name: /WO-1/ })).toBeInTheDocument());
   await user.selectOptions(screen.getByRole('combobox', { name: /Work order/ }), 'w1');
   return { user, onCreated };

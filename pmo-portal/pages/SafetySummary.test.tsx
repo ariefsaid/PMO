@@ -5,20 +5,20 @@ import { MemoryRouter } from 'react-router';
 import React from 'react';
 
 /** #2596 FR-DSF-011..013: hidden figures say why and never read 0; a count opens the rows behind it. */
-const h = vi.hoisted(() => ({ summary: null as unknown, kinds: [] as unknown[], enabled: { data: true as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() } }));
+const h = vi.hoisted(() => ({ summary: null as unknown, kinds: [] as unknown[], projects: [] as Array<string | null>, enabled: { data: true as boolean | undefined, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.enabled }));
 vi.mock('@/src/hooks/useSafetyTargets', () => ({ useSafetyTargets: () => ({ data: { workedMinutes: 1800, safeMinutes: null, lostTimeIncidents: 0 }, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
-  useSafetySummary: () => ({ data: h.summary, isPending: false, isError: false, refetch: vi.fn() }),
+  useSafetySummary: (project: string | null) => { h.projects.push(project); return { data: h.summary, isPending: false, isError: false, refetch: vi.fn() }; },
   useSafetySummaryDetail: (kind: string | null) => { h.kinds.push(kind); return { data: [{ date: '2026-03-12', work_order_id: 'w1', ref_id: null, label: '3' }], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Pipeline' }] }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Pipeline', short_name: null, code: 'PL-1' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 
 import SafetySummary from './SafetySummary';
 
 const base = { month: '2026-03-01', timezone: 'Asia/Jakarta', projectId: null, workedMinutes: 1200, safeMinutes: 600, lostTimeIncidents: 1, recordableIncidents: 0, nearMisses: 2, toolboxTalks: 4, completeDays: 3, daysWithoutRecord: 1, hidden: {} };
 const renderAt = (url = '/safety') => render(<MemoryRouter initialEntries={[url]}><SafetySummary /></MemoryRouter>);
-beforeEach(() => { h.enabled.data = true; h.enabled.isError = false; h.summary = base; h.kinds.length = 0; });
+beforeEach(() => { h.enabled.data = true; h.enabled.isError = false; h.summary = base; h.kinds.length = 0; h.projects.length = 0; });
 
 describe('SafetySummary', () => {
   it('retries a failed module setting instead of saying safety is disabled', async () => {
@@ -82,6 +82,19 @@ describe('SafetySummary', () => {
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Date', 'Record', 'Work order']);
     expect(within(table).getByRole('link', { name: 'Work order' })).toHaveAttribute('href', '/work-orders/w1');
     expect(h.kinds.at(-1)).toBe('days_without_record');
+  });
+
+  it('#3554 the project picker starts on All projects, narrows to one project and clears back to all', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('All projects');
+    expect(h.projects.at(-1)).toBeNull();
+    await user.click(screen.getByRole('combobox', { name: 'Project' }));
+    await user.click(await screen.findByRole('option', { name: /Pipeline/ }));
+    expect(h.projects.at(-1)).toBe('p1');
+    await user.click(screen.getByRole('button', { name: 'Clear project' }));
+    expect(h.projects.at(-1)).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('All projects');
   });
 
   it('AC-DSF-014 the client view holds figures only: no project picker, no drill-down', () => {

@@ -5,7 +5,7 @@ import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/bloc
 import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useCrewWorkOrders, useCrews } from '@/src/hooks/useCrews';
 import { useManpowerMutations } from '@/src/hooks/useManpowerNeeds';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -17,7 +17,7 @@ export const ManpowerNeedForm: React.FC<{ onClose: () => void }> = ({ onClose })
   const writeError = useManpowerErrorText();
   const { toast } = useToast();
   const { create } = useManpowerMutations();
-  const projects = useProjectPickerOptions();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const positions = useCostDisciplines();
   const crews = useCrews();
   const workOrders = useCrewWorkOrders();
@@ -54,10 +54,9 @@ export const ManpowerNeedForm: React.FC<{ onClose: () => void }> = ({ onClose })
       onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty} submitDisabled={!form.isComplete || noPositions}
       submitError={submitError}>
       <FormGrid>
-        <SelectField label={t('crews:manpower.project', 'Project')} required value={form.values.project}
-          onChange={(v) => { form.setValue('project', v); form.setValue('workOrder', ''); }}
-          options={[choose(t('crews:manpower.chooseProject', 'Choose a project')),
-            ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
+        <ProjectSearchField label={t('crews:manpower.project', 'Project')} required value={form.values.project} selected={pickedProject}
+          onChange={(v, picked) => { setPickedProject(picked); form.setValue('project', v); form.setValue('workOrder', ''); }}
+          noneLabel={t('crews:manpower.chooseProject', 'Choose a project')} />
         <SelectField label={t('crews:manpower.position', 'Position')} required value={form.values.position} onChange={(v) => form.setValue('position', v)}
           helper={noPositions ? t('crews:manpower.noPositions', 'No positions yet. An Admin adds them on the Cost disciplines screen.') : undefined}
           options={[choose(t('crews:manpower.choosePosition', 'Choose a position')),
