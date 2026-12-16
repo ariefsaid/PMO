@@ -93,6 +93,20 @@
   "form": {
     "addLine": "Add item",
     "back": "Material requests",
+    "blocked": {
+      "crumb": "New request",
+    "destination": "Choose where the material goes.",
+      "generic": "Complete the required fields.",
+      "item": "Choose an item on every line.",
+      "lines": "Fix the items marked above.",
+      "locationsFailed": "Delivery locations didn't load. Retry above.",
+      "locationsLoading": "Loading the delivery locations…",
+      "neededBy": "Choose the date you need it.",
+      "noLocation": "This project has no delivery location yet.",
+      "plan": "Waiting for the planned quantities to load.",
+      "project": "Choose a project first.",
+      "workOrder": "Choose a work order."
+    },
     "chooseDestination": "Choose a location",
     "chooseItem": "Choose an item",
     "chooseProject": "Choose a project to see its work orders.",

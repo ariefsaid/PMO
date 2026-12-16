@@ -383,6 +383,13 @@ describe('#3557 the new total is shown against each applicable limit', () => {
 });
 
 describe('raise a material request', () => {
+  it('#3551 before a project is chosen Send says why it is unavailable, and the page has no Back button beside the breadcrumb', () => {
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+    expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('Choose a project first.');
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Choose a project first.');
+    expect(screen.queryByRole('button', { name: /^Back/ })).not.toBeInTheDocument();
+  });
   it.each([
     ['standard', 'From usage standards'], ['adjusted', 'Adjusted by the planner'], ['allowance', 'From material allowance'], ['none', 'No plan'],
   ])('AC-CUS-008 the form names where the plan figure %s comes from', async (source, label) => {
@@ -525,6 +532,8 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'true');
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('Loading the delivery locations…');
+      expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Loading the delivery locations…');
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
     });
@@ -536,6 +545,7 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByText("Couldn't load delivery locations")).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent("Delivery locations didn't load. Retry above.");
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
     });
@@ -547,6 +557,7 @@ describe('raise a material request', () => {
       await open();
       expect(screen.getByText(/no site, yard or staging location yet/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
+      expect(screen.getByTestId('mrq-send-reason')).toHaveTextContent('This project has no delivery location yet.');
       expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
       expect(h.submit.mutateAsync).not.toHaveBeenCalled();
     });
