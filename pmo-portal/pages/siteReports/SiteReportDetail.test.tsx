@@ -259,7 +259,7 @@ describe('site report record — walk fixes', () => {
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
     const user = userEvent.setup();
     await user.click(picker);
-    const popup = within(await screen.findByRole('dialog', { name: 'Contract item', exact: true }));
+    const popup = within(await screen.findByRole('dialog', { name: /^Contract item$/ }));
     const search = await popup.findByRole('combobox', { name: 'Search contract items' });
     await user.type(search, 'Late valve');
     const match = await popup.findByRole('option', { name: 'V-26 · Late valve' });
@@ -289,7 +289,7 @@ describe('site report record — walk fixes', () => {
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
     const failure = await screen.findByText("Couldn't load saved contract items.", { selector: '[role="alert"]' }, { timeout: 10_000 });
     expect(picker).toHaveTextContent('Contract item unavailable');
-    const note = screen.getByRole('textbox', { name: 'Note', exact: true });
+    const note = screen.getByRole('textbox', { name: /^Note$/ });
     await userEvent.type(note, 'Checked on site');
     await userEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(picker).toHaveTextContent('W-1 · Weld'), { timeout: 10_000 });
@@ -322,9 +322,9 @@ describe('site report record — walk fixes', () => {
     h.detail = { ...make('draft'), consumables: [{ id: 'c1', stock_item_id: 'si1', quantity: 1, work_order_line_id: null } as never] };
     renderPage();
     const user = userEvent.setup();
-    const picker = await screen.findByRole('combobox', { name: 'Stock item', exact: true });
+    const picker = await screen.findByRole('combobox', { name: /^Stock item$/ });
     await user.click(picker);
-    const popup = within(await screen.findByRole('dialog', { name: 'Stock item', exact: true }));
+    const popup = within(await screen.findByRole('dialog', { name: /^Stock item$/ }));
     await user.type(await popup.findByRole('combobox', { name: /search/i }), 'black');
     const material = await popup.findByRole('option', { name: /4 in black/ }, { timeout: 10_000 });
     expect(popup.queryByRole('option', { name: /galvanised/ })).toBeNull();
@@ -406,9 +406,9 @@ describe('site report record', () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
     const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
-    const welded = (await within(table).findByRole('cell', { name: 'Weld', exact: true })).closest('tr')!;
+    const welded = (await within(table).findByRole('cell', { name: /^Weld$/ })).closest('tr')!;
     for (const name of ['Code', 'Name', 'Quantity', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
-    expect(within(welded).getByRole('cell', { name: 'm', exact: true })).toBeInTheDocument();
+    expect(within(welded).getByRole('cell', { name: /^m$/ })).toBeInTheDocument();
     expect(h.getItems).toHaveBeenCalledWith('w1', ['l1', 'l2']);
     expect(h.searchItems).not.toHaveBeenCalled();
     expect(h.allItemsRead).not.toHaveBeenCalled();
