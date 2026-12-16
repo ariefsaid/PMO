@@ -11,10 +11,12 @@ import React, {
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { Icon } from '@/src/components/blocks/Icon';
 import { formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 import { FieldError } from '@/src/components/blocks/form';
 import { formControlShell } from '@/src/components/shadcn/input';
+import { searchWords } from '@/src/lib/searchWords';
 import { trackSearchResultSelected, trackSearchRetried } from '@/src/lib/analytics';
 import { searchOutcomeOf, useSearchOutcomeOnce } from '@/src/lib/analytics/searchProducers';
 
@@ -117,6 +119,11 @@ export interface ComboboxProps {
   compact?: boolean;
   /** Keep the label as the accessible name only, for a picker whose caption sits beside it (a filter bar). */
   hideLabel?: boolean;
+  /**
+   * On a phone the open list opens in the page flow under the field and pushes the next fields down, instead of floating
+   * over them: a dependent field below (a work order under its project) stays in view and reachable. Wider screens float as usual.
+   */
+  inlineOnPhone?: boolean;
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -127,6 +134,11 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 // filtered set and stops once it has this many matches, so option #1000 is still
 // reachable by typing. Server-search mode owns its own page size, so it is not capped.
 const MAX_RENDERED_OPTIONS = 100;
+
+/** The list floats in a portal on <body>, or, on a phone for a picker that asks to open in the page flow, inside the in-flow host. */
+const PopupHost: React.FC<{ host: HTMLElement | null; children: React.ReactNode }> = ({ host, children }) => (
+  <BaseCombobox.Portal container={host ?? undefined}>{children}</BaseCombobox.Portal>
+);
 
 export const Combobox: React.FC<ComboboxProps> = ({
   label,
@@ -155,8 +167,12 @@ export const Combobox: React.FC<ComboboxProps> = ({
   hideLabel,
   searchSurface,
   module,
+  inlineOnPhone,
 }) => {
   const { t } = useTranslation();
+  const narrow = useIsNarrow();
+  const inline = Boolean(inlineOnPhone) && narrow;
+  const [inlineHost, setInlineHost] = useState<HTMLElement | null>(null);
   // Callers pass the English noun; the picker's own copy reads it in the reader's language.
   const NOUNS: Record<string, string> = {
     option: t('combobox.noun.option', 'option'),
@@ -220,12 +236,13 @@ export const Combobox: React.FC<ComboboxProps> = ({
   // sides so "new york" matches it (#684).
   const normalizeForSearch = (s: string) => s.toLowerCase().replace(/_/g, ' ');
 
+  // #3581: every typed word must appear somewhere in the name, its line or its extra terms, in any order
+  // ("spk-118 basement", "cement 50 kg"). One word behaves as before. Same word rule as the server searches.
   const filter = useCallback((o: ComboboxOption, query: string) => {
-    const q = normalizeForSearch(query.trim());
-    if (!q) return true;
-    return normalizeForSearch(o.label).includes(q)
-      || !!(o.sub && normalizeForSearch(o.sub).includes(q))
-      || !!o.searchTerms?.some((term) => normalizeForSearch(term).includes(q));
+    const words = searchWords(normalizeForSearch(query));
+    if (!words.length) return true;
+    const haystack = [o.label, o.sub ?? '', ...(o.searchTerms ?? [])].map(normalizeForSearch);
+    return words.every((word) => haystack.some((text) => text.includes(word)));
   }, []);
 
   // How many options match the query in TOTAL (not just the rendered page), so the
@@ -372,7 +389,22 @@ export const Combobox: React.FC<ComboboxProps> = ({
             {selected ? (
               <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 {selected.initials && <Avatar name={selected.label} initials={selected.initials} size="xs" decorative />}
-                <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
+                    option row; a longer specification takes its own muted line, so two records with one name still differ. */}
+                {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
+                  // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).
+                  <span className="flex w-0 min-w-0 flex-1 flex-col py-0.5">
+                    <span className="truncate">{selected.label}</span>
+                    <span className="truncate text-muted-foreground">{selected.sub}</span>
+                  </span>
+                ) : selected.sub ? (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                    <span className="max-w-[50%] shrink-0 truncate text-muted-foreground">{selected.sub}</span>
+                  </>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                )}
               </span>
             ) : (
               <span className="min-w-0 flex-1 truncate text-left text-muted-foreground">{placeholder}</span>
@@ -404,8 +436,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
         <FieldError id={errId}>{error}</FieldError>
         {helper && !error && <span id={helpId} className="text-control text-muted-foreground">{helper}</span>}
 
-        <BaseCombobox.Portal>
-          <BaseCombobox.Positioner align="start" sideOffset={5} collisionPadding={8} className="z-[820]">
+        {inline && <div ref={setInlineHost} data-testid="combobox-inline-host" />}
+        <PopupHost host={inline ? inlineHost : null}>
+          <BaseCombobox.Positioner align="start" sideOffset={5} collisionPadding={8} className={cn('z-[820]', inline && '!static !mt-1 !w-full !transform-none')}>
             <BaseCombobox.Popup
               ref={popupRef}
               aria-labelledby={labelId}
@@ -417,6 +450,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 // Loading, error and empty states keep the field's width.
                 hasOptions ? 'w-max min-w-[var(--anchor-width)] max-w-[min(480px,calc(100vw-16px))]' : 'w-[var(--anchor-width)] max-w-[calc(100vw-16px)]',
                 'border border-border bg-popover shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]',
+                // In the page flow the list is exactly as wide as the field.
+                inline && '!w-full !min-w-0 !max-w-full',
               )}
             >
               <div className="flex items-center gap-2 border-b border-border px-3 py-2">
@@ -576,7 +611,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
               )}
             </BaseCombobox.Popup>
           </BaseCombobox.Positioner>
-        </BaseCombobox.Portal>
+        </PopupHost>
       </BaseCombobox.Root>
     </div>
   );

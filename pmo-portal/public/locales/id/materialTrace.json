@@ -1,0 +1,48 @@
+{
+  "docUnreadable": "Anda tidak dapat membuka dokumen pengiriman, jadi jumlah yang terkirim tidak ditampilkan.",
+  "holder": {
+    "approver": "Di tangan penyetuju",
+    "done": "Terkirim pada {{date}}",
+    "keeperPost": "Di tangan penjaga gudang untuk membukukan pengiriman",
+    "keeperSend": "Di tangan penjaga gudang untuk memilih gudang dan mengirim",
+    "requester": "Di tangan {{name}}, peminta, untuk dikirim ke persetujuan",
+    "stopped": "Berhenti: {{status}}"
+  },
+  "late_one": "Terlambat {{count}} hari: dibutuhkan {{date}}",
+  "late_other": "Terlambat {{count}} hari: dibutuhkan {{date}}",
+  "lines": {
+    "delivered": "Terkirim",
+    "full": "Lengkap",
+    "outstanding": "Sisa",
+    "over": "Lebih {{qty}}",
+    "short": "Kurang {{qty}}",
+    "toSend": "Akan dikirim"
+  },
+  "purchases": {
+    "error": "Pembelian belum dapat dibaca. Buka Pengadaan di proyek untuk melihatnya.",
+    "loading": "Mencari pembelian…",
+    "none": "Tidak ada pembelian yang dapat Anda lihat untuk barang ini di proyek ini.",
+    "orders": "memesan {{amount}} {{item}}",
+    "receivedGap": "Barang yang sudah diterima untuk suatu pembelian tampil di pembelian itu sendiri.",
+    "title": "Pembelian barang ini di proyek ini",
+    "thisWorkOrder": "$t(common:terms.clientWorkOrder) ini"
+  },
+  "short_one": "{{count}} barang datang kurang. Bagian Barang menunjukkan sisanya.",
+  "short_other": "{{count}} barang datang kurang. Bagian Barang menunjukkan sisanya.",
+  "since": {
+    "days_one": "Sejak {{date}}, {{count}} hari",
+    "days_other": "Sejak {{date}}, {{count}} hari",
+    "today": "Sejak hari ini"
+  },
+  "stage": {
+    "approval": "Persetujuan",
+    "receive": "Lokasi menerima",
+    "request": "Diajukan",
+    "send": "Penjaga gudang mengirim"
+  },
+  "title": "Posisi sekarang",
+  "list": {
+    "late_one": "Terlambat {{count}} hari",
+    "late_other": "Terlambat {{count}} hari"
+  }
+}

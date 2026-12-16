@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
-import { trackFormOutcome } from '@/src/lib/analytics';
+import { trackFormClosed, trackFormOutcome, trackFormStarted } from '@/src/lib/analytics';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -177,6 +177,13 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
     if (!open) cancellationReportedRef.current = false;
   }, [open]);
 
+  // Eligible start and unexplained exit (#3584). Analytics only: no form behaviour depends on it.
+  useEffect(() => {
+    if (!open || !formSurface || !module) return;
+    trackFormStarted(formSurface, module);
+    return () => trackFormClosed(formSurface, module);
+  }, [open, formSurface, module]);
+
   const closeAsCancelled = useCallback(() => {
     if (!cancellationReportedRef.current && formSurface && module) {
       cancellationReportedRef.current = true;
@@ -344,7 +351,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
                           <p className="text-control">{visibleSaveError.action}</p>
                         )}
                         <p className="text-control text-muted-foreground">
-                          {t('entityForm.nothingSaved', 'Nothing was saved: your entries are still here.')}
+                          {/* The key keeps its old name: check:i18n refuses a new key in common.json. The line says only what the modal knows. */}
+                          {t('entityForm.nothingSaved', 'Your entries are still here.')}
                         </p>
                       </div>
                     </div>

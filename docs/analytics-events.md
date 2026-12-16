@@ -87,7 +87,7 @@ the non-search-used UI producers are still pending central integration.
 | `search_outcome` | Distinguish results, zero matches, unavailable counts and failures | `search_surface`, `module`, `result_state` (`matches`\|`no_matches`\|`unknown_count`\|`failed`), `result_count` only when known (0 for no matches, 1–100,000 for matches) |
 | `search_result_selected` | Count chosen results without identifying which result | `search_surface`, `module` |
 | `search_retried` | Count each repeated lookup attempt | `search_surface`, `module` |
-| `form_outcome` | Distinguish draft saves, cancellation, recovery, completion and unexplained exit | `form_surface`, `module`, `outcome` (`draft_saved`\|`cancelled`\|`recovered`\|`completed`\|`unexplained_exit`) |
+| `form_outcome` | Distinguish draft saves, cancellation, recovery, completion and unexplained exit | `form_surface`, `module`, `outcome` (`started`\|`draft_saved`\|`cancelled`\|`recovered`\|`completed`\|`unexplained_exit`) |
 | `form_retried` | Count each repeated save or send after a shown failure | `form_surface`, `module` |
 
 `search_used` remains the existing debounced intent signal and event/property names are unchanged.
@@ -98,6 +98,12 @@ failures or result selection; the new outcome events are not yet emitted by UI c
 recovery, successful completion or unexplained exits because those transitions are handled by the
 owning page/modal callbacks. Central verification must wire these boundaries before requesting
 PostHog receipt. No dashboard tile is provisioned for these events yet.
+
+**Reading them (#3584).** `node scripts/posthog/friction-signals.mjs --since 7d --from <release> --to <release>`
+prints search and form outcomes per release and cohort (synthetic, demo, customer, unattributed), with
+sample sizes. A rate under 30 events is `unknown`. A flag means "investigate", never "confused": a
+repeat search that ends in a selection is deliberation. `form_outcome` has no start event, so form
+rates divide by `form_outcome` `started`, which `EntityFormModal` sends once when a dialog with reviewed ids opens. It sends `unexplained_exit` when the dialog goes away and no ending outcome (`completed`, `cancelled`, `draft_saved`) was reported. A form that is not a modal sends neither.
 
 **`empty_state_seen` coverage note (FIX 1, 2026-07-13):** the shared boundary lives in `ListState.tsx`
 and is opt-in (`stateId`/`role`/`module` all required to fire). It is currently wired only at the 5

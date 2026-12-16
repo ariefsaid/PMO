@@ -50,9 +50,11 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
   const { t } = useTranslation('materialRequests');
   const [open, setOpen] = React.useState(false);
   const loc = getNumberLocale();
-  const figure = (n: number | undefined) => n === undefined ? '—' : <span>{formatQuantity(String(n), loc)}{unit && <span className="text-muted-foreground"> {unit}</span>}</span>;
+  // #3589: the number never breaks, but a long unit wraps under it inside its own column instead of running into the next one.
+  const figure = (n: number | undefined) => n === undefined ? '—' : <span className="min-w-0 break-words" data-testid="mrq-figure">
+    <span className="whitespace-nowrap">{formatQuantity(String(n), loc)}</span>{unit && <span className="text-muted-foreground"> {unit}</span>}</span>;
   const label = 'text-control text-muted-foreground';
-  const value = 'flex min-h-11 items-center whitespace-nowrap text-group font-medium tabular-nums text-foreground';
+  const value = 'flex min-h-11 min-w-0 items-center text-group font-medium tabular-nums text-foreground';
   return (
     <div className="space-y-2">
       {/* Labels on row 1, figures on row 2, captions on row 3: a label that wraps never moves its figure off the shared baseline. */}

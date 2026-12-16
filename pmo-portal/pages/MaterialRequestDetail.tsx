@@ -16,6 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings, useMaterialRequest, useMaterialRequestMutations, useStepPins, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
@@ -29,6 +30,9 @@ import { RequestStatusPill, RequestWorkOrder, StepStatusPill } from './materialR
 import { useLabels, useRefusalText, useUserNames } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { ManifestNumber } from './materialRequests/ManifestNumber';
+import { RequestTrace } from './materialRequests/RequestTrace';
+import { useRequestDocument } from './materialRequests/useRequestDocument';
+import { lineDelivery } from './materialRequests/traceRules';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
@@ -48,6 +52,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   // still loading when the dialog opens suspends the route and re-mounts this page, losing the open dialog (#2685, SPA arrival).
   const { t } = useTranslation(['materialRequests', 'stock']);
   const { t: tc } = useTranslation('common');
+  const { t: tt } = useTranslation('materialTrace');
   const { requestId } = useParams();
   const navigate = useNavigate();
   const returnState = useLocation().state as Record<string, unknown> | null;
@@ -84,6 +89,7 @@ const MaterialRequestDetailPage: React.FC = () => {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [source, setSource] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const { doc } = useRequestDocument({ transferDocumentId: r?.transferDocumentId ?? null });
 
   if (q.isPending) return <ListState variant="loading" rows={4} />;
   const req = q.data;
@@ -123,6 +129,20 @@ const MaterialRequestDetailPage: React.FC = () => {
     { key: 'plan', header: t('form.figures.plan', 'Plan'), align: 'num', size: 136, cell: (l) => qty(l.planQty, l) },
     { key: 'prior', header: t('form.figures.prior', 'Requested before'), align: 'num', size: 152, cell: (l) => (l.planQty === null ? null : qty(l.priorQty ?? 0, l)) },
     { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
+    // #3589: what the transfer document carries for the item, then what is still owed once it is posted, in words as well as figures.
+    ...(doc && doc.status !== 'Cancelled' ? [
+      { key: 'delivered', header: doc.status === 'Draft' ? tt('lines.toSend', 'To send') : tt('lines.delivered', 'Delivered'), align: 'num', size: 136, cell: (l: RequestLine) => qty(lineDelivery(l, doc).onDocument, l) },
+      ...(doc.status === 'Posted' ? [{ key: 'outstanding', header: tt('lines.outstanding', 'Outstanding'), align: 'num', size: 152, cell: (l: RequestLine) => {
+        const d = lineDelivery(l, doc);
+        const amount = (n: number) => `${formatQuantity(String(n), getNumberLocale())} ${l.unitCode ?? ''}`.trim();
+        // One tinted badge in words, as the receiving model shows a backorder: colour never carries the state alone.
+        return <span data-testid="mrq-line-outstanding" className="inline-flex justify-end">
+          {d.state === 'short' ? <StatusPill variant="warn">{tt('lines.short', 'Short by {{qty}}', { qty: amount(d.outstanding ?? 0) })}</StatusPill>
+            : d.state === 'over' ? <StatusPill variant="progress">{tt('lines.over', 'Over by {{qty}}', { qty: amount((d.onDocument ?? 0) - l.quantity) })}</StatusPill>
+            : <StatusPill variant="won">{tt('lines.full', 'In full')}</StatusPill>}
+        </span>;
+      } } as Column<RequestLine>] : []),
+    ] as Column<RequestLine>[] : []),
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
   // The request's own destination is never a source: stock cannot be sent to the place it leaves from.
@@ -174,9 +194,10 @@ const MaterialRequestDetailPage: React.FC = () => {
         meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
         mobileActionsPersistent
         actions={canDecide ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>
+          // #3589: the requester's next step stays on screen on a phone too, in the same persistent bar as Approve, not in the ⋯ menu.
+          : canEdit ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button></MobileActionBar>
           : undefined}
-        primaryAction={!canDecide && canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
-          : !canDecide && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
+        primaryAction={!canDecide && !canEdit && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
           : undefined}
         menuItems={canDecide ? [] : menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
         <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
@@ -192,6 +213,7 @@ const MaterialRequestDetailPage: React.FC = () => {
 
       <RecordStack>
         {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
+        <RequestTrace req={req} waitingLine={waitingLine} requesterName={name(req.createdBy)} />
         {req.borrowing?.borrowing && <RequestBorrowingNotice borrowing={req.borrowing} />}
         {req.transferDocumentId && (
           <RecordSection title={t('detail.transfer', 'Delivery')}>

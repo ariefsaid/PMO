@@ -33,11 +33,13 @@ export interface ProjectSearchFieldProps {
   anyStage?: boolean;
   /** Keep the label for assistive tech only (a filter bar). */
   hideLabel?: boolean;
+  /** On a phone, open the list in the page flow so the field below stays in view. */
+  inlineOnPhone?: boolean;
   error?: React.ReactNode;
 }
 
 /** Searchable project picker for a growing list (#3553): the binding other forms copy. Optional "no project" via clear. */
-export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, statuses, anyStage, hideLabel, error }) => {
+export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, statuses, anyStage, hideLabel, inlineOnPhone, error }) => {
   const { t } = useTranslation('meetingCreate');
   const orgId = useAuth().currentUser?.org_id;
   const search = useProjectSearch({ statuses, anyStage });
@@ -68,6 +70,7 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
       onChange={(v) => { const row = search.rows.find((r) => r.id === v) ?? null; if (row) setRemembered({ orgId, choice: row }); onChange(v, row); }}
       required={required}
       hideLabel={hideLabel}
+      inlineOnPhone={inlineOnPhone}
       clearable={!required}
       onClear={() => { setRemembered(null); onChange('', null); }}
       disabled={disabled}

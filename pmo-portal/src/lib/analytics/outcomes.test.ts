@@ -67,7 +67,7 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
     trackSearchRetried('companies-list', 'companies');
     trackSearchRetried('companies-list', 'companies');
 
-    for (const outcome of ['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const) {
+    for (const outcome of ['started', 'draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit'] as const) {
       trackFormOutcome('company-form', 'companies', outcome);
     }
     trackFormValidationFailed('company-form', 1, 'validation', 'companies');
@@ -82,6 +82,7 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
       ['search_result_selected', { search_surface: 'companies-list', module: 'companies' }],
       ['search_retried', { search_surface: 'companies-list', module: 'companies' }],
       ['search_retried', { search_surface: 'companies-list', module: 'companies' }],
+      ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'started' }],
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'draft_saved' }],
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'cancelled' }],
       ['form_outcome', { form_surface: 'company-form', module: 'companies', outcome: 'recovered' }],
@@ -92,7 +93,7 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
 
     const payload = JSON.stringify(eventSink.capture.mock.calls);
     expect(payload).not.toMatch(/typed-query-sentinel|record-content-sentinel|amount-sentinel|person-sentinel/);
-    expect(eventSink.capture).toHaveBeenCalledTimes(15);
+    expect(eventSink.capture).toHaveBeenCalledTimes(16);
   });
 
   it('reports invalid counts as unknown and drops unrecognized identifiers', async () => {
@@ -107,7 +108,7 @@ describe('search and form outcome analytics (fake PostHog sink)', () => {
       ['search_outcome', { search_surface: 'companies-list', module: 'companies', result_state: 'unknown_count' }],
     ]);
     expect(JSON.stringify(eventSink.capture.mock.calls)).not.toContain('typed-query-sentinel');
-    expect(FORM_OUTCOMES).toEqual(['draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit']);
+    expect(FORM_OUTCOMES).toEqual(['started', 'draft_saved', 'cancelled', 'recovered', 'completed', 'unexplained_exit']);
   });
 
   it('drops unrecognized values from every identifier slot', async () => {
