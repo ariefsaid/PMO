@@ -784,8 +784,9 @@ describe('#3570 interruption and failed saves on the report form', () => {
   });
 
   it('a restored draft that was saved with no revision is not written until the report is read', async () => {
-    h.detail = make('draft');
-    window.localStorage.setItem(KEY, JSON.stringify({ form: { ...siteReportFormFromDetail(h.detail), note: 'typed' }, baseSig: JSON.stringify(siteReportFormFromDetail(h.detail)), baseRevision: null, savedAt: Date.now() }));
+    const detail = make('draft');
+    h.detail = detail;
+    window.localStorage.setItem(KEY, JSON.stringify({ form: { ...siteReportFormFromDetail(detail), note: 'typed' }, baseSig: JSON.stringify(siteReportFormFromDetail(detail)), baseRevision: null, savedAt: Date.now() }));
     h.m.save.mutateAsync.mockResolvedValue('r1');
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
