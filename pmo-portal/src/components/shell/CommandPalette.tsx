@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { trackSearchResultSelected, trackSearchRetried } from '@/src/lib/analytics';
+import { searchOutcomeOf, useSearchOutcomeOnce } from '@/src/lib/analytics/searchProducers';
 import { Dialog } from '@base-ui/react/dialog';
 import { Command, defaultFilter, useCommandState } from 'cmdk';
 import { useTranslation } from 'react-i18next';
@@ -100,6 +102,9 @@ function renderCodeLabel(code: string, tokens: string[] | undefined): React.Reac
 
   return parts.length === 1 ? parts[0] : parts;
 }
+
+const PALETTE_SEARCH_SURFACE = 'command-palette';
+const PALETTE_SEARCH_MODULE = 'shell';
 
 /**
  * ⌘K command palette, built on cmdk (`Command`) inside the Base UI dialog engine.
@@ -273,6 +278,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
     const item = itemByValue.get(value);
     if (item) {
+      if (query.trim()) trackSearchResultSelected(PALETTE_SEARCH_SURFACE, PALETTE_SEARCH_MODULE);
       item.run();
       onClose();
     }
@@ -399,6 +405,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             >
               {/* Polite live region: announces the result count as the filter narrows. */}
               <LiveResultCount askAiOffered={showAskAi} />
+              <PaletteOutcome
+                settleKey={
+                  debouncedQuery.length < 2 || !searchSettled ? null
+                    : showError ? `error|${debouncedQuery}`
+                      : showLoading ? null : `ready|${debouncedQuery}`
+                }
+                failed={showError}
+              />
               <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 [&_svg]:size-[18px] [&_svg]:text-muted-foreground">
                 <Icon name="search" />
                 <Command.Input
@@ -428,6 +442,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          trackSearchRetried(PALETTE_SEARCH_SURFACE, PALETTE_SEARCH_MODULE);
                           onRetry?.();
                           if (referenceError) void referenceSearch.refetch();
                         }}
@@ -538,6 +553,13 @@ const AskAiRow: React.FC<{
       </span>
     </Command.Item>
   );
+};
+
+/** Reports one settled outcome per typed query, counted from the rows cmdk actually shows. */
+const PaletteOutcome: React.FC<{ settleKey: string | null; failed: boolean }> = ({ settleKey, failed }) => {
+  const count = useCommandState((state) => state.filtered.count);
+  useSearchOutcomeOnce(PALETTE_SEARCH_SURFACE, PALETTE_SEARCH_MODULE, settleKey, searchOutcomeOf(count, failed));
+  return null;
 };
 
 /**
