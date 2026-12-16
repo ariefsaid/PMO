@@ -8,6 +8,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useListReturn } from '@/src/hooks/useListReturn';
+import { readListReturnContext } from '@/src/lib/listReturnContext';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
@@ -23,7 +24,10 @@ const ProjectNew: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { create } = useProjectMutations();
-  const { returnToList } = useListReturn({ list: 'projects' });
+  const { returnToList: returnToProjects } = useListReturn({ list: 'projects' });
+  // #3591: a project started from Sales goes back to Sales on Cancel, where the person came from.
+  const cameFrom = readListReturnContext(location.state, 'sales') ? 'sales' : undefined;
+  const returnToList = () => returnToProjects(cameFrom);
   const [dirty, setDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const holdLeave = useCallback((leave: () => void) => setPendingLeave(() => leave), []);

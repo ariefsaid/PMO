@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useProjectNumberProposal', () => ({
     : { status: 'idle', number: null, error: null },
 }));
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -50,10 +50,10 @@ vi.mock('react-router', async (orig) => {
 
 import ProjectNew from '../ProjectNew';
 
-const renderPage = (role = 'Project Manager') => {
+const renderPage = (role = 'Project Manager', state: unknown = { pmoListReturn: { list: 'projects' } }) => {
   roleBox.value = role;
   return render(
-    <MemoryRouter initialEntries={[{ pathname: '/projects/new', state: { pmoListReturn: { list: 'projects' } } }]}>
+    <MemoryRouter initialEntries={[{ pathname: '/projects/new', state }]}>
       <ToastProvider>
         <ProjectNew />
       </ToastProvider>
@@ -166,6 +166,17 @@ describe('ProjectNew — one-step create page (#806)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
     expect(returnToList).toHaveBeenCalledTimes(1);
     expect(createMutation).not.toHaveBeenCalled();
+  });
+
+  it('#3591: Cancel on a project started from Sales returns to Sales, where the person came from', async () => {
+    renderPage('Project Manager', { pmoListReturn: { list: 'sales', path: '/sales?status=Leads' } });
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(returnToList).toHaveBeenCalledWith('sales');
+    returnToList.mockClear();
+    cleanup();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(returnToList).toHaveBeenCalledWith(undefined);
   });
 
   it('Cancel on a dirty page asks first: Stay keeps it, Leave returns to the list', async () => {
