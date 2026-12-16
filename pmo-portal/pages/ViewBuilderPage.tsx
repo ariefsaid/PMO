@@ -271,7 +271,9 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
       case 'NON_NUMERIC_AGGREGATE':
         return t('viewBuilder:validation.nonNumericAggregate', 'A total is asked for on a column that is not a number. Choose a numeric column for the total.');
       case 'INVALID_LIMIT':
-        return t('viewBuilder:validation.invalidLimit', 'The row limit is not a valid number. Set a row limit and save again.');
+        return t('viewBuilder:validation.invalidLimit', 'Open the panel and set the row limit to a whole number from 1 to 500 or leave it blank.');
+      case 'INVALID_COLUMN_SPAN':
+        return t('viewBuilder:validation.invalidColumnSpan', 'Open the panel and set the column span to a whole number from 1 to 4 or leave it blank.');
       case 'UNKNOWN_TOKEN':
         return t('viewBuilder:validation.unknownToken', 'A filter value uses a token the app does not know. Remove it, or use $current_team or $current_project.');
       case 'MISSING_REQUIRED_FILTER':
@@ -299,7 +301,7 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
     // Compile-before-save invariant (NFR-VB-SEC-004)
     try {
       const ctx = { userId: currentUser.id, orgId: currentUser.org_id };
-      compileCompositionSpec(spec, ctx);
+      compileCompositionSpec(spec, ctx, 'write');
     } catch (err) {
       // C4 (GLM view-builder-new #7): the save error used to be `${code}: ${detail}` — 'UNKNOWN_COLUMN:
       // status' — which is implementation terms, in English, where the author needs a remedy. The code

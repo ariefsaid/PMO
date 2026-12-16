@@ -17,6 +17,8 @@ import {
   VALID_FILTER_OPS,
   VALID_TOKENS,
   NUMERIC_AGGREGATE_FNS,
+  MAX_QUERY_LIMIT,
+  MAX_PANEL_COLUMN_SPAN,
   ValidationError,
 } from './types.ts';
 import type {
@@ -148,7 +150,7 @@ export function compileQuerySpec(spec: QuerySpec, ctx: CompilerContext): Compile
 
   // ── 2. Validate limit (FR-VC-039) ──────────────────────────────────────────
   if (spec.limit !== undefined) {
-    if (spec.limit < 1 || spec.limit > 500) {
+    if (!Number.isInteger(spec.limit) || spec.limit < 1 || spec.limit > MAX_QUERY_LIMIT) {
       throw new ValidationError('INVALID_LIMIT', String(spec.limit));
     }
   }
@@ -162,7 +164,7 @@ export function compileQuerySpec(spec: QuerySpec, ctx: CompilerContext): Compile
     spec.limit !== undefined
       ? spec.limit
       : spec.aggregate !== undefined || spec.groupBy !== undefined
-        ? 500
+        ? MAX_QUERY_LIMIT
         : undefined;
 
   // ── 3. Validate select columns (FR-VC-032) ─────────────────────────────────
@@ -272,11 +274,13 @@ export function compileQuerySpec(spec: QuerySpec, ctx: CompilerContext): Compile
  *
  * @throws ValidationError(UNSUPPORTED_VERSION)  if spec.version !== 1 (FR-VR-014)
  * @throws ValidationError(UNKNOWN_PRIMITIVE)    if panel.primitive not in registry (FR-VR-011)
+ * @throws ValidationError(INVALID_COLUMN_SPAN) for an invalid span when saving a view
  * @throws ValidationError from compileQuerySpec  if panel.querySpec is invalid (FR-VR-012)
  */
 export function compileCompositionSpec(
   spec: CompositionSpec,
   ctx: CompilerContext,
+  mode: 'read' | 'write' = 'read',
 ): CompiledPanel[] {
   // ── Version guard (FR-VR-014) ──────────────────────────────────────────────
   // spec.version is typed as the literal 1 in CompositionSpec, so the cast is
@@ -291,6 +295,16 @@ export function compileCompositionSpec(
     // ── Primitive validation (FR-VR-011) ────────────────────────────────────
     if (!validatePrimitive(panel.primitive)) {
       throw new ValidationError('UNKNOWN_PRIMITIVE', panel.id);
+    }
+
+    // Validate new writes while keeping older saved layout hints readable.
+    const colSpan = panel.layout?.colSpan;
+    if (
+      mode === 'write' &&
+      colSpan !== undefined &&
+      (!Number.isInteger(colSpan) || colSpan < 1 || colSpan > MAX_PANEL_COLUMN_SPAN)
+    ) {
+      throw new ValidationError('INVALID_COLUMN_SPAN', `panel: ${panel.id}`);
     }
 
     // ── Query compilation (FR-VR-012) ───────────────────────────────────────
