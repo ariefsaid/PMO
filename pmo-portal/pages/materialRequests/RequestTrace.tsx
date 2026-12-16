@@ -5,7 +5,6 @@ import { LifecycleStepper, type StepState } from '@/src/components/blocks/Lifecy
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { useStockDocument } from '@/src/hooks/useStock';
 import { useRequestPurchaseLines } from '@/src/hooks/useMaterialRequests';
 import { useProcurementStatusName } from '@/src/components/procurement/useProcurementStatusName';
 import { formatCalendarDayInTimeZone, formatDay } from '@/src/lib/format';
@@ -13,17 +12,11 @@ import { getActiveOrgTimezone, getNumberLocale } from '@/src/lib/locale/activeLo
 import { formatQuantity } from '@/src/lib/stockFormat';
 import type { MaterialRequestDetail } from '@/src/lib/repositories/materialRequests';
 import { useLabels } from './useMaterialRequestText';
-import { lineDelivery, traceRequest, type TraceDocument, type TraceStage } from './traceRules';
+import { lineDelivery, traceRequest, type TraceStage } from './traceRules';
+import { useRequestDocument } from './useRequestDocument';
 
 const STAGES: TraceStage[] = ['request', 'approval', 'send', 'receive'];
 const toDay = (iso: string) => formatCalendarDayInTimeZone(new Date(iso), getActiveOrgTimezone());
-
-/** The request's transfer document as the trace reads it: undefined while loading, null when there is none or it cannot be read. */
-export function useRequestDocument(req: Pick<MaterialRequestDetail, 'transferDocumentId'>) {
-  const q = useStockDocument(req.transferDocumentId ?? undefined);
-  const doc: TraceDocument | null | undefined = !req.transferDocumentId ? null : q.isPending ? undefined : (q.data as TraceDocument | null | undefined) ?? null;
-  return { doc, unreadable: Boolean(req.transferDocumentId) && !q.isPending && !q.data };
-}
 
 /**
  * #3589 "Where it stands": the four handovers of a material request, who holds it now and since when, how late it is against

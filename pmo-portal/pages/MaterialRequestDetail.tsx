@@ -16,6 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings, useMaterialRequest, useMaterialRequestMutations, useStepPins, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
@@ -29,7 +30,8 @@ import { RequestStatusPill, RequestWorkOrder, StepStatusPill } from './materialR
 import { useLabels, useRefusalText, useUserNames } from './materialRequests/useMaterialRequestText';
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { ManifestNumber } from './materialRequests/ManifestNumber';
-import { RequestTrace, useRequestDocument } from './materialRequests/RequestTrace';
+import { RequestTrace } from './materialRequests/RequestTrace';
+import { useRequestDocument } from './materialRequests/useRequestDocument';
 import { lineDelivery } from './materialRequests/traceRules';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
@@ -132,10 +134,12 @@ const MaterialRequestDetailPage: React.FC = () => {
       { key: 'delivered', header: doc.status === 'Draft' ? tt('lines.toSend', 'To send') : tt('lines.delivered', 'Delivered'), align: 'num', size: 136, cell: (l: RequestLine) => qty(lineDelivery(l, doc).onDocument, l) },
       ...(doc.status === 'Posted' ? [{ key: 'outstanding', header: tt('lines.outstanding', 'Outstanding'), align: 'num', size: 152, cell: (l: RequestLine) => {
         const d = lineDelivery(l, doc);
-        const n = formatQuantity(String((d.onDocument ?? 0) - l.quantity), getNumberLocale());
-        return <span data-testid="mrq-line-outstanding" className={cn('block text-right', d.state === 'short' && 'font-medium text-warning-foreground')}>
-          {qty(d.outstanding, l, d.state === 'short')}
-          <span className="block text-control font-normal">{d.state === 'short' ? tt('lines.short', 'Short') : d.state === 'over' ? tt('lines.over', 'Over by {{qty}}', { qty: `${n} ${l.unitCode ?? ''}`.trim() }) : tt('lines.full', 'In full')}</span>
+        const amount = (n: number) => `${formatQuantity(String(n), getNumberLocale())} ${l.unitCode ?? ''}`.trim();
+        // One tinted badge in words, as the receiving model shows a backorder: colour never carries the state alone.
+        return <span data-testid="mrq-line-outstanding" className="inline-flex justify-end">
+          {d.state === 'short' ? <StatusPill variant="warn">{tt('lines.short', 'Short by {{qty}}', { qty: amount(d.outstanding ?? 0) })}</StatusPill>
+            : d.state === 'over' ? <StatusPill variant="progress">{tt('lines.over', 'Over by {{qty}}', { qty: amount((d.onDocument ?? 0) - l.quantity) })}</StatusPill>
+            : <StatusPill variant="won">{tt('lines.full', 'In full')}</StatusPill>}
         </span>;
       } } as Column<RequestLine>] : []),
     ] as Column<RequestLine>[] : []),

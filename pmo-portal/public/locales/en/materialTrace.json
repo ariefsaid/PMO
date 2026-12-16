@@ -15,7 +15,7 @@
     "full": "In full",
     "outstanding": "Outstanding",
     "over": "Over by {{qty}}",
-    "short": "Short",
+    "short": "Short by {{qty}}",
     "toSend": "To send"
   },
   "purchases": {

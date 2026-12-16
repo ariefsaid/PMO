@@ -380,7 +380,7 @@ describe('material request detail', () => {
       expect(screen.getByTestId('mrq-trace-short')).toHaveTextContent('1 item arrived short');
       expect(screen.queryByTestId('mrq-trace-late')).toBeNull();
       expect(screen.getByRole('columnheader', { name: 'Delivered' })).toBeInTheDocument();
-      expect(screen.getByTestId('mrq-line-outstanding')).toHaveTextContent(/4\s*Short/);
+      expect(screen.getByTestId('mrq-line-outstanding')).toHaveTextContent('Short by 4');
     });
 
     it('shows a draft transfer as still to send, with no outstanding column yet', () => {

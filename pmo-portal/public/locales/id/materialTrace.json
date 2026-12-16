@@ -15,7 +15,7 @@
     "full": "Lengkap",
     "outstanding": "Sisa",
     "over": "Lebih {{qty}}",
-    "short": "Kurang",
+    "short": "Kurang {{qty}}",
     "toSend": "Akan dikirim"
   },
   "purchases": {

@@ -191,7 +191,7 @@ test.describe.serial('HV-3589 trace a material exception through procurement and
         await expect(page.getByTestId('mrq-trace-holder')).toContainText('Delivered on');
         await expect(page.getByTestId('mrq-trace-short')).toContainText('1 item arrived short');
         await expect(page.getByTestId('mrq-trace-late')).toHaveCount(0);
-        await expect(page.getByTestId('mrq-line-outstanding').first()).toContainText(/20\s*bag\s*Short/);
+        await expect(page.getByTestId('mrq-line-outstanding').first()).toContainText('Short by 20 bag');
         await expect(page.getByTestId('mrq-line-outstanding').nth(1)).toContainText('In full');
       }
       await ctx.close();
