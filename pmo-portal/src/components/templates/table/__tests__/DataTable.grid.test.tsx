@@ -250,3 +250,26 @@ describe('DataTable grid engine', () => {
     expect(toggles[0]).toHaveAttribute('title', 'Buka grup');
   });
 });
+
+describe('DataTable grid fitting with the pinned row menu', () => {
+  it('lets a figure column with a declared minimum give width back so the table fits before it scrolls', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(520);
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe() { this.callback([], this as unknown as ResizeObserver); }
+      disconnect() {}
+      unobserve() {}
+    });
+    const cols: Column<Row>[] = [
+      { key: 'name', header: 'Project', cell: row => row.name, size: 240, minSize: 200 },
+      { key: 'spent', header: 'Spent', kind: 'money', cell: () => '$1,780,000', size: 160, minSize: 112 },
+      { key: 'share', header: '% used', kind: 'percent', cell: () => '104%', size: 176, minSize: 128 },
+    ];
+    render(<DataTable<Row> engine="grid" rows={[rows[0]]} columns={cols} rowKey={row => row.id} rowMenu={() => [{ label: 'Open', onSelect: () => {} }]} />);
+    const widths = ['Project', 'Spent', '% used'].map((name) => Number(screen.getByRole('separator', { name: `Resize ${name} column` }).getAttribute('aria-valuenow')));
+    // 40 px row menu + 40 px chrome are reserved, so the three columns fit in 440 px.
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(440);
+    expect(widths[1]).toBeGreaterThanOrEqual(112);
+    expect(widths[2]).toBeGreaterThanOrEqual(128);
+  });
+});

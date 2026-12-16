@@ -198,9 +198,17 @@ export function DataTableGrid<Row>({
     // A figure or date column with no set size takes what its content and header need, not the 190 px
     // a text column starts from, so the name column keeps the width the figures do not use.
     const base = columns.map((col) => Math.max(columnDefaultSize(col) ?? (col.kind === 'date' || isNumericColumn(col) ? 96 : 190), contentWidths[col.key] ?? 0, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '')));
-    const min = columns.map((col, index) => col.kind === 'date' || isNumericColumn(col)
-      ? base[index]
-      : Math.min(base[index], Math.max(columnMinSize(col) ?? 120, headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? ''))));
+    // A figure or date column keeps its full width unless the screen set a minSize for it. With one, it may give width back
+    // down to that floor, never below its measured content or header, so the table fits before it has to scroll sideways
+    // (a scrolling table slides the pinned row menu over the last figures).
+    const min = columns.map((col, index) => {
+      const header = headerMinWidth(typeof col.header === 'string' ? col.header : col.label ?? '');
+      if (col.kind === 'date' || isNumericColumn(col)) {
+        const floor = columnMinSize(col);
+        return floor === undefined ? base[index] : Math.min(base[index], Math.max(floor, contentWidths[col.key] ?? 0, header));
+      }
+      return Math.min(base[index], Math.max(columnMinSize(col) ?? 120, header));
+    });
     // Reserve room for the row menu and table chrome when fitting the flexible columns.
     const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0) + 40;
     const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
