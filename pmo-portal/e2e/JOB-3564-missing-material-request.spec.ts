@@ -29,6 +29,8 @@ test('JOB-3564 a requester asks for a missing material, a catalogue maintainer a
       org_id: org.id, project_id: project.id, wo_number: `WO-${suffix}`, title: 'Quay slab', status: 'Issued', order_value: 20_000, responsible_person_id: requester.id,
       issued_at: new Date().toISOString(), tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
     }).select('id').single());
+    // A request needs a place to deliver to: one site location for the project.
+    must('site location', await db.from('stock_warehouses').insert({ org_id: org.id, code: `SITE-${suffix}`, name: `Quay yard ${suffix}`, kind: 'site', project_id: project.id }).select('id').single());
     must('unit', await db.from('stock_units').insert({ org_id: org.id, code: 'pc', name: 'Piece', whole_only: true }).select('id').single());
 
     // 1. The Engineer starts a material request, fills the project, work order and quantity, and searches for an item that is not in the catalogue.
