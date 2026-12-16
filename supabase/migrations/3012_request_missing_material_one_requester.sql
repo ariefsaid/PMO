@@ -3,10 +3,10 @@
 -- client-chosen request id could leave the answer ambiguous. request_missing_material now serialises sends of one organisation and request id on an advisory lock (taken before the
 -- per-requester lock, always in that order, so it cannot deadlock), and refuses a different caller whose id already has a requester with 42501 and one plain message. The same caller
 -- sending again still adds nothing. No recipient comes from the client.
--- The request is also stored in material_requests, and answer_missing_material now reads the requester and screen from there (redefined below). Reversal: rollback/3012_request_missing_material_one_requester_down.sql restores the 3011 body by re-running 3011's function.
--- The request itself is stored where only these functions write: material_requests (RLS on, no policies, no grants). The answer reads the requester
+-- The request is also stored in missing_material_requests, and answer_missing_material now reads the requester and screen from there (redefined below). Reversal: rollback/3012_request_missing_material_one_requester_down.sql restores the 3011 body by re-running 3011's function.
+-- The request itself is stored where only these functions write: missing_material_requests (RLS on, no policies, no grants). The answer reads the requester
 -- and the screen from this table only.
-create table public.material_requests (
+create table public.missing_material_requests (
   org_id       uuid not null references public.organizations(id),
   request_id   uuid not null,
   requested_by uuid not null references auth.users(id),
@@ -14,9 +14,9 @@ create table public.material_requests (
   created_at   timestamptz not null default now(),
   primary key (org_id, request_id)
 );
-alter table public.material_requests enable row level security;
-revoke all on public.material_requests from public, anon, authenticated;
-comment on table public.material_requests is '#3564: one row per missing-material request, written only by request_missing_material and read by answer_missing_material.';
+alter table public.missing_material_requests enable row level security;
+revoke all on public.missing_material_requests from public, anon, authenticated;
+comment on table public.missing_material_requests is '#3564: one row per missing-material request, written only by request_missing_material and read by answer_missing_material.';
 
 create or replace function public.request_missing_material(p_request_id uuid, p_name text, p_detail text, p_context text, p_return_path text)
  returns integer
@@ -44,11 +44,11 @@ begin
   -- Two sends of the same person's requests at once (a retry racing the first try) take turns: the checks below read committed rows, so without this both would pass them and notify twice.
   perform pg_advisory_xact_lock(hashtextextended('missing_material:' || v_org::text || ':' || v_uid::text, 0));
   -- The id already belongs to another person's request: refused, with the same plain message whoever holds it (nothing says whose it is).
-  if exists (select 1 from public.material_requests m where m.org_id = v_org and m.request_id = p_request_id and m.requested_by <> v_uid) then
+  if exists (select 1 from public.missing_material_requests m where m.org_id = v_org and m.request_id = p_request_id and m.requested_by <> v_uid) then
     raise exception 'this request could not be sent' using errcode = '42501';
   end if;
   -- The same request sent again (a lost reply) adds nothing.
-  if exists (select 1 from public.material_requests m where m.org_id = v_org and m.request_id = p_request_id and m.requested_by = v_uid) then
+  if exists (select 1 from public.missing_material_requests m where m.org_id = v_org and m.request_id = p_request_id and m.requested_by = v_uid) then
     return 0;
   end if;
   if (select count(distinct n.metadata->>'request_id') from public.notifications n
@@ -71,7 +71,7 @@ begin
     join public.organizations o on o.id = v_org;
   get diagnostics v_n = row_count;
   if v_n = 0 then raise exception 'nobody in this organisation can add materials' using errcode = 'P0002'; end if;
-  insert into public.material_requests (org_id, request_id, requested_by, return_path) values (v_org, p_request_id, v_uid, v_return);
+  insert into public.missing_material_requests (org_id, request_id, requested_by, return_path) values (v_org, p_request_id, v_uid, v_return);
   return v_n;
 end;
 $function$;
@@ -94,7 +94,7 @@ begin
   if not public.stock_master_writer() then raise exception 'not allowed to maintain the material catalogue' using errcode = '42501'; end if;
 
   -- The requester and screen come from the stored request, which only request_missing_material writes.
-  select m.requested_by, m.return_path into v_requester, v_return from public.material_requests m
+  select m.requested_by, m.return_path into v_requester, v_return from public.missing_material_requests m
    where m.org_id = v_org and m.request_id = p_request_id;
   if v_requester is null then raise exception 'no such material request' using errcode = 'P0002'; end if;
   if v_requester = v_uid then raise exception 'a request is answered by someone else' using errcode = '42501'; end if;

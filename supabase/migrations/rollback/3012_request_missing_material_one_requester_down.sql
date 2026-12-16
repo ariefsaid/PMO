@@ -96,4 +96,4 @@ begin
 end;
 $function$;
 
-drop table if exists public.material_requests;
+drop table if exists public.missing_material_requests;
