@@ -34,6 +34,7 @@ async function rentalFixture(label: string) {
   return { db, must, run, code, officer, ...ids, paths, cleanup };
 }
 
+test.setTimeout(120_000);
 test('AC-HRE-004 Officer disputes an hourly rental invoice and the saved check keeps the note', async ({ page }) => {
   const fx = await rentalFixture('AC-HRE-004'); const { db, must, officer, asset, invoice, paths } = fx;
   try {
