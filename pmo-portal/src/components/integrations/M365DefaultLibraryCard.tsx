@@ -7,7 +7,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { Combobox, SelectField } from '@/src/components/blocks/fields';
+import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -152,6 +152,16 @@ export const M365DefaultLibraryCard: React.FC = () => {
   );
 };
 
+// Same-site continuation: stop at 100 pages or when a continuation repeats (a loop would never settle).
+function nextPageParam(last: { next: GraphReadRequest | null }, pages: { next: GraphReadRequest | null }[]): GraphReadRequest | undefined {
+  if (!last.next || pages.length >= 100) return undefined;
+  const nextKey = JSON.stringify(last.next);
+  for (let i = 0; i < pages.length - 1; i += 1) {
+    if (JSON.stringify(pages[i]?.next) === nextKey) return undefined;
+  }
+  return last.next;
+}
+
 function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
@@ -174,14 +184,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     queryKey: ['m365-default-sites', orgId, userId, siteSearch],
     queryFn: ({ pageParam }) => (pageParam ? browseSites(undefined, pageParam) : siteSearch ? browseSites(siteSearch) : browseSites()),
     initialPageParam: null as GraphReadRequest | null,
-    getNextPageParam: (last, pages) => {
-      if (!last.next || pages.length >= 100) return undefined;
-      const nextKey = JSON.stringify(last.next);
-      for (let i = 0; i < pages.length - 1; i += 1) {
-        if (JSON.stringify(pages[i]?.next) === nextKey) return undefined;
-      }
-      return last.next;
-    },
+    getNextPageParam: nextPageParam,
     enabled: siteOpen,
     retry: false,
   });
@@ -202,15 +205,38 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
   const siteSettled = typedSite.trim() === siteSearch;
   const siteStatus: 'loading' | 'ready' | 'error' = sites.isError ? 'error' : sites.isPending || !siteSettled ? 'loading' : 'ready';
   const siteId = form.values.site;
-  const drives = useQuery({
+  const drives = useInfiniteQuery({
     queryKey: ['m365-default-drives', orgId, userId, siteId],
-    queryFn: async () => (await browseDrives(siteId)).value,
+    queryFn: ({ pageParam }) => (pageParam ? browseDrives(siteId, pageParam) : browseDrives(siteId)),
+    initialPageParam: null as GraphReadRequest | null,
+    getNextPageParam: nextPageParam,
     enabled: siteId !== '',
     retry: false,
   });
+  // Search is local, so it is only complete once every page of this site is read: keep reading until none is left.
+  const { hasNextPage, isFetchingNextPage, isError: drivesError, fetchNextPage } = drives;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !drivesError) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, drivesError, fetchNextPage]);
+  const driveRows = useMemo(() => {
+    const seen = new Set<string>();
+    return (drives.data?.pages.flatMap((p) => p.value) ?? []).filter((d) => !seen.has(d.id) && seen.add(d.id));
+  }, [drives.data]);
+  const driveOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of driveRows) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
+    return driveRows.map((d) => ({ value: d.id, label: d.name, sub: (counts.get(d.name) ?? 0) > 1 ? d.web_url : undefined, wrapLabel: true }));
+  }, [driveRows]);
+  // Not "no matches" while a page is unread: loading until the list is whole, error (with retry) if any page failed.
+  const driveStatus: 'loading' | 'ready' | 'error' = drivesError ? 'error' : drives.isPending || hasNextPage ? 'loading' : 'ready';
+  const [driveQuery, setDriveQuery] = useState('');
+  const shownDrives = useMemo(() => {
+    const q = driveQuery.trim().toLowerCase();
+    return q ? driveOptions.filter((o) => o.label.toLowerCase().includes(q) || o.sub?.toLowerCase().includes(q)) : driveOptions;
+  }, [driveOptions, driveQuery]);
 
   const site = (pickedSite && pickedSite.id === siteId ? pickedSite : null) ?? siteRows.find((s) => s.id === siteId) ?? null;
-  const drive = drives.data?.find((d) => d.id === form.values.drive) ?? null;
+  const drive = driveRows.find((d) => d.id === form.values.drive) ?? null;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -229,7 +255,7 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const loadError = sites.isError || drives.isError;
+  const loadError = sites.isError || drivesError;
   return (
     <EntityFormModal
       open
@@ -267,15 +293,22 @@ function ChooseLibraryModal({ onClose }: { onClose: () => void }) {
             moreLabel: t('m365Documents.picker.loadMore', 'Load more'),
           }}
         />
-        <SelectField
+        <Combobox
           label={t('m365Documents.defaultLibrary.library', 'Library')}
           required
-          fullWidth
-          value={form.values.drive}
+          noun={t('m365Documents.defaultLibrary.library', 'Library').toLowerCase()}
+          className="col-span-full"
+          value={form.values.drive || null}
+          selectedOption={drive ? { value: drive.id, label: drive.name } : null}
           onChange={(value) => form.setValue('drive', value)}
-          options={(drives.data ?? []).map((d) => ({ value: d.id, label: d.name }))}
-          placeholder={drives.isFetching ? t('m365Documents.defaultLibrary.loading', 'Loading…') : t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
-          disabled={siteId === '' || drives.isFetching}
+          placeholder={t('m365Documents.defaultLibrary.pickLibrary', 'Select a library')}
+          disabled={siteId === ''}
+          serverSearch={{
+            options: shownDrives,
+            status: driveStatus,
+            onQueryChange: setDriveQuery,
+            onRetry: () => void (drives.isFetchNextPageError ? drives.fetchNextPage() : drives.refetch()),
+          }}
         />
       </FormGrid>
       {loadError && (
