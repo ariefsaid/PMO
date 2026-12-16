@@ -1208,6 +1208,7 @@
     },
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
+      "unnamedPerson": "Orang tanpa nama",
       "form": {
         "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
@@ -1237,6 +1238,7 @@
         "chooseStatus": "Pilih status",
         "assigneeLabel": "Penanggung jawab tugas yang dipilih",
         "chooseAssignee": "Pilih penanggung jawab",
+        "searchPeople": "Cari orang…",
         "dueDateLabel": "Tenggat untuk tugas yang dipilih",
         "clearDueDate": "Hapus tenggat",
         "archiveHelp": "Arsipkan {{count}} tugas aktif yang dipilih.",

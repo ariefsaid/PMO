@@ -37,7 +37,7 @@ import { ListFilterChips } from '../../lists/ListFilterChips';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import type { TaskTreeView } from './TaskList';
-import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus } from './TasksToolbar';
+import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus, BULK_UNASSIGNED } from './TasksToolbar';
 import { tasksToolbar } from './tasksBlockConfig';
 import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -107,7 +107,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     if (isPending || isError || data == null) onCountChange?.(null);
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
   }, [data, isError, isPending, onCountChange, workOrderId]);
-  const { data: assignableProfiles } = useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
+  const { data: assignableProfiles, isPending: profilesPending, isError: profilesError, refetch: refetchProfiles } =
+    useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
   const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
@@ -439,7 +440,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     try {
       const results = await Promise.allSettled(targets.map((task) => {
         if (bulkAction === 'status') return updateStatus.mutateAsync({ id: task.id, status: bulkStatus as TaskStatus });
-        if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === '__unassigned__' ? null : bulkAssignee } });
+        if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === BULK_UNASSIGNED ? null : bulkAssignee } });
         if (bulkAction === 'due') return update.mutateAsync({ id: task.id, patch: { end_date: bulkClearDueDate ? null : bulkDueDate || null } });
         return archive.mutateAsync({ id: task.id, archived: true });
       }));
@@ -696,6 +697,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     onClearSelection={clearSelection}
     selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
     assignableProfiles={assignableProfiles ?? []}
+    peopleStatus={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
+    onRetryPeople={() => void refetchProfiles()}
   />;
   const groupedList = <MilestoneGroupedList
     milestones={milestoneList}

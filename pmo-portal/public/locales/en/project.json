@@ -1208,6 +1208,7 @@
     },
     "tasks": {
       "selectTask": "Select task {{name}}",
+      "unnamedPerson": "Unnamed person",
       "form": {
         "inactive": "Inactive",
         "noAssignees": "No assignable people are available. Add or activate a user in Administration.",
@@ -1237,6 +1238,7 @@
         "chooseStatus": "Choose a status",
         "assigneeLabel": "Assignee for selected tasks",
         "chooseAssignee": "Choose an assignee",
+        "searchPeople": "Search people…",
         "dueDateLabel": "Due date for selected tasks",
         "clearDueDate": "Clear due date",
         "archiveHelp": "Archive {{count}} active selected tasks.",

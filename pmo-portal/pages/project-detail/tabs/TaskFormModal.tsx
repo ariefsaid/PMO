@@ -481,7 +481,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
         <SubtaskDraftsEditor
           drafts={drafts}
           onChange={setDrafts}
-          people={assigneeOptions.map((o) => ({ value: o.value, label: o.label }))}
+          people={assigneeOptions}
           existing={existingSubtasks}
           autoFocusFirst={startWithSubtask}
         />
