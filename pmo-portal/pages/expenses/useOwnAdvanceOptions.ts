@@ -26,7 +26,7 @@ export function useOwnAdvanceOptions(currentAdvanceId: string | null = null, opt
       // The exact outstanding is what a claim settles against — minor units (owner ruling D4).
       .map((r) => ({
         value: r.advanceId, label: `${r.claimNumber ?? '—'} · ${formatCurrencyCents(r.outstanding, r.currency)}`,
-        ...(withFloat && 'floatId' in r && r.floatId !== undefined ? { floatId: r.floatId } : {}),
+        ...(withFloat && 'floatId' in r && r.floatId !== undefined ? { floatId: r.floatId as string | null } : {}),
       }));
     if (currentAdvanceId && !own.some((o) => o.value === currentAdvanceId)) {
       own.unshift({ value: currentAdvanceId, label: t('expenses.form.advance.current', 'The advance already linked') });
