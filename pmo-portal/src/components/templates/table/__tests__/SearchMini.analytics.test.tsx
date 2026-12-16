@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 const analytics = vi.hoisted(() => ({ trackSearchUsed: vi.fn(), trackSearchOutcome: vi.fn() }));
-vi.mock('@/src/lib/analytics', () => ({ trackSearchUsed: analytics.trackSearchUsed, trackSearchOutcome: analytics.trackSearchOutcome }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackSearchUsed: analytics.trackSearchUsed, trackSearchOutcome: analytics.trackSearchOutcome }));
 
 import { SearchMini } from '../DataTable';
 

@@ -304,6 +304,17 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
+/** The columns that do not fit leave first: Raised by, then Project. Minimums plus 32px padding each plus 80px for the actions column must fit the list width. */
+export function hideColumnsThatDoNotFit(columns: ReadonlyArray<{ key: string; minSize?: number; exportOnly?: boolean }>, start: ReadonlySet<string>, listWidth: number): Set<string> {
+  const hidden = new Set(start);
+  const need = () => 80 + columns.filter((col) => !col.exportOnly && !hidden.has(col.key)).reduce((sum, col) => sum + (col.minSize ?? 120) + 32, 0);
+  for (const key of ['owner', 'project']) {
+    if (need() <= listWidth) break;
+    if (columns.some((col) => col.key === key)) hidden.add(key);
+  }
+  return hidden;
+}
+
 export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
@@ -712,8 +723,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text',
         rowHeader: true,
         // The name column: a preferred width so a purchase name reads in full at 1440 (two lines at most), shrinking to 220.
+        // The minimum stays at 180 so the Raised by column still fits the 1440 list (the minimums plus padding must stay under its width).
         size: 300,
-        minSize: 220,
+        minSize: 180,
         sortKey: 'title',
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
@@ -835,12 +847,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const shownHidden = useMemo(() => {
     const hidden = new Set(hiddenColumns ?? []);
     if (listWidth === 0) return hidden;
-    const need = () => 80 + columns.filter((col) => !col.exportOnly && !hidden.has(col.key)).reduce((sum, col) => sum + (col.minSize ?? 120) + 32, 0);
-    for (const key of ['owner', 'project']) {
-      if (need() <= listWidth) break;
-      if (columns.some((col) => col.key === key)) hidden.add(key);
-    }
-    return hidden;
+    return hideColumnsThatDoNotFit(columns, hidden, listWidth);
   }, [columns, hiddenColumns, listWidth]);
   const exportColumns = columns;
   const selectedForExport = selectedRows;

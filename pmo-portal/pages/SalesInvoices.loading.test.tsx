@@ -83,7 +83,7 @@ vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({
   useInvoicePdfDownload: () => ({ download: vi.fn(), inFlightIds: new Set<string>() }),
 }));
 
-vi.mock('@/src/lib/analytics', () => ({
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
   trackFilterApplied: vi.fn(),
   trackSearchUsed: vi.fn(),
 }));
