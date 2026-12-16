@@ -59,7 +59,7 @@ describe('Projects list columns', () => {
     const { tableColumns } = columnsFor([project, other]);
     expect(tableColumns.some((column) => column.key === 'pm')).toBe(true);
     // The 1440 data track: 1440 − 224 sidebar − 2 × 24 gutters − 2 border − 40 row menu = 1126 px.
-    expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 240 : 0), 0)).toBeLessThanOrEqual(1126);
+    expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 200 : 0), 0)).toBeLessThanOrEqual(1068);
   });
 
   it('names the shared tax basis on the Contract header for screen readers and in the export', () => {

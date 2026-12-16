@@ -160,7 +160,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       header: t('projects.columns.project', 'Project'),
       kind: 'primary',
       size: 340,
-      minSize: 240,
+      minSize: 200,
       maxSize: 640,
       sortValue: (p) => projectDisplayName(p),
       exportValue: (p) => p.name,
@@ -405,13 +405,13 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   const sharedManager = !pmIsViewer && onlyManagerId != null ? pmOf(filtered[0]) : null;
   const keptColumns = pmIsViewer || sharedManager ? visibleColumns.filter((column) => column.key !== 'pm') : visibleColumns;
   // The project name takes the spare width: its preferred size is what the 1440 content track
-  // (1120px beside the row menu, inside the table's border) leaves after the other columns, never below its minimum.
+  // (1068px of columns: the 1108px the table measures at 1440 minus the 40px row menu, measured on the built app) leaves after the other columns, never below its minimum.
   // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
   const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154 } : {};
   const sized = keptColumns.map((column) => squeezed[column.key] ? { ...column, size: squeezed[column.key] } : column);
   const otherWidth = sized.filter((column) => column.key !== 'project').reduce((sum, column) => sum + (column.size ?? 0), 0);
   const tableColumns = sized.map((column) => column.key === 'project'
-    ? { ...column, size: Math.max(column.minSize ?? 240, Math.min(column.maxSize ?? 640, 1120 - otherWidth)) }
+    ? { ...column, size: Math.max(column.minSize ?? 200, Math.min(column.maxSize ?? 640, 1068 - otherWidth)) }
     : column);
 
   // Absence is one mark (—) in every column, explained once beneath the table with the reasons present.
