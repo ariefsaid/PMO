@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_SITE_REPORT_FORM } from './siteReportForm';
 import {
   SITE_REPORT_DRAFT_MAX_AGE_MS, clearNewReportRequestId, clearSiteReportDraft, loadSiteReportDraft, newReportRequestId, saveSiteReportDraft,
+  clearNewReportChoices, loadNewReportChoices, saveNewReportChoices,
 } from './siteReportDraftStore';
 
 const a = { orgId: 'o1', userId: 'u1', reportId: 'r1' };
@@ -11,7 +12,7 @@ beforeEach(() => window.localStorage.clear());
 
 describe('site report device draft', () => {
   it('keeps what was typed and gives it back for the same org, user and report only', () => {
-    saveSiteReportDraft(a, { form, baseSig: 's' }, 1000);
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null }, 1000);
     expect(loadSiteReportDraft(a, 1000)?.form.note).toBe('typed on site');
     expect(loadSiteReportDraft({ ...a, userId: 'u2' }, 1000)).toBeNull();
     expect(loadSiteReportDraft({ ...a, orgId: 'o2' }, 1000)).toBeNull();
@@ -20,15 +21,15 @@ describe('site report device draft', () => {
 
   it('clearing one report leaves an unrelated draft intact', () => {
     const b = { ...a, reportId: 'r2' };
-    saveSiteReportDraft(a, { form, baseSig: 's' });
-    saveSiteReportDraft(b, { form: { ...form, note: 'other' }, baseSig: 's' });
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null });
+    saveSiteReportDraft(b, { form: { ...form, note: 'other' }, baseSig: 's', baseRevision: null });
     clearSiteReportDraft(a);
     expect(loadSiteReportDraft(a)).toBeNull();
     expect(loadSiteReportDraft(b)?.form.note).toBe('other');
   });
 
   it('drops an expired or malformed copy instead of offering it', () => {
-    saveSiteReportDraft(a, { form, baseSig: 's' }, 0);
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null }, 0);
     expect(loadSiteReportDraft(a, SITE_REPORT_DRAFT_MAX_AGE_MS + 1)).toBeNull();
     window.localStorage.setItem('pmo:dsr:v1:draft:o1:u1:r1', '{"form":{"note":1},"baseSig":"s","savedAt":1}');
     expect(loadSiteReportDraft(a, 2)).toBeNull();
@@ -48,5 +49,28 @@ describe('start-report request id', () => {
   it('differs by work order and date, so each intended report has its own', () => {
     expect(newReportRequestId({ ...s, workDate: '2026-12-15' })).not.toBe(newReportRequestId(s));
     expect(newReportRequestId({ ...s, workOrderId: 'w2' })).not.toBe(newReportRequestId(s));
+  });
+});
+
+describe('start dialog choices (#3570)', () => {
+  const who = { orgId: 'o1', userId: 'u1' };
+  const choices = { projectId: 'p1', workOrderId: 'w1', workDate: '2026-12-15', crewId: null, personId: 'x' };
+  it('keeps the choices per organisation and user, and clears them', () => {
+    saveNewReportChoices(who, choices);
+    expect(loadNewReportChoices(who)).toEqual(choices);
+    expect(loadNewReportChoices({ orgId: 'o1', userId: 'u2' })).toBeNull();
+    expect(loadNewReportChoices({ orgId: 'o2', userId: 'u1' })).toBeNull();
+    clearNewReportChoices(who);
+    expect(loadNewReportChoices(who)).toBeNull();
+  });
+  it('drops choices older than the draft limit and a record that is damaged', () => {
+    saveNewReportChoices(who, choices, 0);
+    expect(loadNewReportChoices(who, SITE_REPORT_DRAFT_MAX_AGE_MS + 1)).toBeNull();
+    window.localStorage.setItem('pmo:dsr:v1:new-choices:o1:u1', '{"projectId":5}');
+    expect(loadNewReportChoices(who)).toBeNull();
+  });
+  it('a saved draft keeps the revision it was based on', () => {
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: 'rev-1' });
+    expect(loadSiteReportDraft(a)?.baseRevision).toBe('rev-1');
   });
 });

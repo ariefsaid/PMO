@@ -198,7 +198,8 @@
     "noWorkOrders": "No open work orders",
     "loadingPeople": "Loading people…",
     "peopleError": "Couldn't load people.",
-    "retryPeople": "Retry"
+    "retryPeople": "Retry",
+    "startOver": "Start over"
   },
   "newReport": "New report",
   "note": {
@@ -382,5 +383,28 @@
     "noMatchTitle": "No site reports match these filters",
     "noMatchSub": "Try a different status or clear the search.",
     "clearFilters": "Clear filters"
+  },
+  "conflict": {
+    "toastTitle": "Not saved: the report changed",
+    "toastDetail": "Someone saved a newer version. Your changes are kept. Choose what to do.",
+    "title": "This report changed while you were editing",
+    "differs": "Different in the saved version: {{parts}}.",
+    "same": "The saved version has the same content as yours.",
+    "keepMine": "Keep mine, then save over theirs",
+    "useTheirs": "Use the saved version",
+    "later": "Decide later",
+    "part": {
+      "startTime": "start time",
+      "endTime": "end time",
+      "weatherId": "weather",
+      "weatherNote": "weather note",
+      "note": "note",
+      "crewId": "crew",
+      "personId": "person",
+      "areaId": "area",
+      "progress": "progress",
+      "idle": "idle time",
+      "consumables": "consumables"
+    }
   }
 }

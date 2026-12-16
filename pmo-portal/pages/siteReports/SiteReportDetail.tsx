@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -36,7 +36,8 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 import {
-  siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes, type SiteReportForm,
+  sameSiteReportContent, siteReportDiff, siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes,
+  type SiteReportDiffKey, type SiteReportForm,
 } from './siteReportForm';
 import { missingPartsFrom } from './emptyReport';
 import { useSiteReportDraft } from './useSiteReportDraft';
@@ -93,7 +94,18 @@ const SiteReportDetail: React.FC = () => {
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
   if (query.isError) return (<>{back}<ListState variant="error" title={t('detail.error', "Couldn't load this report")} onRetry={() => void query.refetch()} /></>);
   if (!query.data) return (<>{back}<ListState variant="empty" icon="reports" title={t('detail.notFound', 'Report not found')} /></>);
-  return <SiteReportRecord detail={query.data} />;
+  return <SiteReportScope detail={query.data} />;
+};
+
+/** A new org, user or report remounts the record, so no page state (errors, dialogs, a conflict) crosses scopes. */
+const SiteReportScope: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
+  const { currentUser } = useAuth();
+  return <SiteReportRecord key={`${currentUser?.org_id ?? ''}:${currentUser?.id ?? ''}:${detail.report.id}`} detail={detail} />;
+};
+
+const isStaleRefusal = (err: unknown) => {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  return e?.code === 'DS002' || (typeof e?.message === 'string' && e.message.includes('DSR_STALE'));
 };
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
@@ -163,10 +175,15 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const stockOn = useDsrStockSettings().data?.enabled === true;
 
   const qc = useQueryClient();
-  const { form, update, dirty, restored, markSaved, discard } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
+  const { form, update, dirty, restored, revision, markSaved, discard, rebase } = useSiteReportDraft({ orgId: currentUser?.org_id, userId, reportId: report.id, editable, detail });
   const [showErrors, setShowErrors] = useState(false);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** The server's newer version when a save was refused because the report changed since the draft began. */
+  const [conflict, setConflict] = useState<{ theirs: SiteReportForm; revision: string | null; keys: SiteReportDiffKey[] } | null>(null);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const lastFresh = useRef<DsrReportDetail | null>(null);
+  const staleHit = useRef(false);
   const [focusInvalid, setFocusInvalid] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -191,9 +208,19 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const lineRevenue = dsrReportRevenue(detail.progress.map((l) => ({ quantity: l.quantity, rate: rateByLine.get(l.id)?.rate ?? null })));
 
   const run = async (work: () => Promise<unknown>, success: string, recover?: () => Promise<boolean>) => {
-    try { await work(); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
+    try { await work(); setConflict(null); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
       // The reply may have been lost after the server did the work: read the report before calling it a failure.
       if (recover && await recover()) { toast(success, detail.workOrder?.label ?? '', 'success'); return true; }
+      if (isStaleRefusal(err)) {
+        staleHit.current = true;
+        const fresh = lastFresh.current ?? await readReport();
+        if (fresh) {
+          const theirs = siteReportFormFromDetail(fresh);
+          setConflict({ theirs, revision: fresh.report.updated_at ?? null, keys: siteReportDiff(form, theirs) });
+        }
+        toast(t('conflict.toastTitle', 'Not saved: the report changed'), t('conflict.toastDetail', 'Someone saved a newer version. Your changes are kept. Choose what to do.'), 'warning');
+        return false;
+      }
       const missing = missingPartsFrom(err);
       if (missing) {
         const words = { progress: t('empty.progress', 'progress'), hours: t('empty.hours', 'start and end time'), photo: t('empty.photo', 'a photo') };
@@ -210,14 +237,24 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       return false;
     }
   };
-  /** True when the server already holds the report as sent: a submit whose reply was lost. */
-  const alreadySent = async () => {
+  const readReport = async () => {
     try {
       const fresh = await qc.fetchQuery({ queryKey: dsrKeys.detail(currentUser?.org_id, report.id), queryFn: () => repositories.dailySiteReport.get(report.id), staleTime: 0 });
-      return fresh.report.status === 'submitted';
-    } catch { return false; }
+      lastFresh.current = fresh;
+      return fresh;
+    } catch { return null; }
   };
-  const save = async (recover?: () => Promise<boolean>) => {
+  /**
+   * A reply may be lost after the server did the work. The write counts as done only when the server's report holds
+   * the contents this screen sent (and, for a send, is sent). A report someone else changed does not count.
+   */
+  const confirmWrite = (needSent: boolean) => async () => {
+    const fresh = await readReport();
+    if (!fresh) return false;
+    if (needSent && fresh.report.status !== 'submitted') return false;
+    return sameSiteReportContent(siteReportFormFromDetail(fresh), form);
+  };
+  const saveNow = async (recover?: () => Promise<boolean>) => {
     setShowErrors(true);
     if (Object.keys(errors).length > 0) {
       toast(t('form.fixTitle', 'Check the marked fields'), t('form.fixDetail', 'Correct the fields marked in red, then save again.'), 'warning');
@@ -225,18 +262,33 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       return false;
     }
     setSaveFailed(null);
-    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id })), t('toast.saved', 'Draft saved'), recover);
-    if (ok) markSaved(); else setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
+    staleHit.current = false;
+    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id, expectedRevision: revision })), t('toast.saved', 'Draft saved'), recover ?? confirmWrite(false));
+    if (ok) markSaved((await readReport())?.report.updated_at ?? null); else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
     return ok;
   };
-  const submit = async () => {
+  const save = (recover?: () => Promise<boolean>) => {
+    // A second tap while a save is in flight joins it: one write, one result.
+    if (inFlight.current) return inFlight.current;
+    const p = saveNow(recover).finally(() => { inFlight.current = null; });
+    inFlight.current = p;
+    return p;
+  };
+  const submitting = useRef<Promise<void> | null>(null);
+  const submit = () => {
+    if (submitting.current) return submitting.current;
+    const p = submitNow().finally(() => { submitting.current = null; });
+    submitting.current = p;
+    return p;
+  };
+  const submitNow = async () => {
     // A sent report is locked, photos included, so a report without the paper-form photo is not sent: the author adds it first.
     if (!detail.photos.some((p) => p.kind === 'paper_form')) {
       toast(t('toast.needsPhotoFirst', 'Not sent: add a photo of the paper form first'), t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.'), 'warning');
       return;
     }
-    if (!(await save(alreadySent))) return;
-    await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), alreadySent);
+    if (!(await save(confirmWrite(true)))) return;
+    await run(() => m.submit.mutateAsync(report.id), t('toast.submitted', 'Sent for validation'), confirmWrite(true));
   };
   const withdraw = () => run(() => m.withdraw.mutateAsync(report.id), t('toast.withdrawn', 'Report taken back. You can edit it again.'));
   const validate = () => run(() => m.validate.mutateAsync(report.id), t('toast.validated', 'Report validated'));
@@ -356,8 +408,21 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
-        {editable && (restored || saveFailed || dirty) && (
+        {editable && (restored || saveFailed || dirty || conflict) && (
           <div className="space-y-2" data-testid="dsr-draft-notice">
+            {conflict && (
+              <div role="alert" className="space-y-2" data-testid="dsr-conflict">
+                <p className="font-medium text-foreground">{t('conflict.title', 'This report changed while you were editing')}</p>
+                <p className="text-muted-foreground">{conflict.keys.length > 0
+                  ? t('conflict.differs', { defaultValue: 'Different in the saved version: {{parts}}.', parts: conflict.keys.map((k) => t(`conflict.part.${k}`, k)).join(', ') })
+                  : t('conflict.same', 'The saved version has the same content as yours.')}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => { rebase(conflict.revision); setConflict(null); }} data-testid="dsr-conflict-keep">{t('conflict.keepMine', 'Keep mine, then save over theirs')}</Button>
+                  <Button variant="outline" size="sm" onClick={() => { discard(); setConflict(null); setShowErrors(false); setSaveFailed(null); }} data-testid="dsr-conflict-theirs">{t('conflict.useTheirs', 'Use the saved version')}</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConflict(null)}>{t('conflict.later', 'Decide later')}</Button>
+                </div>
+              </div>
+            )}
             {restored && (
               <p role="status" className="text-foreground" data-testid="dsr-restored">
                 {restored.stale

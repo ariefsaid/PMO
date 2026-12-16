@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
-import { siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes, EMPTY_SITE_REPORT_FORM } from './siteReportForm';
+import { sameSiteReportContent, siteReportDiff, siteReportDraftInput, siteReportFormFromDetail, validateSiteReportForm, workingMinutes, EMPTY_SITE_REPORT_FORM } from './siteReportForm';
 
 const detail: DsrReportDetail = {
   report: {
-    id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-03-10', status: 'draft', version: 1,
+    id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-03-10', status: 'draft', version: 1, updated_at: '2026-03-10T10:00:00Z',
     supersedes_id: null, superseded_at: null, correction_reason: null, author_id: 'u1', submitted_at: null, validated_by: null,
     validated_at: null, returned_reason: null, variant_id: null, start_time: '07:00:00', end_time: '17:30:00', total_minutes: 630,
     weather_id: 'wx1', weather_note: 'Rain after lunch', note: null, crew_id: null, person_id: null, area_id: null,
@@ -82,4 +82,18 @@ it('JOB-PC6 a progress section survives editing and draft submission', () => {
   const saved = siteReportDraftInput(form, { workOrderId: 'w1', workDate: '2026-11-24' });
   expect(saved).toMatchObject({ crewId: 'crew-a', personId: null, areaId: 'area-a' });
   expect(saved.progress[0]).toHaveProperty('sectionId', 'section-a');
+});
+
+describe('comparing a typed form with the saved report (#3570)', () => {
+  const saved = siteReportFormFromDetail(detail);
+  it('treats spacing and number format as the same content', () => {
+    const typed = { ...saved, weatherNote: '  Rain after lunch ', progress: saved.progress.map((p) => ({ ...p, quantity: ` ${p.quantity} ` })) };
+    expect(sameSiteReportContent(typed, saved)).toBe(true);
+    expect(siteReportDiff(typed, saved)).toEqual([]);
+  });
+  it('names each part that differs, in screen order', () => {
+    const other = { ...saved, note: 'changed', endTime: '16:00', progress: [{ ...saved.progress[0], quantity: '11' }, saved.progress[1]] };
+    expect(sameSiteReportContent(other, saved)).toBe(false);
+    expect(siteReportDiff(other, saved)).toEqual(['endTime', 'note', 'progress']);
+  });
 });

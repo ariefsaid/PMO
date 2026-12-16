@@ -173,6 +173,44 @@ describe('#3570 a lost reply to Start report', () => {
     const { user } = await open();
     await user.click(screen.getByRole('button', { name: 'Start report' }));
     await screen.findByText('A report exists for this date');
-    expect(window.localStorage.length).toBe(0);
+    expect(Object.keys(window.localStorage).filter((k) => k.includes(':new:'))).toEqual([]);
+  });
+});
+
+describe('NewSiteReportDialog interruption (#3570)', () => {
+  it('brings back the choices after the dialog is closed, and a confirmed create removes them', async () => {
+    const first = await open();
+    await first.user.selectOptions(screen.getByRole('combobox', { name: /Crew/ }), 'c1');
+    first.view.unmount();
+    const again = render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('p1');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveValue('w1'));
+    expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveValue('c1');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Start report' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalled());
+    await waitFor(() => expect(Object.keys(window.localStorage).filter((k) => k.includes('new-choices'))).toEqual([]));
+    again.unmount();
+  });
+
+  it('Start over removes the saved choices on purpose', async () => {
+    const { user } = await open();
+    expect(Object.keys(window.localStorage).some((k) => k.includes('new-choices'))).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Start over' }));
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
+    expect(Object.keys(window.localStorage).some((k) => k.includes('new-choices'))).toBe(false);
+  });
+
+  it('does not show one person\'s choices to another user, and ignores a project that is gone', async () => {
+    window.localStorage.setItem('pmo:dsr:v1:new-choices:o1:u1', JSON.stringify({ projectId: 'gone', workOrderId: 'w9', workDate: '2026-01-01', crewId: null, personId: '', savedAt: Date.now() }));
+    h.userId = 'u2';
+    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
+    h.userId = 'u1';
+  });
+
+  it('a restored project that is no longer offered counts as empty', () => {
+    window.localStorage.setItem('pmo:dsr:v1:new-choices:o1:u1', JSON.stringify({ projectId: 'gone', workOrderId: 'w9', workDate: '2026-01-01', crewId: null, personId: '', savedAt: Date.now() }));
+    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveValue('');
   });
 });

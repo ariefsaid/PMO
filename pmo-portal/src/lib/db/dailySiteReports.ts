@@ -43,6 +43,8 @@ export interface DsrReport {
   person_id: string | null;
   /** Optional area that overrides the work order's area for the rate (migration 2132). */
   area_id: string | null;
+  /** Moves on every save of the report: the revision a later save is based on. */
+  updated_at: string;
 }
 /** A list row: the header plus the work order, author and safe directory label of its optional person link. */
 export interface DsrReportListRow extends DsrReport { work_order_label: string; author_name: string | null; crew_name: string | null; person_name: string | null }
@@ -69,6 +71,8 @@ export interface DsrReportHours { peopleHours: string; equipment: DsrEquipmentHo
 
 export interface DsrDraftInput {
   id?: string | null;
+  /** The report's updated_at as last read. The save is refused (DS002) when the stored report has changed since (migration 3008). */
+  expectedRevision?: string | null;
   clientRequestId?: string | null;
   workOrderId: string;
   workDate: string;
@@ -96,7 +100,7 @@ export interface DsrQueueRow {
 
 export const DSR_PAGE_SIZE = 50;
 export const SITE_REPORT_PHOTOS_BUCKET = 'site-report-photos';
-const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, area_id';
+const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, area_id, updated_at';
 
 const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
@@ -234,6 +238,7 @@ export async function saveDraft(input: DsrDraftInput): Promise<string> {
     p: {
       id: input.id ?? null,
       client_request_id: input.clientRequestId ?? null,
+      ...(input.expectedRevision ? { expected_revision: input.expectedRevision } : {}),
       work_order_id: input.workOrderId,
       work_date: input.workDate,
       variant_id: input.variantId ?? null,

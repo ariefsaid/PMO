@@ -36,7 +36,7 @@ function makeI18n(lng: 'en' | 'id') {
 }
 
 const report = (status: DsrReport['status']): DsrReport => ({
-  id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-11-20', status,
+  id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-11-20', status, updated_at: '2026-11-20T10:00:00Z',
   version: 1, supersedes_id: null, superseded_at: null, correction_reason: null, author_id: 'u1',
   submitted_at: null, validated_by: null, validated_at: null, returned_reason: null, variant_id: null,
   start_time: null, end_time: null, total_minutes: null, weather_id: null, weather_note: null,

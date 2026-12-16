@@ -10,7 +10,8 @@ const PREFIX = 'pmo:dsr:v1';
 export const SITE_REPORT_DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface DraftScope { orgId: string; userId: string; reportId: string }
-export interface StoredDraft { form: SiteReportForm; baseSig: string; savedAt: number }
+/** `baseRevision` is the report's updated_at when the person began editing: the revision a save must be based on. */
+export interface StoredDraft { form: SiteReportForm; baseSig: string; baseRevision: string | null; savedAt: number }
 
 const draftKey = (s: DraftScope) => `${PREFIX}:draft:${s.orgId}:${s.userId}:${s.reportId}`;
 
@@ -36,7 +37,7 @@ export function loadSiteReportDraft(scope: DraftScope, now = Date.now()): Stored
       s.removeItem(draftKey(scope));
       return null;
     }
-    return { form: v.form, baseSig: v.baseSig, savedAt: v.savedAt };
+    return { form: v.form, baseSig: v.baseSig, baseRevision: typeof v.baseRevision === 'string' ? v.baseRevision : null, savedAt: v.savedAt };
   } catch { return null; }
 }
 
@@ -67,4 +68,32 @@ export function newReportRequestId(scope: NewReportScope): string {
 
 export function clearNewReportRequestId(scope: NewReportScope): void {
   try { store()?.removeItem(newKey(scope)); } catch { /* nothing to clear */ }
+}
+
+// ── "Start report" choices ───────────────────────────────────────────────────
+/** What the person picked in the Start report dialog, kept so an interruption does not lose it. One per organisation and user. */
+export interface NewReportChoices { projectId: string; workOrderId: string; workDate: string; crewId: string | null; personId: string }
+export interface NewReportFormScope { orgId: string; userId: string }
+const choicesKey = (s: NewReportFormScope) => `${PREFIX}:new-choices:${s.orgId}:${s.userId}`;
+
+export function loadNewReportChoices(scope: NewReportFormScope, now = Date.now()): NewReportChoices | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(choicesKey(scope));
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<NewReportChoices> & { savedAt?: number };
+    const ok = ['projectId', 'workOrderId', 'workDate', 'personId'].every((k) => typeof (v as Record<string, unknown>)[k] === 'string')
+      && (v.crewId === null || typeof v.crewId === 'string') && typeof v.savedAt === 'number' && now - v.savedAt <= SITE_REPORT_DRAFT_MAX_AGE_MS;
+    if (!ok) { s.removeItem(choicesKey(scope)); return null; }
+    return { projectId: v.projectId!, workOrderId: v.workOrderId!, workDate: v.workDate!, crewId: v.crewId ?? null, personId: v.personId! };
+  } catch { return null; }
+}
+
+export function saveNewReportChoices(scope: NewReportFormScope, c: NewReportChoices, now = Date.now()): void {
+  try { store()?.setItem(choicesKey(scope), JSON.stringify({ ...c, savedAt: now })); } catch { /* the open dialog still holds them */ }
+}
+
+export function clearNewReportChoices(scope: NewReportFormScope): void {
+  try { store()?.removeItem(choicesKey(scope)); } catch { /* nothing to clear */ }
 }

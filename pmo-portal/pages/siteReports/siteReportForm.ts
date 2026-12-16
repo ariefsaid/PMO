@@ -74,7 +74,7 @@ export function workingMinutes(start: string, end: string): number | null {
 
 export function siteReportDraftInput(
   f: SiteReportForm,
-  base: { id?: string | null; clientRequestId?: string | null; workOrderId: string; workDate: string; variantId?: string | null },
+  base: { id?: string | null; expectedRevision?: string | null; clientRequestId?: string | null; workOrderId: string; workDate: string; variantId?: string | null },
 ): DsrDraftInput {
   return {
     ...base,
@@ -91,4 +91,33 @@ export function siteReportDraftInput(
     idle: f.idle.map((l) => ({ minutes: Number(l.minutes), reasonId: l.reasonId })),
     consumables: f.consumables.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity.trim(), ...(l.workOrderLineId ? { workOrderLineId: l.workOrderLineId } : {}) })),
   };
+}
+
+// ── Comparing two copies of a report (server vs this device) ─────────────────
+const num = (v: string) => { const n = Number(v.trim()); return Number.isFinite(n) ? String(n) : v.trim(); };
+
+/** What the server would store from a form: trimmed text, numbers without trailing zeros, one link (a crew wins). */
+function canonical(f: SiteReportForm) {
+  return {
+    startTime: f.startTime, endTime: f.endTime, weatherId: f.weatherId, weatherNote: f.weatherNote.trim(), note: f.note.trim(),
+    crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId,
+    progress: f.progress.map((l) => ({ i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), sec: l.sectionId ?? '' })),
+    idle: f.idle.map((l) => ({ m: num(l.minutes), r: l.reasonId })),
+    consumables: f.consumables.map((l) => ({ i: l.stockItemId, q: num(l.quantity), w: l.workOrderLineId ?? '' })),
+  };
+}
+
+/** True when both forms would store the same report. Used to tell "my write landed" from "someone else's write". */
+export function sameSiteReportContent(a: SiteReportForm, b: SiteReportForm): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+export type SiteReportDiffKey = 'startTime' | 'endTime' | 'weatherId' | 'weatherNote' | 'note' | 'crewId' | 'personId' | 'areaId' | 'progress' | 'idle' | 'consumables';
+
+/** The parts of the report that differ, in screen order, for the compare list. */
+export function siteReportDiff(mine: SiteReportForm, theirs: SiteReportForm): SiteReportDiffKey[] {
+  const x = canonical(mine) as Record<string, unknown>;
+  const y = canonical(theirs) as Record<string, unknown>;
+  return (['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId', 'progress', 'idle', 'consumables'] as const)
+    .filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k]));
 }

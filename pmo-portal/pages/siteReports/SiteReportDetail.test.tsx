@@ -112,7 +112,7 @@ import SiteReportDetail from './SiteReportDetail';
 
 const make = (status: string, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => ({
   report: {
-    id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-03-10', status: status as DsrReportDetail['report']['status'],
+    id: 'r1', org_id: 'o1', project_id: 'p1', work_order_id: 'w1', work_date: '2026-03-10', status: status as DsrReportDetail['report']['status'], updated_at: '2026-03-10T10:00:00Z',
     version: 1, supersedes_id: null, superseded_at: null, correction_reason: null, author_id: 'eng', submitted_at: null, validated_by: null,
     validated_at: null, returned_reason: null, variant_id: null, start_time: '07:00:00', end_time: '17:30:00', total_minutes: 630,
     weather_id: null, weather_note: null, note: null, crew_id: null, person_id: null, area_id: null, ...extra,
@@ -626,5 +626,97 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await waitFor(() => expect(h.getReport).toHaveBeenCalled());
     await screen.findAllByText(/Couldn.t reach the server|try again|Something went wrong|network/i).catch(() => undefined);
     expect(screen.queryAllByText('Sent for validation')).toHaveLength(before);
+  });
+
+  const withQuantity = (status: string, q: number, extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => {
+    const base = make(status, extra);
+    return { ...base, progress: base.progress.map((p, i) => (i === 0 ? { ...p, quantity: q } : p)) };
+  };
+  const stale = () => Object.assign(new Error('DSR_STALE: the report changed since it was read'), { code: 'DS002' });
+
+  it('a save refused as stale keeps the draft, shows the compare choices, and "Keep mine" saves from the newer revision', async () => {
+    h.detail = make('draft');
+    window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
+    h.m.save.mutateAsync.mockRejectedValueOnce(stale()).mockResolvedValue('r1');
+    h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const box = await screen.findByTestId('dsr-conflict');
+    expect(box).toHaveTextContent('Different in the saved version: progress');
+    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
+    expect(h.m.save.mutateAsync.mock.calls[0][0]).toMatchObject({ expectedRevision: '2026-03-10T10:00:00Z' });
+    await userEvent.click(within(box).getByTestId('dsr-conflict-keep'));
+    expect(screen.queryByTestId('dsr-conflict')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
+  });
+
+  it('"Use the saved version" is a deliberate discard of this report\'s draft only', async () => {
+    h.detail = make('draft');
+    window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
+    h.m.save.mutateAsync.mockRejectedValueOnce(stale());
+    h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await userEvent.click(await screen.findByTestId('dsr-conflict-theirs'));
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
+  });
+
+  it('a lost reply whose write landed is confirmed by the report\'s contents, and only then is the draft cleared', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
+    expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
+    expect(screen.queryByTestId('dsr-conflict')).toBeNull();
+  });
+
+  it('a lost reply when a second client sent different contents is not called saved: the draft stays', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    h.getReport.mockResolvedValue(withQuantity('submitted', 99, { updated_at: '2026-03-10T11:00:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
+    expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
+  });
+
+  it('a lost reply to Submit with different contents on the server is not success', async () => {
+    h.detail = make('draft');
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    h.m.submit.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    h.getReport.mockResolvedValue(withQuantity('submitted', 99));
+    renderPage();
+    await editQuantity('12');
+    const before = screen.queryAllByText('Sent for validation').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(h.m.submit.mutateAsync).toHaveBeenCalled());
+    expect(screen.queryAllByText('Sent for validation')).toHaveLength(before);
+  });
+
+  it('a slow double activation of Save makes one write', async () => {
+    h.detail = make('draft');
+    let release: (v: string) => void = () => undefined;
+    h.m.save.mutateAsync.mockImplementation(() => new Promise<string>((res) => { release = res; }));
+    h.getReport.mockResolvedValue(make('draft', { updated_at: '2026-03-10T11:00:00Z' }));
+    renderPage();
+    await editQuantity('12');
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await userEvent.click(save);
+    await userEvent.click(save);
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
+    release('r1');
+    await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
   });
 });

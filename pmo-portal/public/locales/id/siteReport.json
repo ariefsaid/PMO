@@ -198,7 +198,8 @@
     "noWorkOrders": "Tidak ada $t(common:terms.clientWorkOrder) terbuka",
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",
-    "retryPeople": "Coba lagi"
+    "retryPeople": "Coba lagi",
+    "startOver": "Mulai dari awal"
   },
   "newReport": "Laporan baru",
   "note": {
@@ -382,5 +383,28 @@
     "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
     "clearFilters": "Kosongkan filter"
+  },
+  "conflict": {
+    "toastTitle": "Tidak tersimpan: laporan berubah",
+    "toastDetail": "Seseorang menyimpan versi yang lebih baru. Perubahan Anda tetap ada. Pilih langkah berikutnya.",
+    "title": "Laporan ini berubah saat Anda mengedit",
+    "differs": "Berbeda di versi tersimpan: {{parts}}.",
+    "same": "Versi tersimpan sama dengan milik Anda.",
+    "keepMine": "Pakai milik saya, lalu timpa",
+    "useTheirs": "Pakai versi tersimpan",
+    "later": "Putuskan nanti",
+    "part": {
+      "startTime": "jam mulai",
+      "endTime": "jam selesai",
+      "weatherId": "cuaca",
+      "weatherNote": "catatan cuaca",
+      "note": "catatan",
+      "crewId": "regu",
+      "personId": "orang",
+      "areaId": "wilayah tarif",
+      "progress": "progres",
+      "idle": "waktu menganggur",
+      "consumables": "bahan habis pakai"
+    }
   }
 }
