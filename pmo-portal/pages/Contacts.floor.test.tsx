@@ -7,7 +7,7 @@
  * test file (Contacts.test.tsx) — same repository-seam mocks, same real router.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { optionNames, pickOption } from '@/src/test/pickCombobox';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';

@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { lostReasonLabel } from '@/src/lib/lostReasons';

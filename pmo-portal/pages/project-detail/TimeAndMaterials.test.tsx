@@ -1,5 +1,5 @@
 import 'jest-axe/extend-expect';
-import { optionNames, pickOption } from '@/src/test/pickCombobox';
+import { pickOption } from '@/src/test/pickCombobox';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import React from 'react';

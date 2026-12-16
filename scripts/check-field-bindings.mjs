@@ -18,7 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +36,7 @@ export function makeReader(rev = null, root = REPO) {
   const cache = new Map();
   const read = (file) => {
     if (cache.has(file)) return cache.get(file);
-    let text = null;
+    let text;
     if (rev) { const r = git(['show', `${rev}:${file}`]); text = r.status === 0 ? r.stdout : null; }
     else { const p = join(root, file); text = existsSync(p) && statSync(p).isFile() ? readFileSync(p, 'utf8') : null; }
     cache.set(file, text);
@@ -277,7 +277,7 @@ function traceOptions(expr, info, ctx, depth = 0, seen = new Set()) {
     return p ? traceOptions(p.initializer, info, ctx, depth + 1, seen) : { ...out, unresolved: 'object-without-options' };
   }
   if (ts.isArrayLiteralExpression(e)) {
-    let literals = 0; let spreads = 0; let result = null; let nonLiteral = 0; const lit = [];
+    let spreads = 0; let result = null; let nonLiteral = 0; const lit = [];
     for (const el of e.elements) {
       const x = unwrap(el);
       if (ts.isSpreadElement(x)) {
@@ -286,9 +286,9 @@ function traceOptions(expr, info, ctx, depth = 0, seen = new Set()) {
         if (!result || (result.unresolved && !r.unresolved)) result = r;
       } else if (ts.isObjectLiteralExpression(x)) {
         const v = x.properties.find((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'value');
-        if (v && ts.isPropertyAssignment(v) && (ts.isStringLiteral(v.initializer) || ts.isNumericLiteral(v.initializer))) { literals += 1; lit.push(v.initializer.text); }
+        if (v && ts.isPropertyAssignment(v) && (ts.isStringLiteral(v.initializer) || ts.isNumericLiteral(v.initializer))) { lit.push(v.initializer.text); }
         else nonLiteral += 1;
-      } else if (ts.isStringLiteral(x) || ts.isNumericLiteral(x)) { literals += 1; lit.push(x.text); }
+      } else if (ts.isStringLiteral(x) || ts.isNumericLiteral(x)) { lit.push(x.text); }
       else if (ts.isIdentifier(x) || ts.isPropertyAccessExpression(x)) nonLiteral += 1;
       else nonLiteral += 1;
     }
@@ -1054,7 +1054,7 @@ function classifyAssetPicker(binding, r, attrs, info, ctx) {
 }
 
 function classifyUse(use, m) {
-  const { part, def, attrs, keys, fixed, opt } = use;
+  const { def, attrs, keys, fixed, opt } = use;
   const id = (reason, status, rule, extra = {}) => ({ status, rule, reason, ...extra });
   const keyMeanings = keys.map((k) => m.keyMeaning.get(k.toLowerCase())).filter(Boolean);
   const readOnly = Boolean(attrs.readOnly || attrs.disabled);

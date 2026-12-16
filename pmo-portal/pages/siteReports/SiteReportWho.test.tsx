@@ -21,7 +21,6 @@ const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp,
   await user.click(screen.getByRole('combobox', { name: field }));
   await user.click(await screen.findByRole('option', { name: option }));
 };
-const clearField = async (user: ReturnType<typeof userEvent.setup>, noun: RegExp) => { await user.click(screen.getByRole('button', { name: noun })); };
 
 const renderIt = (form: { crewId: string; personId: string; areaId: string }, editable = true, onChange = vi.fn()) => {
   render(<QueryClientProvider client={new QueryClient()}><SiteReportWho form={form} editable={editable} onChange={onChange} /></QueryClientProvider>);

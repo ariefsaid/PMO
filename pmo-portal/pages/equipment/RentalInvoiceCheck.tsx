@@ -33,7 +33,6 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
   const [proofLinks, setProofLinks] = useState<Record<string, string>>({});
   const money = (value: string, currency: string | null) => currency ? (formatTableMoney(value, currency) ?? '—') : '—';
   const from = start ?? monthFrom; const to = end ?? today;
-  const resetCheck = check.reset;
   const clear = () => { check.reset(); setProofLinks({}); setProblem(null); setReason(''); };
   const run = async (includeReason: boolean) => {
     setProblem(null); setProofLinks({});

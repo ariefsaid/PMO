@@ -27,7 +27,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
       b.limit = (n: number) => { limit = n; return b; };
       b.then = (resolve: (v: unknown) => unknown) => {
         h.reads.push({ filters: [...filters], limit });
-        let rows = (h.rows as Row[]).filter((r) => true);
+        let rows = [...(h.rows as Row[])];
         for (const [op, col, val, opts] of filters) {
           if (op === 'eq') { const [t, c] = String(col).split('.'); rows = rows.filter((r) => (t === 'document' ? (r.document as Record<string, unknown>)[c] : (r as unknown as Record<string, unknown>)[col as string]) === val); }
           if (op === 'ilike') rows = rows.filter((r) => String((r.document as Record<string, unknown>)[String(col).split('.')[1]]).toLowerCase().includes(String(val).replace(/%/g, '').toLowerCase()));
