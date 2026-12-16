@@ -68,6 +68,8 @@ cases. Generic skill guidance does not replace these project decisions.
 | Derived unit or currency | Show the unit or governing currency beside the amount after its source has loaded. | Never ask someone to type a derived unit/currency or save a loading placeholder. Preserve the transaction's existing currency when editing. Distinguish an unavailable source from a true zero and never silently convert or relabel. |
 | Legitimate narrative | A text field for a reason, note or external description when no controlled vocabulary governs it. | If a governed category matters, pair that choice with optional narrative detail. Do not replace an identity, status, unit or currency rule with free text. |
 
+Run `node scripts/check-field-bindings.mjs --changed <rev>` on a screen change. It reads each control's stored key, options source and stored value. An `invalid` result is fixed before review. An `advisory` or `unknown` result goes to the screen owner. Rules and commands: [field binding check](field-bindings.md).
+
 Use the same meaning in English and Indonesian, both themes and all supported input methods. Labels
 and errors remain visible, keyboard focus and arrows work, phone inputs use readable text, and touch
 targets meet the screen rules. A business rule change needs its domain owner. A waiver of a visual

@@ -12,7 +12,8 @@ and action still there.
 
 Use `DESIGN.md` for visual identity and tokens, `docs/ux/screen-rules.md` for required behaviour,
 `docs/ui-catalog.md` for the reusable library, and `docs/ux/screen-workflow.md` for the screen-owner
-sequence. This skill's whole-screen composition applies to a redesign; a focused correction to a
+sequence. Before review, run `node scripts/check-field-bindings.mjs --changed <rev>` (`docs/ux/field-bindings.md`):
+an `invalid` use is fixed, an `advisory` or `unknown` use goes to the screen owner. This skill's whole-screen composition applies to a redesign; a focused correction to a
 known defect can stay focused. A shared visual pattern does not make every route import its code.
 
 ## Steps

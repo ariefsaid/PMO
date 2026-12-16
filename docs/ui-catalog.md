@@ -6,6 +6,8 @@ required screen behaviour; the [`screen-owner workflow`](ux/screen-workflow.md) 
 Reusing a component means its appearance and behaviour stay shared. Route imports remain scoped to
 the route or interaction that needs them.
 
+A part that stores a record id, a label or a currency is checked by the [field binding check](ux/field-bindings.md). Declare a new picker or source in `scripts/field-meanings.json`.
+
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
