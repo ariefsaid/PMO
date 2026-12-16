@@ -5,6 +5,11 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const withQuery = (ui: React.ReactElement) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
+);
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
@@ -177,14 +182,14 @@ const LocationProbe: React.FC = () => {
 
 const renderPage = (role: Role = 'Admin', initialPath = '/meetings') => {
   realRole = role;
-  return render(
+  return render(withQuery(
     <ToastProvider>
       <MemoryRouter initialEntries={[initialPath]}>
         <LocationProbe />
         <RouteContent />
       </MemoryRouter>
     </ToastProvider>,
-  );
+  ));
 };
 
 /** The shell's scroll container, sized so a restore has a real range to land in (jsdom has no layout). */

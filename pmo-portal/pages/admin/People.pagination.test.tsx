@@ -41,7 +41,10 @@ vi.mock('@/src/hooks/usePeople', () => ({
   }),
   locatePersonPage: (...args: unknown[]) => h.locate(...args),
 }));
-vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([]) }));
+// The real loader keeps its identity until the org changes, and the page reloads profiles when it changes:
+// a fresh function per render would reload them on every render and starve the debounced URL write.
+const loadNoProfiles = () => Promise.resolve([]);
+vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => loadNoProfiles }));
 // The document import has its own test (PersonDocumentImport.test.tsx); this file is about the register.
 vi.mock('./PersonDocumentImport', () => ({ PersonDocumentImport: () => null }));
 

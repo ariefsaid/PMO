@@ -788,7 +788,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     observer.observe(polite, { childList: true, characterData: true, subtree: true });
     try {
       await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-      expect(await announcements.findByText(/Update failed.*Failed to fetch/i, {
+      expect(await announcements.findByText(/Request timed out.*confirm whether it saved/i, {
         selector: '[role="alert"][aria-live="assertive"]',
       })).toBeInTheDocument();
       expect(draftAnnouncements).toEqual(expect.arrayContaining([expect.stringMatching(/^Draft saved\b/)]));

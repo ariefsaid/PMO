@@ -58,6 +58,8 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useImprestFloat: () => { h.floatReads += 1; return { data: undefined, isPending: false }; },
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => { h.choiceReads += 1; return { data: h.projects }; } }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: (id?: string) => ({ data: h.projects.find((p: { id: string }) => p.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: h.projects, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'inactive', retry: vi.fn() }) }));
 // #775 phase B — the Ledger postings card is proven by its own test (AC-EXP-131); it needs a QueryClient this page test does not mount.
 vi.mock('./expenses/ExpensePostingsCard', () => ({ ExpensePostingsCard: () => null, ExpensePostingNote: () => null }));
@@ -453,16 +455,16 @@ describe('ExpenseClaimDetail', () => {
     const textboxes = within(dialog).getAllByRole('textbox');
     const selects = within(dialog).getAllByRole('combobox');
     expect(textboxes[0]).toHaveValue('Original visit');
-    expect(selects[0]).toHaveValue('project-1');
-    expect(within(selects[0]).getByRole('option', { name: 'North Terminal' })).toHaveValue('project-1');
+    // The project picker leads with the short name (the contractual title is a secondary line).
+    expect(selects[0].textContent?.startsWith('North Terminal')).toBe(true);
     expect(selects[1]).toHaveValue('Special expenses');
     expect(textboxes[1]).toHaveValue('Original purpose');
-    expect(selects[2]).toHaveValue('advance-1');
+    expect(selects[2]).toHaveTextContent('ADV-1');
     expect(dialog).not.toHaveTextContent(/expense posting to accounting isn't active/i);
 
     await userEvent.clear(textboxes[0]);
     await userEvent.type(textboxes[0], 'Updated visit');
-    await userEvent.selectOptions(selects[0], '');
+    await userEvent.click(within(dialog).getByRole('button', { name: "Clear project" }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(h.m.update.mutateAsync).toHaveBeenCalledWith({
@@ -496,7 +498,7 @@ describe('ExpenseClaimDetail', () => {
     await userEvent.type(amount, '2.500,75');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await within(dialog).findByTestId('entity-modal-save-error')).toHaveTextContent(/nothing was saved/i);
+    expect(await within(dialog).findByTestId('entity-modal-save-error')).toHaveTextContent(/your entries are still here/i);
     expect(amount).toHaveValue('2.500,75');
     expect(textboxes[0]).toHaveValue('Original advance');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();

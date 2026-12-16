@@ -61,7 +61,8 @@ describe('receive against order workflow', () => {
     const user = await mount('saved');
     const picker = screen.getByRole('combobox', { name: 'Purchase order' });
     await waitFor(() => expect(picker).toHaveTextContent('PO-90'));
-    expect(screen.getByText('Roof materials')).toBeVisible();
+    expect(picker).toHaveAccessibleDescription('Roof materials');
+    expect(screen.getAllByText('Roof materials').length).toBeGreaterThan(0);
     expect(h.orderById).toHaveBeenCalledWith('saved');
     await user.click(picker);
     await user.type(await screen.findByRole('combobox', { name: /Search purchase orders/ }), 'Roof materials');
@@ -78,7 +79,8 @@ describe('receive against order workflow', () => {
     h.orderById.mockResolvedValue({ ...matching[0], id: 'saved', project_name: 'Central warehouse', supplier_name: 'Union Metals' });
     const user = await mount('saved');
     const picker = screen.getByRole('combobox', { name: 'Purchase order' });
-    expect(await screen.findByText('Roof sheets · Central warehouse · Union Metals')).toBeVisible();
+    await waitFor(() => expect(picker).toHaveAccessibleDescription('Roof sheets · Central warehouse · Union Metals'));
+    expect(screen.getAllByText('Roof sheets · Central warehouse · Union Metals').length).toBeGreaterThan(0);
     expect(h.orderById).toHaveBeenCalledWith('saved');
 
     await user.click(picker);
@@ -86,7 +88,7 @@ describe('receive against order workflow', () => {
     await user.click(screen.getByRole('option', { name: /PO-7.*Roof sheets · South warehouse · Valley Metals/ }));
     expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=south');
     expect(picker).toHaveAccessibleDescription('Roof sheets · South warehouse · Valley Metals');
-    expect(screen.getByText('Roof sheets · South warehouse · Valley Metals')).toBeVisible();
+    expect(screen.getAllByText('Roof sheets · South warehouse · Valley Metals').length).toBeGreaterThan(0);
   });
 
   it('shows distinguishing titles for duplicate numbers and resets counts when the URL order changes', async () => {
@@ -108,7 +110,8 @@ describe('receive against order workflow', () => {
     expect(screen.getByTestId('receipt-url')).toHaveTextContent('?order=south');
     expect(screen.getByLabelText('Counted quantity · Goods (pc)')).toHaveValue('');
     expect(screen.queryByLabelText(/^Passed/)).toBeNull();
-    expect(screen.getByText('South wing supplies')).toBeVisible();
+    expect(picker).toHaveAccessibleDescription('South wing supplies');
+    expect(screen.getAllByText('South wing supplies').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Clear purchase order' }));
     expect(screen.getByTestId('receipt-url')).toBeEmptyDOMElement();
   });

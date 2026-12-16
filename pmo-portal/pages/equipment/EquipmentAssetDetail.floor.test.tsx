@@ -31,6 +31,7 @@ vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: [{ id: 'pj1', name: 'EQU P1', short_name: null, currency: 'IDR' }, { id: 'pj2', name: 'EQU P2', short_name: null, currency: 'IDR' }] }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: (h.viewAs ?? h.role) as Role }) }));
+vi.mock('@/src/hooks/useGoverningCurrency', () => ({ useGoverningCurrency: () => ({ status: 'ready', currency: 'IDR', source: 'org' }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('./EquipmentRentalTerms', () => ({ EquipmentRentalTerms: () => null }));
 vi.mock('./ExpiryDocumentsCard', () => ({ ExpiryDocumentsCard: () => null }));
