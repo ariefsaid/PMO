@@ -58,7 +58,7 @@ export const AssetSearchField: React.FC<AssetSearchFieldProps> = ({ label, id, v
   const named = known ?? lookup.data ?? null;
   const lookupState = !value || named ? null : lookup.isError ? 'error' : lookup.data === null ? 'missing' : 'pending';
   const selectedOption: ComboboxOption | null = named ? toOption(named)
-    : lookupState ? { value, label: lookupState === 'pending' ? t('assetSearch.loadingName', 'Loading machine…') : lookupState === 'missing' ? t('assetSearch.missing', 'Machine not available') : t('assetSearch.nameError', 'Machine name not loaded') }
+    : lookupState && value ? { value, label: lookupState === 'pending' ? t('assetSearch.loadingName', 'Loading machine…') : lookupState === 'missing' ? t('assetSearch.missing', 'Machine not available') : t('assetSearch.nameError', 'Machine name not loaded') }
     : null;
   const retry = lookupState === 'error'
     ? <span role="status">{t('assetSearch.nameErrorHelp', "Couldn't load this machine's name.")}{' '}
