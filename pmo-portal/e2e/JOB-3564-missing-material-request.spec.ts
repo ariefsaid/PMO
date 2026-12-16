@@ -3,7 +3,7 @@
 // catalogue items; catalogue creation rights do not change. Goal: the Engineer, halfway through a material request, cannot find the item, asks for it to be added, and keeps the form;
 // the Project Manager (who may add items) opens the request from the bell, lands on the Materials screen with the New item form already holding the requested name, adds the item;
 // the Engineer then finds the item and saves the draft from the same form.
-// Runtime prerequisites (root): the local Supabase stack with migration 3009 applied (scripts/e2e-local.sh does db reset + migrations), SUPABASE_SERVICE_ROLE_KEY exported by that script,
+// Runtime prerequisites (root): the local Supabase stack with migrations 3009 and 3011 applied (scripts/e2e-local.sh does db reset + migrations), SUPABASE_SERVICE_ROLE_KEY exported by that script,
 // the stock module on for the organisation (the default plan). Command: cd pmo-portal && ../scripts/with-test-lock.sh npx playwright test --project=chromium e2e/JOB-3564-missing-material-request.spec.ts
 import { test, expect } from '@playwright/test';
 import { need, serviceClient } from './support/jobJourney';
@@ -74,7 +74,17 @@ test('JOB-3564 a requester asks for a missing material, a catalogue maintainer a
     await form.getByRole('button', { name: 'Create item' }).click();
     await expect(form).toBeHidden({ timeout: 20_000 });
 
-    // 5. The Engineer's form is as they left it; they find the new item and save the draft.
+    // 5. The request is answered once: one stored link to the new item, and one notification for the requester that opens the screen they sent the request from.
+    const answered = must('answers', await db.from('material_request_answers').select('requested_by, item_id').eq('org_id', org.id));
+    expect(answered).toHaveLength(1);
+    expect(answered[0].requested_by).toBe(requester.id);
+    const told = must('answer notifications', await db.from('notifications').select('owner_id, metadata').eq('org_id', org.id).eq('metadata->>kind', 'missing_material_answer'));
+    expect(told.map((n) => n.owner_id)).toEqual([requester.id]);
+    await mine.getByRole('button', { name: /notifications/i }).click();
+    await mine.getByRole('button', { name: /material you asked for is added/i }).click();
+    await expect(mine).toHaveURL(/\/material-requests\/new/);
+
+    // 6. The Engineer's form is as they left it; they find the new item and save the draft.
     await expect(mine.getByLabel(/^quantity/i)).toHaveValue('12');
     await mine.getByRole('combobox', { name: /^item/i }).click();
     await mine.getByRole('combobox', { name: /search/i }).fill(itemName);
