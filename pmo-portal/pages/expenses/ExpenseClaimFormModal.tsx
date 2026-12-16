@@ -16,8 +16,7 @@ import { floatChoiceOptions } from '@/src/lib/imprest/floatDisplay';
 import { useImprestFloatChoices } from '@/src/hooks/useImprest';
 import { expenseTypeLabel } from './expenseLabels';
 import { AdvanceLoadNotice } from './AdvanceLoadNotice';
-import { ProjectLoadNotice } from './ProjectLoadNotice';
-import type { ProjectLoad } from './useProjectChoices';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import type { OwnAdvanceOptions } from './useOwnAdvanceOptions';
 import { DateField } from '@/src/components/blocks/fields';
 
@@ -82,12 +81,9 @@ export interface ExpenseCaptureRecoveryView {
 
 export interface ExpenseClaimFormModalProps {
   kind: ExpenseKind;
-  projectOptions: { value: string; label: string }[];
   advanceOptions: { value: string; label: string }[];
   /** Load state of `advanceOptions`: a NEW claim is not saved while it is pending or failed (unknown is not "no advance"). */
   advanceLoad: Pick<OwnAdvanceOptions, 'isPending' | 'isError' | 'refetch'>;
-  /** Load state of `projectOptions`; while unresolved the project choice cannot be saved. */
-  projectLoad: ProjectLoad;
   categoryPrecedents?: ExpenseCategoryPrecedent[];
   captureRecovery?: ExpenseCaptureRecoveryView | null;
   initial?: ExpenseClaimFormInitial;
@@ -97,7 +93,7 @@ export interface ExpenseClaimFormModalProps {
 }
 
 export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
-  kind, projectOptions, projectLoad, advanceOptions, advanceLoad, categoryPrecedents = [], captureRecovery = null, initial, onClose, onOpenSavedDraft, onSubmit,
+  kind, advanceOptions, advanceLoad, categoryPrecedents = [], captureRecovery = null, initial, onClose, onOpenSavedDraft, onSubmit,
 }) => {
   const { t } = useTranslation();
   const validate = useMemo(
@@ -194,11 +190,10 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
   const recoveryPending = Boolean(captureRecovery?.draftSaved && captureRecovery.phase !== 'complete');
 
   const advancesNotReady = kind === 'claim' && !initial && (advanceLoad.isPending || advanceLoad.isError);
-  const projectsNotReady = projectLoad.isPending || projectLoad.isError;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (advancesNotReady || projectsNotReady) return;
+    if (advancesNotReady) return;
     void form.handleSubmit(async (values) => {
       const input: ExpenseClaimInput = {
         kind,
@@ -251,7 +246,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
       onClose={() => { if (!recoveryPending) onClose(); }}
       loading={form.isSubmitting}
       dirty={form.isDirty || receiptFile !== null}
-      submitDisabled={!form.isComplete || advancesNotReady || projectsNotReady}
+      submitDisabled={!form.isComplete || advancesNotReady}
       errorSummary={errorSummary}
       submitError={saveError}
     >
@@ -338,8 +333,8 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
           <TextField id={titleField.id} label={t('expenses.form.title.label', 'Title')} required value={titleField.value}
             onChange={(value) => { setTitleManuallyEdited(true); titleField.onChange(value); }} onBlur={titleField.onBlur} error={titleField.error}
             placeholder={t('expenses.form.title.placeholder', 'e.g. Site visit, week 41')} fullWidth disabled={recoveryPending} />
-          <SelectField id={projectField.id} label={t('expenses.form.project.label', 'Project')} value={projectField.value}
-            disabled={recoveryPending}
+          <ProjectSearchField id={projectField.id} label={t('expenses.form.project.label', 'Project')} value={projectField.value}
+            noneLabel={t('expenses.form.project.none', 'Overhead (no project)')} disabled={recoveryPending}
             onChange={(v) => {
               projectField.onChange(v);
               form.setValue('imprestFloatId', '');
@@ -347,9 +342,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
                 const precedent = categoryPrecedents.find((item) => item.projectId === v);
                 form.setValue('budgetCategory', precedent?.budgetCategory ?? '');
               }
-            }} onBlur={projectField.onBlur}
-            options={[{ value: '', label: t('expenses.form.project.none', 'Overhead (no project)') }, ...projectOptions]} />
-          <ProjectLoadNotice projects={projectLoad} />
+            }} />
           <SelectField id={categoryField.id} label={t('expenses.form.category.label', 'Budget category')} value={categoryField.value}
             disabled={recoveryPending}
             onChange={(v) => { setCategoryManuallyEdited(true); categoryField.onChange(v); form.setValue('imprestFloatId', ''); }} onBlur={categoryField.onBlur} options={categoryOptions}

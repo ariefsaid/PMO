@@ -49,6 +49,7 @@ vi.mock('@/src/hooks/useStock', () => ({
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
 
 // The owner-material stage table (#3010) has its own test file.
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: null, isError: false, isFetching: false, refetch: vi.fn() }), useProjectIdentitiesByIds: () => ({ data: {}, isError: false, isPending: false, isFetching: false, refetch: vi.fn() }) }));
 vi.mock('./OwnerMaterialPipeline', () => ({ OwnerMaterialPipeline: () => null }));
 import { ClientMaterialSection } from './ClientMaterialSection';
 

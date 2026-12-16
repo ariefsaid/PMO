@@ -69,6 +69,11 @@
       "kind": "search-select",
       "entity": "document",
       "stores": "id"
+    },
+    "WarehouseField": {
+      "kind": "search-select",
+      "entity": "warehouse",
+      "stores": "id"
     }
   },
   "nativeInputTypesNotText": [
@@ -354,6 +359,33 @@
       "key": "role",
       "freeText": true,
       "reason": "A survey participant may have no account; the role is their external job title (customer representative, supervisor, surveyor), typed data stored with the name, not a PMO role."
+    },
+    {
+      "file": "pmo-portal/pages/procurement/LinePlanTable.tsx",
+      "key": "workOrderId",
+      "resolves": {
+        "entity": "workOrder",
+        "stores": "id"
+      },
+      "reason": "The options are the order's own project work orders, passed in by the parent and already bounded by that project (lineWorkOrderChoices adds only a held cancelled one); the option value is the work order id and the empty choice means same as the request."
+    },
+    {
+      "file": "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx",
+      "key": "poId",
+      "resolves": {
+        "entity": "purchaseOrder",
+        "stores": "id"
+      },
+      "reason": "The options are the subcontract purchase orders from useSubcontractPos (a bounded read of the 200 newest); the option value is the purchase order id."
+    },
+    {
+      "file": "pmo-portal/pages/subcontractCertificates/SubcontractCertificates.tsx",
+      "key": "boqItemId",
+      "resolves": {
+        "entity": "workItem",
+        "stores": "id"
+      },
+      "reason": "The options are the contract (BOQ) items of the one chosen purchase order from getPoPosition, so the list is bounded by that order; the option value is the BOQ item id."
     }
   ],
   "bindingsAbout": "Exact declarations: { file, key, expect: { entity, stores, sources, currencyFrom }, reason }. A use in that file whose stored key matches is compared with the expectation. A mismatch fails.",

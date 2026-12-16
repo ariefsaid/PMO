@@ -27,6 +27,7 @@ import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { OwnerMaterialPipeline } from './OwnerMaterialPipeline';
 import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, SchedulePickupDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
 import { useSubmitError, type Option } from './clientMaterialText';
+import type { WarehouseChoice } from '@/src/components/stock/WarehouseField';
 
 interface Props {
   workOrderId: string;
@@ -133,9 +134,9 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   // Only an Admin may record a pickup without keeping the location (the policy's keeper test fails for them): any location of the project.
   const isKeeper = projectLocations.some((w) => mine.keeps(w.id));
   const isAdmin = may('recordPickup', 'clientRequisition', { currentUserId: userId, record: { status: 'open', isKeeper: false, viewOnly } });
-  const pickupLocations: Option[] = projectLocations
+  const pickupLocations: WarehouseChoice[] = projectLocations
     .filter((w) => isAdmin || mine.keeps(w.id))
-    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
+    .map((w) => ({ id: w.id, code: w.code, name: w.name, project_id: w.project_id }));
 
   const takeoffDescriptor = useMemo(() => makeClientTakeoffImportDescriptor({
     workOrderId,

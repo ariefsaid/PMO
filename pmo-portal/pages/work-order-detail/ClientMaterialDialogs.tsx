@@ -6,6 +6,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
 import { MaterialItemCombobox, type MaterialScope } from '@/src/components/stock/MaterialItemCombobox';
 import { DateField, NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { WarehouseField, type WarehouseChoice } from '@/src/components/stock/WarehouseField';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { formatNumberExact } from '@/src/lib/format';
@@ -242,7 +243,7 @@ export const ReleaseDialog: React.FC<LineDialogProps & {
 };
 
 export const PickupDialog: React.FC<LineDialogProps & {
-  locations: Option[];
+  locations: WarehouseChoice[];
   /** The work order's own site location (1320): preselected when the offered locations include it. */
   preferredLocationId?: string | null;
   onSave: (v: { quantity: string; warehouseId: string; pickedUpOn: string | null; collector: string | null; paperReference: string | null; slip: File | null; slipType: string }) => Promise<unknown>;
@@ -253,7 +254,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
   const [picked, setWarehouseId] = useState('');
   // The work order's own site is chosen for the person when it is among the offered locations; else the one site
   // location; also when the locations arrive after the dialog opened.
-  const offered = locations.find((l) => l.value === preferredLocationId)?.value ?? (locations.length === 1 ? locations[0].value : '');
+  const offered = locations.find((l) => l.id === preferredLocationId)?.id ?? (locations.length === 1 ? locations[0].id : '');
   const warehouseId = picked || offered;
   const [on, setOn] = useState('');
   const [collector, setCollector] = useState('');
@@ -289,7 +290,7 @@ export const PickupDialog: React.FC<LineDialogProps & {
       <LineHeading line={line} note={t('clientMaterial.pickup.room', '{{n}} still to collect', { n: formatNumberExact(room) })} />
       <FormGrid>
         <NumberField id="csr-pick-quantity" label={t('clientMaterial.pickup.quantity', 'Quantity collected')} value={quantity} localeAware required onChange={setQuantity} error={errors.quantity} />
-        <SelectField id="csr-pick-location" label={t('clientMaterial.pickup.location', 'Received at')} value={warehouseId} onChange={setWarehouseId} options={locations}
+        <WarehouseField id="csr-pick-location" label={t('clientMaterial.pickup.location', 'Received at')} value={warehouseId} onChange={setWarehouseId} warehouses={locations}
           placeholder={t('clientMaterial.pickup.locationPlaceholder', 'Choose a location')} error={errors.warehouse} required />
         <TextField id="csr-pick-date" type="date" label={t('clientMaterial.pickup.date', 'Date collected')} value={on} onChange={setOn}
           helper={t('clientMaterial.pickup.dateHelper', 'Leave blank for today.')} />
