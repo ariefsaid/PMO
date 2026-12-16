@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "discard_own_empty_draft_document(uuid)"
+  ]
+}

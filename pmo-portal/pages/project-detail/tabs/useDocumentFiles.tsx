@@ -115,8 +115,8 @@ export function useDocumentFiles(
   /** #3487/F3: the add form's create and attach as one step. A file that cannot be stored is refused before
    * any row exists. When the upload fails after the create, `discard` takes that just-created entry away
    * again, so a failed upload leaves no empty Draft behind and the form's details are retried onto a new
-   * entry. Where the database refuses the removal (only an Admin may delete a document), the entry is kept
-   * and the next try in the same dialog uploads to it, so a retry never makes a second row. Call
+   * entry. If the database refuses the discard, the entry is kept and the next try in the same dialog
+   * uploads to it, so a retry never makes a second row. Call
    * `resetCreate` when the dialog closes. */
   const savedWithoutFile = useRef<string | null>(null);
   const createWithFile = async (

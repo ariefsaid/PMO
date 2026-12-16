@@ -45909,6 +45909,15 @@
     },
     {
       "schema": "public",
+      "name": "discard_own_empty_draft_document",
+      "arguments": "p_doc_id uuid",
+      "argumentNames": [
+        "p_doc_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "discard_stock_wo_transfer_draft",
       "arguments": "p_transfer_id uuid",
       "argumentNames": [

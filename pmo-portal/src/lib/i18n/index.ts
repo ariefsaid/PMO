@@ -427,6 +427,8 @@ export function resetI18nForTests(): void {
   initPromise = null;
   queuedPreloadNamespaces.clear();
   englishFallbackStarted.delete(i18next);
+  // loadLanguages remembers the previous test's deferred fallback locale.
+  delete i18next.options.preload;
   const internal = i18next as unknown as {
     isInitialized?: boolean;
     language?: string;
