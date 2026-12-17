@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { supabase } from '@/src/lib/supabase/client';
 import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
@@ -171,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getSession()
       .then(({ data }) => { if (!authEventReceived) void apply(data.session); })
       .catch(() => { if (!authEventReceived) void apply(null); });
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+    const onAuthEvent = (e: AuthChangeEvent, s: Session | null) => {
       // #3027: nothing but build files may stay on the device after sign-out or an account switch.
       if (e === 'SIGNED_OUT') void purgeNonBuildCaches();
       authEventReceived = true;
@@ -183,17 +183,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       void apply(s);
-    });
-    // Another tab clears the session key a moment before its sign-out broadcast reaches this tab. Treat
-    // the cleared key as the sign-out moment so no read starts in between. A refresh may clear and
-    // rewrite the key, so confirm the key is still empty. The check reads storage directly: the client's
-    // getSession() waits for the lock the signing-out tab still holds, which is the gap being closed.
+    };
+    const { data: sub } = supabase.auth.onAuthStateChange(onAuthEvent);
+    // Another tab clears the session key just before its sign-out broadcast arrives. Treat the cleared key
+    // as the sign-out, through the same handler. Act only when the key is still empty when read.
     const onStorage = (e: StorageEvent) => {
       const key = authStorageKey();
       if (e.newValue !== null || !key || e.key !== key) return;
       let stillEmpty = false;
       try { stillEmpty = window.localStorage.getItem(key) === null; } catch { /* storage unreadable: leave to the broadcast */ }
-      if (stillEmpty) void apply(null);
+      // The same signed-out path as the broadcast: stop reads and clear the cache.
+      if (stillEmpty) onAuthEvent('SIGNED_OUT', null);
     };
     window.addEventListener('storage', onStorage);
     return () => {

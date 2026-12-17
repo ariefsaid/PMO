@@ -35,6 +35,12 @@ const mockedReset = vi.hoisted(() => vi.fn());
 const mockedUpdate = vi.hoisted(() => vi.fn());
 const mockedResend = vi.hoisted(() => vi.fn());
 
+const pwa = vi.hoisted(() => ({ purge: vi.fn(async () => {}) }));
+vi.mock('@/src/lib/pwa', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/lib/pwa')>()),
+  purgeNonBuildCaches: pwa.purge,
+}));
+
 vi.mock('@/src/lib/supabase/client', () => {
   return {
     supabase: {
@@ -423,6 +429,21 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
       expect(queryClient.getQueryData(['peer-read'])).toBeUndefined();
       expect(screen.queryByTestId('refresh-locale')).not.toHaveTextContent('en');
       cancel.mockRestore();
+    });
+
+    it('AC-S20: clears the cache at once when the session key is cleared, through the signed-out path', async () => {
+      await signedInTab('u-peer-purge');
+      pwa.purge.mockClear();
+      state.session = null;
+      await fireStorage(KEY, null);
+      expect(pwa.purge).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not clear the cache for a storage event that carries a new value', async () => {
+      await signedInTab('u-peer-keep');
+      pwa.purge.mockClear();
+      await fireStorage(KEY, '{"access_token":"t"}');
+      expect(pwa.purge).not.toHaveBeenCalled();
     });
 
     it('ignores a storage event that carries a new value', async () => {
