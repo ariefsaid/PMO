@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ListFigureBand, ListFigureBandFrame, FigureBandPanel, ListFigureBandComposition, figureBandColumns } from '../ListFigureBand';
+import { ListFigureBand, ListFigureBandFrame, FigureBandPanel, ListFigureBandComposition } from '../ListFigureBand';
+import { figureBandColumns } from '../figureBandColumns';
 import { ToolbarPanel, ToolbarRow } from '../ToolbarRow';
 import { SettingsContentFrame } from '../SettingsContentFrame';
 import { FigureDetailsGrid } from '../FigureDetailsGrid';
