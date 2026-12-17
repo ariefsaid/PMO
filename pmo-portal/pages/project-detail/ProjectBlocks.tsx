@@ -541,7 +541,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
         <Sub>{phasesDone}</Sub>
         {tasks.isError
           ? <ListState variant="error" quiet title={t('projectDetail.delivery.tasksError', "Couldn't load task counts. Phase progress is shown without them.")} onRetry={retryFailed} />
-          : !tasksKnown && <p role="status" className="py-2 text-control text-muted-foreground">{t('projectDetail.delivery.tasksPending', 'Counting phase tasks…')}</p>}
+          : !tasksKnown && <p role="status" className="sr-only">{t('projectDetail.delivery.tasksPending', 'Counting phase tasks…')}</p>}
         {/* One row grid with the Budget block: name, figures, then the bar column (fixed width) at the right edge. */}
         <div role="table" aria-label={title} className="mt-4 text-sm">
           <div role="row" className={cn(PHASE_GRID, 'max-md:sr-only border-b border-border/70 pb-2 text-control text-muted-foreground')}>
