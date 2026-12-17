@@ -74,7 +74,6 @@ test('JOB-BQ6 the billing officer picks two of three accepted work orders and th
     await page.getByTestId('billing-plan-settings-button').click();
     const settings = page.getByRole('dialog');
     await settings.getByLabel(/Default monthly target/).fill('30000');
-    await settings.getByLabel(/^Currency/).fill('IDR');
     await settings.getByRole('button', { name: /Save settings/ }).click();
     await expect(settings).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('billing-plan-target')).toContainText(/30[.,]000/);

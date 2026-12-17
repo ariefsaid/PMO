@@ -66,7 +66,8 @@ test('AC-PPL-010: an Admin creates a person document type and warning days, then
   await typeForm.getByLabel('Applies to').selectOption('person');
   await typeForm.getByRole('button', { name: 'Save document type' }).click();
   await expect(typeForm).toHaveCount(0);
-  await expect(page.getByRole('row', { name: new RegExp(typeName) })).toBeVisible();
+  // The list is a table when the pane is wide and cards when it is narrow: either way the type is one row or one card.
+  await expect(page.getByRole('row', { name: new RegExp(typeName) }).or(page.getByRole('listitem').filter({ hasText: typeName }))).toBeVisible();
 
   await page.goto('/people');
   await page.getByRole('button', { name: 'Add person' }).first().click();

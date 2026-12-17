@@ -87,7 +87,6 @@ test('AC-MBP-018 Finance sets a target, picks accepted-not-claimed work and sees
   await page.getByTestId('billing-plan-settings-button').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/Default monthly target|Target bulanan bawaan/).fill('10000');
-  await dialog.getByLabel(/^Currency|^Mata uang/).fill('IDR');
   await dialog.getByRole('button', { name: /Save settings|Simpan pengaturan/ }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await expect(page.getByTestId('billing-plan-target')).toContainText(/10[.,]000/);
