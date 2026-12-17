@@ -164,6 +164,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {hasSections && (
         <div
           data-testid={props.tabsTestId ?? 'record-shell-tabs'}
+          data-slot="record-shell-tabs"
           onPointerOver={handleIntent}
           onPointerDown={handleIntent}
           onFocusCapture={handleIntent}
@@ -192,7 +193,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn(props.back.phoneOnly === false ? undefined : 'sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
-      {headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
+      {headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-slot=record-shell-tabs]>div>div>div]:mb-0">
         {renderHeader(props.header, 'page')}
         {props.afterHeader}
         {hasSections && <div className="px-4">{navigation}</div>}
