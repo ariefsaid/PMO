@@ -643,7 +643,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       {!inDrawer && authCtx ? (
         <div className="flex-shrink-0 border-t border-border p-2">
           <DeferredAccountMenu placement="rail" />
-          <div className="px-2.5 pt-1.5 pb-0.5">
+          <div className="px-2 pt-1.5 pb-0.5">
             <AppVersion />
           </div>
         </div>
