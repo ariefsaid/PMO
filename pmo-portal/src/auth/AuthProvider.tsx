@@ -186,13 +186,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     // Another tab clears the session key a moment before its sign-out broadcast reaches this tab. Treat
     // the cleared key as the sign-out moment so no read starts in between. A refresh may clear and
-    // rewrite the key, so the client must confirm there is no session before this tab signs out.
+    // rewrite the key, so confirm the key is still empty. The check reads storage directly: the client's
+    // getSession() waits for the lock the signing-out tab still holds, which is the gap being closed.
     const onStorage = (e: StorageEvent) => {
-      if (e.newValue !== null || e.key === null || e.key !== authStorageKey()) return;
-      supabase.auth
-        .getSession()
-        .then(({ data }) => { if (!data.session) void apply(null); })
-        .catch(() => {});
+      const key = authStorageKey();
+      if (e.newValue !== null || !key || e.key !== key) return;
+      let stillEmpty = false;
+      try { stillEmpty = window.localStorage.getItem(key) === null; } catch { /* storage unreadable: leave to the broadcast */ }
+      if (stillEmpty) void apply(null);
     };
     window.addEventListener('storage', onStorage);
     return () => {
