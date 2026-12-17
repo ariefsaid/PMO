@@ -112,7 +112,8 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
   await page.goto('/');
   // ux/1110 copy: the supplier-invoice row now reads "Payables" (the finance section's own word),
   // instead of "N supplier invoices to pay". Same row, same drill to the Vendor Invoiced segment.
-  const supplier = await rowCount(/payables/i);
+  // The Finance areas card also has a "Payables" link with no count: wait for the needs row, which starts with its count.
+  const supplier = await rowCount(/^\d+\s+payables/i);
   expect(supplier.count, 'seed has awaiting-payment supplier invoices').not.toBe('');
   await supplier.row.click();
   await expect(page).toHaveURL(/[?&]status=Vendor\+Invoiced/);
