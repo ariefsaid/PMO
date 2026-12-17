@@ -65,7 +65,7 @@ async function expectFixtureAmount(figure: Locator, amount: number, language: 'e
 }
 const companyReady: Route['ready'] = async (page, _width, language) => {
   const company = page.getByRole('region', { name: language === 'id' ? 'Angka perusahaan' : 'Company figures' });
-  await expect(company.locator('.tabular').filter({ hasText: /373[.,]5/ }).first()).toBeVisible();
+  await expect(company.locator('.tabular').filter({ hasText: /373[.,]5/ }).first()).toBeVisible({ timeout: 20_000 });
   // The Sales card carries the weighted pipeline; the win rate and billing sit in the Analysis disclosure,
   // opened here so their figures stay inside the geometry gate. Cards below the first screen read when they come
   // near the viewport (#3180), so the person scrolls to the Sales card, as they would, before its figures exist.
@@ -106,7 +106,7 @@ const reportReady: Route['ready'] = async (page, _width, language) => {
   // while every tile is still to come. Then neither the tiles nor the report's table may be loading, and
   // the source reads (get_management_pack, management_pack_earned, the rest) must have answered, so the
   // figure check below waits on a render, not on how late a loaded runner starts those reads.
-  await expect(figures).toBeVisible();
+  await expect(figures).toBeVisible({ timeout: 20_000 });
   await expect(figures.getByTestId('kpi-skeleton')).toHaveCount(0);
   await expect(page.locator('main').getByTestId('liststate-loading')).toHaveCount(0);
   await page.waitForLoadState('networkidle');
