@@ -50,7 +50,7 @@ import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 function lazySection<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
   const Lazy = React.lazy(load);
   return function LazySection(props: React.ComponentProps<T>) {
-    return <React.Suspense fallback={null}><Lazy {...props} /></React.Suspense>;
+    return <React.Suspense fallback={<span data-section-loading hidden />}><Lazy {...props} /></React.Suspense>;
   };
 }
 const WorkOrderSupplyWarning = lazySection(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));

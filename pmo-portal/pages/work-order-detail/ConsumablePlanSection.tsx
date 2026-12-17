@@ -65,7 +65,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
     return diffPlan(plan.data.lines.map((l) => ({ itemId: l.itemId, generatedQty: l.generatedQty, adjustedQty: l.adjustedQty })), next.items);
   }, [plan.data, inputs.data]);
 
-  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
+  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
     return <RecordSection title={title}><ListState variant="error" title={t('plan.error', "Couldn't load the consumable plan")} onRetry={() => void plan.refetch()} /></RecordSection>;
   }

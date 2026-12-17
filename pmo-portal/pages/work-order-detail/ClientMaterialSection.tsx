@@ -158,7 +158,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
     </>
   ) : undefined;
 
-  if (q.isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
+  if (q.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (q.isError || !data) {
     return <RecordSection title={title}><ListState variant="error" title={t('clientMaterial.error', "Couldn't load the client material")} onRetry={() => void q.refetch()} /></RecordSection>;
   }
