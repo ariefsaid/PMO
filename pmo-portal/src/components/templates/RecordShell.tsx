@@ -57,7 +57,7 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   mobileSelectorTestId?: string;
   tabListClassName?: string;
   tabsTestId?: string;
-  /** Join the record header and its section navigation in one surface. */
+  /** The record header and its section navigation share one card on every record page. Pass false only for a page with no header surface. */
   headerCard?: boolean;
   /** @deprecated The page template draws its own tab strip; kept so callers keep compiling. */
   tabsInsetFirstTab?: boolean | 'panel';
@@ -155,6 +155,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
   }
 
   const items = props.items;
+  const headerCard = props.headerCard !== false;
   const hasSections = items.length >= 2;
   const handleIntent = (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => props.onTabIntent?.(event);
 
@@ -175,7 +176,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
               onChange={props.onChange}
               ariaLabel={props.ariaLabel}
               idBase={props.idBase}
-              cueSurface={props.headerCard ? 'card' : 'canvas'}
+              cueSurface={headerCard ? 'card' : 'canvas'}
               className={props.tabListClassName}
             />
           </div>
@@ -191,7 +192,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {props.back && <div data-testid={props.back.testId} hidden={props.parentInBreadcrumb} style={props.parentInBreadcrumb ? { display: 'none' } : undefined} className={cn(props.back.phoneOnly === false ? undefined : 'sm:hidden', props.back.className)}>
         <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
       </div>}
-      {props.headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
+      {headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-testid=record-shell-tabs]>div>div>div]:mb-0">
         {renderHeader(props.header, 'page')}
         {props.afterHeader}
         {hasSections && <div className="px-4">{navigation}</div>}
