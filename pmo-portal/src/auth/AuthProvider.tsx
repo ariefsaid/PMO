@@ -5,6 +5,7 @@ import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
+import { signedOutGate } from './signedOutGate';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
@@ -132,6 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         dropIdentityCache();
       }
       sessionRef.current = s;
+      if (s?.user) signedOutGate.open();
       const gen = ++profileGenRef.current;
       setSession(s);
       if (s?.user) {
@@ -173,7 +175,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .catch(() => { if (!authEventReceived) void apply(null); });
     const onAuthEvent = (e: AuthChangeEvent, s: Session | null) => {
       // #3027: nothing but build files may stay on the device after sign-out or an account switch.
-      if (e === 'SIGNED_OUT') void purgeNonBuildCaches();
+      if (e === 'SIGNED_OUT') {
+        // A screen still mounted for a moment must not start a new read.
+        signedOutGate.close();
+        void purgeNonBuildCaches();
+      }
       authEventReceived = true;
       // Supabase also emits SIGNED_IN when the existing session is confirmed on focus.
       // It carries no profile change; explicit refresh and USER_UPDATED/TOKEN_REFRESHED still revalidate.

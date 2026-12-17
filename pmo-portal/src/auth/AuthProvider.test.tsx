@@ -78,6 +78,7 @@ vi.mock('@/src/lib/supabase/client', () => {
 
 import { useAuth } from './useAuth';
 import { AuthProvider } from './AuthProvider';
+import { signedOutGate } from './signedOutGate';
 import { queryClient } from '@/src/lib/queryClient';
 
 beforeEach(() => {
@@ -429,6 +430,21 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
       expect(queryClient.getQueryData(['peer-read'])).toBeUndefined();
       expect(screen.queryByTestId('refresh-locale')).not.toHaveTextContent('en');
       cancel.mockRestore();
+    });
+
+    it('AC-S20: sends no data request after the session key is cleared, and sends them again for the next session', async () => {
+      const send = vi.fn(async () => new Response('ok')) as unknown as typeof fetch;
+      const guarded = signedOutGate.wrap(send);
+      await signedInTab('u-peer-gate');
+      await guarded('https://peer.supabase.co/rest/v1/projects');
+      expect(send).toHaveBeenCalledTimes(1);
+      state.session = null;
+      await fireStorage(KEY, null);
+      await expect(guarded('https://peer.supabase.co/rest/v1/projects')).rejects.toMatchObject({ name: 'AbortError' });
+      expect(send).toHaveBeenCalledTimes(1);
+      await act(async () => state.authChange?.('SIGNED_IN', { user: { id: 'u-peer-gate' } }));
+      await guarded('https://peer.supabase.co/rest/v1/projects');
+      expect(send).toHaveBeenCalledTimes(2);
     });
 
     it('AC-S20: clears the cache at once when the session key is cleared, through the signed-out path', async () => {
