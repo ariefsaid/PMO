@@ -87,7 +87,7 @@ async function createDraftWithLines(page: Page, name: string, opts: { hangPush?:
   const nameInput = page.getByPlaceholder('Version name (e.g. Budget v1)');
   await nameInput.fill(name);
   // Click "Create" — this STAGES a ConfirmDialog (no single-click write)
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
 
   // Confirm inside the dialog (confirmLabel="Create version" per confirmCopy.create)
   const createDialog = page.getByRole('dialog');
