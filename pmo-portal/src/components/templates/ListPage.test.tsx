@@ -181,4 +181,12 @@ describe('ListPage template', () => {
     const { blocking } = await axeViolations(container);
     expect(blocking).toEqual([]);
   });
+
+  it('insets text lines placed in the list card to the card content edge, and leaves tables flush', () => {
+    render(<ListPage title="At risk"><p>Explanation</p><table><tbody><tr><td>Row</td></tr></tbody></table></ListPage>);
+    const slot = screen.getByTestId('list-page-slot');
+    expect(slot).toHaveClass('[&>p]:px-3');
+    expect(slot).toContainElement(screen.getByText('Explanation'));
+    expect(screen.getByRole('table').parentElement).toBe(slot);
+  });
 });
