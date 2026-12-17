@@ -6,6 +6,7 @@ import { serviceClient, projectWithWorkOrders, runId, need, ok, ORG_ID } from '.
 import { createProcurementFixture } from '../procurement-fixture';
 import { recordOrderWithConfirm, signIn } from '../helpers';
 import { openWorkOrderArea } from '../support/workOrderArea';
+import { orgDay } from '../support/orgDay';
 
 // Split in two so each half fits the 30 s limit: the Buyer's own steps (A), then the steps after the order exists (B), which starts
 // from a purchase the Buyer already ordered, seeded by service role the way the order transition leaves it.
@@ -21,7 +22,7 @@ async function setUp(label: string, quality: { id: string }, status: 'Approved' 
     const poNumber = `PO-${purchase.code}`;
     ok('po number', await admin.from('procurements').update({ po_number: poNumber }).eq('id', purchase.id));
     ok('order stub', await admin.from('purchase_orders').insert({
-      org_id: ORG_ID, procurement_id: purchase.id, po_number: poNumber, status: 'Issued', date: new Date().toISOString().slice(0, 10), work_order_id: project.workOrders[0].id,
+      org_id: ORG_ID, procurement_id: purchase.id, po_number: poNumber, status: 'Issued', date: await orgDay(), work_order_id: project.workOrders[0].id,
     }));
   }
   const inspectionId = need('inspection', await admin.from('third_party_inspections').insert({
