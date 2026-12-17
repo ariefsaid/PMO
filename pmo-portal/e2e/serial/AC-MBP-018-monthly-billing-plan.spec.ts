@@ -40,9 +40,13 @@ test.beforeEach(async () => {
     return r.data as { id: string };
   };
   tag = `AC-MBP-018 ${Date.now()}`;
+  const org = await db.from('organizations').select('default_currency').eq('id', ORG_ID).single();
+  if (org.error || !org.data) throw new Error(`AC-MBP-018 fixture org currency: ${org.error?.message ?? 'no row'}`);
+  const orgCurrency = org.data.default_currency as string;
+  // The plan's target takes the organisation's currency (#3578), so the work it picks is in that currency too.
   companyId = must('company', await db.from('companies').insert({ org_id: ORG_ID, name: `${tag} Client`, type: 'Client' }).select('id').single()).id;
   projectId = must('project', await db.from('projects').insert({
-    org_id: ORG_ID, name: tag, status: 'Ongoing Project', currency: 'IDR', client_id: companyId,
+    org_id: ORG_ID, name: tag, status: 'Ongoing Project', currency: orgCurrency, client_id: companyId,
     contract_value: 100_000_000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 12, tax_base_numerator: 11, tax_base_denominator: 12,
   }).select('id').single()).id;
   const finance = must('finance user', await db.from('profiles').select('id').eq('org_id', ORG_ID).eq('email', 'finance@acme.test').single());
@@ -50,7 +54,7 @@ test.beforeEach(async () => {
     org_id: ORG_ID, project_id: projectId, item_code: 'MBP-1', description: `${tag} item`, unit: 'm', quantity: 100, rate: 1000, earning_basis: 'unit_rate', line_no: 1,
   }).select('id').single()).id;
   workOrderId = must('work order', await db.from('work_orders').insert({
-    org_id: ORG_ID, project_id: projectId, title: `${tag} order`, status: 'Issued', order_value: 100_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'IDR',
+    org_id: ORG_ID, project_id: projectId, title: `${tag} order`, status: 'Issued', order_value: 100_000, tax_treatment: 'exclusive', tax_amount: 0, currency: orgCurrency,
   }).select('id').single()).id;
   must('order line', await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: workOrderId, boq_item_id: boqId, quantity: 20 }).select('work_order_id').single());
   acceptanceId = must('acceptance', await db.from('work_order_acceptances').insert({

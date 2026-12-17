@@ -34,8 +34,7 @@ test('JOB-BQ9 Buyer finds the quality managers purchase, orders it and sees the 
     await expect(card.getByRole('link')).toHaveAttribute('href', `/procurement/${purchase.id}`);
     // Admin records the supplier order amount on screen after the buyer places the order.
     // The native capture completes the numbered order stub with its explicit document price.
-    await signIn(page, 'admin@acme.test');
-    await page.goto(purchase.url);
+    await signIn(page, 'admin@acme.test', { goto: purchase.url });
     await page.getByRole('button', { name: 'Record another document' }).click();
     await page.getByRole('menuitem', { name: /^Purchase order$/i }).click();
     const orderForm = page.getByTestId('form-capture-purchase_order');
