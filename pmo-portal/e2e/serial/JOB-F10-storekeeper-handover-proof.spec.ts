@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -74,7 +74,7 @@ test('JOB-F10 storekeeper confirms a two-step handover with goods and recipient 
     await page.goto('/stock/transfers/new');
     await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
     await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
-    await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+    await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { need, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWorkItem, postReceive, runSuffix, userClient, SEED_PROJECT_ID, SEED_PROJECT_NAME } from '../support/stockFixture';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(300_000);
 
@@ -66,9 +66,9 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     await storekeeper.signIn(page);
     await page.goto('/stock/work-order-transfer');
     await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
-    await page.getByRole('combobox', { name: /From work order/ }).selectOption({ label: a.label });
-    await page.getByRole('combobox', { name: /To work order/ }).selectOption({ label: b.label });
-    await page.getByRole('combobox', { name: /Where the material is/ }).selectOption({ label: siteLabel });
+    await pickComboboxOption(page, page, /From work order/, exactly(a.label));
+    await pickComboboxOption(page, page, /To work order/, exactly(b.label));
+    await pickComboboxOption(page, page, /Where the material is/, exactly(siteLabel));
     await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
     await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
     await page.getByLabel('Signed handover paper').setInputFiles(photo('signed.jpg'));

@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — replaces the organisation close-out template and restores it in finally; all actor and project rows are owned.
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, pickComboboxOption, exactly } from '../helpers';
 import { createDocument, documentRow, issueDocument, showRegister } from '../document-file-upload.helpers';
 import { ORG_ID, need, ok, ownProject, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
@@ -63,7 +63,7 @@ test('AC-WCO-040 Admin assigns material close-out and the Material Coordinator a
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'checks');
     await openRowUpdate(page, run);
-    await page.getByRole('combobox', { name: 'Project documents', exact: true }).selectOption(docId);
+    await pickComboboxOption(page, page, /^Project documents$/, exactly(run));
     await page.getByRole('button', { name: `Attach to ${run}`, exact: true }).click();
     await page.getByRole('button', { name: `Mark ${run} done`, exact: true }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Every required item is done');

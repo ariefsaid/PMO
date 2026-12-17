@@ -13,7 +13,7 @@ import { roleJobUser } from '../support/roleJobUser';
 import { ADMIN_SEED_EMAIL } from '../support/transferJourney';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { expectOnHand } from '../support/stockUi';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(300_000);
 
@@ -62,7 +62,7 @@ test('JOB-F11 validating a report with a material line of 5 falls site stock by 
     const reportUrl = page.url();
     const reportId = reportUrl.split('/').pop() ?? '';
     await page.getByRole('button', { name: 'Add consumable' }).click();
-    await page.getByLabel('Stock item').selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^Stock item/, exactly(`${item.code} · ${item.name}`), item.code);
     await page.getByLabel(/^Quantity/).last().fill('5');
     // One contract item on the work order: the report takes it itself, so there is no "Used on contract item" choice to make.
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });

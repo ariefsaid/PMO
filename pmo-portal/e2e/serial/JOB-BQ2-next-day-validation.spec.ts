@@ -10,7 +10,7 @@ import { createJobRoleUser } from '../support/jobRoleUser'
 import { userClient } from '../support/stockFixture';
 import { ADMIN_SEED_EMAIL } from '../support/transferJourney';;
 import { waitingReportLink } from '../support/waitingReports';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(180_000);
 
@@ -54,7 +54,7 @@ test('JOB-BQ2 a submitted report waits at zero validated revenue until another p
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'G-1 · Grade the access road' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('G-1 · Grade the access road'));
     await page.getByLabel(/^Quantity/).fill('12.5');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png', { timeout: 20_000 });
@@ -128,7 +128,7 @@ test('JOB-BQ2 the project control manager validates a report on a project it doe
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'G-1 · Grade the access road' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('G-1 · Grade the access road'));
     await page.getByLabel(/^Quantity/).fill('12.5');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png', { timeout: 20_000 });

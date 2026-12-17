@@ -11,7 +11,7 @@ import { roleJobUser } from '../support/roleJobUser';
 import { expectOnHand } from '../support/stockUi';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { waitingReportLink } from '../support/waitingReports';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -72,7 +72,7 @@ test('JOB-F21 the project administrator enters consumables on the daily report a
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = new URL(page.url()).pathname;
     await page.getByRole('button', { name: 'Add consumable' }).click();
-    await page.getByLabel('Stock item').selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^Stock item/, exactly(`${item.code} · ${item.name}`), item.code);
     await page.getByLabel(/^Quantity/).last().fill('2');
     // One contract item on the work order: the report takes it itself, so there is no "Used on contract item" choice to make.
 

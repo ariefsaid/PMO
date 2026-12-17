@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { cleanupAll, need, ok, ORG_ID, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
-import { chooseOptionById } from '../helpers';
+import { chooseOptionById, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(180_000);
 
@@ -85,7 +85,7 @@ test('JOB-A4 administrator adds a new idle reason, project administrator uses it
     reportId = page.url().split('/').pop()!;
 
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'CFG-1 · Configurable list check' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('CFG-1 · Configurable list check'));
     await page.getByLabel(/^Quantity/).fill('5');
     await page.getByRole('button', { name: 'Add idle time' }).click();
     await page.getByLabel('Idle minutes').fill('15');

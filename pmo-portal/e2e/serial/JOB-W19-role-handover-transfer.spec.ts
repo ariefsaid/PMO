@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
-import { chooseOption } from '../helpers';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -24,7 +24,8 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
   const storekeeper = await roleJobUser(svc, 'storekeeper', runId('w19-sk'));
-  const receiver = await roleJobUser(svc, 'field_user', runId('w19-fu'));
+  const receiverRun = runId('w19-fu');
+  const receiver = await roleJobUser(svc, 'field_user', receiverRun);
   let itemId = '';
   let unitId = '';
   let sourceId = '';
@@ -53,7 +54,7 @@ test('JOB-W19 storekeeper sends a transfer to a field user who confirms handover
     await page.goto('/stock/transfers/new');
     await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
     await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
-    await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+    await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();
