@@ -268,10 +268,12 @@ describe('Projects index — IA-3 (real data)', () => {
     try {
       renderPage();
       // PL-A: identifiers share ONE muted secondary line (no per-row references disclosure); the label stays for AT.
-      const ids = screen.getByTitle('PMO-26-0042 · CLIENT-77');
-      expect(ids).toHaveTextContent(/^PMO-26-0042 · CLIENT-77$/);
+      // AC-CELL-FIT-001: each identifier is its own piece, so the line can wrap between them.
+      const number = screen.getByTitle('PMO-26-0042');
+      expect(within(number).getByText('PMO-26-0042')).toHaveClass('record-id');
+      expect(screen.getByTitle('CLIENT-77')).toHaveTextContent(/CLIENT-77$/);
       expect(screen.queryByText('More project references')).not.toBeInTheDocument();
-      expect(within(ids.parentElement as HTMLElement).getByText('PMO Project Number:')).toHaveClass('sr-only');
+      expect(within(number).getByText('PMO Project Number:')).toHaveClass('sr-only');
     } finally {
       projectsState.data = prev;
     }
@@ -602,7 +604,8 @@ describe('Projects table — compact layout (#1)', () => {
 
       const row = screen.getByText('Innovate Corp HQ Fit-Out').closest('tr')!;
       expect(within(row).getByText('Innovate Corp')).toBeInTheDocument();
-      expect(within(row).getByTitle('PMO-SYN-001 · CLIENT-SYN-44')).toHaveTextContent('PMO-SYN-001 · CLIENT-SYN-44');
+      expect(within(row).getByTitle('PMO-SYN-001')).toHaveTextContent('PMO-SYN-001');
+      expect(within(row).getByTitle('CLIENT-SYN-44')).toHaveTextContent('CLIENT-SYN-44');
       expect(within(row).getByText('Regional Services Client')).toBeInTheDocument();
       expect(within(row).getByText('Alice Manager')).toBeInTheDocument();
       expect(within(row).getByText('Ongoing')).toBeInTheDocument();
@@ -701,7 +704,8 @@ describe('Projects table — compact layout (#1)', () => {
     const row = document.querySelector('tbody tr') as HTMLElement;
     expect(within(row).getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
     expect(within(row).getByText('Innovate Corp')).toBeInTheDocument();
-    expect(within(row).getByText('PMO-SYN-001 · CLIENT-SYN-44')).toBeVisible();
+    expect(within(row).getByText('PMO-SYN-001')).toBeVisible();
+    expect(within(row).getByText('CLIENT-SYN-44')).toBeVisible();
     expect(within(row).queryByLabelText(/More project references/)).not.toBeInTheDocument();
     expect(within(row).queryByText(/CPO-SYN-9/)).not.toBeInTheDocument();
   });
