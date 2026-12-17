@@ -196,7 +196,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {headerCard ? <Card data-testid="record-shell-header-card" className="mb-[var(--space-panel-gap)] gap-0 overflow-hidden py-0 [&_[data-testid=record-header]]:mb-0 [&_[data-testid=record-header]]:rounded-none [&_[data-testid=record-header]]:ring-0 [&_[data-slot=record-shell-tabs]>div>div>div]:mb-0">
         {renderHeader(props.header, 'page')}
         {props.afterHeader}
-        {hasSections && <div className="px-4">{navigation}</div>}
+        {/* The tab strip keeps the card inset under it too, as on the project page. */}
+        {hasSections && <div className="px-4 pb-4">{navigation}</div>}
       </Card> : <>{renderHeader(props.header, 'page')}{props.afterHeader}{navigation}</>}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
