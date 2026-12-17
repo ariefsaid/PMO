@@ -8,6 +8,7 @@ import { purgeNonBuildCaches } from '@/src/lib/pwa';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
+import { authStorageKey } from './authStorageKey';
 
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
@@ -183,9 +184,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       void apply(s);
     });
+    // Another tab clears the session key a moment before its sign-out broadcast reaches this tab. Treat
+    // the cleared key as the sign-out moment so no read starts in between. A refresh may clear and
+    // rewrite the key, so the client must confirm there is no session before this tab signs out.
+    const onStorage = (e: StorageEvent) => {
+      if (e.newValue !== null || e.key === null || e.key !== authStorageKey()) return;
+      supabase.auth
+        .getSession()
+        .then(({ data }) => { if (!data.session) void apply(null); })
+        .catch(() => {});
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       active = false;
       mountedRef.current = false;
+      window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
     };
   }, [syncRole]);
