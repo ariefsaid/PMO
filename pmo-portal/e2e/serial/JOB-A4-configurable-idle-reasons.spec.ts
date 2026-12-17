@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { cleanupAll, need, ok, ORG_ID, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
+import { chooseOptionById, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(180_000);
 
@@ -77,14 +78,14 @@ test('JOB-A4 administrator adds a new idle reason, project administrator uses it
     await fieldAdmin.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption(projectId);
-    await page.getByRole('combobox', { name: 'Work order', exact: true }).selectOption(woId);
+    await chooseOptionById(page, page, /^Project/, projectId, `${run} project`, `${run} project`);
+    await chooseOptionById(page, page, /^Work order$/, woId, `${run} work scope`, `${run} work scope`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     reportId = page.url().split('/').pop()!;
 
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'CFG-1 · Configurable list check' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('CFG-1 · Configurable list check'));
     await page.getByLabel(/^Quantity/).fill('5');
     await page.getByRole('button', { name: 'Add idle time' }).click();
     await page.getByLabel('Idle minutes').fill('15');

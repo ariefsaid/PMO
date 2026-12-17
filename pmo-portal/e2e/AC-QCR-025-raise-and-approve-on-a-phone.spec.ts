@@ -6,7 +6,7 @@
  * Goal oracle: the request is `approved`, approved by Finance, raised by the PM — and the PM could not approve it.
  */
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { cleanFixture, makeFixture, type QcrFixture } from './qcrFixture';
 
 test.setTimeout(120_000);
@@ -31,7 +31,7 @@ test('AC-QCR-025 a PM sees the over-contract flag, raises a request, and a diffe
 
   await page.getByRole('button', { name: 'New request' }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Work order').selectOption({ label: `${f.tag} work order` });
+  await pickComboboxOption(dialog, page, /^Work order/, exactly(`${f.tag} work order`), `${f.tag} work order`);
   await dialog.getByLabel(/Requested total quantity/).fill('130');
   await dialog.getByLabel('Reason').fill('Rock found below the design level');
   await dialog.getByRole('button', { name: 'Create draft' }).click();

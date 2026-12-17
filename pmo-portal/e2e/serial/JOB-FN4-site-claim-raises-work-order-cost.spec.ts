@@ -11,6 +11,7 @@ import { orgToday } from '../support/jobJourney';
 import { roleJobUser } from '../support/roleJobUser';
 import { disconnectSeedOrgErp, type NoErpHandle } from './noErpOrg';
 import { openWorkOrderArea } from '../support/workOrderArea';
+import { chooseOption } from '../helpers';
 
 test.setTimeout(180_000);
 
@@ -46,7 +47,7 @@ test('JOB-FN4 an approved one-million site claim raises its work order and disci
     await officer.signIn(page);
     await page.goto('/expenses/new');
     await page.getByRole('textbox', { name: 'Title' }).fill(tag);
-    await page.getByLabel('Project').selectOption({ label: run });
+    await chooseOption(page, page, /^Project/, run, run, run);
     await page.getByLabel('Budget category').selectOption('Special expenses');
     await page.getByRole('combobox', { name: 'Work order' }).click();
     await page.locator('div[role="option"]', { hasText: run }).first().click();

@@ -2,10 +2,11 @@
 /** JOB-PU14 — goods ordered for 40 arrive at a site as 37; the site's keeper receives 37 and stock at that site rises by 37.
  *  Partly landed: the receipt at a site posts; the order showing "3 outstanding" is not linked to a stock receipt and is not tested. */
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, label } from './support/jobStock';
+import { chooseItem } from './support/jobStock';
 
 test.setTimeout(120_000);
 
@@ -21,7 +22,7 @@ test('JOB-PU14 the site keeper receives 37 and the site stock rises by 37', asyn
 
   await keeper.signIn(page);
   await page.goto('/stock/new/receive');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: label(site) });
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name));
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('37');
   await page.getByLabel(/^Unit cost/).fill('25');

@@ -5,7 +5,7 @@ import { loadEnv } from 'vite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -47,7 +47,7 @@ test.afterEach(async () => {
 test('AC-EAV-014 Finance checks the test month and opens evidence for the exact deduction', async ({ page }) => {
   await signIn(page, 'finance@acme.test'); await page.goto('/equipment/availability');
   await page.getByRole('button', { name: 'Rental invoice check' }).click();
-  await page.getByLabel('Rented machine').selectOption(ids[0]);
+  await pickComboboxOption(page, page, /^Rented machine/, exactly(codes[0]), codes[0]);
   await page.getByLabel('Invoice period from').fill('2026-09-01');
   await page.getByLabel('Invoice period to').fill('2026-09-30');
   await page.getByLabel('Vendor invoice amount').fill('27500.00');

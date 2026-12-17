@@ -325,7 +325,8 @@ export async function pickComboboxOption(
 // magic-link trigger, then polls): clear → trigger → poll.
 // -----------------------------------------------------------------------
 
-export const MAILPIT = 'http://127.0.0.1:54324';
+// Mailpit is the Supabase API port plus 3: 54321 -> 54324 in slot 1, 62321 -> 62324 in slot 2, and so on.
+export const MAILPIT = `http://127.0.0.1:${process.env.PMO_E2E_SUPABASE_PORT ? Number(process.env.PMO_E2E_SUPABASE_PORT) + 3 : 54324}`;
 
 /** Clear the Mailpit inbox so the next poll reads the freshest message. Call this BEFORE the
  *  send/trigger action (button click / service-role invite), mirroring AC-AUTH-005.spec.ts. */
@@ -464,4 +465,43 @@ export async function recordOrderWithConfirm(page: Page, expectSupplier?: string
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   if (expectSupplier) await expect(dialog).toContainText(expectSupplier);
   await dialog.getByRole('button', { name: 'Record order' }).click();
+}
+
+/**
+ * Choose an option on a field that is a native select on one screen and a searchable picker on another.
+ * `nativeLabel` is the option text a native select shows. `pickerText` is the text that names the option in the picker.
+ */
+export async function chooseOption(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  nativeLabel: string,
+  pickerText: string = nativeLabel,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption({ label: nativeLabel });
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
+}
+
+/** Like chooseOption, for a native select that was set by option value (an id). */
+export async function chooseOptionById(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  value: string,
+  pickerText: string,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption(value);
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
 }

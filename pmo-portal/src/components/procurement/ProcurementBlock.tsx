@@ -1,7 +1,7 @@
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
-import { LIST_BAND_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
+import { FigureBandGrid, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
@@ -125,7 +125,7 @@ export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: str
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
-    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border sm:grid-flow-row! sm:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]! [&>*]:bg-card`}>{children}</div>
+    <FigureBandGrid tabIndex={0} className="border-b gap-px bg-border [&>*]:bg-card">{children}</FigureBandGrid>
   </section>
 );
 

@@ -3,7 +3,7 @@
  *  coordinator opens the record and reads both names with their times. */
 import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
-import { visibleToast } from '../helpers';
+import { visibleToast, chooseOption, pickComboboxOption, exactly } from '../helpers';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { chooseItem } from '../support/jobStock';
@@ -43,9 +43,9 @@ test('JOB-W8 the material coordinator reads the sender and the receiver, each wi
     // 1. The first storekeeper sends 3 units, addressed to the second.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
-    await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await pickComboboxOption(page, page, /Receiver/, exactly(receiverName));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('3');
     await page.getByRole('button', { name: 'Send stock transfer' }).click();

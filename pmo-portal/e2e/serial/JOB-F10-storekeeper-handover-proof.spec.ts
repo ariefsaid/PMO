@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test';
 import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -71,9 +72,9 @@ test('JOB-F10 storekeeper confirms a two-step handover with goods and recipient 
     // 1. Sending storekeeper dispatches 2 units to the site storekeeper.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
-    await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

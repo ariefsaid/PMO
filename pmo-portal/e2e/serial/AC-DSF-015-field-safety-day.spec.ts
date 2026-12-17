@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, pinEnglishLocale } from '../helpers';
+import { signIn, requireServiceRoleKey, pinEnglishLocale, pickComboboxOption } from '../helpers';
 import { orgDay } from '../support/orgDay';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 import { openWorkOrderArea } from '../support/workOrderArea';
@@ -101,7 +101,7 @@ test('AC-DSF-015 a field Engineer records and submits today\'s safety day on a p
 
   // Fitness check for each rostered person.
   for (const [i] of personIds.entries()) {
-    await page.getByLabel('Worker on the roster').selectOption({ index: 1 });
+    await pickComboboxOption(page, page, /^Worker on the roster/, 'first');
     await page.getByTestId('safety-fitness-add').click();
     await expect(page.getByTestId('safety-fitness-row')).toHaveCount(i + 1);
   }

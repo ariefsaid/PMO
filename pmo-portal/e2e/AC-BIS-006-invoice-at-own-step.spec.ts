@@ -12,6 +12,7 @@ import { createJobRoleUser } from './support/jobRoleUser';
 import { cleanupBilling, createBillingFixture, setStageTemplate, type BillingFixture } from './support/billingFixture';
 import { openContractWork } from './support/contractWork';
 
+import { pickComboboxOption, exactly } from './helpers';
 test.setTimeout(180_000);
 
 let admin: SupabaseClient;
@@ -41,11 +42,11 @@ test('AC-BIS-006 the billing officer raises the invoice at its own step and comp
   await openContractWork(page, `/projects/${fx.projectId}/contract`);
   await page.getByRole('button', { name: /new claim|tagihan baru/i }).click();
   const form = page.getByRole('dialog');
-  await form.getByLabel(/^(Bills|Menagih)$/i).selectOption(fx.workOrderId);
+  await pickComboboxOption(form, page, /^(Bills|Menagih)$/i, exactly(fx.workOrderNumber));
   await form.getByLabel(/SURVEY/).fill('4');
   await form.getByRole('button', { name: /create claim|buat tagihan/i }).click();
   const evidence = page.getByRole('dialog');
-  await evidence.getByLabel(/evidence document|dokumen bukti/i).selectOption(fx.documentId);
+  await pickComboboxOption(evidence, page, /evidence document|dokumen bukti/i, 'first');
   await evidence.getByRole('button', { name: /^(attach|lampirkan)$/i }).click();
   await expect(evidence).toBeHidden({ timeout: 15_000 });
   const claim = need('claim', await admin.from('progress_claims').select('id').eq('project_id', fx.projectId).single());

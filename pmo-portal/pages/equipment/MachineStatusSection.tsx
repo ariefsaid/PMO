@@ -57,13 +57,15 @@ type Props = {
   externallyPaged?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onProblem: (message: string | null) => void;
+  /** The pager of an externally paged list: it belongs under the table, inside the section's border. */
+  footer?: React.ReactNode;
 };
 
 /**
  * The machines and their status for a day, with a status, a note and the proof photo set in ONE step (camera first on a
  * phone). Used by the Equipment home and by Availability. UX only: `set_equipment_status_bulk` and the proof RPC enforce.
  */
-export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, externallyPaged = false, onDirtyChange, onProblem }) => {
+export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, externallyPaged = false, onDirtyChange, onProblem, footer }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const may = usePermission();
@@ -190,7 +192,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       } }] : []),
   ];
   return (
-    <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
+    <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
@@ -198,8 +200,8 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
         </Button>}
       </>}>
       <UnsavedChangesDialog open={pendingDate !== null} onDiscard={() => { if (pendingDate) { setStatusDate(pendingDate.value); reset(); } setPendingDate(null); }} onKeepEditing={() => setPendingDate(null)} />
-      {allowDate && <div className="px-[var(--panel-inset)] pb-4"><div className="w-44"><DateField label={t('equipment:availability.statusDate', 'Status date')} value={statusDate} onChange={(v) => { if (dirty || Object.keys(notes).length || Object.values(files).some(Boolean)) setPendingDate({value: v}); else { setStatusDate(v); reset(); } }} /></div></div>}
-      {(proofStates.isError || justBroken.length > 0) && <div className="flex flex-col gap-2 px-[var(--panel-inset)] pb-3">
+      {allowDate && <div className="px-[var(--space-content-inset)] pb-4"><div className="w-44"><DateField label={t('equipment:availability.statusDate', 'Status date')} value={statusDate} onChange={(v) => { if (dirty || Object.keys(notes).length || Object.values(files).some(Boolean)) setPendingDate({value: v}); else { setStatusDate(v); reset(); } }} /></div></div>}
+      {(proofStates.isError || justBroken.length > 0) && <div className="flex flex-col gap-2 px-[var(--space-content-inset)] pb-3">
         {proofStates.isError && <p role="alert">{t('equipment:availability.proofsError', 'Could not load evidence status')}</p>}
         {justBroken.length > 0 && <p role="status" className="rounded-card bg-waiting-surface p-3">
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}

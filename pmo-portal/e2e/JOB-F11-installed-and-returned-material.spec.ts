@@ -6,9 +6,9 @@
  * Partly built: no per-item "installed" and "received" entry (site-report branch); the net used is derived from issue minus return.
  */
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
-import { chooseItem, expectOnHand, whLabel } from './support/stockUi';
+import { chooseItem, expectOnHand } from './support/stockUi';
 
 test.setTimeout(180_000);
 
@@ -23,9 +23,9 @@ test('JOB-F11 50 issued and 10 returned leaves 10 in the warehouse and 40 used',
 
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock/new/issue');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: whLabel(site) });
-  await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-  await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name));
+  await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /^Work item/, exactly(work.item_code), work.item_code);
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('50');
   await page.getByRole('button', { name: 'Post issue' }).click();
@@ -33,13 +33,10 @@ test('JOB-F11 50 issued and 10 returned leaves 10 in the warehouse and 40 used',
   await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 
   await page.goto('/stock/new/return');
-  await page.getByLabel(/^Warehouse/).selectOption({ label: whLabel(site) });
-  await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-  // The seed project collects other journeys' issues too: pick the issue line of this run's item.
-  const issueSelect = page.getByLabel(/^Issue to return/);
-  const ownIssue = issueSelect.locator('option', { hasText: item.code });
-  await expect(ownIssue).toHaveCount(1);
-  await issueSelect.selectOption((await ownIssue.getAttribute('value')) ?? '');
+  await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name));
+  await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+  // The seed project collects other journeys' issues too: search for the issue line of this run's item.
+  await pickComboboxOption(page, page, /^Issue to return/, exactly(item.code), item.code);
   await page.getByLabel(/^Quantity/).fill('10');
   await page.getByRole('button', { name: 'Post stock return' }).click();
   await page.getByRole('dialog', { name: 'Post this stock return?' }).getByRole('button', { name: 'Post', exact: true }).click();

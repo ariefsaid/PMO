@@ -10,6 +10,7 @@ import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../support/j
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { ADMIN_SEED_EMAIL, transferMode } from '../support/transferJourney';
+import { chooseOption } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -20,7 +21,8 @@ test('JOB-3103 storekeeper receives a transfer short with no photo and picks the
   const run = runId('3103');
   const sender = await roleJobUser(svc, 'storekeeper', runId('3103-send'));
   const receiver = await roleJobUser(svc, 'storekeeper', runId('3103-recv'));
-  const supervisor = await roleJobUser(svc, 'site_supervisor', runId('3103-sup'));
+  const supervisorRun = runId('3103-sup');
+  const supervisor = await roleJobUser(svc, 'site_supervisor', supervisorRun);
   const before = await transferMode(svc);
   const photosBefore = need('photo rule', await svc.from('organizations').select('stock_receipt_photos_required').eq('id', ORG_ID).single()).stock_receipt_photos_required as boolean;
   let projectId = '';
@@ -55,9 +57,9 @@ test('JOB-3103 storekeeper receives a transfer short with no photo and picks the
     // 1. The sender chooses the destination; the work order's site supervisor is already the receiver.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
-    await expect(page.getByRole('combobox', { name: /Receiver/ })).toHaveValue(supervisor.id, { timeout: 15_000 });
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await expect(page.getByRole('combobox', { name: /Receiver/ })).toContainText(supervisorRun, { timeout: 15_000 });
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

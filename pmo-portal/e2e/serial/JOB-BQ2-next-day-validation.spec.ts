@@ -10,6 +10,7 @@ import { createJobRoleUser } from '../support/jobRoleUser'
 import { userClient } from '../support/stockFixture';
 import { ADMIN_SEED_EMAIL } from '../support/transferJourney';;
 import { waitingReportLink } from '../support/waitingReports';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(180_000);
 
@@ -47,13 +48,13 @@ test('JOB-BQ2 a submitted report waits at zero validated revenue until another p
     await qs.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order', exact: true }).selectOption({ label: `${run} grader` });
+    await chooseOption(page, page, /^Project/, `${run} project`, `${run} project`, `${run} project`);
+    await chooseOption(page, page, /^Work order$/, `${run} grader`, `${run} grader`, `${run} grader`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'G-1 · Grade the access road' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('G-1 · Grade the access road'));
     await page.getByLabel(/^Quantity/).fill('12.5');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png', { timeout: 20_000 });
@@ -121,13 +122,13 @@ test('JOB-BQ2 the project control manager validates a report on a project it doe
     await qs.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order', exact: true }).selectOption({ label: `${run} grader` });
+    await chooseOption(page, page, /^Project/, `${run} project`, `${run} project`, `${run} project`);
+    await chooseOption(page, page, /^Work order$/, `${run} grader`, `${run} grader`, `${run} grader`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     await page.getByRole('button', { name: 'Add progress' }).click();
-    await page.getByLabel('Contract item').selectOption({ label: 'G-1 · Grade the access road' });
+    await pickComboboxOption(page, page, /^Contract item$/, exactly('G-1 · Grade the access road'));
     await page.getByLabel(/^Quantity/).fill('12.5');
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-photos')).toContainText('paper-form.png', { timeout: 20_000 });

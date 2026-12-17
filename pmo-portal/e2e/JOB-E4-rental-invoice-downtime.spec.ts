@@ -7,7 +7,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
@@ -47,7 +47,7 @@ test('JOB-E4 the month\'s rental bill carries a 3-day deduction with its proof p
   await signIn(page, 'finance@acme.test');
   await page.goto('/equipment/availability');
   await page.getByRole('button', { name: 'Rental invoice check' }).click();
-  await page.getByLabel('Rented machine').selectOption(assetId);
+  await pickComboboxOption(page, page, /^Rented machine$/, exactly(code), code);
   await page.getByLabel('Invoice period from').fill('2026-09-01');
   await page.getByLabel('Invoice period to').fill('2026-09-30');
   await page.getByLabel('Vendor invoice amount').fill('27500.00');
@@ -67,7 +67,7 @@ test('JOB-E4 the equipment manager (Project Manager) reads the same check result
   await signIn(page, 'pm@acme.test');
   await page.goto('/equipment/availability');
   await page.getByRole('button', { name: 'Rental invoice check' }).click();
-  await page.getByLabel('Rented machine').selectOption(assetId);
+  await pickComboboxOption(page, page, /^Rented machine$/, exactly(code), code);
   await page.getByLabel('Invoice period from').fill('2026-09-01');
   await page.getByLabel('Invoice period to').fill('2026-09-30');
   await page.getByLabel('Vendor invoice amount').fill('27500.00');
@@ -93,7 +93,7 @@ test('JOB-E4 an hourly rented crane with 40 broken hours and proof: the equipmen
       await who.signIn(page);
       await page.goto('/equipment/availability');
       await page.getByRole('button', { name: 'Rental invoice check', exact: true }).click();
-      await page.getByLabel('Rented machine').selectOption(hourlyId);
+      await pickComboboxOption(page, page, /^Rented machine$/, exactly(`${code}-H`), `${code}-H`);
       await page.getByLabel('Invoice period from').fill('2026-09-01');
       await page.getByLabel('Invoice period to').fill('2026-09-30');
       await page.getByLabel('Hourly rental', { exact: true }).check();

@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openWorkOrderArea } from './support/workOrderArea';
 import { e2eDbContainer } from './support/jobFixtures';
@@ -71,7 +71,7 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
     await expect(page.getByTestId('survey-empty')).toContainText('No surveys recorded yet');
     await page.getByRole('button', { name: 'Record a survey' }).click();
     const form = page.getByRole('dialog');
-    await form.getByLabel(/Contract line/).selectOption(boqId);
+    await pickComboboxOption(form, page, /^Contract line/, /SVY/);
     await form.getByLabel(/Surveyed quantity/).fill('8');
     await form.getByLabel('Quality-ready quantity').fill('5');
     await form.getByLabel('Name').fill('Customer representative');
@@ -104,7 +104,7 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
     await openContractWork(page, '/projects/' + projectId + '/contract');
     await page.getByRole('button', { name: 'New claim' }).click();
     const claim = page.getByRole('dialog');
-    await claim.getByLabel(/^Bills$/i).selectOption(workOrderId);
+    await pickComboboxOption(claim, page, /^Bills$/i, exactly('WO-' + suffix));
     await expect(claim.getByTestId('claim-survey-' + boqId)).toContainText('Surveyed 8 km, of which quality-ready 5');
     await claim.getByLabel(/SVY/).fill('6');
     await expect(claim.getByTestId('claim-overclaim-' + boqId)).toContainText('only 5 km has quality documents');

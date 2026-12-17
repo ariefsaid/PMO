@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { userClient } from './support/stockFixture';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -137,11 +137,11 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   await openContractWork(page, `/projects/${projectId}/contract`);
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
-  await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);
+  await pickComboboxOption(claimForm, page, /^(Bills|Menagih)$/i, exactly(workOrderNumber));
   await claimForm.getByLabel(/SURVEY/).fill('4');
   await claimForm.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
   const evidenceForm = page.getByRole('dialog');
-  await evidenceForm.getByLabel(localized('Evidence document', 'Dokumen bukti')).selectOption(documentId);
+  await pickComboboxOption(evidenceForm, page, /(?:Evidence document|Dokumen bukti)/i, 'first');
   await evidenceForm.getByRole('button', { name: localizedExact('Attach', 'Lampirkan') }).click();
   await expect(evidenceForm).toBeHidden({ timeout: 15_000 });
   await page.getByRole('button', { name: /Open Progress claim|Buka tagihan progres/i }).click();
@@ -151,6 +151,8 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   // The first step waits on the Finance role: it is a pointer in Finance's needs-you list.
   await page.keyboard.press('Escape');
   await page.goto('/');
+  // The home Waits panel opens on "To decide"; a billing step is follow-up work.
+  await page.getByRole('tab', { name: /^(Follow-up work|Tindak lanjut)/i }).click();
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toBeVisible({ timeout: 15_000 });
 
   // Completing the step clears the pointer; nothing else is written for that.
@@ -161,6 +163,7 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   await expect(claim2).toContainText('1 of 2 complete', { timeout: 15_000 });
   await page.keyboard.press('Escape');
   await page.goto('/');
+  await page.getByRole('tab', { name: /^(Follow-up work|Tindak lanjut)/i }).click();
   await expect(page.getByText(localized('billing step waiting on your role', 'langkah penagihan menunggu peran Anda'))).toHaveCount(0, { timeout: 15_000 });
 
   await openContractWork(page, `/projects/${projectId}/contract`);

@@ -3,6 +3,7 @@
 // JOB-PC13 (project control): close a work order with a checklist. The project control manager attaches the certificates and marks
 // each required close-out item done; the work order refuses to close while one is open, and closes once all are done.
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -44,7 +45,7 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
 
     // The certificate is attached before an item can be marked done.
     await openRowUpdate(page, `${run} completion certificate`);
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: `${run} certificates` });
+    await pickComboboxOption(page, page, /^Project documents/, exactly(`${run} certificates`));
     await page.getByRole('button', { name: `Attach to ${run} completion certificate` }).click();
     await page.getByRole('button', { name: `Mark ${run} completion certificate done` }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Required items not done: 1', { timeout: 20_000 });
@@ -63,7 +64,7 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'checks');
     await openRowUpdate(page, `${run} final quantity certificate`);
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: `${run} certificates` });
+    await pickComboboxOption(page, page, /^Project documents/, exactly(`${run} certificates`));
     await page.getByRole('button', { name: `Attach to ${run} final quantity certificate` }).click();
     await page.getByRole('button', { name: `Mark ${run} final quantity certificate done` }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Every required item is done', { timeout: 20_000 });

@@ -5,8 +5,9 @@
  * a material coordinator posts the draft; on-hand stock reads 47 and the ledger records -3.
  */
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { confirmPost, label } from './support/jobStock';
+import { confirmPost } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
@@ -36,7 +37,7 @@ test('JOB-W7 storekeeper saves a count with a 3-unit variance and material coord
     // 1. Storekeeper records the physical count (47 vs 50) with a reason and saves a draft.
     await storekeeper.signIn(page);
     await page.goto('/stock/new/count');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(central) });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(central.name), central.code);
     await page.getByRole('button', { name: 'Fill from stock on hand' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace lines' }).click();
     await expect(page.getByTestId('system-1')).toContainText('50');

@@ -6,7 +6,7 @@
  * Goal oracle: the machine is on the order, the order shows the client reference it was given, and the pass reads Approved.
  */
 import { test, expect } from '@playwright/test';
-import { visibleToast } from './helpers';
+import { visibleToast, pickComboboxOption, exactly } from './helpers';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -55,7 +55,7 @@ test('JOB-WOEQ1 the equipment manager records the client reference and pass, the
   await openWorkOrderArea(page, 'material');
   const section = page.getByTestId('wo-equipment');
   await expect(section).toBeVisible({ timeout: 20_000 });
-  await section.getByLabel('Machine to put on this work order').selectOption({ label: `${code} · Site excavator` });
+  await pickComboboxOption(section, page, /Machine to put on this work order/, exactly(`${code} · Site excavator`), code);
   await section.getByRole('button', { name: 'Put on order' }).click();
   await expect(section.getByText('Machine put on the work order')).toBeVisible({ timeout: 15_000 });
 

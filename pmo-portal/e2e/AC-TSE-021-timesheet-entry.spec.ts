@@ -33,6 +33,17 @@ const PROJECT_NAME = 'Acme Internal Platform';
 /** Pin the signed-in persona's resolved locale to en for this journey, whatever the shared DB says.
  *  Read-only route rewrite (no DB write) — same pattern as UXS-013/AC-BUPOT-021 — because the
  *  journey's English assertions describe the en surface; id parity is covered at the component layer. */
+/** The "Add a project" picker is a searchable combobox that keeps showing its prompt, so choose the row and see the list close. */
+async function addProjectFromPicker(page: Page, name: string): Promise<void> {
+  await page.getByRole('combobox', { name: 'Add a project' }).click();
+  await expect(page.getByTestId('combo-loading')).toHaveCount(0, { timeout: 30_000 });
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
+  await listbox.getByRole('option', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
+  await expect(listbox).toBeHidden({ timeout: 10_000 });
+}
+
 async function pinEnglishLocale(page: Page) {
   await overrideProfile(page, { locale: 'en' });
 }
@@ -101,7 +112,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 10_000 });
 
   // ── Step 3: Add project "Acme Internal Platform" ────────────────────────────
-  await page.getByLabel('Add a project').selectOption({ label: 'P003 · Acme Internal Platform' });
+  await addProjectFromPicker(page, 'Acme Internal Platform');
 
   // A new editable row should appear for Acme Internal Platform.
   await expect(page.getByTestId('tsgrid-mobile').getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 5_000 });
@@ -109,7 +120,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   // ── Step 4: Enter hours across two projects ──────────────────────────────────
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await fillHourCell(page, PROJECT_NAME, 'Tue', '6');
-  await page.getByLabel('Add a project').selectOption({ label: 'P001 · Innovate Corp HQ Fit-Out' });
+  await addProjectFromPicker(page, 'Innovate Corp HQ Fit-Out');
   await expect(page.getByTestId('tsgrid-mobile').getByText('Innovate Corp HQ Fit-Out', { exact: true })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, 'Innovate Corp HQ Fit-Out', 'Wed', '4');
 
@@ -172,7 +183,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 15_000 });
 
   // Re-add the project.
-  await page.getByLabel('Add a project').selectOption({ label: 'P003 · Acme Internal Platform' });
+  await addProjectFromPicker(page, 'Acme Internal Platform');
 
   // Wait for the new row to be stable before filling cells.
   await expect(page.getByTestId('tsgrid-mobile').getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 5_000 });

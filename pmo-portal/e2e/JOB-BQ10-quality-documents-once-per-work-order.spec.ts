@@ -4,7 +4,8 @@
 // on the second claim. Same path as AC-WQE-001, written as the job.
 import { expect, test } from '@playwright/test';
 import { prepareQualityEvidence } from './support/qualityEvidenceSetup';
-import { signIn } from './helpers';
+import { signIn, pickComboboxOption, exactly } from './helpers';
+import { pickClaimScope } from './support/billingClaimPicker';
 import { jobRoleUser } from './support/jobRole';
 import { signInJourneyActor } from './support/seedSession';
 import { createBillingFixture, cleanupBilling } from './support/billingFixture';
@@ -80,9 +81,7 @@ test('JOB-BQ10 the Quality Inspector files the evidence document once', async ({
   const quality = page.getByTestId('wo-billing-step').filter({ hasText: 'Quality evidence' });
   await expect(quality).toBeVisible({ timeout: 30_000 });
   const qualityUpdate = await openRowUpdate(page, 'Quality evidence');
-  await qualityUpdate
-    .getByRole('combobox', { name: 'Additional document' })
-    .selectOption(fixture.documentId);
+  await pickComboboxOption(qualityUpdate, page, /^Additional document$/, exactly(fixture.documentTitle));
   await qualityUpdate.getByRole('button', { name: 'Attach additional document' }).click();
   await expect(qualityUpdate.getByRole('link', { name: fixture.documentTitle })).toBeVisible();
 });
@@ -99,7 +98,7 @@ for (const index of [0, 1]) {
     await expect(newClaim).toBeVisible({ timeout: 30_000 });
     await newClaim.click();
     const form = page.getByRole('dialog');
-    await form.getByLabel('Bills', { exact: true }).selectOption(fixture.workOrderId);
+    await pickClaimScope(form, page, fixture);
     await form.getByLabel(/SURVEY/).fill(index === 0 ? '2' : '3');
     await form.getByRole('button', { name: 'Create claim' }).click();
     const evidence = page.getByRole('dialog', { name: 'Attach billing evidence' });

@@ -13,6 +13,7 @@ import { roleJobUser } from '../support/roleJobUser';
 import { ADMIN_SEED_EMAIL } from '../support/transferJourney';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { expectOnHand } from '../support/stockUi';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(300_000);
 
@@ -54,14 +55,14 @@ test('JOB-F11 validating a report with a material line of 5 falls site stock by 
     await author.signIn(page);
     await page.goto('/site-reports');
     await page.getByRole('button', { name: 'New report' }).first().click();
-    await page.getByLabel('Project').selectOption({ label: `${run} project` });
-    await page.getByRole('combobox', { name: 'Work order', exact: true }).selectOption({ label: `${run} pipe run` });
+    await chooseOption(page, page, /^Project/, `${run} project`, `${run} project`, `${run} project`);
+    await chooseOption(page, page, /^Work order$/, `${run} pipe run`, `${run} pipe run`, `${run} pipe run`);
     await page.getByRole('button', { name: 'Start report' }).click();
     await expect(page).toHaveURL(/\/site-reports\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const reportUrl = page.url();
     const reportId = reportUrl.split('/').pop() ?? '';
     await page.getByRole('button', { name: 'Add consumable' }).click();
-    await page.getByLabel('Stock item').selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^Stock item/, exactly(item.name), item.code);
     await page.getByLabel(/^Quantity/).last().fill('5');
     // One contract item on the work order: the report takes it itself, so there is no "Used on contract item" choice to make.
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'paper-form.png', mimeType: 'image/png', buffer: PNG });

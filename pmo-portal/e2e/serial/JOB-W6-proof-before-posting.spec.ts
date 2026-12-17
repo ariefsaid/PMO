@@ -4,7 +4,7 @@
  *  the one confirmed with the paper does not. */
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
-import { visibleToast } from '../helpers';
+import { visibleToast, chooseOption, pickComboboxOption, exactly } from '../helpers';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { chooseItem } from '../support/jobStock';
@@ -22,7 +22,8 @@ test('JOB-W6 the receiver is refused without the signed paper, and later the one
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
   const sender = await roleJobUser(svc, 'storekeeper', runId('w6-send'));
-  const receiver = await roleJobUser(svc, 'storekeeper', runId('w6-recv'));
+  const receiverRun = runId('w6-recv');
+  const receiver = await roleJobUser(svc, 'storekeeper', receiverRun);
   let itemId = '';
   let unitId = '';
   let tagId = '';
@@ -54,9 +55,9 @@ test('JOB-W6 the receiver is refused without the signed paper, and later the one
     const send = async () => {
       await sender.signIn(page);
       await page.goto('/stock/transfers/new');
-      await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-      await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
-      await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+      await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+      await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+      await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
       await chooseItem(page, item.code);
       await page.getByLabel(/^Quantity/).fill('2');
       await page.getByRole('button', { name: 'Send stock transfer' }).click();

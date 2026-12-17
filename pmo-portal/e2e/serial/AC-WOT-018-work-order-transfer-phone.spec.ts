@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signIn } from '../helpers';
+import { signIn, chooseOption, pickComboboxOption, exactly } from '../helpers';
 import { serviceClient } from '../support/jobFixtures';
 import { makeItem, makeWorkItem, postReceive, runSuffix, userClient, SEED_PROJECT_ID, SEED_PROJECT_NAME } from '../support/stockFixture';
 
@@ -45,11 +45,11 @@ test('AC-WOT-018 a keeper moves 4 leftover from one work order to another on a p
   await page.goto('/stock/documents');
   await page.getByRole('button', { name: /New document/ }).click();
   await page.getByRole('menuitem', { name: 'Move leftover to another work order' }).click();
-  await page.getByRole('combobox', { name: /^Project/ }).selectOption({ label: SEED_PROJECT_NAME });
-  await page.getByRole('combobox', { name: /From work order/ }).selectOption({ label: a.label });
-  await page.getByRole('combobox', { name: /To work order/ }).selectOption({ label: b.label });
-  await page.getByRole('combobox', { name: /Where the material is/ }).selectOption({ label: `${site.data.code} - ${site.data.name}` });
-  await page.getByRole('combobox', { name: /Item 1/ }).selectOption({ label: `${item.code} - ${item.name}` });
+  await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
+  await pickComboboxOption(page, page, /From work order/, exactly(a.label));
+  await pickComboboxOption(page, page, /To work order/, exactly(b.label));
+  await pickComboboxOption(page, page, /Where the material is/, exactly(site.data.name));
+  await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
   await expect(page.getByText(/Held by the work order: 6/)).toBeVisible();
   await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
   await page.getByRole('button', { name: 'Move to the other work order' }).click();

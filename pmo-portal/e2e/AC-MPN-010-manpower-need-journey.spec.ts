@@ -5,7 +5,7 @@
  * Goal oracle: the figures on the need card are the ones the checklist implies, and the need ends as Met.
  */
 import { test, expect } from '@playwright/test';
-import { signIn, visibleToast } from './helpers';
+import { signIn, visibleToast, pickComboboxOption, exactly } from './helpers';
 import { need, orgToday, ORG_ID, serviceClient } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 
@@ -13,11 +13,11 @@ test.setTimeout(180_000);
 const must = need('AC-MPN-010');
 const db = serviceClient('AC-MPN-010');
 const run = `E2E-MPN-${Date.now()}`;
-let projectId = ''; let positionId = ''; let itemId = ''; let workerA = ''; let workerB = '';
+let positionId = ''; let itemId = ''; let workerA = ''; let workerB = '';
 const nameA = `${run} Dewi`; const nameB = `${run} Eka`;
 
 test.beforeEach(async () => {
-  ({ projectId } = await seedWorkOrder(db, 'AC-MPN-010', run, 'A'));
+  await seedWorkOrder(db, 'AC-MPN-010', run, 'A');
   positionId = must('position', await db.from('cost_disciplines').insert({ org_id: ORG_ID, code: run.slice(-18), name: `${run} Welder` }).select('id').single()).id;
   itemId = must('item', await db.from('clearance_items').insert({ org_id: ORG_ID, name: `${run} induction`, is_required: true }).select('id').single()).id;
   workerA = must('worker A', await db.from('people').insert({ org_id: ORG_ID, kind: 'own', name: nameA }).select('id').single()).id;
@@ -35,7 +35,7 @@ test('AC-MPN-010 a need shows filled, in progress and open from the checklist an
   await page.goto('/crews?view=manpower');
   await page.getByRole('button', { name: 'Record a need' }).first().click();
   const form = page.getByRole('dialog');
-  await form.getByRole('combobox', { name: /Project/ }).selectOption(projectId);
+  await pickComboboxOption(form, page, /^Project/, exactly(`${run} A`), `${run} A`);
   await form.getByRole('combobox', { name: /Position/ }).selectOption({ label: `${run} Welder` });
   await form.getByLabel(/Headcount/).fill('2');
   await form.getByRole('button', { name: 'Record need' }).click();

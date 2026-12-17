@@ -3,7 +3,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { prepareSubcontractJourney } from './support/subcontractJourneySetup';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database, TablesInsert } from '../src/lib/supabase/database.types';
 
@@ -105,7 +105,7 @@ test('AC-SCA-001 the PM prepares signed acceptance for verified work', async ({ 
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Record acceptance' }).click();
     const acceptanceDialog = page.getByRole('dialog', { name: 'Record acceptance' });
-    await acceptanceDialog.getByLabel('Signed acceptance document').selectOption({ value: docId });
+    await pickComboboxOption(acceptanceDialog, page, /^Signed acceptance document/, /Signed acceptance SCA-/);
     await acceptanceDialog.getByLabel(new RegExp(`${itemCode}.*verified to date`)).fill('120');
     await acceptanceDialog.getByRole('button', { name: 'Prepare acceptance' }).click();
     await expect(acceptanceDialog).toBeHidden();

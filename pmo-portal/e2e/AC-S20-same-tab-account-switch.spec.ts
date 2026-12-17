@@ -15,6 +15,8 @@ test('AC-S20: a second person signing in on the same tab never sees the first pe
     await a.signIn(page);
     await expect(page.getByRole('main')).toBeVisible();
     await page.waitForLoadState('networkidle');
+    // The rail loads on demand: read the menu only once the navigation holds a link.
+    await expect(page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link').first()).toBeVisible({ timeout: 15_000 });
     const dashboardOfA = await readPage(page);
     // Warm a list both roles read, so a cache left by A would be what B's first paint shows.
     await page.getByRole('link', { name: /^projects$/i }).first().click();
@@ -50,6 +52,7 @@ test('AC-S20: a second person signing in on the same tab never sees the first pe
     await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
     await expect(page.getByRole('main')).toBeVisible();
     await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link').first()).toBeVisible({ timeout: 15_000 });
     const dashboardOfB = await readPage(page);
     expect(dashboardOfB.lines.join('\n')).toContain('Tomas Beck');
     await page.getByRole('link', { name: /^projects$/i }).first().click();

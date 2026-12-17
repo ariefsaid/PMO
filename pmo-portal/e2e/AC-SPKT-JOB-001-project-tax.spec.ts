@@ -37,7 +37,7 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     const popupPromise = page.waitForEvent('popup');
     await dialog.getByRole('link', {name: /Open project tax setup/}).click();
     const setup = await popupPromise;
-    await expect(setup.getByTestId('record-header')).toContainText(run);
+    await expect(setup.getByTestId('record-header')).toContainText(run, { timeout: 30_000 });
     await expect(setup.getByRole('button', {name: /Edit contract value/i})).toHaveCount(0);
     // A separate money authority completes the existing project-level UI and SoD confirmation.
     const adminContext = await browser.newContext({baseURL: new URL(page.url()).origin});

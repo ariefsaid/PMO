@@ -330,7 +330,8 @@ export function namespacesForPath(pathname: string): readonly string[] {
  * starting and its HTTP read. Starting the import with the route chunk takes that wait off the path.
  */
 function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
-  if (rulePath === '/finance') return import('@/src/lib/repositories/revenue');
+  // The figures read starts as soon as its own module is loaded, so that module joins the route chunk's start rather than queueing behind the rail's chunks.
+  if (rulePath === '/finance') return Promise.all([import('@/src/lib/repositories/revenue'), import('@/src/lib/db/financeHub')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
   return undefined;

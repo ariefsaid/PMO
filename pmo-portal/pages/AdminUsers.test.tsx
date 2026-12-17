@@ -143,6 +143,14 @@ describe('Admin Users — directory (AC-AU-001)', () => {
     expect(screen.getByText('Project Manager')).toBeInTheDocument();
   });
 
+  it('AC-AU-001: each access level and the Active status wear their own colour', () => {
+    renderPage();
+    expect(screen.getByText('Project Manager')).toHaveClass('text-hl-badge-positive-ink');
+    expect(screen.getByText('Executive')).toHaveClass('text-hl-badge-info-ink');
+    expect(screen.getAllByText('Admin')[0]).toHaveClass('text-hl-badge-danger-ink');
+    expect(screen.getAllByText('Active').some((el) => el.classList.contains('text-hl-badge-positive-ink'))).toBe(true);
+  });
+
   it('AC-AU-001: resolves manager_id to the manager full name', () => {
     renderPage();
     // Desmond's manager (u1) resolves to Renata's name
