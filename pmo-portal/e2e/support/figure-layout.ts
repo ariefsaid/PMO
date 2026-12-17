@@ -59,7 +59,7 @@ async function expectFixtureAmount(figure: Locator, amount: number, language: 'e
     await expect(figure).toBeVisible();
   } catch (error) {
     const page = figure.page();
-    throw new Error(`figure not shown; the Finance areas region reads: ${(await page.getByRole('region', { name: /Finance areas|Area keuangan/ }).innerText().catch(() => 'no region')).replace(/\s+/g, ' ').slice(0, 600)} / ${String(error).slice(0, 100)}`);
+    throw new Error(`figure not shown; the Finance areas region reads: ${(await page.getByRole('region', { name: /Finance areas|Area keuangan/ }).innerText().catch(() => 'no region')).replace(/\s+/g, ' ').slice(0, 600)} / ${String(error).slice(0, 100)}`, { cause: error });
   }
   await expect(figure.locator('[title]')).toHaveAttribute('title', exactIdr(amount, language));
 }

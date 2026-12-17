@@ -73,7 +73,6 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   }
   const yard = await location('YARD', 'yard');
   const staging = await location('STAGING', 'staging');
-  const label = (w: { code: string; name: string }) => `${w.code} - ${w.name}`;
 
   await signIn(page, 'admin@acme.test');
   await page.setViewportSize({ width: 1440, height: 900 });

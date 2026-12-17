@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — dedicated engineer ts-colocated-eng@acme.test (seed profile b3, no other spec touches), steps to empty week + fills hours + saves + submits; own timesheet space.
 import { test, expect, type Page } from '@playwright/test';
-import { login, visibleToast, pickComboboxOption, exactly } from './helpers';
+import { login, visibleToast, pickComboboxOption } from './helpers';
 
 // AC-IXD-TS-001 (OWNER-VERBATIM journey · OD-UX-1 · plan tasks 13/14/15/16):
 //

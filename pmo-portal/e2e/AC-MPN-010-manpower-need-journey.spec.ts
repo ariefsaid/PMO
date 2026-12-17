@@ -13,11 +13,11 @@ test.setTimeout(180_000);
 const must = need('AC-MPN-010');
 const db = serviceClient('AC-MPN-010');
 const run = `E2E-MPN-${Date.now()}`;
-let projectId = ''; let positionId = ''; let itemId = ''; let workerA = ''; let workerB = '';
+let positionId = ''; let itemId = ''; let workerA = ''; let workerB = '';
 const nameA = `${run} Dewi`; const nameB = `${run} Eka`;
 
 test.beforeEach(async () => {
-  ({ projectId } = await seedWorkOrder(db, 'AC-MPN-010', run, 'A'));
+  await seedWorkOrder(db, 'AC-MPN-010', run, 'A');
   positionId = must('position', await db.from('cost_disciplines').insert({ org_id: ORG_ID, code: run.slice(-18), name: `${run} Welder` }).select('id').single()).id;
   itemId = must('item', await db.from('clearance_items').insert({ org_id: ORG_ID, name: `${run} induction`, is_required: true }).select('id').single()).id;
   workerA = must('worker A', await db.from('people').insert({ org_id: ORG_ID, kind: 'own', name: nameA }).select('id').single()).id;
