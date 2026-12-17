@@ -306,7 +306,8 @@ export function DataTableGrid<Row>({
           headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           headerClassName: cn(alignClass, 'whitespace-nowrap text-xs text-muted-foreground', columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end', columnAlignmentClass(col) === 'text-center' && '[&>div]:justify-center'),
           // DESIGN.md: a cell holds its text whole (a customer or project name wraps, never an ellipsis); the full text is also its title tooltip.
-          cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip!', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap' : 'whitespace-normal!'),
+          // A cell's own `.truncate` span (a column's `cell()` often returns one) is rewritten like the hand-built table does: left alone, an inline `truncate` span neither clips nor wraps and its text runs over the next column.
+          cellClassName: cn(alignClass, 'text-sm break-words overflow-visible! text-clip! [&_.truncate]:break-words [&_.truncate]:overflow-visible [&_.truncate]:text-clip', col.kind === 'date' || isNumericColumn(col) ? 'whitespace-nowrap [&_.truncate]:whitespace-nowrap' : 'whitespace-normal! [&_.truncate]:whitespace-normal'),
           fillWidth: colIndex === fillIndex && columnSizing[col.key] === undefined,
         },
         header: ({ column }) => (hint
