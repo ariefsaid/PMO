@@ -101,7 +101,9 @@ describe('account menu: first press while its code is still loading', () => {
 
     trigger.focus();
     await user.keyboard('{Enter}');
-    await screen.findByRole('menu');
+    const reopened = await screen.findByRole('menu');
+    // Shift+Tab must start inside the menu: wait for the keyboard open to move focus there.
+    await waitFor(() => expect(reopened).toContainElement(document.activeElement as HTMLElement));
     await user.tab({ shift: true });
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -146,7 +148,10 @@ describe('account menu: first press while its code is still loading', () => {
     trigger.focus();
     await user.keyboard('{Enter}');
     chunk.arrive();
-    await screen.findByRole('menu');
+    // A keyboard press moves focus into the menu a moment after it renders. Wait for that, or the move can land after
+    // trigger.focus() below, and Shift+Tab then starts inside the menu and ends on the trigger.
+    const menu = await screen.findByRole('menu');
+    await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
 
     trigger.focus();
     await user.tab({ shift: true });
