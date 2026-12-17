@@ -46,7 +46,7 @@ describe('One settings-page save', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Some changes were not saved');
     expect(second).toHaveBeenCalledExactlyOnceWith('two');
     expect(screen.getByLabelText('First')).toHaveValue('one');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
   });
   it('does not write any setting while one changed setting is invalid', () => {
     const first = vi.fn(); const second = vi.fn(); mount(first, second);
