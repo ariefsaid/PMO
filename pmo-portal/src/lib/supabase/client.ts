@@ -27,6 +27,6 @@ export function createSessionReadClient(accessToken: string): SupabaseClient<Dat
   return createClient<Database>(url, anonKey, {
     accessToken: async () => accessToken,
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
+    global: { fetch: signedOutGate.wrap(createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch))) },
   });
 }
