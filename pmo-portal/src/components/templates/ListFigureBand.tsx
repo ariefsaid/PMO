@@ -20,9 +20,70 @@ export function FigureBandPanel({ children }: { children: React.ReactNode }) {
   return <div className="overflow-hidden rounded-card border border-border bg-card">{children}</div>;
 }
 
+/**
+ * How many columns a figure band of `count` cells uses on a wide screen, and how far the last cell reaches so no cell
+ * is left empty. Up to four cells share one row. Five and six make 3 and 2 (the last cell spans two) or 3 and 3. More use the
+ * width (3 to 6) that leaves the fewest empty cells, and the last cell spans what is left.
+ */
+export function figureBandColumns(count: number): { columns: number; lastSpan: number } {
+  if (count <= 4) return { columns: Math.max(count, 1), lastSpan: 1 };
+  if (count === 5) return { columns: 3, lastSpan: 2 };
+  if (count === 6) return { columns: 3, lastSpan: 1 };
+  const empty = (columns: number) => (columns - (count % columns)) % columns;
+  let best = 6;
+  for (const columns of [5, 4, 3]) if (empty(columns) < empty(best)) best = columns;
+  return { columns: best, lastSpan: 1 + empty(best) };
+}
+
+/** The cells a grid draws: its element children, looking through wrappers that take no box of their own. */
+function bandCells(element: Element): Element[] {
+  return [...element.children].flatMap((child) => {
+    const display = getComputedStyle(child).display;
+    if (display === 'none') return [];
+    return display === 'contents' ? bandCells(child) : [child];
+  });
+}
+
+/**
+ * A grid of figure cells whose columns follow the number of cells it holds, so a wide screen never leaves a cell alone on a
+ * row beside an empty band. The count is read from the drawn cells, because the groups are separate parts that each add
+ * their own. Phone and tablet: two columns, an odd last cell spans both.
+ */
+export function FigureBandGrid({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = React.useState<{ columns: number; lastSpan: number; odd: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    let last: Element | undefined;
+    const measure = () => {
+      const cells = bandCells(element);
+      last?.removeAttribute('data-band-last');
+      last = cells[cells.length - 1];
+      last?.setAttribute('data-band-last', '');
+      const next = { ...figureBandColumns(cells.length), odd: cells.length % 2 === 1 };
+      setLayout((current) => (current && current.columns === next.columns && current.lastSpan === next.lastSpan && current.odd === next.odd ? current : next));
+    };
+    measure();
+    if (typeof MutationObserver === 'undefined') return undefined;
+    const observer = new MutationObserver(measure);
+    observer.observe(element, { childList: true, subtree: true });
+    return () => { observer.disconnect(); last?.removeAttribute('data-band-last'); };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-figure-band
+      {...props}
+      style={layout ? ({ '--band-cols': layout.columns, '--band-last': layout.lastSpan, '--band-last-phone': layout.odd ? 2 : 1 } as React.CSSProperties) : undefined}
+      className={cn('grid min-w-0 grid-cols-2 sm:grid-flow-row! max-lg:[&>[data-band-last]]:col-span-(--band-last-phone)', layout ? 'lg:grid-cols-[repeat(var(--band-cols),minmax(0,1fr))]! lg:[&>[data-band-last]]:col-span-(--band-last)' : 'sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]!', className)}
+    >{children}</div>
+  );
+}
+
 /** A shared responsive row for multiple figure groups. */
 export function ListFigureBandComposition({ children }: { children: React.ReactNode }) {
-  return <div data-testid="list-page-figure-cards" className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] [&>*]:border-b">{children}</div>;
+  return <FigureBandGrid data-testid="list-page-figure-cards" className="[&>*]:border-b">{children}</FigureBandGrid>;
 }
 export interface ListBandItem extends StatTile {
   key: React.Key;
