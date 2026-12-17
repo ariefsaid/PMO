@@ -7,6 +7,7 @@ import { AdminSection, SettingSlot } from '../SettingSlot';
 import { SectionName } from '@/src/components/admin/SectionName';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
+import { useOrgTaxDefaultQuery } from '@/src/hooks/useOrgTaxDefault';
 import { settingsGroupLabel } from '../settingsGroups';
 import OrgTaxDefault from '../OrgTaxDefault';
 import OrgFiscalYearStart from '../OrgFiscalYearStart';
@@ -27,8 +28,11 @@ export default function AccountingPanel({ label }: PanelProps) {
   const may = usePermission();
   const afterFirstData = useAfterFirstData();
   const { hash } = useLocation();
+  // The first section is ready when the tax default is read (same key as OrgTaxDefault, no new request).
+  // Marking it lets the shell gate open without waiting for the ERP chart read further down.
+  const taxDefault = useOrgTaxDefaultQuery();
   return (
-    <div data-testid="administration-panel-accounting" className="min-w-0">
+    <div data-testid="administration-panel-accounting" data-first-content={taxDefault.isPending ? 'pending' : 'ready'} className="min-w-0">
       <SectionName name={label('accounting')} />
       <AdminReadOnlyScope readOnly={!may('manage', 'orgAccounting')} renderNotice={false}>
       <AccountingStatus />
