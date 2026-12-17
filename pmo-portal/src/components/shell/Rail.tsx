@@ -636,18 +636,20 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
 
-      {/* Build version — a quiet sidebar footer. Moved here from a fixed bottom-left
-          corner overlay that collided with this very nav; in normal flow it sits cleanly
-          at the sidebar foot. Always visible, incl. prod (ADR-0042 §4). */}
-      <div className="flex-shrink-0 px-4 py-1">
-        <AppVersion />
-      </div>
-
-      {/* The signed-in person sits at the foot of the sidebar. In the phone drawer the drawer's own
-          account row does this job, so the foot renders only on the persistent desktop rail. */}
-      {!inDrawer && authCtx && (
+      {/* The foot of the sidebar: the signed-in person, then the build version as its last quiet
+          line, on the same left edge as the menu icons. In the phone drawer the drawer's own account
+          row does the person's job, so only the version renders. Always visible, incl. prod
+          (ADR-0042 §4). */}
+      {!inDrawer && authCtx ? (
         <div className="flex-shrink-0 border-t border-border p-2">
           <DeferredAccountMenu placement="rail" />
+          <div className="px-2.5 pt-1.5 pb-0.5">
+            <AppVersion />
+          </div>
+        </div>
+      ) : (
+        <div className="flex-shrink-0 px-4 py-1">
+          <AppVersion />
         </div>
       )}
     </aside>
