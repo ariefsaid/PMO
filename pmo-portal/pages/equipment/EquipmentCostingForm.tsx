@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { NumberField, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { usePreviewCosting, useSaveCosting } from '@/src/hooks/useEquipment';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import type { CostingDraft, CostingPreviewRow, EquipmentAssetRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMonthYear, formatNumberMax2 } from '@/src/lib/format';
@@ -29,6 +30,9 @@ export const EquipmentCostingForm: React.FC<{
   const { toast } = useToast();
   const preview = usePreviewCosting();
   const save = useSaveCosting();
+  // The rate is stored on the organisation's costing setting with no currency column, so it is in the organisation currency.
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const [rows, setRows] = useState<CostingPreviewRow[] | null>(null);
   const today = useOrgToday();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -104,8 +108,8 @@ export const EquipmentCostingForm: React.FC<{
           ))}
         </fieldset>
         {v.basis === 'hire_rate' && <>
-          <TextField label={t('equipment:costing.workRate', 'Work rate per unit')} required inputMode="decimal" value={v.workRate} onChange={(x) => set('workRate', x)} />
-          <TextField label={t('equipment:costing.standbyRate', 'Standby rate per unit (optional)')} inputMode="decimal" value={v.standbyRate} onChange={(x) => set('standbyRate', x)}
+          <NumberField label={t('equipment:costing.workRate', 'Work rate per unit')} required inputMode="decimal" prefix={currency} value={v.workRate} onChange={(x) => set('workRate', x)} />
+          <NumberField label={t('equipment:costing.standbyRate', 'Standby rate per unit (optional)')} inputMode="decimal" prefix={currency} value={v.standbyRate} onChange={(x) => set('standbyRate', x)}
             helper={t('equipment:costing.standbyHelper', 'Without a standby rate, standby is recorded but charges nothing.')} />
           <SelectField label={t('equipment:costing.rateUnit', 'Rate per')} value={v.rateUnit} onChange={(x) => set('rateUnit', x)}
             options={[{ value: 'hours', label: unitLabel(t, 'hours') }, { value: 'days', label: unitLabel(t, 'days') }]} />

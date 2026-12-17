@@ -8,7 +8,11 @@ const h = vi.hoisted(() => {
     rpc: [] as Array<[string, unknown]>,
     select: [] as unknown[],
     eq: [] as unknown[],
+    in: [] as unknown[],
     is: [] as unknown[],
+    gt: [] as unknown[],
+    or: [] as unknown[],
+    ilike: [] as unknown[],
     order: [] as unknown[],
     limit: [] as unknown[],
     range: [] as unknown[],
@@ -19,7 +23,7 @@ const h = vi.hoisted(() => {
     (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a);
     return builder;
   };
-  for (const k of ['select', 'eq', 'is', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'is', 'gt', 'or', 'ilike', 'order', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(next());
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(next()); });
@@ -28,9 +32,10 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  approveCertificate, billCertificate, cancelCertificate, getCertificateView, listCertificates,
+  approveCertificate, billCertificate, cancelCertificate, getCertificateView, getSubcontractPoById, listCertificates,
   listOpenBackcharges, listRateLines, listSubcontractPos, prepareCertificate, prepareCertificateAcceptance, recordBackcharge,
-  returnCertificate, setCertificateBackcharge, setDeselection, setRate, submitCertificate,
+  returnCertificate, searchSubcontractPos, setCertificateBackcharge, setDeselection, setRate, submitCertificate,
+  SUBCONTRACT_PO_SEARCH_PAGE_SIZE,
 } from './subcontractCertificates';
 import { AppError } from '@/src/lib/appError';
 
@@ -85,6 +90,82 @@ describe('subcontractCertificates DAL', () => {
 
     expect(h.calls.from).toContain('purchase_orders_masked');
     expect(h.calls.select[0]).toContain('procurements:procurements_masked!purchase_orders_procurement_id_fkey!inner');
+  });
+
+  it('searchSubcontractPos sends typed text and offset to the server, keeps the same read and reports hasMore', async () => {
+    const data = Array.from({ length: SUBCONTRACT_PO_SEARCH_PAGE_SIZE + 1 }, (_, i) => ({
+      id: `po-${i}`, po_number: `PO-${i}`, work_order_id: null, currency: 'IDR',
+      procurements: { title: `Title ${i}`, project_id: 'p1', vendor_id: 'v1', is_subcontract: true },
+    }));
+    h.result.queue.push({ data: [{ id: 'proc-9' }], error: null });
+    h.result.queue.push({ data, error: null });
+
+    const page = await searchSubcontractPos({ query: ' 50%_"x ', offset: 25 });
+
+    // the title match is read first (PostgREST cannot OR an embedded column), then joined to the number match by id
+    expect(h.calls.from).toEqual(['purchase_orders', 'procurements']);
+    expect(h.calls.ilike).toEqual([['title', '%50\\%\\_"x%']]);
+    expect(h.calls.select[0]).toBe(
+      'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
+    );
+    expect(h.calls.eq).toContainEqual(['procurements.is_subcontract', true]);
+    expect(h.calls.or).toEqual(['po_number.ilike."%50\\\\%\\\\_\\"x%",procurement_id.in.(proc-9)']);
+    expect(h.calls.order).toEqual([['created_at', { ascending: false }], ['id', { ascending: true }]]);
+    expect(h.calls.range).toEqual([[25, 25 + SUBCONTRACT_PO_SEARCH_PAGE_SIZE]]);
+    expect(page.rows).toHaveLength(SUBCONTRACT_PO_SEARCH_PAGE_SIZE);
+    expect(page.hasMore).toBe(true);
+    expect(page.rows[0]).toEqual({
+      po_id: 'po-0', po_number: 'PO-0', title: 'Title 0', project_id: 'p1', vendor_id: 'v1', work_order_id: null, currency: 'IDR',
+    });
+  });
+
+  it('searchSubcontractPos adds no text filter when empty, narrows projectIds, and never reads for an empty project list', async () => {
+    h.result.queue.push({ data: [], error: null });
+    await searchSubcontractPos({ query: '  ', offset: 0, projectIds: ['p1', 'p2'] });
+    expect(h.calls.or).toEqual([]);
+    expect(h.calls.in).toEqual([['procurements.project_id', ['p1', 'p2']]]);
+
+    const readsBefore = h.calls.from.length;
+    h.result.queue.push({ data: [{ id: 'must-not-be-read' }], error: null });
+    await expect(searchSubcontractPos({ query: '', offset: 0, projectIds: [] })).resolves.toEqual({ rows: [], hasMore: false });
+    expect(h.calls.from.length).toBe(readsBefore);
+  });
+
+  it('searchSubcontractPos reads the masked views when prices are hidden and throws on a read error', async () => {
+    setHidePricesActive(true);
+    h.result.queue.push({ data: [], error: null });
+    h.result.queue.push({ data: [], error: null });
+    await searchSubcontractPos({ query: 'PO', offset: 0 });
+    expect(h.calls.from).toEqual(['purchase_orders_masked', 'procurements_masked']);
+    expect(h.calls.select[0]).toContain('procurements:procurements_masked!purchase_orders_procurement_id_fkey!inner');
+
+    h.result.queue.push({ data: null, error: { message: 'read failed', code: '42501' } });
+    await expect(searchSubcontractPos({ query: 'PO', offset: 0 })).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('getSubcontractPoById reads one bounded subcontract PO with the same select and throws on error', async () => {
+    h.result.queue.push({
+      data: [{
+        id: 'po-9', po_number: 'PO-009', work_order_id: 'wo-1', currency: 'USD',
+        procurements: { title: 'Deep page PO', project_id: 'p9', vendor_id: 'v9', is_subcontract: true },
+      }],
+      error: null,
+    });
+    await expect(getSubcontractPoById('po-9')).resolves.toEqual({
+      po_id: 'po-9', po_number: 'PO-009', title: 'Deep page PO', project_id: 'p9', vendor_id: 'v9', work_order_id: 'wo-1', currency: 'USD',
+    });
+    expect(h.calls.select[0]).toBe(
+      'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'
+    );
+    expect(h.calls.eq).toContainEqual(['id', 'po-9']);
+    expect(h.calls.eq).toContainEqual(['procurements.is_subcontract', true]);
+    expect(h.calls.limit).toContainEqual(1);
+
+    h.result.queue.push({ data: [], error: null });
+    await expect(getSubcontractPoById('missing')).resolves.toBeNull();
+
+    h.result.queue.push({ data: null, error: { message: 'boom', code: 'XX000' } });
+    await expect(getSubcontractPoById('po-9')).rejects.toBeTruthy();
   });
 });
 
@@ -186,14 +267,34 @@ describe('certificate lifecycle calls (#2584)', () => {
     expect(h.calls.rpc.at(-1)).toEqual(['set_certificate_backcharge', { p_certificate: 'c1', p_backcharge: 'bc1', p_include: true }]);
   });
 
-  it('listOpenBackcharges reads only unarchived ones of the vendor+project, newest first, capped at 200', async () => {
-    h.result.queue.push({ data: [{ id: 'bc1', amount: 500 }], error: null });
-    await expect(listOpenBackcharges('v1', 'p1')).resolves.toEqual([{ id: 'bc1', amount: 500 }]);
+  const scope = { vendorId: 'v1', projectId: 'p1', currency: 'IDR', workOrderId: '11111111-1111-4111-8111-111111111111' };
+  const row = (id: string, created_at = '2026-01-01T00:00:00Z') => ({ id, amount: 500, created_at });
+
+  it('listOpenBackcharges asks only for unclaimed, unarchived rows of the certificate vendor, project, currency and work order', async () => {
+    h.result.queue.push({ data: [row('bc1')], error: null });
+    await expect(listOpenBackcharges(scope)).resolves.toEqual([{ id: 'bc1', amount: 500 }]);
     expect(h.calls.from).toEqual(['subcontract_backcharges']);
     expect(h.calls.eq).toContainEqual(['vendor_company_id', 'v1']);
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.eq).toContainEqual(['currency', 'IDR']);
     expect(h.calls.is).toContainEqual(['archived_at', null]);
-    expect(h.calls.limit).toContainEqual(200);
+    expect(h.calls.is).toContainEqual(['claimed_by_certificate_id', null]);
+    expect(h.calls.or).toContainEqual(`work_order_id.is.null,work_order_id.eq.${scope.workOrderId}`);
+  });
+
+  it('reaches an eligible backcharge past the old 200-row boundary, newest first', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => row(String(i).padStart(4, '0')));
+    const newest = row('1000', '2026-02-01T00:00:00Z');
+    h.result.queue.push({ data: full, error: null }, { data: [newest], error: null });
+    const rows = await listOpenBackcharges(scope);
+    expect(rows).toHaveLength(1001);
+    expect(rows[0]).toMatchObject({ id: '1000' });
+    expect(h.calls.gt).toContainEqual(['id', '0999']);
+  });
+
+  it('refuses a work order that is not a UUID so it cannot reach the filter expression', async () => {
+    await expect(listOpenBackcharges({ ...scope, workOrderId: 'x,id.neq.0' })).rejects.toThrow('Invalid work order ID');
+    expect(h.from).not.toHaveBeenCalled();
   });
 });
 

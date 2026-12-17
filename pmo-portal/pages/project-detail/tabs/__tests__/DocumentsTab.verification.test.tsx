@@ -225,7 +225,8 @@ describe('DocumentsTab display-triggered Microsoft verification', () => {
     try {
       renderTab();
       await waitFor(() => expect(h.list).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(screen.getAllByText("Couldn't check with Microsoft. This status may be out of date.").length).toBeGreaterThan(0));
+      // 21 rows and two check batches: on a loaded CI runner with coverage this settles past the 1 s default (#3524), and once past 3 s (release run of 17 Dec).
+      await waitFor(() => expect(screen.getAllByText("Couldn't check with Microsoft. This status may be out of date.").length).toBeGreaterThan(0), { timeout: 10_000 });
       expect(invoke).toHaveBeenCalledTimes(2);
       expect(screen.getAllByText("Couldn't check with Microsoft. This status may be out of date.")).toHaveLength(1);
       expect(screen.getAllByText(/Checked /).length).toBeGreaterThan(0);

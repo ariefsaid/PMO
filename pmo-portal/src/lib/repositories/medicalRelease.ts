@@ -7,7 +7,7 @@ export type { MedicalReleaseRow, ReleasePerson, ReleaseState, ReleaseStatus } fr
 export const medicalReleaseRepository = {
   visible: () => wrap(() => release.listMedicalReleases()),
   canEnter: () => wrap(() => release.canEnterMedicalRelease()),
-  people: () => wrap(() => release.listReleasePeople()),
+  searchPeople: (input: { query: string; offset: number }) => wrap(() => release.searchReleasePeople(input)),
   create: (personId: string, date: string, note: string | null) => wrap(() => release.createMedicalRelease(personId, date, note)),
   decide: (id: string, decision: 'Approved' | 'Deferred', note: string | null) => wrap(() => release.decideMedicalRelease(id, decision, note)),
   holds: (date: string) => wrap(() => release.listReleaseHolds(date)),

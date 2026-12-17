@@ -643,7 +643,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
           />
         </label>
         <TaxSuggestedFrom id="vi-inline-tax-amount-basis" suggestion={nativeTax.vatSuggestion} />
-        <NativeWithholdingField formId="vi-inline" tax={nativeTax} />
+        <NativeWithholdingField formId="vi-inline" tax={nativeTax} currency={currency} />
         </>
         )}
         {subcontractPoId && <SubcontractBillLines poId={subcontractPoId} currency={currency ?? ''} onChange={onBillChange} />}

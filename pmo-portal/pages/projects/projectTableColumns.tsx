@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
@@ -160,13 +161,15 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       header: t('projects.columns.project', 'Project'),
       kind: 'primary',
       size: 340,
-      minSize: 240,
+      minSize: 200,
       maxSize: 640,
       sortValue: (p) => projectDisplayName(p),
       exportValue: (p) => p.name,
       primaryTitle: (p) => p.name,
       secondaryCell: (p) => {
         const ids = [p.pmo_project_number, p.code].filter(Boolean).join(' · ');
+        const idPieces = [{ key: 'pmo', value: p.pmo_project_number }, { key: 'code', value: p.code }]
+          .filter((piece): piece is { key: string; value: string } => Boolean(piece.value));
         const clientName = p.client ? companyDisplayName(p.client) : null;
         const endClientName = p.end_client ? companyDisplayName(p.end_client) : null;
         const metadata = [clientName, ids, endClientName].filter(Boolean).join(' · ');
@@ -174,27 +177,36 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
           // A separator never ends a line: each "·" travels with the clause after it (nowrap to the clause's first word).
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1" title={metadata} onClick={(event) => event.stopPropagation()}>
             {clientName && <span className="min-w-0 break-words"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
-            {ids && <span className="shrink-0 whitespace-nowrap">
-              {clientName && <span aria-hidden>·{'\u00a0'}</span>}
-              {p.pmo_project_number && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
-              <span className="whitespace-nowrap record-id" title={ids}>{ids}</span>
-            </span>}
+            {/* Each id is its own piece, so the line wraps between the PMO number and the code; one very long id ends in an ellipsis inside the cell. */}
+            {idPieces.map((piece, index) => (
+              <Fragment key={piece.key}>
+                {index > 0 && ' '}
+                <span className="max-w-full truncate" title={piece.value}>
+                  {(clientName || index > 0) && <span aria-hidden>·{'\u00a0'}</span>}
+                  {piece.key === 'pmo' && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
+                  <span className="record-id">{piece.value}</span>
+                </span>
+              </Fragment>
+            ))}
             {endClientName && <span className="min-w-0 break-words text-muted-foreground">
               {(clientName || ids) && <span aria-hidden>·{'\u00a0'}</span>}{endClientName}
             </span>}
           </span>
         );
       },
+      // The tile sits beside the name and its second line, not above the second line.
+      lead: (p) => (
+        <span
+          aria-hidden
+          className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white"
+          style={{ background: projectIconColor() }}
+        >
+          {(projectDisplayName(p).trim().charAt(0) || '•').toUpperCase()}
+        </span>
+      ),
       cell: (p) => {
         return (
           <div className="flex min-w-0 items-start gap-2.5">
-            <span
-              aria-hidden
-              className="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold text-white"
-              style={{ background: projectIconColor() }}
-            >
-              {(projectDisplayName(p).trim().charAt(0) || '•').toUpperCase()}
-            </span>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Link
                 to={`/projects/${p.id}`}
@@ -402,13 +414,13 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
   const sharedManager = !pmIsViewer && onlyManagerId != null ? pmOf(filtered[0]) : null;
   const keptColumns = pmIsViewer || sharedManager ? visibleColumns.filter((column) => column.key !== 'pm') : visibleColumns;
   // The project name takes the spare width: its preferred size is what the 1440 content track
-  // (1120px beside the row menu, inside the table's border) leaves after the other columns, never below its minimum.
+  // (1068px of columns: the 1108px the table measures at 1440 minus the 40px row menu, measured on the built app) leaves after the other columns, never below its minimum.
   // The status column keeps room for two lines while leaving the row menu inside the 1440 card.
   const squeezed: Record<string, number> = keptColumns.some((column) => column.key === 'pm') ? { pm: 112, contract: 154 } : {};
   const sized = keptColumns.map((column) => squeezed[column.key] ? { ...column, size: squeezed[column.key] } : column);
   const otherWidth = sized.filter((column) => column.key !== 'project').reduce((sum, column) => sum + (column.size ?? 0), 0);
   const tableColumns = sized.map((column) => column.key === 'project'
-    ? { ...column, size: Math.max(column.minSize ?? 240, Math.min(column.maxSize ?? 640, 1120 - otherWidth)) }
+    ? { ...column, size: Math.max(column.minSize ?? 200, Math.min(column.maxSize ?? 640, 1068 - otherWidth)) }
     : column);
 
   // Absence is one mark (—) in every column, explained once beneath the table with the reasons present.
@@ -438,7 +450,7 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
         {(p.client || ids || p.end_client) && (
           <div className="mt-1 flex min-w-0 flex-wrap gap-x-3 break-words text-sm font-normal text-muted-foreground" onClick={(event) => event.stopPropagation()}>
             {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline" />}
-            {ids && <span className="whitespace-nowrap record-id" title={ids}>{ids}</span>}
+            {ids && <span className="record-id whitespace-normal wrap-anywhere overflow-visible text-clip" title={ids}>{ids}</span>}
             {p.end_client && <span>{companyDisplayName(p.end_client)}</span>}
           </div>
         )}

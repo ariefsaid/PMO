@@ -16,13 +16,14 @@ interface Props {
   plan: number;
   prior: number;
   newTotal: number | undefined;
+  /** The work order's own limit is exceeded (the section's is shown beside the section figures). */
   overPlan: boolean;
   /** #3098: nothing plans this item yet. Replaces the over-plan mark; The way to plan shows only to someone who may. */
   noPlan?: { project: object | null } | null;
   /** Where the plan figure comes from, said once under it. */
   source?: React.ReactNode;
   /** The section's own plan and earlier requests, when the request names a section. */
-  section?: { label: string; plan: number; prior: number } | null;
+  section?: { label: string; plan: number; prior: number; newTotal?: number; over?: boolean } | null;
 }
 
 /** #3098: where to plan, for the person who may (Engineer level and up); everyone else is told who to ask. */
@@ -49,9 +50,11 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
   const { t } = useTranslation('materialRequests');
   const [open, setOpen] = React.useState(false);
   const loc = getNumberLocale();
-  const figure = (n: number | undefined) => n === undefined ? '—' : <span>{formatQuantity(String(n), loc)}{unit && <span className="text-muted-foreground"> {unit}</span>}</span>;
+  // #3589: the number never breaks, but a long unit wraps under it inside its own column instead of running into the next one.
+  const figure = (n: number | undefined) => n === undefined ? '—' : <span className="min-w-0 break-words" data-testid="mrq-figure">
+    <span className="whitespace-nowrap">{formatQuantity(String(n), loc)}</span>{unit && <span className="text-muted-foreground"> {unit}</span>}</span>;
   const label = 'text-control text-muted-foreground';
-  const value = 'flex min-h-11 items-center whitespace-nowrap text-group font-medium tabular-nums text-foreground';
+  const value = 'flex min-h-11 min-w-0 items-center text-group font-medium tabular-nums text-foreground';
   return (
     <div className="space-y-2">
       {/* Labels on row 1, figures on row 2, captions on row 3: a label that wraps never moves its figure off the shared baseline. */}
@@ -74,6 +77,9 @@ export const PlanFigures: React.FC<Props> = ({ workOrderId, itemId, excludeReque
           <dd className={cn(value, 'col-start-1 row-start-2')} data-testid="mrq-section-plan-qty">{figure(section.plan)}</dd>
           <dt className={cn(label, 'col-start-2 row-start-1')}>{t('form.figures.prior', 'Requested before')}</dt>
           <dd className={cn(value, 'col-start-2 row-start-2')} data-testid="mrq-section-prior-qty">{figure(section.prior)}</dd>
+          <dt className={cn(label, 'col-start-3 row-start-1')}>{t('form.figures.total', 'New total')}</dt>
+          <dd className={cn(value, 'col-start-3 row-start-2')} data-testid="mrq-section-new-total">{figure(section.newTotal)}</dd>
+          {section.over && <dd className="col-start-3 row-start-3 text-control font-medium text-warning-foreground" data-testid="mrq-section-over">{t('form.figures.sectionOver', 'Over {{section}} plan', { section: section.label.toLowerCase() })}</dd>}
         </dl>}
       </div>
       {noPlan && <NoPlanHint workOrderId={workOrderId} project={noPlan.project} />}

@@ -6,6 +6,7 @@ import { useWorkOrderMaterialProgress } from '@/src/hooks/useWorkOrderMaterialPr
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 
 /**
  * Warning above a work order's stock (#2674, FR-MIP-020): items issued further ahead of the work order's progress than the
@@ -38,7 +39,7 @@ export const MaterialProgressBanner: React.FC<{ progress: MaterialProgress | und
     },
   ];
   return (
-    <div role="status" className="rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control text-warning-foreground">
+    <StatusNotice tone="warning" density="roomy" flow role="status">
       <p className="font-semibold">{t('siteWork.materialProgress.banner.title', { count: warned.length })}</p>
       <p className="mt-1">{t('siteWork.materialProgress.banner.body', { threshold: fmt(progress.thresholdPct), progress: fmt(progress.progressPct) })}</p>
       <div className="mt-2 max-w-xl">
@@ -53,7 +54,7 @@ export const MaterialProgressBanner: React.FC<{ progress: MaterialProgress | und
           accessibleName={t('siteWork.materialProgress.banner.title', { count: warned.length })}
         />
       </div>
-    </div>
+    </StatusNotice>
   );
 };
 

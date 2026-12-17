@@ -7,12 +7,17 @@ import { ButtonGroup } from '@/src/components/shadcn/button-group';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
 import { Input } from '@/src/components/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
+import { Combobox, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/src/components/shadcn/dropdown-menu';
 import type { TaskStatus } from '@/src/lib/db/tasks';
 import { STATUS_OPTIONS, type BulkAction } from './taskViewModel';
 import type { ProfileRow } from '@/src/lib/db/profiles';
+
+/** The bulk reassign choice that clears the assignee of every selected task (written as null). */
+export const BULK_UNASSIGNED = '__unassigned__';
 
 /**
  * The Tasks tab's own controls beside the list: the header's secondary menus (archived rows, the
@@ -97,13 +102,30 @@ export const TasksBulkBar: React.FC<{
   onClearSelection: () => void;
   selectedActiveCount: number;
   assignableProfiles: ProfileRow[];
+  /** The people read's state, so the picker shows loading or a retryable error, never a quietly short list. */
+  peopleStatus?: 'loading' | 'error';
+  onRetryPeople?: () => void;
 }> = ({
   selectedCount, canBulkStatus, canBulkEdit, canBulkArchive, bulkAction, setBulkAction, canApplyBulk,
   bulkStatus, setBulkStatus, bulkAssignee, setBulkAssignee, bulkDueDate, setBulkDueDate, bulkClearDueDate,
   setBulkClearDueDate, bulkPending, onApplyBulk, onClearSelection, selectedActiveCount, assignableProfiles,
+  peopleStatus, onRetryPeople,
 }) => {
   const { t } = useTranslation('project');
   const clearDueId = React.useId();
+  // One option set for the bulk reassign picker: the Unassigned choice, then every assignable person
+  // as the shared person option (#3560), searchable by name or email, detailed by their job role (#3193).
+  const roleLabel = usePersonRoleLabel();
+  const assigneeChoices: ComboboxOption[] = React.useMemo(() => [
+    { value: BULK_UNASSIGNED, label: t('projectDetail.tasks.unassigned', 'Unassigned') },
+    ...assignableProfiles
+      .filter((profile) => profile.status !== 'disabled')
+      .map((profile) => personOption(
+        { id: profile.id, name: profile.full_name, email: profile.email, context: [roleLabel(profile)] },
+        t('projectDetail.tasks.unnamedPerson', 'Unnamed person'),
+      )),
+  ], [assignableProfiles, roleLabel, t]);
+  const chosenAssignee = assigneeChoices.find((o) => o.value === bulkAssignee) ?? null;
   if (selectedCount === 0) return null;
   const choice = (action: Exclude<BulkAction, null>, reset: () => void) => () => {
     reset();
@@ -129,16 +151,26 @@ export const TasksBulkBar: React.FC<{
         <NativeSelectOption value="">{t('projectDetail.tasks.bulk.chooseStatus', 'Choose a status')}</NativeSelectOption>
         {STATUS_OPTIONS.map((o) => <NativeSelectOption key={o.value} value={o.value}>{o.label}</NativeSelectOption>)}
       </NativeSelect>}
-      {bulkAction === 'assignee' && <NativeSelect
-        size="sm"
-        aria-label={t('projectDetail.tasks.bulk.assigneeLabel', 'Assignee for selected tasks')}
-        value={bulkAssignee}
-        onChange={(e) => setBulkAssignee(e.target.value)}
-      >
-        <NativeSelectOption value="">{t('projectDetail.tasks.bulk.chooseAssignee', 'Choose an assignee')}</NativeSelectOption>
-        <NativeSelectOption value="__unassigned__">{t('projectDetail.tasks.unassigned', 'Unassigned')}</NativeSelectOption>
-        {assignableProfiles.filter((profile) => profile.status !== 'disabled').map((profile) => <NativeSelectOption key={profile.id} value={profile.id}>{profile.full_name}</NativeSelectOption>)}
-      </NativeSelect>}
+      {bulkAction === 'assignee' && <Combobox searchSurface="person-picker" module="tasks"
+        label={t('projectDetail.tasks.bulk.assigneeLabel', 'Assignee for selected tasks')}
+        hideLabel
+        className="w-64"
+        value={bulkAssignee || null}
+        selectedOption={chosenAssignee}
+        loadOptions={async () => assigneeChoices}
+        statusOverride={peopleStatus}
+        onRetry={onRetryPeople}
+        onChange={(v) => setBulkAssignee(v)}
+        clearable
+        onClear={() => setBulkAssignee('')}
+        placeholder={
+          peopleStatus === 'loading'
+            ? t('projectDetail.tasks.form.loadingPeople', 'Loading people…')
+            : t('projectDetail.tasks.bulk.chooseAssignee', 'Choose an assignee')
+        }
+        searchPlaceholder={t('projectDetail.tasks.bulk.searchPeople', 'Search people…')}
+        noun="person"
+      />}
       {bulkAction === 'due' && <>
         <Input
           type="date"

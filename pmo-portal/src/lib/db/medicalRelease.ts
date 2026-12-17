@@ -1,4 +1,4 @@
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { supabase } from '@/src/lib/supabase/client';
 import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
@@ -31,7 +31,10 @@ export interface MedicalReleaseRow {
   /** The decider fixed at opening is still an active member (an Admin reassigns only one who has left). */
   decider_active: boolean;
 }
-export interface ReleasePerson { id: string; name: string }
+/** A person the people team may open a release for: name plus the staff code and job title the directory already shows. No contact or medical column. */
+export interface ReleasePerson { id: string; name: string; code: string | null; job_title: string | null }
+
+export const RELEASE_PEOPLE_PAGE_SIZE = 25;
 
 export async function listMedicalReleases(): Promise<MedicalReleaseRow[]> {
   const { data, error } = await supabase.rpc('medical_releases_visible');
@@ -58,8 +61,22 @@ export async function canEnterMedicalRelease(): Promise<boolean> {
   return data === true;
 }
 
-export async function listReleasePeople(): Promise<ReleasePerson[]> {
-  return fetchAllPages((from, to) => supabase.from('people').select('id, name').is('archived_at', null).order('name').order('id').range(from, to));
+/**
+ * One bounded, server-searched page of the people a release can be opened for (same active, unarchived scope as before).
+ * Read only while the picker is open. Total order name then id, so an OFFSET page cannot repeat or skip a row; one extra row
+ * tells `hasMore`. A read error throws and is never an empty page.
+ */
+export async function searchReleasePeople(input: { query: string; offset: number }): Promise<{ rows: ReleasePerson[]; hasMore: boolean }> {
+  const term = input.query.trim();
+  let q = supabase.from('people').select('id, name, code, job_title').is('archived_at', null);
+  if (term) {
+    const pattern = likeAny(term);
+    q = q.or(`name.ilike.${pattern},code.ilike.${pattern}`);
+  }
+  const { data, error } = await q.order('name').order('id').range(input.offset, input.offset + RELEASE_PEOPLE_PAGE_SIZE);
+  if (error) throw toAppError(error);
+  const rows = (data ?? []) as ReleasePerson[];
+  return { rows: rows.slice(0, RELEASE_PEOPLE_PAGE_SIZE), hasMore: rows.length > RELEASE_PEOPLE_PAGE_SIZE };
 }
 
 export async function createMedicalRelease(personId: string, date: string, note: string | null): Promise<string> {

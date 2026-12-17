@@ -1,5 +1,5 @@
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import { useOverdueInvoiceFacts } from './useRevenue';
+import { useOverdueInvoiceFacts } from './useOverdueInvoiceFacts';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
 
 /** The rail derives its badge from the dashboard's shared invoice facts. */

@@ -5,7 +5,7 @@ import type {
   StockItemPage, StockItemPageFilter, StockMaterialCategoryRow,
 } from '@/src/lib/db/stockMaster';
 import type {
-  IssuableWorkItem, IssueLineRow, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
+  IssuableWorkItem, IssueLineRow, IssueLinePage, IssueLinePageFilter, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
 } from '@/src/lib/db/stockDocuments';
 import type { ProjectConsumption, StockOnHandPage, StockOnHandPageFilter, StockAtRiskRow, StockLedgerFilters, StockLedgerPage, StockLedgerRow, StockOnHandRow } from '@/src/lib/db/stockReports';
 import type { MaterialAllowance, MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
@@ -15,6 +15,9 @@ import type { BelowReorderRow, ReorderSuggestion } from '@/src/lib/db/stockReord
 export interface StockMasterRepository {
   listUnits(includeArchived?: boolean): Promise<StockUnitRow[]>;
   listItemTagNames(): Promise<StockItemTagName[]>;
+  /** #3564: tell the catalogue maintainers a material is missing; creates no item. Resolves with how many people were told. */
+  answerMissingMaterial(i: { requestId: string; itemId: string }): Promise<number>;
+  requestMissingMaterial(i: { requestId: string; name: string; detail?: string | null; context?: string | null; returnPath?: string | null }): Promise<number>;
   listItems(filters?: boolean | StockItemFilters): Promise<StockItemRow[]>;
   /** One server page of the material master list (#3275), filtered and searched server-side. */
   listItemsPage(filters?: StockItemPageFilter): Promise<StockItemPage>;
@@ -57,6 +60,7 @@ export interface StockDocumentsRepository {
   issuableWorkItems(projectId: string): Promise<IssuableWorkItem[]>;
   /** Posted issue lines of a project: what a Return may cite. */
   issueLines(projectId: string): Promise<IssueLineRow[]>;
+  issueLinesPage(filters: IssueLinePageFilter): Promise<IssueLinePage>;
 }
 
 /** Stock reads (#1512 S3): cost keys are absent from the data below Project Manager rank. */

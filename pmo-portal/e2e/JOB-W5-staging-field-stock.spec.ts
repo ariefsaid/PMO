@@ -3,10 +3,11 @@
  *  work order and 20 reported installed its field stock reads 10 on the work order. */
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
-import { chooseItem, chooseWorkOrder, label } from './support/jobStock';
+import { chooseItem, chooseWorkOrder } from './support/jobStock';
 import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(240_000);
@@ -45,8 +46,8 @@ test('JOB-W5 material coordinator moves stock to one staging area and only that 
     // 1. Material coordinator moves 30 to staging area A, for this work order.
     await coordinator.signIn(page);
     await page.goto('/stock/new/transfer');
-    await page.getByLabel('From warehouse').selectOption({ label: label(central) });
-    await page.getByLabel('To warehouse').selectOption({ label: label(stagingA) });
+    await pickComboboxOption(page, page, /^From warehouse/, exactly(central.name), central.code);
+    await pickComboboxOption(page, page, /^To warehouse/, exactly(stagingA.name), stagingA.code);
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('30');
@@ -63,9 +64,9 @@ test('JOB-W5 material coordinator moves stock to one staging area and only that 
 
     // 3. The field reports 20 installed from the staging area onto the work order.
     await page.goto('/stock/new/issue');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(stagingA) });
-    await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-    await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(stagingA.name), stagingA.code);
+    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+    await pickComboboxOption(page, page, /^Work item/, exactly(work.description), work.item_code);
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('20');

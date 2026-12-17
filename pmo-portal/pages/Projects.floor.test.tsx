@@ -58,6 +58,9 @@ vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ export
 import Projects from './Projects';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
+// The transfer actions, filter builder and board are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
+await Promise.all([import('./projects/ProjectsTransferActions'), import('./projects/ProjectFilterBuilder'), import('../components/ProjectKanbanBoard')]);
+
 const mk = (over: Record<string, unknown>): ProjectWithRefs => ({
   id: 'p1', name: 'Alpha Works', code: 'PRJ-1', status: 'Ongoing Project', client_id: null, project_manager_id: null,
   contract_value: 100_000, currency: 'USD', budget: 1, spent: 0, start_date: '2026-01-10', end_date: '2027-12-31',

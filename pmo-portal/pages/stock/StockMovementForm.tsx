@@ -6,8 +6,12 @@ import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
+import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
+import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
+import { StockReturnSourcePicker } from './StockReturnSourcePicker';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -22,12 +26,13 @@ import { StockDispatchError } from '@/src/lib/stockDispatchError';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { usePermission } from '@/src/auth/usePermission';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
-  useIssuableProjects, useIssuableWorkItems, useProjectIssueLines, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
+  useIssuableWorkItems, useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
@@ -49,18 +54,21 @@ const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: ''
 const WorkItemSelect: React.FC<{ projectId: string; value: string; onChange: (v: string) => void; label: string; error?: string }> = ({ projectId, value, onChange, label, error }) => {
   const { t } = useTranslation('stock');
   const q = useIssuableWorkItems(projectId || undefined);
-  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}` }));
+  const options = (q.data ?? []).map((w) => ({ value: w.id, label: `${w.item_code} - ${w.description}`, wrapLabel: true }));
   return (
-    <SelectField
+    <Combobox searchSurface="work-item-picker" module="stock"
       label={label}
+      noun="work item"
       required
-      value={value}
+      value={value || null}
+      selectedOption={options.find((o) => o.value === value) ?? null}
       onChange={onChange}
-      options={options}
+      loadOptions={() => Promise.resolve(options)}
       placeholder={q.isPending && projectId ? t('form.loading') : t('form.workItemPlaceholder')}
       disabled={!projectId}
       error={error ?? (q.isError ? t('form.loadFailed') : undefined)}
     />
+
   );
 };
 
@@ -72,6 +80,8 @@ const StockMovementForm: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const may = usePermission();
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
   const { realRole, effectiveRole } = useEffectiveRole();
   const errorText = useStockErrorText();
   const notify = useStockFailureNotice();
@@ -85,7 +95,7 @@ const StockMovementForm: React.FC = () => {
   // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
   const kindNow = isMovement(kindParam) ? kindParam : null;
   const tags = useStockTags(true, kindNow === 'receive');
-  const projects = useIssuableProjects(kindNow === 'issue' || kindNow === 'return');
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
   const nextKey = useRef(2);
@@ -107,7 +117,9 @@ const StockMovementForm: React.FC = () => {
   const snapshot = JSON.stringify({ warehouseId, toWarehouseId, projectId, occurredOn, note, lines: lines.filter((l) => l.itemId || l.quantity || l.unitCost || l.boqItemId || l.sourceLineId).map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) });
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
-  const issueLines = useProjectIssueLines(kind === 'return' ? projectId || undefined : undefined);
+  // Only the lines already chosen are read (to confirm they are still eligible); the picker searches the rest a page at a time.
+  const [pickedSources, setPickedSources] = useState<Record<string, IssueLineRow>>({});
+  const chosenSources = useProjectIssueLinesByIds(kind === 'return' ? projectId || undefined : undefined, lines.map((l) => l.sourceLineId));
 
   const viewOnly = realRole !== effectiveRole; // view-as shares the real login, so the page stays read-only (FR-STK-064)
   const isAdmin = realRole === 'Admin';
@@ -127,12 +139,12 @@ const StockMovementForm: React.FC = () => {
   }
   // AC-NBR-033: the header needs warehouses + keepers (+ projects where the kind picks one); the line editor needs
   // items + units. Submit waits for all four.
-  const headerError = warehouses.isError || mine.isError || (kind !== 'receive' && kind !== 'transfer' && projects.isError);
+  const headerError = warehouses.isError || mine.isError;
   const headerPending = warehouses.isPending || mine.isPending;
   const linesError = items.isError || units.isError;
   const linesPending = items.isPending || units.isPending;
   const linesSettled = !linesPending && !linesError;
-  const retryHeader = () => { for (const q of [warehouses, mine, projects]) if (q.isError) void q.refetch(); };
+  const retryHeader = () => { for (const q of [warehouses, mine]) if (q.isError) void q.refetch(); };
   const retryLines = () => { for (const q of [items, units]) if (q.isError) void q.refetch(); };
   const canSubmit = may('create', 'stockDocument', { record: { isKeeper: mine.keeps(warehouseId), viewOnly } });
   const needsProject = kind === 'issue' || kind === 'return';
@@ -150,7 +162,7 @@ const StockMovementForm: React.FC = () => {
     if (needsProject && !projectId) e.project = t('form.errors.project');
     const out: StockLineInput[] = lines.map((l) => {
       const q = normalizeDecimal(l.quantity);
-      if (kind === 'return') { if (!l.sourceLineId) e[`source${l.key}`] = t('form.errors.source'); }
+      if (kind === 'return') { if (!l.sourceLineId) e[`source${l.key}`] = t('form.errors.source'); else if (staleSource(l.sourceLineId)) e[`source${l.key}`] = t('form.sourceStale', 'This issue line is no longer available to return. Choose another.'); }
       else if (!l.itemId) e[`item${l.key}`] = t('form.errors.item');
       if (!isPositiveDecimal(q)) e[`qty${l.key}`] = t('form.errors.quantity');
       else if (wholeOnlyItem(l) && !isWholeQuantity(q)) e[`qty${l.key}`] = t('errors.STK_FRACTION');
@@ -235,11 +247,8 @@ const StockMovementForm: React.FC = () => {
     }
   }
 
-  const sourceOptions = (issueLines.data ?? []).map((l) => ({
-    value: l.id,
-    label: `${l.document.number} · ${l.item?.code ?? ''} × ${l.quantity}${l.boq ? ` · ${l.boq.item_code}` : ''}`,
-  }));
-  const sourceById = new Map((issueLines.data ?? []).map((l) => [l.id, l]));
+  // A chosen line the server no longer lists as eligible (returned in full, cancelled, another project) blocks the save and says why.
+  const staleSource = (id: string) => Boolean(id) && chosenSources.isSuccess && !chosenSources.isFetching && !chosenSources.isPlaceholderData && !(chosenSources.data ?? []).some((r) => r.id === id);
   const insufficient = parseRefusal(submitError)?.code === 'STK_INSUFFICIENT';
 
   return (
@@ -258,34 +267,36 @@ const StockMovementForm: React.FC = () => {
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid>
-              <SelectField
+              <WarehouseField
                 label={kind === 'transfer' ? t('form.fromWarehouse') : t('form.warehouse')}
                 required
                 value={warehouseId}
-                onChange={setWarehouseId}
-                options={usable.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))}
+                onChange={(v) => { setWarehouseId(v); if (v && v === toWarehouseId) setToWarehouseId(''); }}
+                warehouses={usable}
                 placeholder={t('form.warehousePlaceholder')}
                 error={fieldErrors.warehouse}
               />
               {kind === 'transfer' && (
-                <SelectField
+                <WarehouseField
                   label={t('form.toWarehouse')}
                   required
                   value={toWarehouseId}
                   onChange={setToWarehouseId}
-                  options={(warehouses.data ?? []).filter((w) => w.id !== warehouseId).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))}
+                  warehouses={warehouses.data ?? []}
+                  excludeId={warehouseId}
                   placeholder={t('form.warehousePlaceholder')}
                   error={fieldErrors.toWarehouse}
                 />
               )}
               {needsProject && (
-                <SelectField
+                <ProjectSearchField
                   label={t('form.project')}
                   required
+                  statuses={['Ongoing Project']}
                   value={projectId}
-                  onChange={(v) => { setProjectId(v); setLines((ls) => ls.map((l) => ({ ...l, boqItemId: '', sourceLineId: '' }))); }}
-                  options={(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
-                  placeholder={projects.isPending ? t('form.loading') : t('form.projectPlaceholder')}
+                  selected={pickedProject}
+                  onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setLines((ls) => ls.map((l) => ({ ...l, boqItemId: '', sourceLineId: '' }))); }}
+                  noneLabel={t('form.projectPlaceholder')}
                   error={fieldErrors.project}
                 />
               )}
@@ -303,20 +314,20 @@ const StockMovementForm: React.FC = () => {
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
-                const src = sourceById.get(l.sourceLineId);
+                const src = pickedSources[l.sourceLineId] ?? (chosenSources.data ?? []).find((r) => r.id === l.sourceLineId);
                 return (
-                  <div key={l.key} className="rounded-lg border border-border bg-card p-3">
+                  <FormLine key={l.key} surface="card">
                     <FormGrid>
                       {kind === 'return' ? (
-                        <SelectField
+                        <StockReturnSourcePicker
+                          key={projectId}
                           label={`${t('form.cite')}${n}`}
-                          required
+                          projectId={projectId}
                           value={l.sourceLineId}
-                          onChange={(v) => { const s = sourceById.get(v); setLine(l.key, { sourceLineId: v, itemId: s?.item_id ?? null }); if (s && !warehouseId) setWarehouseId(s.document.warehouse_id); if (s?.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
-                          options={sourceOptions}
-                          placeholder={!projectId ? t('form.pickProjectFirst') : issueLines.isPending ? t('form.loading') : t('form.citePlaceholder')}
                           disabled={!projectId}
-                          error={fieldErrors[`source${l.key}`] ?? (issueLines.isError ? t('form.loadFailed') : undefined)}
+                          stale={staleSource(l.sourceLineId)}
+                          onChange={(v, s) => { setPickedSources((m) => ({ ...m, [v]: s })); setLine(l.key, { sourceLineId: v, itemId: s.item_id }); if (!warehouseId) setWarehouseId(s.document.warehouse_id); if (s.document.work_order_id && !attribution.workOrderId) setAttribution({ ...attribution, workOrderId: s.document.work_order_id }); }}
+                          error={fieldErrors[`source${l.key}`]}
                         />
                       ) : (
                         <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} />
@@ -343,9 +354,10 @@ const StockMovementForm: React.FC = () => {
                         </p>
                       )}
                       {kind === 'receive' && !clientTag(l) && (
-                        <TextField
+                        <NumberField
                           label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
                           required
+                          prefix={currency}
                           inputMode="decimal"
                           autoComplete="off"
                           value={l.unitCost}
@@ -364,7 +376,7 @@ const StockMovementForm: React.FC = () => {
                         {t('form.removeLine')}
                       </Button>
                     )}
-                  </div>
+                  </FormLine>
                 );
               })}
               <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, blankLine(nextKey.current++)])}>

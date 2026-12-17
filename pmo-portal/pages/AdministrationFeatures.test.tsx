@@ -16,9 +16,11 @@ import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { pickOption } from '@/src/test/pickCombobox';
 
 const { api } = vi.hoisted(() => ({
   api: {
@@ -262,9 +264,9 @@ describe('AC-PLN-012 — Operator console', () => {
     fireEvent.change(seats, { target: { value: '12' } });
     fireEvent.click(screen.getByText('Discard changes', { selector: 'button' }));
     fireEvent.click(within(screen.getByLabelText('Feature settings view')).getByText('This organisation').closest('button')!);
-    fireEvent.change(screen.getByLabelText('Organisation'), { target: { value: 'org-2' } });
+    await pickOption(screen.getByRole('combobox', { name: 'Organisation' }), 'Beta');
     // Org-2 is on Enterprise: the editor follows it and the Starter draft must not come along.
-    await waitFor(() => expect(screen.getByLabelText('Organisation')).toHaveValue('org-2'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Organisation' })).toHaveTextContent('Beta'));
     fireEvent.click(within(screen.getByLabelText('Feature settings view')).getByText('Plan defaults and limits').closest('button')!);
     const enterpriseSeats = await screen.findByLabelText('Included seats');
     expect((enterpriseSeats as HTMLInputElement).value).toBe('');
@@ -372,6 +374,26 @@ describe('AC-PLN-012 — Operator console', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('searches tenant organisations by name and loads the chosen organisation by id', async () => {
+    api.listOperatorOrgs.mockResolvedValue([
+      { id: 'org-1', name: 'Acme Construction' },
+      { id: 'org-2', name: 'Beta Marine' },
+      { id: 'org-3', name: 'Harbour Logistics' },
+    ]);
+    renderConsole();
+    await screen.findByTestId('feature-row-crm');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Organisation' }));
+    const searchBox = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(searchBox, 'Harbour');
+    const listbox = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(listbox).getAllByRole('option')).toHaveLength(1));
+    expect(within(listbox).getByRole('option', { name: 'Harbour Logistics' })).toBeInTheDocument();
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(api.listForOrg).toHaveBeenCalledWith('org-3'));
+    expect(screen.getByRole('combobox', { name: 'Organisation' })).toHaveTextContent('Harbour Logistics');
   });
 
   it('T2 #3478: the console shows organisation and plan as setting rows inside a SettingsSection', async () => {

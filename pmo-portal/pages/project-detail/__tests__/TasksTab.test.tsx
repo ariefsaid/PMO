@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation, useNavigationType } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { pickOption } from '@/src/test/pickCombobox';
 
 // ── Repository-seam-backed hooks are mocked; the tab is the unit under test. ──
 const { listState, profilesState, milestonesState, mutations } = vi.hoisted(() => ({
@@ -628,7 +629,7 @@ describe('TasksTab — Mine / All list scope', () => {
     const selectTask = () => screen.getByRole('checkbox', { name: 'Select task Survey the site' });
     await userEvent.click(selectTask());
     await userEvent.click(screen.getByRole('button', { name: 'Reassign' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Assignee for selected tasks' }), 'pm-1');
+    await pickOption(screen.getByRole('combobox', { name: 'Assignee for selected tasks' }), /Pat Manager/);
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(mutations.update.mutateAsync).toHaveBeenCalledWith({ id: 't1', patch: { assignee_id: 'pm-1' } }));
 

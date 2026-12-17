@@ -50,6 +50,7 @@ vi.mock('@/src/lib/db/documents', () => ({
   updateProjectDocument: vi.fn(),
   transitionProjectDocument: vi.fn(),
   deleteProjectDocument: vi.fn(),
+  discardEmptyDraftDocument: vi.fn(),
 }));
 vi.mock('@/src/lib/db/profiles', () => ({ listProjectManagers: vi.fn(), listOrgProfiles: vi.fn() }));
 vi.mock('@/src/lib/db/adminUsers', () => ({
@@ -292,9 +293,10 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // #1511 F5: register and maintenance reads, picker and pending-change reads, asset matching
     // (list and accept), and outbox commands deliberately extend this repository seam.
     // #3097: the machines on a work order (list, assign, take off).
+    // ux3551: the server-searched asset picker (searched options, and the by-id naming read).
     expect(Object.keys(repositories.equipment).sort()).toEqual(
-      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
-        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
+      ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
+        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
     );
   });
 
@@ -324,7 +326,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // task projection refresh). 'listNumbers' added deliberately with the PM dashboard batched
       // project-number read (#1890): one narrow request for the visible cards instead of one
       // full project read per card. Exhaustive API-seam contract — extend only deliberately.
-      ['archive', 'create', 'delete', 'get', 'getMany', 'getVatEditability', 'getWithRefs', 'list', 'listByClient', 'listIdentity', 'listNumbers', 'listPickerOptions', 'listPipelineStageConfig', 'proposeNumber', 'setContractValue', 'transition', 'updateGetProbability', 'updateGoProbability', 'updateHeader', 'winEligibility'].sort(),
+      ['archive', 'create', 'delete', 'get', 'getMany', 'getVatEditability', 'getWithRefs', 'identitiesByIds', 'list', 'listByClient', 'listIdentity', 'listNumbers', 'listPickerOptions', 'listPipelineStageConfig', 'proposeNumber', 'searchPickerOptions', 'setContractValue', 'transition', 'updateGetProbability', 'updateGoProbability', 'updateHeader', 'winEligibility'].sort(),
     );
     expect(Object.keys(repositories.company).sort()).toEqual(
       // #1989: count/listAll/listOptions/listPage — the server-paged directory read, its head
@@ -339,6 +341,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'create',
         'createRevision',
         'delete',
+        'discardEmptyDraft',
         'get',
         'getChild',
         'getSignedUrl',
@@ -440,6 +443,9 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     );
     expect(Object.keys(repositories.incident).sort()).toEqual(
       ['addTask', 'count', 'create', 'createTask', 'delete', 'fileUrl', 'get', 'list', 'listFiles', 'listPage', 'mayTaskIncident', 'setRootCause', 'transition', 'update', 'uploadFile'].sort(),
+    );
+    expect(Object.keys(repositories.subcontractCertificates).sort()).toEqual(
+      ['approve', 'bill', 'cancel', 'getSubcontractPoById', 'list', 'openBackcharges', 'prepare', 'prepareAcceptance', 'rateLines', 'recordBackcharge', 'returnToPreparer', 'searchSubcontractPos', 'setBackcharge', 'setDeselection', 'setRate', 'submit', 'subcontractPos', 'view'].sort(),
     );
     expect(Object.keys(repositories.comment).sort()).toEqual(['archive', 'create', 'list']);
   });
@@ -719,8 +725,8 @@ describe('delegation — methods pass args through and return the DAL result', (
     vi.mocked(adminUsersDal.inviteUser).mockResolvedValue('sent');
     vi.mocked(adminUsersDal.setUserStatus).mockResolvedValue(undefined);
 
-    await repositories.profile.inviteUser({ email: 'new@example.com', role: 'Engineer' as never });
-    expect(adminUsersDal.inviteUser).toHaveBeenCalledWith({ email: 'new@example.com', role: 'Engineer' });
+    await repositories.profile.inviteUser({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' as never });
+    expect(adminUsersDal.inviteUser).toHaveBeenCalledWith({ fullName: 'Nia Baru', email: 'new@example.com', role: 'Engineer' });
 
     await repositories.profile.setUserStatus({ id: 'u4', status: 'disabled', orgId: 'org-1' });
     expect(adminUsersDal.setUserStatus).toHaveBeenCalledWith({ id: 'u4', status: 'disabled', orgId: 'org-1' });

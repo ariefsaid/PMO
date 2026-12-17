@@ -11,7 +11,8 @@ const analytics = vi.hoisted(() => ({
   trackSearchUsed: vi.fn(),
   trackEmptyStateSeen: vi.fn(),
 }));
-vi.mock('@/src/lib/analytics', () => ({
+vi.mock('@/src/lib/analytics', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
   trackFilterApplied: analytics.trackFilterApplied,
   trackSearchUsed: analytics.trackSearchUsed,
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,

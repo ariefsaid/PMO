@@ -15,6 +15,7 @@ const { listState, mutations, pageCalls } = vi.hoisted(() => ({
   pageCalls: [] as Array<{ page: number; pageSize: number; status?: string; search?: string }>,
   listState: {
     data: [] as Array<Record<string, unknown>>,
+    isPlaceholderData: false,
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
     return {
       list: {
         data: { rows: all.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: all.length },
+        isPlaceholderData: listState.isPlaceholderData,
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,
@@ -95,12 +97,30 @@ const renderPage = (initialPath = '/incidents') => {
 
 beforeEach(() => {
   listState.data = seed;
+  listState.isPlaceholderData = false;
   listState.isPending = false;
   listState.isError = false;
   pageCalls.length = 0;
 });
 
 describe('R2 — incidents pagination lives in the URL', () => {
+  it('keeps the requested page when the previous query returned no rows', () => {
+    listState.data = [];
+    listState.isPlaceholderData = true;
+    renderPage('/incidents?page=2');
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?page=2');
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
+  it('keeps earlier rows visible without claiming their range for the new search', () => {
+    listState.isPlaceholderData = true;
+    renderPage('/incidents?q=North');
+    expect(screen.getByText(seed[0].type)).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
   it('opens a project-scoped register and lets the user clear the project chip back to all issues', async () => {
     renderPage('/incidents?project=p1');
     expect(pageCalls.at(-1)).toMatchObject({ projectId: 'p1' });
@@ -112,7 +132,7 @@ describe('R2 — incidents pagination lives in the URL', () => {
   it('a refresh of ?page=2 reopens page 2 and asks the server for it', () => {
     renderPage('/incidents?page=2');
     // The visible window is rows 51–100 of 120, and the server read asked for page 2.
-    expect(screen.getByText('Showing 51–100 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51 to 100 of 120')).toBeInTheDocument();
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?page=2');
   });

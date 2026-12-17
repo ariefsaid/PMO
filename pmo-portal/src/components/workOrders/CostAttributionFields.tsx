@@ -80,7 +80,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
   const item = (node: React.ReactNode) => (itemClassName ? <div className={itemClassName}>{node}</div> : node);
   return (
     <>
-      {item(<Combobox
+      {item(<Combobox searchSurface="work-order-picker" module="workOrders"
         id={`${idPrefix}-work-order`}
         label={t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
@@ -100,7 +100,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         disabled={disabled || noProject || !enabled}
         compact={compact}
       />)}
-      {item(<Combobox
+      {item(<Combobox searchSurface="discipline-picker" module="workOrders"
         id={`${idPrefix}-discipline`}
         label={t('workOrderCost:discipline', 'Discipline')}
         value={value.disciplineId}

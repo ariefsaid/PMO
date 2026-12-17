@@ -8,6 +8,9 @@
       "projects": "Projects",
       "timesheets": "Timesheets",
       "finance": "Finance"
-    }
+    },
+    "railLoading": "Loading navigation…",
+    "railFailed": "Navigation did not load.",
+    "railRetry": "Try again"
   }
 }

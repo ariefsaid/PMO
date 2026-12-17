@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { makeItem, runSuffix, userClient } from '../support/stockFixture';
 import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
+import { pickComboboxOption, exactly } from '../helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test.setTimeout(180_000);
@@ -36,7 +37,7 @@ test('JOB-3098 a request on a work order with no plan says "No plan yet", never 
     await page.goto('/material-requests/new');
     await pick(page, /^project/i, `JOB3098-${sfx} project`);
     await pick(page, /^work order/i, `${wo.number} · ${wo.title}`);
-    await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('5');
     await expect(page.getByTestId('mrq-no-plan')).toContainText('No plan yet');
     await expect(page.getByTestId('mrq-plan')).not.toContainText('Over plan');

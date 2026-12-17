@@ -1,3 +1,4 @@
+import { ComingSoonAction } from '@/src/components/blocks/ComingSoonAction';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -252,7 +253,7 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
             data-testid="add-quotation-form"
           >
             <div className="min-w-[200px] flex-1">
-              <Combobox
+              <Combobox searchSurface="vendor-picker" module="procurement"
                 label={t('procurement:vendorQuotes.supplier', 'Supplier')}
                 noun="vendor"
                 required
@@ -277,18 +278,12 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
                 placeholder="0"
               />
             </div>
-            <span
+            <ComingSoonAction size="sm"
               title={t('procurement:vendorQuotes.uploadSoon', 'File upload coming soon')}
-              // coming_soon_clicked (2026-07-13 wiring plan — demand signal): the
-              // control itself stays genuinely disabled (D13 honest-affordance —
-              // never a fake-working CTA); the wrapping span's own click still
-              // reports intent, since a `disabled` element cannot dispatch one.
-              onClick={() => trackComingSoonClicked('vendor-quote-file-upload', 'procurement')}
-              className="inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-input bg-secondary/50 px-2.5 text-sm text-muted-foreground"
-            >
+              onClick={() => trackComingSoonClicked('vendor-quote-file-upload', 'procurement')}>
               <Icon name="doc" width="1em" height="1em" />
               {t('procurement:vendorQuotes.attachSoon', 'Attach file (coming soon)')}
-            </span>
+            </ComingSoonAction>
             <span className="flex-1" />
             <Button size="sm" variant="ghost" onClick={resetAdd}>
               {t('entityForm.cancel', 'Cancel')}

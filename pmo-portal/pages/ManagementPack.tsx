@@ -1,5 +1,6 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import { EarnedAgainstContract, EarnedInvoicedTrend } from '@/src/components/reports/ReportCharts';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,6 @@ import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
 import { useProjects } from '@/src/hooks/useProjects';
 import { useRevenuePerProject } from '@/src/hooks/useRevenue';
 import { useExport } from '@/src/components/export/useExport';
-import { RecordProgressModal } from '@/src/components/reports/RecordProgressModal';
 import { BoardPackAction } from '@/src/components/reports/BoardPackAction';
 import ManagementPackEarned from '@/pages/ManagementPackEarned';
 import { leftToBillNoValueNote } from '@/src/lib/reports/leftToBillNoValueNote';
@@ -50,6 +50,7 @@ import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { PROGRESS_RECORDABLE_PROJECT_STATUSES } from '@/src/lib/dashboardConstants';
 
 import { DataTable, MenuButton, Toolbar, type Column } from '@/src/components/templates/table';
+const RecordProgressModal = lazy(() => import('@/src/components/reports/RecordProgressModal').then((module) => ({ default: module.RecordProgressModal })));
 type Measure = 'recognisedToDate' | 'invoicedToDate' | 'unbilled' | 'leftToBill';
 type TotalsMeasure = 'planned' | 'recognised' | 'invoiced' | 'unbilled' | 'leftToBill';
 type TotalsRow = PackTotalsMonth & { currency: string };
@@ -294,7 +295,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       key: 'project',
       header: t('managementPack.col.project', 'Project'),
       kind: 'primary',
-      size: 200,
+      size: 180,
       primaryTitle: (row) => row.kind === 'unassigned' ? t('managementPack.unassigned', 'Unassigned') : row.projectName ?? '',
       cell: (row) =>
         row.kind === 'unassigned' ? (
@@ -350,7 +351,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     ...(['recognisedToDate', 'invoicedToDate', 'unbilled', 'leftToBill'] as Measure[]).map((k): Column<PackRow> => ({
       key: k,
       header: k === 'recognisedToDate' ? t('financeHub:managementPack.col.earned', 'Earned') : k === 'invoicedToDate' ? t('managementPack.col.invoiced', 'Invoiced') : label[k],
-      kind: 'money', align: 'num', size: 135, minSize: 135, cell: measureCell(k),
+      kind: 'money', align: 'num', size: 120, minSize: 120, cell: measureCell(k),
     })),
     {
       key: 'invoiceCount',
@@ -644,13 +645,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       )}
       {state === 'error' && (
         invalidRange ? (
-          <div role="alert" aria-live="assertive" className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3.5">
+          <StatusNotice tone="error" role="alert" aria-live="assertive" className="flex-row items-center gap-3">
             <Icon name="alert" className="size-5 shrink-0 text-destructive" />
             <div className="flex-1">
               <div className="text-control font-semibold text-destructive-text">{t('managementPack.errorTitle', "Couldn't load Reports")}</div>
               <div className="mt-px text-control text-muted-foreground">{t('managementPack.invalidRange', 'Choose a start month on or before the as-at month, at most 24 months apart.')}</div>
             </div>
-          </div>
+          </StatusNotice>
         ) : (
           <ListState
             variant="error"
@@ -685,10 +686,10 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
             <span className="ml-2 text-control font-normal text-muted-foreground">{t('finance:managementPack.exclTax', 'excl. tax')}</span>
           </h2>
           {invoiceCountStatus === 'error' && (
-            <div
+            <StatusNotice tone="error"
               role="status"
               aria-label={invoiceCountsUnavailableLabel}
-              className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive-text"
+              className="mb-3 flex-row flex-wrap items-center justify-between gap-2"
             >
               <span>{invoiceCountsUnavailableLabel}</span>
               <Button
@@ -700,7 +701,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
               >
                 {retryInvoiceCountsLabel}
               </Button>
-            </div>
+            </StatusNotice>
           )}
           <AutoPagedDataTable
             rows={filteredRows}
@@ -732,7 +733,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       )}
 
       {progressFor && progressFor.projectId && pack && (
-        <RecordProgressModal
+        <Suspense fallback={null}><RecordProgressModal
           open
           onClose={() => setProgressFor(null)}
           projectId={progressFor.projectId}
@@ -740,7 +741,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           defaultMonth={pack.to}
           deliveryPct={delivery?.[progressFor.projectId] ?? null}
           reserveDeliveryLine
-        />
+        /></Suspense>
       )}
     </ListPage>
     </FigureScope>

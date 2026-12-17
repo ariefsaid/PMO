@@ -50,6 +50,7 @@ const figureState = vi.hoisted(() => ({
 
 // Ready to pay / payables ageing read linked accounting documents (L12); none linked here.
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => erpPurchasesState }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: state.role }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: state.role, realRole: state.role }) }));
 vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
   useCompanyFigures: () => figureState.result,
@@ -160,7 +161,7 @@ beforeEach(() => {
     todayPending: false, todayError: false, periodPending: false, periodError: false,
     todayRetry: vi.fn(), periodRetry: vi.fn(), trendRetry: vi.fn(),
     dashboard: { top_projects: [], attention_projects: [], projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [], pipeline_projected_margin: 0.2, on_hand_actual_coverage_count: 1, on_hand_actual_coverage_total: 1 },
-    dashboardPending: false, dashboardError: false, dashboardRetry: vi.fn(),
+    dashboardPending: false, dashboardError: false, dashboardRetry: vi.fn().mockResolvedValue(undefined),
     pipeline: { projects: [], stages: [] }, pipelinePending: false, pipelineError: false, pipelineRetry: vi.fn(),
     winRateRange: { key: 'test-period', from: new Date(2026, 0, 1), to: new Date(2026, 9, 27) },
     orgCurrency: 'USD', currencyPending: false, organizationToday: '2026-10-27', organizationDayPending: false,
@@ -509,6 +510,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     const rows = links.map((link) => link.getAttribute('href'));
     expect(rows).toEqual(['/approvals', '/procurement?status=Vendor+Invoiced', '/finance/receivables?overdue=true', '/projects']);
     expect(screen.getByText('oldest 118 days overdue')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Ready to pay' });
     const order = ['Waits on you', 'Client overdue', 'Ready to pay'].map((name) => screen.getByRole('heading', { name }));
     for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(figures()).getAllByText(/^(Owed by clients|Owed to suppliers|Invoiced|Collected)$/)).toHaveLength(4);
@@ -750,6 +752,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     const trendRetry = vi.fn();
     figureState.result = { ...figuresBefore, trendRetry };
     await renderPage();
+    await screen.findByRole('img', { name: /Why deals were lost/ }); // the chart cards load on use
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh dashboard' }));
 

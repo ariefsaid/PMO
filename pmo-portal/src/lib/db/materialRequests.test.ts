@@ -210,7 +210,7 @@ describe('FR-MRQ-019 list', () => {
       ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
       ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
-    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\\\%\\\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
     expect(h.calls.range).toEqual([[100, 150]]);
 
     h.calls.from.length = 0;
@@ -227,7 +227,7 @@ describe('FR-MRQ-019 list', () => {
       ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
       ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
-    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\\\%\\\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
   });
   it('AC-3287 reads every filtered request for export with a stable id keyset', async () => {
     h.result.value = { data: [
@@ -430,5 +430,24 @@ describe('#2687 delivery note settings', () => {
     expect(h.calls.rpc).toEqual([
       ['mrq_set_delivery_note_settings', { p_enabled: true, p_signature_blocks: ['Sign 1', 'Sign 2'] }],
     ]);
+  });
+});
+
+describe('#3589 purchases for a request read through the price-masked views only', () => {
+  it('reads masked purchase lines for the work order and items, then masked purchase heads, and asks for no price', async () => {
+    // One canned answer serves both reads: the row doubles as a purchase line and as its purchase head.
+    h.result.value = { data: [{ id: 'pc1', procurement_id: 'pc1', stock_item_id: 'i1', quantity: '20', pr_number: 'PR-1', po_number: 'PO-7', title: 'Cement', status: 'Ordered', needed_by: null }], error: null };
+    const rows = await materialRequestRepository.purchaseLines('p1', 'wo1', ['i1']);
+    expect(h.calls.from).toEqual(['procurement_items_masked', 'procurements_masked']);
+    expect(h.calls.or).toContainEqual('work_order_id.eq.wo1,work_order_id.is.null');
+    expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.in).toContainEqual(['stock_item_id', ['i1']]);
+    for (const columns of h.calls.select) expect(String(columns)).not.toMatch(/amount|rate|price|total/);
+    expect(rows).toEqual([{ procurementId: 'pc1', number: 'PO-7', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20, sameWorkOrder: false }]);
+  });
+
+  it('reads nothing for a request with no items', async () => {
+    expect(await dal.listRequestPurchaseLines('p1', 'wo1', [])).toEqual([]);
+    expect(h.calls.from).toEqual([]);
   });
 });

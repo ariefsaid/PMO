@@ -72,7 +72,7 @@ vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
 vi.mock('@/pages/approvals/SalesInvoiceApprovalRow', () => ({ SalesInvoiceApprovalPreview: () => <div>Invoice preview</div> }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => h.pdfDownload }));
-vi.mock('@/src/lib/analytics', () => ({ trackFilterApplied: vi.fn(), trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackFilterApplied: vi.fn(), trackSearchUsed: vi.fn() }));
 
 // The invoice who-next note (1569) subscribes through its own standalone repository seam. This page proof is not
 // about that note; keep the real hook/UI mounted but answer the seam with a settled, typed empty route so no real

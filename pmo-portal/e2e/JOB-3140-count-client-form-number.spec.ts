@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { runId, serviceClient } from './support/jobFixtures';
-import { label } from './support/jobStock';
+import { pickComboboxOption, exactly } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
 
@@ -23,7 +23,7 @@ test('JOB-3140 storekeeper records the client form number and attaches the signe
     await keeperOf(admin, wh.id, storekeeper.id);
     await storekeeper.signIn(page);
     await page.goto('/stock/new/count');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(wh) });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(wh.name));
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('listbox').getByRole('option', { name: new RegExp(item.code) }).click();

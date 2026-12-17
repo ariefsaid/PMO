@@ -82,5 +82,6 @@
   "update": "Update",
   "updateNamed": "Update {{item}}",
   "emptyShort": "No billing steps to show.",
-  "openTemplates": "Open billing templates"
+  "openTemplates": "Open billing templates",
+  "personUnnamed": "Unnamed person"
 }

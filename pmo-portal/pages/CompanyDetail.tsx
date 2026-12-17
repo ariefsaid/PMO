@@ -222,12 +222,15 @@ const CompanyDetail: React.FC = () => {
   // One collection per tab (rules 6, 10). A company that is not a vendor only offers Procurement when it
   // actually has purchase requests — a tab with nothing in it is not offered.
   type CompanyTab = 'overview' | 'contacts' | 'projects' | 'procurement';
+  // #3546: a count is a claim about the collection, so it shows only once that read answered. A pending,
+  // failed or disabled read leaves the tab without a count; a confirmed empty answer still counts zero.
+  const answered = (read: { data?: unknown; isPending: boolean; isError: boolean }) => !read.isPending && !read.isError && read.data !== undefined;
   const procurementTabVisible = company.type === 'Vendor' || (procurementOfCompany.data?.length ?? 0) > 0;
   const tabs: { value: CompanyTab; label: string; count?: number }[] = [
     { value: 'overview', label: t('crm:companyRecord.tabs.overview', 'Overview') },
-    { value: 'contacts', label: t('companyDetail.contacts.title', 'Contacts'), count: (contactsInCompany.data ?? []).filter((c) => c.archived_at === null).length },
-    { value: 'projects', label: t('companyDetail.relatedProjects.heading', 'Related projects'), count: projectsOfCompany.data?.length ?? 0 },
-    ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: procurementOfCompany.data?.length ?? 0 }] : []),
+    { value: 'contacts', label: t('companyDetail.contacts.title', 'Contacts'), count: answered(contactsInCompany) ? (contactsInCompany.data ?? []).filter((c) => c.archived_at === null).length : undefined },
+    { value: 'projects', label: t('companyDetail.relatedProjects.heading', 'Related projects'), count: answered(projectsOfCompany) ? projectsOfCompany.data?.length ?? 0 : undefined },
+    ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: answered(procurementOfCompany) ? procurementOfCompany.data?.length ?? 0 : undefined }] : []),
   ];
   const knownTab: CompanyTab = tabs.some((item) => item.value === tabParam) ? (tabParam as CompanyTab) : 'overview';
   const goTab = (next: string) => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`);
@@ -241,7 +244,7 @@ const CompanyDetail: React.FC = () => {
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         panelInset
-        meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><dl><PrimaryContactField companyId={company.id} /></dl></>}
+        meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><PrimaryContactField companyId={company.id} /></>}
         stats={[
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
           ...(company.client_number_segment ? [{ label: t('companyDetail.field.clientNumberSegment', 'Client number segment'), value: <span className="record-id text-foreground">{company.client_number_segment}</span> }] : []),
@@ -255,7 +258,7 @@ const CompanyDetail: React.FC = () => {
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
-          <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
+          <Button variant="outline" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
             <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}

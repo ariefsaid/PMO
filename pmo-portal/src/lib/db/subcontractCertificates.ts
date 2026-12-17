@@ -1,6 +1,8 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { toAppError } from '@/src/lib/appError';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
 
@@ -119,6 +121,13 @@ export interface BackchargeRow {
   archived_at: string | null;
 }
 
+export interface OpenBackchargeScope {
+  vendorId: string;
+  projectId: string;
+  currency: string;
+  workOrderId: string;
+}
+
 export interface SubcontractPoOption { po_id: string; po_number: string | null; title: string; project_id: string | null; vendor_id: string | null; work_order_id: string | null; currency: string }
 
 export interface CertificateFilters { status?: CertificateStatus | ''; offset?: number }
@@ -225,13 +234,22 @@ export async function setCertificateBackcharge(certificateId: string, backcharge
   if (error) throwRpc(error);
 }
 
-/** Unclaimed, unarchived backcharges against the certificate's vendor and project (the ones that can still be included). */
-export async function listOpenBackcharges(vendorId: string, projectId: string): Promise<BackchargeRow[]> {
-  const { data, error } = await supabase.from('subcontract_backcharges')
-    .select('id, vendor_company_id, project_id, work_order_id, currency, amount, reason_code, reason_text, claimed_by_certificate_id, archived_at')
-    .eq('vendor_company_id', vendorId).eq('project_id', projectId).is('archived_at', null).order('created_at', { ascending: false }).limit(200);
-  if (error) throwRpc(error);
-  return data ?? [];
+/** Available backcharges in the certificate's scope. RLS still restricts the caller's rows. */
+export async function listOpenBackcharges({ vendorId, projectId, currency, workOrderId }: OpenBackchargeScope): Promise<BackchargeRow[]> {
+  // The OR expression contains a certificate work-order UUID, never picker search text.
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(workOrderId)) throw new Error('Invalid work order ID');
+  const rows = await fetchAllRowsByKeyset<BackchargeRow & { created_at: string }>((afterId, limit) => {
+    let query = supabase.from('subcontract_backcharges')
+      .select('id, vendor_company_id, project_id, work_order_id, currency, amount, reason_code, reason_text, claimed_by_certificate_id, archived_at, created_at')
+      .eq('vendor_company_id', vendorId).eq('project_id', projectId).eq('currency', currency)
+      .is('archived_at', null).is('claimed_by_certificate_id', null)
+      .or(`work_order_id.is.null,work_order_id.eq.${workOrderId}`)
+      .order('id', { ascending: true });
+    if (afterId !== null) query = query.gt('id', afterId);
+    return query.limit(limit);
+  });
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  return rows.map(({ created_at: _createdAt, ...row }) => row);
 }
 
 /** The rate card (FR-SPC-001/003): RLS decides which vendors a role sees. */
@@ -254,25 +272,84 @@ export async function setRate(input: SetRateInput): Promise<string> {
   return String(data);
 }
 
-/** Subcontract purchases that have an issued PO, for the "new certificate" picker. */
-export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
-  const { data, error } = await supabase.from(priceSource('purchase_orders') as 'purchase_orders')
-    .select(maskSelection('id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)'))
-    .eq('procurements.is_subcontract', true).order('created_at', { ascending: false }).limit(200);
-  if (error) throwRpc(error);
-  type ReadRow = {
-    id: string;
-    po_number: string | null;
-    work_order_id: string | null;
-    currency: string;
-    procurements: { title: string; project_id: string | null; vendor_id: string | null; is_subcontract: boolean }
-      | Array<{ title: string; project_id: string | null; vendor_id: string | null; is_subcontract: boolean }>
-      | null;
-  };
-  return ((data ?? []) as unknown as ReadRow[]).map((r) => {
+const SUBCONTRACT_PO_SELECT = 'id, po_number, work_order_id, currency, procurements!purchase_orders_procurement_id_fkey!inner(title, project_id, vendor_id, is_subcontract)';
+
+type SubcontractPoReadRow = {
+  id: string;
+  po_number: string | null;
+  work_order_id: string | null;
+  currency: string;
+  procurements: { title: string; project_id: string | null; vendor_id: string | null; is_subcontract: boolean }
+    | Array<{ title: string; project_id: string | null; vendor_id: string | null; is_subcontract: boolean }>
+    | null;
+};
+
+function mapSubcontractPoRows(data: unknown): SubcontractPoOption[] {
+  return ((data ?? []) as SubcontractPoReadRow[]).map((r) => {
     const p = Array.isArray(r.procurements) ? r.procurements[0] : r.procurements;
     return { po_id: r.id, po_number: r.po_number, title: p?.title ?? '', project_id: p?.project_id ?? null, vendor_id: p?.vendor_id ?? null, work_order_id: r.work_order_id, currency: r.currency };
   });
+}
+
+/** Subcontract purchases that have an issued PO, for the "new certificate" picker. */
+export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
+  const { data, error } = await supabase.from(priceSource('purchase_orders') as 'purchase_orders')
+    .select(maskSelection(SUBCONTRACT_PO_SELECT))
+    .eq('procurements.is_subcontract', true).order('created_at', { ascending: false }).limit(200);
+  if (error) throwRpc(error);
+  return mapSubcontractPoRows(data);
+}
+
+export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
+/** Most procurement ids a typed title can match; a broader word narrows by typing more of it. */
+const SUBCONTRACT_PO_TITLE_MATCH_LIMIT = 200;
+
+/**
+ * One server-searched page of the subcontract purchase-order picker: the same select and scope as
+ * `listSubcontractPos`, narrowed on the SERVER by PO number or procurement title before the range,
+ * so a match beyond page one is found without downloading the list. `projectIds` narrows to those
+ * projects (an empty list returns no rows, never all). Order is created_at desc then id (a total
+ * order, so an OFFSET page cannot repeat or skip a row). One extra row is read to learn `hasMore`.
+ * RLS decides what is readable; a read error throws and is never an empty page.
+ */
+export async function searchSubcontractPos(
+  input: { query: string; offset: number; projectIds?: readonly string[] },
+): Promise<{ rows: SubcontractPoOption[]; hasMore: boolean }> {
+  if (input.projectIds !== undefined && input.projectIds.length === 0) return { rows: [], hasMore: false };
+  const term = input.query.trim();
+  let q = supabase.from(priceSource('purchase_orders') as 'purchase_orders')
+    .select(maskSelection(SUBCONTRACT_PO_SELECT))
+    .eq('procurements.is_subcontract', true);
+  if (input.projectIds !== undefined) q = q.in('procurements.project_id', [...input.projectIds]);
+  if (term) {
+    // PostgREST cannot OR a column of the order with a column of its embedded procurement, so the title match is
+    // read first as a bounded list of the subcontract procurements' ids and joined to the number match by id.
+    const pattern = likeAny(term);
+    let pq = supabase.from(priceSource('procurements') as 'procurements').select('id').eq('is_subcontract', true).ilike('title', likeContains(term));
+    if (input.projectIds !== undefined) pq = pq.in('project_id', [...input.projectIds]);
+    const { data: titled, error: titleError } = await pq.limit(SUBCONTRACT_PO_TITLE_MATCH_LIMIT);
+    if (titleError) throwRpc(titleError);
+    const ids = ((titled ?? []) as Array<{ id: string }>).map((r) => r.id);
+    q = q.or(ids.length ? `po_number.ilike.${pattern},procurement_id.in.(${ids.join(',')})` : `po_number.ilike.${pattern}`);
+  }
+  const { data, error } = await q
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(input.offset, input.offset + SUBCONTRACT_PO_SEARCH_PAGE_SIZE);
+  if (error) throwRpc(error);
+  const rows = mapSubcontractPoRows(data);
+  return { rows: rows.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE), hasMore: rows.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
+}
+
+/** One bounded read of a subcontract PO by id, with the picker's same select, so a chosen PO stays named off the current page. */
+export async function getSubcontractPoById(id: string): Promise<SubcontractPoOption | null> {
+  const { data, error } = await supabase.from(priceSource('purchase_orders') as 'purchase_orders')
+    .select(maskSelection(SUBCONTRACT_PO_SELECT))
+    .eq('id', id)
+    .eq('procurements.is_subcontract', true)
+    .limit(1);
+  if (error) throwRpc(error);
+  return mapSubcontractPoRows(data)[0] ?? null;
 }
 
 /** Re-export for callers that need the raw JSON type. */

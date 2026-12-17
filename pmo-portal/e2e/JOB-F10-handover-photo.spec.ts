@@ -8,7 +8,8 @@ import { test, expect } from '@playwright/test';
 import { roleJobUser } from './support/roleJobUser';
 import { runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, whLabel } from './support/stockUi';
+import { chooseItem } from './support/stockUi';
+import { pickComboboxOption, exactly } from './helpers';
 
 test.setTimeout(180_000);
 const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -27,8 +28,8 @@ test('JOB-F10 a handover photo attached to a transfer stays on the posted record
 
   await keeper.signIn(page);
   await page.goto('/stock/new/transfer');
-  await page.getByLabel('From warehouse').selectOption({ label: whLabel(central) });
-  await page.getByLabel('To warehouse').selectOption({ label: whLabel(site) });
+  await pickComboboxOption(page, page, /^From warehouse/, exactly(central.name));
+  await pickComboboxOption(page, page, /^To warehouse/, exactly(site.name));
   await chooseItem(page, item.code);
   await page.getByLabel(/^Quantity/).fill('10');
   await page.getByRole('button', { name: 'Save draft' }).click();

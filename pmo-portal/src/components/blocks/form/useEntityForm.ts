@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { trackFormValidationFailed } from '@/src/lib/analytics';
+import { trackFormOutcome, trackFormValidationFailed } from '@/src/lib/analytics';
 import { useRegisterUnsavedWork } from '@/src/lib/unsavedWork';
 
 /**
@@ -20,6 +20,11 @@ import { useRegisterUnsavedWork } from '@/src/lib/unsavedWork';
  */
 
 export type ValidateFn<T> = (values: T) => Partial<Record<keyof T, string>>;
+/** Return only after the caller observes the matching persistence transition. */
+export type EntityFormSubmissionOutcome = 'draft_saved' | 'completed';
+type EntityFormSubmitHandler<T> = (
+  values: T,
+) => void | EntityFormSubmissionOutcome | Promise<void | EntityFormSubmissionOutcome>;
 
 export interface UseEntityFormOptions<T> {
   initialValues: T;
@@ -36,11 +41,12 @@ export interface UseEntityFormOptions<T> {
    */
   requiredFields?: (keyof T)[];
   /**
-   * Analytics context for `form_validation_failed`, fired from `handleSubmit`'s
-   * validation-fail branch. OPT-IN: omitting `module` simply skips tracking, so
-   * existing forms that don't pass it are unaffected. (`save_failed` is fired
-   * centrally from `classifyMutationError` instead — see ADR-0067 — never from
-   * this hook.)
+   * Analytics module for validation failures and explicitly returned outcomes.
+   * Tracking also requires the reviewed static `idPrefix`; unknown identifiers are
+   * dropped by the facade. Outcome callbacks must return `completed` only after a
+   * successful completion, or `draft_saved` only after a draft save. A void result
+   * is intentionally unobserved. (`save_failed` is fired centrally by
+   * `classifyMutationError`, never by this hook.)
    */
   module?: string;
 }
@@ -71,7 +77,7 @@ export interface UseEntityForm<T> {
   setValue: <K extends keyof T>(field: K, value: T[K]) => void;
   setValues: (next: Partial<T>) => void;
   handleBlur: (field: keyof T) => void;
-  handleSubmit: (onValid: (values: T) => void | Promise<void>) => Promise<void>;
+  handleSubmit: (onValid: EntityFormSubmitHandler<T>) => Promise<void>;
   reset: (next?: T) => void;
   fieldProps: <K extends keyof T>(field: K) => FieldProps<T[K]>;
 }
@@ -99,6 +105,7 @@ export function useEntityForm<T extends object>({
   const prefixRef = useRef(idPrefix ?? `ef-${++formSeq}`);
   const initialRef = useRef(initialValues);
   const interactionReadyRef = useRef(false);
+  const validationFailureRef = useRef<{ values: T; fields: Array<keyof T> } | null>(null);
 
   const runValidate = useCallback(
     (v: T): Partial<Record<keyof T, string>> => (validate ? validate(v) : {}),
@@ -162,12 +169,13 @@ export function useEntityForm<T extends object>({
   );
 
   const handleSubmit = useCallback(
-    async (onValid: (values: T) => void | Promise<void>) => {
+    async (onValid: EntityFormSubmitHandler<T>) => {
       const allErrors = runValidate(values);
       setHasAttemptedSubmit(true);
       setSurfacedErrors(allErrors);
-      const errorKeys = Object.keys(allErrors);
+      const errorKeys = Object.keys(allErrors) as Array<keyof T>;
       if (errorKeys.length > 0) {
+        validationFailureRef.current = { values, fields: errorKeys };
         if (module) {
           trackFormValidationFailed(prefixRef.current, errorKeys.length, 'validation', module);
         }
@@ -181,7 +189,22 @@ export function useEntityForm<T extends object>({
       // never reaches this hook to rethrow.
       setSubmitting(true);
       try {
-        await onValid(values);
+        const outcome = await onValid(values);
+        if (outcome === 'draft_saved') {
+          if (module) trackFormOutcome(prefixRef.current, module, 'draft_saved');
+        } else if (outcome === 'completed') {
+          const validationFailure = validationFailureRef.current;
+          if (module) {
+            const correctedInvalidField = validationFailure?.fields.some(
+              (field) => !Object.is(validationFailure.values[field], values[field]),
+            );
+            if (correctedInvalidField) {
+              trackFormOutcome(prefixRef.current, module, 'recovered');
+            }
+            trackFormOutcome(prefixRef.current, module, 'completed');
+          }
+          validationFailureRef.current = null;
+        }
       } finally {
         setSubmitting(false);
       }

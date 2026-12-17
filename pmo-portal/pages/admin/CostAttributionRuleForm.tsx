@@ -1,3 +1,4 @@
+import { TableFrame } from '@/src/components/templates/table';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -158,7 +159,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
           {v.targets.map((target, index) => (
             <div key={index} className="flex flex-wrap items-end gap-2">
               <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-              <Combobox
+              <Combobox searchSurface="project-picker" module="administration"
                 label={multi ? t('costAttribution:form.projectN', 'Project {{n}}', { n: index + 1 }) : t('costAttribution:form.project', 'Project')}
                 value={target.projectId || null}
                 selectedOption={target.projectId ? { value: target.projectId, label: nameOf(target.projectId) } : null}
@@ -219,7 +220,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
         {preview.isSuccess && rows.length > 0 && (
           <div className={stale ? 'opacity-60' : undefined}>
             {stale && <p role="status" className="mt-2 text-control text-muted-foreground">{t('costAttribution:preview.stale', 'The rule changed since this preview. Preview again.')}</p>}
-            <div className="mt-2 max-h-64 overflow-auto rounded-md border border-border">
+            <TableFrame inset className="mt-2 max-h-64 overflow-auto">
               <Table containerClassName="contents" className="w-full text-control">
                 <caption className="sr-only">{t('costAttribution:preview.caption', 'Preview of attributed cost per project and month')}</caption>
                 <thead className="text-left text-muted-foreground">
@@ -245,7 +246,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
                   ))}
                 </tbody>
               </Table>
-            </div>
+            </TableFrame>
             <p className="mt-2 text-control text-muted-foreground">
               {t('costAttribution:preview.total', 'Total {{amount}} across {{lines}} ledger lines.', {
                 amount: formatCurrency(total, currency),

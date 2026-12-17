@@ -1,5 +1,9 @@
 {
-  "recordActivity": { "title": "Activity", "description": "Dates available on this record.", "created": "Asset added" },
+  "recordActivity": {
+    "title": "Activity",
+    "description": "Dates available on this record.",
+    "created": "Asset added"
+  },
   "recordFrame": {
     "allocations": "Usage and costs assigned to projects.",
     "costing": "Current costing and its history.",
@@ -52,6 +56,10 @@
     "deleteConfirm": "Delete asset",
     "deleteTitle": "Delete this asset?",
     "deleted": "Asset deleted",
+    "noLoadedMatch": "No loaded assets match",
+    "noLoadedMatchSub": "More assets can be searched. Load more to keep looking.",
+    "noMatch": "No assets match",
+    "noMatchSub": "Change or clear the search and filters.",
     "empty": "No assets yet",
     "emptySub": "Add the machines crews log their hours against.",
     "error": "Couldn't load equipment assets",
@@ -59,6 +67,7 @@
     "externalRef": "ERP reference",
     "inUse": "This asset is in use by usage entries or costing. Archive it instead.",
     "loadMore": "Load more",
+    "loadMoreFailed": "Couldn't load more assets",
     "name": "Name",
     "new": "New asset",
     "newTitle": "New equipment asset",
@@ -96,6 +105,15 @@
     "sections": "Asset sections"
   },
   "availability": {
+    "currencyLoading": "Loading the currency. You can enter the amount; saving waits.",
+    "currencyUnavailable": "The currency could not be loaded. Your amount is kept.",
+    "currencyRetry": "Try again",
+    "currencyOther": "Rented in another currency",
+    "currencyChoose": "Choose a currency…",
+    "currencyBack": "Use the organisation currency",
+    "currencyNeeded": "Wait for the currency, or choose one.",
+    "countLine_one": "{{count}} machine",
+    "countLine_other": "{{count}} machines",
     "loadedCount": "{{count}} machines loaded, more available",
     "amountInvalid": "Enter the amount as a number with at most 2 decimals",
     "noProof": "No proof",
@@ -248,7 +266,7 @@
     "files": "Files",
     "noDownDays": "No down days in this period",
     "statusCol": "Status",
-    "loadedScope": "{{count}} machines from the loaded equipment pages. Load the next equipment page to find more machines."
+    "loadedScope": "{{count}} machines on the loaded pages. The search lists every rented machine."
   },
   "basis": {
     "actual_cost": "Actual cost by usage",
@@ -412,7 +430,6 @@
     "approveWeek": "Approve week",
     "approveWeekDone": "{{count}} approved",
     "assetFilter": "Show equipment",
-    "assetNoun": "equipment",
     "cancel": "Cancel",
     "cardTitle": "Usage",
     "confirmApproveBody": "This will approve the logged equipment usage entry.",
@@ -460,6 +477,7 @@
     "rowAsset": "Equipment",
     "rowKind": "Kind",
     "rowProject": "Project",
+    "projectPlaceholder": "Choose a project",
     "skippedNotPermitted": "{{count}} skipped (not yours to approve)",
     "skippedOwn": "{{count}} skipped (your own)",
     "standby": "standby",
@@ -517,6 +535,7 @@
     "actions": "Actions",
     "edit": "Edit",
     "editLabel": "Edit {{name}}",
+    "backToList": "Back to list",
     "archive": "Archive",
     "archiveLabel": "Archive {{name}}",
     "archiveTitle": "Archive document",
@@ -539,6 +558,7 @@
     "title": "People",
     "error": "Couldn't load this person",
     "notFound": "This person was not found",
+    "openExpiring": "Open expiring documents",
     "notFoundSub": "They may have been archived, or you may not have access.",
     "active": "Active",
     "actions": "Person actions",
@@ -620,5 +640,17 @@
   "block": {
     "groupBy": "Group by",
     "groupNone": "No grouping"
+  },
+  "assetSearch": {
+    "noun": "machine",
+    "placeholder": "Search by name or code…",
+    "more": "Show more machines",
+    "loadingName": "Loading machine…",
+    "missing": "Machine not available",
+    "nameError": "Machine name not loaded",
+    "nameErrorHelp": "Couldn't load this machine's name.",
+    "retry": "Retry",
+    "found_one": "{{count}} machine found",
+    "found_other": "{{count}} machines found"
   }
 }

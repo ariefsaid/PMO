@@ -107,6 +107,10 @@
     "clear": "Clear"
   },
   "receivables": {
+    "customerReceiptReference": "{{customer}} · receipt {{reference}}",
+    "customerMatchNumber": "{{customer}} · match {{number}}",
+    "customerNameMatches": "{{customer}} · all matching customers",
+    "customerFilterUnavailable": "Customer unavailable",
     "reviewInvoice": "Review invoice",
     "invoiceCount": "{{count}} invoices",
     "paymentCount": "{{count}} payments received",
@@ -1197,6 +1201,8 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "filterOwner": "Waiting on",
+    "filterOverdue": "Past target",
     "claimCount": "Claims",
     "claimSteps": "Claim steps",
     "title": "Billing board",
@@ -1220,10 +1226,13 @@
     "empty": "No claims to show",
     "emptySub": "Claims appear here once they have billing steps. Open a claim on the project's Contract tab and add its steps.",
     "entryLink": "Billing board",
-    "columnTotal": "{{amount}} total"
+    "columnTotal": "{{amount}} total",
+    "countLine_one": "{{count}} claim",
+    "countLine_other": "{{count}} claims"
   },
   "billingPlan": {
-    "countLine": "{{count}} billing candidates",
+    "countLine_one": "{{count}} line to claim",
+    "countLine_other": "{{count}} lines to claim",
     "title": "Billing plan",
     "entryLink": "Billing plan",
     "statement": "Candidates only. Nothing here raises a claim or an invoice.",
@@ -1262,7 +1271,10 @@
       "target": "Default monthly target",
       "targetHelp": "Leave empty for no target.",
       "currency": "Currency",
-      "currencyNeeded": "A target needs a three-letter currency.",
+      "currencyNeeded": "The currency is not loaded yet. Wait for it, then save.",
+      "currencyLoading": "Loading the currency. You can enter the target; saving waits.",
+      "currencyUnavailable": "The currency could not be loaded. Your target is kept.",
+      "currencyRetry": "Try again",
       "monthTarget": "Target for {{month}}",
       "monthTargetHelp": "Overrides the default for this month. Empty uses the default.",
       "badAmount": "Enter an amount of zero or more.",

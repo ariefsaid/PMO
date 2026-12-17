@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -106,7 +106,42 @@ beforeEach(() => {
   ]);
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe('RecordHistory — formatting (AC-CHG-015)', () => {
+  it('does not announce a history placeholder as busy when the read is disabled', () => {
+    vi.useFakeTimers();
+    authState.orgId = '';
+    renderIt();
+    expect(repo.recordHistory.list).not.toHaveBeenCalled();
+    expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('starts a fresh slow wait when a different history read replaces a pending one', async () => {
+    vi.useFakeTimers();
+    let finishFirst: (page: unknown) => void = () => undefined;
+    let finishSecond: (page: unknown) => void = () => undefined;
+    repo.recordHistory.list
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishSecond = resolve; }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (entityId: string) => (
+      <MemoryRouter><QueryClientProvider client={client}><RecordHistory entityType="project" entityId={entityId} /></QueryClientProvider></MemoryRouter>
+    );
+    const view = render(tree('project-one'));
+    const slow = 'This section is taking longer than usual…';
+    await act(async () => { vi.advanceTimersByTime(4_999); });
+    view.rerender(tree('project-two'));
+    expect(repo.recordHistory.list).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(slow)).not.toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(screen.queryAllByText(slow)).toHaveLength(0);
+    await act(async () => { vi.advanceTimersByTime(4_999); });
+    expect(screen.getAllByText(slow)).toHaveLength(2);
+    await act(async () => { finishFirst({ events: [], nextCursor: null }); finishSecond({ events: [], nextCursor: null }); });
+  });
+
   it('reads only the people named by each visible history page', async () => {
     repo.recordHistory.list
       .mockResolvedValueOnce({ events: [ev(2, { actorId: 'u1', changes: { project_manager_id: { old: 'u2', new: 'u1' } } })], nextCursor: { seq: 2, at: '2026-10-06T09:00:00Z' } })
@@ -835,6 +870,18 @@ describe('RecordHistory — states (AC-CHG-016)', () => {
     expect(screen.getByText(/History begins October 2026\..*deletions.*not shown/s)).toBeInTheDocument();
   });
 
+  it('marks only the rendered history result as ready in the route drawer, including a verified empty page', async () => {
+    repo.recordHistory.list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ events: [], nextCursor: null });
+    renderIt({ deferReferences: true });
+    const history = screen.getByTestId('record-history');
+    expect(history).toHaveAttribute('data-first-content', 'pending');
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    expect(history).toHaveAttribute('data-first-content', 'error');
+    await userEvent.click(retry);
+    expect(await within(history).findByText('No changes recorded yet')).toBeVisible();
+    expect(history).toHaveAttribute('data-first-content', 'ready');
+  });
+
   it('error state offers retry that refetches', async () => {
     repo.recordHistory.list.mockRejectedValueOnce(new Error('boom'));
     repo.recordHistory.list.mockResolvedValueOnce({ events: [ev(1, { op: 'insert' })], nextCursor: null });
@@ -942,7 +989,7 @@ describe('RecordHistory — project kind filter (FR-CHG-012)', () => {
     renderIt({ includeChildren: true, kindFilters: true });
     await screen.findByRole('group', { name: 'Filter by record kind' });
     const all = screen.getByRole('button', { name: 'All' });
-    expect(all).toHaveClass('h-7', 'text-sm', 'rounded-full', 'bg-primary/10', 'text-nav-active-text');
+    expect(all).toHaveClass('h-7', 'text-sm', 'rounded-badge', 'bg-secondary', 'text-foreground');
     expect(screen.getByRole('button', { name: 'Tasks' })).toHaveClass('h-7', 'text-sm', 'text-muted-foreground');
   });
 });

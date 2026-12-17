@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
 
-const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][] }));
+const state = vi.hoisted(() => ({ pack: null as ManagementPack | null, deliveryArgs: [] as string[][], progressModalLoaded: false }));
 
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: null }) }));
@@ -15,7 +15,7 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: (ids: string[]) => { state.deliveryArgs.push(ids); return { data: {} }; } }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportTable: vi.fn(), busy: false }) }));
-vi.mock('@/src/components/reports/RecordProgressModal', () => ({ RecordProgressModal: () => null }));
+vi.mock('@/src/components/reports/RecordProgressModal', () => { state.progressModalLoaded = true; return { RecordProgressModal: () => null }; });
 
 import ManagementPackPage from './ManagementPack';
 import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
@@ -53,6 +53,7 @@ describe('Management pack money display (#1260, #1437)', () => {
   it('heads the reports page above the card that holds the project table', async () => {
     renderPage();
     const table = await screen.findByRole('table', { name: 'Project' });
+    expect(state.progressModalLoaded).toBe(false);
     // Reports is a dashboard page: its title sits on the page, the table sits in its own card.
     expect(screen.getByTestId('list-page-header').closest('[data-slot="card"]')).toBeNull();
     expect(screen.getByTestId('management-pack-table-card')).toContainElement(table);

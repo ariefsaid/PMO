@@ -318,7 +318,8 @@ describe('ProjectDetail route panel loading', () => {
       expect(await screen.findByText('Money position')).toBeInTheDocument();
       expect(routeChunkState.milestoneRenders).toBe(0);
       act(() => callbacks.forEach((cb) => cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)));
-      expect(await screen.findAllByText('Billing milestones ready')).not.toHaveLength(0);
+      // The block's code loads only now. On a loaded CI runner that import passed the 1 s default (PR #3611 run, #3524).
+      expect(await screen.findAllByText('Billing milestones ready', undefined, { timeout: 5_000 })).not.toHaveLength(0);
     } finally { globalThis.IntersectionObserver = oldObserver; routeChunkState.realOverview = false; }
   });
   it('loads the pipeline details when a pipeline project is opened', async () => {

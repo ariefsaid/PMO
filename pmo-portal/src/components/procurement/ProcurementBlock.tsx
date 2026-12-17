@@ -1,7 +1,7 @@
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
-import { LIST_BAND_CLASS, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
+import { FigureBandGrid, LIST_BAND_VALUE_CLASS } from '@/src/components/templates/ListFigureBand';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
@@ -16,7 +16,9 @@ import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Icon } from '@/src/components/blocks/Icon';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
+import type { Tone } from '@/src/components/blocks/tone';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportButton, useExport } from '@/src/components/export';
@@ -69,6 +71,7 @@ import { allowedActions, sortActions, stateMainAction } from '@/src/lib/procurem
 import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
+import { hideColumnsThatDoNotFit } from './hideColumnsThatDoNotFit';
 
 import {
   DataTable,
@@ -109,13 +112,20 @@ export interface ProcurementBlockProps {
   summaryExtra?: React.ReactNode;
 }
 
+const STAGE_ICON: Record<(typeof PROCUREMENT_STAGES)[number], { name: IconName; tone: Tone }> = {
+  Request: { name: 'doc', tone: 'info' },
+  Order: { name: 'cart', tone: 'accent' },
+  Receive: { name: 'inbox', tone: 'warning' },
+  Pay: { name: 'dollar', tone: 'positive' },
+};
+
 /** Stage figures and any additional figures share a single scrollable row. */
 export const ProcurementStageBand: React.FC<React.PropsWithChildren<{ label: string; joined?: boolean }>> = ({ label, children, joined = false }) => (
   // Owner tidy ruling 2026-10-29: one surface level — the stage tiles are segments
   // of this band, not cards inside it (hairline gaps between the segments, the
   // panel edge closes the group; no nested rounded borders).
   <section aria-label={label} className={joined ? "min-w-0" : "panel-card overflow-hidden"}>
-    <div tabIndex={0} className={`${LIST_BAND_CLASS} gap-px bg-border [&>*]:bg-card`}>{children}</div>
+    <FigureBandGrid tabIndex={0} className="border-b gap-px bg-border [&>*]:bg-card">{children}</FigureBandGrid>
   </section>
 );
 
@@ -702,13 +712,15 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('projectDetail.procurement.table.procurement', 'Procurement'),
         kind: 'text',
         rowHeader: true,
-        // The one flexible column; the others hold their widest value whole at 1440.
+        // The name column: a preferred width so a purchase name reads in full at 1440 (two lines at most), shrinking to 220.
+        // The minimum stays at 180 so the Raised by column still fits the 1440 list (the minimums plus padding must stay under its width).
+        size: 300,
         minSize: 180,
         sortKey: 'title',
         lead: () => <RecordHeaderIcon variant="quiet"><Icon name="procurement" /></RecordHeaderIcon>,
         cell: (row) => (
           <TwoLineCell
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-1 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
+            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} title={row.title} className="max-w-full line-clamp-2 text-left font-medium text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
             subtitle={purchaseSubtitle(row, !projectId)}
           />
         ),
@@ -720,13 +732,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         kind: 'text' as const,
         // Below 1280 the amount and status keep their room; project and requester move into the purchase cell.
         colClassName: 'hidden xl:table-cell',
-        size: 184,
-        minSize: 110,
+        size: 230,
+        minSize: 150,
         sortKey: 'project',
         // The budget category belongs to the project's budget, so it rides under the project name.
         cell: (row: ProcurementWithRefs) => (
           <TwoLineCell
-            title={<span className="font-normal text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>}
+            title={<span className="line-clamp-2 whitespace-normal break-words font-normal text-muted-foreground">{row.project ? projectDisplayName(row.project) : '—'}</span>}
             subtitle={!hideCategory && row.budget_category ? categoryLabel(row.budget_category) : undefined}
           />
         ),
@@ -749,7 +761,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         header: t('procurement.raisedBy', 'Raised by'),
         kind: 'text' as const,
         colClassName: 'hidden xl:table-cell',
-        size: 184,
+        size: 160,
         minSize: 124,
         sortKey: 'owner',
         cell: (row: ProcurementWithRefs) => <OwnerCell name={row.requested_by?.full_name} empty={t('projectDetail.procurement.unassigned', 'Unassigned')} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(derivationFor(row).age)} detailClassName={waitingLong(row, derivationFor(row).age) ? 'font-medium text-hl-badge-warning-ink' : undefined} />,
@@ -788,15 +800,17 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         key: 'next-step',
         header: t('projectDetail.procurement.table.nextStep', 'Next step'),
         kind: 'text',
-        size: 160,
-        minSize: 140,
+        // The step's words are long in Bahasa ("Minta penawaran atau pesan"): the column prefers room for one line, and
+        // the button wraps to two lines rather than push the table past its card when the page is tight.
+        size: 200,
+        minSize: 150,
         cell: (row) => {
           const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
           if (!next) return <span className="text-muted-foreground">—</span>;
           const mine = canDecideRow(row);
           // The step this person takes is a button; a step that waits on someone else reads as grey text.
           return mine || row.status !== 'Requested'
-            ? <Button variant="outline" size="sm" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
+            ? <Button variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal py-1 text-left" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
             : <span className="text-muted-foreground">{next}</span>;
         },
         exportValue: (row) => nextStepText(row.status, canDecideRow(row), t),
@@ -823,12 +837,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const shownHidden = useMemo(() => {
     const hidden = new Set(hiddenColumns ?? []);
     if (listWidth === 0) return hidden;
-    const need = () => 80 + columns.filter((col) => !col.exportOnly && !hidden.has(col.key)).reduce((sum, col) => sum + (col.minSize ?? 120) + 32, 0);
-    for (const key of ['owner', 'project']) {
-      if (need() <= listWidth) break;
-      if (columns.some((col) => col.key === key)) hidden.add(key);
-    }
-    return hidden;
+    return hideColumnsThatDoNotFit(columns, hidden, listWidth);
   }, [columns, hiddenColumns, listWidth]);
   const exportColumns = columns;
   const selectedForExport = selectedRows;
@@ -937,7 +946,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   );
 
   const stageBand = isPending ? (
-        <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
+        <div className={projectId ? undefined : 'rounded-card border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
       ) : !isError && data && (
         <ProcurementStageBand joined={Boolean(summaryTarget)} label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
           {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
@@ -955,10 +964,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   type="button"
                   aria-pressed={selectedStage === key}
                   onClick={() => setSelectedStage(selectedStage === key ? null : key)}
-                  className={`flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center overflow-x-auto px-3 py-1.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
+                  className={`relative flex min-h-[55px] w-full min-w-0 flex-col items-start justify-center py-1.5 pl-12 pr-3 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${selectedStage === key ? 'bg-accent outline outline-1 -outline-offset-1 outline-primary/30' : 'bg-card hover:bg-accent/40'}`}
                 >
+                  <span aria-hidden className={`absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4 ${ICON_TONE[STAGE_ICON[key].tone]}`}><Icon name={STAGE_ICON[key].name} /></span>
                   <span className="text-label font-normal text-muted-foreground">{stageLabel}</span>
-                  <span className="flex w-max min-w-full items-baseline gap-x-2 whitespace-nowrap">
+                  <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
                     <span className={LIST_BAND_VALUE_CLASS}>{stageRows.length}</span>
                     <span className="min-w-0 text-label tabular-nums text-muted-foreground">
                       {canSeeMoney && currencyTotals.length > 0 && currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency, { precision: 'minor' })}>{index > 0 ? ' + ' : ''}{formatBandMoney(item.value, item.currency)}</span>)}
@@ -1295,7 +1305,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">{t('procurement.noLineItems', 'No line items recorded.')}</p>
+                <ListState variant="empty" quiet title={t('procurement.noLineItems', 'No line items recorded.')} />
               )}
             </section>
           </div>

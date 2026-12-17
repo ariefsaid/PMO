@@ -86,7 +86,7 @@ test('AC-1011: a PM wins a deal — open it from the Pipeline, Mark won, enter c
   // (it satisfies the on-hand partition) with the entered customer contract ref.
   await page.goto('/projects');
   await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 15_000 });
-  const wonProject = page.getByRole('listitem').filter({
+  const wonProject = page.getByRole('row').filter({
     has: page.getByRole('link', { name: DEAL_NAME, exact: true }),
   });
   await expect(wonProject).toBeVisible({ timeout: 15_000 });

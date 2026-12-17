@@ -3,7 +3,7 @@
  *  the reserved stock goes through a borrowing approval, and afterwards the stock reads the new free and reserved figures. */
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { signIn } from '../helpers';
+import { signIn, pickComboboxOption, exactly } from '../helpers';
 import { inDays } from '../support/jobJourney';
 import { mrqSetup } from '../support/mrqJobFixture';
 import { serviceClient } from '../support/jobFixtures';
@@ -39,8 +39,8 @@ test('AC-RSV-018 reserve for one work order, then a request borrowing it is appr
   await searchStock(page, item.code);
   await page.getByRole('button', { name: 'Reserve', exact: true }).first().click();
   const form = page.getByRole('dialog');
-  await form.getByLabel('Project').selectOption({ label: SEED_PROJECT_NAME });
-  await form.getByLabel('Work order').selectOption({ label: `${wo.wo_number} - ${wo.title}` });
+  await pickComboboxOption(form, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+  await pickComboboxOption(form, page, /^Work order/, exactly(wo.title), wo.title);
   await form.getByLabel('Quantity').fill('8');
   await form.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(form).toBeHidden({ timeout: 15_000 });
@@ -77,7 +77,7 @@ test('AC-RSV-018 reserve for one work order, then a request borrowing it is appr
   await page.goto(`/material-requests/${saved.data}`);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-  await dialog.getByLabel(/warehouse the material leaves from/i).selectOption({ label: `${source.code} · ${source.name}` });
+  await pickComboboxOption(dialog, page, /warehouse the material leaves from/i, exactly(source.name));
   await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 

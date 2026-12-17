@@ -20,7 +20,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({
 }) }));
 vi.mock('@/src/hooks/useUserViews', () => ({ useUserViews: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({ useHasTimesheetApprovalWork: () => ({ data: false }) }));
-vi.mock('@/src/hooks/useSafetyDays', () => ({ useSafetyMenuOn: () => state.safety }));
+vi.mock('@/src/hooks/useSafetyMenuOn', () => ({ useSafetyMenuOn: () => state.safety }));
 vi.mock('../ApprovalsNavCount', () => ({ ApprovalsNavCount: () => null }));
 vi.mock('@/src/hooks/useOverdueInvoiceCount', () => ({ useOverdueInvoiceCount: () => ({ isPending: true }) }));
 vi.mock('@/src/auth/useIsOperator', () => ({ useIsOperator: () => false }));
@@ -39,7 +39,7 @@ const renderRail = () => {
   );
 };
 const hrefs = () => [...screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
-const headings = () => [...screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('button[aria-expanded]')].map((b) => b.textContent);
+const headings = () => [...screen.getByRole('navigation', { name: 'Primary navigation' }).querySelectorAll('[data-rail-group-label]')].map((b) => b.textContent);
 
 beforeEach(() => { localStorage.clear(); state.role = 'Project Manager'; state.key = 'hr_manager'; state.safety = false; });
 

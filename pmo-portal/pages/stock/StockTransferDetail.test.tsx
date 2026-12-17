@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   dn: true, keepsDest: true, supervised: [] as string[], confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], timing: 'before_posting',
   receive: vi.fn(), upload: vi.fn(), resolve: vi.fn(), recall: vi.fn(), record: vi.fn(),
   waiting: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] },
+  confirm: { pending: false, error: false, fetching: false, refetch: vi.fn() },
 }));
 vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
@@ -25,7 +26,10 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
 });
 vi.mock('@/src/hooks/useStockTransfers', () => ({
   useStockTransfer: () => ({ isPending: false, isError: false, data: h.transfer, refetch: vi.fn() }),
-  useTransferConfirmations: () => ({ data: h.confirmations }),
+  useTransferConfirmations: () => ({
+    data: h.confirm.pending || h.confirm.error ? undefined : h.confirmations,
+    isFetched: h.confirm.fetching || !h.confirm.pending, isPending: h.confirm.pending, isError: h.confirm.error, isFetching: h.confirm.fetching, refetch: h.confirm.refetch,
+  }),
   useHandoverPhotoUrl: (path: string | null) => ({ data: path ? `https://signed/${path}` : undefined }),
   useProofStatus: () => ({ data: [] }),
   useTransferSettings: () => ({ data: { mode: 'two_step', proofTiming: h.timing } }),
@@ -53,11 +57,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.waiting.data = undefined; h.waiting.isPending = false; h.waiting.isError = false; h.waiting.refetch.mockReset(); h.waiting.calls.length = 0;
   h.transfer = transfer(); h.keepsDest = true; h.supervised = []; h.confirmations = []; h.tags = []; h.timing = 'before_posting'; h.dn = true;
+  h.confirm = { pending: false, error: false, fetching: false, refetch: vi.fn() };
   h.items = [{ id: 'i1', code: 'PIPE', name: 'Pipe', tag_id: null, needs_quality_check: false }];
   h.receive.mockResolvedValue(undefined);
   h.upload.mockImplementation(async (_o: string, _t: string, _c: string, kind: string) => `org-1/t1/c1/${kind}.jpg`);
 });
-const renderPage = () => render(<ToastProvider><MemoryRouter initialEntries={['/stock/transfers/t1']}><Routes><Route path="/stock/transfers/:transferId" element={<StockTransferDetail />} /></Routes></MemoryRouter></ToastProvider>);
+const page = () => <ToastProvider><MemoryRouter initialEntries={['/stock/transfers/t1']}><Routes><Route path="/stock/transfers/:transferId" element={<StockTransferDetail />} /></Routes></MemoryRouter></ToastProvider>;
+const renderPage = () => render(page());
 const photo = () => new File(['x'], 'p.jpg', { type: 'image/jpeg' });
 
 describe('StockTransferDetail handover photos (F10)', () => {
@@ -322,5 +328,53 @@ describe('StockTransferDetail: the supervisor files, the keeper posts (2886)', (
     expect(await screen.findByRole('textbox', { name: /^Counted/ })).toHaveValue('9');
     expect(screen.getByTestId('transfer-site-counts')).toHaveTextContent(/Counted on site by/);
     expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeEnabled();
+  });
+});
+
+describe('StockTransferDetail recorded handovers while the read is pending or failed (3546)', () => {
+  const NONE = 'No confirmation recorded yet.';
+  it('a pending confirmation read shows a loading status, not the empty message, and the receipt stays usable', async () => {
+    h.confirm.pending = true;
+    renderPage();
+    expect(await screen.findByText('Loading handover confirmations.')).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: /^Counted/ })).toHaveValue('10.000');
+    expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeEnabled();
+  });
+
+  it('a failed confirmation read shows the failure with one Retry, not the empty message', async () => {
+    h.confirm.error = true;
+    renderPage();
+    expect(await screen.findByText('Handover confirmations could not load.')).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: /^Counted/ })).toHaveValue('10.000');
+  });
+
+  it('Retry repeats the confirmation read once, keeps focus on Retry, and ignores a second activation while it runs', async () => {
+    h.confirm.refetch.mockReturnValue(new Promise<void>(() => {}));
+    h.confirm.error = true;
+    const view = renderPage();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    await userEvent.click(retry);
+    h.confirm.error = false; h.confirm.pending = true; h.confirm.fetching = true;
+    view.rerender(page());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveAccessibleName(/updating/i);
+    await userEvent.keyboard('{Enter}');
+    expect(h.confirm.refetch).toHaveBeenCalledTimes(1);
+    h.confirm.pending = false; h.confirm.fetching = false; h.confirmations = [];
+    view.rerender(page());
+    await waitFor(() => expect(screen.getByText(NONE)).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('a successful empty read still reports that no confirmation is recorded', async () => {
+    h.confirmations = [];
+    renderPage();
+    expect(await screen.findByText(NONE)).toBeInTheDocument();
+    expect(screen.queryByText('Loading handover confirmations.')).toBeNull();
   });
 });

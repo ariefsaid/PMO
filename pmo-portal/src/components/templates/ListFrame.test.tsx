@@ -5,7 +5,7 @@ import { AutoPagedDataTable } from './table/AutoPagedDataTable';
 import { PaginationFooter, WindowPaginationFooter } from './table/PaginationFooter';
 import { ListSummaryTargetContext } from './ListSummaryTargetContext';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ListPage } from './ListPage';
 import { DataTable } from './table/DataTable';
@@ -18,6 +18,41 @@ function viewport(desktop: boolean) {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('list frame', () => {
+  it('uses a neutral singular for a single result and preserves the supplied count line', () => {
+    viewport(true);
+    const example = (count?: number, countLine?: string) => (
+      <ListPage title="Companies" count={count} countLine={countLine}><div /></ListPage>
+    );
+    const { rerender } = render(example());
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    rerender(example(1));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 result');
+    rerender(example(1, '1 active company'));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 active company');
+    rerender(example(2));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2 companies');
+  });
+
+  it('distinguishes search results from the full list and keeps specific count descriptions', () => {
+    viewport(true);
+    const example = (value: string, count?: number, resultCount?: number, countLine?: string) => (
+      <ListPage title="My Tasks" count={count} countLine={countLine}
+        searchConfig={{ value, onChange: vi.fn(), ariaLabel: 'Search', resultCount }}><div /></ListPage>
+    );
+    const { rerender } = render(example('pump'));
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+    rerender(example('pump', 0, 0));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('0 results');
+    rerender(example('pump', 2, 2));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2 results');
+    rerender(example('pump', 2, 2, '2 of 16 tasks'));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2 of 16 tasks');
+    rerender(example('pump', 16, 2));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 my tasks');
+    rerender(example('  ', 16, 16));
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 my tasks');
+  });
+
   it('keeps one footer when the grid owns its pager', () => {
     viewport(true);
     render(<ListPage title="Orders" showing={{ shown: 1, total: 1 }}><DataTable rows={[{ id: '1' }]} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} total={1} pagination={{ page: 1, pageSize: 10, onPageChange: vi.fn() }} /></ListPage>);
@@ -114,7 +149,7 @@ describe('list frame', () => {
     render(<DataTable engine="grid" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} defaultSort={{ key: 'id', dir: 'asc' }} total={51} paginateRows pagination={{ page: 1, pageSize: 50, onPageChange: vi.fn() }} />);
     expect(screen.getByText('01')).toBeInTheDocument();
     expect(screen.queryByText('51')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
   });
 
   it('insets the section navigation with the framed header', () => {
@@ -127,7 +162,7 @@ describe('list frame', () => {
     const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1).padStart(2, '0') }));
     function Address() { const location = useLocation(); return <span data-testid="address">{location.search}</span>; }
     render(<MemoryRouter><ListPage title="Orders" showing={{ shown: 51, total: 51 }}><AutoPagedDataTable rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></ListPage><Address /></MemoryRouter>);
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
     expect(screen.queryByText('51', { exact: true })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
@@ -150,7 +185,7 @@ describe('list frame', () => {
     render(<MemoryRouter><section aria-label="First"><AutoPagedDataTable pageKey="first" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><section aria-label="Second"><AutoPagedDataTable pageKey="second" rows={rows} rowKey={r => r.id} columns={[{ key: 'id', header: 'ID', cell: r => r.id }]} /></section><Address /></MemoryRouter>);
     await userEvent.click(within(screen.getByRole('region', { name: 'First' })).getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('address')).toHaveTextContent('first=2');
-    expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('status')).toHaveTextContent('Showing 1–50 of 51');
+    expect(within(screen.getByRole('region', { name: 'Second' })).getByRole('status')).toHaveTextContent('Showing 1 to 50 of 51');
   });
 
   it('loads the next cursor before presenting it as a page', async () => {
@@ -189,6 +224,67 @@ describe('list frame', () => {
     expect(screen.getByText('51', { exact: true })).toBeInTheDocument();
   });
 
+  it('distinguishes search matches from the current page range in an embedded list', async () => {
+    viewport(true);
+    const rows = [{ id: 'North' }, { id: 'South' }, { id: 'West' }];
+    function Example() {
+      const list = useEmbeddedList({ id: 'embedded-search', rows, exportEntity: 'Sites', search: r => r.id, columns: [{ key: 'id', header: 'ID', cell: r => r.id }] });
+      return <ListPage title="Sites" {...list.pageProps}><DataTable {...list.tableProps} rowKey={r => r.id} /></ListPage>;
+    }
+    render(<MemoryRouter><Example /></MemoryRouter>);
+    const search = screen.getByLabelText('Search this list');
+    await userEvent.type(search, 'th');
+    expect(screen.getByText('2 matches out of 3')).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'North');
+    expect(screen.getByText('1 match out of 3')).toBeVisible();
+    expect(screen.queryByText('Showing 1 of 3')).toBeNull();
+  });
+
+  it('withholds the showing range and result count of an embedded list until its read is known', () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1) }));
+    const spec = { id: 'embedded-unknown', exportEntity: 'Orders', search: (r: { id: string }) => r.id, columns: [{ key: 'id', header: 'ID', cell: (r: { id: string }) => r.id }] };
+    const wrapper = ({ children }: { children: React.ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+
+    const pending = renderHook(() => useEmbeddedList({ ...spec, rows, known: false, partial: true }), { wrapper });
+    expect(pending.result.current.pageProps.count).toBeUndefined();
+    expect(pending.result.current.pageProps.showing).toBeUndefined();
+    expect(pending.result.current.pageProps.searchConfig.resultCount).toBeUndefined();
+    act(() => pending.result.current.pageProps.searchConfig.onChange('absent'));
+    expect(pending.result.current.missProps.filteredEmpty).toBeUndefined();
+    pending.unmount();
+
+    const known = renderHook(() => useEmbeddedList({ ...spec, rows, known: true, partial: true }), { wrapper });
+    expect(known.result.current.pageProps.showing).toEqual({ shown: 51, total: 51 });
+    expect(known.result.current.pageProps.searchConfig.resultCount).toBe(51);
+    act(() => known.result.current.pageProps.searchConfig.onChange('absent'));
+    expect(known.result.current.missProps.filteredEmpty).toBeUndefined();
+    known.unmount();
+
+    const empty = renderHook(() => useEmbeddedList({ ...spec, rows: [], known: true }), { wrapper });
+    expect(empty.result.current.pageProps.showing).toEqual({ shown: 0, total: 0 });
+    expect(empty.result.current.pageProps.searchConfig.resultCount).toBe(0);
+  });
+
+  it('explains a search or filter that narrows a known set to zero, and keeps the original empty advice', async () => {
+    viewport(true);
+    function Example({ rows }: { rows: { id: string }[] }) {
+      const list = useEmbeddedList({ id: 'embedded-miss', rows, exportEntity: 'Orders', search: r => r.id, columns: [{ key: 'id', header: 'ID', cell: r => r.id }] });
+      return <ListPage title="Orders" {...list.pageProps}><DataTable {...list.tableProps} {...list.missProps} rowKey={r => r.id} emptyTitle="No orders yet" emptySub="Add the first order." /></ListPage>;
+    }
+    const { rerender } = render(<MemoryRouter><Example rows={[{ id: 'a1' }]} /></MemoryRouter>);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search this list' }), 'zzz');
+    expect(screen.getByText('No matches for the current search or filters.')).toBeInTheDocument();
+    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add the first order.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByText('a1')).toBeInTheDocument();
+    rerender(<MemoryRouter><Example rows={[]} /></MemoryRouter>);
+    expect(screen.getByText('No orders yet')).toBeInTheDocument();
+    expect(screen.getByText('Add the first order.')).toBeInTheDocument();
+    expect(screen.queryByText('No matches for the current search or filters.')).not.toBeInTheDocument();
+  });
+
   it('holds server paging controls while a read is in flight', () => {
     render(<PaginationFooter total={100} shown={25} pagination={{ page: 1, pageSize: 25, onPageChange: vi.fn(), onPageSizeChange: vi.fn(), disabled: true, pageSizes: [10, 25, 50] }} />);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
@@ -198,7 +294,7 @@ describe('list frame', () => {
 
   it('does not invent a total for a server window with more pages', () => {
     render(<WindowPaginationFooter page={2} pageSize={50} shown={50} hasMore onPageChange={vi.fn()} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 51–100');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 51 to 100');
     expect(screen.getByRole('status')).toHaveTextContent('50 loaded, more available');
     expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
   });

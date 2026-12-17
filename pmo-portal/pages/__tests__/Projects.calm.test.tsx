@@ -13,6 +13,9 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import Projects from '../Projects';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
+// The filter builder is a lazily loaded part; load it before the tests so a find sees it within the default 1 s wait (#3524).
+await import('../projects/ProjectFilterBuilder');
+
 const projectsState = { data: null as ProjectWithRefs[] | null, isPending: false, isError: false, refetch: vi.fn() };
 const deliverySummaryState = { data: {} as Record<string, unknown>, isPending: false, isError: false };
 const projectMoneyState = { data: {} as Record<string, unknown>, isPending: false, isError: false, refetch: vi.fn() };
@@ -111,10 +114,8 @@ describe('AC-RD-SUB-PL-A: Projects table says each fact once', () => {
     expect(screen.queryByText(/Client Project Code/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Customer contract reference/)).not.toBeInTheDocument();
     const first = screen.getByText('Synthetic project 0').closest('tr')!;
-    const ids = within(first).getByText('PMO-1000 · CLI-0');
-    expect(ids).toBeInTheDocument();
-    // The identifiers never break across lines (their clause is nowrap).
-    expect(ids.closest('.whitespace-nowrap')).not.toBeNull();
+    // AC-CELL-FIT-001: each identifier stays whole on one line (truncate), and the line may wrap between the two.
+    for (const id of ['PMO-1000', 'CLI-0']) expect(within(first).getByText(id).closest('.truncate')).not.toBeNull();
   });
 
   it('classification fields live inside the one filter builder (no second trigger)', async () => {

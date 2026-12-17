@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, takeClicks, detectorFindings, landedOnRoute, TEXT_SIZES, WIDTHS } from './proof.mjs';
 
-test('the plan is 12 renders: 2 widths x 3 text sizes x app and reference', () => {
+test('the app renders each width and size in both themes beside one reusable reference', () => {
   const plan = renderPlan();
-  assert.equal(plan.length, 12);
+  assert.equal(plan.length, 18);
   assert.deepEqual(TEXT_SIZES.map((s) => s.name), ['default', 'large', 'larger']);
   assert.deepEqual(WIDTHS, [1440, 390]);
-  assert.equal(plan.filter((r) => r.side === 'app').length, 6);
-  assert.equal(new Set(plan.map((r) => `${r.side}-${r.size}-${r.width}`)).size, 12);
+  for (const width of WIDTHS) for (const { name } of TEXT_SIZES) {
+    const pair = plan.filter((r) => r.width === width && r.size === name);
+    assert.deepEqual(pair.filter((r) => r.side === 'app').map((r) => r.theme), ['light', 'dark']);
+    assert.equal(pair.filter((r) => r.side === 'reference').length, 1);
+  }
 });
 
 test('only a taste FAIL, a detector warning or error, and a raw colour block', () => {
@@ -93,4 +96,21 @@ test('the page must land on the route: a redirect to the sign-in page fails', ()
   assert.equal(landedOnRoute('http://localhost:5173/login', '/procurement'), false);
   assert.equal(landedOnRoute('http://localhost:5173/login?next=%2Fprocurement', '/procurement'), false);
   assert.equal(landedOnRoute('http://localhost:5173/', '/'), true);
+});
+
+test('unusable detector results and a wrong route cannot be excused as design exceptions', () => {
+  for (const stdout of ['[]', '[null]', '[{}]']) {
+    const detect = detectorFindings({ status: 2, stdout });
+    assert.deepEqual(blockingFindings({ detect, allow: ['detector-error'] }).map((f) => f.id), ['detector-error']);
+  }
+  assert.equal(landedOnRoute('http://localhost:5173/other/procurement', '/procurement'), false);
+  assert.equal(landedOnRoute('http://localhost:5173/projects?tab=list', '/projects?tab=board'), false);
+  assert.equal(landedOnRoute('http://localhost:5173/projects?tab=board', '/projects?tab=board'), true);
+  assert.equal(blockingFindings({ detect: [{ antipattern: 'wrong-page' }], allow: ['wrong-page'] }).length, 1);
+});
+
+test('dark dialog findings retain the offending elements and preserve advisory status', () => {
+  const detect = ['#owner', '#next'].map((selector) => ({ selector, antipattern: 'side-tab', severity: 'warning' }));
+  detect.push({ antipattern: 'example', severity: 'advisory' });
+  assert.deepEqual(blockingFindings({ detect }).map((f) => f.selector), ['#owner', '#next']);
 });

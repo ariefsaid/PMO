@@ -1,3 +1,4 @@
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
@@ -166,7 +167,7 @@ const ExpandedPanel: React.FC<{
             <Link
               to={`/procurement/${row.id}`}
               onClick={onLinkClick}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+              className={buttonClasses('outline', 'sm')}
             >
               {t('procurement.preview.viewFullRequest', 'View procurement case')}
               <Icon name="chev" aria-hidden />

@@ -4,10 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { formatDay } from '@/src/lib/format';
 
-const h = vi.hoisted(() => ({ q: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() }, subjectError: false, subjectMissing: false, mayEdit: true }));
+const h = vi.hoisted(() => ({ q: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() }, subjectError: false, subjectMissing: false, subjectPending: false, subjectRefetch: vi.fn(), mayEdit: true }));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({
   useExpiringDocuments: () => h.q,
-  useSubjectDocuments: () => ({ isError: h.subjectError, refetch: h.q.refetch, data: h.subjectMissing ? [] : [{ id: 'd1', type_id: 't1', number: 'WP-1', issued_on: null, expires_on: '2026-12-20', location_note: null, medical_status: null, is_medical: false, attachment_path: null }] }),
+  useSubjectDocuments: () => ({ isError: h.subjectError, isPending: h.subjectPending, refetch: h.subjectRefetch, data: h.subjectPending ? undefined : h.subjectMissing ? [] : [{ id: 'd1', type_id: 't1', number: 'WP-1', issued_on: null, expires_on: '2026-12-20', location_note: null, medical_status: null, is_medical: false, attachment_path: null }] }),
   useRecordRenewal: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDocumentTypes: () => ({ data: [{ id: 't1', name: 'Work permit', is_medical: false }] }),
   useExpiryDocumentMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, archive: { mutateAsync: vi.fn() } }),
@@ -26,7 +26,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter>);
 
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
-  beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+  beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.subjectRefetch = vi.fn(); h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
 
   it.each([
     ['person', 'Person One', 'Crane One'],
@@ -122,4 +122,59 @@ describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   });
 });
 
-it.each(["failed", "missing"])("gives feedback for a %s renewal read", async (state) => { h.q.isError = false; h.q.isPending = false; h.mayEdit = true; h.q.data = [row()]; h.subjectError = state === "failed"; h.subjectMissing = true; renderPage(); await userEvent.click(screen.getAllByRole("button", {name: "Renew Work permit of Person One"})[0]); expect(await screen.findByText(state === "failed" ? "Something went wrong" : "Record not found")).toBeInTheDocument(); });
+describe('RenewDocument read states (#3546)', () => {
+  beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.subjectRefetch = vi.fn(); h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+  const openRenew = async () => {
+    h.q.data = [row()];
+    const view = renderPage();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Renew Work permit of Person One' })[0]);
+    return view;
+  };
+
+  it('a pending renewal read offers Back to list, and a late success never reopens the form', async () => {
+    h.subjectPending = true;
+    const view = await openRenew();
+    const opener = screen.getAllByRole('button', { name: 'Renew Work permit of Person One' })[0];
+    const back = screen.getByRole('button', { name: 'Back to list' });
+    expect(back).toHaveFocus();
+    await userEvent.click(back);
+    expect(opener).toHaveFocus();
+    h.subjectPending = false;
+    view.rerender(<MemoryRouter initialEntries={['/']}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter>);
+    expect(screen.queryByRole('heading', { name: 'Renew document' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Record not found')).not.toBeInTheDocument();
+  });
+
+  it('a confirmed missing record shows Record not found and Back to list closes it', async () => {
+    h.subjectMissing = true;
+    await openRenew();
+    expect(await screen.findByText('Record not found')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to list' }));
+    expect(screen.queryByText('Record not found')).not.toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('a failed read retries only that lookup, ignores a second press while it runs, and keeps focus on Retry', async () => {
+    h.subjectError = true;
+    h.subjectRefetch = vi.fn(() => new Promise<void>(() => {}));
+    await openRenew();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await userEvent.click(retry);
+    await userEvent.click(retry);
+    expect(h.subjectRefetch).toHaveBeenCalledTimes(1);
+    expect(retry).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+  });
+
+  it('a failed read offers Back to list that closes the renewal', async () => {
+    h.subjectError = true;
+    await openRenew();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to list' }));
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+  });
+
+  it('a permitted role opens the renewal form on a successful read', async () => {
+    await openRenew();
+    expect(await screen.findByRole('heading', { name: 'Renew document' })).toBeInTheDocument();
+  });
+});

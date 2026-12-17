@@ -8,12 +8,13 @@ const h = vi.hoisted(() => ({
   allow: { report: true, manage: true, close: true, configure: false } as Record<string, boolean>,
   lines: [] as unknown[], reports: [] as unknown[], kit: [] as unknown[],
   applyKit: vi.fn().mockResolvedValue(2), addKitItem: vi.fn().mockResolvedValue(undefined),
-  settings: {} as Record<string, unknown>, saveSettings: vi.fn(), retrySettings: vi.fn(),
+  settings: {} as Record<string, unknown>,
+  users: {} as Record<string, unknown>, saveSettings: vi.fn(), retrySettings: vi.fn(),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => h.allow[action] === true }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
-vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }] }) }));
+vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: [{ id: 'c1', code: 'C1', name: 'Crew one', field_controller_id: 'u1' }], isPending: false, isError: false }),
 }));
@@ -51,6 +52,7 @@ describe('crew tools screen', () => {
     await waitFor(() => expect(h.saveSettings).toHaveBeenCalledWith({ coordinatorId: 'u1', dueDays: 7 }));
   });
   beforeEach(() => {
+    h.users = { data: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }], isPending: false, isError: false, refetch: vi.fn() };
     h.report.mockClear(); h.close.mockClear(); h.correct.mockClear();
     h.allow = { report: true, manage: true, close: true, configure: false };
     h.lines = [hammer]; h.reports = []; h.kit = [];
@@ -160,5 +162,101 @@ describe('crew tools screen', () => {
   it('#3101 the Add standard kit button stays off while the organisation has no kit', () => {
     render(<ToastProvider><CrewTools /></ToastProvider>);
     expect(screen.getByRole('button', { name: 'Add standard kit' })).toBeDisabled();
+  });
+
+  describe('coordinator settings read states', () => {
+    const ok = (d: Record<string, unknown>) => ({ isPending: false, isError: false, isSuccess: true, data: d, refetch: vi.fn() });
+    beforeEach(() => { h.allow.configure = true; h.saveSettings.mockClear(); });
+    it('a pending settings read shows no default days and no unassigned person', () => {
+      h.settings = { isPending: true, isError: false, isSuccess: false, refetch: vi.fn() };
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(screen.getByRole('textbox', { name: 'Due in days' })).toHaveValue('');
+      expect(screen.queryByRole('option', { name: 'No coordinator' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/None: Admin and Project Manager/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+    it('a failed settings read shows no default, retries only settings, and keeps typed days', async () => {
+      const refetch = vi.fn(); const usersRefetch = vi.fn();
+      h.users = { ...(h.users as object), refetch: usersRefetch };
+      h.settings = { isPending: false, isError: true, isSuccess: false, refetch };
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(screen.getByRole('textbox', { name: 'Due in days' })).toHaveValue('');
+      expect(screen.queryByRole('option', { name: 'No coordinator' })).not.toBeInTheDocument();
+      await userEvent.type(screen.getByRole('textbox', { name: 'Due in days' }), '9');
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetch).toHaveBeenCalledTimes(1); expect(usersRefetch).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox', { name: 'Due in days' })).toHaveValue('9');
+    });
+    it('keeps the typed days and chosen person when the read then succeeds', async () => {
+      h.settings = { isPending: true, isError: false, isSuccess: false, refetch: vi.fn() };
+      const view = render(<ToastProvider><CrewTools /></ToastProvider>);
+      await userEvent.type(screen.getByRole('textbox', { name: 'Due in days' }), '9');
+      h.settings = ok({ coordinator_id: null, task_due_days: 5 });
+      view.rerender(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(screen.getByRole('textbox', { name: 'Due in days' })).toHaveValue('9');
+    });
+    it('retains the original default once a successful read returns it', () => {
+      h.settings = ok({ coordinator_id: null, task_due_days: 5 });
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(screen.getByRole('textbox', { name: 'Due in days' })).toHaveValue('5');
+    });
+    it('a saved coordinator whose name is still loading is neither unassigned nor a raw id', () => {
+      h.settings = ok({ coordinator_id: 'u-saved', task_due_days: 3 });
+      h.users = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Loading name…');
+      expect(select).not.toHaveTextContent('u-saved');
+      expect(screen.queryByText(/None: Admin and Project Manager/)).not.toBeInTheDocument();
+    });
+    it('a failed people read keeps the saved person, retries only people and keeps focus', async () => {
+      const usersRefetch = vi.fn(); const refetch = vi.fn();
+      h.settings = { ...ok({ coordinator_id: 'u-saved', task_due_days: 3 }), refetch };
+      h.users = { data: undefined, isPending: false, isError: true, refetch: usersRefetch };
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Name unavailable');
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(usersRefetch).toHaveBeenCalledTimes(1); expect(refetch).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(h.saveSettings).toHaveBeenCalledWith({ coordinatorId: 'u-saved', dueDays: 3 }));
+    });
+    it('keeps focus on a pending retry and respects a move to the due days field', async () => {
+      const refetch = vi.fn();
+      h.settings = ok({ coordinator_id: 'u1', task_due_days: 3 });
+      h.users = { data: undefined, isError: true, refetch };
+      const view = render(<ToastProvider><CrewTools /></ToastProvider>);
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      await userEvent.click(retry);
+      h.users = { data: undefined, isPending: true, isFetched: true, isFetching: true, refetch };
+      view.rerender(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(retry).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(refetch).toHaveBeenCalledTimes(1);
+      const days = screen.getByLabelText('Due in days');
+      days.focus();
+      h.users = { data: [], isSuccess: true, refetch };
+      view.rerender(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(days).toHaveFocus();
+    });
+    it('a saved person who is inactive is named as inactive, not unassigned', () => {
+      h.settings = ok({ coordinator_id: 'u2', task_due_days: 3 });
+      h.users = { data: [{ id: 'u2', full_name: 'Gone Person', email: null, status: 'disabled' }], isPending: false, isError: false, refetch: vi.fn() };
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Gone Person (inactive)');
+    });
+    it('a saved person missing from a successful list shows as not found, not unassigned', () => {
+      h.settings = ok({ coordinator_id: 'u-x', task_due_days: 3 });
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      const select = screen.getByRole('combobox', { name: 'Gets the replacement task' });
+      expect(select).toHaveTextContent('Person not found');
+    });
+    it('a genuinely empty coordinator shows No coordinator and its help', () => {
+      h.settings = ok({ coordinator_id: null, task_due_days: 3 });
+      render(<ToastProvider><CrewTools /></ToastProvider>);
+      expect(screen.getByRole('combobox', { name: 'Gets the replacement task' })).toHaveTextContent('No coordinator');
+      expect(screen.getByText(/None: Admin and Project Manager/)).toBeInTheDocument();
+    });
   });
 });

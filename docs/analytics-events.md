@@ -69,10 +69,41 @@ already defined with one (`empty_state_seen`).
 | `project_tab_viewed` | Feature interest | `pages/project-detail/ProjectDetail.tsx` `setTab` | `tab_id` (SAFE_TAB_ID-normalized) |
 | `procurement_detail_opened` | Procurement interest | `pages/Procurement.tsx` (board) + `ProcurementListRow` (table) | `route` (pattern), `source` |
 | `filter_applied` | Workflow behavior | Companies / Projects (status, customer, PM) / Procurement / Incidents status filters | `filter_id`, `option_count`, `module` |
-| `search_used` | Discovery behavior | `SearchMini` (`src/components/ui/DataTable.tsx`), debounced 500ms/Enter | `search_surface`, `result_count`, `module` |
+| `search_used` | Discovery behavior | `SearchMini` (`src/components/ui/DataTable.tsx`), debounced 500ms/Enter | `search_surface`, `result_count` (integer 0–100,000; `null` means unavailable or outside the bound), `module` |
 | `coming_soon_clicked` | Demand signal | `VendorQuotesTab` (Attach file) + `ExecutiveDashboard` (Board pack) | `feature_id`, `module` |
 | `form_validation_failed` | UX friction | `useEntityForm.handleSubmit` (validation-fail branch) | `form_id`, `field_count`, `reason_code`, `module` |
 | `empty_state_seen` | Adoption / data gaps | `ListState` (`variant="empty"`, on mount) — instrumented on Companies, Projects, Procurement, Incidents, Contacts (the primary directory/list index pages; not every `ListState` empty render — see note) | `state_id`, `role`, `module` |
+
+### Search and form outcome vocabulary (R8, facade defined)
+
+These typed events use only stable surface/module slugs, fixed outcome values and a bounded result
+count. Search surface/module pairs, form surfaces and modules are checked against finite app
+identifier lists; an unrecognized value suppresses the event. They never accept a query, selection
+value, form field, record, amount or record id. They are available through the analytics facade;
+the non-search-used UI producers are still pending central integration.
+
+| Event | Purpose | Properties |
+|---|---|---|
+| `search_outcome` | Distinguish results, zero matches, unavailable counts and failures | `search_surface`, `module`, `result_state` (`matches`\|`no_matches`\|`unknown_count`\|`failed`), `result_count` only when known (0 for no matches, 1–100,000 for matches) |
+| `search_result_selected` | Count chosen results without identifying which result | `search_surface`, `module` |
+| `search_retried` | Count each repeated lookup attempt | `search_surface`, `module` |
+| `form_outcome` | Distinguish draft saves, cancellation, recovery, completion and unexplained exit | `form_surface`, `module`, `outcome` (`started`\|`draft_saved`\|`cancelled`\|`recovered`\|`completed`\|`unexplained_exit`) |
+| `form_retried` | Count each repeated save or send after a shown failure | `form_surface`, `module` |
+
+`search_used` remains the existing debounced intent signal and event/property names are unchanged.
+`result_count: 0` means a known zero-result lookup; `result_count: null` means the caller has no count or the count is outside the safe bound.
+The binding accepts only reviewed search surface/module pairs. It still does not observe lookup
+failures or result selection; the new outcome events are not yet emitted by UI call sites.
+`useEntityForm` currently observes validation but cannot reliably tell saved drafts, cancellations,
+recovery, successful completion or unexplained exits because those transitions are handled by the
+owning page/modal callbacks. Central verification must wire these boundaries before requesting
+PostHog receipt. No dashboard tile is provisioned for these events yet.
+
+**Reading them (#3584).** `node scripts/posthog/friction-signals.mjs --since 7d --from <release> --to <release>`
+prints search and form outcomes per release and cohort (synthetic, demo, customer, unattributed), with
+sample sizes. A rate under 30 events is `unknown`. A flag means "investigate", never "confused": a
+repeat search that ends in a selection is deliberation. `form_outcome` has no start event, so form
+rates divide by `form_outcome` `started`, which `EntityFormModal` sends once when a dialog with reviewed ids opens. It sends `unexplained_exit` when the dialog goes away and no ending outcome (`completed`, `cancelled`, `draft_saved`) was reported. A form that is not a modal sends neither.
 
 **`empty_state_seen` coverage note (FIX 1, 2026-07-13):** the shared boundary lives in `ListState.tsx`
 and is opt-in (`stateId`/`role`/`module` all required to fire). It is currently wired only at the 5

@@ -41,31 +41,25 @@ const figuresOf = (need: ManpowerNeedRow, progress: ManpowerProgressRow | undefi
   };
 };
 
-/** The progress or links read failed: one line and Retry, wherever the counts are shown. */
-const ReadFailed: React.FC<{ onRetry: () => void; className?: string }> = ({ onRetry, className }) => {
-  const { t } = useTranslation('crews');
-  return (
-    <div className={`flex flex-wrap items-center gap-3 text-sm text-foreground ${className ?? ''}`}>
-      <span role="alert">{t('crews:manpower.readError', "Couldn't load progress or linked people")}</span>
-      <Button variant="outline" size="sm" onClick={onRetry}>{t('crews:retry', 'Retry')}</Button>
-    </div>
-  );
-};
+const lookupState = (q: { data?: unknown; isError: boolean }) =>
+  q.isError ? 'error' : q.data === undefined ? 'pending' : 'ready';
 
 interface DrawerProps {
   need: ManpowerNeedRow;
   figures: Figures;
   readFailed: boolean;
+  peopleReady: boolean;
+  linksState: ReturnType<typeof lookupState>;
+  banner: React.ReactNode;
   title: string;
   links: { id: string; personId: string; name: string }[];
   peopleOptions: ComboboxOption[];
   canManage: boolean;
-  onRetry: () => void;
   onClose: () => void;
 }
 
 /** One need opened from its row: how far it is filled, the people linked, and the writer's controls. */
-const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, title, links, peopleOptions, canManage, onRetry, onClose }) => {
+const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, peopleReady, linksState, banner, title, links, peopleOptions, canManage, onClose }) => {
   const { t } = useTranslation('crews');
   const writeError = useManpowerErrorText();
   const { toast } = useToast();
@@ -78,8 +72,8 @@ const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, title, l
   };
   const { asked, filled, inProgress, open } = figures;
   const linkable = peopleOptions.filter((o) => !links.some((l) => l.personId === o.value));
-  const canLink = canManage && !readFailed && need.status === 'open' && links.length < need.headcount;
-  const readyToClose = need.status === 'open' && open === 0 && inProgress === 0;
+  const canLink = canManage && !readFailed && peopleReady && linksState === 'ready' && need.status === 'open' && links.length < need.headcount;
+  const readyToClose = need.status === 'open' && linksState === 'ready' && open === 0 && inProgress === 0;
   return (
     <Drawer open onClose={onClose} nestedOpen={cancelling} title={title}
       subtitle={`${t('crews:manpower.neededByOn', 'Needed by {{date}}', { date: formatDay(need.needed_by) })}${need.note ? ` · ${need.note}` : ''}`}
@@ -103,7 +97,7 @@ const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, title, l
       ) : undefined}>
       <div data-testid={`manpower-need-${need.id}`} className="space-y-6">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
-        {readFailed && <ReadFailed onRetry={onRetry} />}
+        {banner}
         <section aria-label={t('crews:manpower.progressTitle', 'Progress')}>
           {typeof filled === 'number' && filled > 0 && (
             <ProgressBar widthless className="w-full" value={asked > 0 ? (filled / asked) * 100 : 0} tone="success"
@@ -118,7 +112,9 @@ const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, title, l
         </section>
         <section aria-label={t('crews:manpower.people', 'People linked')}>
           <h3 className="mb-3 text-base font-semibold text-foreground">{t('crews:manpower.people', 'People linked')}</h3>
-          {links.length === 0
+          {linksState === 'pending' ? <ListState variant="loading" rows={2} loadingRole="status" />
+            : linksState === 'error' ? null
+            : links.length === 0
             ? <p className="text-sm text-muted-foreground">{t('crews:manpower.nobodyLinked', 'Nobody linked yet')}</p>
             : (
               <ul className="divide-y divide-border border-y border-border">
@@ -137,12 +133,12 @@ const NeedDrawer: React.FC<DrawerProps> = ({ need, figures, readFailed, title, l
             )}
           {canLink && (
             <div className="mt-4">
-              <Combobox id={`manpower-link-${need.id}`} label={t('crews:manpower.linkPerson', 'Link a person')} value={null}
+              <Combobox searchSurface="person-picker" module="crews" id={`manpower-link-${need.id}`} label={t('crews:manpower.linkPerson', 'Link a person')} value={null}
                 loadOptions={async () => linkable} onChange={(v) => void run(() => link.mutateAsync({ needId: need.id, personId: v }), t('crews:manpower.linked', 'Person linked'))}
                 noun={t('crews:personNoun', 'person')} nounPlural={t('crews:personNounPlural', 'people')} />
             </div>
           )}
-          {need.status === 'open' && !canLink && !readFailed && links.length >= need.headcount && (
+          {need.status === 'open' && !canLink && !readFailed && peopleReady && linksState === 'ready' && links.length >= need.headcount && (
             <p className="mt-3 text-sm text-muted-foreground">{t('crews:manpower.allLinked', 'All places have a person. Raise the head count to link more.')}</p>
           )}
         </section>
@@ -165,31 +161,67 @@ export const ManpowerNeeds: React.FC = () => {
   const { t } = useTranslation('crews');
   const needs = useManpowerNeeds();
   const progress = useManpowerProgress();
-  const linksQ = useManpowerLinks();
+  const { values, setFilter } = useUrlFilters(['need']);
+  // A direct link starts both detail reads together. The list only uses progress.
+  const drawerRequested = Boolean(values.need);
+  const linksQ = useManpowerLinks(drawerRequested);
   const positions = useCostDisciplines();
   const projects = useProjectPickerOptions();
-  const people = usePeople();
+  const people = usePeople('active', drawerRequested);
   const can = useCanManageManpower();
   const canManage = can.data === true;
-  const { values, setFilter } = useUrlFilters(['need']);
   const [creating, setCreating] = useState(false);
   const progressBy = useMemo(() => new Map((progress.data ?? []).map((p) => [p.need_id, p])), [progress.data]);
+  const posState = lookupState(positions);
+  const projState = lookupState(projects);
+  const pplState = lookupState(people);
+  const linksState = lookupState(linksQ);
+  const loadingName = t('crews:manpower.nameLoading', 'Loading…');
+  const unavailableName = t('crews:manpower.nameUnavailable', 'Unavailable');
+  const nameOf = (state: ReturnType<typeof lookupState>, found: string | undefined, gone: string) =>
+    state === 'ready' ? found ?? gone : state === 'pending' ? loadingName : unavailableName;
   const peopleById = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, p.name])), [people.data]);
   const peopleOptions: ComboboxOption[] = useMemo(() => (people.data ?? []).map((p) => ({ value: p.id, label: p.name })), [people.data]);
   const linksBy = useMemo(() => {
     const m = new Map<string, { id: string; personId: string; name: string }[]>();
-    for (const l of linksQ.data ?? []) m.set(l.need_id, [...(m.get(l.need_id) ?? []), { id: l.id, personId: l.person_id, name: peopleById.get(l.person_id) ?? '—' }]);
+    for (const link of linksQ.data ?? []) {
+      const name = pplState === 'ready' ? peopleById.get(link.person_id) ?? '—'
+        : pplState === 'pending' ? loadingName : unavailableName;
+      const linked = m.get(link.need_id) ?? [];
+      linked.push({ id: link.id, personId: link.person_id, name });
+      m.set(link.need_id, linked);
+    }
     return m;
-  }, [linksQ.data, peopleById]);
+  }, [linksQ.data, peopleById, pplState, loadingName, unavailableName]);
   // A need can point at a position or project that is no longer listed (archived): say so, never a bare dash.
-  const positionName = (id: string) => positions.data?.find((d) => d.id === id)?.name ?? t('crews:manpower.positionGone', 'Position no longer listed');
-  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? t('crews:manpower.projectGone', 'Project no longer listed');
+  const positionName = (id: string) => nameOf(posState, positions.data?.find((d) => d.id === id)?.name, t('crews:manpower.positionGone', 'Position no longer listed'));
+  const projectName = (id: string) => nameOf(projState, projects.data?.find((p) => p.id === id)?.name, t('crews:manpower.projectGone', 'Project no longer listed'));
   const rows = needs.data ?? [];
-  const readFailed = progress.isError || linksQ.isError;
-  const retryReads = () => { if (progress.isError) void progress.refetch(); if (linksQ.isError) void linksQ.refetch(); };
-  const fig = (n: ManpowerNeedRow) => figuresOf(n, progressBy.get(n.id), readFailed || progress.isPending || linksQ.isPending);
-  const anyHidden = !readFailed && rows.some((n) => fig(n).hidden);
   const openNeed = rows.find((n) => n.id === values.need) ?? null;
+  const readFailed = progress.isError || Boolean(openNeed && linksQ.isError);
+  // One recovery for whatever failed: only the failed reads run again.
+  const retryReads = () => {
+    if (progress.isError) void progress.refetch();
+    if (openNeed && linksQ.isError) void linksQ.refetch();
+    if (posState === 'error') void positions.refetch();
+    if (projState === 'error') void projects.refetch();
+    if (openNeed && pplState === 'error') void people.refetch();
+  };
+  const currentReads = openNeed ? [progress, positions, projects, linksQ, people] : [progress, positions, projects];
+  const retrying = currentReads.some((q) =>
+    q.isFetching && (q.isError || (q.isPending && q.isFetched)));
+  const failures = [
+    readFailed && t('crews:manpower.readError', "Couldn't load progress or linked people"),
+    positions.isError && t('crews:manpower.positionError', "Couldn't load position names"),
+    projects.isError && t('crews:manpower.projectError', "Couldn't load project names"),
+    openNeed && people.isError && t('crews:manpower.peopleError', "Couldn't load people's names"),
+  ].filter(Boolean);
+  const banner = (failures.length > 0 || retrying) ? (
+    <ListState quiet variant="error" title={failures.join('. ')} retrying={retrying}
+      retryLabel={t('crews:retry', 'Retry')} onRetry={retryReads} />
+  ) : null;
+  const fig = (n: ManpowerNeedRow) => figuresOf(n, progressBy.get(n.id), progress.isError || progress.isPending);
+  const anyHidden = !progress.isError && rows.some((n) => fig(n).hidden);
   const columns: Column<ManpowerNeedRow>[] = [
     { key: 'position', header: t('crews:manpower.position', 'Position'), kind: 'primary', rowHeader: true, cell: (n) => positionName(n.discipline_id),
       secondaryCell: (n) => projectName(n.project_id) },
@@ -206,7 +238,7 @@ export const ManpowerNeeds: React.FC = () => {
         <CardHead id="manpower-title" actions={canManage ? <Button variant="outline" size="sm" onClick={() => setCreating(true)}><Icon name="plus" />{t('crews:manpower.new', 'Record a need')}</Button> : undefined}>
           {t('crews:manpower.title', 'Manpower needs')}
         </CardHead>
-        {readFailed && <ReadFailed onRetry={retryReads} className="border-b border-border px-4 py-3" />}
+        {!openNeed && banner && <div className="border-b border-border px-4 py-3">{banner}</div>}
         {needs.isPending ? <CardPad><ListState variant="loading" shape="table" rows={3} /></CardPad> : needs.isError ? (
           <CardPad><ListState variant="error" title={t('crews:manpower.error', "Couldn't load manpower needs")} onRetry={() => void needs.refetch()} retryLabel={t('crews:retry', 'Retry')} /></CardPad>
         ) : (
@@ -229,7 +261,7 @@ export const ManpowerNeeds: React.FC = () => {
                 </div>
               );
             }}
-            rowLabel={(n) => t('crews:manpower.openRow', 'Open the need for {{position}}', { position: positionName(n.discipline_id) })}
+            rowLabel={(n) => posState === 'ready' ? t('crews:manpower.openRow', 'Open the need for {{position}}', { position: positionName(n.discipline_id) }) : t('crews:manpower.openRowPlain', 'Open this need')}
             state={rows.length === 0 ? 'empty' : undefined}
             emptyTitle={t('crews:manpower.empty', 'No manpower needs yet')}
             emptySub={canManage ? undefined : t('crews:manpower.emptyReader', 'A project manager or the people team records the positions a site needs.')}
@@ -239,9 +271,9 @@ export const ManpowerNeeds: React.FC = () => {
         {anyHidden && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{t('crews:manpower.countsHidden', 'Filled and in progress are shown to the people team and to the roles that read the clearance checklist.')}</p>}
       </Card>
       {openNeed && (
-        <NeedDrawer key={openNeed.id} need={openNeed} figures={fig(openNeed)} readFailed={readFailed}
+        <NeedDrawer key={openNeed.id} need={openNeed} figures={fig(openNeed)} readFailed={readFailed} peopleReady={pplState === 'ready'} linksState={linksState} banner={banner}
           title={`${positionName(openNeed.discipline_id)} · ${projectName(openNeed.project_id)}`}
-          links={linksBy.get(openNeed.id) ?? []} peopleOptions={peopleOptions} canManage={canManage} onRetry={retryReads} onClose={() => setFilter('need', '')} />
+          links={linksBy.get(openNeed.id) ?? []} peopleOptions={peopleOptions} canManage={canManage} onClose={() => setFilter('need', '')} />
       )}
       {creating && <ManpowerNeedForm onClose={() => setCreating(false)} />}
     </section>

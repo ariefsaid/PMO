@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
+import { chooseOption } from '../helpers';
 
 test.setTimeout(240_000);
 
@@ -50,8 +51,8 @@ test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperles
     // 1. The storekeeper sends the transfer from the keeperless source.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${from.code} - ${from.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${to.code} - ${to.name}` });
+    await chooseOption(page, page, /From warehouse/, `${from.code} - ${from.name}`, from.name);
+    await chooseOption(page, page, /To warehouse/, `${to.code} - ${to.name}`, to.name);
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
     await page.getByRole('option', { name: new RegExp(item.code) }).click();

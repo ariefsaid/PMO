@@ -38,6 +38,8 @@ export interface DocumentRepository {
   transition(id: string, status: DocStatus): Promise<void>;
   /** Hard-delete a document (Admin-only in the FE gate). */
   delete(id: string): Promise<void>;
+  /** Discard the caller's own Draft that has no file, no Microsoft link and no revision (the failed-upload clean-up). */
+  discardEmptyDraft(id: string): Promise<void>;
   /** Prepare a signed upload URL for a Draft document (DAL fetches row internally). */
   prepareUpload(docId: string, fileName: string): Promise<{ signedUrl: string; path: string; oldPath: string | null }>;
   /** Confirm upload by updating file_path on the document row. */

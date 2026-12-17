@@ -110,6 +110,8 @@ export function HydratedPrimitive({
       const columns: Column<Record<string, unknown>>[] =
         panel.compiledQuery.resolvedSelect.map((col) => ({
           key: col,
+          // A saved view has no column kinds: the name column is the one that takes the free width.
+          ...(/^(name|title)$/i.test(col) ? { kind: 'primary' as const } : {}),
           header: t(`viewBuilder:fieldLabels.${col}`, humaniseColumnHeader(col).replace(/^./, (letter) => letter.toUpperCase())),
           cell: (row) => formatPrimitiveCellValue(row[col]),
         }));

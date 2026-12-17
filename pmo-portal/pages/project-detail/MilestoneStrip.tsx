@@ -1,3 +1,4 @@
+import { LifecycleStepCard } from '@/src/components/blocks/LifecycleStepper';
 import { Menu } from '@/src/components/shadcn/menu';
 import { menuItemClass, menuItemDanger, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { Input } from '@/src/components/shadcn/input';
@@ -10,6 +11,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { FramedList, FramedProgressRow } from '@/src/components/blocks/FramedList';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMilestones, useMilestoneMutations } from '@/src/hooks/useMilestones';
@@ -270,7 +272,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                   )}
                 </>
               ) : (
-                <div className="flex flex-col divide-y divide-border/70 rounded-md border border-border">
+                <FramedList aria-label={t('projectDetail.milestones.heading', 'Delivery phases')} className="flex flex-col divide-border/70">
                   {all.map((milestone) => (
                     <MilestoneMobileRow
                       key={milestone.id}
@@ -283,7 +285,7 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                       onDelete={() => setDeleteTarget(milestone)}
                     />
                   ))}
-                </div>
+                </FramedList>
               )}
             </li>
             {isDesktop && (
@@ -299,13 +301,14 @@ const MilestoneStrip: React.FC<MilestoneStripProps> = ({ projectId, compactWhenE
                     breakpoint, so the name column always gets >= `MIN_CARD_WIDTH` regardless of the
                     record layout it's embedded in — DESIGN.md "narrow cards: stack secondary metrics
                     rather than squeezing the title" (this file's card keeps % beside the name, so the
-                    floor guarantees room for both instead of stacking). `MIN_CARD_WIDTH` (220px) covers
+                    floor guarantees room for both instead of stacking). The card floor (264px, wider than the 220px the
+                    older, narrower type needed: Inter's "100%" at 23px bold and its words run wider) covers
                     card padding (24px) + the ⋯ menu column (40px) + the reserved % column (52px),
                     leaving >=100px for the name — enough for the longest seeded word
                     ("Commissioning", ~95px at 12px font-semibold) to never need a mid-word break. */}
                 <div
                   data-testid="milestone-card-grid"
-                  className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3"
+                  className="grid grid-cols-[repeat(auto-fit,minmax(264px,1fr))] gap-3"
                 >
                   {all.map((milestone) => (
                     <MilestonePhaseCard
@@ -408,17 +411,30 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
     : null;
 
   return (
-    <div
-      className={`grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 ${isCurrent ? 'bg-primary/[0.04] ring-1 ring-primary/15' : ''}`}
-    >
-      <div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+    <FramedProgressRow current={isCurrent} progress={<div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
         <span
           data-testid="milestone-mobile-fill"
           className={`block h-full ${fillClass(milestone, isCurrent, today)}`}
           style={{ width: percentStyle(clampPct(milestone.effective_pct)) }}
         />
-      </div>
-
+      </div>} actions={<>
+        {canDelete && <Button variant="ghost" size="sm" aria-label={`${t('projectDetail.milestones.deleteMilestone', 'Delete phase')} ${milestone.name}`} onClick={onDelete}>
+          {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
+        </Button>}
+        <span className="text-[14px] font-bold tabular text-foreground">{pct(milestone.effective_pct)}</span>
+        {canEdit && (
+          <button
+            type="button"
+            aria-label={t('projectDetail.milestones.editProgressForName', 'Edit progress for {{name}}', {
+              name: milestone.name,
+            })}
+            className="touch-target inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary-text hover:underline"
+            onClick={onEdit}
+          >
+            {t('projectDetail.milestones.edit', 'Edit')}
+          </button>
+        )}
+    </>}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className={`text-sm font-semibold ${overdue ? 'text-warning-foreground' : 'text-foreground'}`}>
@@ -449,26 +465,7 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
           )}
         </div>
       </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        {canDelete && <Button variant="ghost" size="sm" aria-label={`${t('projectDetail.milestones.deleteMilestone', 'Delete phase')} ${milestone.name}`} onClick={onDelete}>
-          {t('projectDetail.milestones.deleteMilestone', 'Delete phase')}
-        </Button>}
-        <span className="text-[14px] font-bold tabular text-foreground">{pct(milestone.effective_pct)}</span>
-        {canEdit && (
-          <button
-            type="button"
-            aria-label={t('projectDetail.milestones.editProgressForName', 'Edit progress for {{name}}', {
-              name: milestone.name,
-            })}
-            className="touch-target inline-flex min-h-8 items-center rounded-sm text-sm font-semibold text-primary-text hover:underline"
-            onClick={onEdit}
-          >
-            {t('projectDetail.milestones.edit', 'Edit')}
-          </button>
-        )}
-      </div>
-    </div>
+    </FramedProgressRow>
   );
 };
 
@@ -549,12 +546,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
   };
 
   return (
-    <section
-      aria-current={isCurrent ? 'step' : undefined}
-      className={`relative min-w-0 rounded-md border bg-background/60 p-3 ${
-        isCurrent ? 'border-primary/30 ring-1 ring-primary/15' : 'border-border'
-      }`}
-    >
+    <LifecycleStepCard current={isCurrent}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <MilestonePhaseHeader
@@ -664,7 +656,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
           {inputError && <span className="text-sm text-destructive">{inputError}</span>}
         </div>
       )}
-    </section>
+    </LifecycleStepCard>
   );
 };
 

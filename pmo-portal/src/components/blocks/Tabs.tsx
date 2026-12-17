@@ -58,6 +58,8 @@ export interface TabsProps<V extends string = string> {
   showZeroCounts?: boolean;
   /** Render the built-in left/right overflow scroll cues (default true). */
   showScrollCue?: boolean;
+  /** The surface the strip sits on, so the scroll cues match it (default: the page canvas). */
+  cueSurface?: 'canvas' | 'card';
 }
 
 const sectionTrackClass = 'flex h-11 min-w-0 snap-x snap-mandatory flex-nowrap justify-start gap-0.5 overflow-x-auto whitespace-nowrap border-b border-border [&>a]:snap-start';
@@ -113,6 +115,7 @@ export function Tabs<V extends string = string>({
   semantics = 'tabs',
   showZeroCounts = true,
   showScrollCue = true,
+  cueSurface = 'canvas',
 }: TabsProps<V>) {
   const isToggle = semantics === 'toggle';
   const segmented = variant === 'pill';
@@ -121,6 +124,8 @@ export function Tabs<V extends string = string>({
   const stripWidth = useRef<number | null>(null);
   const revealActive = useRef<() => void>(() => {});
   const [overflow, setOverflow] = useState({ left: false, right: false });
+  // The cue covers the whole tab it overlaps, so no tab shows as a half-word beside an arrow.
+  const [cueWidths, setCueWidths] = useState({ left: 44, right: 44, leftCut: false, rightCut: false });
   // Base UI scrolls the initial composite item while registering it. Select after
   // registration, leaving this strip's own targeted reveal to handle deep links.
   const [registered, setRegistered] = useState(false);
@@ -132,6 +137,18 @@ export function Tabs<V extends string = string>({
     const left = list.scrollLeft > 2;
     const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 2;
     setOverflow((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    // A strip that fits has no cut tab to cover, so it reads no geometry.
+    const track = left || right ? list.getBoundingClientRect() : null;
+    if (track && track.right > track.left) {
+      const bounds = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"], button')).filter((tab) => tab.getAttribute('aria-selected') !== 'true' && tab.getAttribute('aria-pressed') !== 'true').map((tab) => tab.getBoundingClientRect());
+      // Only a tab the strip itself cuts off is covered; a whole tab stays readable.
+      const leftPartial = bounds.find((rect) => rect.left < track.left - 1 && rect.right > track.left + 1);
+      const rightPartial = bounds.find((rect) => rect.left < track.right - 1 && rect.right > track.right + 1);
+      const lw = leftPartial ? Math.max(32, Math.ceil(leftPartial.right - track.left)) : 44;
+      const rw = rightPartial ? Math.max(32, Math.ceil(track.right - rightPartial.left)) : 44;
+      const leftCut = Boolean(leftPartial), rightCut = Boolean(rightPartial);
+      setCueWidths((c) => (c.left === lw && c.right === rw && c.leftCut === leftCut && c.rightCut === rightCut ? c : { left: lw, right: rw, leftCut, rightCut }));
+    }
   }, []);
 
   useEffect(() => {
@@ -202,29 +219,19 @@ export function Tabs<V extends string = string>({
     list.scrollBy({ left: next - start, behavior: scrollBehavior() });
   };
 
-  const ink = 'hsl(var(--foreground))';
-  const fade = 'var(--space-content-inset)';
-  const edgeMask = overflow.left && overflow.right
-    ? `linear-gradient(to right, transparent, ${ink} ${fade}, ${ink} calc(100% - ${fade}), transparent)`
-    : overflow.left
-      ? `linear-gradient(to right, transparent, ${ink} ${fade})`
-      : overflow.right
-        ? `linear-gradient(to right, ${ink} calc(100% - ${fade}), transparent)`
-        : undefined;
-
   if (isToggle) {
     return (
       <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-3')}>
-        {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="card" onClick={() => nudge(-1)} />}
+        {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="card" className={cueWidths.leftCut ? 'bg-card bg-none' : undefined} width={cueWidths.left} onClick={() => nudge(-1)} />}
         <div
           ref={listRef}
           role="group"
           data-tab-kind="view"
           data-variant={segmented ? 'default' : 'line'}
           aria-label={ariaLabel}
-          style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
+          style={{ scrollPaddingInline: '44px' }}
           className={cn(
-            segmented ? 'inline-flex h-11 w-fit gap-1 rounded-lg bg-muted p-1' : sectionTrackClass,
+            segmented ? 'inline-flex h-8 w-fit gap-0.5 rounded-lg bg-muted p-0.5' : sectionTrackClass,
             'overflow-x-auto snap-x snap-mandatory',
             '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
             className,
@@ -261,7 +268,7 @@ export function Tabs<V extends string = string>({
             return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{btn}</span> : btn;
           })}
         </div>
-        {showScrollCue && overflow.right && <TabScrollCue surface="card" onClick={() => nudge(1)} />}
+        {showScrollCue && overflow.right && <TabScrollCue surface="card" className={cueWidths.rightCut ? 'bg-card bg-none' : undefined} width={cueWidths.right} onClick={() => nudge(1)} />}
       </div>
     );
   }
@@ -269,17 +276,17 @@ export function Tabs<V extends string = string>({
   return (
     <LibraryTabs value={registered ? value : null} onValueChange={(next) => onChange(next as V)} className="contents">
     <div className={cn('relative min-w-0', wrapperClassName ?? 'mb-4')}>
-    {showScrollCue && overflow.left && <TabScrollCue direction="left" surface="canvas" onClick={() => nudge(-1)} />}
+    {showScrollCue && overflow.left && <TabScrollCue direction="left" surface={cueSurface} className={cueWidths.leftCut ? (cueSurface === 'card' ? 'bg-card bg-none' : 'bg-surface-canvas bg-none') : undefined} width={cueWidths.left} onClick={() => nudge(-1)} />}
     <TabsList
       variant={segmented ? 'default' : 'line'}
       data-tab-kind={tabKind}
       ref={listRef}
       aria-label={ariaLabel}
       activateOnFocus
-      style={{ maskImage: showScrollCue ? edgeMask : undefined, scrollPaddingInline: '44px' }}
+      style={{ scrollPaddingInline: '44px' }}
       className={cn(
         // Layout: flex strip, no wrap, gap between tabs
-        segmented ? 'h-11 w-fit justify-start gap-1 p-1 group-data-[orientation=horizontal]/tabs:h-11' : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
+        segmented ? 'h-8 w-fit justify-start gap-0.5 p-0.5 group-data-[orientation=horizontal]/tabs:h-8' : cn(sectionTrackClass, 'w-full p-0 group-data-[orientation=horizontal]/tabs:h-11'),
         // Horizontal scroll-snap strip when tabs exceed container width
         'overflow-x-auto snap-x snap-mandatory',
         // Scrollbar-free (aesthetic — chromeless thin scrollbar on macOS; no layout impact)
@@ -327,7 +334,7 @@ export function Tabs<V extends string = string>({
         return t.wrapperClassName ? <span key={t.value} className={t.wrapperClassName}>{trigger}</span> : trigger;
       })}
     </TabsList>
-    {showScrollCue && overflow.right && <TabScrollCue surface="canvas" onClick={() => nudge(1)} />}
+    {showScrollCue && overflow.right && <TabScrollCue surface={cueSurface} className={cueWidths.rightCut ? (cueSurface === 'card' ? 'bg-card bg-none' : 'bg-surface-canvas bg-none') : undefined} width={cueWidths.right} onClick={() => nudge(1)} />}
     </div>
     </LibraryTabs>
   );
@@ -365,8 +372,11 @@ export function SectionNavigation({ items, ariaLabel, children }: {
       const track = el.getBoundingClientRect();
       if (track.right > track.left) {
         const bounds = Array.from(el.children, (child) => child.getBoundingClientRect());
-        const leftPartial = bounds.find((rect) => rect.left < track.left + 44 && rect.right > track.left + 44);
-        const rightPartial = bounds.find((rect) => rect.left < track.right - 44 && rect.right > track.right - 44);
+        // Scrolling rounds to a device pixel. A fractional overlap at the cue edge
+        // must not turn the arrow into a mask over the entire selected link.
+        const crosses = (edge: number) => bounds.find((rect) => rect.left < edge - 1 && rect.right > edge + 1);
+        const leftPartial = crosses(track.left + 44);
+        const rightPartial = crosses(track.right - 44);
         const left = Math.max(44, Math.ceil((leftPartial?.right ?? track.left + 44) - track.left));
         const right = Math.max(44, Math.ceil(track.right - (rightPartial?.left ?? track.right - 44)));
         setCueWidths((current) => current.left === left && current.right === right ? current : { left, right });

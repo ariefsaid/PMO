@@ -385,7 +385,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
       {odoo && unreachable && <p role="status" className="mb-3 text-sm text-muted-foreground">{t('finance:odooOutcome.offlineAction', 'Odoo is unavailable. You can still view the last data PMO read; no new changes were sent from this screen.')}</p>}
       <FormSection legend={t('financeCopy.paymentDetails', 'Payment details')}>
         <FormGrid>
-          <Combobox
+          <Combobox searchSurface="customer-picker" module="incomingPayments"
             id={customerField.id}
             label={t('financeCopy.customer', "Customer")}
             required
@@ -401,7 +401,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
             loadOptions={loadCustomers}
             noun="customer"
           />
-          <Combobox
+          <Combobox searchSurface="sales-invoice-picker" module="incomingPayments"
             id={salesInvoiceField.id}
             label={t('financeCopy.salesInvoiceOptional', "Sales Invoice (optional)")}
             value={salesInvoiceField.value ?? ''}

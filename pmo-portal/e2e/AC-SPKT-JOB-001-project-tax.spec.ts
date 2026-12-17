@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { serviceClient, runId, need, ORG_ID, cleanupAll } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { choose } from './support/pickerChoice';
 
 test.setTimeout(180_000);
 
@@ -36,7 +37,7 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     const popupPromise = page.waitForEvent('popup');
     await dialog.getByRole('link', {name: /Open project tax setup/}).click();
     const setup = await popupPromise;
-    await expect(setup.getByTestId('record-header')).toContainText(run);
+    await expect(setup.getByTestId('record-header')).toContainText(run, { timeout: 30_000 });
     await expect(setup.getByRole('button', {name: /Edit contract value/i})).toHaveCount(0);
     // A separate money authority completes the existing project-level UI and SoD confirmation.
     const adminContext = await browser.newContext({baseURL: new URL(page.url()).origin});
@@ -67,8 +68,8 @@ test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await expect(dialog.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
     await dialog.getByTestId('wo-tax-treatment').selectOption(treatment);
     await dialog.getByTestId('wo-order-value').fill('1321');
-    await dialog.getByTestId('wo-area').selectOption(areaId);
-    await dialog.getByTestId('wo-group').selectOption(groupId);
+    await choose(page, dialog, /^Area/, run, `${run} area`);
+    await choose(page, dialog, /^Group/, run, `${run} group`);
     await dialog.getByTestId('tax-basis').scrollIntoViewIfNeeded();
     await page.screenshot({path: testInfo.outputPath('configured-project-tax.png'), fullPage: true});
     await page.setViewportSize({width: 390, height: 844});

@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   viewerOpen: vi.fn(),
   createDoc: vi.fn(),
   deleteDoc: vi.fn(),
+  discardDraft: vi.fn(),
   ensureFolder: vi.fn(),
   uploadRecordFile: vi.fn(),
   attachMicrosoftUpload: vi.fn(),
@@ -51,6 +52,7 @@ vi.mock('@/src/lib/repositories', () => ({
     document: {
       create: (...a: unknown[]) => state.createDoc(...a),
       delete: (...a: unknown[]) => state.deleteDoc(...a),
+      discardEmptyDraft: (...a: unknown[]) => state.discardDraft(...a),
       prepareUpload: (...a: unknown[]) => state.prepareUpload(...a),
       confirmUpload: (...a: unknown[]) => state.confirmUpload(...a),
       cleanupObject: (...a: unknown[]) => state.cleanupObject(...a),
@@ -127,6 +129,8 @@ function renderSection(opts: {
   userId?: string;
   documents?: ProjectDocumentRow[];
   folderDoc?: ProjectDocumentRow | null;
+  isPending?: boolean;
+  isError?: boolean;
 } = {}) {
   const {
     role = 'Engineer',
@@ -134,6 +138,8 @@ function renderSection(opts: {
     userId = 'user-pa',
     documents = [],
     folderDoc = null,
+    isPending = false,
+    isError = false,
   } = opts;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const user = {
@@ -156,8 +162,8 @@ function renderSection(opts: {
                 projectId={PROJ_ID}
                 documents={documents}
                 folderDoc={folderDoc}
-                isPending={false}
-                isError={false}
+                isPending={isPending}
+                isError={isError}
                 onRetry={vi.fn()}
               />
             </MemoryRouter>
@@ -168,6 +174,27 @@ function renderSection(opts: {
   );
 }
 
+describe('work order DocumentsSection — totals while the read is pending or failed', () => {
+  it('a successful empty answer still reports zero documents', () => {
+    renderSection({ documents: [] });
+    expect(screen.getByText('0 documents')).toBeInTheDocument();
+  });
+
+  it('a pending read withholds the count, the range and the total', () => {
+    renderSection({ documents: [], isPending: true });
+    expect(screen.queryByText('0 documents')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+
+  it('a failed read withholds the count, the range and the total', () => {
+    renderSection({ documents: [], isError: true });
+    expect(screen.queryByText('0 documents')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+});
+
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   vi.clearAllMocks();
@@ -175,6 +202,7 @@ beforeEach(async () => {
   state.destination = { kind: 'microsoft' };
   state.createDoc.mockResolvedValue(baseDoc());
   state.deleteDoc.mockReset().mockResolvedValue(undefined);
+  state.discardDraft.mockReset().mockResolvedValue(undefined);
   state.ensureFolder.mockResolvedValue({ state: 'created', document_id: 'wo-folder-doc' });
   state.uploadRecordFile.mockResolvedValue({
     drive_id: 'drv-1',
@@ -251,7 +279,7 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     state.destination = { kind: 'private' };
     state.prepareUpload.mockRejectedValueOnce(new Error('storage unreachable'));
     // F3: this is the path that remains when the database refuses to remove the created entry.
-    state.deleteDoc.mockRejectedValueOnce(new Error('permission denied'));
+    state.discardDraft.mockRejectedValueOnce(new Error('permission denied'));
     renderSection({ documents: [] });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Add document' }));
@@ -282,7 +310,8 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     await user.upload(within(dialog).getByLabelText('File'), new File([new Uint8Array([37, 80, 68, 70])], 'plan.pdf', { type: 'application/pdf' }));
     await user.click(within(dialog).getByRole('button', { name: 'Add document' }));
     // the empty Draft is taken away, so the panel gains no entry, and the typed title stays for the retry
-    await waitFor(() => expect(state.deleteDoc).toHaveBeenCalledWith('first'));
+    await waitFor(() => expect(state.discardDraft).toHaveBeenCalledWith('first'));
+    expect(state.deleteDoc).not.toHaveBeenCalled();
     expect(await screen.findAllByText(/no document was added/)).not.toHaveLength(0);
     expect(within(dialog).getByLabelText(/Title/)).toHaveValue('WO Site Sketch');
     await user.click(within(dialog).getByRole('button', { name: 'Add document' }));

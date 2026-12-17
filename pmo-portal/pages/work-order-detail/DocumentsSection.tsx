@@ -1,3 +1,4 @@
+import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useViewerOnDemand } from '@/src/components/documents/viewerContext';
@@ -48,6 +49,8 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
   const { t } = useTranslation('workOrders');
   const currentUserId = useColumnViewerId();
   const viewer = useViewerOnDemand();
+  /** Counts and ranges stay unknown until the read answers, so a pending or failed read never reads as zero. */
+  const settled = !isPending && !isError;
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [filters, setFilters] = useState<ListFilterValues>({});
@@ -159,9 +162,9 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
     <ListPage
       embedded
       title={t('documents.title', 'Documents')}
-      count={documents.length}
+      count={settled ? documents.length : undefined}
       headerSecondaryActions={slot.headerActions}
-      banner={slot.folderTree ? <div className="rounded-lg border border-border">{slot.folderTree}</div> : undefined}
+      banner={slot.folderTree ? <InsetSection as="div" variant="plain" flush>{slot.folderTree}</InsetSection> : undefined}
       searchConfig={{
         value: search,
         onChange: setSearch,
@@ -169,7 +172,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
         ariaLabel: t('documents.search.ariaLabel', 'Search documents'),
         searchSurface: 'work-order-documents',
         module: 'workOrders',
-        resultCount: filtered.length,
+        resultCount: settled ? filtered.length : undefined,
       }}
       filterBuilder={defs.length > 0
         ? <ListFilterChips defs={defs} values={filters} onChange={setFilters} testId="wo-documents-filter-chips" />
@@ -179,7 +182,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
       exportImport={{
         content: <ExportButton rows={filtered} columns={columns} entity={t('documents.title', 'Documents')} disabled={filtered.length === 0} />,
       }}
-      showing={{ shown: filtered.length, total: documents.length }}
+      showing={settled ? { shown: filtered.length, total: documents.length } : undefined}
       desktopToolbarTestId="wo-documents-toolbar"
       mobileToolbarTestId="wo-documents-mobile-toolbar"
     >

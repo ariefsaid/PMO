@@ -26,6 +26,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 |---|---|
 | `decisions.md` | Locked owner rulings. Grep by topic. |
 | `glossary.md` | Domain language. The definition wins when usage conflicts. |
+| [`DESIGN.md`](../DESIGN.md) | Shared visual identity and tokens. |
 | `adr/` | Architecture decisions and their reasons. |
 | `environments.md` | Supabase environments, secrets handling, deploys, branch cleanup. |
 | `money-path-primer.md` | How money flows are built. Read before touching one. |
@@ -33,7 +34,10 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | `burst.md` | How to run many builds at once: builds fan out, tests run once on the integration branch. |
 | `ci-push-rules.md` | The page the pre-push hook makes you read. |
 | `ui-catalog.md` | The five UI tiers and every block and page template. Enforced by `check:catalog` and `check:screen-imports`. |
-| `ux/screen-rules.md` | How a screen is composed. |
+| [`ux/screen-rules.md`](ux/screen-rules.md) | Required content and behaviour for a screen. |
+| [`ux/screen-workflow.md`](ux/screen-workflow.md) | The current screen-owner sequence and authority map for design, rules and library parts. |
+| `ux/evidence-check.md` | The local check that rejects incomplete or stale UX evidence. |
+| `ux/field-bindings.md` | The local check of what each form control stores and where its options come from. |
 | `jtbd.md` | Jobs per role. |
 | `runbooks/` | Operations: client CLI, test runs, incidents, restore, integrations. |
 | `user-guide/` | The published user guide. |

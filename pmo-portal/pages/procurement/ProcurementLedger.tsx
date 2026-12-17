@@ -103,6 +103,15 @@ const LedgerHeader: React.FC<{ translationKey: string; fallback: string }> = ({ 
               : t('procurementLedger.file', 'File');
   return <>{value || fallback}</>;
 };
+/** The record's own external reference; a payment adds the supplier bill it pays under it (stored link only). */
+const ExternalRefCell: React.FC<{ row: LedgerRow }> = ({ row }) => {
+  const { t } = useTranslation(['procurementRecord']);
+  const bill = row.paidBill?.kind === 'named' ? t('procurementRecord:timeline.paysBill', { defaultValue: 'Pays bill {{bill}}', bill: row.paidBill.label })
+    : row.paidBill?.kind === 'unavailable' ? t('procurementRecord:timeline.paysBillUnavailable', 'Bill not available to show') : null;
+  // The bare marker lets the table drop the column when no record carries one (screen rules: no all-blank column).
+  if (!row.externalRef && !bill) return <>—</>;
+  return <>{row.externalRef && <span className="record-id">{row.externalRef}</span>}{bill && <span className="block text-sm text-muted-foreground">{bill}</span>}</>;
+};
 const LedgerTypeLabel: React.FC<{ type: LedgerRow['type'] }> = ({ type }) => {
   const { t } = useTranslation();
   const label = type === 'PR' ? t('procurementLedger.types.purchaseRequest', 'Purchase Request')
@@ -197,9 +206,7 @@ const STATIC_COLUMNS: Column<LedgerRow>[] = [
     key: 'externalRef',
     size: 120,
     header: <LedgerHeader translationKey="procurementLedger.externalRef" fallback="External ref" />,
-    cell: (row) =>
-      // The bare marker lets the table drop the column when no record carries one (screen rules: no all-blank column).
-      row.externalRef ? <span className="record-id">{row.externalRef}</span> : '—',
+    cell: (row) => <ExternalRefCell row={row} />,
   },
   {
     key: 'groupRef',
@@ -637,11 +644,11 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
                 aria-pressed={active}
                 onClick={() => setFilter(chip.value)}
                 className={[
-                  'inline-flex h-7 items-center rounded-full border px-[10px] text-sm font-medium transition-colors',
+                  'inline-flex h-7 items-center rounded-badge border px-[10px] text-sm font-medium transition-colors',
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   active
-                    ? 'border-primary/30 bg-primary/10 text-[hsl(var(--nav-active-text))]'
-                    : 'border-input bg-background text-muted-foreground hover:text-foreground',
+                    ? 'border-border bg-secondary text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground',
                 ]
                   .filter(Boolean)
                   .join(' ')}

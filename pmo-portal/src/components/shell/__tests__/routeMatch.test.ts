@@ -42,7 +42,7 @@ describe('UXS-038 expense breadcrumb labels', () => {
 });
 
 it('names the material request creation screen without a loading crumb', () => {
-  expect(breadcrumbForPath('/material-requests/new').at(-1)).toMatchObject({ i18nKey: 'materialRequests:form.title' });
+  expect(breadcrumbForPath('/material-requests/new').at(-1)).toMatchObject({ i18nKey: 'materialRequests:form.crumb' });
 });
 
 describe('UXS-007 shell label consistency', () => {
@@ -472,6 +472,11 @@ describe('#3093 safety day breadcrumb names the record', () => {
 });
 
 describe('#3281 task page breadcrumb trail', () => {
+  it('a work order that does not exist reads Work orders > Not found, not Projects > Not found', () => {
+    const parts = breadcrumbForPath('/work-orders/missing', undefined, undefined, true);
+    expect(parts.map((part) => part.href ?? part.label)).toEqual(['/work-orders', 'Not found']);
+  });
+
   it('reads Projects > project > SPK > Tasks > task when the task has an SPK, with Tasks linking to /work-orders/:id/tasks', () => {
     const navigate = vi.fn();
     const parts = breadcrumbForPath(

@@ -3,9 +3,11 @@
 // the step shows it and ticks, and the next step's owner finds it waiting in their needs-you list.
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { pickComboboxOption, exactly } from './helpers';
 import { ORG_ID, need, runId, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser } from './support/jobRoleUser';
-import { cleanupBilling, createBillingFixture, raiseClaimAndOpen, setStageTemplate, type BillingFixture } from './support/billingFixture';
+import { cleanupBilling, createBillingFixture, setStageTemplate, type BillingFixture } from './support/billingFixture';
+import { raiseClaimAndOpenViaPicker as raiseClaimAndOpen } from './support/billingClaimPicker';
 
 test.setTimeout(180_000);
 
@@ -51,7 +53,7 @@ test('JOB-BQ11 a step with a required file is refused without it, ticks once att
     await expect(step).not.toContainText(/Completed \d/);
 
     // Attach the file, then the step ticks and shows the file.
-    await step.getByLabel('Document for Survey report').selectOption({ label: fx.documentTitle });
+    await pickComboboxOption(step, page, /^Document for Survey report$/, exactly(fx.documentTitle));
     await step.getByRole('button', { name: 'Attach to Survey report' }).click();
     await expect(step.getByRole('link', { name: fx.documentTitle })).toBeVisible({ timeout: 15_000 });
     await drawer.getByRole('button', { name: 'Complete Joint survey report' }).click();

@@ -14,7 +14,6 @@ import { HELP_URL } from '@/src/lib/legalConfig';
 import { useTheme } from '@/src/hooks/useTheme';
 import { useTextSize, type TextSize } from '@/src/hooks/useTextSize';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
-import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOverlayPortalContainer } from '@/src/hooks/useOverlayPortalContainer';
 
 const SHOW_LEGAL_SUPPORT = false;
@@ -54,7 +53,24 @@ const MyIntegrationsItem: React.FC<{ className: string }> = ({ className }) => {
  */
 const TEXT_SIZES: TextSize[] = ['default', 'large', 'larger'];
 
-export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity = false }) => {
+/** Hands the library's trigger props to the shell's own button, which is in the page before this code loads. */
+const TriggerProps: React.FC<{ props: object; onProps: (props: object | null) => void }> = ({ props, onProps }) => {
+  useLayoutEffect(() => { onProps(props); });
+  useLayoutEffect(() => () => onProps(null), [onProps]);
+  return null;
+};
+
+/** The menu behind the account trigger. `DeferredAccountMenu` owns the trigger button and loads this file on intent. */
+export const AccountMenu: React.FC<{
+  /** The element that holds the shell's trigger button: it tells the popup which modal it belongs to. */
+  containerRef: React.RefObject<HTMLElement | null>;
+  /** The signed-in person's job role or access level, as the trigger shows it. */
+  roleLabel: string | null | undefined;
+  onTriggerProps: (props: object | null) => void;
+  /** `rail`: the sidebar foot. The menu opens upward. */
+  placement?: 'bar' | 'rail';
+}> = ({ containerRef, roleLabel: chipRole, onTriggerProps, placement = 'bar' }) => {
+  const inRail = placement === 'rail';
   const { t } = useTranslation();
   const { currentUser, signOut } = useAuth();
   const { realRole, effectiveRole, canImpersonate, viewAs } = useEffectiveRole();
@@ -66,15 +82,11 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
     Admin: t('admin.roles.admin', 'Admin'),
   };
   const roleName = (role: string | null | undefined) => (role ? roleNames[role] ?? role : role);
-  const jobRoleName = useBuiltInRoleName();
-  // The person's own title is their job role when one is set; the access level is only the fallback (#3094).
-  const chipRole = currentUser?.built_in_role ? jobRoleName(currentUser.built_in_role) : roleName(realRole ?? effectiveRole);
   const { theme, setTheme } = useTheme();
   const { textSize, setTextSize } = useTextSize();
-  const rootRef = useRef<HTMLDivElement>(null);
   const positionerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const portalContainer = useOverlayPortalContainer(rootRef);
+  const portalContainer = useOverlayPortalContainer(containerRef);
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewport, setViewport] = useState(() => typeof window === 'undefined'
     ? { width: 1280, height: 800 }
@@ -112,7 +124,8 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
             : bounds.bottom > viewport.height - padding
               ? viewport.height - padding - bounds.bottom
               : 0;
-          positioner.style.translate = `${horizontalCorrection / zoom}px ${verticalCorrection / zoom}px`;
+          // The positioner cancels the page zoom (index.css), so its offset is in on-screen pixels.
+          positioner.style.translate = `${horizontalCorrection}px ${verticalCorrection}px`;
         });
       });
     };
@@ -143,22 +156,27 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
   const textSizeLabel = (size: TextSize) =>
     size === 'default' ? t('profilePreferences:textSize.default', 'Default') : size === 'large' ? t('profilePreferences:textSize.large', 'Large') : t('profilePreferences:textSize.larger', 'Larger');
 
+  // The library's two focus guards sit after the shell's button, not around it. Tab from the trigger would reach the
+  // first guard, which closes the menu. Focusing the second guard runs the library's own handler for Tab from the
+  // trigger: it moves focus into the open menu.
+  const enterOpenMenuOnTab = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!menuOpen || event.key !== 'Tab' || event.shiftKey) return;
+    // The portal adds its own guards, marked with `data-type`. The trigger's two guards carry no such mark.
+    const guards = event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLElement>(':scope > [data-base-ui-focus-guard]:not([data-type])') ?? [];
+    if (guards.length !== 2) return;
+    event.preventDefault();
+    guards[1].focus();
+  };
+
   return (
-    <div ref={rootRef} className="relative flex shrink-0 items-center">
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger
-          aria-label={t('shell.contextBar.accountMenu', 'Account menu')}
-          className={cn('touch-target inline-flex h-auto min-h-11 min-w-11 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border border-transparent bg-card py-1 pl-1.5 pr-2.5 hover:bg-accent', showIdentity && 'w-full max-w-full')}
-        >
-          <Avatar name={currentUser?.full_name} decorative fallback="U" />
-          <span className={cn('min-w-0 flex-col items-start leading-tight', showIdentity ? 'flex flex-1' : 'hidden max-w-[160px] sm:flex')}>
-            <span className="block max-w-full break-words text-control font-semibold">{currentUser?.full_name}</span>
-            <span className="break-words text-control leading-tight text-muted-foreground">{chipRole}</span>
-          </span>
-          <Icon name="chev" className={cn('rotate-90 text-muted-foreground [&_svg]:size-3.5', showIdentity ? 'block' : 'hidden sm:block')} />
-        </Menu.Trigger>
+          onKeyDown={enterOpenMenuOnTab}
+          render={(props) => <TriggerProps props={props} onProps={onTriggerProps} />}
+        />
         <Menu.Portal container={portalContainer}>
-          <Menu.Positioner ref={positionerRef} side="bottom" align="end" sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
+          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
             <Menu.Popup
               ref={menuRef}
               aria-label={t('shell.contextBar.accountMenu', 'Account menu')}
@@ -273,6 +291,5 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-    </div>
   );
 };

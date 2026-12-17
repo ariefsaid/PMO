@@ -42,6 +42,8 @@ for (const locale of ['en', 'id'] as const) test(`@layout #1791/#2497: at 1440px
     // The list groups its rows by next step: a group heading row spans the table, so only rows with a cell per column count.
     const rowEls = Array.from(table.querySelectorAll<HTMLElement>('tbody tr')).filter((tr) => tr.children.length === heads.length);
     const col = (key: string) => heads.findIndex((h) => h.dataset.colKey === key);
+    const missing = ['project', 'owner', 'value', 'stage'].filter((key) => col(key) < 0);
+    if (missing.length) throw new Error(`these columns are not in the table header: ${missing.join(', ')}; the header has: ${heads.map((h) => h.dataset.colKey ?? 'actions').join(', ')}`);
     // Every cell in these columns holds its text whole: nothing clipped sideways, no ellipsis.
     const clipped = (key: string) => rowEls.filter((tr) => {
       const cell = tr.children[col(key)] as HTMLElement;

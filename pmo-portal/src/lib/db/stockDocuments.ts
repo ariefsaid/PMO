@@ -209,6 +209,53 @@ export interface IssueLineRow {
   boq: { item_code: string; description: string } | null;
   document: { id: string; number: string; occurred_on: string; warehouse_id: string; work_order_id: string | null };
 }
+export interface IssueLinePageFilter {
+  projectId: string;
+  /** Issue number, material code or material name contains this text (case-insensitive), matched on the server. */
+  search?: string;
+  /** Only these lines (the labels of what the form already holds). A line that is no longer eligible is absent. */
+  ids?: string[];
+  /** Keyset cursor: only lines with an id below this one (the last id of the previous page). */
+  afterId?: string | null;
+  pageSize?: number;
+}
+export interface IssueLinePage { rows: IssueLineRow[]; hasMore: boolean; nextCursor: string | null }
+
+const ISSUE_LINE_COLUMNS = (inner: 'document' | 'item') =>
+  `id, item_id, quantity, boq_item_id, item:stock_items${inner === 'item' ? '!inner' : ''}(code,name,unit:stock_units(code)), boq:boq_items(item_code,description), document:stock_documents!inner(id,number,occurred_on,warehouse_id,work_order_id,kind,status,project_id)`;
+
+/**
+ * One bounded page of the posted issue lines of one project, searched and paged on the server (#3558). Eligibility is fixed
+ * here and never widens: issue documents, Posted, this project. The page is keyed on the line id (descending), not on date or
+ * number, so a line is never skipped between pages. A search matches the issue number or the material code and name. Those are
+ * two reads, because one filter cannot span two embedded records, and their union is cut back to one page.
+ */
+export async function listProjectIssueLinesPage(f: IssueLinePageFilter): Promise<IssueLinePage> {
+  if (f.ids && f.ids.length === 0) return { rows: [], hasMore: false, nextCursor: null };
+  const pageSize = Math.min(50, Math.max(1, Math.trunc(f.pageSize ?? 20)));
+  const limit = f.ids ? Math.min(50, f.ids.length) : pageSize;
+  // PostgREST filter syntax: strip the separators a typed term could smuggle in.
+  const term = (f.search ?? '').trim().replace(/[,()%*]/g, ' ').trim();
+  const read = async (mode: 'all' | 'number' | 'item'): Promise<IssueLineRow[]> => {
+    let q = supabase.from('stock_document_lines').select(ISSUE_LINE_COLUMNS(mode === 'item' ? 'item' : 'document'))
+      .eq('document.kind', 'issue').eq('document.status', 'Posted').eq('document.project_id', f.projectId);
+    if (f.ids) q = q.in('id', f.ids);
+    if (f.afterId) q = q.lt('id', f.afterId);
+    if (mode === 'number') q = q.ilike('document.number', `%${term}%`);
+    if (mode === 'item') q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`, { referencedTable: 'item' });
+    const { data, error } = await q.order('id', { ascending: false }).limit(limit);
+    if (error) throw toAppError(error);
+    return ((data ?? []) as unknown as IssueLineRow[]).map((l) => ({ ...l, quantity: String(l.quantity) }));
+  };
+  const reads = term && !f.ids ? await Promise.all([read('number'), read('item')]) : [await read('all')];
+  const merged = new Map<string, IssueLineRow>();
+  for (const r of reads.flat()) merged.set(r.id, r);
+  const sorted = [...merged.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+  const rows = sorted.slice(0, limit);
+  const hasMore = !f.ids && (sorted.length > limit || reads.some((r) => r.length === limit));
+  return { rows, hasMore, nextCursor: hasMore && rows.length ? rows[rows.length - 1].id : null };
+}
+
 /** Posted issue lines of one project: what a Return may cite. Explicit columns only (no `unit_cost`). */
 export async function listProjectIssueLines(projectId: string): Promise<IssueLineRow[]> {
   const { data, error } = await supabase

@@ -49,6 +49,7 @@ export interface UserDirectoryProps {
   onRetry: () => void;
   /** True while a page/search change is in flight; the previous page stays visible. */
   busy?: boolean;
+  resultsPending?: boolean;
   canManage: boolean;
   canDisable: boolean;
   currentUserId: string | undefined;
@@ -107,6 +108,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   state,
   onRetry,
   busy = false,
+  resultsPending = false,
   canManage,
   canDisable,
   currentUserId,
@@ -337,6 +339,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   return (
     <div className="min-w-0">
     <ListPage
+      resultsPending={resultsPending}
       title={title ?? (embedded ? t('admin.nav.users', 'Users') : t('admin.users.allUsers', 'All users'))}
       headingLevel={embedded ? 1 : 2}
       count={state === undefined ? total : undefined}
@@ -367,7 +370,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       mobileToolbarTestId="admin-users-toolbar"
       desktopToolbarTestId="admin-users-toolbar"
     >
-        {state === 'loading' && <ListState variant="loading" shape="table" columns={7} rows={6} />}
+        {(state === 'loading' || (state === undefined && resultsPending && !rows.length)) && <ListState variant="loading" shape="table" columns={7} rows={6} />}
 
         {state === 'error' && (
           <ListState
@@ -388,7 +391,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
           />
         )}
 
-        {state === undefined && (
+        {state === undefined && (!resultsPending || rows.length > 0) && (
           <>
             {focus && (
               <div role="status" data-testid="admin-users-focus" className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-3 py-2 text-sm">
@@ -432,8 +435,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
                 tableId="adminusers-table"
               />
             </div>
-            <PaginationFooter total={total} shown={rows.length} pagination={{ page, pageSize, onPageChange,
-              onPageSizeChange, pageSizes: [10, 25, 50], disabled: busy, statusTestId: 'admin-users-range' }} />
+            {!resultsPending && <PaginationFooter total={total} shown={rows.length} pagination={{ page, pageSize, onPageChange,
+              onPageSizeChange, pageSizes: [10, 25, 50], disabled: busy, statusTestId: 'admin-users-range' }} />}
           </>
         )}
     </ListPage>

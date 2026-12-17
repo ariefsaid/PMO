@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -96,15 +97,15 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     projectId,
     workOrderId,
   });
-  const { data, isPending, isError, refetch } = list;
+  const { data, isPending, isError, isPlaceholderData, refetch } = list;
   const workOrders = useProjectWorkOrders(scope?.projectId ?? '', Boolean(scope?.projectId));
   const workOrderLabels = useMemo(() => new Map((workOrders.data ?? []).map((workOrder) => [
     workOrder.id,
     workOrder.wo_number ? `${workOrder.wo_number} · ${workOrder.title}` : workOrder.title,
   ])), [workOrders.data]);
   useEffect(() => {
-    onCountChange?.(allTotal ?? null);
-  }, [allTotal, onCountChange]);
+    onCountChange?.(isPlaceholderData ? null : allTotal ?? null);
+  }, [allTotal, isPlaceholderData, onCountChange]);
   const rows = data?.rows;
   const total = data?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
@@ -113,9 +114,9 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   // identity changes every render by design (URL-backed filter setters are render-local); the
   // guard stops the write once page ≤ lastPage, so a per-render re-run is harmless.
   useEffect(() => {
-    if (data && page > lastPage) setPage(lastPage, { replace: true });
+    if (data && !isPlaceholderData && page > lastPage) setPage(lastPage, { replace: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- setPage's identity changes every render by design (URL-backed filter setters are render-local); the guard stops the write once page ≤ lastPage, so a per-render re-run is harmless.
-  }, [data, page, lastPage]);
+  }, [data, isPlaceholderData, page, lastPage]);
 
   // Modal: null = closed; { incident: null } = create; { incident } = edit.
   const [formTarget, setFormTarget] = useState<{ incident: IncidentRow | null } | null>(null);
@@ -132,11 +133,11 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const canRowWrite = canEdit || canTransition || canDelete;
 
   // ── States ──────────────────────────────────────────────────────────────
-  const state: 'loading' | 'empty' | 'error' | undefined = isPending
+  const state: 'loading' | 'empty' | 'error' | undefined = isPending || (isPlaceholderData && !rows?.length)
     ? 'loading'
     : isError || !data
       ? 'error'
-      : allTotal === 0
+      : !isPlaceholderData && allTotal === 0
         ? 'empty'
         : undefined;
 
@@ -153,8 +154,13 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     ...incidentGroupOptions(t),
     ...(scope?.projectId ? [{ value: 'workOrder', label: `${t('groupBy.label', { defaultValue: 'Group by' })}: ${t('groupBy.workOrder', 'SPK')}` }] : []),
   ], [scope?.projectId, t]);
+  // Not yet answered, failed, or answered without this record: three different words, never a raw id.
+  const recovery = lookupRecovery(workOrders);
+  const missingWorkOrderLabel = workOrders.isError ? t('groupBy.unavailable', 'SPK unavailable')
+    : workOrders.isPending ? t('groupBy.loading', 'Loading SPK…')
+    : t('groupBy.notFound', 'SPK not found');
   const groupOf = (mode: string, i: IncidentRow): string => mode === 'workOrder'
-    ? (i.work_order_id ? workOrderLabels.get(i.work_order_id) ?? t('groupBy.unavailable', 'SPK unavailable') : t('groupBy.noWorkOrder', 'No SPK'))
+    ? (i.work_order_id ? workOrderLabels.get(i.work_order_id) ?? missingWorkOrderLabel : t('groupBy.noWorkOrder', 'No SPK'))
     : incidentGroupOf(mode, i, tStatus, assigneeName) ?? '';
 
   // One active view: a workflow state, the overdue segment, or the whole list. The strip's pill
@@ -226,6 +232,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
   return (
     <ListPage
+      resultsPending={isPlaceholderData}
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
       // Inside a project the list IS that project's incidents (AC-3283); inside one SPK it is the SPK's,
@@ -331,6 +338,15 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           module="incidents"
 
         />
+      )}
+
+      {state === undefined && groupMode === 'workOrder' && recovery.visible && (
+        <div role="status" className="flex items-center gap-2 px-1 pb-2 text-sm text-muted-foreground">
+          <span>{recovery.retrying ? t('groupBy.loading', 'Loading SPK…') : t('groupBy.loadFailed', "Couldn't load SPK names.")}</span>
+          <Button variant="outline" size="sm" {...recovery.button}>
+            {t('groupBy.retry', 'Retry')}
+          </Button>
+        </div>
       )}
 
       {state === undefined && (

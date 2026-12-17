@@ -143,7 +143,8 @@ describe('planner phase vocabulary', () => {
       await user.type(within(createDialog).getByRole('textbox', { name: words.nameLabel }), 'Engineering design');
       await user.click(within(createDialog).getByRole('button', { name: words.createAction }));
       expect(milestoneMutations.create.mutateAsync).toHaveBeenCalledTimes(1);
-      expect(await screen.findByText(words.createdToast)).toBeInTheDocument();
+      // The notice follows the save by more than the 1 s default on a loaded CI runner (dev run of 17 Dec).
+      expect(await screen.findByText(words.createdToast, undefined, { timeout: 5_000 })).toBeInTheDocument();
       expect(empty.container).not.toHaveTextContent(/milestone|tonggak/i);
 
       empty.unmount();

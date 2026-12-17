@@ -78,8 +78,9 @@ describe('ContextBar', () => {
     renderBar();
     const trigger = screen.getByRole('button', { name: /command palette/i });
     expect(trigger.className.split(/\s+/)).toContain('px-3');
-    expect(trigger.className.split(/\s+/)).toContain('min-h-11');
-    expect(trigger.className.split(/\s+/)).toContain('max-[1101px]:min-w-11');
+    expect(trigger.className.split(/\s+/)).toContain('min-h-8');
+    expect(trigger.className.split(/\s+/)).toContain('pointer-coarse:min-h-11');
+    expect(trigger.className.split(/\s+/)).toContain('max-[1101px]:min-w-8');
     expect(trigger).toHaveAttribute('aria-keyshortcuts');
     await userEvent.click(trigger);
     expect(onOpenPalette).toHaveBeenCalled();
@@ -136,7 +137,7 @@ describe('ContextBar — unified account menu', () => {
       if (innerHeight) Object.defineProperty(window, 'innerHeight', innerHeight);
     }
   });
-  it('AC-ACCT-005 corrects the account menu position when page zoom outgrows its portal geometry', async () => {
+  it('AC-ACCT-005 moves a larger-text account menu back inside the window, in on-screen pixels (its positioner is not zoomed)', async () => {
     const innerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
     const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
     const originalRect = HTMLElement.prototype.getBoundingClientRect;
@@ -154,7 +155,7 @@ describe('ContextBar — unified account menu', () => {
       await userEvent.click(screen.getByRole('menuitemradio', { name: /^larger$/i }));
 
       const menu = screen.getByRole('menu');
-      await waitFor(() => expect(menu.parentElement).toHaveStyle({ translate: '-62.6px -60.4px' }));
+      await waitFor(() => expect(menu.parentElement).toHaveStyle({ translate: '-78.25px -75.5px' }));
     } finally {
       vi.restoreAllMocks();
       if (innerWidth) Object.defineProperty(window, 'innerWidth', innerWidth);

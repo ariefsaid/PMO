@@ -2,10 +2,13 @@ import React from 'react';
 import { cn } from '@/src/lib/ui/cn';
 import { FigureContent } from '@/src/components/blocks/figures/FigureContent';
 import { useFigureReport, type HiddenFigure } from '@/src/components/blocks/figures/useFigureScope';
+import { Icon } from '@/src/components/blocks/Icon';
+import { ICON_TONE } from '@/src/components/blocks/figures/iconTone';
 import type { StatTile } from '@/src/components/blocks/figures/StatTiles';
+import { figureBandColumns } from './figureBandColumns';
 
 export const LIST_BAND_CLASS = 'grid min-w-0 grid-cols-2 border-b sm:grid-flow-col sm:grid-cols-none sm:auto-cols-[minmax(0,1fr)]';
-export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-center gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
+export const LIST_BAND_CELL_CLASS = 'relative flex min-h-[55px] min-w-0 flex-col justify-start gap-0.5 border-r bg-card px-3 py-1.5 text-left last:border-r-0';
 export const LIST_BAND_VALUE_CLASS = 'whitespace-nowrap text-xl font-semibold tabular-nums';
 
 /** The same joined frame for custom figure cells that need richer content. */
@@ -15,12 +18,58 @@ export function ListFigureBandFrame({ as: Element = 'div', framed = false, class
 
 /** A clipped outer frame for a figure band with optional toolbar or other content. */
 export function FigureBandPanel({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-hidden rounded-lg border border-border bg-card">{children}</div>;
+  return <div className="overflow-hidden rounded-card border border-border bg-card">{children}</div>;
+}
+
+/** The cells a grid draws: its element children, looking through wrappers that take no box of their own. */
+function bandCells(element: Element): Element[] {
+  return [...element.children].flatMap((child) => {
+    const display = getComputedStyle(child).display;
+    if (display === 'none') return [];
+    return display === 'contents' ? bandCells(child) : [child];
+  });
+}
+
+/**
+ * A grid of figure cells whose columns follow the number of cells it holds, so a wide screen never leaves a cell alone on a
+ * row beside an empty band. The count is read from the drawn cells, because the groups are separate parts that each add
+ * their own. Phone and tablet: two columns, an odd last cell spans both.
+ */
+export function FigureBandGrid({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = React.useState<{ columns: number; lastSpan: number; odd: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    let last: Element | undefined;
+    const measure = () => {
+      const cells = bandCells(element);
+      last?.removeAttribute('data-band-last');
+      last = cells[cells.length - 1];
+      last?.setAttribute('data-band-last', '');
+      const next = { ...figureBandColumns(cells.length), odd: cells.length % 2 === 1 };
+      setLayout((current) => (current && current.columns === next.columns && current.lastSpan === next.lastSpan && current.odd === next.odd ? current : next));
+    };
+    measure();
+    if (typeof MutationObserver === 'undefined') return undefined;
+    const observer = new MutationObserver(measure);
+    observer.observe(element, { childList: true, subtree: true });
+    return () => { observer.disconnect(); last?.removeAttribute('data-band-last'); };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-figure-band
+      {...props}
+      style={layout ? ({ '--band-cols': layout.columns, '--band-last': layout.lastSpan, '--band-last-phone': layout.odd ? 2 : 1 } as React.CSSProperties) : undefined}
+      className={cn('grid min-w-0 grid-cols-2 sm:grid-flow-row! max-lg:[&>[data-band-last]]:col-span-(--band-last-phone)', layout ? 'lg:grid-cols-[repeat(var(--band-cols),minmax(0,1fr))]! lg:[&>[data-band-last]]:col-span-(--band-last)' : 'sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]!', className)}
+    >{children}</div>
+  );
 }
 
 /** A shared responsive row for multiple figure groups. */
 export function ListFigureBandComposition({ children }: { children: React.ReactNode }) {
-  return <div data-testid="list-page-figure-cards" className="grid grid-cols-2 sm:grid-flow-col sm:grid-cols-none sm:auto-cols-fr">{children}</div>;
+  return <FigureBandGrid data-testid="list-page-figure-cards" className="[&>*]:border-b">{children}</FigureBandGrid>;
 }
 export interface ListBandItem extends StatTile {
   key: React.Key;
@@ -40,18 +89,27 @@ export function ListFigureBand({ items, className, framed = false }: { items: Li
   })), items.filter((item) => item.help && !unknown(item)).map((item) => ({ label: typeof item.label === 'string' ? item.label : '', text: item.help! })));
   const visible = inScope ? items.filter((item) => !unknown(item)) : items;
   if (!visible.length) return null;
-  return <ListFigureBandFrame data-testid="list-figure-band" className={className} framed={framed}>
-    {visible.map((item) => {
+  // Cells never cut their text and never leave one cell alone on a row: the columns are chosen from the count.
+  // Phone: always two columns, so the figures stay short and the first record stays on screen; an odd count lets
+  // the last cell span both columns instead of standing alone. Wide: one row up to six cells, then even rows.
+  const count = visible.length;
+  const wideColumns = count <= 6 ? count : Math.ceil(count / 2);
+  const phoneColumns = 2;
+  const lastSpansPhone = count % 2 === 1;
+  return <ListFigureBandFrame data-testid="list-figure-band" className={cn('border-b-0 grid-cols-[repeat(var(--band-phone),minmax(0,1fr))]! sm:grid-flow-row! sm:grid-cols-[repeat(var(--band-wide),minmax(0,1fr))]!', className)} style={{ '--band-phone': phoneColumns, '--band-wide': wideColumns } as React.CSSProperties} framed={framed}>
+    {visible.map((item, index) => {
+      const span = lastSpansPhone && index === count - 1 && 'max-sm:col-span-2';
       const content = <>
+        {item.iconName && <span aria-hidden className={cn('absolute left-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[item.iconTone ?? 'info'])}><Icon name={item.iconName} /></span>}
         <span className="text-label font-normal text-muted-foreground">{item.label}</span>
-        <span tabIndex={item.onClick ? undefined : 0} className={cn('flex min-w-0 flex-wrap items-baseline gap-x-2 sm:flex-nowrap', item.onClick ? 'w-full' : 'overflow-x-auto')}>
+        <span className="flex min-w-0 w-full flex-wrap items-baseline gap-x-2">
           <span data-testid={item.valueTestId} className={cn(LIST_BAND_VALUE_CLASS, item.tone === 'neg' && 'text-destructive-text', item.tone === 'pos' && 'text-success-text', item.valueClassName)}><FigureContent value={item.value} exactValue={item.exactValue} unavailableReason={item.unavailableReason} unavailableShort={item.unavailableShort} /></span>
           {item.sub != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.sub}</span>}
           {item.bar?.line != null && <span className="min-w-0 break-words text-label text-muted-foreground">{item.bar.line}</span>}
         </span>
       </>;
-      return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'overflow-x-auto hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
-        : <div key={item.key} data-testid={item.testId} className={LIST_BAND_CELL_CLASS}>{content}</div>;
+      return item.onClick ? <button key={item.key} type="button" data-testid={item.testId} aria-label={item.ariaLabel} aria-pressed={item.active} onClick={item.onClick} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12', 'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted')}>{content}</button>
+        : <div key={item.key} data-testid={item.testId} className={cn(LIST_BAND_CELL_CLASS, 'border-b', span, item.iconName && 'pl-12')}>{content}</div>;
     })}
   </ListFigureBandFrame>;
 }

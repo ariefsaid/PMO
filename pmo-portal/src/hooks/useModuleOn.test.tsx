@@ -15,7 +15,8 @@ vi.mock('@/src/lib/repositories/orgSwitches', async (orig) => ({
 const leaveSettings = vi.fn();
 const reservationSettings = vi.fn();
 vi.mock('@/src/lib/repositories/stockReservations', () => ({ stockReservationsRepository: { settings: () => reservationSettings() } }));
-vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: { settings: () => leaveSettings(), types: vi.fn(), visible: vi.fn(), onDate: vi.fn() } }));
+vi.mock('@/src/lib/repositories/leaveSettings', () => ({ leaveSettingsRepository: { settings: () => leaveSettings() } }));
+vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: { types: vi.fn(), visible: vi.fn(), onDate: vi.fn() } }));
 
 import { ORG_MODULES, ORG_SWITCHES, type OrgModuleKey, type OrgSwitchKey } from '@/src/lib/repositories/orgSwitches';
 import { useModuleOn, useOrgSwitch, useStoredOrgSwitch } from './useOrgSwitch';

@@ -8,6 +8,7 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
@@ -139,7 +140,7 @@ const PayablesPage: React.FC = () => {
       key: 'supplier',
       header: t('financeHub:hub.supplier', 'Supplier'),
       kind: 'text',
-      size: 220,
+      size: 220, maxSize: 230,
       rowHeader: true,
       cell: (row) => <QueueClientCell name={row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')} project={row.procurement.project ? projectDisplayName(row.procurement.project) : null} manager={projectManagers.get(row.procurement.project_id ?? '') ?? ''} />,
       exportValue: (row) => row.procurement.vendor?.name ?? '',
@@ -148,7 +149,7 @@ const PayablesPage: React.FC = () => {
       key: 'procurement',
       header: t('financeHub:hub.fix.payables.procurement', 'Procurement'),
       kind: 'text',
-      size: 180,
+      size: 160, maxSize: 190,
       cell: (row) => <div className="min-w-0 max-w-[11rem]"><div className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium" title={row.procurement.title}>{row.procurement.title}</div><div className={row.procurement.code ? 'record-id' : 'text-control text-muted-foreground'}>{procurementReference(row)}</div></div>,
       exportValue: (row) => `${row.procurement.title} · ${procurementReference(row)}`,
     },
@@ -169,7 +170,7 @@ const PayablesPage: React.FC = () => {
       header: t('procurement:paymentChannel.columnHeader', 'Payment channel'),
       keepWhenBlank: true,
       kind: 'text' as const,
-      size: 125,
+      size: 110,
       cell: (row: PayableRow) => <span className="min-w-0 truncate text-muted-foreground">{channelNames.data?.[row.procurement.id] ?? '—'}</span>,
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
@@ -178,7 +179,7 @@ const PayablesPage: React.FC = () => {
       key: 'status',
       header: t('financeHub:hub.fix.payables.statusHeader', 'Status'),
       kind: 'status',
-      size: 150,
+      size: 130,
       cell: (row) => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
@@ -216,7 +217,7 @@ const PayablesPage: React.FC = () => {
     },
     {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 120,
-      cell: (row) => <Button variant="outline" size="sm" aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</Button>,
+      cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
 
@@ -288,6 +289,7 @@ const PayablesPage: React.FC = () => {
     tilesLabel: t('financeHub:hub.payablesFigures', 'Payables figures'),
     figures: [
       {
+        iconName: 'dollar' as const, iconTone: 'info' as const,
         label: t('financeHub:hub.toPaySuppliers', 'To pay suppliers'),
         help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.'),
         sub: isPending || isError ? undefined : supplierCaption,
@@ -296,6 +298,7 @@ const PayablesPage: React.FC = () => {
         unavailableReason: toPay || isPending || isError ? undefined : t('financeHub:hub.fix.payables.unknownCount', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} balance unknown' : '{{count}} balances unknown', count: payablesPosition.payablesUnknownCount }),
       },
       ...((agePending || ageError || oldest) ? [{
+        iconName: 'clock' as const, iconTone: 'warning' as const,
         label: t('financeHub:hub.oldestInvoiceAge', 'Oldest invoice age'),
         sub: t('financeHub:hub.invoiceAgeContext', 'since supplier invoice date'),
         value: agePending ? t('ui.listState.loading', 'Loading…') : ageError || oldest?.ageDays === null || !oldest ? '—' : t('financeHub:hub.daysSinceInvoice', '{{count}} days', { count: oldest.ageDays }),

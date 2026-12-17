@@ -17888,6 +17888,60 @@
     },
     {
       "schema": "public",
+      "name": "material_request_answers",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id",
+        "request_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "requested_by",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "item_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "answered_by",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "material_request_events",
       "kind": "r",
       "description": null,
@@ -18861,6 +18915,53 @@
           "ordinal": 15,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "missing_material_requests",
+      "kind": "r",
+      "description": "#3564: one row per missing-material request, written only by request_missing_material and read by answer_missing_material.",
+      "primaryKey": [
+        "org_id",
+        "request_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "requested_by",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "return_path",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -41611,6 +41712,16 @@
     },
     {
       "schema": "public",
+      "name": "answer_missing_material",
+      "arguments": "p_request_id uuid, p_item_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_item_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "api_client_insert_only",
       "arguments": "",
       "argumentNames": null,
@@ -45909,6 +46020,15 @@
     },
     {
       "schema": "public",
+      "name": "discard_own_empty_draft_document",
+      "arguments": "p_doc_id uuid",
+      "argumentNames": [
+        "p_doc_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "discard_stock_wo_transfer_draft",
       "arguments": "p_transfer_id uuid",
       "argumentNames": [
@@ -49980,6 +50100,15 @@
     },
     {
       "schema": "public",
+      "name": "is_iso_currency",
+      "arguments": "p text",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "is_light_role_key",
       "arguments": "p_key text",
       "argumentNames": [
@@ -51701,6 +51830,16 @@
         "p_id",
         "p_generation",
         "p_reason"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "material_request_recipients",
+      "arguments": "p_org uuid, p_exclude uuid",
+      "argumentNames": [
+        "p_org",
+        "p_exclude"
       ],
       "execute": false
     },
@@ -57147,6 +57286,19 @@
     },
     {
       "schema": "public",
+      "name": "request_missing_material",
+      "arguments": "p_request_id uuid, p_name text, p_detail text, p_context text, p_return_path text",
+      "argumentNames": [
+        "p_request_id",
+        "p_name",
+        "p_detail",
+        "p_context",
+        "p_return_path"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "request_po_variation",
       "arguments": "p_po_id uuid, p_origin text, p_lines jsonb, p_reason text",
       "argumentNames": [
@@ -58083,6 +58235,22 @@
         "external_id",
         "name",
         "code"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "search_receiving_orders",
+      "arguments": "p_query text DEFAULT NULL::text, p_offset integer DEFAULT 0, p_order_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_query",
+        "p_offset",
+        "p_order_id",
+        "id",
+        "number",
+        "title",
+        "project_name",
+        "supplier_name"
       ],
       "execute": true
     },

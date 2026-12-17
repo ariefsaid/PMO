@@ -19,8 +19,8 @@ function publishMaxHeight(): void {
  * removed on unmount and a hidden (`display: none`) bar publishes zero.
  */
 export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
-  /** Dock below medium screens and flow with the form on larger screens. */
-  dock?: 'medium';
+  /** Choose the breakpoint and presentation of the shared dock. */
+  dock?: 'medium' | 'small' | 'phone';
 }> = ({
   dock,
   children,
@@ -65,7 +65,10 @@ export const MobileActionBar: React.FC<React.HTMLAttributes<HTMLDivElement> & {
       ref={barRef}
       data-mobile-action-bar=""
       className={cn(
-        dock === 'medium' && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0',
+        dock && 'fixed inset-x-0 bottom-[var(--phone-nav-height)] border-t border-border bg-card p-3',
+        dock === 'medium' && 'z-20 md:static md:border-0 md:bg-transparent md:p-0',
+        dock === 'small' && 'z-20 sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0',
+        dock === 'phone' && 'z-40 shadow-sm sm:hidden',
         className,
       )}
     >

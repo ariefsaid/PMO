@@ -89,6 +89,38 @@ beforeEach(() => {
 });
 
 describe('the material list keeps what the Items tab showed', () => {
+  it('uses a singular count and a compact hint for a single material', async () => {
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(screen.getByText('1 material')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search materials')).toHaveAttribute('placeholder', 'Code or name');
+  });
+
+  it('keeps earlier items and focus, withholding totals while a search is pending', async () => {
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    const search = screen.getByLabelText('Search materials');
+    master.listItemsPage.mockImplementationOnce(() => new Promise(() => {}));
+    await userEvent.type(search, 'mortar');
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ search: 'mortar' })));
+    expect(screen.getByRole('row', { name: /CEM-50/ })).toBeInTheDocument();
+    expect(search).toHaveFocus();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
+  it('clears the heat number filter and waits for the full register before calling it empty', async () => {
+    master.listItemsPage.mockResolvedValueOnce({ rows: [], total: 0 });
+    renderPage('Admin', 'Admin', '/stock/materials?heat=true');
+    await screen.findByText('No materials match your filters');
+    master.listItemsPage.mockImplementationOnce(() => new Promise(() => {}));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByTestId('location').getAttribute('data-search')).not.toContain('heat=');
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: false })));
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search materials')).toBeEnabled();
+  });
+
   it('C1: shows on-hand quantity beside an item', async () => {
     reports.onHand.mockResolvedValue([
       { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w1', warehouseCode: 'CENTRAL', warehouseName: 'Central store', warehouseKind: 'central', qtyOnHand: '7' },
@@ -98,6 +130,32 @@ describe('the material list keeps what the Items tab showed', () => {
     const table = await screen.findByRole('table', { name: 'Materials' });
     expect(within(table).getByRole('columnheader', { name: 'On hand' })).toBeInTheDocument();
     expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('12');
+  });
+
+  it('shows stock as pending until a confirmed empty response establishes zero', async () => {
+    let release!: (v: unknown[]) => void;
+    reports.onHand.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    renderPage();
+    const row = await screen.findByRole('row', { name: /CEM-50/ });
+    expect(within(row).getByText('Loading…')).toBeInTheDocument();
+    expect(within(row).queryByText('0')).toBeNull();
+    release([]);
+    expect(await within(row).findByText('0')).toBeInTheDocument();
+  });
+
+  it('keeps the list usable and retries balances alone instead of reporting zero on failure', async () => {
+    reports.onHand.mockRejectedValue(new Error('offline'));
+    renderPage();
+    const row = await screen.findByRole('row', { name: /CEM-50/ });
+    expect(await within(row).findByText('Unavailable')).toBeInTheDocument();
+    expect(within(row).queryByText('0')).toBeNull();
+    const items = master.listItemsPage.mock.calls.length;
+    const tagReads = tags.list.mock.calls.length;
+    reports.onHand.mockResolvedValue([]);
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await within(row).findByText('0')).toBeInTheDocument();
+    expect(master.listItemsPage.mock.calls.length).toBe(items);
+    expect(tags.list.mock.calls.length).toBe(tagReads);
   });
 
   it('shows the organisation tag on the item', async () => {
@@ -116,11 +174,71 @@ describe('the material list keeps what the Items tab showed', () => {
     expect(await screen.findByRole('row', { name: /CEM-50/ })).toBeInTheDocument();
   });
 
-  it('does not offer creation while the stock tags cannot load', async () => {
+  it('recovers the tag choices before offering the first item in an empty catalogue', async () => {
     tags.list.mockRejectedValue(new Error('offline'));
+    master.listItemsPage.mockResolvedValue({ rows: [], total: 0 });
+    renderPage();
+    expect(await screen.findByText('No items yet')).toBeInTheDocument();
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    expect(screen.queryByRole('button', { name: 'Add the first item' })).toBeNull();
+    const reads = master.listItemsPage.mock.calls.length;
+    tags.list.mockResolvedValue([]);
+    await userEvent.click(retry);
+    expect(await screen.findByRole('button', { name: 'Add the first item' })).toBeEnabled();
+    expect(master.listItemsPage.mock.calls.length).toBe(reads);
+  });
+
+  it('keeps the list usable when only the tags fail, and never calls a missing label untagged', async () => {
+    tags.list.mockRejectedValue(new Error('offline'));
+    master.listItemsPage.mockResolvedValue({ rows: [{ ...item, tag_id: 't1' }, { ...item, id: 'i2', code: 'SND-1', name: 'Sand', tag_id: null }], total: 2 });
+    renderPage();
+    expect(await screen.findByRole('row', { name: /CEM-50/ })).toHaveTextContent('Unavailable');
+    expect(screen.getByRole('row', { name: /SND-1/ })).not.toHaveTextContent('Unavailable');
+    expect(screen.queryByText("Couldn't load the materials")).toBeNull();
+    expect(screen.getByTestId('stock-tags-unavailable')).toHaveTextContent(/tag labels/i);
+    expect(screen.getByRole('searchbox', { name: 'Search materials' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+  });
+
+  it('retries only the failed tag read once, keeps focus, and restores the labels', async () => {
+    tags.list.mockRejectedValue(new Error('offline'));
+    master.listItemsPage.mockResolvedValue({ rows: [{ ...item, tag_id: 't1' }], total: 1 });
+    renderPage();
+    const retry = await screen.findByRole('button', { name: /retry/i });
+    const itemReads = master.listItemsPage.mock.calls.length;
+    const tagReads = tags.list.mock.calls.length;
+    let release!: (v: unknown) => void;
+    tags.list.mockReturnValue(new Promise((r) => { release = r; }));
+    retry.focus();
+    await userEvent.click(retry);
+    expect(retry).toHaveAccessibleName('Updating…');
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(retry);
+    expect(tags.list.mock.calls.length).toBe(tagReads + 1);
+    expect(retry).toHaveFocus();
+    release([{ id: 't1', name: 'Client material', zero_cost: true, paper_required: false, archived_at: null }]);
+    expect(await screen.findByText('Client material')).toBeInTheDocument();
+    expect(master.listItemsPage.mock.calls.length).toBe(itemReads);
+    expect(screen.queryByTestId('stock-tags-unavailable')).toBeNull();
+  });
+
+  it('with both reads failing the page error retries the items, then the tag notice appears', async () => {
+    tags.list.mockRejectedValue(new Error('offline'));
+    master.listItemsPage.mockRejectedValue(new AppError('boom'));
     renderPage();
     expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+    master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByRole('row', { name: /CEM-50/ })).toBeInTheDocument();
+    expect(screen.getByTestId('stock-tags-unavailable')).toHaveTextContent(/tag labels/i);
+  });
+
+  it('stays silent and never reads tags when the inventory is not owned here', async () => {
+    ownership.mode = 'erp';
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(tags.list).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('stock-tags-unavailable')).toBeNull();
   });
 
   it('#3278 groups the materials by category from the toolbar Group control', async () => {

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { NumberField, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { DateField } from '@/src/components/blocks/fields';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -30,6 +30,8 @@ export interface SurveyModalProps {
   onSave: (input: RecordSurveyInput) => Promise<RecordedSurvey>;
   onRetryAttachments: (id: string, documentIds: string[]) => Promise<SurveyAttachmentFailure[]>;
 }
+
+const lineOption = (l?: SurveyLineOption) => (l ? { value: l.id, label: l.label, sub: l.unit || undefined, wrapLabel: true } : null);
 
 interface Person { name: string; company: string; role: string }
 const BLANK: Person = { name: '', company: '', role: '' };
@@ -120,9 +122,10 @@ const SurveyModal: React.FC<SurveyModalProps> = ({ workOrderId, lines, documents
       dirty={surveyed !== '' || quality !== '' || note !== '' || docIds.length > 0 || people.some((p) => p.name !== '')}>
       <FormSection legend={t('title', 'Surveys')}>
         <FormGrid>
-          <SelectField id="survey-line" label={t('form.line', 'Contract line')} required value={boqItemId} onChange={setBoqItemId}
-            placeholder={t('form.linePlaceholder', 'Choose a line')} disabled={correcting !== null}
-            options={lines.map((l) => ({ value: l.id, label: l.label }))} error={errors.line} />
+          <Combobox searchSurface="contract-line-picker" module="workOrders" id="survey-line" label={t('form.line', 'Contract line')} required value={boqItemId || null}
+            selectedOption={lineOption(lines.find((l) => l.id === boqItemId))}
+            onChange={setBoqItemId} loadOptions={() => Promise.resolve(lines.map((l) => lineOption(l)!))}
+            placeholder={t('form.linePlaceholder', 'Choose a line')} noun="line" disabled={correcting !== null} error={errors.line} />
           <DateField id="survey-date" label={t('form.date', 'Survey date')} required value={date} max={today} onChange={setDate} error={errors.date} />
           <NumberField id="survey-surveyed" required localeAware error={errors.surveyed} value={surveyed} onChange={setSurveyed}
             label={unit ? t('form.surveyed', 'Surveyed quantity ({{unit}})', { unit }) : t('form.surveyedNoUnit', 'Surveyed quantity')}

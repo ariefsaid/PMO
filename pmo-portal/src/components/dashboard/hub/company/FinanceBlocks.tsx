@@ -26,7 +26,8 @@ import { calendarAgeDays, supplierInvoiceDate } from '@/src/lib/finance/financeP
 
 /** Supplier invoices ready to pay: supplier · procurement · unpaid · invoice age. Blank columns drop out by themselves. */
 /** On a phone a finance table's rows stack as cards (about 600px for a few rows): loading holds that height. */
-export const PHONE_TABLE_HOLD = 'max-[899px]:min-h-[36rem]';
+import { PHONE_TABLE_HOLD } from './phoneTableHold';
+export { PHONE_TABLE_HOLD };
 
 export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | null; today: string | null }) {
   const { t } = useTranslation('dashboard');

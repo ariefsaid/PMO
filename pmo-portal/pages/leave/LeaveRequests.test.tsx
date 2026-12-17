@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
@@ -53,7 +54,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 const page = (bahasa = false) => {
   const ui = <MemoryRouter><ToastProvider><LeaveRequestsPage /></ToastProvider></MemoryRouter>;
-  return render(bahasa ? <I18nextProvider i18n={idI18n}>{ui}</I18nextProvider> : ui);
+  return render(<QueryClientProvider client={new QueryClient()}>{bahasa ? <I18nextProvider i18n={idI18n}>{ui}</I18nextProvider> : ui}</QueryClientProvider>);
 };
 
 describe('leave requests page (#2708)', () => {

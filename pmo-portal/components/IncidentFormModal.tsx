@@ -263,7 +263,7 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
             placeholder={t('form.locationPlaceholder', 'e.g. Regional Site B')}
             fullWidth
           />
-          <Combobox
+          <Combobox searchSurface="project-picker" module="incidents"
             label={t('form.project', 'Project')}
             noun={t('form.projectNoun', 'project')}
             placeholder={t('form.projectPlaceholder', 'Optional — link a project…')}
@@ -272,7 +272,7 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
             onChange={(v) => form.setValues({ project_id: v, ...(v !== form.values.project_id ? { work_order_id: null } : {}) })}
             loadOptions={loadProjects}
           />
-          <Combobox
+          <Combobox searchSurface="work-order-picker" module="incidents"
             label={t('form.workOrder', 'Work order')}
             noun={t('form.workOrderNoun', 'work order')}
             placeholder={form.values.project_id ? t('form.workOrderPlaceholder', 'Optional — name a work order…') : t('form.workOrderNeedsProject', 'Choose a project first')}
@@ -284,7 +284,7 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
             clearable
             onClear={() => form.setValue('work_order_id', null)}
           />
-          <Combobox
+          <Combobox searchSurface="person-picker" module="incidents"
             label={t('form.assignee', 'Person in charge')}
             noun={t('form.assigneeNoun', 'person')}
             placeholder={t('form.assigneePlaceholder', 'Optional — who must fix it…')}

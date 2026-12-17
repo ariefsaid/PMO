@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button, buttonVariants } from '@/src/components/shadcn/button';
+import { EMPTY_PAGE_FRAME, EmptyIcon } from '@/src/components/blocks/ListState';
 
 export interface AccessDeniedProps {
   /** Region heading. Defaults to a generic no-access title. */
@@ -58,21 +59,18 @@ const AccessDeniedView: React.FC<AccessDeniedProps> = ({
   <section
     role="region"
     aria-label={title}
-    className={cn(
-      'flex flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card px-6 py-14 text-center',
-      className,
-    )}
+    className={cn(EMPTY_PAGE_FRAME, className)}
   >
-    <Icon name={variant === 'notFound' ? 'alert' : 'lock'} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
+    <EmptyIcon name={variant === 'notFound' ? 'alert' : 'lock'} />
     <h1 className="text-group font-semibold">{title}</h1>
     <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>
     {backTo ? (
-      <Link to={backTo} className={cn(cn('touch-target', buttonVariants({ variant: 'default', size: 'default' })), 'mt-1 pointer-coarse:min-h-11')}>
+      <Link to={backTo} className={cn(cn('touch-target', buttonVariants({ variant: 'outline', size: 'default' })), 'mt-1 pointer-coarse:min-h-11')}>
         <Icon name="back" className="size-4" />
         {backLabel}
       </Link>
     ) : (
-      <Button type="button" variant="default" size="sm" onClick={onBack} className="touch-target mt-1">
+      <Button type="button" variant="outline" onClick={onBack} className="touch-target mt-1">
         <Icon name="back" />
         {backLabel}
       </Button>

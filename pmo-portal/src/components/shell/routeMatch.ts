@@ -455,6 +455,14 @@ export function breadcrumbForPath(
 
   // #2518, #3282: /work-orders/:id and /work-orders/:id/:area read as Projects > the work order (no work-order module of its own).
   if (/^\/work-orders\/[^/]+(\/(?!material-completion$)[^/]+)?$/.test(pathname)) {
+    // A work order that does not exist has no project to hang under: its parent is the Work orders list.
+    if (!recordLabel && !workOrderProject && recordResolved) {
+      const workOrders = MODULES.find((module) => module.path === '/work-orders');
+      return [
+        ...(workOrders ? [{ label: workOrders.label, ...(workOrders.labelKey ? { i18nKey: workOrders.labelKey } : {}), href: workOrders.path, onClick: () => navigate?.(workOrders.path) }] : []),
+        { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+      ];
+    }
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
@@ -541,7 +549,7 @@ export function breadcrumbForPath(
                 : pathname === '/expenses/new'
                   ? { label: 'New expense claim', i18nKey: 'expenses.form.claimTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
                   : pathname === '/material-requests/new'
-                    ? { label: 'New material request', i18nKey: 'materialRequests:form.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
+                    ? { label: 'New request', i18nKey: 'materialRequests:form.crumb' } // i18n-exempt: fallback label is replaced from i18nKey at render
                     : pathname === '/material-requests/settings'
                       ? { label: `${shippedTerm('en', 'materialRequest').singular} settings`, i18nKey: 'materialRequests:settings.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
                       : recordResolved

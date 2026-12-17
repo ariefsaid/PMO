@@ -12,11 +12,11 @@ const h = vi.hoisted(() => {
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], update: [] as unknown[],
     select: [] as unknown[], eq: [] as unknown[], gte: [] as unknown[], lte: [] as unknown[], is: [] as unknown[], range: [] as unknown[],
-    in: [] as unknown[], order: [] as unknown[], limit: [] as unknown[], delete: [] as unknown[], single: 0,
+    in: [] as unknown[], order: [] as unknown[], limit: [] as unknown[], delete: [] as unknown[], or: [] as unknown[], not: [] as unknown[], single: 0,
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'range', 'insert', 'update', 'delete'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'limit', 'range', 'insert', 'update', 'delete', 'or', 'not'] as const) builder[k] = chain(k);
   builder.single = () => { calls.single++; return builder; };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
@@ -158,6 +158,91 @@ describe('AC-EQU-017 asset delete', () => {
     await expect(dal.deleteAsset('a1')).rejects.toMatchObject({ code: '23503' });
     h.result.value = { data: [], error: null };
     await expect(dal.deleteAsset('a1')).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('asset picker search (ux3551): the register narrowed on the server', () => {
+  it('searchAssetPickerOptions reads live assets like the register, ordered code then id, one 25-row page fetched as 26', async () => {
+    h.result.value = { data: Array.from({ length: 26 }, (_, i) => ({ id: String(i) })), error: null };
+    const out = await dal.searchAssetPickerOptions({ query: '', offset: 0 });
+    expect(out.rows).toHaveLength(25);
+    expect(out.hasMore).toBe(true);
+    expect(h.calls.from).toEqual(['equipment_assets']);
+    expect(h.calls.select).toEqual(['id,code,name,ownership']);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+    expect(h.calls.order).toEqual([['code', { ascending: true }], ['id', { ascending: true }]]);
+    expect(h.calls.range).toEqual([[0, 25]]);
+  });
+
+  it('a full page is exactly 25 rows and hasMore is false', async () => {
+    h.result.value = { data: Array.from({ length: 26 }, (_, i) => ({ id: String(i) })), error: null };
+    const more = await dal.searchAssetPickerOptions({ query: '', offset: 0 });
+    expect(more.hasMore).toBe(true);
+    h.result.value = { data: Array.from({ length: 25 }, (_, i) => ({ id: String(i) })), error: null };
+    const last = await dal.searchAssetPickerOptions({ query: '', offset: 25 });
+    expect(last.rows).toHaveLength(25);
+    expect(last.hasMore).toBe(false);
+    expect(h.calls.range.at(-1)).toEqual([25, 50]);
+  });
+
+  it('typed text narrows on the server by name and code, with the LIKE metacharacters escaped', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.searchAssetPickerOptions({ query: '  loa ', offset: 0 });
+    expect(h.calls.or).toEqual(['name.ilike."%loa%",code.ilike."%loa%"']);
+    await dal.searchAssetPickerOptions({ query: '50%_off', offset: 0 });
+    expect(h.calls.or[1]).toBe('name.ilike."%50\\\\%\\\\_off%",code.ilike."%50\\\\%\\\\_off%"');
+  });
+
+  it('the rented-only scope adds exactly the ownership filter the rental invoice check page had', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.searchAssetPickerOptions({ query: '', offset: 0, ownership: 'rented' });
+    expect(h.calls.eq).toEqual([['ownership', 'rented']]);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+  });
+
+  it('a failed read throws and is never an empty answer', async () => {
+    h.result.value = { data: null, error: { message: 'read refused', code: '42501' } };
+    await expect(dal.searchAssetPickerOptions({ query: '', offset: 0 })).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('listAssetIdentitiesByIds names saved machines in one bounded read, with no archive filter so a saved machine keeps its name', async () => {
+    h.result.value = { data: [{ id: 'a2', code: 'RD-2', name: 'Roller' }], error: null };
+    const out = await dal.listAssetIdentitiesByIds(['a1', 'a2', 'a2']);
+    expect(out).toEqual([{ id: 'a2', code: 'RD-2', name: 'Roller' }]);
+    expect(h.calls.from).toEqual(['equipment_assets']);
+    expect(h.calls.select).toEqual(['id,code,name']);
+    expect(h.calls.in).toEqual([['id', ['a1', 'a2']]]);
+    expect(h.calls.limit).toEqual([2]);
+    expect(h.calls.is).toEqual([]);
+    expect(h.calls.range).toEqual([]);
+  });
+
+  it('listAssetIdentitiesByIds caps the read at 100 ids, and no ids read nothing', async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `id-${i}`);
+    h.result.value = { data: [], error: null };
+    await dal.listAssetIdentitiesByIds(ids);
+    expect(h.calls.limit).toEqual([100]);
+    expect((h.calls.in[0] as [string, string[]])[1]).toHaveLength(100);
+    h.from.mockClear(); h.calls.from.length = 0;
+    await expect(dal.listAssetIdentitiesByIds([])).resolves.toEqual([]);
+    expect(h.calls.from).toEqual([]);
+  });
+
+  it('excludeIds drop ineligible machines before pagination, deduped and capped at the register bound', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.searchAssetPickerOptions({ query: '', offset: 0, excludeIds: ['a1', 'a1', 'a2'] });
+    expect(h.calls.not).toEqual([['id', 'in', '(a1,a2)']]);
+    expect(h.calls.range).toEqual([[0, 25]]);
+    await dal.searchAssetPickerOptions({ query: '', offset: 0, excludeIds: Array.from({ length: 250 }, (_, i) => `id-${i}`) });
+    expect(h.calls.not[1]).toEqual(['id', 'in', `(${Array.from({ length: dal.LIST_LIMIT }, (_, i) => `id-${i}`).join(',')})`]);
+    h.calls.not.length = 0;
+    await dal.searchAssetPickerOptions({ query: '', offset: 0 });
+    expect(h.calls.not).toEqual([]);
+  });
+
+  it('a failed identity read throws rather than looking like a missing machine', async () => {
+    h.result.value = { data: null, error: { message: 'read refused', code: '42501' } };
+    await expect(dal.listAssetIdentitiesByIds(['a1'])).rejects.toMatchObject({ code: '42501' });
   });
 });
 

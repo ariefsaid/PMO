@@ -3,7 +3,7 @@ import { render as rtlRender, screen, within, waitFor } from '@testing-library/r
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
@@ -134,6 +134,18 @@ describe('WorkOrderStockBalance', () => {
     expect(within(stockRow).getByText('pc')).toBeTruthy();
     expect(within(stockRow).getByText('3')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'siteWork.balance.title' })).toBeNull();
+  });
+
+  it('the move link carries the work order page entry so the transfer page can come back to it', async () => {
+    h.data = [row()]; h.wo = true;
+    const Seen = () => <p data-testid="seen">{JSON.stringify((useLocation().state as Record<string, unknown> | null) ?? null)}</p>;
+    render(<MemoryRouter initialEntries={['/work-orders/wo1']}><Routes>
+      <Route path="/work-orders/wo1" element={<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />} />
+      <Route path="/stock/work-order-transfer" element={<Seen />} />
+    </Routes></MemoryRouter>);
+    await userEvent.click(screen.getByRole('link', { name: 'workOrderTransfer.entry' }));
+    expect(JSON.parse((await screen.findByTestId('seen')).textContent ?? 'null')).toHaveProperty('pmoRowReturn');
+    h.wo = false; h.data = [];
   });
 
   it('FR-SSW-031 has no value column when the server sent no value', () => {

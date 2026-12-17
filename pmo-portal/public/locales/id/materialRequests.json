@@ -49,6 +49,8 @@
     "requested": "Diminta",
     "retryLoad": "Coba lagi",
     "backToList": "Kembali ke permintaan material",
+    "backToApprovals": "Kembali ke persetujuan",
+    "approvals": "Persetujuan",
     "noPlanReason": "Belum ada rencana: {{reason}}"
   },
   "deliveryNote": {
@@ -91,6 +93,20 @@
   "form": {
     "addLine": "Tambah barang",
     "back": "Permintaan material",
+    "blocked": {
+      "crumb": "Permintaan baru",
+    "destination": "Pilih tujuan pengiriman material.",
+      "generic": "Lengkapi kolom yang wajib diisi.",
+      "item": "Pilih item di setiap baris.",
+      "lines": "Perbaiki item yang bertanda di atas.",
+      "locationsFailed": "Lokasi pengiriman tidak termuat. Coba lagi di atas.",
+      "locationsLoading": "Memuat lokasi pengiriman…",
+      "neededBy": "Tanggal dibutuhkan belum diisi.",
+      "noLocation": "Proyek ini belum punya lokasi pengiriman.",
+      "plan": "Menunggu kuantitas rencana dimuat.",
+      "project": "Pilih proyek terlebih dahulu.",
+      "workOrder": "Pilih work order."
+    },
     "chooseDestination": "Pilih lokasi",
     "chooseItem": "Pilih barang",
     "chooseProject": "Pilih proyek untuk melihat $t(common:terms.clientWorkOrder) di dalamnya.",
@@ -100,10 +116,21 @@
     "editTitle": "Ubah permintaan",
     "item": "Barang",
     "items": "Barang",
+    "unitsError": "Satuan tidak dapat dimuat",
+    "plansError": "Jumlah yang direncanakan tidak dapat dimuat",
+    "unitsLoading": "Memuat satuan…",
+    "unitUnavailable": "Satuan tidak tersedia. Coba lagi di atas daftar barang.",
+    "unitMissing": "Satuan untuk barang ini tidak tersedia.",
     "itemsError": "Barang stok tidak dapat dimuat",
     "neededBy": "Dibutuhkan pada",
     "neededByRequired": "Pilih tanggal Anda membutuhkannya.",
     "noDestination": "Proyek ini belum punya lokasi proyek, halaman penimbunan, atau area persiapan. Penjaga stok harus menambahkannya sebelum material dapat dikirim.",
+    "loadingSection": "Memuat {{section}}…",
+    "projectPlaceholder": "Pilih proyek",
+    "sectionsError": "Pilihan {{section}} tidak dapat dimuat",
+    "savedSectionMissing": "Pilihan {{section}} tersimpan tidak tersedia",
+    "sectionPlanError": "Rencana {{section}} gagal dibaca. Isian Anda tetap tersimpan.",
+    "loadingSectionPlan": "Memuat rencana {{section}}…",
     "noSection": "Tanpa {{section}}",
     "note": "Catatan (opsional)",
     "overPlan": "Melebihi rencana",
@@ -145,7 +172,8 @@
       "plan": "Rencana",
       "prior": "Sudah diminta",
       "total": "Total baru",
-      "sectionPlan": "Rencana {{section}}"
+      "sectionPlan": "Rencana {{section}}",
+      "sectionOver": "Melebihi rencana {{section}}"
     },
     "savedReason": "Alasan tersimpan",
     "noPlan": {
@@ -153,7 +181,12 @@
       "label": "Belum ada rencana",
       "link": "Susun rencana dari standar pemakaian",
       "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
-    }
+    },
+    "retry": "Coba lagi",
+    "restored": "Permintaan Anda yang belum disimpan dari {{time}} dipulihkan.",
+    "startOver": "Mulai ulang",
+    "noWorkOrders": "Proyek ini tidak punya $t(common:terms.clientWorkOrder) yang terbuka. Minta manajer proyeknya menerbitkannya, atau pilih proyek lain.",
+    "warehousesError": "Gagal memuat lokasi pengiriman"
   },
   "inbox": {
     "scope": "Permintaan material",
@@ -161,6 +194,9 @@
     "label": "Permintaan material menunggu Anda",
     "errorTitle": "Permintaan material yang menunggu Anda tidak dapat dimuat",
     "errorSub": "Persetujuan lainnya tidak terpengaruh.",
+    "loadingDetails": "Memuat rincian permintaan…",
+    "missingDetails": "Sebagian rincian permintaan tidak tersedia.",
+    "refreshFailed": "Rincian permintaan gagal diperbarui.",
     "step": "Langkah {{n}}: {{label}}",
     "standingIn": "mewakili",
     "neededBy": "Dibutuhkan pada {{date}}",
@@ -193,7 +229,9 @@
     "waiting": "Menunggu saya",
     "waitingEmpty": "Tidak ada yang menunggu Anda",
     "waitingError": "Persetujuan Anda tidak dapat dimuat",
-    "waitingForYou": "Menunggu Anda"
+    "waitingForYou": "Menunggu Anda",
+    "workOrdersFilterError": "Gagal memuat filter $t(common:terms.clientWorkOrder)",
+    "projectNamesError": "Gagal memuat nama proyek"
   },
   "nav": {
     "materialRequests": "Permintaan material"
@@ -255,6 +293,7 @@
     "chainSavedSub": "Permintaan yang sudah dikirim tetap memakai langkahnya.",
     "chainSub": "Langkah dijalankan sesuai urutan ini. Perubahan hanya berlaku untuk permintaan baru.",
     "chooseStandIn": "Pilih rekan kerja",
+    "unnamedPerson": "Orang tanpa nama",
     "cutoff": "Batas waktu harian",
     "cutoffError": "Batas waktu tidak dapat dimuat",
     "cutoffSaved": "Batas waktu disimpan",
@@ -303,7 +342,8 @@
     "minLeadError": "Hari paling awal tidak dapat dimuat",
     "minLeadDays": "Hari ke depan",
     "minLeadSaved": "Hari paling awal disimpan",
-    "saveMinLead": "Simpan hari paling awal"
+    "saveMinLead": "Simpan hari paling awal",
+    "signatureBlock": "Kolom tanda tangan"
   },
   "status": {
     "approved": "Disetujui",

@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Table } from '@/src/components/shadcn/table';
 import { Card } from '@/src/components/blocks/Card';
-import { DateField, SelectField } from '@/src/components/blocks/fields';
+import { DateField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useSafetySummary, useSafetySummaryDetail } from '@/src/hooks/useSafetyDays';
 import { useSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -48,7 +48,7 @@ const SafetySummary: React.FC = () => {
   const [month, setMonth] = useState(thisMonth());
   const [project, setProject] = useState('');
   const [open, setOpen] = useState<SafetyFigureKey | null>(null);
-  const projects = useProjectPickerOptions();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : null;
   const summary = useSafetySummary(project || null, monthDate);
   const targets = useSafetyTargets();
@@ -83,8 +83,8 @@ const SafetySummary: React.FC = () => {
       summary={<div className="space-y-[var(--space-panel-gap)]">
         <ToolbarRow variant="filters">
           <DateField label={t('summary.month', 'Month')} value={month ? `${month}-01` : ''} onChange={(v) => { setMonth(v.slice(0, 7)); setOpen(null); }} />
-          {!client && <SelectField label={t('summary.project', 'Project')} value={project} onChange={(v) => { setProject(v); setOpen(null); }}
-            options={[{ value: '', label: t('summary.allProjects', 'All projects') }, ...(projects.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />}
+          {!client && <ProjectSearchField label={t('summary.project', 'Project')} value={project} selected={pickedProject}
+            onChange={(v, picked) => { setPickedProject(picked); setProject(v); setOpen(null); }} noneLabel={t('summary.allProjects', 'All projects')} />}
           {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
         </ToolbarRow>
         {tiles}

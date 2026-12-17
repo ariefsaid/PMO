@@ -3,8 +3,8 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Card } from '@/src/components/shadcn/card';
 
 /** A labelled inset for an editor or other group inside a record. */
-export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement>> = ({ className, ...props }) => (
-  <section className={cn('space-y-3 rounded-lg border border-border p-4', className)} {...props} />
+export const InsetSection: React.FC<React.HTMLAttributes<HTMLElement> & { as?: 'section' | 'article' | 'div'; variant?: 'default' | 'panel' | 'record' | 'surface' | 'plain'; compact?: boolean; radius?: 'compact' | 'panel'; flush?: boolean; tinted?: boolean }> = ({ as: Element = 'section', variant = 'default', compact = false, radius = 'panel', flush = false, tinted = false, className, ...props }) => (
+  <Element className={cn('border border-border', variant === 'plain' ? cn('rounded-card', !flush && 'p-4', tinted && 'bg-surface') : variant === 'surface' ? cn('bg-card', radius === 'compact' ? 'rounded-md' : 'rounded-lg', compact ? 'p-3' : 'p-4') : variant === 'record' ? 'rounded-md p-4' : variant === 'panel' ? 'space-y-3 rounded-md bg-card p-[var(--panel-inset)]' : 'space-y-3 rounded-lg p-4', className)} {...props} />
 );
 
 /**
@@ -41,11 +41,13 @@ export interface RecordSectionProps {
   /** Extra classes on the content wrapper (a panel that fills its grid row stretches its content). */
   bodyClassName?: string;
   children?: React.ReactNode;
+  /** A footer that belongs to the content (a pager under a table). It sits inside the section's border, under the content. */
+  footer?: React.ReactNode;
   className?: string;
   'data-testid'?: string;
 }
 
-export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, actions, flush = false, subline, headingId: headingIdProp, headingRowTestId, bodyClassName, children, className, 'data-testid': testId }) => {
+export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, actions, flush = false, subline, headingId: headingIdProp, headingRowTestId, bodyClassName, children, footer, className, 'data-testid': testId }) => {
   const autoId = React.useId();
   const headingId = headingIdProp ?? autoId;
   const hasBody = children != null && children !== false;
@@ -68,6 +70,7 @@ export const RecordSection: React.FC<RecordSectionProps> = ({ title, badge, acti
     {hasBody && (
       <div data-flush={flush ? 'true' : undefined} className={cn(flush ? 'p-0 [--table-edge-inset:1rem] [&_li[data-record-row]:first-child]:pt-1' : 'px-[var(--space-content-inset)] pb-[var(--space-content-inset)]', bodyClassName)}>{children}</div>
     )}
+    {footer != null && footer !== false && <div data-testid="record-section-footer">{footer}</div>}
   </Card>
   );
 };

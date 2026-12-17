@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { can } from '@/src/auth/policy';
 import workOrdersId from '@/public/locales/id/workOrders.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 /**
  * #2585 the Client material section: AC-CSR-001 figures (hand calculation), AC-CSR-002 two units never added, AC-CSR-003
@@ -13,7 +15,13 @@ import workOrdersId from '@/public/locales/id/workOrders.json';
  */
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, realRole: 'Project Manager' as string, userId: 'u-pm', builtInRole: null as string | null,
-  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[],
+  query: null as unknown, mutations: null as unknown, stockItemsArgs: [] as unknown[], searchInputs: [] as Array<{ tagIds?: string[] }>,
+  tags: null as null | Record<string, unknown>,
+  items: null as null | Record<string, unknown>,
+  units: null as null | Record<string, unknown>,
+  searchStorekeepers: vi.fn(),
+  searchContractLines: vi.fn(),
+  contractLineById: vi.fn(),
 }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (a: never, e: never, ctx?: object) => can(a, e, { realRole: h.role as never, ...ctx }),
@@ -23,22 +31,32 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.us
 vi.mock('@/src/hooks/useClientRequisitions', () => ({
   useWorkOrderClientMaterial: () => h.query, useClientRequisitionMutations: () => h.mutations,
 }));
-vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'u-keeper', full_name: 'Storekeeper', built_in_role: 'storekeeper', status: 'active' }] }) }));
+vi.mock('@/src/lib/repositories/clientRequisitions', () => ({
+  clientRequisitionRepository: { searchPickupStorekeepers: h.searchStorekeepers, searchContractLines: h.searchContractLines, contractLineById: h.contractLineById },
+}));
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: (...args: unknown[]) => {
     h.stockItemsArgs.push(args);
+    if (h.items) return h.items;
     return ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', unit_id: 'un1', tag_id: 't2' }]);
   },
-  useStockUnits: () => ok([{ id: 'un1', code: 'BAG' }]),
+  useStockItemSearch: (input: { tagIds?: string[] }) => {
+    h.searchInputs.push(input);
+    const rows = ((h.items?.data ?? [{ id: 'i1', code: 'CEM', name: 'Cement', description: null, unit_id: 'un1', tag_id: 't1' }, { id: 'i2', code: 'STL', name: 'Steel', description: null, unit_id: 'un1', tag_id: 't2' }]) as Array<{ tag_id: string }>).filter((r) => input.tagIds?.includes(r.tag_id));
+    return { data: { pages: [{ rows, total: rows.length }] }, isPending: false, isError: false, isFetching: false, isFetchingNextPage: false, hasNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
+  },
+  useStockItemsByIds: (ids: string[]) => h.items ?? ok([{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'un1', tag_id: 't1' }].filter((r) => ids.includes(r.id))),
+  useStockUnits: () => h.units ?? ok([{ id: 'un1', code: 'BAG' }]),
   useStockWarehouses: () => ok([{ id: 'w1', code: 'S1', name: 'Site', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'C', name: 'Central', kind: 'central', project_id: null }]),
   useStockKeepers: () => ok([{ user_id: 'u-keeper', warehouse_id: 'w1' }]),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'u-keeper', warehouse_id: 'w1' }], h.userId),
 }));
-vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
+vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => h.tags ?? ok([{ id: 't1', name: 'Free issue', zero_cost: true }, { id: 't2', name: 'Own', zero_cost: false }]) }));
 
 // The owner-material stage table (#3010) has its own test file.
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: null, isError: false, isFetching: false, refetch: vi.fn() }), useProjectIdentitiesByIds: () => ({ data: {}, isError: false, isPending: false, isFetching: false, refetch: vi.fn() }) }));
 vi.mock('./OwnerMaterialPipeline', () => ({ OwnerMaterialPipeline: () => null }));
 import { ClientMaterialSection } from './ClientMaterialSection';
 
@@ -51,16 +69,106 @@ const HAND = {
   events: [ev('reserved', '60'), ev('reserved', '20'), ev('released', '10')],
   pickups: [{ id: 'p1', requisitionId: 'r1', lineId: 'l1', quantity: '50', pickedUpOn: '2026-11-20', collector: 'Budi', paperReference: 'DN-1', warehouseId: 'w1', stockDocumentId: 'd1' }],
 };
-const renderIt = () => render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" allocationOptions={[]} />);
+const section = () => <ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" />;
+const renderIt = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(section(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+};
+const pipework = { id: 'allocation-1', boq_item_id: 'boq-pipe', boq_items: { item_code: 'A-01', description: 'Pipework', unit: 'm' } };
 
 it('an engineer editing only the draft reference preserves its contract line', async () => {
   h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
   h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft', workOrderLineId: 'allocation-1' }], events: [], pickups: [] });
   renderIt();
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByRole('combobox', { name: 'Contract line (optional)' })).toHaveTextContent('Saved contract line');
   await userEvent.type(screen.getByLabelText('Client reference'), '-changed');
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   expect((h.mutations as { updateDraft: { mutateAsync: ReturnType<typeof vi.fn> } }).updateDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lines: [expect.objectContaining({ workOrderLineId: 'allocation-1' })] }));
+});
+
+it('shows an off-page saved line and searches for a replacement beyond 1,000 work-order lines', async () => {
+  h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+  h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft', workOrderLineId: 'allocation-1' }], events: [], pickups: [] });
+  const otherLines = Array.from({ length: 1000 }, (_, index) => ({
+    id: `other-${index}`, boq_item_id: `boq-${index}`, boq_items: { item_code: `C-${index}`, description: 'Building', unit: 'm' },
+  }));
+  const earthworks = { id: 'allocation-2', boq_item_id: 'boq-earth', boq_items: { item_code: 'B-02', description: 'Earthworks', unit: 'm³' } };
+  const lines = [...otherLines, earthworks, pipework];
+  h.contractLineById.mockResolvedValue(pipework);
+  h.searchContractLines.mockImplementation(async ({ query, offset }: { query: string; offset: number }) => {
+    const matches = lines.filter((line) => line.boq_items.item_code.includes(query));
+    return { rows: matches.slice(offset, offset + 25), hasMore: matches.length > offset + 25 };
+  });
+  renderIt();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  const field = screen.getByRole('combobox', { name: 'Contract line (optional)' });
+  await waitFor(() => expect(field).toHaveTextContent('A-01 · Pipework'));
+  expect(h.contractLineById).toHaveBeenCalledWith('w', 'allocation-1');
+  expect(h.searchContractLines).not.toHaveBeenCalled();
+  await userEvent.click(field);
+  expect(await screen.findByRole('option', { name: /C-0 · Building/ })).toBeVisible();
+  expect(screen.queryByRole('option', { name: /Earthworks/ })).toBeNull();
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Search contract lines' }), 'B-02');
+  const option = await screen.findByRole('option', { name: /Earthworks/ });
+  expect(option).toHaveTextContent('m³');
+  expect(h.searchContractLines).toHaveBeenLastCalledWith({ workOrderId: 'w', query: 'B-02', offset: 0 });
+  expect(field).toHaveTextContent('A-01 · Pipework');
+  await userEvent.click(option);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect((h.mutations as { updateDraft: { mutateAsync: ReturnType<typeof vi.fn> } }).updateDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lines: [expect.objectContaining({ workOrderLineId: 'allocation-2' })] }));
+});
+
+it('saves a null contract line when the engineer chooses None', async () => {
+  h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+  h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft', workOrderLineId: 'allocation-1' }], events: [], pickups: [] });
+  h.contractLineById.mockResolvedValue(pipework);
+  h.searchContractLines.mockResolvedValue({ rows: [pipework], hasMore: false });
+  renderIt();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await pickOption(screen.getByRole('combobox', { name: 'Contract line (optional)' }), 'None');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect((h.mutations as { updateDraft: { mutateAsync: ReturnType<typeof vi.fn> } }).updateDraft.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lines: [expect.objectContaining({ workOrderLineId: null })] }));
+});
+
+it('retries contract-line search once and keeps the selected line and edited draft through a newer search', async () => {
+  h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+  h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft', workOrderLineId: 'allocation-1' }], events: [], pickups: [] });
+  h.contractLineById.mockResolvedValue(pipework);
+  const result = (description: string) => ({ ...pipework, id: description, boq_items: { ...pipework.boq_items, description } });
+  let finishRetry!: (page: { rows: Array<typeof pipework>; hasMore: boolean }) => void;
+  const retryPage = new Promise<{ rows: Array<typeof pipework>; hasMore: boolean }>((resolve) => { finishRetry = resolve; });
+  let oldFirstPageReads = 0;
+  h.searchContractLines.mockImplementation(async ({ query, offset }) => {
+    if (query === 'new') return { rows: [result('Current work')], hasMore: false };
+    if (query !== 'old') return { rows: [], hasMore: false };
+    if (offset > 0) throw new Error('Page unavailable');
+    return oldFirstPageReads++ === 0 ? { rows: [result('Earlier work')], hasMore: true } : retryPage;
+  });
+  renderIt();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Edit' }));
+  const reference = screen.getByRole('textbox', { name: 'Client reference' });
+  await user.type(reference, '-draft');
+  const field = screen.getByRole('combobox', { name: 'Contract line (optional)' });
+  await user.click(field);
+  const search = await screen.findByRole('combobox', { name: 'Search contract lines' });
+  await user.type(search, 'old');
+  await user.click(await screen.findByRole('button', { name: 'Show more contract lines' }));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  await user.click(retry);
+  await user.click(retry);
+  expect(await screen.findByTestId('combo-loading')).toHaveAttribute('aria-busy', 'true');
+  expect(h.searchContractLines.mock.calls.filter(([input]) => input.query === 'old')).toHaveLength(3);
+  expect(field).toHaveTextContent('A-01 · Pipework');
+  expect(reference).toHaveValue('CL-1-draft');
+
+  await user.clear(search);
+  await user.type(search, 'new');
+  expect(await screen.findByRole('option', { name: /Current work/ })).toBeVisible();
+  await act(async () => { finishRetry({ rows: [result('Late work')], hasMore: false }); });
+  expect(screen.queryByRole('option', { name: /Late work/ })).toBeNull();
+  expect(screen.getByRole('option', { name: /Current work/ })).toBeVisible();
 });
 
 beforeEach(async () => {
@@ -68,21 +176,93 @@ beforeEach(async () => {
   h.role = 'Project Manager'; h.realRole = 'Project Manager'; h.userId = 'u-pm'; h.builtInRole = null;
   h.query = ok(HAND);
   h.mutations = { create: mut(), updateDraft: mut(), send: mut(), cancel: mut(), schedulePickup: mut(), recordReservation: mut(), recordRelease: mut(), recordPickup: mut() };
-  h.stockItemsArgs.length = 0;
+  h.stockItemsArgs.length = 0; h.searchInputs.length = 0; h.tags = null; h.items = null; h.units = null;
+  h.searchStorekeepers.mockReset();
+  h.searchContractLines.mockReset().mockResolvedValue({ rows: [], hasMore: false });
+  h.contractLineById.mockReset().mockResolvedValue(null);
 });
 
 describe('ClientMaterialSection', () => {
   it('lets the call-off author schedule a pickup for a storekeeper', async () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    h.searchStorekeepers.mockImplementation(async ({ query }: { query: string }) =>
+      ({ rows: query === 'dewi' ? [{ id: 'u-keeper', full_name: 'Dewi', email: null }] : [], hasMore: false }));
     renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'Schedule pickup' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Pickup date/), '2026-12-20');
     await userEvent.tab();
     expect(within(dialog).getByLabelText(/Pickup date/)).toHaveValue('20 Dec 2026');
-    await userEvent.selectOptions(within(dialog).getByLabelText(/Storekeeper/), 'u-keeper');
+    expect(h.searchStorekeepers).not.toHaveBeenCalled();
+    const field = within(dialog).getByRole('combobox', { name: 'Storekeeper' });
+    await userEvent.click(field);
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Search storekeepers' }), 'dewi');
+    await userEvent.click(await screen.findByRole('option', { name: 'Dewi' }));
+    expect(h.searchStorekeepers).toHaveBeenLastCalledWith({ query: 'dewi', offset: 0 });
+    expect(field).toHaveTextContent('Dewi');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule pickup' }));
     expect((h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ requisitionId: 'r1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'u-keeper' }));
+  });
+
+  it('shows further storekeepers and keeps the chosen name during a different search', async () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    const first = Array.from({ length: 25 }, (_, i) => ({ id: `u-${i}`, full_name: `Keeper ${i}`, email: null }));
+    h.searchStorekeepers.mockImplementation(async ({ query, offset }: { query: string; offset: number }) => {
+      if (query === 'andi') return { rows: [{ id: 'u-andi', full_name: 'Andi', email: null }], hasMore: false };
+      return offset === 0 ? { rows: first, hasMore: true } : { rows: [{ id: 'u-dewi', full_name: 'Dewi', email: null }], hasMore: false };
+    });
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule pickup' }));
+    const field = screen.getByRole('combobox', { name: 'Storekeeper' });
+    await userEvent.click(field);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more storekeepers' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Dewi' }));
+    expect(h.searchStorekeepers).toHaveBeenLastCalledWith({ query: '', offset: 25 });
+    await userEvent.click(field);
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Search storekeepers' }), 'andi');
+    await screen.findByRole('option', { name: 'Andi' });
+    expect(screen.queryByRole('option', { name: 'Dewi' })).toBeNull();
+    expect(field).toHaveTextContent('Dewi');
+  });
+
+  it('retries storekeeper search once and keeps the assignee and pickup date through a newer search', async () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    const person = (name: string) => ({ id: name, full_name: name, email: null });
+    let finishRetry!: (page: { rows: Array<ReturnType<typeof person>>; hasMore: boolean }) => void;
+    const retryPage = new Promise<{ rows: Array<ReturnType<typeof person>>; hasMore: boolean }>((resolve) => { finishRetry = resolve; });
+    let oldFirstPageReads = 0;
+    h.searchStorekeepers.mockImplementation(async ({ query, offset }) => {
+      if (query === 'new') return { rows: [person('Current keeper')], hasMore: false };
+      if (query !== 'old') return { rows: [person('Dewi')], hasMore: false };
+      if (offset > 0) throw new Error('Page unavailable');
+      return oldFirstPageReads++ === 0 ? { rows: [person('Earlier keeper')], hasMore: true } : retryPage;
+    });
+    renderIt();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Schedule pickup' }));
+    const date = await screen.findByLabelText(/Pickup date/);
+    await user.type(date, '2026-12-20');
+    await user.tab();
+    const field = screen.getByRole('combobox', { name: 'Storekeeper' });
+    await pickOption(field, 'Dewi');
+    await user.click(field);
+    const search = await screen.findByRole('combobox', { name: 'Search storekeepers' });
+    await user.type(search, 'old');
+    await user.click(await screen.findByRole('button', { name: 'Show more storekeepers' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    await user.click(retry);
+    await user.click(retry);
+    expect(await screen.findByTestId('combo-loading')).toHaveAttribute('aria-busy', 'true');
+    expect(h.searchStorekeepers.mock.calls.filter(([input]) => input.query === 'old')).toHaveLength(3);
+    expect(field).toHaveTextContent('Dewi');
+    expect(date).toHaveValue('20 Dec 2026');
+
+    await user.clear(search);
+    await user.type(search, 'new');
+    expect(await screen.findByRole('option', { name: 'Current keeper' })).toBeVisible();
+    await act(async () => { finishRetry({ rows: [person('Late keeper')], hasMore: false }); });
+    expect(screen.queryByRole('option', { name: 'Late keeper' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Current keeper' })).toBeVisible();
   });
 
   it('does not offer task creation to a field account', () => {
@@ -92,7 +272,7 @@ describe('ClientMaterialSection', () => {
   });
   it('does not offer pickup scheduling on a closed work order', () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
-    render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+    render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" />);
     expect(screen.queryByRole('button', { name: 'Schedule pickup' })).toBeNull();
   });
   it('bounds the stock items query to zero-cost tags with a page limit', () => {
@@ -285,10 +465,41 @@ describe('ClientMaterialSection', () => {
     const { rerender } = renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
     const dialog = await screen.findByRole('dialog');
-    const options = within(dialog).getAllByRole('option').map((o) => o.textContent ?? '');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    const options = (await screen.findAllByRole('option')).map((o) => o.textContent ?? '');
     expect(options.some((o) => o.includes('CEM'))).toBe(true);
     expect(options.some((o) => o.includes('STL'))).toBe(false);
-    rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" allocationOptions={[]} />);
+    // the eligibility is a server filter on the search itself, so an off-colour item cannot appear on a later page either
+    expect(h.searchInputs.at(-1)).toMatchObject({ tagIds: ['t1'] });
+    rerender(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Closed" />);
+  });
+
+  it('#3557 with no zero-cost tag the item list is a genuine empty result and never every item', async () => {
+    h.tags = { data: [{ id: 't2', name: 'Own', zero_cost: false }], isPending: false, isError: false, refetch: vi.fn() };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByText(/no items are eligible/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('combo-loading')).toBeNull();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('#3557 while the tags are still being read the item list says loading, and a failed tag read offers Retry', async () => {
+    const refetch = vi.fn();
+    h.tags = { data: undefined, isPending: true, isError: false, refetch };
+    const first = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    expect(await screen.findByTestId('combo-loading')).toBeInTheDocument();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    first.unmount();
+    h.tags = { data: undefined, isPending: false, isError: true, refetch };
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('combobox', { name: /^Item/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('NFR-CSR-003 every English string of the section has a Bahasa Indonesia counterpart, translated', () => {
@@ -298,5 +509,131 @@ describe('ClientMaterialSection', () => {
     const en = flat(load('en')); const id = flat(load('id'));
     expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
     expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{[^}]*\}\}/g, '')) && id[k] === en[k])).toEqual([]);
+  });
+});
+
+describe('requisition form choices (#3546)', () => {
+  const failed = () => ({ data: undefined, isPending: false, isError: true, isFetching: false, refetch: vi.fn() });
+  const draft = () => { h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng'; };
+  const openNew = async () => { renderIt(); await userEvent.click(screen.getByRole('button', { name: 'New requisition' })); return screen.findByRole('dialog'); };
+
+  const openDraft = async () => {
+    h.role = h.realRole = 'Engineer';
+    h.userId = 'u-eng';
+    h.query = ok({ requisitions: [{ ...REQ, status: 'draft' }], lines: [{ ...LINE, requisitionStatus: 'draft' }], events: [], pickups: [] });
+    const view = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    return view;
+  };
+
+  it('keeps the draft item visible through a failed lookup and switches back to the live choice', async () => {
+    h.items = failed();
+    const view = await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    const item = dialog.getByRole('combobox', { name: /Item/ }) as HTMLSelectElement;
+    expect(item).toHaveTextContent('CEM · Cement (BAG)');
+    await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    h.items = ok([{ id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' }]);
+    view.rerender(section());
+    expect(item).toHaveTextContent('Cement bulk');
+    await userEvent.click(item);
+    expect(await screen.findAllByRole('option', { name: /Cement bulk/ })).toHaveLength(1);
+  });
+
+  it('keeps an unlisted item on its own line without offering it to a new row', async () => {
+    h.tags = ok([]);
+    await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Add an item' }));
+    const [existing, added] = dialog.getAllByRole('combobox', { name: /Item/ });
+    expect(existing).toHaveTextContent('Cement');
+    await userEvent.click(added);
+    expect(screen.queryByRole('option', { name: /Cement/ })).toBeNull();
+    expect(added).not.toHaveTextContent('Cement');
+  });
+
+  it('does not treat a refreshed catalogue name as a change after restoring the original choice', async () => {
+    h.items = ok([
+      { id: 'i1', code: 'CEM', name: 'Cement bulk', unit_id: 'un1', tag_id: 't1' },
+      { id: 'i3', code: 'SND', name: 'Sand', unit_id: 'un1', tag_id: 't1' },
+    ]);
+    await openDraft();
+    const dialog = within(await screen.findByRole('dialog'));
+    const item = dialog.getByRole('combobox', { name: /Item/ });
+    await userEvent.click(item);
+    await userEvent.click(await screen.findByRole('option', { name: /Sand/ }));
+    await userEvent.click(item);
+    await userEvent.click(await screen.findByRole('option', { name: /Cement bulk/ }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Discard your changes?')).toBeNull();
+  });
+
+  it('a failed tag read says so, offers one retry for tags only and never shows empty parentheses', async () => {
+    draft();
+    const tags = failed(); const units = ok([{ id: 'un1', code: 'BAG' }]);
+    h.tags = tags; h.units = units;
+    h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).getByText("Couldn't load the item groups")).toBeTruthy();
+    expect(within(dialog).queryByText(/\(\)/)).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(tags.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty tag set disables the item read: no wait, no items retry', async () => {
+    draft();
+    h.tags = ok([{ id: 't2', name: 'Own', zero_cost: false }]);
+    h.items = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).queryByText(/Loading/)).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect((h.stockItemsArgs.at(-1) as [unknown, { enabled: boolean }])[1].enabled).toBe(false);
+  });
+
+  it('a failed item read retries only items and keeps the typed quantities', async () => {
+    draft();
+    const items = failed(); const tags = ok([{ id: 't1', name: 'Free', zero_cost: true }]);
+    h.items = items; h.tags = tags;
+    const dialog = await openNew();
+    await userEvent.type(within(dialog).getByLabelText(/Take-off quantity/), '7');
+    expect(within(dialog).getByText("Couldn't load the items")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(items.refetch).toHaveBeenCalledTimes(1);
+    expect(tags.refetch).not.toHaveBeenCalled();
+    expect((within(dialog).getByLabelText(/Take-off quantity/) as HTMLInputElement).value).toBe('7');
+  });
+
+  it('keeps the same action focused while retrying an item group lookup', async () => {
+    draft();
+    const tags = failed();
+    h.tags = tags;
+    const view = renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'New requisition' }));
+    const retry = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Try again' });
+    await userEvent.click(retry);
+    h.tags = { ...tags, isPending: true, isError: false, isFetched: true, isFetching: true };
+    view.rerender(section());
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(tags.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed unit read keeps the items, hides the unit and retries units only', async () => {
+    draft();
+    const units = failed(); h.units = units;
+    const dialog = await openNew();
+    expect(within(dialog).getByText("Couldn't load the unit names")).toBeTruthy();
+    expect(within(dialog).getByRole('combobox', { name: /Item/ })).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(units.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a loading line while a source is pending, and nothing once all are ready', async () => {
+    draft();
+    h.units = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    const dialog = await openNew();
+    expect(within(dialog).getByText('Loading the item choices')).toBeTruthy();
   });
 });

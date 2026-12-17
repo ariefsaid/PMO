@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 /** AC-SRC-006: the work order's own reports, each with its crew. */
-const h = vi.hoisted(() => ({ q: { data: { rows: [] as unknown[] }, isPending: false, isError: false, refetch: vi.fn() }, calls: [] as unknown[] }));
+const h = vi.hoisted(() => ({ q: { data: undefined as { rows: unknown[] } | undefined, isPending: false, isError: false, refetch: vi.fn() }, calls: [] as unknown[] }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({ useDailySiteReports: (f: unknown) => { h.calls.push(f); return h.q; } }));
 
 import { SiteReportsSection } from './SiteReportsSection';
@@ -54,5 +54,27 @@ describe('SiteReportsSection', () => {
     h.q = { data: { rows: [] }, isPending: false, isError: false, refetch: vi.fn() };
     renderIt();
     expect(screen.getByText('No site reports on this work order yet.')).toBeInTheDocument();
+  });
+
+  it('a successful empty answer still reports zero reports', () => {
+    h.q = { data: { rows: [] }, isPending: false, isError: false, refetch: vi.fn() };
+    renderIt();
+    expect(screen.getByText('0 site reports')).toBeInTheDocument();
+  });
+
+  it('a pending read withholds the count, the range and the total', () => {
+    h.q = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    renderIt();
+    expect(screen.queryByText('0 site reports')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
+  });
+
+  it('a failed read withholds the count, the range and the total', () => {
+    h.q = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    renderIt();
+    expect(screen.queryByText('0 site reports')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 });

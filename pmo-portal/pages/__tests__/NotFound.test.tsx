@@ -71,7 +71,8 @@ describe('AC-W3-F7: NotFound page component', () => {
     const link = screen.getByRole('link', { name: /back to dashboard/i });
     expect(link).toHaveClass('touch-target');
     expect(link).toHaveClass('pointer-coarse:min-h-11');
-    expect(link).toHaveClass('bg-primary');
+    // The action is the outline button now (one quiet action on an empty frame); the 44px target stays.
+    expect(link).toHaveClass('border-border');
   });
 });
 

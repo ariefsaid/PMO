@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import React from 'react';
 
 const h = vi.hoisted(() => ({ data: [] as unknown[], receipts: [] as unknown[], isPending: false, download: vi.fn(), userId: 'pm', role: 'Project Manager' }));
@@ -71,8 +71,9 @@ describe('ExpenseClaimApprovalSection', () => {
     await user.click(screen.getByRole('button', { name: /preview claim evidence/i }));
     expect(screen.getByTestId('decision-context-summary')).toHaveTextContent('EXP-evidence');
     await user.click(screen.getByRole('button', { name: /preview receipt/i }));
-    expect(await screen.findByRole('dialog', { name: 'taxi-receipt.png' })).toBeInTheDocument();
-    expect(h.download).toHaveBeenCalledWith('claim/evidence/taxi-receipt.png');
+    // The viewer code loads on the first preview (#3534): a loading dialog is swapped for the loaded one, so read the dialog again once the file was asked for.
+    await waitFor(() => expect(h.download).toHaveBeenCalledWith('claim/evidence/taxi-receipt.png'));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'taxi-receipt.png' })).toBeInTheDocument());
   });
 
   it('AC-EXP-064 lists only records awaiting the viewer, each linking to its page', () => {
@@ -117,6 +118,49 @@ describe('#1635 float claim amounts use the float currency', () => {
     expect(text('Claim fl')).toContain(money(100, 'USD'));
     expect(text('Claim fl')).not.toContain(money(100, 'IDR'));
     expect(text('Claim ord')).toContain(money(100, 'IDR'));
+    h.data = [];
+  });
+});
+
+describe('#3566 return to the same claim after following it', () => {
+  const Detail = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>back</button>; };
+  const mount = () => render(
+    <MemoryRouter initialEntries={['/approvals?scope=all']}>
+      <Routes>
+        <Route path="/approvals" element={<DocumentViewerProvider><ExpenseClaimApprovalSection /></DocumentViewerProvider>} />
+        <Route path="/expenses/:id" element={<Detail />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  it('Back restores the open evidence preview and focuses the control that opened the claim', async () => {
+    h.data = ['a', 'b', 'c'].map((id) => item(id, 'eng', { route: 'flat', approvers: [] }));
+    h.receipts = [{ id: 'f1', file_path: 'x/r.png' }];
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getAllByRole('button', { name: /preview claim evidence/i })[2]);
+    await user.click(screen.getByRole('link', { name: 'EXP-c' }));
+    await user.click(screen.getByText('back'));
+    await settle(); await settle();
+    expect(screen.getByTestId('decision-context-summary')).toHaveTextContent('EXP-c');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'EXP-c' }));
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    h.data = []; h.receipts = [];
+  });
+
+  it('a claim that left the queue while away is not restored and no other row takes focus', async () => {
+    h.data = ['a', 'c'].map((id) => item(id, 'eng', { route: 'flat', approvers: [] }));
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    const view = mount();
+    await user.click(screen.getByRole('link', { name: 'EXP-c' }));
+    h.data = [item('a', 'eng', { route: 'flat', approvers: [] })];
+    await user.click(screen.getByText('back'));
+    await settle(); await settle();
+    expect(view.container.contains(document.activeElement) && document.activeElement !== document.body).toBe(false);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     h.data = [];
   });
 });

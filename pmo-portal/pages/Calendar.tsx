@@ -5,6 +5,7 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { WorkCalendar } from '@/src/components/calendar/WorkCalendar';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -16,6 +17,7 @@ import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { parseLocalDate } from '@/src/lib/calendar/monthMatrix';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { formatDay } from '@/src/lib/format';
 import type { WorkItem, WorkTask } from '@/src/lib/calendar/workCalendar';
 
@@ -53,15 +55,27 @@ const CalendarPage: React.FC = () => {
   const move = useMoveCalendarTask();
   // C5: the phase reads are a chain (projects → milestone dates); either failure empties the grid's
   // phases without an error of its own.
-  const phasesUnavailable = projects.isError || milestones.isError;
+  const projectRecovery = lookupRecovery(projects);
+  const milestoneRecovery = lookupRecovery(milestones);
+  // Let the dependent read start itself when the project list recovers.
+  const phasesUnavailable = projectRecovery.visible || (projectIds.length > 0 && milestoneRecovery.visible);
+  const phasesRetrying = projects.isFetching || milestones.isFetching;
+  const retryPhases = () => {
+    if (phasesRetrying) return;
+    if (projectRecovery.visible) projectRecovery.button.onClick();
+    else if (projectIds.length > 0) milestoneRecovery.button.onClick();
+  };
 
   const currentUserId = currentUser?.id;
   const taskList = useMemo(() => tasks.data ?? [], [tasks.data]);
   const milestoneList = useMemo(() => milestones.data ?? [], [milestones.data]);
   // Move 1: the empty-month line waits for both reads to answer — work in flight is not "nothing
-  // due", and a failed phase read is unknown, not empty (its own warning already speaks).
-  const emptyMonthPending = tasks.isFetching || !tasks.data
-    || Boolean(projects.isFetching || milestones.isFetching);
+  // due", and a failed phase read is unknown, not empty (its own warning already speaks). A milestone
+  // read with project ids and no data yet is in flight too.
+  const phasesPending = projects.isFetching || milestones.isFetching
+    || (!projects.isError && projects.data === undefined)
+    || (!milestones.isError && projectIds.length > 0 && milestones.data === undefined);
+  const emptyMonthPending = tasks.isFetching || !tasks.data || phasesPending;
 
   const canMoveTask = useCallback((task: WorkTask) => synced && may('edit', 'task', {
     currentUserId,
@@ -96,17 +110,24 @@ const CalendarPage: React.FC = () => {
           further reads (the project list, then the milestone dates), so a failure there silently
           deletes every phase from a complete-looking grid — name it and offer the retry. */}
       {phasesUnavailable && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/12 px-3.5 py-3 text-control">
+        <StatusNotice tone="warning" density="roomy" className="mb-3 flex-row flex-wrap items-center gap-2 text-foreground">
           <p className="min-w-0 flex-1">
             {t(
               'phasesUnavailable',
               'Phases could not be loaded, so this calendar is missing them. Tasks are still shown.',
             )}
           </p>
-          <Button variant="outline" size="sm" onClick={() => { void projects.refetch(); void milestones.refetch(); }}>
+          {/* aria-disabled, not disabled: a disabled button drops keyboard focus while the retry runs. */}
+          <Button
+            variant="outline"
+            size="sm"
+            aria-disabled={phasesRetrying || undefined}
+            aria-busy={phasesRetrying || undefined}
+            onClick={retryPhases}
+          >
             {t('retry', 'Retry')}
           </Button>
-        </div>
+        </StatusNotice>
       )}
       {tasks.isError ? (
         <ListState
@@ -136,7 +157,8 @@ const CalendarPage: React.FC = () => {
           onMoveError={onMoveError}
           onWindowChange={setWindow}
           onOpenItem={onOpenItem}
-          emptyMonth={phasesUnavailable ? undefined : {
+          emptyMonth={{
+            unavailable: phasesUnavailable,
             pending: emptyMonthPending,
             action: (
               <Link

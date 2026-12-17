@@ -1,7 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/src/components/shadcn/button';
-import { Card } from '@/src/components/shadcn/card';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { useSearchParams } from 'react-router';
 
@@ -101,12 +100,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
   };
 
   return (
-    <Card className="min-w-0 gap-0 px-3 pb-4 pt-2.5">
+    <div className="min-w-0">
       {back}
       <h1 className="mb-4 text-page font-semibold text-foreground">{title}</h1>
       <div className={tabbed && navigationPosition === 'side' ? 'grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-6' : 'min-w-0'}>
         {tabbed && <div className="relative min-w-0">
-          <nav aria-label={navLabel}><div role="tablist" aria-label={navLabel} className={navigationPosition === 'side' ? 'flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0' : 'mb-4 flex gap-1 overflow-x-auto'}>
+          <nav aria-label={navLabel}><div role="tablist" aria-label={navLabel} className={navigationPosition === 'side' ? 'flex gap-1 overflow-x-auto pr-8 lg:flex-col lg:overflow-visible lg:pr-0' : 'mb-4 flex gap-1 overflow-x-auto border-b border-border'}>
             {entries.map((e, index) => {
               const isActive = e === active;
               return (
@@ -120,9 +119,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
                   aria-controls={`${idBase}-panel-${index}`}
                   aria-selected={isActive}
                   tabIndex={isActive ? 0 : -1}
-                  className={isActive
-                    ? 'touch-target shrink-0 justify-start bg-secondary font-semibold text-nav-active-text hover:bg-secondary'
-                    : 'touch-target shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground'}
+                  className={navigationPosition === 'top'
+                    // Across the top the strip is underline tabs, the same as every other page's tabs.
+                    ? isActive
+                      ? 'touch-target -mb-px shrink-0 justify-start rounded-none border-x-0 border-t-0 border-b-2 border-primary bg-transparent font-semibold text-foreground hover:bg-transparent'
+                      : 'touch-target -mb-px shrink-0 justify-start rounded-none border-x-0 border-t-0 border-b-2 border-transparent text-muted-foreground hover:bg-transparent hover:text-foreground'
+                    : isActive
+                      ? 'touch-target shrink-0 justify-start bg-accent font-medium text-foreground hover:bg-accent'
+                      : 'touch-target shrink-0 justify-start text-muted-foreground hover:bg-transparent hover:text-foreground'}
                   onClick={() => select(e)}
                   onKeyDown={(event) => {
                     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
@@ -146,6 +150,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ title, navLabel, bac
           {action != null && (footer ? createPortal(action, footer) : <div className="flex justify-end">{action}</div>)}
         </div>
       </div>
-    </Card>
+    </div>
   );
 };

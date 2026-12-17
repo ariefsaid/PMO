@@ -22,6 +22,15 @@ const columnsFor = (rows: ProjectWithRefs[], onOpen = vi.fn(), onPrefetch = vi.f
 });
 
 describe('Projects list columns', () => {
+  it('gives both phone identifiers room to wrap, including a long code with no spaces', () => {
+    const entry = { ...project, code: 'SPK20261216PROJECTREFERENCE1234567890' };
+    const { mobileCardTitle } = columnsFor([entry]);
+    render(<MemoryRouter>{mobileCardTitle(entry)}</MemoryRouter>);
+    const reference = screen.getByText(`${entry.pmo_project_number} · ${entry.code}`);
+    expect(reference).toHaveClass('record-id', 'whitespace-normal', 'wrap-anywhere', 'overflow-visible', 'text-clip');
+    expect(reference).not.toHaveClass('whitespace-nowrap');
+  });
+
   it('keeps pending health and money visible in the phone row', () => {
     const { mobileCardDetails } = projectTableColumns({
       filtered: [project], healthPending: true, deliverySummary: {}, deliveryPending: true, deliveryError: false,
@@ -50,8 +59,26 @@ describe('Projects list columns', () => {
   it('keeps every separator with the clause after it, so a line never ends on "·"', () => {
     const projectColumn = columnsFor([project]).tableColumns.find((column) => column.key === 'project')!;
     render(<MemoryRouter>{projectColumn.secondaryCell!(project)}</MemoryRouter>);
-    expect(screen.getByTitle('PRJ-26-0002 · S01-001').parentElement?.textContent).toMatch(/^·\u00a0/u);
+    expect(screen.getByTitle('PRJ-26-0002').textContent).toMatch(/^·\u00a0PMO Project Number: PRJ-26-0002$/u);
+    expect(screen.getByTitle('S01-001').textContent).toMatch(/^·\u00a0S01-001$/u);
     expect(screen.getByText(/Harbour Authority/u).textContent).toMatch(/^·\u00a0Harbour Authority$/u);
+  });
+
+  it('AC-CELL-FIT-001 renders the PMO number and a long code as separate pieces, so the line wraps between them inside the cell', () => {
+    const entry = { ...project, pmo_project_number: 'PRJ-26-0033-EXTENDED-REFERENCE', code: 'CLIENTREFERENCE20261217VERYLONGCODE' } as ProjectWithRefs;
+    const projectColumn = columnsFor([entry]).tableColumns.find((column) => column.key === 'project')!;
+    render(<MemoryRouter>{projectColumn.secondaryCell!(entry)}</MemoryRouter>);
+    const number = screen.getByTitle(entry.pmo_project_number!);
+    const code = screen.getByTitle(entry.code!);
+    expect(number).not.toBe(code);
+    expect(number.contains(code) || code.contains(number)).toBe(false);
+    for (const piece of [number, code]) {
+      expect(piece).toHaveClass('max-w-full', 'truncate');
+      expect(piece.parentElement).not.toHaveClass('shrink-0');
+    }
+    expect(screen.getByText('PMO Project Number:')).toHaveClass('sr-only');
+    expect(number).toHaveTextContent(entry.pmo_project_number!);
+    expect(code).toHaveTextContent(entry.code!);
   });
 
   it('fits the 1440 track when the Project manager column shows, so the list never scrolls sideways', () => {
@@ -59,7 +86,7 @@ describe('Projects list columns', () => {
     const { tableColumns } = columnsFor([project, other]);
     expect(tableColumns.some((column) => column.key === 'pm')).toBe(true);
     // The 1440 data track: 1440 − 224 sidebar − 2 × 24 gutters − 2 border − 40 row menu = 1126 px.
-    expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 240 : 0), 0)).toBeLessThanOrEqual(1126);
+    expect(tableColumns.reduce((sum, column) => sum + Math.max(column.size ?? 0, column.key === 'project' ? 200 : 0), 0)).toBeLessThanOrEqual(1068);
   });
 
   it('names the shared tax basis on the Contract header for screen readers and in the export', () => {

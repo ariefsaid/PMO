@@ -114,6 +114,13 @@ describe('stockDocuments DAL', () => {
     await expect(createStockDocument({ kind: 'issue', warehouseId: 'w', lines: [] }, { post: true, clientRequestId: 'r' })).rejects.toMatchObject({ code: 'P0001', details: '{"available":"5","requested":"6"}' });
   });
 
+  it('#3558 a return whose source line is no longer eligible or has nothing left is refused by the server; the request still names the source line', async () => {
+    h.queue.push({ data: null, error: { message: 'STK_INVALID: the source line has no remaining quantity to return', code: 'P0001' } });
+    await expect(createStockDocument({ kind: 'return', warehouseId: 'w', projectId: 'p1', lines: [{ itemId: 'i1', quantity: '2', sourceLineId: 'fx-sl-000' }] }, { post: true, clientRequestId: 'r' }))
+      .rejects.toMatchObject({ code: 'P0001', message: expect.stringContaining('STK_INVALID') });
+    expect(JSON.stringify(h.rpc.mock.calls[0])).toContain('fx-sl-000');
+  });
+
   it('AC-STK-020 lists documents without selecting unit_cost (a column-level grant makes select * fail)', async () => {
     await listStockDocuments({ kind: 'issue' });
     expect(h.calls.from[0]).toBe('stock_documents');

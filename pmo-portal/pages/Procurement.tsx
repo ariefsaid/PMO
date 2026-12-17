@@ -2,7 +2,7 @@ import { WithheldPrice } from '@/src/components/blocks/figures';
 import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
@@ -15,9 +15,11 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
-import { ImportWizard } from '@/src/components/import/ImportWizard';
-import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
-import { makeProcurementImportDescriptor, makeRefLookup } from '@/src/lib/import';
+import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
+import { makeRefLookup } from '@/src/lib/import/refLookup';
+
+// The bulk-import field map loads when someone starts an import, not with the list (#3526).
+type MakeProcurementImportDescriptor = typeof import('@/src/lib/import/procurementDescriptor').makeProcurementImportDescriptor;
 import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useProcurementStatusName } from '@/src/components/procurement/useProcurementStatusName';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
@@ -42,6 +44,7 @@ import { procurementFilterDefs, procurementExportColumns } from './procurement/l
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
+import type { NewProcurementInput } from '@/src/lib/db/procurementCrud';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
@@ -59,6 +62,8 @@ import { GroupHeader } from '@/src/components/blocks/GroupHeader';
 import type { Tone } from '@/src/components/blocks/tone';
 
 import { type Column } from '@/src/components/templates/table';
+const ImportWizard = lazy<React.ComponentType<ImportWizardProps<NewProcurementInput>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
+const ProcurementCycleImportWizard = lazy(() => import('@/src/components/import/procurementCycle/ProcurementCycleImportWizard').then((module) => ({ default: module.ProcurementCycleImportWizard })));
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 
@@ -268,8 +273,13 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     }
   };
   const [moreOpen, setMoreOpen] = useState(false);
+  const [makeImportDescriptor, setMakeImportDescriptor] = useState<MakeProcurementImportDescriptor | null>(null);
   const beginImport = async (kind: 'bulk' | 'cycle') => {
     if (await refreshReferences()) {
+      if (kind === 'bulk' && !makeImportDescriptor) {
+        const module = await import('@/src/lib/import/procurementDescriptor');
+        setMakeImportDescriptor(() => module.makeProcurementImportDescriptor);
+      }
       setMoreOpen(false);
       setImportKind(kind);
     }
@@ -278,14 +288,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     ? [{ id: fixedProjectId, name: projectName ?? importRefs.projects.find((project) => project.id === fixedProjectId)?.name ?? fixedProjectId }]
     : importRefs.projects, [fixedProjectId, importRefs.projects, projectName]);
   const importDescriptor = useMemo(() => {
-    const descriptor = makeProcurementImportDescriptor(importProjects, importRefs.suppliers, userId ?? '');
+    if (!makeImportDescriptor) return null;
+    const descriptor = makeImportDescriptor(importProjects, importRefs.suppliers, userId ?? '');
     if (!fixedProjectId) return descriptor;
     return {
       ...descriptor,
       fields: descriptor.fields.filter((field) => field.key !== 'projectId'),
       toInput: (cells: Record<string, string>) => ({ ...descriptor.toInput(cells), projectId: fixedProjectId }),
     };
-  }, [fixedProjectId, importProjects, importRefs.suppliers, userId]);
+  }, [fixedProjectId, importProjects, importRefs.suppliers, makeImportDescriptor, userId]);
   const cycleProjectLookup = useMemo(() => makeRefLookup(importProjects, 'Project', true), [importProjects]);
   const cycleSupplierLookup = useMemo(() => makeRefLookup(importRefs.suppliers, 'Supplier'), [importRefs.suppliers]);
 
@@ -790,9 +801,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 
-        {importKind === 'bulk' && userId && canCreate && <ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} />}
+        {importKind === 'bulk' && userId && canCreate && importDescriptor && <Suspense fallback={null}><ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} /></Suspense>}
         {importKind === 'cycle' && userId && canCreate && (
-          <ProcurementCycleImportWizard
+          <Suspense fallback={null}><ProcurementCycleImportWizard
             requestedById={userId}
             projectLookup={cycleProjectLookup}
             vendorLookup={cycleSupplierLookup}
@@ -800,7 +811,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               setImportKind(null);
               if (didImport) void refetch();
             }}
-          />
+          /></Suspense>
         )}
       </div>
     </ListPage>

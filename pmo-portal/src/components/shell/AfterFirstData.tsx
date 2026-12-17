@@ -5,8 +5,8 @@ import { AfterFirstDataContext } from './afterFirstDataContext';
 
 /**
  * Holds secondary reads until the opening screen's marked first content is ready, or an unmarked screen settles.
- * Opens anyway after MAX_WAIT_MS: a section that waits on this gate and shows its own loading status would otherwise
- * keep the gate shut forever (work-order Billing and the Engineer home did, 14 Dec 2026).
+ * Marked routes must paint their ready result. Unmarked routes can settle without a
+ * heading after ten seconds, even when a gated section shows its own loading status.
  */
 const MAX_WAIT_MS = 10_000;
 export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -14,28 +14,101 @@ export const AfterFirstData: React.FC<{ children: React.ReactNode }> = ({ childr
   const [ready, setReady] = useState(!queryClient);
   useEffect(() => {
     if (!queryClient || ready) return;
-    let frame = 0;
-    const open = () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); setReady(true); };
-    const ceiling = setTimeout(() => open(), MAX_WAIT_MS);
-    const contentReady = () => {
-      const main = document.querySelector('main');
-      const firstContent = main?.querySelector('[data-first-content]');
-      if (firstContent) return firstContent.getAttribute('data-first-content') === 'ready';
-      const statuses = main?.querySelectorAll('[role="status"]') ?? [];
-      return !queryClient.isFetching() && !!main?.querySelector('h1:not(.sr-only)') && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
+    let frame: number | undefined;
+    const visible = (element: Element) => {
+      if (!element.isConnected || element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || Number(style.opacity) === 0) return false;
+      }
+      return true;
     };
+    const firstVisibleMarker = (root: ParentNode | null) => root
+      ? Array.from(root.querySelectorAll('[data-first-content]')).find(visible) ?? null
+      : null;
+    // Route drawers are portalled outside main. Even an already cached page behind one
+    // must wait for the visible result, including when the person has to retry.
+    const marker = (main: HTMLElement | null) => {
+      const dialogs = Array.from(document.querySelectorAll('[role="dialog"]')).reverse();
+      for (const dialog of dialogs) {
+        if (!visible(dialog)) continue;
+        const drawerMarker = firstVisibleMarker(dialog);
+        if (drawerMarker) return drawerMarker;
+      }
+      return firstVisibleMarker(main);
+    };
+    let expired = false;
+    const readyContent = (): Element | boolean => {
+      const main = document.querySelector('main');
+      const firstContent = marker(main);
+      if (firstContent) {
+        if (firstContent.getAttribute('data-first-content') !== 'ready') return false;
+        // The drawer starts translated beyond the right edge. Its mounted result owns
+        // readiness even while it is still off screen and the page behind it is ready.
+        if (firstContent.closest('[data-drawer-panel]')) {
+          const rect = firstContent.getBoundingClientRect();
+          const inView = rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+            && rect.left < window.innerWidth && rect.top < window.innerHeight;
+          if (!inView) {
+            document.addEventListener('scroll', check, { capture: true, passive: true });
+            window.addEventListener('resize', check);
+          }
+          return inView && firstContent;
+        }
+        return firstContent;
+      }
+      // A route fallback has no screen to settle yet. A mounted empty or error screen may never have a heading.
+      if (!main || main.querySelector('[data-loading-feedback="route"]')) return false;
+      if (expired) return !queryClient.isFetching();
+      if (!main.querySelector('h1:not(.sr-only)')) return false;
+      const statuses = main?.querySelectorAll('[role="status"]') ?? [];
+      return !queryClient.isFetching() && !main.querySelector('[aria-busy="true"], .animate-pulse, [data-slot="skeleton"], [data-testid*="loading"], [data-testid*="skeleton"]') && !Array.from(statuses).some((status) => /loading|memuat/i.test(status.textContent ?? ''));
+    };
+    // Seeding a screen notifies the cache once per query and can also change the DOM.
+    // Read visibility once at the next frame, using the latest marker and fetch state.
+    // A marked result may arrive while the screen is still busy. Let that
+    // same result paint before releasing background work. Unmarked screens
+    // already wait for the whole screen to settle.
+    let candidate: Element | false = false;
     const check = () => {
-      if (!contentReady()) return;
-      cancelAnimationFrame(frame);
+      if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
-        if (contentReady()) open();
+        frame = undefined;
+        const current = readyContent();
+        if (current === true || (current && current === candidate)) {
+          stop();
+          setReady(true);
+          return;
+        }
+        candidate = current;
+        if (current) check();
       });
     };
-    const unsubscribe = queryClient.getQueryCache().subscribe(() => check());
+    const ceiling = setTimeout(() => {
+      expired = true;
+      check();
+    }, MAX_WAIT_MS);
+    const onVisibilityTransition = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('main, [role="dialog"]')) check();
+    };
+    const unsubscribe = queryClient.getQueryCache().subscribe(check);
     const observer = new MutationObserver(check);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    document.addEventListener('transitionend', onVisibilityTransition, true);
+    document.addEventListener('transitioncancel', onVisibilityTransition, true);
+    function stop() {
+      unsubscribe();
+      observer.disconnect();
+      document.removeEventListener('scroll', check, true);
+      window.removeEventListener('resize', check);
+      document.removeEventListener('transitionend', onVisibilityTransition, true);
+      document.removeEventListener('transitioncancel', onVisibilityTransition, true);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      clearTimeout(ceiling);
+    }
     check();
-    return () => { unsubscribe(); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(ceiling); };
+    return stop;
   }, [queryClient, ready]);
   return <AfterFirstDataContext.Provider value={ready}>{children}</AfterFirstDataContext.Provider>;
 };

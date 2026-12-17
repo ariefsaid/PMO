@@ -494,7 +494,7 @@ export function ProjectMatchReview({
                     )}
 
                     {canManage && candidateRows.length > 0 && (
-                      <Combobox
+                      <Combobox searchSurface="erp-project-picker" module="administration"
                         label={t('uxs09.candidateLabel', 'ERP project for {{name}}', { name: row.name })}
                         value={selectedTargets[row.id] ?? null}
                         selectedOption={selectedOption}

@@ -1,10 +1,11 @@
+import { DecisionSurface } from '@/src/components/blocks/DecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -64,7 +65,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
     return diffPlan(plan.data.lines.map((l) => ({ itemId: l.itemId, generatedQty: l.generatedQty, adjustedQty: l.adjustedQty })), next.items);
   }, [plan.data, inputs.data]);
 
-  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
+  if (plan.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (plan.isError || !plan.data) {
     return <RecordSection title={title}><ListState variant="error" title={t('plan.error', "Couldn't load the consumable plan")} onRetry={() => void plan.refetch()} /></RecordSection>;
   }
@@ -143,10 +144,10 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
         <span className="text-muted-foreground">{approvalMessage}</span>
       </div>}
       {p.outOfDate && (
-        <p role="status" className="mb-3 rounded-md border border-warning/40 bg-warning-subtle p-3 text-control" data-testid="consumable-out-of-date">
+        <DecisionSurface as="p" tone="caution" role="status" className="mb-3" data-testid="consumable-out-of-date">
           {t('plan.outOfDate', 'The work or the usage standards changed since this plan was made. Material requests use the allowance until the plan is regenerated and approved.')}
           {canGenerate ? ` ${t('plan.outOfDateAction', 'Regenerate to bring it up to date, then request approval.')}` : ''}
-        </p>
+        </DecisionSurface>
       )}
       {!hasPlan && p.unplanned.length === 0 && (
         <p className="text-control text-muted-foreground">{open ? t('plan.empty', 'No consumable plan yet. Generate one from the usage standards.') : t('plan.emptyClosed', 'No consumable plan was made for this work order.')}</p>
@@ -242,6 +243,7 @@ const AdjustForm: React.FC<{
   });
   const f = { item: form.fieldProps('itemId'), qty: form.fieldProps('qty'), reason: form.fieldProps('reason') };
   const choices = (items.data ?? []).filter((i) => !existing.has(i.id) || i.id === line?.itemId);
+  const itemChoices = choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}`, wrapLabel: true }));
   const summary = (['itemId', 'qty', 'reason'] as const).filter((k) => form.errors[k]).map((k) => ({ fieldId: form.fieldProps(k).id, message: form.errors[k] as string }));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -255,8 +257,8 @@ const AdjustForm: React.FC<{
       submitLabel={t('plan.form.submit', 'Save')} onSubmit={submit} onClose={onClose} loading={form.isSubmitting} dirty={form.isDirty}
       submitDisabled={!form.isComplete} errorSummary={summary.length ? summary : undefined} submitError={saveError}>
       <FormGrid>
-        <SelectField id={f.item.id} label={t('plan.form.item', 'Item')} required value={f.item.value} onChange={f.item.onChange} onBlur={f.item.onBlur} error={f.item.error}
-          disabled={Boolean(line)} placeholder={t('plan.form.itemPlaceholder', 'Choose an item')} options={choices.map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))} />
+        <Combobox searchSurface="stock-item-picker" module="workOrders" id={f.item.id} label={t('plan.form.item', 'Item')} noun="item" required value={f.item.value || null} selectedOption={itemChoices.find((o) => o.value === f.item.value) ?? null} onChange={f.item.onChange} error={f.item.error}
+          disabled={Boolean(line)} placeholder={t('plan.form.itemPlaceholder', 'Choose an item')} loadOptions={() => Promise.resolve(itemChoices)} />
         <TextField id={f.qty.id} label={line ? t('plan.form.qtyAdjust', 'Planned quantity (generated: {{gen}})', { gen: qty(line.generatedQty) }) : t('plan.form.qty', 'Planned quantity')} required inputMode="decimal"
           value={f.qty.value} onChange={f.qty.onChange} onBlur={f.qty.onBlur} error={f.qty.error} />
         <TextArea id={f.reason.id} label={t('plan.form.reason', 'Why is this different from the standards?')} required maxLength={500} rows={2}

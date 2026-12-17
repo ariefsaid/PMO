@@ -507,7 +507,7 @@ describe('CommandPalette', () => {
     expect(screen.queryByText(/\+\d+ more/i)).not.toBeInTheDocument();
   });
 
-  it('AC-S40-004: keeps Navigate available during reference loading and retries both failed reads', async () => {
+  it('AC-S40-004: keeps Navigate available during reference loading and retries both reads when both failed', async () => {
     setReferenceResult({ isFetching: true });
     const onRetry = vi.fn();
     const onClose = vi.fn();
@@ -516,7 +516,7 @@ describe('CommandPalette', () => {
     expect(await screen.findAllByTestId('cmdk-skeleton-row')).toHaveLength(4);
     expect(screen.getByText('Sales Pipeline')).toBeInTheDocument();
     setReferenceResult({ isError: true });
-    rerender(<CommandPalette open items={items} onClose={onClose} onRetry={onRetry} />);
+    rerender(<CommandPalette open items={items} onClose={onClose} onRetry={onRetry} error />);
     expect(await screen.findByText(/couldn.t load records/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
@@ -535,5 +535,109 @@ describe('CommandPalette', () => {
     const skeleton = screen.getAllByTestId('cmdk-skeleton-row')[0];
     expect(row.compareDocumentPosition(skeleton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/No results for/)).not.toBeInTheDocument();
+  });
+  describe('search feedback (#3551): failed or unresolved sources', () => {
+    it('reference-only failure retries only the reference search', async () => {
+      setReferenceResult({ isError: true });
+      const onRetry = vi.fn();
+      render(<CommandPalette open items={items} onClose={vi.fn()} onRetry={onRetry} />);
+      await userEvent.type(screen.getByRole('combobox'), 'sales');
+      await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+      expect(state.refetch).toHaveBeenCalledOnce();
+      expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it('list-only failure retries only the list reads', async () => {
+      const onRetry = vi.fn();
+      render(<CommandPalette open items={items} onClose={vi.fn()} error onRetry={onRetry} />);
+      await userEvent.type(screen.getByRole('combobox'), 'sales');
+      await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(state.refetch).not.toHaveBeenCalled();
+    });
+
+    it('announces the failure and never claims no results while a source failed', async () => {
+      render(<CommandPalette open items={items} onClose={vi.fn()} error onRetry={vi.fn()} />);
+      await userEvent.type(screen.getByRole('combobox'), 'zzzzz');
+      expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load records/i);
+      expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
+    });
+
+    it('never claims no results while a reference search is unresolved', async () => {
+      setReferenceResult({ isFetching: true });
+      render(<CommandPalette open items={items} onClose={vi.fn()} />);
+      await userEvent.type(screen.getByRole('combobox'), 'zzzzz');
+      await screen.findAllByTestId('cmdk-skeleton-row');
+      expect(screen.queryByText(/no results/i)).not.toBeInTheDocument();
+    });
+
+    it('still reports a real zero when every source answered', async () => {
+      setReferenceResult({ data: referencePage() });
+      render(<CommandPalette open items={items} onClose={vi.fn()} />);
+      await userEvent.type(screen.getByRole('combobox'), 'zzzzz');
+      expect(await screen.findByText(/no results/i)).toBeInTheDocument();
+    });
+
+    it('Enter on the focused Retry button retries (not swallowed by the list), and Enter still selects a row', async () => {
+      setReferenceResult({ isError: true });
+      const onRetry = vi.fn();
+      render(<CommandPalette open items={items} onClose={vi.fn()} error onRetry={onRetry} />);
+      await userEvent.type(screen.getByRole('combobox'), 'sales');
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      await waitFor(() => expect(state.searchHook).toHaveBeenLastCalledWith('sales', { enabled: true })); // debounce settled
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(state.refetch).toHaveBeenCalledOnce();
+      expect(retry).toHaveFocus();
+    });
+
+    it('returns focus after a retry that clears the error while fetching', async () => {
+      setReferenceResult({ isError: true });
+      const { rerender } = render(<CommandPalette open items={items} onClose={vi.fn()} />);
+      const input = screen.getByRole('combobox');
+      await userEvent.type(input, 'sales');
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      await userEvent.click(retry);
+      // A first-load error becomes pending again until the new response arrives.
+      setReferenceResult({ isFetching: true });
+      rerender(<CommandPalette open items={items} onClose={vi.fn()} />);
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByText(/couldn.t load records/i)).toBeNull();
+      await userEvent.keyboard('{Enter}');
+      expect(state.refetch).toHaveBeenCalledOnce();
+      setReferenceResult({});
+      rerender(<CommandPalette open items={items} onClose={vi.fn()} />);
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('sales');
+      expect(retry).not.toBeInTheDocument();
+    });
+
+    it('can retry a failed reference while an unrelated list is pending', async () => {
+      setReferenceResult({ isError: true });
+      render(<CommandPalette open items={items} loadingMore onClose={vi.fn()} />);
+      await userEvent.type(screen.getByRole('combobox'), 'sales');
+      await userEvent.click(await screen.findByRole('button', { name: /retry/i }));
+      expect(state.refetch).toHaveBeenCalledOnce();
+    });
+
+    it('ignores a second Retry activation while the retry runs and keeps focus on it', async () => {
+      setReferenceResult({ isError: true });
+      const { rerender } = render(<CommandPalette open items={items} onClose={vi.fn()} />);
+      await userEvent.type(screen.getByRole('combobox'), 'sales');
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      retry.focus();
+      await userEvent.click(retry);
+      expect(state.refetch).toHaveBeenCalledOnce();
+      setReferenceResult({ isError: true, isFetching: true });
+      rerender(<CommandPalette open items={items} onClose={vi.fn()} />);
+      const busy = screen.getByRole('button', { name: /retry/i });
+      expect(busy).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(busy);
+      await userEvent.keyboard('{Enter}');
+      expect(state.refetch).toHaveBeenCalledOnce();
+      expect(busy).toHaveFocus();
+    });
   });
 });

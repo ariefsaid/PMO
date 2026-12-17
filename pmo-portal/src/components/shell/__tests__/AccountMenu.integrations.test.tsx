@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   useOrgFeatures: () => ({ data: h.m365 === undefined ? {} : { m365_integration: h.m365 } }),
 }));
 
-import { AccountMenu } from '../AccountMenu';
+import { DeferredAccountMenu as AccountMenu } from '../DeferredAccountMenu';
 import { i18next } from '@/src/lib/i18n';
 
 const open = async () => {

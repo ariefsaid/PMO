@@ -4,6 +4,7 @@
 // records no dependency is done while an earlier item is still open; the item that records a dependency waits, names the
 // item it waits for, and can be done once that item is done.
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { ok, ORG_ID, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -55,21 +56,21 @@ test('JOB-PC13c a close-out owner completes items out of order, and a recorded d
 
     // The item with no dependency is done while the earlier goods-received item is still open.
     await openRowUpdate(page, `${run} final quantity certificate`);
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: `${run} certificates` });
+    await pickComboboxOption(page, page, /^Project documents/, exactly(`${run} certificates`));
     await page.getByRole('button', { name: `Attach to ${run} final quantity certificate` }).click();
     await page.getByRole('button', { name: `Mark ${run} final quantity certificate done` }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Required items not done: 2', { timeout: 20_000 });
 
     // Its dependency now done, the earlier item is completed and the dependent item becomes current.
     await openRowUpdate(page, `${run} goods received`);
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: `${run} certificates` });
+    await pickComboboxOption(page, page, /^Project documents/, exactly(`${run} certificates`));
     await page.getByRole('button', { name: `Attach to ${run} goods received` }).click();
     await page.getByRole('button', { name: `Mark ${run} goods received done` }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Required items not done: 1', { timeout: 20_000 });
 
     await openRowUpdate(page, `${run} final account`);
     await expect(page.getByText(`Current · required`, { exact: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: `${run} certificates` });
+    await pickComboboxOption(page, page, /^Project documents/, exactly(`${run} certificates`));
     await page.getByRole('button', { name: `Attach to ${run} final account` }).click();
     await page.getByRole('button', { name: `Mark ${run} final account done` }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Every required item is done', { timeout: 20_000 });

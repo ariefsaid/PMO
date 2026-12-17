@@ -32,7 +32,10 @@ export const LightShell: React.FC = () => {
           </header>
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
-              {Object.entries(LIGHT_PAGES).map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+              {/* MyHome owns its main. The other pages normally receive theirs from AppShell. */}
+              {Object.entries(LIGHT_PAGES).map(([path, Page]) => (
+                <Route key={path} path={path} element={path === '/my' ? <Page /> : <main className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6"><Page /></main>} />
+              ))}
               <Route path="*" element={<Navigate to="/my" replace />} />
             </Routes>
           </Suspense>

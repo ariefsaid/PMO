@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-const analytics = vi.hoisted(() => ({ trackSearchUsed: vi.fn() }));
-vi.mock('@/src/lib/analytics', () => ({ trackSearchUsed: analytics.trackSearchUsed }));
+const analytics = vi.hoisted(() => ({ trackSearchUsed: vi.fn(), trackSearchOutcome: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackSearchUsed: analytics.trackSearchUsed, trackSearchOutcome: analytics.trackSearchOutcome }));
 
 import { SearchMini } from '../DataTable';
 
@@ -82,6 +82,18 @@ describe('SearchMini: search_used analytics (2026-07-13 wiring plan, debounced â
     fireEvent.change(input, { target: { value: '   ' } });
     vi.advanceTimersByTime(600);
     expect(analytics.trackSearchUsed).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unavailable count distinct from zero', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    render(<Controlled searchSurface="companies-list" module="companies" />);
+    const input = screen.getByLabelText('Search companies') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'search-term' } });
+    vi.advanceTimersByTime(500);
+
+    expect(analytics.trackSearchUsed).toHaveBeenCalledTimes(1);
+    expect(analytics.trackSearchUsed).toHaveBeenCalledWith('companies-list', undefined, 'companies');
   });
 
   it('does not fire when searchSurface/module are omitted (opt-in tracking)', async () => {

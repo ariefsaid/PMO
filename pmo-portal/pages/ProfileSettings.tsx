@@ -335,7 +335,7 @@ const ProfileSettings: React.FC = () => {
             />
           </SettingRow>
           <SettingRow label={t('profileSettings.timezone.label', 'Timezone')}>
-            <Combobox
+            <Combobox searchSurface="timezone-picker" module="auth"
               label={t('profileSettings.timezone.label', 'Timezone')}
               hideLabel
               value={timezoneChoice}
@@ -349,6 +349,8 @@ const ProfileSettings: React.FC = () => {
               placeholder={t('profileSettings.timezone.placeholder', 'Select a timezone')}
               searchPlaceholder={t('profileSettings.timezone.search', 'Search timezones…')}
               noun={t('profileSettings.timezone.noun', 'timezone')}
+              // The field truncates a long value; the full choice (with the organization-default wording) is read here without opening it.
+              helper={selectedTimezone ? <span data-testid="timezone-full" className="break-words">{selectedTimezone.label}</span> : undefined}
               disabled={isSaving}
             />
           </SettingRow>

@@ -1,4 +1,5 @@
 import React, { useContext, useMemo, useState } from 'react';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
@@ -37,7 +38,7 @@ const initial = (p?: PersonListRow): FormValues => ({ name: p?.name ?? '', code:
 /** Who may set the manager link (1930, the database decides): `any` (an Admin), `others` (the people team: never themselves), `none`. */
 export type ManagerMode = { kind: 'any' } | { kind: 'others'; self: string | null } | { kind: 'none' };
 
-export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; managerMode: ManagerMode; onCreated?: (person: PersonListRow) => void; onClose: () => void }> = ({ person, profileNames, managerMode, onCreated, onClose }) => {
+export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; profileStatus?: 'loading' | 'ready' | 'error'; onRetryProfiles?: () => void; managerMode: ManagerMode; onCreated?: (person: PersonListRow) => void; onClose: () => void }> = ({ person, profileNames, profileStatus = 'ready', onRetryProfiles, managerMode, onCreated, onClose }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { create, update } = usePeopleMutations();
@@ -52,10 +53,15 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
       return e;
     },
   });
-  const loadOptions = useMemo(() => async () => (await loadProfiles()).map((p) => ({ value: p.id, label: p.full_name })), [loadProfiles]);
+  const loadOptions = useMemo(() => async () => (await loadProfiles()).map((p) => ({ value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p) })), [loadProfiles]);
   // The manager is chosen from active members only: a manager who has left would be warned into nothing.
   const self = managerMode.kind === 'others' ? managerMode.self : null;
-  const loadManagers = useMemo(() => async () => (await loadProfiles()).filter((p) => p.status === 'active' && p.id !== self).map((p) => ({ value: p.id, label: p.full_name })), [loadProfiles, self]);
+  const loadManagers = useMemo(() => async () => (await loadProfiles()).filter((p) => p.status === 'active' && p.id !== self).map((p) => ({ value: p.id, label: personLabel(p), searchTerms: personSearchTerms(p) })), [loadProfiles, self]);
+
+  // A saved link keeps its id while the names are not known: say whether they are loading or failed, never show the raw id.
+  const statusOverride = profileStatus === 'ready' ? undefined : profileStatus;
+  const savedLabel = (id: string, unavailable: string) =>
+    profileNames.get(id) ?? (profileStatus === 'loading' ? t('administration:people.nameLoading', 'Loading name…') : unavailable);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,17 +98,21 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
         <TextField label={t('administration:people.code', 'Person code')} required={Boolean(person)} spellCheck={false}
           placeholder={person ? undefined : t('administration:people.codeAuto', 'Assigned if left blank')} {...form.fieldProps('code')} />
         <TextField label={t('administration:people.jobTitle', 'Job title')} {...form.fieldProps('job_title')} />
-        <Combobox label={t('administration:people.user', 'App user (optional)')} value={linked || null} clearable
-          selectedOption={linked ? { value: linked, label: profileNames.get(linked) ?? linked } : null}
+        <Combobox searchSurface="app-user-picker" module="people" label={t('administration:people.user', 'App user (optional)')} value={linked || null} clearable
+          selectedOption={linked ? { value: linked, label: savedLabel(linked, t('administration:people.userUnavailable', 'User name unavailable')) } : null}
+          statusOverride={statusOverride} onRetry={onRetryProfiles}
           loadOptions={loadOptions} placeholder={t('administration:people.userPlaceholder', 'Not an app user')}
           searchPlaceholder={t('administration:people.userSearch', 'Search users')}
+          onClear={() => form.setValue('profile_id', '')}
           onChange={(value) => form.setValue('profile_id', value)} />
-        <Combobox label={t('administration:people.manager', 'Direct manager (optional)')} value={form.values.manager_id || null} clearable
-          selectedOption={form.values.manager_id ? { value: form.values.manager_id, label: profileNames.get(form.values.manager_id) ?? form.values.manager_id } : null}
+        <Combobox searchSurface="person-picker" module="people" label={t('administration:people.manager', 'Direct manager (optional)')} value={form.values.manager_id || null} clearable
+          selectedOption={form.values.manager_id ? { value: form.values.manager_id, label: savedLabel(form.values.manager_id, t('administration:admin.users.managerUnavailable', 'Manager name unavailable')) } : null}
+          statusOverride={statusOverride} onRetry={onRetryProfiles}
           loadOptions={loadManagers} placeholder={t('administration:people.managerPlaceholder', 'No manager set')}
           searchPlaceholder={t('administration:people.managerSearch', 'Search users')}
           disabled={managerMode.kind === 'none'}
           helper={managerMode.kind === 'none' ? t('administration:people.managerReadOnly', 'Only an Admin or the people team (HR) can change the direct manager.') : undefined}
+          onClear={() => form.setValue('manager_id', '')}
           onChange={(value) => form.setValue('manager_id', value)} />
         <p className="col-span-full text-control text-muted-foreground">{t('administration:people.managerHelp', "The manager is warned first when this person's documents are about to expire, and records the renewal.")}</p>
       </FormGrid>
@@ -132,8 +142,11 @@ const People: React.FC = () => {
   const [leaving, setLeaving] = useState<PersonListRow | null>(null);
   const loadProfiles = useOrgProfilesLoader();
   const [profileNames, setProfileNames] = useState<Map<string, string>>(new Map());
+  const [profileStatus, setProfileStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [profileTry, setProfileTry] = useState(0);
   const rows = q.data?.rows ?? [];
   const total = q.data?.total ?? 0;
+  const awaitingRows = q.isPlaceholderData && rows.length === 0;
   const filtering = search.trim() !== '';
   const [managerChoices, setManagerChoices] = useState<ManagerChoice[]>([]);
   const me = useContext(AuthContext)?.currentUser?.id ?? null;
@@ -156,19 +169,20 @@ const People: React.FC = () => {
 
   React.useEffect(() => {
     let live = true;
-    void loadProfiles().then((ps) => { if (live) { setProfileNames(new Map(ps.map((p) => [p.id, p.full_name]))); setManagerChoices(ps.filter((p) => p.status === 'active' && p.email).map((p) => ({ id: p.id, email: p.email }))); } }).catch(() => undefined);
+    setProfileStatus('loading');
+    void loadProfiles().then((ps) => { if (live) { setProfileNames(new Map(ps.map((p) => [p.id, personLabel(p)]))); setManagerChoices(ps.filter((p) => p.status === 'active' && p.email).map((p) => ({ id: p.id, email: p.email }))); setProfileStatus('ready'); } }).catch(() => { if (live) setProfileStatus('error'); });
     return () => { live = false; };
-  }, [loadProfiles]);
+  }, [loadProfiles, profileTry]);
 
   // Out-of-range correction (the AdminUsers ruling): a narrowing filter, a deletion or an old link can leave the
   // page past the last one — an empty page-N is corrected down instead of shown as an empty register.
   React.useEffect(() => {
-    if (!q.data || page <= 1) return;
+    if (!q.data || q.isPlaceholderData || page <= 1) return;
     const last = Math.max(1, Math.ceil(q.data.total / PEOPLE_PAGE_SIZE));
     if (page > last) goToPage(last);
     // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data, page]);
+  }, [q.data, q.isPlaceholderData, page]);
 
   /**
    * #3257: a just-added person's code sorts LAST, so on a large organisation they land thousands of rows past page
@@ -239,10 +253,13 @@ const People: React.FC = () => {
           />
         </div>
       )}
-      {q.isPending && <ListState variant="loading" shape="table" rows={4} />}
+      {q.isPlaceholderData && !awaitingRows && (
+        <p role="status" className="mb-2 text-sm text-muted-foreground">{t('ui:listPage.updatingResults', 'Updating results…')}</p>
+      )}
+      {(q.isPending || awaitingRows) && <ListState variant="loading" shape="table" rows={4} />}
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
-      {!q.isPending && !q.isError && (rows.length === 0
+      {!q.isPending && !q.isError && !awaitingRows && (rows.length === 0
         ? <ListState variant="empty"
             title={filtering
               ? t('administration:people.noMatch', 'No people match your search')
@@ -252,8 +269,8 @@ const People: React.FC = () => {
             sub={filtering ? t('administration:people.noMatchSub', 'Try a different name or person code.') : undefined}
             action={!filtering && staffView === 'active' && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
         : <DataTable<PersonListRow> rows={rows} columns={columns} rowKey={(p) => p.id} tableId="people-register" cardBelow={760}
-            total={total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
-      {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onCreated={showPerson} onClose={() => setEditing(null)} />}
+            total={q.isPlaceholderData ? undefined : total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
+      {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} profileStatus={profileStatus} onRetryProfiles={() => setProfileTry((n) => n + 1)} managerMode={managerMode} onCreated={showPerson} onClose={() => setEditing(null)} />}
       <MarkLeftDialog person={leaving} onClose={() => setLeaving(null)} />
     </div>
   );

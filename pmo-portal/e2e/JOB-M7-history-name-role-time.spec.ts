@@ -50,8 +50,13 @@ test('JOB-M7 the Executive sees who created and who changed the record, each wit
   await exec.signIn(page);
   await page.goto(`/projects/${projectId}`);
   // Read History before saving so the edit has to refresh an already-open read.
+  // The panel stacks below the body until the page is 72rem wide, and it loads when it nears the viewport: scroll to it.
+  // Sections above can still grow after one scroll and push the slot away, so scroll again until the panel shows.
   const activity = page.getByRole('region', { name: /Notes and activity|^Activity$/ });
-  await expect(activity).toBeVisible({ timeout: 20_000 });
+  await expect(async () => {
+    await page.getByTestId('record-shell-side').scrollIntoViewIfNeeded();
+    await expect(activity).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await activity.getByRole('tab', { name: 'Changes', exact: true }).click();
   const events = activity.getByTestId('history-event');
   await expect(events.first().getByTestId('history-actor-role')).toHaveText('Project Manager', { timeout: 20_000 });

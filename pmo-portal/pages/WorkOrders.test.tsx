@@ -181,7 +181,8 @@ it('speed: phone cards scan blank columns once for the board, independent of row
       h.state = { ...h.state, rows: Array.from({ length: count }, (_, i) => row({ id: `w${i}`, wo_number: `WO-${i}` })) };
       const { unmount } = renderPage();
       expect(screen.getByTestId('dt-card-branch')).toBeInTheDocument();
-      expect(await screen.findByText(`WO-${count - 1}`)).toBeInTheDocument();
+      // Up to 20 phone cards: on a loaded CI runner with coverage the last card lands past the 1 s default (#3524).
+      expect(await screen.findByText(`WO-${count - 1}`, undefined, { timeout: 3_000 })).toBeInTheDocument();
       const calls = scan.mock.calls.length;
       unmount();
       return calls;

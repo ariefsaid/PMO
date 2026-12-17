@@ -1,3 +1,4 @@
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { formatDay, formatTileMoney } from '@/src/lib/format';
 import { invoiceGross } from '@/src/lib/revenue/nativeInvoice';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
@@ -27,7 +28,7 @@ export function approvalItem(entry: ApprovalPopulationEntry, t: (key: string, fa
   switch (entry.kind) {
     case 'procurement': {
       const row = entry.row as ProcurementWithRefs;
-      return { key: entry.key, what: row.title, who: row.requested_by?.full_name ?? null, amount: money(row.total_value, row.currency), days, href: `/procurement/${row.id}` };
+      return { key: entry.key, what: row.title, who: [row.project ? projectDisplayName(row.project) : null, row.requested_by?.full_name ?? null].filter(Boolean).join(' · ') || null, amount: money(row.total_value, row.currency), days, href: `/procurement/${row.id}` };
     }
     case 'expense': {
       const { claim } = entry.row as ExpenseClaimAwaiting;

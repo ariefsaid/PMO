@@ -1,13 +1,11 @@
 /** Odoo repository (#1504 S5): the directory mirror read and the connection read. The browser never talks to Odoo; setup verbs go through `external-set-company`. */
 import { supabase } from '@/src/lib/supabase/client';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { wrap } from './repositoryErrors';
 import { erpSetupRequest } from './integrations';
 import { odooPaymentRef, odooRevenueDocumentRef } from '@/src/lib/adapterSeam/odoo/purchase/anchors';
 import type { ConnectionRecord } from '@/src/lib/adapterSeam/odoo/connectionState';
 import type { MirrorKind, ListMasterInput, MasterRecord, OdooConnectionRead, OdooRepository, PurchaseCommand, PurchaseCommandKind, RevenueCommand, RevenueCommandKind, OdooCreditNote } from './contracts/odoo';
-
-// ilike pattern inside a double-quoted PostgREST value: commas and parens are then literal. LIKE wildcards get a `\` escape, then `\` and `"` are escaped for the quoting.
-const likeAny = (s: string) => `"%${s.replace(/[\\%_]/g, '\\$&').replace(/[\\"]/g, '\\$&')}%"`;
 
 const COMMAND_KINDS: ReadonlySet<string> = new Set<PurchaseCommandKind>(['purchase-order', 'goods-receipt', 'purchase-invoice', 'payment']);
 const DAY_MS = 86_400_000;
@@ -43,10 +41,11 @@ export const odooRepository: OdooRepository = {
     if (input.externalIds) q = q.in('external_id', input.externalIds);
     if (input.warehouseIds) q = q.in('attrs->>warehouse_id', input.warehouseIds);
     if (input.journalType) q = q.eq('attrs->>type', input.journalType);
+    if (input.journalTypes) q = q.in('attrs->>type', input.journalTypes);
     if (input.purpose) q = q.eq(input.purpose === 'purchase' ? 'attrs->>purchasable' : 'attrs->>sellable', 'true');
     if (!input.includeInactive) q = q.eq('active', true).is('tombstoned_at', null);
     const from = (input.page - 1) * input.pageSize;
-    const { data, error, count } = await q.order('name').range(from, from + input.pageSize - 1);
+    const { data, error, count } = await q.order('name').order('external_id').range(from, from + input.pageSize - 1);
     if (error) throw error;
     return { rows: (data ?? []) as MasterRecord[], total: count ?? 0 };
   }),

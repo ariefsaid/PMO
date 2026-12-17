@@ -33,6 +33,7 @@ describe('SubcontractBillLines', () => {
   it('FR-SCA-051 prefills payable per line, reports the pre-tax amount, and states the cap in words at zero', () => {
     const { onChange } = setup([row({}), row({ boq_item_id: 'e2', item_code: 'L2', rate: 40000, po_qty: 50, verified: 30, billed: 10, payable: 20 })]);
     expect(screen.getByLabelText(/L2/)).toHaveValue('20');
+    expect(screen.getByLabelText(/L2/)).toHaveAttribute('data-slot', 'input');
     expect(screen.getByLabelText(/L1/)).toHaveValue('0');
     expect(screen.getByText('L1: nothing payable — 120 verified, 100 on the PO, 100 already billed')).toBeInTheDocument();
     expect(onChange).toHaveBeenLastCalledWith(

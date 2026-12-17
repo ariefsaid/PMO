@@ -2,14 +2,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextArea, TextField } from '@/src/components/blocks/fields';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { ListState } from '@/src/components/blocks/ListState';
+import { FormSection } from '@/src/components/blocks/form';
 import { useAuth } from '@/src/auth/useAuth';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useOverContract, useQuantityChangeMutations, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { limitReached, overLinesOnWorkOrder, validateRequestedQuantity, type RequestedQuantityError } from '@/src/lib/quantityChangeRules';
 import { useRequestedQuantityErrorText } from './requestedQuantityError';
 
@@ -28,7 +28,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
 }> = ({ onClose, onCreated, presetProjectId, presetWorkOrderId }) => {
   const { t } = useTranslation('quantityChanges');
   const orgId = useAuth().currentUser?.org_id;
-  const projects = useProjectPickerOptions();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const { raise } = useQuantityChangeMutations();
   const errorWords = useRequestedQuantityErrorText();
   const requestId = useRef(crypto.randomUUID());
@@ -48,10 +48,9 @@ export const RaiseQuantityChangeDialog: React.FC<{
   const over = useOverContract(projectId || undefined, true);
   const budget = useWorkOrderRequestBudget(workOrderId || undefined);
 
-  const projectOptions = useMemo(() => (projects.data ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })), [projects.data]);
   const workOrderOptions = useMemo(() => (workOrders.data ?? [])
     .filter((w) => w.status !== 'Cancelled' && w.status !== 'Closed')
-    .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · ') })), [workOrders.data]);
+    .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · '), wrapLabel: true })), [workOrders.data]);
   const allocatedIds = useMemo(() => new Set((allocated.data ?? []).map((a) => a.boq_item_id)), [allocated.data]);
   const onOrder = useMemo(() => overLinesOnWorkOrder(over.data ?? [], allocatedIds), [over.data, allocatedIds]);
   const eligible = onOrder.raisable;
@@ -104,14 +103,15 @@ export const RaiseQuantityChangeDialog: React.FC<{
       submitError={error ? { headline: error } : null}
     >
       {!presetProjectId && (
-        <SelectField label={t('raise.project', 'Project')} required value={projectId}
-          onChange={(v) => { setProjectId(v); setWorkOrderId(''); setLines({}); }}
-          options={[{ value: '', label: t('raise.pickProject', 'Choose a project') }, ...projectOptions]} />
+        <ProjectSearchField label={t('raise.project', 'Project')} required value={projectId} selected={pickedProject}
+          onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setWorkOrderId(''); setLines({}); }}
+          noneLabel={t('raise.pickProject', 'Choose a project')} />
       )}
       {!presetWorkOrderId && (
-        <SelectField label={t('raise.workOrder', 'Work order')} required value={workOrderId} disabled={!projectId}
-          onChange={(v) => { setWorkOrderId(v); setLines({}); }}
-          options={[{ value: '', label: t('raise.pickWorkOrder', 'Choose a work order') }, ...workOrderOptions]} />
+        <Combobox searchSurface="work-order-picker" module="workOrders" label={t('raise.workOrder', 'Work order')} required noun="work order" value={workOrderId || null} disabled={!projectId}
+          selectedOption={workOrderOptions.find((o) => o.value === workOrderId) ?? null}
+          onChange={(v) => { setWorkOrderId(v); setLines({}); }} loadOptions={() => Promise.resolve(workOrderOptions)}
+          placeholder={t('raise.pickWorkOrder', 'Choose a work order')} />
       )}
       {workOrderId && budget.data && (
         <p className="text-foreground" data-testid="qcr-limit-note">
@@ -131,8 +131,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
       {(!allocated.isError && !over.isError ? eligible : []).map((r) => {
         const e = errorFor(r);
         return (
-          <fieldset key={r.boq_item_id} className="space-y-2 rounded-lg border border-border p-3" data-testid="qcr-raise-line">
-            <legend className="px-1 font-medium text-foreground">{r.item_code} · {r.description}</legend>
+          <FormSection key={r.boq_item_id} framed legend={`${r.item_code} · ${r.description}`} className="space-y-2" data-testid="qcr-raise-line">
             <p className="text-muted-foreground">
               {t('raise.lineHelp', {
                 defaultValue: '{{kind}} {{figure}} against a contract quantity of {{contract}} {{unit}}',
@@ -146,7 +145,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
               <TextArea label={t('raise.reason', 'Reason')} value={lines[r.boq_item_id]?.reason ?? ''} maxLength={500}
                 onChange={(v) => setLine(r.boq_item_id, { reason: v })} error={e === 'required' ? errorText(e, r) : undefined} />
             )}
-          </fieldset>
+          </FormSection>
         );
       })}
       {chosen.length > 0 && <TextArea label={t('raise.note', 'Note for the approver')} value={note} maxLength={1000} onChange={setNote} />}

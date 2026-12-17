@@ -83,7 +83,6 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
 test('AC-1461: overdue and supplier-payable rows drill to lists whose count equals the number', async ({ page }) => {
   await pinViewerLocale(page);
   await signIn(page, 'finance@acme.test');
-  const waits = page.getByTestId('waits-on-you');
   /** ux/1110: the receivables page embeds the invoice list and hides its page-header count chip
    *  (`hideHeader`), so the count the user reads is the list's own filtered count — the FilterBar's
    *  "Showing X of Y". The list is not paginated, so the rendered rows are the whole filtered set
@@ -94,6 +93,9 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
     return String(await page.locator('tbody tr').count());
   };
   const rowCount = async (name: RegExp) => {
+    // The "Waits on you" card groups its entries in tabs: the client and supplier invoice rows are follow-up work.
+    const waits = page.getByTestId('waits-on-you');
+    await waits.getByRole('tab', { name: /^Follow-up work/ }).click();
     const row = waits.getByRole('link', { name });
     await expect(row).toBeVisible();
     return { row, count: (await row.textContent())?.match(/^\s*(\d+)/)?.[1] ?? '' };

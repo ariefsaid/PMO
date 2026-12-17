@@ -278,7 +278,9 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
         ) : (
           <ListState
             variant="empty"
+            framed
             icon="doc"
+            action={{ label: t('financeCopy.backToInvoices', 'Back to Receivables'), onClick: onBack }}
             title={t('financeCopy.invoiceRecordNotFound', 'Invoice not found')}
             sub={t('financeCopy.invoiceRecordNotFoundBody', 'This invoice is no longer available.')}
           />

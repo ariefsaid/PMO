@@ -38,7 +38,7 @@ export const ActivityTrail: React.FC<ActivityTrailProps> = ({ items }) => {
       {items.map((step, index) => (
         <li
           key={step.id}
-          className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 motion-reduce:animate-none"
+          className="flex min-h-12 items-center gap-3 rounded-card border border-border bg-card px-3 py-2 motion-reduce:animate-none"
         >
           <Crossfade swapKey={step.failed ? 'failed' : step.done ? 'done' : 'busy'}>
             {step.failed ? (

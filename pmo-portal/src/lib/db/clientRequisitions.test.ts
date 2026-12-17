@@ -6,11 +6,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  */
 const h = vi.hoisted(() => {
   const queue: Array<{ data: unknown; error: unknown }> = [];
-  const calls = { from: [] as string[], rpc: [] as Array<[string, Record<string, unknown>]>, eq: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[] };
+  const calls = { from: [] as string[], rpc: [] as Array<[string, Record<string, unknown>]>, eq: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[], select: [] as unknown[], order: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[] };
   const next = () => queue.shift() ?? { data: null, error: null };
   const builder: Record<string, unknown> = {};
-  for (const k of ['select', 'order'] as const) builder[k] = () => builder;
-  for (const k of ['eq', 'in', 'limit', 'range'] as const) builder[k] = (...a: unknown[]) => { calls[k].push(a); return builder; };
+  for (const k of ['select', 'order', 'eq', 'in', 'limit', 'range', 'or', 'ilike'] as const) builder[k] = (...a: unknown[]) => { calls[k].push(a); return builder; };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(next());
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a: Record<string, unknown>) => { calls.rpc.push([n, a]); return builder; });
@@ -27,8 +26,56 @@ import { clientRequisitionRepository } from '@/src/lib/repositories/clientRequis
 
 beforeEach(() => {
   h.from.mockClear(); h.rpc.mockClear(); vi.mocked(createTask).mockClear();
-  h.calls.from.length = 0; h.calls.rpc.length = 0; h.calls.eq.length = 0; h.calls.in.length = 0; h.calls.limit.length = 0; h.calls.range.length = 0;
+  for (const calls of Object.values(h.calls)) calls.length = 0;
   h.queue.length = 0;
+});
+
+it('searches active storekeeper accounts by name or email and takes one extra row per page', async () => {
+  const rows = Array.from({ length: 26 }, (_, i) => ({ id: `u${i}`, full_name: `Person ${i}`, email: null }));
+  h.queue.push({ data: rows, error: null });
+  const page = await clientRequisitionRepository.searchPickupStorekeepers({ query: '  dewi  ', offset: 25 });
+  expect(h.calls.from).toEqual(['profiles']);
+  expect(h.calls.select).toEqual([['id, full_name, email']]);
+  expect(h.calls.eq).toEqual([['status', 'active'], ['built_in_role', 'storekeeper']]);
+  expect(h.calls.or).toEqual([['full_name.ilike."%dewi%",email.ilike."%dewi%"']]);
+  expect(h.calls.order).toEqual([['full_name'], ['id']]);
+  expect(h.calls.range).toEqual([[25, 50]]);
+  expect(page).toEqual({ rows: rows.slice(0, 25), hasMore: true });
+});
+
+describe('contract-line picker reads', () => {
+  const line = { id: 'allocation', boq_item_id: 'boq', boq_items: { item_code: 'B-50%_off', description: 'Pipework', unit: 'm' } };
+
+  it('applies literal code, description and unit matches to the parent rows before fetching the page', async () => {
+    const rows = Array.from({ length: 26 }, (_, i) => ({ ...line, id: `allocation-${i}` }));
+    h.queue.push({ data: rows, error: null });
+    const page = await clientRequisitionRepository.searchContractLines({ workOrderId: 'wo', query: ' 50%_off ', offset: 1000 });
+    expect(h.calls.from).toEqual(['work_order_lines']);
+    expect(h.calls.eq).toEqual([['work_order_id', 'wo']]);
+    expect(h.calls.select).toEqual([['id, boq_item_id, boq_items!inner(item_code, description, unit)']]);
+    expect(h.calls.or).toEqual([['item_code.ilike."%50\\\\%\\\\_off%",description.ilike."%50\\\\%\\\\_off%",unit.ilike."%50\\\\%\\\\_off%"', { referencedTable: 'boq_items' }]]);
+    expect(h.calls.ilike).toEqual([]);
+    expect(h.calls.order).toEqual([['created_at'], ['id']]);
+    expect(h.calls.range).toEqual([[1000, 1025]]);
+    expect(page).toEqual({ rows: rows.slice(0, 25), hasMore: true });
+  });
+
+  it('keeps an allocation with no embedded label eligible when browsing', async () => {
+    const unlabeled = { ...line, boq_items: null };
+    h.queue.push({ data: [unlabeled], error: null });
+    await expect(clientRequisitionRepository.searchContractLines({ workOrderId: 'wo', query: '', offset: 0 }))
+      .resolves.toEqual({ rows: [unlabeled], hasMore: false });
+    expect(h.calls.select).toEqual([['id, boq_item_id, boq_items(item_code, description, unit)']]);
+    expect(h.calls.or).toEqual([]);
+  });
+
+  it('names one saved line by allocation id and the same work order', async () => {
+    h.queue.push({ data: [line], error: null });
+    await expect(clientRequisitionRepository.contractLineById('wo', 'allocation')).resolves.toEqual(line);
+    expect(h.calls.eq).toEqual([['work_order_id', 'wo'], ['id', 'allocation']]);
+    expect(h.calls.limit).toEqual([[1]]);
+    expect(h.calls.range).toEqual([]);
+  });
 });
 
 describe('writes carry the call, never org_id, project or cost', () => {

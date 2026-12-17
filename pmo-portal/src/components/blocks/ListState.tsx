@@ -1,13 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
-  <p className={cn('rounded-md border border-dashed border-border px-3 py-6 text-center text-control text-muted-foreground', className)} {...props} />
+  <p className={cn('rounded-lg border border-border bg-muted/30 px-4 py-6 text-center text-control text-muted-foreground', className)} {...props} />
 );
 
 /** The empty-state icon, by the app's icon names (the Icon block keeps the app's own geometry). */
@@ -45,8 +46,8 @@ interface ListStateBaseProps {
   actionVariant?: ListStateActionVariant;
   /** Override the retry label for the current locale. */
   retryLabel?: string;
-  /** Put a loading silhouette in the standard card frame. */
-  framed?: boolean;
+  /** Put a loading silhouette in the standard card frame, or a compact queue frame. */
+  framed?: boolean | 'compact';
   /** Keep an existing test identifier on the loading frame. */
   frameTestId?: string;
   /** Number of skeleton rows for the loading variant. */
@@ -62,6 +63,11 @@ interface ListStateBaseProps {
   minHeight?: number;
   /** Screen-reader loading copy (page/section loads keep their own wording). */
   loadingLabel?: string;
+  /** Loading only: false when the read behind this placeholder has not started (a disabled section), so it is not
+   *  busy and never shows the slow-wait copy. */
+  waiting?: boolean;
+  /** Loading only: names the pending read. A new value starts the five-second wait again. */
+  readKey?: string;
   /** Use a semantic status region for loading surfaces that previously announced with role=status. */
   loadingRole?: 'status';
   /** Preserve an explicit accessible name for a status loading region. */
@@ -84,8 +90,8 @@ interface ListStateBaseProps {
 
 /** A failed read must always be recoverable from the state that explains it. */
 export type ListStateProps = ListStateBaseProps & (
-  | { variant: 'error'; onRetry: () => void }
-  | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never }
+  | { variant: 'error'; onRetry: () => void; retrying?: boolean }
+  | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never; retrying?: never }
 );
 
 /**
@@ -128,7 +134,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
     return (
       <div data-skeleton-shape="cards" aria-hidden="true" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-          <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+          <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
             <Skeleton className="h-3 w-1/2" />
             <Skeleton className="h-6 w-2/3" />
             <Skeleton className="h-3 w-3/4" />
@@ -147,7 +153,7 @@ const SkeletonBody: React.FC<{ shape: SkeletonShape; rows: number; columns: numb
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: Math.max(rows, 3) }).map((_, i) => (
-            <div key={i} className="space-y-2.5 rounded-lg border border-border bg-card p-4">
+            <div key={i} className="space-y-2.5 rounded-card border border-border bg-card p-4">
               <Skeleton className="h-3 w-1/2" />
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-3 w-3/4" />
@@ -283,7 +289,13 @@ function withoutTryAgain(body: React.ReactNode, sentence: string, clause: string
   return body;
 }
 
-const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
+/**
+ * The one frame of a whole-page empty, not-found or locked state: a bordered card with a least height, so the
+ * frame keeps its height whatever the copy. `ListState` (`framed`) and `AccessDenied` both use it.
+ */
+export const EMPTY_PAGE_FRAME = 'flex min-h-64 flex-col items-center justify-center gap-3 rounded-card border border-border bg-card px-6 py-10 text-center';
+
+export const EmptyIcon: React.FC<{ name: ListStateIcon }> = ({ name }) => (
   <Icon name={name} aria-hidden className="size-6 text-muted-foreground" strokeWidth={1.75} />
 );
 
@@ -297,6 +309,7 @@ export const ListState: React.FC<ListStateProps> = ({
   action,
   actionVariant = 'primary',
   onRetry,
+  retrying = false,
   retryLabel,
   rows = 5,
   shape = 'lines',
@@ -304,6 +317,8 @@ export const ListState: React.FC<ListStateProps> = ({
   loadingLabel,
   loadingRole,
   loadingAriaLabel,
+  waiting = true,
+  readKey,
   framed = false,
   frameTestId,
   quiet = false,
@@ -317,7 +332,30 @@ export const ListState: React.FC<ListStateProps> = ({
   // Authentication loading can render before I18nProvider finishes its first async init.
   // This shared state primitive must remain renderable during that boot window.
   const { t, ready } = useTranslation(undefined, { useSuspense: false });
+  const loadingRef = useRef<HTMLDivElement>(null);
+  // A placeholder inside a hidden panel measures 0 by 0. Without a size report it counts as shown.
+  const [shown, setShown] = useState(true);
+  // The wait a person can see now, by its read. Null: nothing visible is pending.
+  const wait = variant === 'loading' && waiting && shown ? readKey ?? '' : null;
+  // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
+  const [slowWait, setSlowWait] = useState<string | null>(null);
+  const slowLoading = wait !== null && slowWait === wait;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
+  useEffect(() => {
+    const el = loadingRef.current;
+    if (variant !== 'loading' || !el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setShown(entry.contentRect.width > 0 || entry.contentRect.height > 0));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [variant]);
+  useEffect(() => {
+    if (wait === null) return;
+    const timer = setTimeout(() => setSlowWait(wait), 5_000);
+    return () => {
+      clearTimeout(timer);
+      setSlowWait(null);
+    };
+  }, [wait]);
   // empty_state_seen (2026-07-13 wiring plan) — fired once on mount, only for the
   // rendered "empty" variant, only when the caller opted in with all three ids. Must
   // run unconditionally (Rules of Hooks) ahead of the loading/error early returns below.
@@ -333,19 +371,22 @@ export const ListState: React.FC<ListStateProps> = ({
   if (variant === 'loading') {
     const body = (
       <div
+        ref={loadingRef}
         data-testid={testId ?? 'liststate-loading'}
-        role={loadingRole}
-        aria-busy="true"
+        data-loading-feedback="section"
+        role={wait !== null ? loadingRole : undefined}
+        aria-busy={wait !== null}
         aria-label={loadingAriaLabel}
-        aria-live="polite"
-        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', className)}
+        aria-live={wait !== null ? 'polite' : 'off'}
+        className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', className)}
         style={minHeight ? { minHeight } : undefined}
       >
-        <span className="sr-only">{loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
+        <span className="sr-only">{slowLoading ? loadingCopy().sectionSlow : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
+        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{loadingCopy().sectionSlow}</span>}
       </div>
     );
-    return framed ? <div data-testid={frameTestId} className="rounded-lg border border-border bg-card">{body}</div> : body;
+    return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
   }
 
   if (variant === 'partial') {
@@ -373,23 +414,49 @@ export const ListState: React.FC<ListStateProps> = ({
   }
 
   if (variant === 'error') {
-    const safeSub = withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
+    // A failed refresh can keep its error and data while a new read is in flight.
+    // Leave the same button focused, but do not let a second tap restart the read.
+    const message = retrying ? (titleAsPageHeading ? loadingCopy().page : null) : title;
+    const headline = !quiet && !retrying && 'font-semibold text-destructive-text';
+    const safeSub = !retrying && withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
     // One error treatment app-wide: a warning icon (the only red) on the first text line, then ONE text block with
     // the message (and its detail) and Retry following the text, so a long message wraps beside the icon and Retry
     // wraps under the TEXT, never alone under the icon. Retry's touch padding is cancelled by its negative margin, so
     // it never grows the line. Inside a panel (`quiet`) it is a plain line under the heading; standing alone it keeps
     // a tinted frame and a destructive headline.
     return (
-      <div role="alert" aria-live="assertive" className={cn('flex items-start gap-x-2 text-control', quiet ? 'py-2' : 'rounded-lg border border-destructive/30 bg-destructive/[0.07] px-4 py-3', className)}>
-        <span className="flex h-lh shrink-0 items-center"><Icon name="alert" aria-hidden className="size-5 text-destructive" /></span>
+      <div
+        role={retrying ? 'status' : 'alert'}
+        aria-live={retrying ? 'polite' : 'assertive'}
+        className={cn(
+          'flex items-start gap-x-2 text-control',
+          quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
+          !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
+          className,
+        )}
+      >
+        <span className="flex h-lh shrink-0 items-center">
+          <Icon name={retrying ? 'refresh' : 'alert'} aria-hidden className={cn('size-5', retrying ? 'text-muted-foreground' : 'text-destructive')} />
+        </span>
         <div className="min-w-0 flex-1 text-foreground">
           {/* O18: a page whose only content is this error keeps its level-one heading. */}
           {title && (titleAsPageHeading
-            ? <h1 className={cn(safeSub ? 'block' : 'inline', !quiet && 'font-semibold text-destructive-text')}>{title}</h1>
-            : <span className={cn(safeSub && 'block', !quiet && 'font-semibold text-destructive-text')}>{title}</span>)}
-          {safeSub && <span className="mt-px text-muted-foreground">{safeSub}</span>}{' '}
-          <button type="button" onClick={onRetry} className="-my-1.5 ms-1 inline-block whitespace-nowrap py-1.5 font-medium text-foreground hover:underline max-[640px]:-my-3 max-[640px]:py-3 pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {resolvedRetryLabel}
+            ? <h1 className={cn(safeSub ? 'block' : 'inline', headline)}>{message}</h1>
+            : <span className={cn(safeSub && 'block', headline)}>{message}</span>)}
+          {safeSub && <span className="mt-px text-muted-foreground">{safeSub}</span>}{message || safeSub ? ' ' : null}
+          <button
+            type="button"
+            aria-disabled={retrying || undefined}
+            onClick={retrying ? undefined : onRetry}
+            className={cn(
+              'group -my-1.5 inline-block max-w-full break-words py-1.5 text-left font-medium text-foreground focus-visible:outline-none',
+              'max-[640px]:-my-3 max-[640px]:py-3 pointer-coarse:-my-3 pointer-coarse:py-3',
+              !retrying && 'ms-1 hover:underline',
+            )}
+          >
+            <span className="rounded-sm group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring">
+              {retrying ? loadingCopy().updating : resolvedRetryLabel}
+            </span>
           </button>
         </div>
       </div>
@@ -415,7 +482,7 @@ export const ListState: React.FC<ListStateProps> = ({
     <div
       data-testid={testId}
       className={cn(
-        'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
+        framed ? EMPTY_PAGE_FRAME : 'flex min-h-40 flex-col items-center justify-center gap-3 px-6 py-6 text-center',
         className
       )}
     >
@@ -423,7 +490,7 @@ export const ListState: React.FC<ListStateProps> = ({
       {title && (titleAsPageHeading ? <h1 className="text-group font-semibold">{title}</h1> : <div className="text-group font-semibold">{title}</div>)}
       {sub && <div className="max-w-[44ch] text-control text-muted-foreground">{sub}</div>}
       {action && (
-        <Button variant={actionVariant} size="sm" onClick={action.onClick} className="mt-1">
+        <Button variant={actionVariant} onClick={action.onClick} className="mt-1">
           {action.label}
         </Button>
       )}

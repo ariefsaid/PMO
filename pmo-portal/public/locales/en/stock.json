@@ -1,8 +1,10 @@
 {
   "nav": "Stock",
   "setup": {
-    "unitsCount": "{{count}} units",
-    "warehousesCount": "{{count}} warehouses",
+    "unitsCount_one": "{{count}} unit",
+    "unitsCount_other": "{{count}} units",
+    "warehousesCount_one": "{{count}} warehouse",
+    "warehousesCount_other": "{{count}} warehouses",
     "backToStock": "Back to Stock",
     "odooDirectories": "Odoo directories",
     "title": "Stock setup",
@@ -96,7 +98,10 @@
         "qualityCheck": "Needs a quality check on receipt",
         "qualityCheckHelp": "A receipt of this item records a quality result before the stock is accepted.",
         "needsHeatNumber": "Needs a heat number on receipt",
-        "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted."
+        "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted.",
+        "unitLoading": "Loading units…",
+        "unitLoadError": "Couldn't load units.",
+        "unitsEmpty": "No units are set up yet. An Admin adds units in Stock setup."
       },
       "warehouse": {
         "newTitle": "New warehouse",
@@ -146,6 +151,7 @@
     },
     "toast": {
       "created": "Created",
+      "createdNotTold": "Created, but the person who asked was not told. Tell them it is in the catalogue.",
       "updated": "Saved",
       "archived": "Archived",
       "restored": "Restored",
@@ -157,6 +163,11 @@
       "title": "Keepers",
       "subtitle": "Keepers post receipts, transfers and issues for this warehouse.",
       "empty": "No active members to assign.",
+      "error": "Couldn't load warehouse keepers",
+      "loading": "Loading keepers…",
+      "unavailable": "Unavailable",
+      "waiting": "Loading…",
+      "unknownName": "Name unavailable",
       "toggleLabel": "Keeper",
       "close": "Done"
     },
@@ -212,6 +223,7 @@
   },
   "onHand": {
     "countLine": "{{count}} stock balances",
+    "countLine_one": "{{count}} stock balance",
     "atVendor": "At vendor",
     "atVendorNamed": "At {{name}}",
     "title": "Stock",
@@ -278,7 +290,9 @@
       "empty": "No stock documents yet",
       "emptySub": "Receive stock into a warehouse to create the first one.",
       "noMatch": "No documents match",
-      "noMatchSub": "Clear a filter to see more."
+      "noMatchSub": "Clear a filter to see more.",
+      "noMatchYet": "No matches in the documents loaded so far",
+      "noMatchYetSub": "More documents are available. Load the next page to keep looking."
     },
     "loadMoreFailed": "Couldn't load more documents",
     "countUnavailable": "Document count unavailable",
@@ -360,9 +374,11 @@
     "workOrder": "Work order"
   },
   "ledger": {
-    "countLoaded": "{{count}} ledger entries loaded",
-    "countLine": "{{count}} ledger entries",
-    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "countLoaded_one": "{{count}} ledger entry loaded",
+    "countLoaded_other": "{{count}} ledger entries loaded",
+    "countLine_one": "{{count}} ledger entry",
+    "countLine_other": "{{count}} ledger entries",
+    "showingLoaded": "Showing {{from}} to {{to}} of {{total}} loaded",
     "moreAvailable": "More entries are available",
     "title": "Ledger",
     "columns": {
@@ -389,14 +405,21 @@
       "oneDocument": "One document"
     },
     "loadMore": "Load more",
-    "end": "{{count}} entries, end of the ledger",
+    "end_one": "{{count}} entry, end of the ledger",
+    "end_other": "{{count}} entries, end of the ledger",
     "states": {
       "empty": "Nothing posted yet",
       "emptySub": "Postings appear here the moment they are made.",
       "noMatch": "No entries match",
-      "noMatchSub": "Clear a filter to see more."
+      "noMatchSub": "Clear a filter to see more.",
+      "noSearchMatch": "No entries match your search",
+      "noSearchMatchSub": "Check the spelling or search another document, item or warehouse."
     },
-    "loadMoreFailed": "Couldn't load more entries"
+    "loadMoreFailed": "Couldn't load more entries",
+    "lookupFailed": "Couldn't load the item and warehouse choices",
+    "searchNoneLoaded_one": "No match in this entry",
+    "searchNoneLoaded_other": "No matches in the {{count}} entries loaded so far",
+    "searchNoneLoadedSub": "Older entries are available."
   },
   "materials": {
     "title": "Materials",
@@ -429,11 +452,30 @@
     "projectPlaceholder": "Choose a project",
     "item": "Item",
     "itemPlaceholder": "Choose an item",
-    "itemSearch": "Search by code or name",
+    "itemSearch": "Search by name, code or specification",
+    "unitUnavailable": "unit unavailable",
+    "itemLoading": "Loading item…",
+    "itemLoadFailed": "This item could not be loaded",
+    "itemLoadFailedHelp": "The saved item is kept. ",
+    "itemMissing": "This item is no longer available",
+    "itemRetry": "Try again",
+    "itemRetryLabel": "Retry saved item",
+    "itemNoneEligible": "No items are eligible here.",
+    "itemMore": "Show more",
     "itemNoun": "item",
     "workItem": "Work item",
     "workItemPlaceholder": "Choose a work item",
     "cite": "Issue to return",
+    "citeSearch": "Search by material, issue number or code",
+    "citeNoun": "issue line",
+    "sourceLoading": "Loading issue line…",
+    "sourceLoadFailed": "This issue line could not be loaded",
+    "sourceMissing": "This issue line is no longer available",
+    "sourceStale": "This issue line is no longer available to return. Choose another.",
+    "sourceKept": "The chosen line is kept. ",
+    "sourceRetry": "Try again",
+    "sourceMore": "Show more",
+    "sourceNone": "This project has no posted issue to return from.",
     "citePlaceholder": "Choose the issue line",
     "pickProjectFirst": "Choose a project first",
     "issuedHelper": "Issued: {{qty}} {{unit}}",
@@ -483,7 +525,14 @@
       "confirm": "Post"
     },
     "clientMaterialCost": "Client-supplied: the cost is fixed at zero.",
-    "clientMaterialWorkOrder": "For a $t(common:terms.clientWorkOrder)? Record the pickup on the $t(common:terms.clientWorkOrder)."
+    "clientMaterialWorkOrder": "For a $t(common:terms.clientWorkOrder)? Record the pickup on the $t(common:terms.clientWorkOrder).",
+    "itemNoMatch": "No item matches \"{{query}}\".",
+    "itemNoneYet": "No items have been added yet.",
+    "itemAddLink": "Add it on the Materials screen (opens in a new tab), then search again",
+    "itemAskToAdd": "You cannot add items. Ask someone who manages materials to add it. This form stays as it is.",
+    "itemRequestAsk": "Ask for \"{{name}}\" to be added",
+    "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
+    "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator."
   },
   "count": {
     "sections": {
@@ -808,12 +857,18 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
+    "storesFailed": "Warehouse names could not be loaded.",
+    "proofFailed": "Delivery evidence status could not be loaded.",
     "title": "Stock transfers",
     "send": "Send stock transfer",
     "sendTitle": "Send a stock transfer",
     "off": {
       "title": "Two-step stock transfers are off",
       "sub": "Direct transfers are recorded in Documents. An Admin can enable two-step transfers in Stock setup."
+    },
+    "noMatch": {
+      "title": "No transfers match",
+      "sub": "Clear the search or a filter to see more."
     },
     "empty": {
       "title": "No stock transfers yet",
@@ -843,6 +898,21 @@
     "receiverNone": "Anyone who keeps the destination",
     "receiverHelp": "Name the person who will count it on arrival: a keeper of the destination, or a field account. You cannot name yourself.",
     "viewOnly": "You are viewing as another role, so nothing can be sent.",
+    "noAccess": {
+      "title": "You don't have access to stock transfers",
+      "sub": "Ask an Admin to check your stock role, then reload the page."
+    },
+    "lineDetails": {
+      "loading": "Loading item and unit details",
+      "failedTitle": "Couldn't load item or unit details",
+      "failedSub": "Quantities and units may be missing until they load. Your draft is kept.",
+      "retry": "Retry loading item details",
+      "missing": "An item or unit on a line is not in the list"
+    },
+    "settingsStale": {
+      "title": "Couldn't check whether two-step transfers are on",
+      "sub": "Sending is off until the check succeeds. Your draft is kept."
+    },
     "notFound": "Stock transfer not found",
     "detailTitle": "Stock transfer",
     "back": "Back to stock transfers",
@@ -947,6 +1017,8 @@
     "confirmNow": "Confirm the handover in PMO now",
     "recorded": "Handover confirmations",
     "none": "No confirmation recorded yet.",
+    "loading": "Loading handover confirmations.",
+    "loadFailed": "Handover confirmations could not load.",
     "guestBadge": "no account",
     "stage": {
       "send": "Sending",
@@ -1005,6 +1077,7 @@
     "inTransit_other": "{{count}} stock transfers are in transit. Switch back to one step after they are received or recalled."
   },
   "workOrderTransfer": {
+    "recorded": "Recorded",
     "title": "Move leftover between work orders",
     "detailTitle": "Work-order transfer",
     "intro": "Leftover material moves from one work order to another as one document. The first work order is credited and the second is charged; the stock stays where it is.",
@@ -1046,7 +1119,8 @@
       "duplicate": "Each item can be on one line only.",
       "exceeds": "The work order holds only {{qty}} of this item.",
       "paper": "Attach the signed paper before posting this move."
-    }
+    },
+    "itemGone": "No longer held on this work order. Choose another item."
   },
   "reservations": {
     "column": "Free and reserved",
@@ -1188,6 +1262,13 @@
     "loadError": "Could not load receiving.",
     "order": "Purchase order",
     "chooseOrder": "Choose an order",
+    "orderNoun": "purchase order",
+    "searchOrders": "Search by order number, title, project or supplier",
+    "moreOrders": "Show more orders",
+    "orderNameLoading": "Loading order name…",
+    "orderNameError": "Order name not loaded",
+    "orderUnavailable": "Order unavailable",
+    "retryOrderName": "Retry loading order name",
     "date": "Receipt date",
     "noOrders": "No sent orders available.",
     "stockItem": "Stock item",
@@ -1250,7 +1331,14 @@
     "valueTotal": "Total value"
   },
   "materialList": {
+    "balanceError": "On-hand quantities could not be loaded.",
+    "balanceMissing": "Unavailable",
+    "balanceLoading": "Loading…",
+    "tagUnavailable": "Unavailable",
+    "tagsUnavailable": "Tag labels are unavailable right now.",
     "title": "Materials",
+    "count_one": "{{count}} material",
+    "count_other": "{{count}} materials",
     "columns": {
       "category": "Category",
       "qualityCheck": "Quality check",
@@ -1270,7 +1358,7 @@
       "archivedRows": "Show archived rows"
     },
     "search": {
-      "placeholder": "Search by code or name…",
+      "placeholder": "Code or name",
       "label": "Search materials"
     },
     "states": {
@@ -1303,5 +1391,14 @@
     "groupBy": "Group by",
     "groupNone": "No grouping",
     "noProject": "No project"
+  },
+  "warehouseField": {
+    "noun": "location",
+    "unlisted": "Location not in this list",
+    "siteLoading": "loading site",
+    "siteUnknown": "site not loaded",
+    "siteMissing": "site not available",
+    "siteErrorHelp": "Couldn't load the site names.",
+    "retry": "Retry"
   }
 }

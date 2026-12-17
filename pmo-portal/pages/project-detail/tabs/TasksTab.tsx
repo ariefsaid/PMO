@@ -30,16 +30,14 @@ import ProjectGantt from '../ProjectGantt';
 // The ReUI calendar is ~100 KB; only the Calendar view pays for it.
 const TaskCalendarView = React.lazy(() => import('./TaskCalendarView').then((m) => ({ default: m.TaskCalendarView })));
 import TaskBoard from './TaskBoard';
-import TaskFormModal from './TaskFormModal';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import MilestoneGroupedList, { type TaskRowMenuItem, type TaskSelection } from './MilestoneGroupedList';
 import TasksGrid from './TasksGrid';
 import { ListFilterChips } from '../../lists/ListFilterChips';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
-import TaskRecordDrawer from './TaskRecordDrawer';
 import type { TaskTreeView } from './TaskList';
-import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus } from './TasksToolbar';
+import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus, BULK_UNASSIGNED } from './TasksToolbar';
 import { tasksToolbar } from './tasksBlockConfig';
 import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -51,6 +49,8 @@ import {
 } from './tasksListView';
 
 import { cycleSort, useColumnVisibility, type SortState } from '@/src/components/templates/table';
+const TaskRecordDrawer = React.lazy(() => import('./TaskRecordDrawer'));
+const TaskFormModal = React.lazy(() => import('./TaskFormModal'));
 /** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
 const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 
@@ -100,14 +100,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const orgToday = useOrgToday();
   const today = organizationDay ?? orgToday;
   const { toast } = useToast();
-  const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
+  const { data, isPending, isError, isFetched, isFetching, refetch, related } = useTasks(projectId, { tab: true });
   const afterFirstData = useAfterFirstData();
   const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   useEffect(() => {
     if (isPending || isError || data == null) onCountChange?.(null);
     else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
   }, [data, isError, isPending, onCountChange, workOrderId]);
-  const { data: assignableProfiles } = useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
+  const { data: assignableProfiles, isPending: profilesPending, isError: profilesError, refetch: refetchProfiles } =
+    useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
   const { create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
@@ -327,7 +328,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
   // When milestones exist, show the grouped layout even when there are no tasks yet
   // so users can see the "Add task" affordance within each group (AC-DEL-011).
-  const state: 'loading' | 'empty' | 'error' | undefined = isPending
+  // A retry without cached data switches back to pending. Keep its button mounted for keyboard users.
+  const retrying = isFetching && (isError || (isPending && isFetched));
+  const countsReady = !isPending && !isError && data != null;
+  const state: 'loading' | 'empty' | 'error' | undefined = isPending && !retrying
     ? 'loading'
     : isError || !data
       ? 'error'
@@ -436,7 +440,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     try {
       const results = await Promise.allSettled(targets.map((task) => {
         if (bulkAction === 'status') return updateStatus.mutateAsync({ id: task.id, status: bulkStatus as TaskStatus });
-        if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === '__unassigned__' ? null : bulkAssignee } });
+        if (bulkAction === 'assignee') return update.mutateAsync({ id: task.id, patch: { assignee_id: bulkAssignee === BULK_UNASSIGNED ? null : bulkAssignee } });
         if (bulkAction === 'due') return update.mutateAsync({ id: task.id, patch: { end_date: bulkClearDueDate ? null : bulkDueDate || null } });
         return archive.mutateAsync({ id: task.id, archived: true });
       }));
@@ -651,6 +655,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             variant="error"
             title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")}
             sub={t('projectDetail.tasks.errorSub', 'The request failed. Check your connection and try again.')}
+            retrying={retrying}
             onRetry={() => refetch()}
           />
         )}
@@ -692,6 +697,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     onClearSelection={clearSelection}
     selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
     assignableProfiles={assignableProfiles ?? []}
+    peopleStatus={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
+    onRetryPeople={() => void refetchProfiles()}
   />;
   const groupedList = <MilestoneGroupedList
     milestones={milestoneList}
@@ -719,7 +726,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       {libraryList ? <TasksGrid
         title={t('projectDetail.tasks.heading', 'Tasks')}
         loading={state === 'loading'}
-        total={scopedTasks.length}
+        total={countsReady ? scopedTasks.length : undefined}
         shown={filteredTasks.length}
         actions={<>{headerMenus}{newTaskAction}</>}
         statusCounts={statusCounts}
@@ -751,11 +758,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       </TasksGrid> : <ListPage
         embedded
         title={t('projectDetail.tasks.heading', 'Tasks')}
-        count={baseTasks.length}
+        count={countsReady ? baseTasks.length : undefined}
         primaryAction={newTaskAction}
         headerSecondaryActions={headerMenus}
         summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
         {...toolbar}
+        showing={countsReady ? toolbar.showing : undefined}
+        searchConfig={countsReady ? toolbar.searchConfig : { ...toolbar.searchConfig, resultCount: undefined }}
       >
         {stateBlock}
 
@@ -800,7 +809,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       )}
 
       {state === undefined && view === 'calendar' && (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<ListState variant="loading" rows={5} loadingRole="status"
+          loadingAriaLabel={t('projectDetail.tasks.view.calendar', 'Calendar')} />}>
         <TaskCalendarView
           projectId={projectId}
           tasks={leafTasks}
@@ -825,7 +835,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         </div>
       )}
 
-      <TaskRecordDrawer
+      {selectedTask && <React.Suspense fallback={null}><TaskRecordDrawer
         task={selectedTask}
         allTasks={all}
         projectId={projectId}
@@ -847,11 +857,12 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canSetStatus: canSetStatus(selectedTask),
           onMarkDone: async (task) => { await onStatusChange(task, 'Done'); },
         } : undefined}
-      />
+      /></React.Suspense>}
 
       {/* Create / edit modal */}
       {fromTemplate && <CreateFromTemplateDialog projectId={projectId} onClose={() => setFromTemplate(false)} />}
       {formTarget && (formTarget.task ? canEditTask(formTarget.task) : canCreate) && (
+        <React.Suspense fallback={null}>
         <TaskFormModal
           key={formTarget.task?.id ?? 'new'}
           task={formTarget.task}
@@ -899,6 +910,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             toast(headline, detail, 'warning');
           }}
         />
+        </React.Suspense>
       )}
 
       {moveTarget && canEditTask(moveTarget) && (

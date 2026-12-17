@@ -3,6 +3,7 @@ import { createEvent, fireEvent, render, screen, within } from '@testing-library
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
@@ -48,6 +49,7 @@ vi.mock('@/src/hooks/useExpenseCapture', async () => {
     },
   };
 });
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal', code: null }], status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
@@ -70,7 +72,7 @@ const ROW = {
   id: 'c1', claim_number: 'EXP-2610060001', kind: 'claim', title: 'Site visit', claimant: { full_name: 'Budi Field' },
   project: { name: 'Harbour Upgrade' }, budget_category: 'Special expenses', amount: 750000, currency: 'IDR', status: 'Submitted',
 };
-const renderPage = (initialPath = '/expenses') => render(<MemoryRouter initialEntries={[initialPath]}><ToastProvider><ExpenseClaims /></ToastProvider></MemoryRouter>);
+const renderPage = (initialPath = '/expenses') => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[initialPath]}><ToastProvider><ExpenseClaims /></ToastProvider></MemoryRouter></QueryClientProvider>);
 
 function CurrentPath() {
   const location = useLocation();
@@ -211,7 +213,11 @@ describe('ExpenseClaims page', () => {
   it('AC-002 #1325: advance request project options show the short name only', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: /request advance/i }));
-    expect(screen.getByRole('option', { name: 'North Terminal' })).toHaveValue('p1');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /project/i }));
+    const option = await screen.findByRole('option', { name: /North Terminal/ });
+    // The option leads with the short name; the contractual title is only its secondary line.
+    expect(option.textContent?.startsWith('North Terminal')).toBe(true);
   });
 
   it('AC-EXP-060 the Special expenses filter queries by that category', async () => {
@@ -258,7 +264,7 @@ describe('ExpenseClaims page', () => {
     (h.list as { total?: number }).total = 201;
     try {
       renderPage();
-      expect(screen.getByText('Showing 1–1 of 201')).toBeInTheDocument();
+      expect(screen.getByText('Showing 1 to 1 of 201')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
       expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument();
     } finally {

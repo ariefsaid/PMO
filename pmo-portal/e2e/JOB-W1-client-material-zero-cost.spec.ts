@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { exactly, pickComboboxOption } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 import { openWorkOrderArea } from './support/workOrderArea';
@@ -16,7 +17,8 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
   const svc = serviceClient('JOB-W1');
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
-  const storekeeper = await roleJobUser(svc, 'storekeeper', runId('w1-sk'));
+  const storekeeperName = runId('w1-sk');
+  const storekeeper = await roleJobUser(svc, 'storekeeper', storekeeperName);
   const coordinator = await roleJobUser(svc, 'material_coordinator', runId('w1-mc'));
   const docIds: string[] = [];
   const tagName = `Client material ${sfx}`;
@@ -54,7 +56,10 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await page.getByRole('button', { name: 'New requisition' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Client reference').fill(`CL-${sfx.slice(-6)}`);
-    await form.getByLabel(/^Item/).selectOption({ label: `${item.code} · ${item.name} (${unitCode})` });
+    await form.getByRole('combobox', { name: 'Item', exact: true }).click();
+    const itemPopup = page.getByRole('dialog', { name: 'Item', exact: true });
+    await itemPopup.getByRole('combobox', { name: 'Search items', exact: true }).fill(item.code);
+    await itemPopup.getByRole('listbox', { name: 'items', exact: true }).getByRole('option').filter({ hasText: item.code }).click();
     await form.getByLabel(/Take-off quantity/).fill('8');
     await form.getByLabel(/Requested quantity/).fill('8');
     await form.getByRole('button', { name: 'Create requisition' }).click();
@@ -69,7 +74,9 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await page.getByRole('button', { name: 'Schedule pickup' }).click();
     const schedule = page.getByRole('dialog');
     await schedule.getByLabel(/Pickup date/).fill('2027-01-20');
-    await schedule.getByLabel(/Storekeeper/).selectOption(storekeeper.id);
+    await schedule.getByRole('combobox', { name: 'Storekeeper', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Search storekeepers' }).fill(storekeeperName);
+    await page.getByRole('option', { name: storekeeperName, exact: true }).click();
     await schedule.getByRole('button', { name: 'Schedule pickup' }).click();
     await expect(schedule).toBeHidden({ timeout: 15_000 });
     const calloff = need('scheduled call-off', await svc.from('client_requisitions').select('number,pickup_task_id').eq('work_order_id', workOrderId).single());
@@ -91,8 +98,7 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await pick.getByLabel(/Quantity collected/).fill('5');
     await pick.getByLabel(/Collected by/).fill('Site Driver');
     // Since #3150 a storekeeper also keeps every store with no named keeper, so several locations are offered: they pick the site store.
-    await pick.getByLabel(/Received at/).selectOption(site.id);
-    await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
+    await pickComboboxOption(pick, page, /^Received at/, exactly(site.name));
     await pick.getByLabel(/Slip number/).fill(`PS-${sfx}`);
     await pick.getByLabel('Slip photo').setInputFiles({ name: 'picking-slip.png', mimeType: 'image/png', buffer: slip });
     await pick.getByRole('button', { name: 'Record pickup' }).click();

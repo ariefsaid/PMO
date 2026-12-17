@@ -35,20 +35,30 @@
       "empty": "Nothing here yet",
       "allRowsLoaded": "All records loaded",
       "rowActions": "Row actions",
-      "resizeColumn": "Resize {{column}} column"
+      "resizeColumn": "Resize {{column}} column",
+      "scrollLeft": "Scroll columns left",
+      "scrollRight": "Scroll columns right"
     }
   },
   "listPage": {
-    "showingWindowMore": "Showing {{from}}–{{to}} · {{count}} loaded, more available",
-    "showingLoaded": "Showing {{from}}–{{to}} of {{total}} loaded",
+    "showingWindowMore": "Showing {{from}} to {{to}} · {{count}} loaded, more available",
+    "showingLoaded": "Showing {{from}} to {{to}} of {{total}} loaded",
     "loadedEntityCount": "{{count}} {{entity}} loaded, more available",
     "moreAvailable": "More entries are available",
+    "singleResult": "1 result",
+    "matchesOf_one": "{{count}} match out of {{total}}",
+    "matchesOf_other": "{{count}} matches out of {{total}}",
+    "searchResults": "{{count}} results",
+    "updatingResults": "Updating results…",
+    "loadingNext": "Loading the next page…",
     "groupBy": "Group by",
     "none": "None",
     "rowsPerPage": "Rows per page",
     "noGrouping": "No grouping",
     "searchPlaceholder": "Search…",
     "searchAria": "Search this list",
+    "noMatches": "No matches for the current search or filters.",
+    "clearSearchAndFilters": "Clear search and filters",
     "groupNone": "No group"
   },
   "pageSave": {

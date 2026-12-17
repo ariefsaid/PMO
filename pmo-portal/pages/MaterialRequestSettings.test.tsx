@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { optionNames } from '@/src/test/pickCombobox';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -112,7 +113,7 @@ describe('material request approval settings', () => {
     });
   });
 
-  it('#3404 a stand-in who has left stays visible, marked inactive, and is never offered again', () => {
+  it('#3404 a stand-in who has left stays visible, marked inactive, and is never offered again', async () => {
     h.role = 'Admin';
     h.users = [
       { id: 'u1', full_name: 'Una', status: 'active' },
@@ -126,12 +127,11 @@ describe('material request approval settings', () => {
     expect(row).toHaveTextContent('Inactive');
     // Both people pickers offer only active colleagues.
     const standInField = screen.getByRole('combobox', { name: /^Stand-in/ });
-    const offered = within(standInField).getAllByRole('option').map((o) => o.textContent);
+    const offered = (await optionNames(standInField)).join(' | ');
     expect(offered).toContain('Dua');
     expect(offered).not.toContain('Tres Gone');
     const delegatorField = screen.getByRole('combobox', { name: /Person who is away/ });
-    const delegatorOptions = within(delegatorField).getAllByRole('option').map((o) => o.textContent);
-    expect(delegatorOptions).not.toContain('Tres Gone');
+    expect((await optionNames(delegatorField)).join(' | ')).not.toContain('Tres Gone');
     h.users = [
       { id: 'u1', full_name: 'Una', status: 'active' },
       { id: 'u2', full_name: 'Dua', status: 'active' },

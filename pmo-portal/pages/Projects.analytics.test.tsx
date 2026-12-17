@@ -20,7 +20,8 @@ const analytics = vi.hoisted(() => ({
 // syntax error and hides every real error beneath it.
 vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
-vi.mock('@/src/lib/analytics', () => ({
+vi.mock('@/src/lib/analytics', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
   trackProjectDetailOpened: analytics.trackProjectDetailOpened,
   trackFilterApplied: analytics.trackFilterApplied,
   trackSearchUsed: analytics.trackSearchUsed,

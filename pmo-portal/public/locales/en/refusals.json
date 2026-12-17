@@ -338,7 +338,7 @@
   "TPI_CANCEL_REASON": "Give a reason to cancel this inspection.",
   "TPI_CANCEL_REPORTED": "A reported inspection cannot be cancelled.",
   "TPI_CANCEL_REQUIRED": "This inspection is required for a gate. Report it or waive it instead.",
-  "TPI_ESTIMATE": "An estimate needs its currency.",
+  "TPI_ESTIMATE": "The estimate needs a valid currency and an amount of zero or more with at most 2 decimals.",
   "TPI_EXECUTE": "Record the date the inspection took place.",
   "TPI_EXECUTE_FUTURE": "The inspection date cannot be in the future.",
   "TPI_FILE_APPEND_ONLY": "A removed file cannot be restored. Add it again.",
@@ -586,5 +586,6 @@
   "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it.",
   "ABS_CLOCKED_IN": "You clocked in today, so you cannot also report yourself absent.",
   "PCI_REPORTED_ABSENT": "You told your crew leader you are not coming in today, so this clock-in is not recorded.",
-  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead."
+  "ATT_REPORTED_ABSENT": "This person reported not coming in that day, so their check-in cannot be approved. Record the day on the roster instead.",
+  "DSR_STALE": "This report changed since you opened it. Your version is still on this device. Review the changes before you save."
 }

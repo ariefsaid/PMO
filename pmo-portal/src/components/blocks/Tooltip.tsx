@@ -14,12 +14,7 @@ export interface TooltipProps {
   className?: string;
 }
 
-/**
- * Hover intent for every tooltip in the app. Base UI's default `timeout` (400ms) is the
- * "instant neighbour" window: once one tooltip has opened, its neighbours open at once,
- * marked `data-instant` so their entrance does not animate.
- */
-export const TOOLTIP_OPEN_DELAY_MS = 400;
+export { TOOLTIP_OPEN_DELAY_MS } from './tooltipDelay';
 
 /**
  * Library tooltip (inverse surface, arrow) on Base UI: opens on hover AND keyboard focus, closes on Escape/blur,

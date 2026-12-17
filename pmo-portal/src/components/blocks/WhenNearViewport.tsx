@@ -52,8 +52,10 @@ export function WhenNearViewport({ children, force = false, minHeight = 240, roo
     <div
       ref={slotRef}
       data-near-viewport={seen || force ? 'seen' : 'waiting'}
-      // The reserved height only applies while waiting; once mounted, the children size the slot.
-      style={seen || force ? undefined : { minHeight }}
+      // The reserved height applies while waiting and while a child still loads its code (it marks itself
+      // with data-section-loading). After that the children size the slot.
+      className="has-[>[data-section-loading]]:min-h-[var(--near-reserve)]"
+      style={seen || force ? { ['--near-reserve' as string]: `${minHeight}px` } : { minHeight }}
     >
       {seen || force ? children : null}
     </div>

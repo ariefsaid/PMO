@@ -17,12 +17,20 @@ import {
   getExpenseClaimRoutes,
   getExpenseAdvanceAging,
   getExpenseAdvanceAgingTotals,
+  getOwnAdvanceFloatIds,
+  searchOwnExpenseAdvances,
 } from '@/src/lib/db/expenseClaims';
 import { wrap } from './repositoryErrors';
 import type { supabase } from '@/src/lib/supabase/client';
 import type { ExpenseClaimRepository } from './contracts/expenses';
 
 export const sessionExpenseReads = { page: (client: typeof supabase, filters: Parameters<typeof listExpenseClaimsPage>[0], page: number) => wrap(() => listExpenseClaimsPage(filters, page, client)) };
+
+/** The claimant's own unsettled-advance reads that carry each advance's float (claim form). */
+export const ownAdvanceReads = {
+  floats: (claimantId: string, advanceIds: string[]) => wrap(() => getOwnAdvanceFloatIds(claimantId, advanceIds)),
+  search: (opts: Parameters<typeof searchOwnExpenseAdvances>[0]) => wrap(() => searchOwnExpenseAdvances(opts)),
+};
 
 export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),

@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormGrid } from '@/src/components/blocks/form';
-import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, TextField, TextArea, SelectField, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -97,8 +97,8 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
   const effectiveContactId = contactList.length === 1 ? contactList[0].id : selectedContactId;
 
   const contactOptions = useMemo(
-    () => contactList.map((c) => ({ value: c.id, label: c.full_name })),
-    [contactList],
+    () => contactList.map((c) => personOption({ id: c.id, name: c.full_name, context: [c.title, c.email] }, t('crm:unnamedContact', 'Unnamed contact'))),
+    [contactList, t],
   );
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -219,19 +219,16 @@ export const AccountActivityCard: React.FC<{ companyId: string; onAddContact?: (
                 onChange={(v) => setKind(v as CrmActivityKind)}
                 options={kindOptions(t)}
               />
-              {/* Contact selector: shown only when there are multiple contacts */}
+              {/* Contact selector: shown only when there are multiple contacts. Title and email tell two people with one name apart. */}
               {contactList.length > 1 && (
-                <SelectField
+                <Combobox searchSurface="contact-picker" module="companies"
                   label={t('companyDetail.activity.contact', 'Contact')}
-                  value={selectedContactId}
+                  value={selectedContactId || null}
+                  selectedOption={contactOptions.find((o) => o.value === selectedContactId) ?? null}
                   onChange={setSelectedContactId}
-                  options={[
-                    {
-                      value: '',
-                      label: t('companyDetail.activity.contactPlaceholder', 'Select a contact…'),
-                    },
-                    ...contactOptions,
-                  ]}
+                  loadOptions={() => Promise.resolve(contactOptions)}
+                  placeholder={t('companyDetail.activity.contactPlaceholder', 'Select a contact…')}
+                  noun="contact"
                 />
               )}
               <TextField

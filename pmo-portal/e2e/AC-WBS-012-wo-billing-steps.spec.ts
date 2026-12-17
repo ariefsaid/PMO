@@ -4,7 +4,7 @@
 // advances in order and the work order's list is where the person looked, without any chasing.
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
@@ -72,7 +72,7 @@ test('AC-WBS-012 a work order\'s billing steps advance in order and appear on th
     await expect(page.getByTestId('wo-billing-steps-summary')).toContainText('2 steps not finished');
     await openRowUpdate(page, 'First ' + suffix);
     await expect(page.getByRole('button', { name: 'Mark First ' + suffix + ' done' })).toBeDisabled();
-    await page.getByRole('combobox', { name: 'Document for Evidence slot ' + suffix }).selectOption({ label: 'Evidence ' + suffix });
+    await pickComboboxOption(page, page, exactly('Document for Evidence slot ' + suffix), exactly('Evidence ' + suffix));
     await page.getByRole('button', { name: 'Attach to Evidence slot ' + suffix }).click();
     await page.getByRole('button', { name: 'Mark First ' + suffix + ' done' }).click();
     await expect(page.getByTestId('wo-billing-steps-summary')).toContainText('1 step not finished');

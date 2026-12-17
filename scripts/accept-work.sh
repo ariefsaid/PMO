@@ -10,6 +10,15 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 [ -z "$(git status --porcelain)" ] || { echo "accept-work: commit or remove your changes first." >&2; exit 1; }
 proofs="$(git log --format=%B "HEAD..$branch" | sed -n 's/^Proof: *//p')"
 [ -n "$proofs" ] || { echo "accept-work: $branch has no 'Proof:' line in its commits. Send it back." >&2; exit 1; }
+# A branch that changes what a person sees needs a UX evidence manifest (docs/ux/evidence-check.md). Leaving
+# the `UX-Evidence:` line out is a refusal, not a way round the check. A branch with no such change is unchanged.
+affected="$(git diff --name-only "HEAD...$branch" | node scripts/check-ux-evidence.mjs --affected)"
+uxevidence="$(git log --format=%B "HEAD..$branch" | sed -n 's/^UX-Evidence: *//p')"
+if [ -n "$affected" ] && [ -z "$uxevidence" ]; then
+  echo "accept-work: $branch changes UI files but has no 'UX-Evidence: <evidence.json>' line in its commits:" >&2
+  echo "$affected" >&2
+  echo "Send it back to record evidence for each file (docs/ux/evidence-check.md)." >&2; exit 1
+fi
 # A branch that already rides an open pull request to dev is in a batch (7 Dec: two batches carried the
 # same two branches, which cost one more merge and one more proof run).
 me="$(git rev-parse --abbrev-ref HEAD)"
@@ -34,4 +43,10 @@ while IFS= read -r proof; do
   echo "── accept-work: $proof"
   if ! bash -c "$proof"; then git merge --abort; echo "accept-work: RED: $proof. Nothing is merged. Send it back with this output." >&2; exit 1; fi
 done <<< "$proofs"
+# The check runs on the merged tree: it compares files with the tested revision, so this merge does not stale it.
+while IFS= read -r ev; do
+  [ -n "$ev" ] || continue
+  echo "── accept-work: ux evidence $ev"
+  if ! err="$(UX_CHANGED="$affected" node scripts/check-ux-evidence.mjs "$ev" 2>&1 >/dev/null)"; then echo "$err" >&2; git merge --abort; echo "accept-work: RED: UX evidence $ev. Nothing is merged. Send it back with the reasons above." >&2; exit 1; fi
+done <<< "$uxevidence"
 git commit -q --no-edit && echo "accept-work: $branch is in $(git rev-parse --abbrev-ref HEAD), $(echo "$proofs" | wc -l | tr -d ' ') proof(s) green."

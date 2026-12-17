@@ -20,6 +20,8 @@ test('AC-TM-018 phone: a toast does not cover the navigation drawer header', asy
   const base = new URL(page.url()).pathname.replace(/\/$/, '');
   await page.goto(`${base}/procurement`);
   await page.waitForLoadState('networkidle');
+  // Fonts settle before the notice starts: it lives 4 seconds, and a slow machine spent that waiting here.
+  await waitForFonts(page);
   await page.getByRole('button', { name: 'Row actions' }).first().click();
   await page.getByRole('menuitem', { name: 'Copy link' }).click();
   const toast = visibleToast(page, /link cop|copy link/i);
@@ -28,7 +30,6 @@ test('AC-TM-018 phone: a toast does not cover the navigation drawer header', asy
   await page.getByRole('navigation').filter({ has: page.getByRole('button', { name: /^more$/i }) }).getByRole('button', { name: /^more$/i }).click();
   const drawer = page.getByRole('dialog', { name: /navigation menu/i });
   await expect(drawer).toBeVisible();
-  await waitForFonts(page);
   await page.waitForTimeout(600); // let the stack settle after the drawer opens
 
   const close = drawer.getByRole('button', { name: /close navigation menu/i });

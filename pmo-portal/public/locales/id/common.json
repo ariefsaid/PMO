@@ -232,9 +232,6 @@
       "title": "Anda tidak memiliki akses ke halaman ini",
       "sub": "Area ini hanya untuk role yang memerlukannya. Jika menurut Anda ini keliru, hubungi administrator Anda."
     },
-    "loadingPage": {
-      "label": "Memuat halaman"
-    },
     "stepState": {
       "done": "selesai",
       "current": "sedang berjalan",
@@ -3487,7 +3484,7 @@
     "cancel": "Batal",
     "saveFailed": "Gagal menyimpan",
     "formErrors": "Kesalahan formulir",
-    "nothingSaved": "Tidak ada yang tersimpan. Isian Anda masih ada.",
+    "nothingSaved": "Isian Anda masih ada.",
     "completeRequired": "Lengkapi semua kolom wajib (bertanda bintang) untuk menyimpan.",
     "discardTitle": "Buang perubahan Anda?",
     "discardBody": "Formulir ini memiliki perubahan yang belum disimpan. Membuangnya akan menghilangkannya.",

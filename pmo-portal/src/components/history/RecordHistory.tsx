@@ -6,6 +6,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
+import { useAuth } from '@/src/auth/useAuth';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { HistoryEvent, FieldChange, HistoryNameKind } from '@/src/lib/repositories/types';
 import { formatCurrency, formatDay, formatDateTime, formatMonthYear, formatNumber } from '@/src/lib/format';
@@ -43,6 +44,8 @@ interface RecordHistoryProps {
   activity?: boolean;
   /** Number loaded, with whether older pages remain; null means the read is not available yet. */
   onCountChange?: (count: number | null, hasMore: boolean) => void;
+  /** True while the loading skeleton is drawn, so a host can hold its own empty text until history has settled. */
+  onLoadingChange?: (loading: boolean) => void;
 }
 
 type EnumLabel = ReturnType<typeof useHistoryEnumLabel>;
@@ -332,14 +335,16 @@ function entityIdsOf(events: HistoryEvent[], entityType: string): string[] {
  * record's own RLS (the RPC); the FE filters nothing on its behalf and sends no org_id.
  */
 export const RecordHistory: React.FC<RecordHistoryProps> = ({
-  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, deferReferences = false, referencesReady = true,
+  entityType, entityId, includeChildren = false, kindFilters = false, kind: controlledKind, activity = false, onCountChange, onLoadingChange, deferReferences = false, referencesReady = true,
 }) => {
   const afterFirstData = useAfterFirstData();
   const { t } = useTranslation();
+  const { currentUser } = useAuth();
   const [ownKind, setOwnKind] = useState('all');
   const kindKey = controlledKind ?? ownKind;
   const entityTypes = KIND_FILTERS.find((k) => k.key === kindKey)?.types ?? null;
   const q = useRecordHistory({ entityType, entityId, includeChildren, entityTypes });
+  const readKey = JSON.stringify([currentUser?.org_id ?? null, entityType, entityId, includeChildren, entityTypes]);
   const filters = useMemo(() => filterLabels(t), [t]);
   const events = useMemo(() => q.data?.pages.flatMap((p) => p.events) ?? [], [q.data]);
   useEffect(() => {
@@ -385,11 +390,14 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
   const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
+  const showLoading = q.isPending || (!deferReferences && firstPageNamesLoading);
+  useEffect(() => { onLoadingChange?.(showLoading); }, [onLoadingChange, showLoading]);
   const enumLabel = useHistoryEnumLabel();
   const loadingOlder = q.isFetchingNextPage;
+  const historyState = q.isPending ? 'pending' : q.isError ? 'error' : 'ready';
 
   return (
-    <div className="min-w-0" data-testid="record-history">
+    <div className="min-w-0" data-testid="record-history" data-first-content={deferReferences ? historyState : undefined}>
       {showKindChips && (
         <div role="group" aria-label={t('history.filterLabel', 'Filter by record kind')} className="mb-3 flex flex-wrap gap-1.5">
           {KIND_FILTERS.map((k) => (
@@ -399,11 +407,11 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
               aria-pressed={kindKey === k.key}
               onClick={() => setOwnKind(k.key)}
               className={
-                'inline-flex h-7 items-center rounded-full border px-2.5 text-sm font-medium transition-colors ' +
+                'inline-flex h-7 items-center rounded-badge border px-2.5 text-sm font-medium transition-colors ' +
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
                 (kindKey === k.key
-                  ? 'border-primary/30 bg-primary/10 text-nav-active-text'
-                  : 'border-input bg-background text-muted-foreground hover:text-foreground')
+                  ? 'border-border bg-secondary text-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:text-foreground')
               }
             >
               {filters[k.key] ?? k.label}
@@ -411,8 +419,8 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           ))}
         </div>
       )}
-      {q.isPending || (!deferReferences && firstPageNamesLoading) ? (
-        <ListState variant="loading" rows={4} />
+      {showLoading ? (
+        <ListState variant="loading" rows={4} waiting={q.fetchStatus === 'fetching' || firstPageNamesLoading} readKey={readKey} />
       ) : q.isError ? (
         <ListState
           variant="error"
@@ -421,11 +429,11 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
           retryLabel={t('history.retry', 'Retry')}
         />
       ) : events.length === 0 && kindKey !== 'all' && activity ? (
-        <RecordEmptyState icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
+        <RecordEmptyState line icon="clock" title={filteredEmptyLabels(t)[kindKey]} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 && kindKey !== 'all' ? (
         <ListState variant="empty" icon="clock" title={filteredEmptyLabels(t)[kindKey]} />
       ) : events.length === 0 && activity ? (
-        <RecordEmptyState icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
+        <RecordEmptyState line icon="clock" title={t('history.empty.title', 'No changes recorded yet')} description={t('history.empty.sub', 'History begins {{date}}. Edits made before then and deletions are not shown.', { date: formatMonthYear(HISTORY_BEGINS) })} />
       ) : events.length === 0 ? (
         <ListState
           variant="empty"

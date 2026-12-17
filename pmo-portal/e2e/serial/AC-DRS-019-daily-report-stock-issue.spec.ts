@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signIn } from '../helpers';
+import { signIn, chooseOption, pickComboboxOption, exactly } from '../helpers';
 import { orgToday } from '../support/jobJourney';
 import { serviceClient } from '../support/jobFixtures';
 import { makeItem, runSuffix, userClient, SEED_PROJECT_ID } from '../support/stockFixture';
@@ -51,12 +51,12 @@ test('AC-DRS-019 the site location is set on the work order and a material line 
   await signIn(page, 'admin@acme.test');
   await page.goto(`/work-orders/${woId}`);
   const section = page.getByTestId('wo-site-location');
-  await section.getByRole('combobox', { name: /Material for daily reports comes from/ }).selectOption({ label: site.data.name });
+  await chooseOption(section, page, /Material for daily reports comes from/, site.data.name);
   await expect.poll(async () => (await service.from('work_orders').select('site_warehouse_id').eq('id', woId).single()).data?.site_warehouse_id, { timeout: 15_000 }).toBe(site.data.id);
 
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/site-reports/${reportId}`);
-  await page.getByRole('combobox', { name: 'Used on contract item' }).selectOption({ label: lines[1].label });
+  await pickComboboxOption(page, page, /^Used on contract item/, exactly(lines[1].label));
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect.poll(async () => (await service.from('dsr_consumables').select('work_order_line_id').eq('report_id', reportId).single()).data?.work_order_line_id, { timeout: 15_000 }).toBe(lines[1].id);
   await expect(page.getByTestId('dsr-stock')).toHaveCount(0);   // nothing is issued before validation

@@ -182,6 +182,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   // On open: retain the focused More trigger, then move focus into the drawer.
   // On close: restore focus to the captured trigger.
   useEffect(() => {
+    let releaseAutoFocus: (() => void) | undefined;
     if (railOpen) {
       drawerNavFromRef.current = null; // a same-route link click must not leak into a later navigation
       // Keep the tracked trigger; applying `inert` can move activeElement to body
@@ -198,9 +199,15 @@ export const AppShell: React.FC<AppShellProps> = ({
         const first = root.querySelector<HTMLElement>(
           'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
+        // The rail may still be downloading. Until the person moves focus themselves, the rail
+        // may take it when it arrives (#3534): this mark says focus is still where the shell put it.
+        root.dataset.autoFocus = 'pending';
         (first ?? root).focus();
+        const release = () => { delete root.dataset.autoFocus; };
+        root.addEventListener('focusin', release, { once: true });
+        releaseAutoFocus = () => root.removeEventListener('focusin', release);
       }, 0);
-      return () => clearTimeout(t);
+      return () => { clearTimeout(t); releaseAutoFocus?.(); };
     } else if (drawerTriggerRef.current) {
       drawerTriggerRef.current.focus();
       drawerTriggerRef.current = null;
@@ -233,7 +240,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, [railOpen, onCloseRail]);
 
   // C3: Focus trap — Tab/Shift+Tab cycles within the drawer panel.
-  const onTrapKeyDown = useFocusTrap(drawerRef);
+  const trapFocus = useFocusTrap(drawerRef);
+  // While the rail downloads the drawer may hold nothing focusable: Tab must stay on the dialog.
+  const onTrapKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const root = drawerRef.current;
+    if (e.key === 'Tab' && root && !root.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')) {
+      e.preventDefault();
+      root.focus();
+      return;
+    }
+    trapFocus(e);
+  }, [trapFocus]);
 
   const handleClose = useCallback(() => {
     onCloseRail?.();
@@ -248,8 +265,12 @@ export const AppShell: React.FC<AppShellProps> = ({
       // Paint containment stops the main scroll content extending the document's scrollable
       // area beyond this viewport-sized shell, while leaving main as the page scroller.
       data-app-shell="root"
-      className="grid h-[calc(100dvh/var(--app-zoom,1))] w-full overflow-hidden [contain:paint]"
+      className="grid h-[calc(100dvh/var(--app-zoom,1))] w-full overflow-hidden bg-[hsl(var(--surface-canvas))] [contain:paint]"
       style={{
+        // The frame: a tinted canvas with the rail and the page as two rounded panels, a gap apart.
+        // The top bar sits inside the page panel (its top edge), `main` is the rest of it.
+        padding: 'var(--shell-pad) var(--shell-pad) var(--shell-pad-b, var(--shell-pad))',
+        columnGap: 'var(--shell-gap)',
         // minmax(0, 1fr) (not bare 1fr): a `1fr` track defaults to a min-content
         // MINIMUM, which lets a wide nowrap child (data table / toolbar) blow the
         // main column past the viewport at narrow widths — clipping right-edge
@@ -258,7 +279,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         gridTemplateColumns: assistantDocked
           ? `var(--rail-w) minmax(0, 1fr) ${assistantPrefs.width}px`
           : 'var(--rail-w) minmax(0, 1fr)',
-        gridTemplateRows: 'var(--header-h) 1fr',
+        gridTemplateRows: 'auto minmax(0, 1fr)',
         gridTemplateAreas: assistantDocked
           ? '"rail header assistant" "rail main assistant"'
           : '"rail header" "rail main"',
@@ -377,7 +398,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t('shell.drawer.navigationMenu', 'Navigation menu')}
+            tabIndex={-1}
             className={cn(
+              'outline-none',
               'absolute inset-y-0 left-0 flex w-[224px] flex-col bg-card shadow-xl',
               // C3: safe-area-inset-left/top so the drawer clears notch/home-bar.
               'safe-area-drawer',

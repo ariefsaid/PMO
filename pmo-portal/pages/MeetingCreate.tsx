@@ -1,4 +1,4 @@
-import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
+import { personOption } from '@/src/lib/personLabel';
 import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -6,14 +6,14 @@ import type { TFunction } from 'i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid } from '@/src/components/blocks/form';
-import { Combobox, DateField, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
+import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -42,7 +42,7 @@ const MeetingCreate: React.FC = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const { returnToList } = useListReturn({ list: 'meetings' });
-  const { data: projects } = useProjectPickerOptions();
+  const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
   const { create, update, addAttendee } = useMeetingMutations();
   const [members, setMembers] = useState<ComboboxOption[]>([]);
   const [guests, setGuests] = useState<string[]>([]);
@@ -79,7 +79,7 @@ const MeetingCreate: React.FC = () => {
     const picked = new Set(pickedKey ? pickedKey.split(',') : []);
     const profiles = await loadProfiles();
     return profiles.filter((profile) => profile.id !== selfId && !picked.has(profile.id))
-      .map((profile) => ({ value: profile.id, label: profile.full_name }));
+      .map((profile) => personOption(profile));
   }, [loadProfiles, pickedKey, selfId]);
   const onSave = (event: React.FormEvent) => {
     event.preventDefault();
@@ -149,7 +149,7 @@ const MeetingCreate: React.FC = () => {
         <DateField id={when.id} label={t('meetings.form.when.label', 'When')} value={when.value.slice(0, 10)} onChange={(day) => when.onChange(`${day}T${when.value.slice(11) || '09:00'}`)} onBlur={when.onBlur} error={when.error} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField label={tCreate('time', 'Time')} type="time" value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField id={location.id} label={t('meetings.form.location.label', 'Location')} placeholder={t('meetings.form.location.placeholder', 'e.g. Site office, Teams call')} value={location.value} onChange={location.onChange} onBlur={location.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
-        <SelectField id={project.id} label={t('meetings.form.project.label', 'Project')} value={project.value} onChange={project.onChange} options={[{ value: '', label: t('meetings.form.project.none', 'No project') }, ...sortProjectOptions(projects ?? []).map((item) => ({ value: item.id, label: projectDisplayName(item) }))]} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
+        <ProjectSearchField id={project.id} label={t('meetings.form.project.label', 'Project')} value={project.value} selected={pickedProject} onChange={(projectId, picked) => { setPickedProject(picked); project.onChange(projectId); }} noneLabel={t('meetings.form.project.none', 'No project')} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
       </FormGrid>
     </section>
     {/* C9: the meeting does not exist until Save, so /action here could only remember a block and drop
@@ -194,7 +194,7 @@ const MeetingCreate: React.FC = () => {
         ))}
       </ul>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="min-w-0 flex-1"><Combobox label={t('meetingDetail.attendees.addMember', 'Add attendee')} value={null} onChange={(_value, option) => setMembers((existing) => [...existing, option])} loadOptions={loadMembers} placeholder={t('meetingDetail.attendees.addMemberPlaceholder', 'Pick an organisation member…')} noun={t('meetingDetail.attendees.memberNoun', 'member')} /></div>
+        <div className="min-w-0 flex-1"><Combobox searchSurface="person-picker" module="meetings" label={t('meetingDetail.attendees.addMember', 'Add attendee')} value={null} onChange={(_value, option) => setMembers((existing) => [...existing, option])} loadOptions={loadMembers} placeholder={t('meetingDetail.attendees.addMemberPlaceholder', 'Pick an organisation member…')} noun={t('meetingDetail.attendees.memberNoun', 'member')} /></div>
         <div className="flex min-w-0 flex-1 items-end gap-2"><div className="min-w-0 flex-1"><TextField id="meeting-create-guest" label={t('meetingDetail.attendees.guestLabel', 'External guest')} value={guestName} onChange={setGuestName} /></div><Button type="button" variant="outline" disabled={!guestName.trim() || guestAlreadyAdded} onClick={() => { const next = guestName.trim(); if (!next || guests.some((guest) => guest.trim().toLocaleLowerCase() === next.toLocaleLowerCase())) return; setGuests((existing) => [...existing, next]); setGuestName(''); }}>{t('meetingDetail.attendees.addGuest', 'Add')}</Button></div>
         {guestAlreadyAdded && <p role="status" className="text-sm text-muted-foreground">{tCreate('duplicateGuest', 'This guest is already on the list.')}</p>}
       </div>

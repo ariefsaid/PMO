@@ -3,7 +3,8 @@ import { expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ materialLoads: 0, standing: { data: false, isPending: false, isError: false }, timesheet: { data: false, isPending: false, isError: false } }));
 vi.mock('@/src/hooks/useMaterialRequests', () => { h.materialLoads++; return { useWaitingForMe: () => ({}) }; });
-vi.mock('@/src/hooks/useTimesheetApproval', () => ({ useHasTimesheetApprovalWork: () => h.timesheet, useTimesheetsAwaitingApproval: () => ({}) }));
+vi.mock('@/src/hooks/useHasTimesheetApprovalWork', () => ({ useHasTimesheetApprovalWork: () => h.timesheet }));
+vi.mock('@/src/hooks/useTimesheetApproval', () => ({ useTimesheetsAwaitingApproval: () => ({}) }));
 vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDecisionStanding: () => h.standing, useDatabaseWaiting: () => ({}) }));
 
 import { useApprovalsEntryOffered } from './useWaitingForYou';

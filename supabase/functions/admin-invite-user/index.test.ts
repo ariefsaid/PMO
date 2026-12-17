@@ -4,7 +4,7 @@ Deno.serve = ((fn: typeof handler) => { handler = fn; }) as unknown as typeof De
 await import('./index.ts');
 Deno.serve = originalServe;
 
-interface Scenario { existing?: boolean; insertError?: string; inviteError?: boolean; lookupError?: boolean; email?: string; pOrgId?: string; inviteErrorCode?: string; inviteErrorStatus?: number; }
+interface Scenario { existing?: boolean; insertError?: string; inviteError?: boolean; lookupError?: boolean; email?: string; pOrgId?: string; inviteErrorCode?: string; inviteErrorStatus?: number; fullName?: string | null; role?: string; }
 async function run(s: Scenario) {
   const names = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SITE_URL'];
   const before = names.map((name) => Deno.env.get(name));
@@ -36,7 +36,7 @@ async function run(s: Scenario) {
     return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' } });
   }) as typeof fetch;
   try {
-    const response = await handler(new Request('http://localhost/invite', { method: 'POST', headers: { Authorization: 'Bearer caller', 'content-type': 'application/json' }, body: JSON.stringify({ email: s.email ?? '  Person@Example.test  ', role: 'Engineer', p_org_id: s.pOrgId }) }));
+    const response = await handler(new Request('http://localhost/invite', { method: 'POST', headers: { Authorization: 'Bearer caller', 'content-type': 'application/json' }, body: JSON.stringify({ email: s.email ?? '  Person@Example.test  ', role: s.role ?? 'Engineer', p_org_id: s.pOrgId, ...(s.fullName === null ? {} : { full_name: s.fullName ?? '  Sari Wulandari  ' }) }) }));
     return { status: response.status, body: await response.json(), calls, lookupQuery, insertBody };
   } finally { globalThis.fetch = oldFetch; names.forEach((name, i) => before[i] === undefined ? Deno.env.delete(name) : Deno.env.set(name, before[i]!)); }
 }
@@ -160,7 +160,7 @@ async function withStore<T>(store: Store, fn: () => Promise<T>): Promise<T> {
   finally { globalThis.fetch = oldFetch; names.forEach((name, i) => before[i] === undefined ? Deno.env.delete(name) : Deno.env.set(name, before[i]!)); }
 }
 async function invite(caller: string, body: Record<string, unknown>) {
-  const response = await handler(new Request('http://localhost/invite', { method: 'POST', headers: { Authorization: caller, 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  const response = await handler(new Request('http://localhost/invite', { method: 'POST', headers: { Authorization: caller, 'content-type': 'application/json' }, body: JSON.stringify({ full_name: 'Test Person', ...body }) }));
   return { status: response.status, body: await response.json(), retryAfter: response.headers.get('Retry-After') };
 }
 const newStore = (): Store => ({ users: new Map(), auth: new Map(), profiles: [], invites: 0 });
@@ -238,3 +238,30 @@ Deno.test({ sanitizeOps: false, sanitizeResources: false, name: 'AC-INV-010 a re
   });
   assert(store.invites === 1, `no second email: ${store.invites}`);
 }});
+
+Deno.test({ sanitizeOps: false, sanitizeResources: false, name: '#3486 the invite saves the trimmed full name on the new profile', fn: async () => {
+  const result = await run({});
+  assert(result.status === 200, `status ${result.status}`);
+  assert(result.insertBody?.full_name === 'Sari Wulandari', `full_name: ${String(result.insertBody?.full_name)}`);
+}});
+for (const [label, fullName] of [['missing', null], ['blank', '   '], ['too long', 'x'.repeat(201)], ['control-character', 'Sari\nWulandari']] as const) {
+  Deno.test({ sanitizeOps: false, sanitizeResources: false, name: `#3486 an invite with a ${label} full name is refused before anything is issued`, fn: async () => {
+    const result = await run({ fullName });
+    assert(result.status === 400 && result.body.error === 'BAD_NAME', `refusal: ${result.status} ${JSON.stringify(result.body)}`);
+    assert(!result.calls.includes('POST /auth/v1/invite') && !result.calls.includes('POST /rest/v1/profiles'), 'nothing issued');
+  }});
+}
+
+// #3486 follow-up: the role allowlist and the name payload hold together for the manager who is then found by name or email.
+Deno.test({ sanitizeOps: false, sanitizeResources: false, name: '#3486 an invited Project Manager is saved with the trimmed name and the Project Manager role', fn: async () => {
+  const result = await run({ role: 'Project Manager' });
+  assert(result.status === 200, `status ${result.status}`);
+  assert(result.insertBody?.full_name === 'Sari Wulandari' && result.insertBody?.role === 'Project Manager', `profile: ${JSON.stringify(result.insertBody)}`);
+}});
+for (const role of ['Operator', 'owner', '', 'Project Manager ']) {
+  Deno.test({ sanitizeOps: false, sanitizeResources: false, name: `#3486 a role outside the invite allowlist (${JSON.stringify(role)}) is refused before anything is issued`, fn: async () => {
+    const result = await run({ role });
+    assert(result.status === 400 && result.body.error === 'INVALID_ROLE', `refusal: ${result.status} ${JSON.stringify(result.body)}`);
+    assert(!result.calls.includes('POST /auth/v1/invite') && !result.calls.includes('POST /rest/v1/profiles'), 'nothing issued');
+  }});
+}

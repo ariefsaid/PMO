@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -7,7 +8,10 @@ import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { FormGrid } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField } from '@/src/components/blocks/fields';
+import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
+import { useGoverningCurrency, effectiveCurrency } from '@/src/hooks/useGoverningCurrency';
+import { useEquipmentCurrencyText } from './currencyText';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
@@ -33,15 +37,19 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   const saveTerm = useRentalTerms(); const saveOwnership = useEquipmentOwnership(); const changeRate = useChangeRentalRate();
   const terms = useRentalTermHistory(termAsset, true);
   const endTerm = useEndRentalTerm();
+  const [dialog, setDialog] = useState<Dialog>(null);
   const [endingTermId, setEndingTermId] = useState<string | null>(null);
   const [lastRentalDay, setLastRentalDay] = useState('');
-  const [dialog, setDialog] = useState<Dialog>(null);
-  // The vendor list names the listed terms and fills the terms form: an asset with no terms and no form open reads none.
+    // The vendor list names the listed terms and fills the terms form: an asset with no terms and no form open reads none.
   const vendors = useCompanyOptions({ enabled: (terms.data?.length ?? 0) > 0 || dialog !== null }, 'Vendor');
   const [problem, setProblem] = useState<string | null>(null);
   const [inService, setInService] = useState(asset.in_service_on ?? '');
   const [vendor, setVendor] = useState(''); const [rate, setRate] = useState('');
-  const [basis, setBasis] = useState<Basis>('day'); const [currency, setCurrency] = useState('IDR');
+  const [basis, setBasis] = useState<Basis>('day'); const [chosen, setChosen] = useState<string | null>(null);
+  const currencyText = useEquipmentCurrencyText();
+  // A new term takes the organisation currency (or a deliberate foreign choice). A rate change keeps the open term's own currency.
+  const governing = useGoverningCurrency({ enabled: dialog === 'terms' });
+  const currency = effectiveCurrency(governing, chosen);
   const [rentedFrom, setRentedFrom] = useState(''); const [rentedTo, setRentedTo] = useState('');
   const basisName = (b: string) => b === 'hour' ? t('equipment:availability.hour', 'Hour') : b === 'day' ? t('equipment:availability.day', 'Day') : t('equipment:availability.month', 'Month');
   const vendorName = (id: string) => vendors.data?.find((v) => v.id === id)?.name ?? (vendors.isPending ? '…' : id);
@@ -56,10 +64,11 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   const done = (message: string) => { toast(message, undefined, 'success'); setRate(''); close(); };
   const submitTerm = async () => {
     setProblem(null);
+    if (currency === null) { setProblem(t('equipment:availability.currencyNeeded', 'Wait for the currency, or choose one.')); return; }
     const canonical = canonicalRate(); if (canonical === null) return;
     try {
       await saveTerm.mutateAsync({ asset_id: termAsset, vendor_id: vendor, rate: canonical, basis, currency, rented_from: rentedFrom, rented_to: rentedTo || null });
-      setVendor(''); setRentedFrom(''); setRentedTo('');
+      setVendor(''); setRentedFrom(''); setRentedTo(''); setChosen(null);
       done(t('equipment:availability.termsSaved', 'Rental terms saved'));
     } catch (err) { setProblem(classifyMutationError(err).headline); }
   };
@@ -99,7 +108,10 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
     { key: 'inService', label: t('equipment:availability.saveInService', 'Save in-service date'), onSelect: () => open('inService') },
     { key: 'owned', label: t('equipment:availability.markOwned', 'Mark owned'), onSelect: () => open('owned') },
   ];
-  const rateField = <NumberField localeAware label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} />;
+  const openTermCurrency = rows.find((term) => term.rented_to === null)?.currency;
+  const rateField = dialog === 'terms'
+    ? <CurrencyAmountField label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} governing={governing} chosen={chosen} onChoose={setChosen} text={currencyText} />
+    : <NumberField localeAware label={t('equipment:availability.rate', 'Rate')} value={rate} onChange={setRate} prefix={openTermCurrency} />;
 
   return (
     <RecordSection title={t('equipment:availability.terms', 'Rental terms')} flush
@@ -123,13 +135,13 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
       {dialog === 'terms' && (
         <EntityFormModal open title={t('equipment:availability.terms', 'Rental terms')} submitLabel={t('equipment:availability.saveTerms', 'Save rental terms')}
           onSubmit={(e) => { e.preventDefault(); void submitTerm(); }} onClose={close} dirty={Boolean(vendor || rate || rentedFrom)}
-          submitDisabled={!termAsset || !vendor || !rate || !rentedFrom || saveTerm.isPending} loading={saveTerm.isPending}
+          submitDisabled={!termAsset || !vendor || !rate || !rentedFrom || currency === null || saveTerm.isPending} loading={saveTerm.isPending}
           submitError={problem ? { headline: problem } : null}>
           <FormGrid>
-            <SelectField label={t('equipment:availability.vendor', 'Vendor')} value={vendor} onChange={setVendor} options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name }))]} />
+            <CompanyChoice label={t('equipment:availability.vendor', 'Vendor')} value={vendor} onChange={setVendor} companies={vendors.data ?? []} noun="vendor"
+              placeholder={t('equipment:availability.choose', 'Choose…')} status={vendors.isPending ? 'loading' : vendors.isError ? 'error' : undefined} onRetry={() => void vendors.refetch()} />
             {rateField}
             <SelectField label={t('equipment:availability.basis', 'Rate basis')} value={basis} onChange={(v) => setBasis(v as Basis)} options={(['hour', 'day', 'month'] as const).map((b) => ({ value: b, label: basisName(b) }))} />
-            <TextField label={t('equipment:availability.currency', 'Currency')} value={currency} onChange={setCurrency} />
             <DateField label={t('equipment:availability.rentedFrom', 'Rental start')} value={rentedFrom} onChange={setRentedFrom} />
             <DateField label={t('equipment:availability.rentedTo', 'Rental end (optional)')} value={rentedTo} onChange={setRentedTo} />
           </FormGrid>

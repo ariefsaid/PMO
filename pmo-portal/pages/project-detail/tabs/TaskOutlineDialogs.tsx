@@ -118,7 +118,7 @@ export function MoveTaskDialog({ task, allTasks, milestones, taskGroups, canGrou
     }}
   >
     <FormGrid>
-    <Combobox
+    <Combobox searchSurface="task-picker" module="tasks"
       disabled={!!recovery}
       label={t('projectDetail.tasks.move.parent', 'Under task')}
       value={parent}

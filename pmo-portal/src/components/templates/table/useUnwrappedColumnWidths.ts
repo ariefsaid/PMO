@@ -17,11 +17,32 @@ export function useUnwrappedColumnWidths(
       frame = null;
       const next: Record<string, number> = {};
       const paddingByColumn = new Map<number, number>();
+      const zoom = scroller.currentCSSZoom || 1;
+      for (const header of scroller.querySelectorAll<HTMLElement>('thead th[data-col-key]')) {
+        const key = header.dataset.colKey;
+        const button = header.querySelector('button');
+        if (!key || !button?.offsetWidth) continue;
+        const style = getComputedStyle(header);
+        const rail = getComputedStyle(button.parentElement!);
+        // ReUI's sort button is intrinsic, including its icon. Its rail uses a negative start margin.
+        next[key] = Math.ceil(button.offsetWidth
+          + (parseFloat(style.paddingInlineStart) || 0) + (parseFloat(style.paddingInlineEnd) || 0)
+          + (parseFloat(style.borderInlineEndWidth) || 0) + (parseFloat(rail.marginInlineStart) || 0));
+      }
       for (const row of scroller.querySelectorAll('tbody tr')) {
         columns.forEach((column, index) => {
-          if (!column.unwrapped) return;
           const cell = row.children[index + offset] as HTMLElement | undefined;
           if (!cell || cell.tagName !== 'TD') return;
+          if (!column.unwrapped) {
+            // A text column may wrap, but a button in it never does: its natural width is the least the column needs.
+            const inset = (parseFloat(getComputedStyle(cell).paddingLeft) || 0) + (parseFloat(getComputedStyle(cell).paddingRight) || 0);
+            for (const control of cell.querySelectorAll<HTMLElement>('button, [role=button], [data-slot=progress-cell]')) {
+              if (index === 0 || control.closest('.sr-only')) continue;
+              const natural = Math.max(control.scrollWidth, control.offsetWidth);
+              if (natural > 0 && natural < 400) next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(natural + inset));
+            }
+            return;
+          }
           const lines = new Map<number, { left: number; right: number }>();
           const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
           for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -42,7 +63,14 @@ export function useUnwrappedColumnWidths(
             paddingByColumn.set(index, padding);
           }
           for (const line of lines.values()) {
-            next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(line.right - line.left + padding));
+            next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil((line.right - line.left) / zoom + padding));
+          }
+          for (const progress of cell.querySelectorAll('[data-slot="progress"]')) {
+            const figure = progress.parentElement;
+            if (figure && getComputedStyle(figure).display === 'inline-flex') {
+              // ProgressBar's intrinsic wrapper holds both the track and the unwrapped percentage.
+              next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(figure.offsetWidth + padding));
+            }
           }
         });
       }
@@ -67,4 +95,9 @@ export function useUnwrappedColumnWidths(
     };
   }, [scrollerRef, columns, content, language, offset]);
   return widths;
+}
+
+/** The least width that keeps a header label on one line, with room for the sort mark. An estimate at the 14px header type. */
+export function headerMinWidth(label: string): number {
+  return Math.ceil(label.length * 7.6) + 48;
 }

@@ -6,8 +6,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
+import { pickComboboxOption, exactly } from './helpers';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { chooseItem, chooseWorkOrder, label } from './support/jobStock';
+import { chooseItem, chooseWorkOrder } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 
@@ -48,8 +49,8 @@ test('JOB-W21 after a move to the site store the completion page reads issued 8,
     // 1. Material coordinator moves 8 to the work order's site store.
     await coordinator.signIn(page);
     await page.goto('/stock/new/transfer');
-    await page.getByLabel('From warehouse').selectOption({ label: label(central) });
-    await page.getByLabel('To warehouse').selectOption({ label: label(site) });
+    await pickComboboxOption(page, page, /^From warehouse/, exactly(central.name), central.code);
+    await pickComboboxOption(page, page, /^To warehouse/, exactly(site.name), site.code);
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('8');
@@ -73,9 +74,9 @@ test('JOB-W21 after a move to the site store the completion page reads issued 8,
     // 2. Storekeeper uses 3 from the site store on the work order.
     await storekeeper.signIn(page);
     await page.goto('/stock/new/issue');
-    await page.getByLabel(/^Warehouse/).selectOption({ label: label(site) });
-    await page.getByLabel(/^Project/).selectOption({ label: SEED_PROJECT_NAME });
-    await page.getByLabel(/^Work item/).selectOption({ label: `${work.item_code} - ${work.description}` });
+    await pickComboboxOption(page, page, /^Warehouse/, exactly(site.name), site.code);
+    await pickComboboxOption(page, page, /^Project/, exactly(SEED_PROJECT_NAME), SEED_PROJECT_NAME);
+    await pickComboboxOption(page, page, /^Work item/, exactly(work.description), work.item_code);
     await chooseWorkOrder(page, number);
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('3');

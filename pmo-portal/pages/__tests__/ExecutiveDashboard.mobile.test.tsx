@@ -17,12 +17,12 @@ beforeEach(() => { resetCompanyDashboardHarness(); setPhoneViewport(); });
 afterEach(() => { window.matchMedia = originalMatchMedia; });
 
 describe('AC-MOBILE-1 and AC-MOBILE-3 responsive dashboard reading order', () => {
-  it('puts the off-track projects and the contract figure before the passive sales card', () => {
+  it('puts the off-track projects and the contract figure before the passive sales card', async () => {
     dashboardHarness.pipeline = { stages: [{ status: 'Leads', count: 1, weighted_value: 500, total_value: 1_000 }], projects: [] };
     renderCompanyDashboard();
     const offTrack = screen.getByRole('heading', { name: 'Project health' });
     const contractBook = screen.getByRole('link', { name: /Contract on hand/ });
-    const sales = screen.getByRole('heading', { name: 'Sales' });
+    const sales = await screen.findByRole('heading', { name: 'Sales' });
     expect(offTrack.compareDocumentPosition(sales) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(contractBook.compareDocumentPosition(sales) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

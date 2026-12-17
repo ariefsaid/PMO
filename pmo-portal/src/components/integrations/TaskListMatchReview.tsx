@@ -85,7 +85,7 @@ export function TaskListMatchReview({
       {stage === 'selection' ? (
         <FormSection legend={t('uxs21.linkDetails', 'Link details')}>
           <FormGrid>
-            <Combobox
+            <Combobox searchSurface="task-list-picker" module="administration"
               id="task-list-match-list"
               label={t('uxs21.listLabel', 'ClickUp List')}
               required

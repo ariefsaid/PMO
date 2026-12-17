@@ -7,5 +7,16 @@
   "partialSaveFailed": "Meeting saved, but some details were not saved. Save again to retry.",
   "duplicateGuest": "This guest is already on the list.",
   "save": "Save",
-  "time": "Time"
+  "time": "Time",
+  "projectSearch": {
+    "found_one": "{{count}} project found",
+    "found_other": "{{count}} projects found",
+    "more": "Show more projects",
+    "placeholder": "Search by title or code",
+    "loadingName": "Loading project…",
+    "missing": "Project not available",
+    "nameError": "Project name not loaded",
+    "nameErrorHelp": "Couldn't load this project's name.",
+    "retry": "Retry"
+  }
 }

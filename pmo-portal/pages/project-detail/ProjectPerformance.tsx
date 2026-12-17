@@ -43,7 +43,8 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
-  if (query.isPending) return <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  // No rows shows nothing, so the wait reserves no height: a skeleton here shrank the page when the read came back empty.
+  if (query.isPending) return <span data-testid="project-performance" role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>;
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance">

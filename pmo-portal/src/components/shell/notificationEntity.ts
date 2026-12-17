@@ -37,6 +37,7 @@ interface NotificationEntity {
   type?: string;
   id?: string;
   label?: string;
+  path?: string;
 }
 
 interface NotificationMetadata {
@@ -52,6 +53,10 @@ export function readMetadata(metadata: NotificationRow['metadata']): Notificatio
 }
 
 export function entityRoute(entity: NotificationEntity | undefined): string | null {
+  // #3564: a missing-material request opens the Materials screen with the New item form already holding the requested name.
+  if (entity?.type === 'missing_material_request' && entity.label) return `/stock/materials?newItem=${encodeURIComponent(entity.label)}${entity.id ? `&request=${encodeURIComponent(entity.id)}` : ''}`;
+  // #3564: the answer to a request opens the screen the requester sent it from, so they resume their retained draft. Only an in-app path.
+  if (entity?.type === 'missing_material_answer' && typeof entity.path === 'string' && /^\/[^/\\]/.test(entity.path)) return entity.path;
   if (entity?.type && ENTITY_LIST_ROUTE[entity.type]) return ENTITY_LIST_ROUTE[entity.type];
   if (!entity?.type || !entity.id) return null;
   const base = ENTITY_ROUTE_BASE[entity.type];

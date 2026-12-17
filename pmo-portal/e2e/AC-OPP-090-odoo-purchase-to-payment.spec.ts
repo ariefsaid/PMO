@@ -486,7 +486,8 @@ test('AC-OPP-090: an approved purchase reaches Paid through Odoo with VAT, withh
     await openCapture(payerPage, 'Payment');
     const paymentForm = payerPage.getByTestId('form-capture-payment');
     await expect(paymentForm).toBeVisible();
-    await paymentForm.getByTestId('payment-invoice-select').selectOption(invoice.id);
+    await paymentForm.getByRole('combobox', { name: /links to invoice/i }).click();
+    await page.getByRole('option').first().click(); // the one bill of this purchase
     await expect.poll(async () => digits(await paymentForm.getByTestId('payment-amount-input').inputValue())).toBe(String(NET));
     await paymentForm.getByLabel('Pay from').selectOption(String(fixture.journalId));
     await paymentForm.getByTestId('payment-save-btn').click();

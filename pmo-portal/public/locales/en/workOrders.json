@@ -7,6 +7,8 @@
     "crews": "People rostered to this work order today."
   },
   "back": "Work orders",
+  "listCount_one": "{{count}} work order",
+  "listCount_other": "{{count}} work orders",
   "errorTitle": "Couldn't load this work order",
   "notFound": "Work order not found",
   "notFoundSub": "It doesn't exist, or you don't have access to it.",
@@ -176,6 +178,8 @@
     "title": "Responsible person",
     "label": "Site engineer for this work order",
     "personInactive": "Inactive",
+    "loading": "Loading the site engineer…",
+    "unavailable": "The saved site engineer is not available to show.",
     "none": "Not set",
     "noneReadOnly": "Not set. Ask a project manager to name the site engineer.",
     "help": "Material usage warnings for this work order go to this person. While it is not set they go to the project manager."
@@ -193,7 +197,10 @@
     "requiredLegend": "Required before",
     "estimateField": "Estimate (planning figure)",
     "currencyField": "Currency",
-    "estimateInvalid": "An estimate needs a valid amount and a 3-letter currency.",
+    "estimateInvalid": "Enter the estimate as a number with at most 2 decimals, or leave it empty.",
+    "currencyLoading": "Loading the currency. You can enter the estimate; saving waits.",
+    "currencyUnavailable": "The currency could not be loaded. Your estimate is kept.",
+    "currencyRetry": "Try again",
     "gate": {
       "readiness": "readiness",
       "billing": "billing"
@@ -280,6 +287,7 @@
     "description": "Description (optional)"
   },
   "equipment": {
+    "retry": "Retry",
     "title": "Equipment on this work order",
     "machine": "Machine",
     "clientRef": "Client reference",
@@ -287,7 +295,6 @@
     "pick": "Machine to put on this work order",
     "choose": "Choose a machine",
     "putOn": "Put on order",
-    "more": "Load more machines",
     "takeOff": "Take off",
     "takeOffLabel": "Take {{code}} off this work order",
     "assigned": "Machine put on the work order",
@@ -304,7 +311,9 @@
       "title": "Schedule pickup",
       "date": "Pickup date",
       "person": "Storekeeper",
+      "personNoun": "storekeeper",
       "choose": "Choose a storekeeper",
+      "morePeople": "Show more storekeepers",
       "scheduled": "Pickup scheduled for {{date}}",
       "task": "Collect client material {{number}}"
     },
@@ -350,9 +359,18 @@
       "requested": "Requested quantity",
       "requestedHelper": "Leave blank to request the take-off quantity.",
       "allocation": "Contract line (optional)",
+      "allocationNoun": "contract line",
+      "savedAllocation": "Saved contract line",
+      "retryAllocationName": "Retry loading contract line",
+      "moreAllocations": "Show more contract lines",
       "noAllocation": "None",
       "removeLine": "Remove this item",
-      "addLine": "Add an item"
+      "addLine": "Add an item",
+      "choicesLoading": "Loading the item choices",
+      "tagsError": "Couldn't load the item groups",
+      "itemsError": "Couldn't load the items",
+      "unitsError": "Couldn't load the unit names",
+      "choicesRetry": "Try again"
     },
     "cancelTitle": "Cancel this requisition?",
     "cancelBody": "{{number}} keeps its history but takes no more reservations or pickups.",
@@ -597,7 +615,10 @@
     "checks_other": "{{count}} checks"
   },
   "new": {
-    "action": "New work order"
+    "action": "New work order",
+    "loadingProjects": "Loading projects…",
+    "projectsFailed": "Projects couldn't load. Your work order form is not open yet.",
+    "cancel": "Cancel"
   },
   "complete": "Complete",
   "stockOpen": "Open stock",

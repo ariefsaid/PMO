@@ -23,6 +23,11 @@
       "label": "Expense views"
     }
   },
+  "floatSearch": {
+    "noun": "site cash",
+    "placeholder": "Search by project or custodian",
+    "more": "Show more site cash accounts"
+  },
   "new": {
     "validation": "Enter a title and complete any expense line you start.",
     "noPermission": "You do not have permission to create expense claims.",
@@ -48,7 +53,11 @@
   "advances": {
     "loadError": "Couldn't load your advances. Saving is paused so this claim isn't filed without its advance.",
     "loading": "Loading your advances…",
-    "retry": "Retry"
+    "retry": "Retry",
+    "search": "Search by advance number",
+    "noun": "advance",
+    "nounPlural": "advances",
+    "more": "Show more advances"
   },
   "projects": {
     "loadError": "Couldn't load projects. Saving is paused so this claim isn't filed under the wrong project.",

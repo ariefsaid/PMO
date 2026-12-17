@@ -5,9 +5,16 @@ description: Use when redesigning, composing or recomposing a PMO app screen, wh
 
 # Restructure
 
-Compose the whole screen around the person's job, from library parts, toward the owner's reference image, with the owner as judge.
+Compose the whole screen around the person's job using library parts and the agreed reference.
+Verify the result against the screen rules and [UX evidence requirements](../chief-of-staff/ux-delivery.md).
 A calm screen is information-rich: less reading and fewer competing marks, with every useful fact
 and action still there.
+
+Use `DESIGN.md` for visual identity and tokens, `docs/ux/screen-rules.md` for required behaviour,
+`docs/ui-catalog.md` for the reusable library, and `docs/ux/screen-workflow.md` for the screen-owner
+sequence. Before review, run `node scripts/check-field-bindings.mjs --changed <rev>` (`docs/ux/field-bindings.md`):
+an `invalid` use is fixed, an `advisory` or `unknown` use goes to the screen owner. This skill's whole-screen composition applies to a redesign; a focused correction to a
+known defect can stay focused. A shared visual pattern does not make every route import its code.
 
 ## Steps
 
@@ -18,8 +25,8 @@ and action still there.
    drawer and export on the screen with `keep / move / drop`. A moved item names its new home and a
    working link to it. A drop needs the owner's words naming that item; "simplify" is not permission.
    The old screen's behaviour tests are part of the list: name each one that a drop would turn red.
-   A list with a drop goes to the owner and stops there; a list of only keep and move does not stop.
-   *Done when* every item has a disposition and the owner has answered each drop.
+   Keep any proposed removal in place while seeking the owner's decision. Continue the other work.
+   *Done when* every item has a home or explicit permission for removal.
 3. **Reference, then library.** Open the reference picture for this screen: the owner's own, or the
    one for its screen type in the main checkout's `docs/private/references/` (`reui/index.md` maps
    screen types to the approved pictures; the folders beside it hold older captures). With neither,
@@ -29,14 +36,14 @@ and action still there.
    chooser, badges, row actions, rows per page, pager), each marked `build`, `have` or `skip` with
    the reason for a skip. Then list what the screen has today that the picture lacks, each marked
    `kept`, `moved` (name the one control that still reaches it) or `proposed drop`. A proposed drop
-   stays on the screen until the owner names it. Show the owner this list before building; a missing filter costs one line
-   here and a rebuild later. Save the picture and the list in the main checkout as
+   stays on the screen until the owner names it. Check the list before building.
+   Save the picture and the list in the main checkout as
    `docs/private/look-proof/<screen>/reference.png` and `promise.md`, and capture `before.png` now.
    Copy the shape of a finished screen: Users (`pages/admin-users/UserDirectory.tsx`) or project
    Tasks (`pages/project-detail/tabs/TasksGrid.tsx`): one card, title band, one toolbar row, grid,
    footer. For each promise, name the library part that gives it
    (`src/components/shadcn`, `src/components/reui`; `scripts/ui-add.sh <part>` adds a missing one).
-   *Done when* every promise has a library part, or is named as a gap for the owner.
+   *Done when* every promise has a library part or a recorded gap to resolve.
 4. **Compose the whole screen once.** Read [references/compose.md](references/compose.md). Decide the
    one question the screen answers, the dominant block that answers it, and one grid; then build it
    in a new file from those library parts, wire the existing data and handlers into it, and delete
@@ -57,11 +64,12 @@ and action still there.
    Then run the `impeccable` skill's audit on the finished screen and save its five scores and the
    findings you leave open as `audit.md` beside the pictures. The gallery refuses a screen without it.
    *Done when* each check is clean or its finding is explained.
-8. **Owner judges.** Save `after.png` (and `after-390.png`) beside the reference and run
-   `node scripts/screen-gallery.mjs <screen>`; it refuses a screen with no reference, before, after
-   or promise list. Give the owner the page it writes and the local URL, claiming only what is visible. Before showing, ask of the after picture: would a person see at a glance that it follows
-   the reference and differs from the before? If not, return to step 4. One review, one fix round; if the shape still fails, return to step 3.
-   *Done when* the owner accepts the rendered result and the floor.
+8. **Verify the result.** Save `after.png` and `after-390.png` beside the reference and run
+   `node scripts/screen-gallery.mjs <screen>`. Compare before and after with the live example.
+   Can the intended role see the next action, complete the job and still reach every kept feature?
+   Fix gaps and retest. Include the private page and local URL in the daily gallery.
+   *Done when* the coordinator verifies the rendered result, feature list and current evidence.
+   Shared patterns and screens that meet the baseline need no owner sign-off.
 
 ## Boundaries
 - The look follows the owner's reference; `docs/ux/screen-rules.md` still governs what a screen

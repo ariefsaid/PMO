@@ -1,3 +1,5 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { IncidentTaskLink } from '@/components/IncidentTaskLink';
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
@@ -141,6 +143,21 @@ const IncidentDetail: React.FC = () => {
   const overdue = isIncidentOverdue(incident);
   const assigneeName = incident.assignee_id ? assigneeOptions?.find((o) => o.value === incident.assignee_id)?.label ?? '…' : null;
   const workOrder = incident.work_order_id ? workOrders.data?.find((w) => w.id === incident.work_order_id) : null;
+  // No link, no project to read from, pending, failed and answered-without-it are different words.
+  const recovery = lookupRecovery(workOrders);
+  const workOrderValue = !incident.work_order_id ? '—'
+    : workOrder ? (workOrder.wo_number ?? workOrder.title)
+    : !incident.project_id ? t('detail.workOrderUnavailable', 'Work order unavailable')
+    : recovery.visible ? (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span role="status">{recovery.retrying ? t('detail.workOrderLoading', 'Loading work order…') : t('detail.workOrderUnavailable', 'Work order unavailable')}</span>
+        <Button variant="outline" size="sm" {...recovery.button}>
+          {t('detail.workOrderRetry', 'Retry work order')}
+        </Button>
+      </span>
+    )
+    : workOrders.isPending ? t('detail.workOrderLoading', 'Loading work order…')
+    : t('detail.workOrderNotFound', 'Work order not found');
   const canAddEvidence = canEdit || isAssignee || Boolean(currentUser?.id && incident.reported_by === currentUser.id);
   // The roles the closing rule allows (policy `incidentClose.transition`), named for the reader.
   const roleWords: Record<string, string> = {
@@ -300,10 +317,10 @@ const IncidentDetail: React.FC = () => {
       >
 
       {knownTab === 'overview' && incident.escalated_at && incident.status !== 'Closed' && (
-        <div role="status" data-testid="incident-escalated" className="mb-4 rounded-lg border border-border bg-card p-3 text-control">
+        <StatusNotice tone="plain" density="inset" flow role="status" data-testid="incident-escalated" className="mb-4">
           <span className="font-semibold">{t('detail.escalated', 'Escalated')}</span>{' '}
           {t('detail.escalatedBody', 'This issue passed its due time on {{date}}; the person in charge and the project manager were told.', { date: formatDay(incident.due_at ?? incident.escalated_at) })}
-        </div>
+        </StatusNotice>
       )}
 
       {/* Body — the incident's fields (read-only; edit-in-modal). */}
@@ -326,7 +343,7 @@ const IncidentDetail: React.FC = () => {
             />
             <Field label={t('form.assignee', 'Person in charge')} value={assigneeName ?? '—'} />
             <Field label={t('form.due', 'Fix by')} value={incident.due_at ? formatDay(incident.due_at) : '—'} />
-            <Field label={t('form.workOrder', 'Work order')} value={workOrder ? (workOrder.wo_number ?? workOrder.title) : incident.work_order_id ? '…' : '—'} />
+            <Field label={t('form.workOrder', 'Work order')} value={workOrderValue} />
             <Field label={t('form.action', 'What must be done')} value={incident.action || '—'} />
             {incident.closed_at && <Field label={t('detail.closedOn', 'Closed on')} value={formatDay(incident.closed_at)} />}
             {incident.close_note && <Field label={t('close.note', 'Close note')} value={incident.close_note} />}

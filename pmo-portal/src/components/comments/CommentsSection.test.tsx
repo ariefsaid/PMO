@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, useLocation } from 'react-router';
@@ -14,7 +14,8 @@ vi.mock('@/src/lib/db/comments', () => ({
   createComment: (...a: unknown[]) => create(...a),
   archiveComment: (...a: unknown[]) => archive(...a),
 }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o1' } }) }));
+const viewer = vi.hoisted(() => ({ id: 'me', org_id: 'o1' }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { ...viewer } }) }));
 vi.mock('@/src/hooks/useTasks', () => ({
   useAssignableProfiles: () => ({
     data: [
@@ -52,10 +53,34 @@ function renderIt() {
 }
 
 describe('CommentsSection', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     list.mockReset().mockResolvedValue([mine, theirs]);
     create.mockReset().mockResolvedValue(undefined);
     archive.mockReset().mockResolvedValue(undefined);
+    viewer.id = 'me';
+    viewer.org_id = 'o1';
+  });
+
+  it('retries the comments read without losing or posting a draft in the active drawer', async () => {
+    list.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><MemoryRouter>
+      <CommentsSection entityType="project" entityId="proj1" firstContent />
+    </MemoryRouter></QueryClientProvider>);
+    const comments = screen.getByTestId('comments-section');
+    expect(comments).toHaveAttribute('data-first-content', 'pending');
+    await userEvent.type(screen.getByRole('textbox'), 'Before handover');
+    expect(comments).toHaveAttribute('data-first-content', 'error');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('No comments yet.')).toBeVisible();
+    expect(comments).toHaveAttribute('data-first-content', 'ready');
+    expect(screen.getByRole('textbox')).toHaveValue('Before handover');
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('can keep the conversation and composer in separate activity card regions', async () => {
@@ -217,5 +242,199 @@ describe('CommentsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].mentions).toHaveLength(20);
+  });
+  describe('a failed re-read of the same view (#3546 review)', () => {
+    function mount(entityId = 'proj1') {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => (
+        <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>
+      );
+      const view = render(ui(entityId));
+      return {
+        qc,
+        reread: () => act(async () => { await qc.invalidateQueries({ queryKey: ['comments'] }); }),
+        show: (id: string) => view.rerender(ui(id)),
+      };
+    }
+
+    it('keeps the comments, the draft and the focus, and offers a retry that only reads', async () => {
+      const { reread } = mount();
+      expect(await screen.findByText('Their note')).toBeVisible();
+      const box = screen.getByRole('textbox');
+      await userEvent.type(box, 'Half a thought');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      await reread();
+      const retry = await screen.findByRole('button', { name: /retry/i });
+      expect(screen.getByText('My note')).toBeVisible();
+      expect(screen.getByText('Their note')).toBeVisible();
+      expect(box).toHaveValue('Half a thought');
+      expect(box).toHaveFocus();
+      await userEvent.click(retry);
+      await waitFor(() => expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument());
+      expect(list).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('Their note')).toBeVisible();
+      expect(box).toHaveValue('Half a thought');
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('says Updating quietly while a background read runs, with the comments still shown', async () => {
+      const { qc } = mount();
+      await screen.findByText('Their note');
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      let finish: (rows: unknown[]) => void = () => undefined;
+      list.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      const reading = qc.invalidateQueries({ queryKey: ['comments'] });
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Updating…'));
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByText('Their note')).toBeVisible();
+      await act(async () => { finish([mine, theirs]); await reading; });
+      await waitFor(() => expect(screen.getByRole('status')).toBeEmptyDOMElement());
+    });
+
+    it('a permission denial removes the comments it can no longer vouch for', async () => {
+      const { reread } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(Object.assign(new Error('permission denied for table comments'), { code: '42501' }));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
+    it('does not keep comments after an unclassified read failure', async () => {
+      const { reread } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(new Error('request failed for an unknown reason'));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
+    it('a different viewer never sees comments kept from the earlier viewer', async () => {
+      const { reread, show } = mount();
+      await screen.findByText('Their note');
+      viewer.id = 'p2';
+      show('proj1');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      await reread();
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+    });
+
+    it('a different record never shows the earlier record\'s comments', async () => {
+      const { show } = mount();
+      await screen.findByText('Their note');
+      list.mockRejectedValueOnce(new Error('Failed to fetch'));
+      show('proj2');
+      await screen.findByRole('button', { name: /retry/i });
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+    });
+
+    it('does not announce a disabled comments placeholder as busy', () => {
+      vi.useFakeTimers();
+      viewer.org_id = '';
+      renderIt();
+      expect(list).not.toHaveBeenCalled();
+      expect(screen.getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('starts a fresh slow wait when a different comments read replaces a pending one', async () => {
+      vi.useFakeTimers();
+      let finishFirst: (rows: unknown[]) => void = () => undefined;
+      let finishSecond: (rows: unknown[]) => void = () => undefined;
+      list.mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+        .mockImplementationOnce(() => new Promise((resolve) => { finishSecond = resolve; }));
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>;
+      const view = render(ui('proj1'));
+      const slow = 'This section is taking longer than usual…';
+      await act(async () => { vi.advanceTimersByTime(4_999); });
+      view.rerender(ui('proj2'));
+      await act(async () => { await Promise.resolve(); });
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.queryAllByText(slow)).toHaveLength(0);
+      await act(async () => { vi.advanceTimersByTime(4_999); });
+      expect(screen.getAllByText(slow)).toHaveLength(2);
+      await act(async () => { finishFirst([mine]); finishSecond([theirs]); });
+    });
+  });
+
+  describe('a new viewer or record', () => {
+    function mount(entityId = 'proj1') {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const ui = (id: string) => (
+        <QueryClientProvider client={qc}><MemoryRouter><CommentsSection entityType="project" entityId={id} /></MemoryRouter></QueryClientProvider>
+      );
+      const view = render(ui(entityId));
+      return { qc, show: (id: string) => view.rerender(ui(id)) };
+    }
+
+    it('a new viewer never sees the earlier viewer\'s cached comments, even before its own read returns', async () => {
+      const { show } = mount();
+      expect(await screen.findByText('Their note')).toBeVisible();
+      viewer.id = 'p2';
+      let finish: (rows: unknown[]) => void = () => undefined;
+      list.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      show('proj1');
+      // Nothing failed, so there is no retry to explain the absence: the earlier viewer's answer is simply unusable here.
+      expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+      expect(screen.queryByText('Their note')).not.toBeInTheDocument();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+      await act(async () => { finish([theirs]); });
+      expect(await screen.findByText('Their note')).toBeVisible();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+    });
+
+    it('binds the answer to the new viewer when both reads land on the same millisecond', async () => {
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      const { show } = mount();
+      expect(await screen.findByText('My note')).toBeVisible();
+      viewer.id = 'p2';
+      list.mockResolvedValueOnce([theirs]);
+      show('proj1');
+      expect(await screen.findByText('Their note')).toBeVisible();
+      expect(screen.queryByText('My note')).not.toBeInTheDocument();
+      now.mockRestore();
+    });
+
+    it('a record switch clears a typed draft and the mention picked for the earlier record', async () => {
+      const user = userEvent.setup();
+      const { show } = mount();
+      await screen.findAllByTestId('comment-item');
+      const box = screen.getByRole('textbox');
+      await user.type(box, 'Scope note for @Pee');
+      await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+      expect(box).toHaveValue('Scope note for @Peer Person ');
+      list.mockResolvedValueOnce([theirs]);
+      show('proj2');
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Post comment' })).toBeDisabled();
+      await user.type(screen.getByRole('textbox'), 'New record note');
+      await user.click(screen.getByRole('button', { name: 'Post comment' }));
+      await waitFor(() => expect(create).toHaveBeenCalledWith({ entityType: 'project', entityId: 'proj2', body: 'New record note', mentions: [] }));
+    });
+
+    it('closes a pending delete confirmation on a record switch', async () => {
+      const { show } = mount();
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+      show('proj2');
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    });
+
+    it('a new viewer starts with an empty composer', async () => {
+      const user = userEvent.setup();
+      const { show } = mount();
+      await screen.findAllByTestId('comment-item');
+      await user.type(screen.getByRole('textbox'), 'Draft for me only');
+      viewer.id = 'p2';
+      show('proj1');
+      expect(screen.getByRole('textbox')).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Post comment' })).toBeDisabled();
+    });
   });
 });

@@ -34,7 +34,7 @@ import { RECORD_AMOUNT_ERROR, parseRecordAmount } from './recordAmount';
 import { useCommandIntent } from '@/src/hooks/useCommandIntent';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { OdooJournalSelect } from '@/src/components/procurement/OdooDirectoryPickers';
-import { OdooReceiptQuantities } from '@/src/components/procurement/OdooReceiptQuantities';
+import { ReceiptQuantitiesWithUnits } from '@/src/components/procurement/ReceiptQuantitiesWithUnits';
 import { parseReceiptQuantities, type ReceiptItem, type ReceiptLine } from '@/src/lib/procurement/receiptQuantities';
 import { odooOwnsProcurement } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
@@ -552,13 +552,13 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         )}
       </div>
 
-      {showsQtyGrid && <OdooReceiptQuantities items={items} value={receiptQty} onChange={(next) => { setReceiptQty(next); setReceiptInvalid(undefined); }} invalid={receiptInvalid} />}
+      {showsQtyGrid && <ReceiptQuantitiesWithUnits items={items} value={receiptQty} onChange={(next) => { setReceiptQty(next); setReceiptInvalid(undefined); }} invalid={receiptInvalid} />}
 
       {/* AC-PLN-008 (#1783 item 1): a typed draft while Full is unavailable is kept visible but blocked.
           The status explains itself; retry re-reads the entitlement; the ONLY way out is the explicit
           clear, which switches this submission to the whole receipt (existing confirmation retained). */}
       {receiptBlockedByFeature && (
-        <div role="status" className="flex flex-col gap-1.5 rounded-md border border-border/60 bg-status-warning-surface p-2">
+        <StatusNotice tone="warning" density="tight" role="status">
           <p className="text-sm font-medium text-warning-foreground">
             {t('procurement:odoo.receipt.fullUnavailable', 'Line quantities are kept, but they cannot be submitted while line-level receipts are unavailable. Clear them to receive everything still open.')}
           </p>
@@ -583,7 +583,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
               {t('procurement:odoo.receipt.clearAll', 'Clear quantities and receive all open items')}
             </Button>
           </div>
-        </div>
+        </StatusNotice>
       )}
 
       {/* Amount — hidden for kinds without a money field (e.g. Goods Receipt) */}
@@ -631,7 +631,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
 
       {isVendorInvoice && <BillHoldNotice hasReceipt={hasReceipt} />}
 
-      <VendorInvoiceCaptureFields formId={formId} capture={vi} isVendorInvoice={isVendorInvoice} />
+      <VendorInvoiceCaptureFields formId={formId} capture={vi} isVendorInvoice={isVendorInvoice} currency={currency} />
 
       {offersAttribution && (
         <div className="flex flex-wrap gap-3">

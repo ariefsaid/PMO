@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { useTranslation } from 'react-i18next';
-import { statusLabel } from '@/src/lib/status/statusMap';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { NumberField, SelectField, TextArea } from '@/src/components/blocks/fields';
+import { NumberField, TextArea } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -110,10 +110,6 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
   };
 
   const mayConfirm = Boolean(draft && onConfirm && canConfirm && (!preparedByMe || soleOperator));
-  const docOptions = [
-    { value: '', label: t('subcontract.acceptance.form.noDocument', 'None yet') },
-    ...eligibleDocs.map((d) => ({ value: d.id, label: `${d.code ? `${d.code} · ` : ''}${d.title} (${statusLabel('document', d.status, t)})` })),
-  ];
 
   return (
     <EntityFormModal open width="lg"
@@ -126,8 +122,9 @@ const SubcontractAcceptanceModal: React.FC<SubcontractAcceptanceModalProps> = ({
         <FormGrid>
           <DateField id="sc-acc-date" label={t('subcontract.acceptance.form.date', 'Period date')} required
             value={date} onChange={setDate} error={errors.date} />
-          <SelectField id="sc-acc-document" label={t('subcontract.acceptance.form.document', 'Signed acceptance document')}
-            value={documentId} onChange={setDocumentId} options={docOptions}
+          <DocumentChoice id="sc-acc-document" label={t('subcontract.acceptance.form.document', 'Signed acceptance document')}
+            value={documentId} onChange={setDocumentId} documents={eligibleDocs} optional
+            placeholder={t('subcontract.acceptance.form.noDocument', 'None yet')}
             helper={eligibleDocs.length === 0
               ? t('subcontract.acceptance.form.noEligibleDocument', 'Upload and issue the signed document in the project register first. It is needed to confirm.')
               : t('subcontract.acceptance.form.documentHelp', 'From this project’s register: issued or approved, with a file. It is needed to confirm.')} />

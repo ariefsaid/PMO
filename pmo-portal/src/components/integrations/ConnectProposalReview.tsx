@@ -656,7 +656,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
       </div>
 
       {reviewListKind && (
-        <section className='space-y-3 rounded-lg border border-panel-border bg-card p-3 sm:p-4' data-testid='connect-review-list'>
+        <section className='space-y-3 rounded-card border border-panel-border bg-card p-3 sm:p-4' data-testid='connect-review-list'>
           <div className='flex flex-wrap items-center justify-between gap-3 border-b border-panel-border pb-3'>
             <div>
               <h3 className='font-semibold text-foreground'>
@@ -766,7 +766,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                       <CanWrite action='manage' entity='integration' ctx={{ record: { kind: proposal.kind } }} fallback={null}>
                         {isChoosing ? (
                           <div className='flex w-full min-w-0 items-center gap-2 sm:w-auto sm:min-w-[360px]'>
-                            <Combobox
+                            <Combobox searchSurface="erp-record-picker" module="administration"
                               label={t('integrations.connect.searchRecords', 'Search records')}
                               className='min-w-0 flex-1'
                               value={null}

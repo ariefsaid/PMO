@@ -9,7 +9,7 @@ import { managedProject } from "./support/managedProject";
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -63,7 +63,7 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await page.goto('/expenses');
   await page.getByTestId('list-page-header').getByRole('link', { name: 'New claim' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill(`${tag} site visit`);
-  await page.getByLabel('Project').selectOption({ label: tag });
+  await pickComboboxOption(page, page, /^Project$/, exactly(tag), tag);
   await page.getByLabel('Budget category').selectOption({ label: 'Special expenses' });
   await page.getByLabel(/^Date/).fill('2026-10-01');
   await page.getByLabel(/^Type/).selectOption('Travel');

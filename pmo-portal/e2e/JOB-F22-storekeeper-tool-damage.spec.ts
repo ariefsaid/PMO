@@ -6,8 +6,8 @@
  * drop from 2 to 1 and damaged rise to 1, opens the attached photo link on the open report, and verifies
  * the updated counts and open report persist across reload.
  */
-import { test, expect } from '@playwright/test';
-import { visibleToast } from './helpers';
+import { test, expect, type Page } from '@playwright/test';
+import { visibleToast, exactly, pickComboboxOption } from './helpers';
 import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -19,6 +19,17 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** The Crew picker opens already on the only crew the person keeps; pick it only when it is not the one shown. */
+async function chooseCrew(page: Page, crewName: string) {
+  const picker = page.getByRole('combobox', { name: /^Crew/ });
+  await expect(picker).toBeVisible({ timeout: 15_000 });
+  try {
+    await expect(picker).toContainText(crewName, { timeout: 5_000 });
+  } catch {
+    await pickComboboxOption(page, page, /^Crew/, exactly(crewName));
+  }
+}
 
 test('JOB-F22 site supervisor as the crew field controller reports a damaged hand tool with a photo and usable count drops with the open report preserved', async ({ page }) => {
   const svc = serviceClient('JOB-F22');
@@ -57,7 +68,7 @@ test('JOB-F22 site supervisor as the crew field controller reports a damaged han
     // 1. Storekeeper opens Crews -> Tools and starts a damage report.
     await storekeeper.signIn(page);
     await page.goto('/crews?view=tools');
-    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    await chooseCrew(page, `${run} crew`);
     const toolRow = page.getByRole('row', { name: new RegExp(toolName) });
     await expect(toolRow).toBeVisible({ timeout: 20_000 });
     await expect(toolRow.getByRole('cell').nth(3)).toHaveText('2');
@@ -86,7 +97,7 @@ test('JOB-F22 site supervisor as the crew field controller reports a damaged han
     await expect(reportRow.getByRole('link')).toBeVisible({ timeout: 15_000 });
 
     await page.reload();
-    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    await chooseCrew(page, `${run} crew`);
     const reloadedTool = page.getByRole('row', { name: new RegExp(toolName) });
     await expect(reloadedTool.getByRole('cell').nth(1)).toHaveText('1', { timeout: 20_000 });
     await expect(reloadedTool.getByRole('cell').nth(3)).toHaveText('1');

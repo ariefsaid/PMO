@@ -16,7 +16,8 @@ vi.mock('@/src/components/finance/DoneNotClaimedReminder', () => ({ DoneNotClaim
 vi.mock('./IdleCostScopeField', () => ({ default: () => <p>idle</p> }));
 vi.mock('../materialRequests/ApproverInboxSetting', () => ({ ApproverInboxSetting: () => <p>inbox</p> }));
 vi.mock('./AccountingStatus', () => ({ default: () => <p>AccountingStatus</p> }));
-vi.mock('./BudgetAccountMap', () => ({ default: () => <p>BudgetAccountMap</p> }));
+const accountingModules = vi.hoisted(() => ({ budgetLoaded: false }));
+vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; return { default: () => <p>BudgetAccountMap</p> }; });
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
@@ -40,6 +41,7 @@ vi.mock('./OrgProjectNumberPattern', () => ({ default: () => <p>OrgProjectNumber
 vi.mock('./OrgPurchaseLines', () => ({ default: () => <p>OrgPurchaseLines</p> }));
 vi.mock('./OrgStageNames', () => ({ default: () => <p>OrgStageNames</p> }));
 vi.mock('./OrgTaxDefault', () => ({ default: () => <p>OrgTaxDefault</p> }));
+vi.mock('@/src/hooks/useOrgTaxDefault', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useOrgTaxDefault')>()), useOrgTaxDefaultQuery: () => ({ isPending: false }) }));
 vi.mock('./OrgThreeWayMatch', () => ({ default: () => <p>OrgThreeWayMatch</p> }));
 vi.mock('./OrgVendorTaxAccounts', () => ({ default: () => <p>OrgVendorTaxAccounts</p> }));
 vi.mock('./OrgWithholdingAccount', () => ({ default: () => <p>OrgWithholdingAccount</p> }));
@@ -64,20 +66,21 @@ const props = { label: (id: string) => id, isOperator: false, orgId: 'o' } as un
 const inTemplate = (c: HTMLElement) => { expect(c.querySelector('[data-settings-section]')).not.toBeNull(); expect(c.querySelector('[data-slot="setting-row"]')).not.toBeNull(); };
 
 describe('administration sections render inside the settings template', () => {
-  it('loads the accounting header and tax settings before lower groups', () => {
+  it('loads the accounting header and tax settings before lower groups', async () => {
     const page = (ready: boolean) => <MemoryRouter><AfterFirstDataContext.Provider value={ready}><AccountingPanel {...props} /></AfterFirstDataContext.Provider></MemoryRouter>;
     const view = render(page(false));
     expect(screen.getByText('AccountingStatus')).toBeInTheDocument();
     expect(screen.getByText('OrgTaxDefault')).toBeInTheDocument();
     expect(screen.queryByText('SpendApprovers')).not.toBeInTheDocument();
     expect(screen.queryByText('BudgetAccountMap')).not.toBeInTheDocument();
+    expect(accountingModules.budgetLoaded).toBe(false);
     view.rerender(page(true));
-    expect(screen.getByText('SpendApprovers')).toBeInTheDocument();
-    expect(screen.getByText('BudgetAccountMap')).toBeInTheDocument();
+    expect(await screen.findByText('SpendApprovers')).toBeInTheDocument();
+    expect(await screen.findByText('BudgetAccountMap')).toBeInTheDocument();
   });
-  it('opens a linked accounting setting immediately', () => {
+  it('opens a linked accounting setting immediately', async () => {
     render(<MemoryRouter initialEntries={['/administration/accounting#work-order-checklist']}><AfterFirstDataContext.Provider value={false}><AccountingPanel {...props} /></AfterFirstDataContext.Provider></MemoryRouter>);
-    expect(screen.getByText('SpendApprovers')).toBeInTheDocument();
+    expect(await screen.findByText('SpendApprovers')).toBeInTheDocument();
     expect(document.getElementById('work-order-checklist')).toBeInTheDocument();
   });
   it('People', () => { const { container } = render(<MemoryRouter><PeoplePanel {...props} /></MemoryRouter>); inTemplate(container); expect(screen.getByTestId('administration-panel-people')).toBeInTheDocument(); });

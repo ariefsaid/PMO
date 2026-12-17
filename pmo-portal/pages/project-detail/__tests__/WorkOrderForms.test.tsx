@@ -104,7 +104,7 @@ describe('WorkOrderFormModal — create', () => {
 
     const error = await screen.findByLabelText('Save failed');
     await waitFor(() => expect(error).toHaveFocus());
-    expect(error).toHaveTextContent(/nothing was saved/i);
+    expect(error).toHaveTextContent(/your entries are still here/i);
     expect(document.querySelector('[data-toast="visible"]')).toBeNull();
     expect(title).toHaveValue('Phase 2');
     expect(screen.getByTestId('wo-order-value')).toHaveValue('500,000');

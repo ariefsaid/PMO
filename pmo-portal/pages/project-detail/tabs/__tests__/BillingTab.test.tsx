@@ -718,7 +718,8 @@ describe('BillingTab', () => {
   it('AC-PB-008 attaching evidence sends the claim and the chosen document', async () => {
     const user = renderTab();
     await user.click(within(screen.getByTestId('claim-actions-k1')).getByRole('button', { name: 'Attach evidence' }));
-    await user.selectOptions(screen.getByLabelText('Evidence document'), 'doc-1');
+    await user.click(screen.getByRole('combobox', { name: 'Evidence document' }));
+    await user.click(await screen.findByRole('option', { name: 'Progress report (Issued, rev A)' }));
     await user.click(screen.getByRole('button', { name: 'Attach' }));
     expect(h.m.attachEvidence.mutateAsync).toHaveBeenCalledWith({ claimId: 'k1', documentId: 'doc-1' });
   });

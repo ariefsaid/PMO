@@ -82,12 +82,12 @@
   --primary-foreground: 0 0% 100%;
   --primary-text: 221 83% 45%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
-  --nav-active-text: 230.8065 49.2063% 49.4118%;
+  --nav-active-text: var(--foreground);
   --ring: 230.8929 68.2927% 67.8431%;
   --primary-hover: 230.8065 49.2063% 49.4118%;
   --primary-pressed: 230.5714 49.2958% 27.8431%;
   --nav-surface: 240 5% 98%;
-  --nav-selected-surface: 230.9091 67.3469% 90.3922%;
+  --nav-selected-surface: 240 4.8% 95.9%;
 
   /* Neutral interaction states */
   --surface-hover: 240 4.8% 95.9%;
@@ -207,17 +207,23 @@
   --hl-figure-info-ink: var(--scale-sky-700);
   --hl-figure-accent: var(--scale-violet-50);
   --hl-figure-accent-ink: var(--scale-violet-700);
-  --hl-badge-neutral: var(--scale-zinc-100);
+  --hl-badge-neutral: var(--scale-zinc-500) / 10%;
+  --hl-badge-neutral-line: var(--scale-zinc-500) / 15%;
   --hl-badge-neutral-ink: var(--scale-zinc-700);
-  --hl-badge-positive: var(--scale-emerald-100);
+  --hl-badge-positive: var(--scale-emerald-500) / 10%;
+  --hl-badge-positive-line: var(--scale-emerald-500) / 15%;
   --hl-badge-positive-ink: var(--scale-emerald-700);
-  --hl-badge-warning: var(--scale-amber-100);
+  --hl-badge-warning: var(--scale-amber-500) / 10%;
+  --hl-badge-warning-line: var(--scale-amber-500) / 15%;
   --hl-badge-warning-ink: var(--scale-amber-700);
-  --hl-badge-danger: var(--scale-red-100);
+  --hl-badge-danger: var(--scale-red-500) / 10%;
+  --hl-badge-danger-line: var(--scale-red-500) / 15%;
   --hl-badge-danger-ink: var(--scale-red-700);
-  --hl-badge-info: var(--scale-sky-100);
+  --hl-badge-info: var(--scale-sky-500) / 10%;
+  --hl-badge-info-line: var(--scale-sky-500) / 15%;
   --hl-badge-info-ink: var(--scale-sky-700);
-  --hl-badge-accent: var(--scale-violet-100);
+  --hl-badge-accent: var(--scale-violet-500) / 10%;
+  --hl-badge-accent-line: var(--scale-violet-500) / 15%;
   --hl-badge-accent-ink: var(--scale-violet-700);
   --hl-dot-neutral: var(--scale-zinc-500);
   --hl-dot-positive: var(--scale-emerald-500);
@@ -267,31 +273,37 @@
   --line-metric: 1.2;
   --type-label: 0.75rem;
   --line-label: 1.34;
-  --type-button: 0.8125rem;
-  --line-button: 1.23;
+  --type-button: 0.875rem;
+  --line-button: 1.43;
 
   /* Shape and control density */
   --radius: 8px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
+  --control-radius: 10px;
+  --control-radius-sm: 8px;
+  --badge-radius: 6px;
+  --card-radius: 14px;
   --overlay-radius: 6px;
   --control-height: 32px;
   --control-height-sm: 28px;
-  --table-head-height: 32px;
+  --table-head-height: 40px;
   --table-row-min-height: 41px;
   --space-page-gutter: 24px;
   --space-section-inset: 24px;
   --space-content-inset: 16px;
   --panel-inset: 24px;
-  --panel-radius: 8px;
+  --panel-radius: var(--card-radius);
   --space-panel-gap: 24px;
   --table-cell-inset: var(--space-content-inset);
   --drawer-width: 448px;
   --drawer-body-inset: var(--space-content-inset);
   --space-section: 32px;
   --space-group: 16px;
-  --rail-w: clamp(208px, 16vw, 240px);
-  --header-h: 56px;
+  --rail-w: 256px;
+  --header-h: 48px;
+  /* App frame: the rail and the page are separate rounded panels on the tinted canvas. */
+  --shell-pad: 8px;
+  --shell-gap: 8px;
+  --shell-radius: 12px;
   /* Phone bottom navigation (#2061). Zero above the phone breakpoint, so the shell's bottom
      padding, the mobile action bars' offset and the toast offset are all no-ops on desktop. */
   --phone-nav-height: 0px;
@@ -333,16 +345,22 @@
   --hl-figure-accent: var(--scale-violet-500) / 14%;
   --hl-figure-accent-ink: var(--scale-violet-200);
   --hl-badge-neutral: var(--scale-zinc-500) / 14%;
+  --hl-badge-neutral-line: var(--scale-zinc-500) / 32%;
   --hl-badge-neutral-ink: var(--scale-zinc-200);
   --hl-badge-positive: var(--scale-emerald-500) / 14%;
+  --hl-badge-positive-line: var(--scale-emerald-500) / 32%;
   --hl-badge-positive-ink: var(--scale-emerald-200);
   --hl-badge-warning: var(--scale-amber-500) / 14%;
+  --hl-badge-warning-line: var(--scale-amber-500) / 32%;
   --hl-badge-warning-ink: var(--scale-amber-200);
   --hl-badge-danger: var(--scale-red-500) / 14%;
+  --hl-badge-danger-line: var(--scale-red-500) / 32%;
   --hl-badge-danger-ink: var(--scale-red-200);
   --hl-badge-info: var(--scale-sky-500) / 14%;
+  --hl-badge-info-line: var(--scale-sky-500) / 32%;
   --hl-badge-info-ink: var(--scale-sky-200);
   --hl-badge-accent: var(--scale-violet-500) / 14%;
+  --hl-badge-accent-line: var(--scale-violet-500) / 32%;
   --hl-badge-accent-ink: var(--scale-violet-200);
   --hl-dot-neutral: var(--scale-zinc-500);
   --hl-dot-positive: var(--scale-emerald-500);
@@ -395,12 +413,12 @@
   --primary: 231.25 68.5714% 72.549%;
   --primary-foreground: 210 12.1212% 12.9412%;
   --primary-text: 217 91% 72%;
-  --nav-active-text: 231.5493 68.932% 79.8039%;
+  --nav-active-text: 0 0% 98%;
   --ring: 231.5493 68.932% 79.8039%;
   --primary-hover: 231.5493 68.932% 79.8039%;
   --primary-pressed: 230.9091 67.3469% 90.3922%;
   --nav-surface: 240 8% 5.5%;
-  --nav-selected-surface: 230.5714 49.2958% 27.8431%;
+  --nav-selected-surface: 240 4% 16%;
 
   /* Neutral interaction states */
   --surface-hover: 240 3.7% 13%;
@@ -477,19 +495,25 @@
   --line-metric: 1.2;
   --type-label: 0.75rem;
   --line-label: 1.34;
-  --type-button: 0.8125rem;
-  --line-button: 1.23;
+  --type-button: 0.875rem;
+  --line-button: 1.43;
   --radius: 8px;
-  --panel-radius: 8px;
+  --panel-radius: var(--card-radius);
   --panel-inset: 24px;
   --space-panel-gap: 24px;
-  --control-radius: 6px;
-  --control-radius-sm: 4px;
+  --control-radius: 10px;
+  --control-radius-sm: 8px;
+  --badge-radius: 6px;
+  --card-radius: 14px;
   --overlay-radius: 6px;
   --control-height: 32px;
   --control-height-sm: 28px;
-  --rail-w: clamp(208px, 16vw, 240px);
-  --header-h: 56px;
+  --rail-w: 256px;
+  --header-h: 48px;
+  /* App frame: the rail and the page are separate rounded panels on the tinted canvas. */
+  --shell-pad: 8px;
+  --shell-gap: 8px;
+  --shell-radius: 12px;
   --ds-ease: 120ms cubic-bezier(0.16, 1, 0.3, 1);
   --avatar-2: 255 60% 57%;
 }
@@ -602,16 +626,22 @@
   --color-hl-figure-accent-ink: hsl(var(--hl-figure-accent-ink));
   --color-hl-badge-neutral: hsl(var(--hl-badge-neutral));
   --color-hl-badge-neutral-ink: hsl(var(--hl-badge-neutral-ink));
+  --color-hl-badge-neutral-line: hsl(var(--hl-badge-neutral-line));
   --color-hl-badge-positive: hsl(var(--hl-badge-positive));
   --color-hl-badge-positive-ink: hsl(var(--hl-badge-positive-ink));
+  --color-hl-badge-positive-line: hsl(var(--hl-badge-positive-line));
   --color-hl-badge-warning: hsl(var(--hl-badge-warning));
   --color-hl-badge-warning-ink: hsl(var(--hl-badge-warning-ink));
+  --color-hl-badge-warning-line: hsl(var(--hl-badge-warning-line));
   --color-hl-badge-danger: hsl(var(--hl-badge-danger));
   --color-hl-badge-danger-ink: hsl(var(--hl-badge-danger-ink));
+  --color-hl-badge-danger-line: hsl(var(--hl-badge-danger-line));
   --color-hl-badge-info: hsl(var(--hl-badge-info));
   --color-hl-badge-info-ink: hsl(var(--hl-badge-info-ink));
+  --color-hl-badge-info-line: hsl(var(--hl-badge-info-line));
   --color-hl-badge-accent: hsl(var(--hl-badge-accent));
   --color-hl-badge-accent-ink: hsl(var(--hl-badge-accent-ink));
+  --color-hl-badge-accent-line: hsl(var(--hl-badge-accent-line));
   --color-hl-dot-neutral: hsl(var(--hl-dot-neutral));
   --color-hl-dot-positive: hsl(var(--hl-dot-positive));
   --color-hl-dot-warning: hsl(var(--hl-dot-warning));
@@ -640,6 +670,8 @@
   --radius-lg: var(--radius);
   --radius-md: var(--control-radius);
   --radius-sm: var(--control-radius-sm);
+  --radius-badge: var(--badge-radius);
+  --radius-card: var(--card-radius);
   --radius-overlay: var(--overlay-radius);
   --spacing-section: var(--space-section);
   --spacing-group: var(--space-group);
@@ -679,14 +711,19 @@
 @layer base {
   /* shadcn standard: every border takes the border token unless a class says otherwise. */
   * { border-color: hsl(var(--border)); }
-  /* Scale the complete UI, including text authored in pixels. */
+  /* Scale the complete UI, including text authored in pixels. The zoom sits on the app root and on each
+     overlay, never on <html>: a Base UI positioner measures its anchor on screen and places itself in <body>,
+     so a zoomed <html> would enlarge its offset a second time (a menu opened 1.125 times as far out).
+     A positioner stays unzoomed and its popup takes the zoom. */
   html {
     font-size: 16px;
     --app-zoom: 1;
-    zoom: var(--app-zoom);
   }
   html[data-text-size="large"] { --app-zoom: 1.125; }
   html[data-text-size="larger"] { --app-zoom: 1.25; }
+  #root,
+  body > :not(#root, script) > :not([role="presentation"][data-side]),
+  body > :not(#root, script) > [role="presentation"][data-side] > * { zoom: var(--app-zoom); }
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -773,12 +810,41 @@
   .tablet-nav-more { display: flex; }
 }
 
-/* #2061: the phone bottom bar owns 56px plus the device safe-area inset below the `sm`
+/* Keep a short route and its parent readable while the page title is loading.
+   At large text sizes the actions can move to a second row. */
+.route-labels > .truncate { max-width: none; }
+@media (max-width: 639px) {
+  header:has(> .route-labels) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  header > .route-labels { flex: 1 0 min(100%, 12rem); gap: 6px; }
+  .route-labels > .truncate {
+    white-space: normal;
+    flex: 1 1 min-content;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+    line-height: 1.25;
+    padding-block: 2px;
+  }
+  .route-labels > :is(a, button) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    outline-offset: -2px;
+  }
+}
+
+/* #2061: the phone bottom bar owns at least 56px plus the device safe-area inset below the `sm`
    breakpoint (the same edge `useIsNarrow` reads). Above it the token stays 0, so nothing
    moves on desktop or tablet. */
 @media (max-width: 639px) {
   :root {
     --phone-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+    /* The phone bottom bar sits on the canvas edge, so the page panel runs under it. */
+    --shell-pad-b: 0px;
   }
 }
 
@@ -798,6 +864,7 @@
 @media (max-width: 1100px) {
   :root {
     --rail-w: 0px;
+    --shell-gap: 0px;
   }
   .rail-persistent {
     display: none;
@@ -811,6 +878,11 @@
    Utilities cover everything else; these are the few effects Tailwind can't
    express cleanly (shimmer keyframes, scroll surfaces, stepper connectors).
    ============================================================================= */
+
+@keyframes route-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
 
 /* ---------- Skeleton shimmer ---------- */
 .skel {

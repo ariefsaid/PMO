@@ -1,4 +1,7 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import React, { useEffect, useMemo, useState } from 'react';
+import { personOption as accountOption } from '@/src/lib/personLabel';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -378,7 +381,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
                     {t('rateCard.notMapped', 'Not mapped')}
                   </p>}
                   {canManageRates
-                    ? <Combobox
+                    ? <Combobox searchSurface="sales-item-picker" module="time_and_materials"
                       label={t('rateCard.salesItemFor', 'Sales item for {{label}}', { label: line.label })}
                       value={line.sales_item_code}
                       selectedOption={selectedSalesItem}
@@ -449,7 +452,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
               action={{ label: t('equipment:assets.loadMore', 'Load more'), onClick: () => void assets.fetchNextPage(), loading: assets.isFetchingNextPage }} />}
             {canManageRates && erpItemsConnected && unmappedRateRows.length > 0
               && (proposalCatalogState === 'loading' || proposalCatalogState === 'error' || (proposalCatalogState === 'ready' && proposedRateRows.length > 0))
-              && <div className="mt-3 rounded-md border border-border bg-secondary/40 p-3">
+              && <StatusNotice tone="neutral" density="inset" foreground flow className="mt-3">
               {proposalCatalogState === 'loading' && <p role="status" className="text-sm text-muted-foreground">{t('rateCard.proposalsLoading', 'Checking ERP sales items for possible matches…')}</p>}
               {proposalCatalogState === 'error' && <div className="flex flex-wrap items-center justify-between gap-2">
                 <p role="alert" className="text-sm text-destructive-text">{t('rateCard.proposalsError', "Couldn't load ERP sales items. Retry to check for matches.")}</p>
@@ -461,7 +464,7 @@ const TimeAndMaterials: React.FC<TimeAndMaterialsProps> = ({ projectId, projectM
                   {t('rateCard.acceptProposed', 'Accept proposed ({{count}})', { count: proposedRateRows.length })}
                 </Button>
               </div>}
-            </div>}
+            </StatusNotice>}
             {rateLines.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.truncated', 'More than {{limit}} rate lines exist; this list is incomplete.', { limit: LIST_LIMIT })}</p>}
             {assignments.data?.truncated && <p role="status" className="mt-2 text-sm text-muted-foreground">{t('rateCard.assignmentsTruncated', 'Some rate assignments may not be shown.', { limit: LIST_LIMIT })}</p>}
             {assignments.isError && !rateLines.isError && <ListState variant="error" title={t('rateCard.assignmentError', "Couldn't load rate assignments")} onRetry={() => void assignments.refetch()} className={compactError} />}
@@ -669,9 +672,9 @@ const AssignPersonModal: React.FC<AssignPersonModalProps> = ({ rates, profiles, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lineOptions = rates.map((line) => ({ value: line.line_key, label: `${line.label} · ${line.unit === 'day' ? t('unit.day', 'day') : t('unit.hour', 'hour')}` }));
-  const personOptions = profiles.map((profile) => ({ value: profile.id, label: profile.full_name }));
+  const personOptions = profiles.map((profile) => accountOption(profile));
   const selectedPerson = profiles.find((profile) => profile.id === personId);
-  const personOption = selectedPerson ? { value: selectedPerson.id, label: selectedPerson.full_name } : null;
+  const personOption = selectedPerson ? accountOption(selectedPerson) : null;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -691,8 +694,11 @@ const AssignPersonModal: React.FC<AssignPersonModalProps> = ({ rates, profiles, 
   return <EntityFormModal open title={t('rateCard.assignTitle', 'Assign a person to a rate')}
     submitLabel={t('rateCard.assign', 'Assign person')} onSubmit={handleSubmit} onClose={onClose} loading={loading} dirty={Boolean(lineKey || personId)} submitDisabled={profilesPending || !lineKey || !personId || !from}>
     <FormGrid>
-      <SelectField label={t('rateCard.line', 'Rate line')} value={lineKey} onChange={setLineKey} options={lineOptions} placeholder={t('rateCard.chooseLine', 'Choose a rate line')} required />
-      <Combobox label={t('rateCard.person', 'Person')} value={personId || null} selectedOption={personOption} onChange={(value) => setPersonId(value)}
+      <Combobox label={t('rateCard.line', 'Rate line')} value={lineKey || null}
+        selectedOption={lineOptions.find((option) => option.value === lineKey) ?? null}
+        loadOptions={async () => lineOptions} onChange={setLineKey}
+        noun={t('rateCard.lineNoun', 'rate line')} placeholder={t('rateCard.chooseLine', 'Choose a rate line')} required />
+      <Combobox searchSurface="person-picker" module="time_and_materials" label={t('rateCard.person', 'Person')} value={personId || null} selectedOption={personOption} onChange={(value) => setPersonId(value)}
         loadOptions={async () => personOptions} noun={t('rateCard.personNoun', 'person')} placeholder={t('rateCard.choosePerson', 'Choose an active person')} disabled={profilesPending} />
       <DateField label={t('rateCard.effectiveFrom', 'Effective from')} value={from} onChange={setFrom} required />
       <FieldError>{error}</FieldError>
@@ -717,10 +723,6 @@ const PrepareSignoffModal: React.FC<PrepareSignoffModalProps> = ({ claim, docume
   const [documentId, setDocumentId] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<SubmitError | null>(null);
-  const options = documents.map((document) => ({
-    value: document.id,
-    label: `${document.code ? `${document.code} · ` : ''}${document.title} (${document.status}${document.revision ? `, ${t('signoff.revision', 'rev {{revision}}', { revision: document.revision })}` : ''})`,
-  }));
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!documentId) return;
@@ -739,7 +741,7 @@ const PrepareSignoffModal: React.FC<PrepareSignoffModalProps> = ({ claim, docume
       : documentsPending ? <ListState variant="loading" rows={2} />
         : documents.length === 0 ? <p className="text-sm text-muted-foreground">{t('signoff.noDocuments', 'No issued or approved document with a file is available on this project.')}</p>
           : <FormGrid>
-            <SelectField label={t('signoff.document', 'Evidence document')} value={documentId} onChange={setDocumentId} options={options}
+            <DocumentChoice label={t('signoff.document', 'Evidence document')} value={documentId} onChange={setDocumentId} documents={documents}
               placeholder={t('signoff.chooseDocument', 'Choose a document')} required />
             <TextArea label={t('signoff.note', 'Note for the client')} value={note} onChange={setNote} rows={3} fullWidth />
           </FormGrid>}

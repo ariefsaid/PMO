@@ -27,6 +27,7 @@ const { listState, childDocs, mutations, fileUploadState, revisionState, reposit
     transition: { mutateAsync: vi.fn(), isPending: false },
     bulkTransition: { mutateAsync: vi.fn(), isPending: false },
     remove: { mutateAsync: vi.fn(), isPending: false },
+    discard: { mutateAsync: vi.fn(), isPending: false },
     link: { mutateAsync: vi.fn(), isPending: false },
     unlink: { mutateAsync: vi.fn(), isPending: false },
   },
@@ -104,7 +105,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 vi.mock('@/src/components/m365/DocumentLinkPermissions', () => ({
   useDocumentLinkPermissions: () => ({
-    projectCreate: () => realRole !== 'Engineer',
+    projectCreate: () => allowMicrosoftLink && realRole !== 'Engineer',
     projectEdit: () => realRole !== 'Engineer',
   }),
 }));
@@ -112,6 +113,7 @@ vi.mock('@/src/components/m365/DocumentLinkPermissions', () => ({
 // usePermission reads the REAL JWT role; the SoD also reads the current user id.
 let realRole: Role = 'Admin';
 let currentUserId = 'admin-1';
+let allowMicrosoftLink = true;
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
@@ -243,6 +245,7 @@ beforeEach(() => {
   profilesState.refetch.mockReset();
   realRole = 'Admin';
   currentUserId = 'admin-1';
+  allowMicrosoftLink = true;
 });
 
 describe('DocumentsTab — register rows (AC-DOC-001)', () => {
@@ -682,6 +685,8 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
     const dialog = screen.getByRole('dialog');
     await userEvent.upload(within(dialog).getByLabelText('File'), new File(['x'], 'run.exe', { type: 'application/octet-stream' }), { applyAccept: false });
     expect(await within(dialog).findByText(/File type not allowed/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('run.exe')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('No file chosen')).toBeInTheDocument();
     expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
   });
 
@@ -817,13 +822,14 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
   });
 
   it('#3487: after a failed attach, a retry uploads to the same entry and creates no second row', async () => {
+    allowMicrosoftLink = false;
     mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
     // F3: this is the path that remains when the database refuses to remove the created entry.
-    mutations.remove.mutateAsync.mockRejectedValueOnce(new AppError('permission denied', '42501'));
+    mutations.discard.mutateAsync.mockRejectedValueOnce(new AppError('permission denied', '42501'));
     fileUploadState.upload.mutateAsync.mockReset()
       .mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'))
       .mockResolvedValueOnce(undefined);
-    renderTab('Admin');
+    renderTab('Finance');
     await chooseAddOption(userEvent, 'Upload a document');
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
@@ -838,12 +844,13 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
   });
 
   it('F3: a failed upload removes the entry it just created and leaves the typed details for a retry', async () => {
+    allowMicrosoftLink = false;
     mutations.create.mutateAsync.mockReset().mockResolvedValue({ id: 'new-1' });
-    mutations.remove.mutateAsync.mockReset().mockResolvedValue(undefined);
+    mutations.discard.mutateAsync.mockReset().mockResolvedValue(undefined);
     fileUploadState.upload.mutateAsync.mockReset()
       .mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'))
       .mockResolvedValueOnce(undefined);
-    renderTab('Admin');
+    renderTab('Finance');
     await chooseAddOption(userEvent, 'Upload a document');
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
@@ -851,7 +858,8 @@ describe('DocumentsTab — a refused file pick says why (#3152)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
     // the empty Draft the create made is taken away again, so the register holds no new entry
     expect(await findToastAnnouncement('alert', /no document was added/)).toBeTruthy();
-    expect(mutations.remove.mutateAsync).toHaveBeenCalledWith('new-1');
+    expect(mutations.discard.mutateAsync).toHaveBeenCalledWith('new-1');
+    expect(mutations.remove.mutateAsync).not.toHaveBeenCalled();
     expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
     // the person retries with the details and the file they already typed
     expect(within(dialog).getByLabelText(/Title/i)).toHaveValue('Foundation Drawing');
@@ -1586,7 +1594,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     const assembly = screen.getByTestId('documents-register-assembly');
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1–11 of 11');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1 to 11 of 11');
   });
 
 
@@ -1596,11 +1604,11 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     renderTab();
     const assembly = screen.getByTestId('documents-register-assembly');
     const pager = within(assembly).getByRole('navigation', { name: 'Pagination' });
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1–50 of 120');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1 to 50 of 120');
     expect(screen.queryByText('Additional Document 100')).not.toBeInTheDocument();
     await user.click(within(pager).getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
-    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 51–100 of 120');
+    expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 51 to 100 of 120');
     await user.click(within(pager).getByRole('button', { name: 'Previous page' }));
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
   });
@@ -1608,12 +1616,12 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
   it('care-10e F2: opening on ?page=3 shows the last page; searching returns to page 1 and counts the matches', async () => {
     listState.data = withDocumentCount(120);
     renderTab('Admin', 'admin-1', '/?page=3');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 101–120 of 120');
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 101 to 120 of 120');
     // A search that still matches more than one page: only the reset (not the out-of-range clamp) returns it to page 1.
     // Three characters are enough to match every generated row; each keystroke re-renders a 50-row page (~0.3 s in jsdom).
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'Add');
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1–50 of 1\d\d/);
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 50 of 1\d\d/);
   });
 
   it('care-10g (a): opening on ?page=2 while the rows are still loading keeps ?page=2 and shows page 2 once they arrive', () => {
@@ -1633,7 +1641,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.isPending = false;
     view.rerender(tree());
     expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 51–100 of 120');
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent('Showing 51 to 100 of 120');
   });
 
   it('care-10g (b): the drawer shows the code in the app font, not the code typeface', () => {
@@ -1650,7 +1658,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     expect(field).toHaveAttribute('autocapitalize', 'off');
   });
 
-  it('care-10g: a search with no match shows the message and no "Showing 0–0 of 0" count', async () => {
+  it('care-10g: a search with no match shows the message and no "Showing 0 to 0 of 0" count', async () => {
     renderTab('Admin');
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'zzzz-no-match');
     const assembly = screen.getByTestId('documents-register-assembly');
@@ -1662,7 +1670,7 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
     listState.data = withDocumentCount(11);
     renderTab();
     await userEvent.type(screen.getByLabelText(/Search documents/i), 'steel');
-    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1–1 of 1\b/);
+    expect(within(screen.getByTestId('documents-register-assembly')).getByRole('status')).toHaveTextContent(/Showing 1 to 1 of 1\b/);
   });
 
   it('care-10c: a writer can start adding a document from the empty register', () => {

@@ -1,5 +1,13 @@
 # UI catalog
 
+This catalog is authoritative for reusable parts, blocks, templates and their examples.
+[`DESIGN.md`](../DESIGN.md) owns visual tokens; [`screen-rules.md`](ux/screen-rules.md) owns
+required screen behaviour; the [`screen-owner workflow`](ux/screen-workflow.md) owns review order.
+Reusing a component means its appearance and behaviour stay shared. Route imports remain scoped to
+the route or interaction that needs them.
+
+A part that stores a record id, a label or a currency is checked by the [field binding check](ux/field-bindings.md). Declare a new picker or source in `scripts/field-meanings.json`.
+
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
@@ -61,7 +69,7 @@ until their move lands.
 
 | Name | Tier | What it does | Use when | Example screen |
 |---|---|---|---|---|
-| `form` | Block | The form grid, sections, errors, footer and controlled-form helper | A screen assembles a record form | `pages/Companies.tsx` |
+| `form` | Block | The form grid, sections, linked-record frames, errors, footer and controlled-form helper | A screen assembles a record form | `pages/Companies.tsx` |
 | `ActionButton` | Block | A library button with the app's variants, loading state and icon-only control | An action needs a button or matching link classes | `pages/Companies.tsx` |
 | `Icon` | Block | A named icon with the app's existing size and accessibility defaults | A control or label needs an icon | `pages/Companies.tsx` |
 | `ListPage` | Page template | The list frame: header, figure cards (`summary.cards`), one toolbar row (view menu with counts, search, filter, group-by, column menu, layout switch), grouped rows, table or cards at 390 px, pagination | A screen shows a list of records | `pages/Procurement.tsx` |
@@ -96,7 +104,8 @@ until their move lands.
 | `RecordDateActivity` | Block | A dated event already available on a record, with its source described in an activity panel | A record has a date but no complete change history | `pages/IncidentDetail.tsx` |
 | `RecordEmptyState` | Block | A centered icon, title, explanation and optional action | A record section has no rows or its source has not reported them | `pages/incoming-payments/ReceiptRecord.tsx` |
 | `RecordActivity` | Block | A deferred record history card with a count and timeline | A record's history belongs beside its content | `pages/sales-invoices/SalesInvoiceDetail.tsx` |
-| `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline` and `ActivityTimelineItem`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
+| `ComingSoonAction` | Block | A disabled action with an optional intent signal on its wrapper | A visible future action is not available yet | `pages/procurement/VendorQuotesTab.tsx` |
+| `ActivityTimeline` | Block | A dated timeline: a rail with one dot per entry, and the entry's content beside it (`ActivityTimeline`, `ActivityTimelineItem` and the decorative `TimelineDot`) | A record page lists what happened to it, in an `ActivityPanel` | `pages/procurement/detail/ProcurementDetailPanels.tsx` |
 | `PanelCard` | Block | A plain padded card for the side panel of a record page, hidden when its content is empty | A record page shows a summary such as budget impact or money beside the tabs | `pages/ProcurementDetails.tsx` |
 | `Card` | Block | The framed card on the library card, with `CardHead` (heading, optional subline, actions beside it) and `CardPad` (the padded body). A `bare` variant drops the frame | A screen groups content in a panel | `pages/Companies.tsx` |
 | `RecordSection` | Block | One titled, labelled section of a record page: heading, optional subline and actions, a padded or flush body. `RecordStack` spaces sections apart | A record page shows a section of lines, receipts or details | `pages/ProcurementDetails.tsx` |
@@ -114,9 +123,10 @@ until their move lands.
 | `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
 | `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
 | `ListState` | Block | The loading, empty, partial and error states of a list or panel: a loading silhouette (lines, table, cards, detail, chart, rows, items, figure, bars), an empty state with an icon, text and one action, and an error with a Retry button | A screen waits for data, has none to show, or failed to read it. Use it in place of a spinner or a hand-written message | `pages/Companies.tsx` |
-| `figures` | Block | The parts that show a number: a strip of figure tiles (`StatTiles`), a progress bar (`ProgressBar`), the scope that hides a figure with no value and reports it in one page line (`FigureScope`, `FigureHiddenLine`), the tax basis beside a money figure (`TaxBasisLabel`), the note that prices are withheld (`WithheldPrice`) and the chart colours (`chartTheme`). Import them from `@/src/components/blocks/figures` | A screen shows figures, a progress bar or a money figure with its tax basis | `pages/project-detail/ProjectDetailHeader.tsx` |
+| `figures` | Block | The parts that show a number: a strip of figure tiles (`StatTiles`), a bordered description list for figures (`FigureFrame`), a scroll-aware chart label (`ChartFigureLabel`), a progress bar (`ProgressBar`), the scope that hides a figure with no value and reports it in one page line (`FigureScope`, `FigureHiddenLine`), the tax basis beside a money figure (`TaxBasisLabel`), the note that prices are withheld (`WithheldPrice`) and the chart colours (`chartTheme`). Import them from `@/src/components/blocks/figures` | A screen shows figures, a progress bar or a money figure with its tax basis | `pages/project-detail/ProjectDetailHeader.tsx` |
 | `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
 | `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
+| `DisclosurePanel` | Block | Native framed disclosures and an inline choice picker (`DisclosurePicker`) | A page offers secondary content or choices behind an expandable label | `pages/ProjectBudget.tsx` |
 | `Tooltip` | Block | A hover and keyboard-focus tooltip built on Base UI with an optional bold title | A compact label, icon or metric needs a short non-interactive explanation | `pages/ProcurementDetails.tsx` |
 | `Avatar` | Block | A circular photo or initials badge in four sizes (`xs`, `sm`, `md`, `lg`), built on shadcn `Avatar` | A row, comment or header shows a person's picture or initials | `src/components/comments/CommentsSection.tsx` |
 | `ViewToggle` | Block | A segmented pill strip or underlined tab strip (`tabs` or `toggle` semantics) with optional icons and count badges | A toolbar switches between views, stages or filter scopes | `pages/ApprovalsQueue.tsx` |
@@ -137,7 +147,7 @@ until their move lands.
 | `ErrBanner` | Block | A destructive-tinted polite status banner with title, supporting line and optional action button | A recoverable problem (such as a returned submission) sits inline in the page flow | `pages/Timesheets.tsx` |
 | `ReturnedBanner` | Block | A decision banner showing who returned or rejected a record, when, why and an optional follow-up action | A timesheet, expense, equipment usage or imprest record was returned or rejected | `pages/ExpenseClaimDetail.tsx` |
 | `LateText` | Block | An overdue label in default foreground text, switching to emphasised destructive text only when marked | A list or dashboard shows how many days a record is overdue | `src/components/dashboard/hub/company/CompanyDashboard.tsx` |
-| `LifecycleStepper` | Block | A stage progression strip (`inline` pips for table cells or scrollable `bar` steps with optional references) | A screen shows where a project, budget or procurement case sits in its lifecycle | `pages/ProcurementDetails.tsx` |
+| `LifecycleStepper` | Block | A stage progression strip (`inline` pips or scrollable `bar` steps) and detailed step cards (`LifecycleStepCard`) | A screen shows where a project, budget or procurement case sits in its lifecycle | `pages/ProcurementDetails.tsx` |
 | `Funnel` | Block | A horizontally scrollable stage summary band with amounts, weighted figures and a shared-scale bar | A pipeline or dashboard summarizes totals across ordered stages | `pages/SalesPipeline.tsx` |
 | `Kanban` | Block | A horizontal-scroll board wrapper with sticky-header `KanbanColumn` and activatable `KanbanCard` | A screen lets the user scan or move records across stage columns | `pages/SalesPipeline.tsx` |
 | `KanbanStageIndicator` | Block | A mobile-only stage progress bar that highlights the visible column and jumps to any column on tap | A kanban board is shown on a phone viewport | `pages/SalesPipeline.tsx` |
@@ -162,5 +172,5 @@ until their move lands.
 | `TextField` | Block | A labelled single-line field with validation and optional secret entry | A form collects short text | `pages/Companies.tsx` |
 | `TextArea` | Block | A labelled multi-line field with validation | A form collects longer text | `pages/Companies.tsx` |
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
-| `Combobox` | Block | A searchable picker with asynchronously loaded options | A form selects a record | `pages/Companies.tsx` |
+| `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |

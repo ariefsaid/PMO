@@ -10,6 +10,10 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectDetail from '../ProjectDetail';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { formatCurrency } from '@/src/lib/format';
+import { OverviewContent, ProjectSCurve } from '../lazyProjectChunks';
+
+// The record's lazily loaded parts: load them first so the first render is not cold (#3524).
+await Promise.all([import('../ProjectDetailRail'), import('../../sales/DealBand'), OverviewContent.preload(), ProjectSCurve.preload()]);
 
 vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => null }));

@@ -1,8 +1,9 @@
 import { expect, request as pwRequest, test as playwrightTest, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { overrideProfile, localePatch } from './support/profile-override.ts';
+import { needsFreshSignIn } from './support/capturedSession.mjs';
 
 export const SEED_PASSWORD = 'Passw0rd!dev';
 
@@ -129,9 +130,13 @@ export function requireServiceRoleKey(): string | undefined {
  * @param password unused for injection (the captured session already encodes a successful
  *   sign-in) — kept so the call signature is unchanged for the 70+ existing call sites.
  */
-export async function signIn(page: Page, email: string, passwordOrOptions: string | { home: '/my' } = SEED_PASSWORD) {
+export async function signIn(page: Page, email: string, passwordOrOptions: string | { home: '/my' } | { goto: string } = SEED_PASSWORD) {
   // A light account is sent on to its phone home; its journey says so: signIn(page, email, { home: '/my' }). Every other account lands on `/`.
-  const landing = typeof passwordOrOptions === 'object' ? /\/my$/ : /\/$/;
+  // A journey that goes straight to one page says so: signIn(page, email, { goto: '/projects/<id>/budget' }). That saves one boot of the dashboard.
+  const target = typeof passwordOrOptions === 'object' && 'goto' in passwordOrOptions ? passwordOrOptions.goto : '/';
+  const landing: RegExp | ((url: URL) => boolean) = typeof passwordOrOptions === 'object'
+    ? ('goto' in passwordOrOptions ? (url: URL) => url.pathname === target : /\/my$/)
+    : /\/$/;
 
   const statePath = path.join(AUTH_DIR, `${email}.json`);
   let state: CapturedStorageState;
@@ -153,6 +158,14 @@ export async function signIn(page: Page, email: string, passwordOrOptions: strin
     throw new Error(`signIn: captured session fixture for "${email}" at ${statePath} has no localStorage entries.`);
   }
 
+  // A captured session close to expiry is not replayed: sign in again and capture it afresh (capturedSession.mjs).
+  if (needsFreshSignIn(entries)) {
+    await signInAgain(page, email, typeof passwordOrOptions === 'string' ? passwordOrOptions : SEED_PASSWORD, statePath);
+    await page.goto(target);
+    await expect(page).toHaveURL(landing);
+    return;
+  }
+
   // A fresh page needs the app origin before localStorage can be written. A temporary empty
   // document provides that origin without paying for an unauthenticated SPA boot; later actor
   // switches reuse the page's known app origin. The route is removed before the authenticated app
@@ -166,9 +179,24 @@ export async function signIn(page: Page, email: string, passwordOrOptions: strin
   // app's async unauth-redirect already bounced us to /login — would reload /login (no
   // already-authed guard there) and hang the assertion. An explicit goto('/') boots the app
   // authenticated (session now in localStorage) and lands deterministically on the dashboard.
-  await page.goto('/');
+  await page.goto(target);
 
   await expect(page).toHaveURL(landing);
+}
+
+/** Real form sign-in for a role whose captured session is near expiry; rewrites its fixture for later tests. */
+async function signInAgain(page: Page, email: string, password: string, statePath: string) {
+  await ensureAppOrigin(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/login');
+  await page.getByLabel(/email/i).fill(email);
+  await page.getByLabel(/password/i).fill(password);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 });
+  // Write then rename, so a parallel worker never reads half a file.
+  const temp = `${statePath}.${process.pid}.${Date.now()}.tmp`;
+  await page.context().storageState({ path: temp });
+  renameSync(temp, statePath);
 }
 
 /** Open an app path; the dashboard at `/` is the home at every viewport size. */
@@ -179,7 +207,7 @@ export async function openAppPath(page: Page, path: string) {
 /**
  * Wait for web fonts to settle before a spec MEASURES layout (#713).
  *
- * The app's Hanken Grotesk faces use `font-display: swap`: text is first laid out in the fallback
+ * The app's Inter faces use `font-display: swap`: text is first laid out in the fallback
  * face and re-laid-out when the webfont arrives, so a `boundingBox()` / `getBoundingClientRect()` /
  * `scrollWidth` read in that window can see a different text width than the settled page and flip a
  * result that sits at a column boundary. Call this AFTER the content under test is visible (a face
@@ -240,6 +268,9 @@ export async function pinEnglishLocale(page: Page): Promise<void> {
  *                 renders only its first 100 matches, so a target further down is never in the DOM until
  *                 the list is narrowed. Pass the option's visible name when the list can be long.
  */
+/** A matcher for exactly this text (regex characters in a name or code are literal). */
+export const exactly = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
 export async function pickComboboxOption(
   scope: Locator | Page,
   page: Page,
@@ -298,7 +329,8 @@ export async function pickComboboxOption(
 // magic-link trigger, then polls): clear → trigger → poll.
 // -----------------------------------------------------------------------
 
-export const MAILPIT = 'http://127.0.0.1:54324';
+// Mailpit is the Supabase API port plus 3: 54321 -> 54324 in slot 1, 62321 -> 62324 in slot 2, and so on.
+export const MAILPIT = `http://127.0.0.1:${process.env.PMO_E2E_SUPABASE_PORT ? Number(process.env.PMO_E2E_SUPABASE_PORT) + 3 : 54324}`;
 
 /** Clear the Mailpit inbox so the next poll reads the freshest message. Call this BEFORE the
  *  send/trigger action (button click / service-role invite), mirroring AC-AUTH-005.spec.ts. */
@@ -437,4 +469,43 @@ export async function recordOrderWithConfirm(page: Page, expectSupplier?: string
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   if (expectSupplier) await expect(dialog).toContainText(expectSupplier);
   await dialog.getByRole('button', { name: 'Record order' }).click();
+}
+
+/**
+ * Choose an option on a field that is a native select on one screen and a searchable picker on another.
+ * `nativeLabel` is the option text a native select shows. `pickerText` is the text that names the option in the picker.
+ */
+export async function chooseOption(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  nativeLabel: string,
+  pickerText: string = nativeLabel,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption({ label: nativeLabel });
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
+}
+
+/** Like chooseOption, for a native select that was set by option value (an id). */
+export async function chooseOptionById(
+  scope: Locator | Page,
+  page: Page,
+  name: RegExp,
+  value: string,
+  pickerText: string,
+  search?: string,
+) {
+  const field = scope.getByRole('combobox', { name }).first();
+  await expect(field).toBeVisible({ timeout: 15_000 });
+  if ((await field.evaluate((el) => el.tagName)) === 'SELECT') {
+    await field.selectOption(value);
+    return;
+  }
+  await pickComboboxOption(scope, page, name, exactly(pickerText), search);
 }

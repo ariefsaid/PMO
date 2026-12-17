@@ -17,7 +17,9 @@ const h = vi.hoisted(() => ({
   positions: {} as Record<string, unknown>,
   filtersSeen: [] as unknown[],
   establish: { mutateAsync: vi.fn(), isPending: false },
+  org: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org.current }));
 
 vi.mock('@/src/hooks/useImprest', async () => {
   const { asPagedQuery } = await import('@/src/test/pagedQueryMock');
@@ -67,6 +69,7 @@ describe('/imprest list (AC-IMP-082)', () => {
     ], isPending: false, isError: false, refetch: vi.fn() };
     h.positions = { f1: pos(), f2: pos({ float_id: 'f2', cash_book: 950000, gap: 250000 }) };
     h.filtersSeen = [];
+    h.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   });
 
   it('AC-IMP-082 a Finance member filters site cash by project through the shared list filter', async () => {
@@ -139,7 +142,7 @@ describe('/imprest list (AC-IMP-082)', () => {
   it('AC-IMP-082 a truncated list says so (#843: x of y and the next page)', () => {
     h.floats = { ...h.floats, data: { rows: [float('f1', 'Site Alpha', 'Finn Finance')], truncated: true }, total: 201 } as typeof h.floats;
     renderPage();
-    expect(screen.getByText('Showing 1–1 of 201')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 1 of 201')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next page' })).toBeInTheDocument();
     expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument();
   });
@@ -173,9 +176,24 @@ describe('/imprest list (AC-IMP-082)', () => {
     expect(screen.getByRole('option', { name: /Finn Finance/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Eli Engineer/ })).toBeNull();
     await user.click(screen.getByRole('option', { name: /Finn Finance/ }));
+    expect(within(dialog).getByLabelText(/^Limit/).parentElement).toHaveTextContent('IDR');
     await user.type(within(dialog).getByLabelText(/^Limit/), '5000000');
     await user.click(within(dialog).getByRole('button', { name: 'Set up site cash' }));
     await waitFor(() => expect(h.establish.mutateAsync).toHaveBeenCalledWith({ projectId: 'p1', custodianId: 'u-fin', amount: 5000000 }));
+  });
+
+  it('shows no guessed currency on the limit while the organisation currency loads, and keeps the field usable', async () => {
+    const user = userEvent.setup();
+    h.org.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Set up site cash' }));
+    const dialog = await screen.findByRole('dialog');
+    const limit = within(dialog).getByLabelText(/^Limit/);
+    expect(limit.parentElement).not.toHaveTextContent('USD');
+    expect(limit.parentElement).toHaveTextContent('');
+    expect(limit).toBeEnabled();
+    await user.type(limit, '5000000');
+    expect(limit).toHaveValue('5000000');
   });
 
   it('#3404 does not offer a Finance person who has left as custodian', async () => {

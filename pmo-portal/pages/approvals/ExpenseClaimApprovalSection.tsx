@@ -15,6 +15,7 @@ import { formatCurrency } from '@/src/lib/format';
 import { ReceiptPreviewButton } from '@/src/components/documents/targets/ReceiptPreviewButton';
 import { useExpenseReceipts } from '@/src/hooks/useExpenseReceipts';
 import type { ExpenseReceiptRow } from '@/src/lib/db/expenseReceipts';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -65,6 +66,15 @@ export const ExpenseClaimApprovalSection: React.FC = () => {
     search, claim.claim_number, claim.title, claim.claimant?.full_name, claim.project?.name,
   )), [data, userId, realRole, search]);
   const [evidenceClaimId, setEvidenceClaimId] = useState<string | null>(null);
+  const rowIds = useMemo(() => rows.map(({ claim }) => claim.id), [rows]);
+  const returnState = useRowReturnState();
+  const { panelRef, remember } = useRowReturn({
+    scope: 'expense-claims',
+    rowIds,
+    ready: !isPending && !isError,
+    // Back brings the evidence preview that was open before the claim was followed.
+    onRestore: (detail) => { if (detail?.startsWith('preview:')) setEvidenceClaimId(detail.slice(8)); },
+  });
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {
     return (
@@ -76,20 +86,20 @@ export const ExpenseClaimApprovalSection: React.FC = () => {
   }
   if (rows.length === 0) return null;
   return (
-    <section aria-label={t('expenses.approvals.label', 'Expense claims awaiting you')} className="mb-4">
+    <section ref={panelRef} aria-label={t('expenses.approvals.label', 'Expense claims awaiting you')} className="mb-4">
       <Card seam>
         <CardHead className="rounded-t-lg">{t('expenses.approvals.heading', 'Expense claims awaiting you ({{count}})', { count: rows.length })}</CardHead>
         <ul className="divide-y divide-border rounded-b-lg border-t border-border">
           {rows.map(({ claim, route }) => (
-            <li key={claim.id} className="px-4 py-2.5 text-sm">
+            <li key={claim.id} data-return-row={claim.id} className="px-4 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <Link to={`/expenses/${claim.id}`} className="font-medium text-primary-text hover:underline">{claim.claim_number ?? claim.title}</Link>
+                <Link to={`/expenses/${claim.id}`} state={returnState} data-return-open="record" onClick={(e) => remember(e, claim.id, 'record', evidenceClaimId === claim.id ? `preview:${claim.id}` : undefined)} className="font-medium text-primary-text hover:underline">{claim.claim_number ?? claim.title}</Link>
                 <span className="order-first w-full break-words font-medium sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">{claim.title}</span>
                 {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
                 <span className="text-muted-foreground">{claim.claimant?.full_name ?? '—'}</span>
                 <span className="tabular-nums">{formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</span>
-                <Link to={`/expenses/${claim.id}`} className={buttonClasses('primary', 'sm')}>{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
-                <Button variant="outline" size="sm" aria-expanded={evidenceClaimId === claim.id} onClick={() => setEvidenceClaimId((current) => current === claim.id ? null : claim.id)}>
+                <Link to={`/expenses/${claim.id}`} state={returnState} data-return-open="decision" onClick={(e) => remember(e, claim.id, 'decision', evidenceClaimId === claim.id ? `preview:${claim.id}` : undefined)} className={buttonClasses('outline', 'sm')}>{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
+                <Button variant="outline" size="sm" data-return-open="preview" aria-expanded={evidenceClaimId === claim.id} onClick={() => setEvidenceClaimId((current) => current === claim.id ? null : claim.id)}>
                   {t('expenses.approvals.previewEvidence', 'Preview claim evidence')}
                 </Button>
               </div>

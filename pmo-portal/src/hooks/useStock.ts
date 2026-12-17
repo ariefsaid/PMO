@@ -40,10 +40,39 @@ export function useStockItemsPage(filters: StockItemPageFilter, options?: { enab
   const pageSize = Math.min(200, Math.max(1, Math.trunc(filters.pageSize ?? 50)));
   const search = (filters.search ?? '').trim();
   return useQuery({
-    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.needsHeatNumber === true, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
+    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.needsHeatNumber === true, filters.tagIds ?? null, filters.ids ?? null, filters.excludeIds ?? null, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
     queryFn: () => repositories.stock.master.listItemsPage({ ...filters, search, page, pageSize }),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
+}
+
+/** #3557: the material picker's search. One small page per request, more on demand; the key carries the search text and the
+ *  eligibility (tags, excluded items), so a late answer to an earlier search lands under its own key and never in the current list. */
+export const MATERIAL_SEARCH_PAGE = 20;
+export function useStockItemSearch(input: { search: string; tagIds?: string[]; excludeIds?: string[] }, enabled: boolean) {
+  const orgId = useAuth().currentUser?.org_id;
+  const search = input.search.trim();
+  return useInfiniteQuery({
+    queryKey: ['stock-items', orgId, 'search', search, input.tagIds ?? null, input.excludeIds ?? null],
+    queryFn: ({ pageParam }) => repositories.stock.master.listItemsPage({ search, tagIds: input.tagIds, excludeIds: input.excludeIds, page: pageParam, pageSize: MATERIAL_SEARCH_PAGE }),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.rows.length > 0 && all.reduce((n, p) => n + p.rows.length, 0) < last.total ? all.length + 1 : undefined),
+    enabled: Boolean(orgId) && enabled && input.tagIds?.length !== 0,
+    // #3564: opening the picker again asks the server again: an item added since the last search (the answer to a missing-material request) must show.
+    staleTime: 0,
+  });
+}
+/** #3557: only the named items (what a form already holds), archived ones too, so a saved line keeps its label and unit. */
+export function useStockItemsByIds(ids: string[]) {
+  const orgId = useAuth().currentUser?.org_id;
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ['stock-items', orgId, 'by-ids', unique],
+    queryFn: () => repositories.stock.master.listItemsPage({ ids: unique, includeArchived: true, page: 1, pageSize: 200 }),
+    select: (page) => page.rows,
+    placeholderData: keepPreviousData,
+    enabled: Boolean(orgId) && unique.length > 0,
   });
 }
 
@@ -96,6 +125,11 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
       keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
       keepsAny: ids.size > 0 || byDefault.size > 0,
       isError: keepers.isError,
+      // The stock list reports keeper failures. Retrying one does not need a second defaults read.
+      retryingKeepers: keepers.isFetching && (keepers.isError || (keepers.isPending && keepers.isFetched)),
+      retryKeepers: () => {
+        if (keepers.isEnabled && keepers.isError && !keepers.isFetching) void keepers.refetch({ cancelRefetch: false });
+      },
       isPending: !skip && (keepers.isPending || defaults.isPending),
       refetch: () => { keepers.refetch(); defaults.refetch(); },
     };
@@ -103,22 +137,22 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
 }
 
 /** 2886: the organisation's locations that have a keeper (the send screen: a kept site's keeper sends; a destination needs a keeper). */
-export function useKeptLocations() {
+export function useKeptLocations(enabled = true) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['stock-kept-locations', currentUser?.org_id],
     queryFn: () => repositories.stock.master.listKeptLocations(),
-    enabled: Boolean(currentUser?.org_id),
+    enabled: enabled && Boolean(currentUser?.org_id),
   });
 }
 
 /** 2886: the site locations the signed-in site supervisor may send from (never a keeper right: posting stays with the keeper). */
-export function useMySupervisedSites() {
+export function useMySupervisedSites(enabled = true) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['stock-supervised-sites', currentUser?.org_id, currentUser?.id],
     queryFn: () => repositories.stock.master.listMySupervisedSites(),
-    enabled: Boolean(currentUser?.org_id && currentUser?.id),
+    enabled: enabled && Boolean(currentUser?.org_id && currentUser?.id),
   });
 }
 
@@ -253,6 +287,34 @@ export function useIssuableWorkItems(projectId: string | undefined) {
 export function useProjectIssueLines(projectId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
+}
+/**
+ * #3558: the source lines of a stock return, one bounded page at a time. The key carries the project and the search text, so a late
+ * answer to an earlier search or project lands under its own key and never in the current list. Off until the list is opened.
+ */
+export const ISSUE_LINE_PAGE = 20;
+export function useProjectIssueLineSearch(input: { projectId: string | undefined; search: string }, enabled: boolean) {
+  const orgId = useAuth().currentUser?.org_id;
+  const search = input.search.trim();
+  return useInfiniteQuery({
+    queryKey: ['stock-issue-lines', orgId, 'search', input.projectId, search],
+    queryFn: ({ pageParam }) => repositories.stock.documents.issueLinesPage({ projectId: input.projectId as string, search, afterId: pageParam, pageSize: ISSUE_LINE_PAGE }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.hasMore ? last.nextCursor : undefined),
+    enabled: Boolean(orgId && input.projectId) && enabled,
+  });
+}
+/** #3558: only the named source lines, still limited to the posted issue lines of the project. A line that stopped being eligible is absent. */
+export function useProjectIssueLinesByIds(projectId: string | undefined, ids: string[]) {
+  const orgId = useAuth().currentUser?.org_id;
+  const unique = useMemo(() => [...new Set(ids.filter(Boolean))].sort(), [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useQuery({
+    queryKey: ['stock-issue-lines', orgId, 'by-ids', projectId, unique],
+    queryFn: () => repositories.stock.documents.issueLinesPage({ projectId: projectId as string, ids: unique }),
+    select: (page) => page.rows,
+    placeholderData: keepPreviousData,
+    enabled: Boolean(orgId && projectId) && unique.length > 0,
+  });
 }
 /** Ongoing projects: the only ones stock can be issued to (FR-STK-020). */
 export function useIssuableProjects(enabled = true) {

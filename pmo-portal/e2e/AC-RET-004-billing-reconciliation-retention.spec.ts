@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -142,13 +142,13 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await expect(terms).toBeHidden({ timeout: 15_000 });
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
-  await claimForm.getByLabel(/^(Bills|Menagih)$/i).selectOption(workOrderId);
+  await pickComboboxOption(claimForm, page, /^(Bills|Menagih)$/i, exactly(workOrderNumber));
   await claimForm.getByLabel(/SURVEY/).fill('4');
   await claimForm.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
 
   // The next step is the evidence.
   const evidenceForm = page.getByRole('dialog');
-  await evidenceForm.getByLabel(localized('Evidence document', 'Dokumen bukti')).selectOption(documentId);
+  await pickComboboxOption(evidenceForm, page, /^(?:Evidence document|Dokumen bukti)/i, new RegExp(`${tag} progress report`));
   await evidenceForm.getByRole('button', { name: localizedExact('Attach', 'Lampirkan') }).click();
   await expect(evidenceForm).toBeHidden({ timeout: 15_000 });
   const reconciliation = page.getByRole('region', { name: /Billing reconciliation|Rekonsiliasi penagihan/i });
@@ -211,7 +211,7 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await retention.getByRole('textbox', { name: /Amount|Jumlah/i }).fill('5000');
   await retention.getByRole('button', { name: /Schedule release|Jadwalkan pelepasan/i }).click();
   await retention.getByLabel(/Reference \(optional\)|Referensi \(opsional\)/i).fill('E2E-RELEASE');
-  await retention.getByLabel(/Proof document|Dokumen bukti/i).selectOption(documentId);
+  await pickComboboxOption(retention, page, /^(?:Proof document|Dokumen bukti)/i, new RegExp(`${tag} progress report`));
   await retention.getByRole('button', { name: /Record release|Catat pelepasan/i }).click();
   await expect(page.getByRole('button', { name: /Confirm release|Konfirmasi pelepasan/i })).toBeVisible();
   await page.evaluate(async () => { await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))); });

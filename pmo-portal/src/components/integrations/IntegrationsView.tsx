@@ -227,7 +227,7 @@ export const IntegrationsView: React.FC = () => {
   // Loading state (AC-IRUX-001): the binding read is loading.
   if (isPending) {
     return (
-      <div className="rounded-lg border border-border bg-card">
+      <div className="rounded-card border border-border bg-card">
         <ListState variant="loading" rows={3} />
       </div>
     );
@@ -266,7 +266,7 @@ export const IntegrationsView: React.FC = () => {
             credential-and-health model it does not have. The card self-gates Admin-only on the FE;
             the edge fn re-enforces Admin-of-org OR Operator (FR-M365SEP-004/009).
             Step order: the org's own app registration (#1017) → org approval → each user connects. */}
-        <section aria-label="Microsoft 365" className="overflow-hidden rounded-lg border border-border bg-card [&>div]:mb-0 [&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-b-0 [&>div:first-child]:border-t-0">
+        <section aria-label="Microsoft 365" className="overflow-hidden rounded-card border border-border bg-card [&>div]:mb-0 [&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-b-0 [&>div:first-child]:border-t-0">
         <M365AppRegistrationCard />
         <M365OrgApprovalCard />
         {/* Org default document library — an org setting, deliberately separate from the personal

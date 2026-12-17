@@ -69,8 +69,8 @@ export function useWorkOrderRoster(workOrderId: string | null, date: string | nu
   return useOrgQuery(['work-order-roster', workOrderId, date], () => crewRepository.rosterFor(workOrderId as string, date as string), { enabled: Boolean(workOrderId && date) });
 }
 
-export function useCrewWorkOrders() {
-  return useOrgQuery(['crew-work-orders'], () => crewRepository.openWorkOrders(), { staleness: 'live' });
+export function useCrewWorkOrders(enabled = true) {
+  return useOrgQuery(['crew-work-orders'], () => crewRepository.openWorkOrders(), { enabled, staleness: 'live' });
 }
 
 export function useCrewMutations() {

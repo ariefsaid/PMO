@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -7,20 +8,23 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormErrorStrip } from '@/src/components/blocks/form';
+import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
 import { usePermission } from '@/src/auth/usePermission';
-import { useTransferRefresh, useIsTwoStep, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
+import { useTransferRefresh, useTransferSettings, useDestinationSupervisor } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
+import { classifyReadError } from '@/src/lib/analytics/openAttribution';
 import { defaultReceiver, receiverCandidates } from '@/src/lib/stockReceivers';
 import { stockTransfersRepository } from '@/src/lib/repositories/stockTransfers';
 
@@ -33,21 +37,27 @@ const StockTransferSend: React.FC = () => {
   const { toast } = useToast();
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
-  const twoStep = useIsTwoStep();
+  const settings = useTransferSettings();
   const { realRole, effectiveRole } = useEffectiveRole();
   const me = useAuth().currentUser?.id;
-  const warehouses = useStockWarehouses(false);
-  const keepers = useStockKeepers();
-  const items = useStockItems(false);
-  const units = useStockUnits(true);
-  const profiles = useAssignableProfiles();
+  // Refusals hide the form. A transient refresh failure keeps the draft but blocks sending.
+  const settingsFailure = settings.isError ? classifyReadError(settings.error) : null;
+  const settingsDenied = settingsFailure === 'rls' || settingsFailure === 'auth';
+  const settingsStale = Boolean(settings.data) && settings.isError;
+  const twoStep = settings.data?.mode === 'two_step';
+  const enabled = twoStep && realRole === effectiveRole && !settingsDenied;
+  const warehouses = useStockWarehouses(false, { enabled });
+  const keepers = useStockKeepers(enabled);
+  const items = useStockItems(false, { enabled });
+  const units = useStockUnits(true, { enabled });
+  const profiles = useAssignableProfiles({ enabled });
   const requestId = useRef(crypto.randomUUID());
   const nextKey = useRef(2);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   // null = untouched: the destination's site supervisor is then the default receiver (#3103); '' = the person chose nobody.
   const [receiver, setReceiver] = useState<string | null>(null);
-  const supervisor = useDestinationSupervisor(to);
+  const supervisor = useDestinationSupervisor(enabled ? to : '');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: null, quantity: '' }]);
   const [error, setError] = useState('');
@@ -59,9 +69,10 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
-  const mine = useMyStockLocations(true, { skipAdmin: true });
-  const supervised = useMySupervisedSites();
-  const kept = useKeptLocations();
+  if (confirming && (settingsStale || !enabled)) setConfirming(false);
+  const mine = useMyStockLocations(enabled, { skipAdmin: true });
+  const supervised = useMySupervisedSites(enabled);
+  const kept = useKeptLocations(enabled);
   const may = usePermission();
   // The source's keeper sends. 2886: a site supervisor sends only from the site of a work order they supervise that has no keeper
   // (out of a kept site its keeper sends), and only to a location that has a keeper. Unknown until read = not offered.
@@ -79,10 +90,33 @@ const StockTransferSend: React.FC = () => {
   const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
+  const receiverChoices = useMemo(() => candidates.map((p) => ({ ...personOption(p), wrapLabel: true })), [candidates]);
+  // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
+  const detailsFailed = [items, units].filter((q) => q.isError);
+  const detailsPending = items.isPending || units.isPending;
+  const retryDetails = () => { for (const q of detailsFailed) if (!q.isFetching) void q.refetch(); };
+  const detailsMissing = items.isSuccess && units.isSuccess && lines.some((l) => {
+    const item = l.itemId ? itemById.get(l.itemId) : undefined;
+    return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
+  });
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
-  if (!twoStep) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
-  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /></div>;
+  if (settingsFailure === 'rls') return (
+    <div className="p-4">
+      <AccessDenied title={t('transfers.noAccess.title')} sub={t('transfers.noAccess.sub')} backTo="/stock/transfers" backLabel={t('transfers.back')} />
+    </div>
+  );
+  if (!settings.data || settingsFailure === 'auth' || (!twoStep && settingsStale)) {
+    if (settings.isError) return (
+      <div className="p-4" data-first-content="error">
+        <ListState variant="error" titleAsPageHeading title={t('states.errorTitle')} sub={t('states.errorSub')}
+          retryLabel={t('actions.retry')} onRetry={() => void settings.refetch()} />
+      </div>
+    );
+    return <div className="p-4"><ListState variant="loading" rows={4} loadingRole="status" /></div>;
+  }
+  if (!twoStep) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
+  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /></div>;
 
   /** The form's own validation, unchanged: it runs before the guard opens and again before the post. */
   const validate = (): Record<string, string> => {
@@ -99,6 +133,8 @@ const StockTransferSend: React.FC = () => {
   };
   /** A valid form asks once; a form with a missing field shows the field errors instead of the guard. */
   const askToSend = () => {
+    // The mode could not be confirmed again: the server would decide on a setting this screen cannot read.
+    if (settingsStale) return;
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length === 0) setConfirming(true);
@@ -115,6 +151,7 @@ const StockTransferSend: React.FC = () => {
   });
 
   const submit = async () => {
+    if (settingsStale) return;
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -132,17 +169,30 @@ const StockTransferSend: React.FC = () => {
     <div>
       <PageHeader title={t('transfers.sendTitle')} />
       <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); askToSend(); }} noValidate>
+        {settingsStale && (
+          <div id="transfer-settings-stale">
+            <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}
+              retryLabel={t('actions.retry')} onRetry={() => void settings.refetch()} />
+          </div>
+        )}
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
-              <SelectField label={t('form.fromWarehouse')} required value={from} onChange={setFrom} options={sources.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
-              <SelectField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} options={destinations.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
+              <WarehouseField label={t('form.fromWarehouse')} required value={from} onChange={(v) => { setFrom(v); if (v && v === to) { setTo(''); setReceiver(null); } }} warehouses={sources} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
+              <WarehouseField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} warehouses={destinations} excludeId={from} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
-            <SelectField label={t('transfers.receiver')} value={receiverValue} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
+            <Combobox searchSurface="person-picker" module="stock" label={t('transfers.receiver')} noun="person" value={receiverValue || null}
+              selectedOption={receiverValue ? receiverChoices.find((o) => o.value === receiverValue) ?? null : null}
+              onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')}
+              loadOptions={() => Promise.resolve(receiverChoices)} />
           </div>
         </FormSection>
         <FormSection legend={t('form.sections.lines')}>
+          {detailsFailed.length > 0 && <ListState variant="error" quiet title={t('transfers.lineDetails.failedTitle')} sub={t('transfers.lineDetails.failedSub')}
+            retryLabel={t('transfers.lineDetails.retry')} onRetry={retryDetails} retrying={detailsFailed.every(q => q.isFetching)} />}
+          {detailsFailed.length === 0 && detailsPending && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.loading')}</p>}
+          {detailsMissing && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.missing')}</p>}
           <ul className="panel-card divide-y divide-border">{lines.map((l, i) => { const n = lines.length > 1 ? ` ${i + 1}` : ''; const unit = unitCodeOf(l.itemId); return (
             <li key={l.key} className="grid gap-3 p-[var(--panel-inset)] sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-start">
               <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={errors[`item${l.key}`]} />
@@ -159,12 +209,12 @@ const StockTransferSend: React.FC = () => {
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
         <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} />
+          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} submitDescribedBy="transfer-settings-stale" />
         </MobileActionBar>
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog
-        open={confirming}
+        open={confirming && !settingsStale}
         title={t('transfers.sendConfirm.title', 'Send this transfer?')}
         description={<>
           <span className="block">{t('transfers.sendConfirm.where', 'From {{from}} to {{to}}', { from: placeName(from), to: placeName(to) })}</span>

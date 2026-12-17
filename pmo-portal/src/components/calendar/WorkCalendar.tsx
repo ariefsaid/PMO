@@ -11,6 +11,7 @@ import {
   useEventCalendarNavigation,
   useEventCalendarOccurrences,
   useEventCalendarView,
+  type EventCalendarRenderEventProps,
 } from '@/src/components/reui/event-calendar/event-calendar';
 import { EventCalendarContent } from '@/src/components/reui/event-calendar/event-calendar-content';
 import type {
@@ -63,7 +64,7 @@ export interface WorkCalendarProps {
    * in (the project Tasks tab renders this calendar too and passes nothing). `pending` holds the
    * line back while the window's read is in flight — an answer in flight is not "nothing due".
    */
-  emptyMonth?: { action?: React.ReactNode; pending?: boolean };
+  emptyMonth?: { action?: React.ReactNode; pending?: boolean; unavailable?: boolean };
   /**
    * B7 (Director, Part 8): the screen's ONE explanatory line in the toolbar — what the grid holds
    * and what it leaves out (the cross-project route says tasks and phases with a date, nothing
@@ -108,6 +109,7 @@ const Toolbar: React.FC<{ scopeNote?: string }> = ({ scopeNote }) => {
       <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground" aria-live="polite">{title}</h2>
       <ViewToggle<WorkView>
         ariaLabel={t('viewAria', 'Calendar view')}
+        variant="segmented"
         value={VIEWS.includes(view as WorkView) ? (view as WorkView) : 'month'}
         onChange={(next) => setView(next)}
         options={[
@@ -126,6 +128,15 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
   tasks, milestones, loading, initialDate, withProject, today, lateLabel, canMoveTask, onMoveTask, onWindowChange, onOpenItem, onMoveError, onMoveBlocked, emptyMonth, scopeNote,
 }) => {
   const { t } = useTranslation('calendar');
+  const allDay = t('lib.allDay', 'All day');
+  // Tasks and milestones span whole days. Leave the remaining row for the project and full title.
+  const renderAgendaEvent = useCallback(({ occurrence }: EventCalendarRenderEventProps<WorkItem>) => (
+    <>
+      <span className="shrink-0 text-muted-foreground sm:w-40">{allDay}</span>
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--ec-event-color)" />
+      <span className="min-w-0 whitespace-normal wrap-anywhere">{occurrence.event.title}</span>
+    </>
+  ), [allDay]);
   const taskKindLabel = t('eventKind.task', 'Task');
   const milestoneKindLabel = t('eventKind.milestone', 'Phase');
   // A confirmed move shows on its new day while the host's saved task read catches up.
@@ -210,7 +221,7 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
         i18n={{
           labels: {
             noEvents: t('empty', 'Nothing due in this period'),
-            allDay: t('lib.allDay', 'All day'),
+            allDay,
             more: (count: number) => t('lib.more', '+{{count}} more', { count }),
             loading: t('lib.loading', 'Loading events'),
             event: t('lib.event', 'event'),
@@ -222,11 +233,16 @@ export const WorkCalendar: React.FC<WorkCalendarProps> = ({
         }}
         className="min-h-[34rem] flex-1 text-control! has-[[data-slot=event-calendar-no-events]]:min-h-0 [&_*]:border-border [&_[data-weekend=true]]:bg-muted/50"
         classNames={{ noEvents: 'min-h-0! py-8!', agendaView: 'border-t-0!' }}
-        renderNoEvents={() => <div className="space-y-2 text-center text-control text-muted-foreground"><p>{t('empty', 'Nothing due in this period')}</p>{emptyMonth?.action}</div>}
+        renderAgendaEvent={renderAgendaEvent}
+        renderNoEvents={() => {
+          if (emptyMonth?.unavailable) return <></>;
+          if (emptyMonth?.pending || loading) return <p role="status">{t('lib.loading', 'Loading events')}</p>;
+          return <div className="space-y-2 text-center text-control text-muted-foreground"><p>{t('empty', 'Nothing due in this period')}</p>{emptyMonth?.action}</div>;
+        }}
       >
         <Toolbar scopeNote={scopeNote} />
-        {emptyMonth && !emptyMonth.pending && !loading && <EmptyMonth action={emptyMonth.action} />}
-        <EventCalendarContent className="rounded-lg border border-border bg-card" />
+        {emptyMonth && !emptyMonth.unavailable && !emptyMonth.pending && !loading && <EmptyMonth action={emptyMonth.action} />}
+        <EventCalendarContent className="rounded-card border border-border bg-card" />
       </EventCalendar>
       <ConfirmDialog
         open={pendingMove !== null}

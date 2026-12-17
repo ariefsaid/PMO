@@ -1,3 +1,4 @@
+import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +34,7 @@ import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type DatabaseList
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
+import { useRowReturn } from '@/src/hooks/useRowReturn';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
@@ -273,6 +275,14 @@ const ApprovalsPageBody: React.FC = () => {
     if (!isLargeScreen) document.getElementById('approvals-preview')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
   };
   const selectedItem = queueItems.find((item) => item.key === selectedKey) ?? null;
+  // Back from a followed record: reselect the queue item that was open and focus its Open link.
+  const queueKeys = useMemo(() => queueItems.map((item) => item.key), [queueItems]);
+  const { panelRef, remember } = useRowReturn({
+    scope: 'queue',
+    rowIds: queueKeys,
+    ready: !procPending && !tsPending,
+    onRestore: (detail) => { if (detail) setSelectedKey(detail); },
+  });
 
   if (!canApproveProcurement && !canApproveTimesheets && !canShowInvoices && !canShowMaterial && extraKinds.length === 0 && !canShowBast && !standing.data && !standing.isPending) {
     return (
@@ -383,22 +393,19 @@ const ApprovalsPageBody: React.FC = () => {
         placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'), value: search, onChange: setSearch,
       } : undefined}
       desktopToolbarTestId="approvals-scope-scroll" mobileToolbarTestId="approvals-scope-scroll"
-      className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0"
+      className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0 [&_[data-slot=card]_[data-slot=card]]:px-0 [&_[data-slot=card]_[data-slot=card]>div:first-child]:px-0 [&_[data-slot=card]_[data-slot=card]_:is(p,li)]:px-0"
     >
-    <div className="min-w-0 p-3">
+    <div ref={panelRef as React.RefObject<HTMLDivElement>} className="min-w-0 p-3">
 
       {allCaughtUp ? (
-        <div
-          className="space-y-2 rounded-lg border border-border bg-card p-4"
-          data-testid="approvals-caught-up"
-        >
+        <QueueSummary tone="empty" data-testid="approvals-caught-up">
           <div className="text-[16px] font-semibold">
             {t('approvals.caughtUp.title', 'You’re all caught up')}
           </div>
           <p className="max-w-[60ch] text-control text-muted-foreground">
             {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
           </p>
-        </div>
+        </QueueSummary>
       ) : activeScope !== 'all' && activeScope !== 'procurement' && activeScope !== 'timesheets' ? (
         <div className="space-y-5">
           {activeScope === 'expense' && canShowExpenses && <ExpenseClaimApprovalSection />}
@@ -450,10 +457,7 @@ const ApprovalsPageBody: React.FC = () => {
             className="min-w-0"
           >
             {/* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */}
-            <div
-              data-testid="approvals-waiting-summary"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-waiting-surface px-4 py-3"
-            >
+            <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
               <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
                 <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
                   {activeScope === 'all'
@@ -466,7 +470,7 @@ const ApprovalsPageBody: React.FC = () => {
                 {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
                 {(activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
               </div>
-            </div>
+            </QueueSummary>
 
             {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && (
               <>
@@ -529,13 +533,14 @@ const ApprovalsPageBody: React.FC = () => {
               role="region"
               aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
               id="approvals-preview"
+              data-return-row={selectedItem?.key}
               data-testid="approvals-preview-region"
               className="min-w-0 max-lg:px-4 max-lg:pb-4"
             >
               {selectedItem && <Button variant="outline" className="mb-3 lg:hidden" onClick={() => { setSelectedKey(null); document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView(); }}>{t('ui:back', 'Back')}</Button>}
               {selectedItem ? (
                 selectedItem.kind === 'procurement' ? (
-                  <ProcurementApprovalPreview row={selectedItem.row} surface="panel" />
+                  <ProcurementApprovalPreview row={selectedItem.row} surface="panel" onOpenRecord={(e) => remember(e, selectedItem.key, 'open', selectedItem.key)} />
                 ) : (
                   <TimesheetApprovalPreview sheet={selectedItem.row} surface="panel" eligibleFromQueue />
                 )

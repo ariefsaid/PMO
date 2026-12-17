@@ -1,9 +1,10 @@
 import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { preloadNamespaces } from '@/src/lib/i18n';
-import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
 import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 
+export const LoginPage = lazyWithPreload(() => import('@/src/auth/LoginPage'));
 export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
 export const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
 export const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
@@ -130,7 +131,7 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
   budget: ['project', 'commonPages', 'finance', 'ui', 'status', 'dashboard', 'projects', 'home', 'recordFolders'],
   procurement: ['project', 'procurement', 'commonPages'],
   materials: ['project', 'stock', 'commonPages'],
-  tasks: ['project', 'commonPages'],
+  tasks: ['project', 'commonPages', 'tasks'],
   documents: ['project', 'documentViewer', 'commonPages'],
   contract: ['project', 'projectTabs', 'stock', 'timeAndMaterials', 'commonPages'],
 };
@@ -139,6 +140,8 @@ const PROJECT_TAB_NAMESPACES: Record<string, readonly string[]> = {
 interface PreloadRule { path: string; chunks: PreloadableRouteChunk[]; namespaces?: readonly string[]; }
 
 const PRELOAD_RULES: PreloadRule[] = [
+    // #3526: the sign-in form is its own chunk, started at entry on /login only (its own hook loads the `auth` namespace).
+    { path: '/login', chunks: [LoginPage] },
     { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand'] },
     { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
     { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },
@@ -198,12 +201,12 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/meetings/:meetingId', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
     { path: '/expenses', chunks: [ExpenseClaimsPage], namespaces: ['expenseClaims', 'projects'] },
     { path: '/expenses/new', chunks: [ExpenseClaimNewPage], namespaces: ['expenseClaims', 'imprest'] },
-    { path: '/expenses/:claimId', chunks: [ExpenseClaimDetailPage], namespaces: ['imprest', 'procurement'] },
+    { path: '/expenses/:claimId', chunks: [ExpenseClaimDetailPage], namespaces: ['imprest', 'procurement', 'commonPages'] },
     { path: '/material-requests/settings', chunks: [MaterialRequestSettingsPage], namespaces: ['materialRequests'] },
     { path: '/material-requests/new', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
     { path: '/material-requests/:requestId/edit', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
     { path: '/material-requests/:requestId/delivery-note', chunks: [DeliveryNotePrintPage], namespaces: ['materialRequests', 'stock'] },
-    { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock'] },
+    { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock', 'commonPages'] },
     { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests', 'projects'] },
     { path: '/work-orders', chunks: [WorkOrdersPage], namespaces: ['workOrders', 'status'] },
     { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
@@ -212,7 +215,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/safety-days/:dayId', chunks: [SafetyDayFormPage], namespaces: ['safety', 'status'] },
     { path: '/safety', chunks: [SafetySummaryPage], namespaces: ['safety'] },
     { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest', 'projects'] },
-    { path: '/imprest/:floatId', chunks: [ImprestFloatDetailPage], namespaces: ['imprest'] },
+    { path: '/imprest/:floatId', chunks: [ImprestFloatDetailPage], namespaces: ['imprest', 'commonPages'] },
     { path: '/equipment', chunks: [EquipmentHomePage], namespaces: ['equipment'] },
     { path: '/equipment/assets', chunks: [EquipmentAssetsPage], namespaces: ['equipment'] },
     { path: '/equipment/expiring', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
@@ -274,7 +277,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/stock/transfers/:transferId', chunks: [StockTransferDetailPage], namespaces: ['stock'] },
     { path: '/stock/transfers', chunks: [StockTransfersPage], namespaces: ['stock'] },
     { path: '/stock/work-order-transfer/:transferId', chunks: [StockWorkOrderTransferDetailPage], namespaces: ['stock', 'workOrders'] },
-    { path: '/stock/work-order-transfer', chunks: [StockWorkOrderTransferPage], namespaces: ['stock'] },
+    { path: '/stock/work-order-transfer', chunks: [StockWorkOrderTransferPage], namespaces: ['stock', 'commonPages'] },
     { path: '/stock/usage-standards', chunks: [UsageStandardsPage], namespaces: ['stock', 'usageStandards'] },
     { path: '/stock/at-risk', chunks: [StockAtRiskPage], namespaces: ['stock'] },
     { path: '/stock/opening', chunks: [StockOpeningHistoryPage], namespaces: ['stock', 'import'] },
@@ -327,7 +330,8 @@ export function namespacesForPath(pathname: string): readonly string[] {
  * starting and its HTTP read. Starting the import with the route chunk takes that wait off the path.
  */
 function firstReadRepository(rulePath: string): Promise<unknown> | undefined {
-  if (rulePath === '/finance') return import('@/src/lib/repositories/revenue');
+  // The figures read starts as soon as its own module is loaded, so that module joins the route chunk's start rather than queueing behind the rail's chunks.
+  if (rulePath === '/finance') return Promise.all([import('@/src/lib/repositories/revenue'), import('@/src/lib/db/financeHub')]);
   if (rulePath.startsWith('/projects/:projectId')) return import('@/src/lib/repositories/projects');
   if (rulePath.startsWith('/work-orders/:id') && !rulePath.endsWith('/material-completion')) return import('@/src/lib/repositories/workOrders');
   return undefined;

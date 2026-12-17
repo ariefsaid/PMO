@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
+import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** #2578 raise dialog: only over-contract, allocated, unit-rate lines are offered; R is checked before the server is asked (AC-QCR-004/005/006). */
@@ -18,11 +19,11 @@ vi.mock('@/src/hooks/useQuantityChanges', async (importOriginal) => ({
   useWorkOrderRequestBudget: () => ({ data: h.budget }),
   useQuantityChangeMutations: () => ({ raise: h.raise }),
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
-    workOrder: { list: async () => [] },
+    project: { searchPickerOptions: async () => ({ rows: [{ id: 'pa', name: 'Tower', short_name: null, code: 'TA-1' }, { id: 'pb', name: 'Tower', short_name: null, code: 'TB-2' }], hasMore: false }), identitiesByIds: async () => [] },
+    workOrder: { list: async (projectId: string) => projectId === 'pa' ? [{ id: 'wa', wo_number: 'SPK-1', title: 'Slab', status: 'Issued' }] : projectId === 'pb' ? [{ id: 'wb', wo_number: 'SPK-1', title: 'Slab', status: 'Issued' }] : [] },
     dailySiteReport: { listContractItems: async () => { if (h.allocationError) throw new Error("offline"); return [{ id: 'l1', boq_item_id: 'b1', item_code: 'EXC', description: 'Excavation', unit: 'm3' }]; } },
   },
 }));
@@ -82,6 +83,22 @@ describe('RaiseQuantityChangeDialog', () => {
     expect(await screen.findByTestId('qcr-limit-note')).toHaveTextContent(/2 of 2 requests used/);
     expect(screen.getByRole('button', { name: 'Create draft' })).toBeDisabled();
   });
+
+  it('#3555 without a preset the project is searched, equal titles read apart by code, and a project change drops the earlier work order and lines', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><ToastProvider><RaiseQuantityChangeDialog onClose={vi.fn()} onCreated={vi.fn()} /></ToastProvider></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('combobox', { name: /^Project/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['TowerTA-1', 'TowerTB-2']);
+    await userEvent.click(screen.getByRole('option', { name: /TA-1/ }));
+    await pickOption(screen.getByRole('combobox', { name: /Work order/ }), /SPK-1/);
+    expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('SPK-1');
+    await pickOption(screen.getByRole('combobox', { name: /^Project/ }), /TB-2/);
+    expect(screen.getByRole('combobox', { name: /Work order/ })).not.toHaveTextContent('SPK-1');
+  });
 });
 
-it.each(["allocation", "over"])("offers retry for failed %s read", async (kind) => { h.allocationError = kind === "allocation"; h.overError = kind === "over"; renderDialog(); expect(await screen.findByRole("button", {name: /retry/i})).toBeInTheDocument(); expect(screen.queryByText("No allocated contract line on this work order is over its contract quantity")).toBeNull(); });
+it.each(["allocation", "over"])("offers retry for failed %s read", async (kind) => { h.allocationError = kind === "allocation"; h.overError = kind === "over"; renderDialog(); expect(await screen.findByRole("button", {name: /retry/i})).toBeInTheDocument(); expect(screen.queryByText("No allocated contract line on this work order is over its contract quantity")).toBeNull();});

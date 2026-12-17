@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import i18n from '@/src/lib/i18n';
 import ownerMaterialId from '@/public/locales/id/ownerMaterial.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 /** AC-008 (supplementary, #3010): the Work Orders Materials view — one page request, the server's percentages, location drilldown, every state. */
 const h = vi.hoisted(() => ({
@@ -18,6 +19,9 @@ vi.mock('@/src/lib/i18n/terms', () => ({ useTerms: () => ({ clientWorkOrder: 'Wo
 
 import { OwnerMaterialRollup } from './OwnerMaterialRollup';
 
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'pr1', name: 'Yard', short_name: null, code: 'Y-1' }, { id: 'pr2', name: 'Plant', short_name: null, code: 'P-1' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined, isError: false, isFetching: false, refetch: () => undefined }), useProjectIdentitiesByIds: () => ({ data: {}, isError: false, isFetching: false, refetch: () => undefined }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, isSuccess: true, refetch: vi.fn() });
 const failed = (code?: string) => ({ data: undefined, isPending: false, isError: true, isSuccess: false, error: { code }, refetch: vi.fn() });
 const row = (over: Record<string, unknown> = {}) => ({
@@ -140,7 +144,7 @@ describe('AC-008 OwnerMaterialRollup', () => {
 
   it('choosing another project reads its first page and clears the page and open row', async () => {
     view('?project=pr1&mpage=2&open=w1');
-    await userEvent.selectOptions(screen.getByTestId('omr-project'), 'pr2');
+    await pickOption(screen.getByRole('combobox', { name: 'Project' }), /Plant/);
     expect(screen.getByTestId('where')).toHaveTextContent('project=pr2');
     expect(screen.getByTestId('where')).not.toHaveTextContent('mpage');
     expect(h.rollupArgs.at(-1)).toEqual(['pr2', 1]);
@@ -149,7 +153,7 @@ describe('AC-008 OwnerMaterialRollup', () => {
   it('pages on the server and keeps the page in the address', async () => {
     h.rollup = ok({ rows: [row()], total: 120 });
     view('?project=pr1');
-    expect(screen.getByText(/Showing 1–1 of 120/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 to 1 of 120/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('where')).toHaveTextContent('mpage=2');
   });

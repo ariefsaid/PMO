@@ -162,7 +162,7 @@ describe('InvoiceWorkOrderModal (OD-BILL-1)', () => {
   });
 
   it('AC-BWO-004 a create that fails for any other reason is headed as a failed create, never "Update failed"', async () => {
-    h.mutateAsync.mockRejectedValue(new AppError('The external system could not be reached', 'external-unreachable'));
+    h.mutateAsync.mockRejectedValue(new AppError('The external system refused the request', 'erp-refused'));
     renderModal();
     await userEvent.type(screen.getByLabelText(/Item code/), 'SVC');
     await submit();

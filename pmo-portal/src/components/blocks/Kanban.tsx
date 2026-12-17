@@ -114,6 +114,15 @@ export interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   onActivate?: () => void;
 }
 
+/** A board card's surface, including the lifted picture used while dragging. */
+export const KanbanCardSurface: React.FC<React.HTMLAttributes<HTMLDivElement> & { overlay?: boolean }> = ({ overlay = false, className, ...props }) => (
+  <div className={cn(
+    'min-w-0 rounded-md border border-border bg-card px-3 py-2.5',
+    overlay ? 'w-full shadow-lg' : 'cursor-pointer hover:border-muted-foreground/35 hover:bg-accent/40',
+    className,
+  )} {...props} />
+);
+
 /** Focusable, activatable kanban card with the deeper hover-lift. */
 export const KanbanCard: React.FC<KanbanCardProps> = ({
   selected = false,

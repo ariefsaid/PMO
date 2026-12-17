@@ -49,7 +49,7 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   await page.goto(`/crews?view=roster&wo=${wo.id}`);
   await page.getByRole('button', { name: 'Roster a crew' }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(/^crew/i).selectOption(crewId);
+  await pickComboboxOption(dialog, page, /^crew/i, new RegExp(`${run} crew`));
   await dialog.getByLabel(/^from/i).fill(from);
   await dialog.getByLabel(/^to/i).fill(to);
   await dialog.getByRole('button', { name: 'Roster a crew' }).click();

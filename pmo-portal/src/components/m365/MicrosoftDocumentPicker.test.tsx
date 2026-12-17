@@ -663,9 +663,11 @@ describe('MicrosoftDocumentPicker paging and search', () => {
 
 describe('MicrosoftDocumentPicker keyboard, states and accessibility', () => {
   async function tabTo(user: ReturnType<typeof userEvent.setup>, name: string | RegExp) {
-    const target = await screen.findByRole('button', { name });
+    await screen.findByRole('button', { name });
     for (let i = 0; i < 60; i += 1) {
-      if (document.activeElement === target) return target;
+      // Look the button up on every step: a list that re-renders while the walk runs replaces the node a single lookup held.
+      const target = screen.queryByRole('button', { name });
+      if (target && document.activeElement === target) return target;
       await user.tab();
     }
     throw new Error(`Could not reach "${String(name)}" by keyboard`);

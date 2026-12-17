@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { need, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWorkItem, postReceive, runSuffix, userClient, SEED_PROJECT_ID, SEED_PROJECT_NAME } from '../support/stockFixture';
+import { chooseOption, pickComboboxOption, exactly } from '../helpers';
 
 test.setTimeout(300_000);
 
@@ -49,7 +50,6 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     unitId = unit.data.id;
     siteId = need('site', await admin.from('stock_warehouses').insert({ code: `E2E-WP${sfx}`, name: `Paper site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id,code,name').single()).id;
     const site = need('site row', await admin.from('stock_warehouses').select('code,name').eq('id', siteId).single());
-    const siteLabel = `${site.code} - ${site.name}`;
     await postReceive(admin, siteId, item.id, '10', '25');
     const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }], p_post: true });
     if (issue.error) throw issue.error;
@@ -64,11 +64,11 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
 
     await storekeeper.signIn(page);
     await page.goto('/stock/work-order-transfer');
-    await page.getByRole('combobox', { name: /^Project/ }).selectOption({ label: SEED_PROJECT_NAME });
-    await page.getByRole('combobox', { name: /From work order/ }).selectOption({ label: a.label });
-    await page.getByRole('combobox', { name: /To work order/ }).selectOption({ label: b.label });
-    await page.getByRole('combobox', { name: /Where the material is/ }).selectOption({ label: siteLabel });
-    await page.getByRole('combobox', { name: /Item 1/ }).selectOption({ label: `${item.code} - ${item.name}` });
+    await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
+    await pickComboboxOption(page, page, /From work order/, exactly(a.label));
+    await pickComboboxOption(page, page, /To work order/, exactly(b.label));
+    await pickComboboxOption(page, page, /Where the material is/, exactly(site.name));
+    await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
     await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
     await page.getByLabel('Signed handover paper').setInputFiles(photo('signed.jpg'));
     await page.getByRole('button', { name: 'Move to the other work order' }).click();
@@ -76,6 +76,26 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
 
     await expect(page.getByRole('heading', { name: /Work-order transfer WOT-/ })).toBeVisible({ timeout: 20_000 });
     const transferId = page.url().split('/').pop() ?? '';
+    expect(transferId).toMatch(/^[0-9a-f-]{36}$/);
+    const transferPath = `/stock/work-order-transfer/${transferId}`;
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    const expectTransferDetails = async () => {
+      const record = page.getByTestId('record-shell');
+      await expect(record.getByText(a.label, { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(record.getByText(b.label, { exact: true })).toBeVisible();
+      await expect(page.getByTestId('work-order-transfer-halves').getByRole('link')).toHaveCount(2);
+      await expect(page.locator('[data-loading-feedback]')).toHaveCount(0);
+    };
+    await expectTransferDetails();
+
+    // Prove the saved record can be opened from its deep link and remains complete after reload.
+    await page.goto(transferPath);
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    await expectTransferDetails();
+    await page.reload();
+    await expect(page).toHaveURL(new RegExp(`${transferPath}$`));
+    await expectTransferDetails();
+
     const transfer = need('move', await service.from('stock_wo_transfers').select('id, number').eq('id', transferId).single());
     expect(transfer.number).toMatch(/^WOT-/);
     const issueHalf = need('issue half', await service.from('stock_documents').select('id, status').eq('wo_transfer_id', transferId).eq('kind', 'issue').single());

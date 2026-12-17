@@ -1,3 +1,4 @@
+import { Badge } from '@/src/components/blocks/StatusPill';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -75,13 +76,14 @@ export const ProjectAttention: React.FC<{
           </li>
         ))}
       </ul>
-      {hasPending && <ListState variant="loading" shape="cards" rows={1} testId="project-attention-pending" />}
+      {/* While a read is out the count shows its own placeholder. A card here shrank the page when no item came. */}
+      {hasPending && <span role="status" className="sr-only" data-testid="project-attention-pending">{t('common:ui.listState.loading', 'Loading…')}</span>}
       {errorLine('border-t border-border/70 pt-3')}
     </>,
     <Tooltip content={t('projectDetail.attention.countTooltip', 'Count of current project items that need follow-up.')}>
       {hasPending
         ? <span aria-busy="true" data-testid="project-attention-count-loading" className="inline-block h-4 w-5 skel rounded bg-muted align-middle" />
-        : <span tabIndex={0} data-testid="project-attention-count" className="inline-grid min-w-6 place-items-center rounded-full bg-card px-2 text-control font-semibold leading-6 tabular-nums text-warning-foreground">{visibleItems.length}</span>}
+        : <Badge attention tabIndex={0} data-testid="project-attention-count">{visibleItems.length}</Badge>}
     </Tooltip>,
     true,
   );

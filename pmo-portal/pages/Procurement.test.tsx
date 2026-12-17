@@ -43,8 +43,9 @@ const seed = [
 ];
 
 const refs = vi.hoisted(() => ({ project: { data: [{ value: 'old-p', label: 'Old project' }], isPending: false, isError: false, refetch: vi.fn() }, vendor: { data: [{ value: 'old-v', label: 'Old supplier' }], isPending: false, isError: false, refetch: vi.fn() } }));
-vi.mock('@/src/components/import/ImportWizard', () => ({ ImportWizard: ({ descriptor }: { descriptor: { toInput: (cells: Record<string, string>) => { projectId: string; vendorId: string } } }) => <output data-testid="bulk-refs">{JSON.stringify(descriptor.toInput({ title: 'X', projectId: 'Fresh project', vendorId: 'Fresh supplier' }))}</output> }));
-vi.mock('@/src/components/import/procurementCycle/ProcurementCycleImportWizard', () => ({ ProcurementCycleImportWizard: ({ projectLookup, vendorLookup }: { projectLookup: (s: string) => { id: string }; vendorLookup: (s: string) => { id: string } }) => <output data-testid="cycle-refs">{projectLookup('Fresh project').id}/{vendorLookup('Fresh supplier').id}</output> }));
+const wizardModules = vi.hoisted(() => ({ bulk: false, cycle: false }));
+vi.mock('@/src/components/import/ImportWizard', () => { wizardModules.bulk = true; return { ImportWizard: ({ descriptor }: { descriptor: { toInput: (cells: Record<string, string>) => { projectId: string; vendorId: string } } }) => <output data-testid="bulk-refs">{JSON.stringify(descriptor.toInput({ title: 'X', projectId: 'Fresh project', vendorId: 'Fresh supplier' }))}</output> }; });
+vi.mock('@/src/components/import/procurementCycle/ProcurementCycleImportWizard', () => { wizardModules.cycle = true; return { ProcurementCycleImportWizard: ({ projectLookup, vendorLookup }: { projectLookup: (s: string) => { id: string }; vendorLookup: (s: string) => { id: string } }) => <output data-testid="cycle-refs">{projectLookup('Fresh project').id}/{vendorLookup('Fresh supplier').id}</output> }; });
 const linkedState = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() }));
 const procState = { data: seed as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useErpPurchases', () => ({
@@ -110,6 +111,11 @@ const renderPageInLocale = (locale: 'en' | 'id', initialPath = '/procurement') =
   );
 
 describe('Procurement index — IA-3 (real data)', () => {
+  it('shows the list without loading either import wizard', () => {
+    renderPage();
+    expect(screen.getByText('Workstations & AV')).toBeInTheDocument();
+    expect(wizardModules).toEqual({ bulk: false, cycle: false });
+  });
   beforeEach(() => {
     linkedState.data = []; linkedState.isPending = false; linkedState.isError = false;
     effRole.value = 'Project Manager';

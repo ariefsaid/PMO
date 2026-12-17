@@ -258,29 +258,8 @@ function isInvisible(value: string): boolean {
   return false;
 }
 
-/**
- * Paint a 1px swatch of the given CSS color on a canvas and read back the
- * actual RGB the browser rasterizes — format-agnostic (rgb/oklab/color-mix).
- * Lets us assert the *hue* of `text-primary` without parsing every color space.
- */
-async function rasterize(
-  page: import('@playwright/test').Page,
-  cssColor: string
-): Promise<[number, number, number, number]> {
-  return page.evaluate((color) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-    return [r, g, b, a];
-  }, cssColor);
-}
-
-
 export async function assertDashboardPaintAndDesktopAccount(page: Page) {
-  // --- Active nav item: bg-primary/10 + text-primary must actually render. ---
+  // --- Active nav item: its neutral fill must actually render. ---
   const activeNav = page
     .locator('nav[aria-label="Primary navigation"] a[aria-current="page"]')
     .first();
@@ -298,13 +277,7 @@ export async function assertDashboardPaintAndDesktopAccount(page: Page) {
     `active nav background should be a visible tint, got ${navStyle.bg}`
   ).toBe(false);
 
-  // text-primary must be the brand blue (#3b82f6-ish: blue-dominant), NOT the
-  // near-black foreground hsl(240 10% 3.9%) ≈ rgb(9,9,11). Rasterize to compare
-  // hue regardless of the computed color space the browser reports.
-  const [r, g, b] = await rasterize(page, navStyle.color);
-  expect(b, `active nav text should be blue-dominant, got ${navStyle.color}`).toBeGreaterThan(150);
-  expect(b, `active nav text blue channel should exceed red, got ${navStyle.color}`).toBeGreaterThan(r);
-  expect(b, `active nav text blue channel should exceed green, got ${navStyle.color}`).toBeGreaterThan(g);
+  // The current item is a neutral grey pill (DESIGN.md, Sidebar), so only the visible fill is asserted.
 
   // --- ⌘K command palette: the pre-selected option carries bg-primary/10. ---
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
@@ -1339,4 +1312,74 @@ export async function assertPhonePipelineGeometry(page: Page) {
   expect(measure.amountBox!.right).toBeLessThanOrEqual(measure.cardBox!.right + 1);
   expect(measure.name?.scrollWidth).toBeLessThanOrEqual(measure.name?.clientWidth ?? 0);
   expect(measure.customer?.scrollWidth).toBeLessThanOrEqual(measure.customer?.clientWidth ?? 0);
+}
+
+/** Same as assertResponsiveRailAndDrawer, but waits for the on-demand rail to arrive before it counts the links. */
+export async function assertResponsiveRailAfterItLoads(page: Page, email = 'exec@acme.test') {
+  // The DOM landmark labels below are English; avoid dependence on a persisted seed locale
+  // (shared helper — #994 lifted the repeated inline route pin into e2e/helpers.ts).
+  await pinEnglishLocale(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page, email);
+  await page.goto('/');
+
+  // --- Desktop: persistent grid-area rail is visible, no phone navigation trigger. ---
+  const persistent = page.locator('.rail-persistent');
+  await expect(persistent).toBeVisible();
+  // The rail module loads on demand (#3534): until it arrives the slot holds a placeholder with no links.
+  await expect(persistent.locator('nav a').first()).toBeVisible({ timeout: 15_000 });
+  const desktopNavCount = await persistent.locator('nav a').count();
+  expect(desktopNavCount).toBeGreaterThan(0);
+  await expect(page.locator('.mobile-rail-toggle')).toBeHidden();
+
+  // --- Mobile: persistent rail collapses, the phone bar carries navigation. ---
+  await page.setViewportSize({ width: 560, height: 800 });
+  await expect(persistent).toBeHidden();
+  await expect(page.locator('.mobile-rail-toggle')).toHaveCount(0);
+  const phoneNav = page.getByRole('navigation', { name: 'Phone navigation' });
+  await expect(phoneNav).toBeVisible();
+  await expect(phoneNav.getByRole('link', { name: /Approvals/ })).toBeVisible();
+  await expect(phoneNav.getByRole('button', { name: 'More' })).toBeVisible();
+}
+
+/** Every body cell of every table/grid holds its content: no cell content runs past the cell's right edge
+ *  (the column check of procurement-columns, applied to every cell). Returns the offenders. */
+export async function findCellOverflows(page: Page) {
+  return page.evaluate((hiddenSrc) => {
+    const hidden = new Function(`return ${hiddenSrc}`)() as (el: Element) => boolean;
+    const out: { table: string; row: number; col: string; text: string; over: number; kind: string; ws: string; ov: string }[] = [];
+    document.querySelectorAll('table').forEach((table, ti) => {
+      const heads = Array.from(table.querySelectorAll<HTMLElement>('thead th'));
+      table.querySelectorAll<HTMLElement>('tbody tr').forEach((tr, ri) => {
+        // A group heading row spans the table: only rows with a cell per column count.
+        if (tr.children.length !== heads.length) return;
+        Array.from(tr.children).forEach((cell, ci) => {
+          const c = cell as HTMLElement;
+          const box = c.getBoundingClientRect();
+          if (box.width === 0) return;
+          const head = heads[ci];
+          const col = head?.dataset.colKey ?? head?.textContent?.trim() ?? String(ci);
+          let worst = 0;
+          const found: { el: Element | null } = { el: null };
+          c.querySelectorAll('*').forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0 || hidden(el)) return;
+            const over = r.right - box.right;
+            if (over > 1 && over > worst) { worst = over; found.el = el; }
+          });
+          if (!found.el && c.scrollWidth > c.clientWidth + 1) { worst = c.scrollWidth - c.clientWidth; found.el = c; }
+          const culprit = found.el;
+          if (culprit) {
+            const cs = getComputedStyle(culprit);
+            out.push({ table: `table#${ti}`, row: ri, col, text: (culprit.textContent ?? '').trim().slice(0, 40), over: Math.round(worst), kind: `${culprit.tagName.toLowerCase()}.${(culprit.getAttribute('class') ?? '').slice(0, 40)}`, ws: cs.whiteSpace, ov: cs.overflowX });
+          }
+        });
+      });
+    });
+    return out;
+  }, VISUALLY_HIDDEN_SRC);
+}
+
+export async function assertCellsHoldContent(page: Page) {
+  expect(await findCellOverflows(page), 'a table cell whose content runs past its own column').toEqual([]);
 }

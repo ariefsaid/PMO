@@ -42,7 +42,7 @@ export const OwnerMaterialPipeline: React.FC<Props> = ({ workOrderId }) => {
   const config = useMaterialConfig();
 
   const title = t('title', 'Material stages');
-  if (sections.isPending) return <RecordSection title={title}><ListState variant="loading" rows={4} /></RecordSection>;
+  if (sections.isPending) return null; // a work order with no location shows nothing, so reserve nothing
   if (sections.isError) return <RecordSection title={title}><ListState variant="error" title={t('error', "Couldn't load the material stages")} onRetry={() => void sections.refetch()} /></RecordSection>;
   if (!sectionId) return null; // a work order with no location has no owner material to show
 

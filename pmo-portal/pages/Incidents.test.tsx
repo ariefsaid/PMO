@@ -327,7 +327,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('#1991: more than one page shows a pager that asks the server for the next page', async () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     renderPage();
-    expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 50 of 120')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
   });
@@ -339,7 +339,7 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     // status surface — no tint slab, no leading dot.
     const pillCls = (label: string, rowType: string) => {
       const row = screen.getByText(rowType).closest('tr')!;
-      const pill = within(row).getByText(label).closest('span.rounded-full')!;
+      const pill = within(row).getByText(label).closest('[data-slot="badge"]')!;
       return { cls: pill.className, style: pill.getAttribute('style') ?? '' };
     };
     const low = pillCls('Low', 'Near Miss');

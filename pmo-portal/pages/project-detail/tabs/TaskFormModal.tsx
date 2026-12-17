@@ -1,3 +1,4 @@
+import { RemovableListItem } from '@/src/components/blocks/FramedList';
 /**
  * Task create/edit modal (XG03-005 / T-44) — extracted from TasksTab. Owns the form's
  * local state and validation: the field validator, the priority options, the OD-INT-9
@@ -7,6 +8,7 @@
  * dependency mutations contract on the update path.
  */
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -91,6 +93,10 @@ interface TaskFormModalProps {
   /** #2531: may the viewer set the work-order link and the proof flag (Admin/Executive/Project Manager). */
   canStructure?: boolean;
   canLinkWorkOrder?: boolean;
+  /** #3546: state of the work-order read behind `workOrders`; absent when the caller already holds them. */
+  workOrdersStatus?: 'loading' | 'error' | 'ready';
+  /** #3546: refetch only the failed work-order read. */
+  onRetryWorkOrders?: () => void;
   /** 2879: the Project Administrator may require proof on a NEW work-order task (the database admits it on insert only). */
   canRequireProof?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
@@ -116,6 +122,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   milestones = [],
   taskGroups = [],
   workOrders = [],
+  workOrdersStatus,
+  onRetryWorkOrders,
   canStructure = false,
   canLinkWorkOrder = false,
   canRequireProof = false,
@@ -158,7 +166,11 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     // A Cancelled work order takes no new tasks; an existing link to one stays visible.
     .filter((w) => w.status !== 'Cancelled' || w.id === initialWorkOrderId)
     .map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title }));
-  const selectedWorkOrder = workOrderOptions.find((o) => o.value === workOrderId) ?? null;
+  // #3546: a saved link whose name is not known yet keeps a plain-words chip, never a blank or the raw id.
+  const unresolvedKey = workOrdersStatus === 'loading' ? 'workOrderLoadingLink' : workOrdersStatus === 'error' ? 'workOrderLoadFailedLink' : 'workOrderUnavailableLink';
+  const selectedWorkOrder: ComboboxOption | null =
+    workOrderOptions.find((o) => o.value === workOrderId) ??
+    (workOrderId && workOrdersStatus ? { value: workOrderId, label: tTasks(`proof.${unresolvedKey}`) } : null);
 
   // PGB-025: Track phase and parent changes as part of form dirty state
   const initialTaskGroupId = task ? (task as TaskWithRefs & WithTaskGroup).task_group_id ?? null : defaultTaskGroupId;
@@ -202,7 +214,8 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
     .filter((p) => p.status !== 'disabled' || p.id === assigneeField.value)
     .map((p) => ({
       value: p.id,
-      label: p.full_name,
+      label: personLabel(p),
+      searchTerms: personSearchTerms(p),
       sub: p.status === 'disabled' ? `${roleLabel(p)} · ${t('projectDetail.tasks.form.inactive', 'Inactive')}` : roleLabel(p),
     }));
   const selectedAssignee = assigneeOptions.find((o) => o.value === assigneeField.value) ?? null;
@@ -333,13 +346,15 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             placeholder={t('projectDetail.tasks.form.namePlaceholder', 'e.g. Survey the site')}
             fullWidth
           />
-          <Combobox
+          <Combobox searchSurface="person-picker" module="tasks"
             label={t('projectDetail.tasks.form.assignee', 'Assignee')}
             value={assigneeField.value || null}
             selectedOption={selectedAssignee}
             loadOptions={async () => assigneeOptions}
             statusOverride={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
             onRetry={() => void refetchProfiles()}
+            clearable
+            onClear={() => assigneeField.onChange('')}
             onChange={(v) => assigneeField.onChange(v)}
             placeholder={
               profilesPending
@@ -393,11 +408,13 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           />
           </>}
           {milestones.length > 0 && (
-            <Combobox
+            <Combobox searchSurface="task-phase-picker" module="tasks"
               label={t('projectDetail.tasks.form.milestone', 'Phase')}
               value={milestoneId}
               selectedOption={selectedMilestone}
               loadOptions={async () => milestoneOptions}
+              clearable
+              onClear={() => setMilestoneId(null)}
               onChange={(v) => setMilestoneId(v || null)}
               placeholder={t('projectDetail.tasks.noMilestone', 'No phase')}
               searchPlaceholder={t('projectDetail.tasks.form.searchMilestones', 'Search phases…')}
@@ -405,11 +422,13 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             />
           )}
           {canStructure && taskGroups.length > 0 && (
-            <Combobox
+            <Combobox searchSurface="task-group-picker" module="tasks"
               label={t('projectDetail.tasks.form.taskGroup', 'Task group')}
               value={taskGroupId}
               selectedOption={taskGroups.map((g) => ({ value: g.id, label: g.name })).find((o) => o.value === taskGroupId) ?? null}
               loadOptions={async () => taskGroups.map((g) => ({ value: g.id, label: g.name }))}
+              clearable
+              onClear={() => setTaskGroupId(null)}
               onChange={(v) => setTaskGroupId(v || null)}
               placeholder={t('projectDetail.tasks.form.noTaskGroup', 'No group')}
               searchPlaceholder={t('projectDetail.tasks.form.searchTaskGroups', 'Search groups…')}
@@ -417,11 +436,15 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             />
           )}
           {!fixedWorkOrderId && (canStructure || canLinkWorkOrder) && (
-            <Combobox
+            <Combobox searchSurface="work-order-picker" module="tasks"
               label={tTasks('proof.workOrder')}
               value={workOrderId}
               selectedOption={selectedWorkOrder}
               loadOptions={async () => workOrderOptions}
+              statusOverride={workOrdersStatus === 'ready' ? undefined : workOrdersStatus}
+              onRetry={onRetryWorkOrders}
+              clearable
+              onClear={() => setWorkOrderId(null)}
               onChange={(v) => setWorkOrderId(v || null)}
               placeholder={tTasks('proof.noWorkOrder')}
               noun="work order"
@@ -466,7 +489,9 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
         <SubtaskDraftsEditor
           drafts={drafts}
           onChange={setDrafts}
-          people={assigneeOptions.map((o) => ({ value: o.value, label: o.label }))}
+          people={assigneeOptions}
+          peopleStatus={profilesPending ? 'loading' : profilesError ? 'error' : undefined}
+          onRetryPeople={() => void refetchProfiles()}
           existing={existingSubtasks}
           autoFocusFirst={startWithSubtask}
         />
@@ -485,10 +510,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
           ) : (
             <ul className="flex flex-col gap-1.5">
               {deps.map((d) => (
-                <li
-                  key={d}
-                  className="flex items-center gap-2 rounded-md border border-border bg-secondary/40 px-2.5 py-1.5 text-sm"
-                >
+                <RemovableListItem key={d}>
                   <span className="min-w-0 flex-1 truncate">{taskName(d)}</span>
                   <Button
                     type="button"
@@ -503,13 +525,13 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
                   >
                     <Icon name="x" />
                   </Button>
-                </li>
+                </RemovableListItem>
               ))}
             </ul>
           )}
           {depCandidates.length > 0 && (
             <div className="mt-2.5">
-              <Combobox
+              <Combobox searchSurface="task-picker" module="tasks"
                 label={t('projectDetail.tasks.form.addDependency', 'Add a dependency')}
                 value={depPick}
                 loadOptions={async () => depCandidates}

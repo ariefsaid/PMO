@@ -1,6 +1,9 @@
 import React from 'react';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { cn } from '@/src/lib/ui/cn';
 import { type StatTile } from '@/src/components/blocks/figures';
+import type { IconName } from '@/src/components/blocks/Icon';
+import type { Tone } from '@/src/components/blocks/tone';
 import { ListFigureBand, type ListBandItem } from './ListFigureBand';
 import { type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
@@ -15,9 +18,13 @@ export interface ListSummaryFigure {
   onClick?: () => void;
   ariaLabel?: string;
   testId?: string;
+  iconName?: IconName;
+  iconTone?: Tone;
 }
 
 export interface ListSummaryConfig {
+  /** A different query owns the visible numbers. Keep the filter buttons in place. */
+  pending?: boolean;
   /** Compact exception figures; clicking a figure applies or toggles its filter. */
   exceptions?: ListSummaryFigure[];
   /** Figures in the list band. A card with `onClick` filters the list. */
@@ -61,9 +68,17 @@ export const ListPageSummary: React.FC<{
     ...(config.tiles ?? []).map((item, index) => ({ ...item, key: `tile-${index}`, testId: item.testId ?? 'stat-tile' })),
   ];
   if (!items.length) return null;
+  // Keep the filter buttons, icons and line height stable. Value-specific details
+  // (including the exact amount for assistive technology) belong to the old query.
+  const figures = config.pending ? items.map((item) => ({
+    ...item,
+    value: <span className="flex h-lh items-center"><Skeleton aria-hidden="true" className="h-4 w-12" /></span>,
+    exactValue: undefined, ariaLabel: undefined, sub: undefined, bar: undefined,
+    unavailableReason: undefined, unavailableShort: undefined, hiddenLink: undefined, help: undefined,
+  })) : items;
   return <div data-testid="list-page-summary" className={cn(embedded && '[--space-content-inset:var(--panel-inset)]')}>
     <section data-testid={config.cards?.length ? 'list-page-figure-cards' : config.tiles?.length ? (config.tilesTestId ?? 'list-page-figure-tiles') : undefined} aria-label={config.tilesLabel}>
-      <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={items} /></div>
+      <div data-testid={config.figures?.length || config.tiles?.length ? 'stat-tiles' : undefined}><ListFigureBand items={figures} /></div>
     </section>
     {config.after}
   </div>;

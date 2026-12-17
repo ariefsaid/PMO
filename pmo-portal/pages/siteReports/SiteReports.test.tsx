@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   builtInRole: null as string | null,
   validateRoles: [] as string[],
   rows: [] as unknown[],
-  hasMore: false, queueError: false, retryQueue: vi.fn(),
+  hasMore: false, listError: false, queueError: false, retryQueue: vi.fn(),
   queue: [] as unknown[],
   counts: { draft: 1, submitted: 3, returned: 0, validated: 5 } as Record<string, number> | undefined,
   calls: [] as Array<[unknown, number]>,
@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
-  useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
+  useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: h.listError, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
   useDsrValidationQueue: () => ({ data: h.queue, isPending: false, isError: false, refetch: vi.fn() }),
 }));
@@ -37,7 +37,7 @@ import SiteReports from './SiteReports';
 const row = (id: string, status: string, crew_name: string | null = null, person_name: string | null = null) => ({ id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name });
 const renderAt = (url = '/site-reports') => render(<QueryClientTestProvider><MemoryRouter initialEntries={[url]}><SiteReports /></MemoryRouter></QueryClientTestProvider>);
 
-beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.rows = []; h.hasMore = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
+beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.rows = []; h.hasMore = false; h.listError = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
 
 describe('site reports list', () => {
   it('lets a reviewer identify and open each report from its row', () => {
@@ -108,10 +108,19 @@ describe('site reports list', () => {
     expect(screen.queryByRole('columnheader', { name: 'Work order' })).toBeNull();
   });
 
+  it('keeps the status controls without showing stale totals after a failed list read', () => {
+    h.listError = true;
+    h.rows = [row('old', 'submitted')];
+    renderAt();
+    expect(screen.getByRole('button', { name: /Waiting to validate/ })).not.toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /All reports/ })).not.toHaveTextContent('9');
+    expect(screen.queryByText('WO old')).toBeNull();
+  });
+
   it('shows Showing x of y from the status counts', () => {
     h.rows = [row('a', 'submitted')];
     renderAt('/site-reports?status=submitted');
-    expect(screen.getByText('Showing 1–1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 1 of 3')).toBeInTheDocument();
   });
 
   // FR-RSD-003 (28 Nov ruling): the field role (Engineer) validates by default, so the Waiting to validate tab is theirs too.
@@ -139,6 +148,26 @@ describe('site reports list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 1]);
     expect(screen.getByText('WO a')).toBeInTheDocument();
+  });
+
+  it('can clear an empty status and crew filter without losing the New report action', async () => {
+    h.realRole = 'Engineer';
+    renderAt('/site-reports?status=submitted&crew=c1');
+    expect(screen.getByText('No reports match these filters')).toBeInTheDocument();
+    expect(screen.queryByText('No site reports yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New report' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all reports' }));
+    expect(h.calls.at(-1)).toEqual([{}, 0]);
+    expect(screen.getByText('No site reports yet')).toBeInTheDocument();
+  });
+
+  it('takes a reviewer back to the first page without clearing their filters', async () => {
+    renderAt('/site-reports?page=3&status=returned');
+    expect(screen.getByText('No reports on this page')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'First page' }));
+    expect(h.calls.at(-1)).toEqual([{ status: 'returned' }, 0]);
+    expect(screen.getByText('No reports match these filters')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New report' })).toBeNull();
   });
 
   it('shows one line and the fixing control when there are no reports', () => {

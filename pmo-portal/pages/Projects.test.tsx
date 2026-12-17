@@ -24,6 +24,9 @@ import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale, resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { BahasaProvider } from '@/test/bahasa';
 
+// The transfer actions and the board are lazily loaded parts; load them before the tests so the first open is not cold (#3524).
+await Promise.all([import('./projects/ProjectsTransferActions'), import('../components/ProjectKanbanBoard')]);
+
 const seed = [
   { id: 'p1', name: 'Innovate Corp HQ Fit-Out', code: 'PRJ-001', status: 'Ongoing Project',
     client_id: 'c2', project_manager_id: 'u-alice', contract_value: 5000000, currency: 'USD', budget: 4700000,
@@ -213,7 +216,8 @@ describe('Projects index — kanban view (AC-PK-008)', () => {
   it('AC-EXP-008 / AC-IMP-009: renders live Export and Import affordances in the toolbar', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /^Export and import/ }));
-    const exportBtn = await screen.findByRole('button', { name: /^export$/i });
+    // The menu mounts both importers with the export: on a loaded runner this lands past the 1 s default (#3524).
+    const exportBtn = await screen.findByRole('button', { name: /^export$/i }, { timeout: 3_000 });
     expect(exportBtn).toBeInTheDocument();
     expect(exportBtn).not.toBeDisabled();
     // #495: this page now carries TWO importers — projects and budget lines (DD-BIMP-4). Naming
@@ -264,10 +268,12 @@ describe('Projects index — IA-3 (real data)', () => {
     try {
       renderPage();
       // PL-A: identifiers share ONE muted secondary line (no per-row references disclosure); the label stays for AT.
-      const ids = screen.getByTitle('PMO-26-0042 · CLIENT-77');
-      expect(ids).toHaveTextContent(/^PMO-26-0042 · CLIENT-77$/);
+      // AC-CELL-FIT-001: each identifier is its own piece, so the line can wrap between them.
+      const number = screen.getByTitle('PMO-26-0042');
+      expect(within(number).getByText('PMO-26-0042')).toHaveClass('record-id');
+      expect(screen.getByTitle('CLIENT-77')).toHaveTextContent(/CLIENT-77$/);
       expect(screen.queryByText('More project references')).not.toBeInTheDocument();
-      expect(within(ids.parentElement as HTMLElement).getByText('PMO Project Number:')).toHaveClass('sr-only');
+      expect(within(number).getByText('PMO Project Number:')).toHaveClass('sr-only');
     } finally {
       projectsState.data = prev;
     }
@@ -598,7 +604,8 @@ describe('Projects table — compact layout (#1)', () => {
 
       const row = screen.getByText('Innovate Corp HQ Fit-Out').closest('tr')!;
       expect(within(row).getByText('Innovate Corp')).toBeInTheDocument();
-      expect(within(row).getByTitle('PMO-SYN-001 · CLIENT-SYN-44')).toHaveTextContent('PMO-SYN-001 · CLIENT-SYN-44');
+      expect(within(row).getByTitle('PMO-SYN-001')).toHaveTextContent('PMO-SYN-001');
+      expect(within(row).getByTitle('CLIENT-SYN-44')).toHaveTextContent('CLIENT-SYN-44');
       expect(within(row).getByText('Regional Services Client')).toBeInTheDocument();
       expect(within(row).getByText('Alice Manager')).toBeInTheDocument();
       expect(within(row).getByText('Ongoing')).toBeInTheDocument();
@@ -697,7 +704,8 @@ describe('Projects table — compact layout (#1)', () => {
     const row = document.querySelector('tbody tr') as HTMLElement;
     expect(within(row).getByText('Innovate Corp HQ Fit-Out')).toBeInTheDocument();
     expect(within(row).getByText('Innovate Corp')).toBeInTheDocument();
-    expect(within(row).getByText('PMO-SYN-001 · CLIENT-SYN-44')).toBeVisible();
+    expect(within(row).getByText('PMO-SYN-001')).toBeVisible();
+    expect(within(row).getByText('CLIENT-SYN-44')).toBeVisible();
     expect(within(row).queryByLabelText(/More project references/)).not.toBeInTheDocument();
     expect(within(row).queryByText(/CPO-SYN-9/)).not.toBeInTheDocument();
   });

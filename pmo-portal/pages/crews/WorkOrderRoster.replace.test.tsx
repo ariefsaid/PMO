@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -25,7 +26,7 @@ import { WorkOrderRoster } from './WorkOrderRoster';
 const open = async () => {
   render(<MemoryRouter initialEntries={['/crews?view=roster&wo=wo1&date=2026-12-10']}><ToastProvider><WorkOrderRoster /></ToastProvider></MemoryRouter>);
   await userEvent.click(screen.getAllByRole('button', { name: 'Roster a crew' })[0]);
-  await userEvent.selectOptions(within(screen.getByRole('dialog')).getByRole('combobox', { name: /^Crew/ }), 'c1');
+  await pickOption(within(screen.getByRole('dialog')).getByRole('combobox', { name: /^Crew/ }), /CR-1/);
 };
 
 describe('roster a crew that is open on another work order (#3101)', () => {

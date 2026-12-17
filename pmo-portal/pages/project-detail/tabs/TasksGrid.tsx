@@ -1,3 +1,4 @@
+import { TableFrame } from '@/src/components/templates/table';
 /**
  * The compact Tasks list frame, built only from library parts: a shadcn Card holding the title and the
  * header actions, the status tabs with their counts (shadcn Tabs, ReUI Badge), one toolbar row (the
@@ -31,7 +32,7 @@ export interface TasksGridProps {
   /** While the tasks load the counts are unknown, so the frame shows placeholders rather than zeros. */
   loading?: boolean;
   /** Tasks in the current scope (Mine / All and the archived disclosure), before the filters. */
-  total: number;
+  total: number | undefined;
   /** Tasks the filters and the search keep. */
   shown: number;
   actions?: React.ReactNode;
@@ -66,25 +67,28 @@ const TasksGrid: React.FC<TasksGridProps> = ({
 }) => {
   const { t } = useTranslation('project');
   const { t: tStatus } = useTranslation('status');
+  const countsReady = !loading && total !== undefined;
   const allCount = TASK_SUMMARY_STATUSES.reduce((sum, s) => sum + (statusCounts[s] ?? 0), 0);
 
   return (
     <Card className="gap-0 bg-muted/50 py-0">
       <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-        <div className="min-w-0 flex-1">
+        <div className="min-h-9 min-w-fit flex-1">
           <h2 className="text-sm font-semibold leading-5">{title}</h2>
           {loading
             ? <Skeleton aria-hidden className="mt-1 h-3 w-14" />
-            : <p className="text-xs leading-4 text-muted-foreground">{t('projectDetail.tasks.taskCount', '{{count}} tasks', { count: total })}</p>}
+            : countsReady && <p className="text-xs leading-4 text-muted-foreground">
+              {t('projectDetail.tasks.taskCount', { count: total, defaultValue_one: '{{count}} task', defaultValue_other: '{{count}} tasks' })}
+            </p>}
         </div>
-        <div data-testid="list-page-header-controls" className="flex items-center gap-2">{actions}</div>
+        <div data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">{actions}</div>
       </div>
-      <div className="min-w-0 rounded-t-xl border-t bg-card">
+      <TableFrame topSeam className="min-w-0">
         <div className="overflow-x-auto border-b px-3">
           <ViewToggle showZeroCounts value={status} onChange={onStatus} ariaLabel={t('projectDetail.tasks.statusTabs', 'Tasks by status')}
             options={[
-              { value: 'all', label: t('projectDetail.tasks.scopeTab.all', 'All tasks'), count: loading ? undefined : allCount },
-              ...TASK_SUMMARY_STATUSES.map((s) => ({ value: s, label: statusLabel('task', s, tStatus), count: loading ? undefined : statusCounts[s] ?? 0, testId: `tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}` })),
+              { value: 'all', label: t('projectDetail.tasks.scopeTab.all', 'All tasks'), count: !countsReady ? undefined : allCount },
+              ...TASK_SUMMARY_STATUSES.map((s) => ({ value: s, label: statusLabel('task', s, tStatus), count: !countsReady ? undefined : statusCounts[s] ?? 0, testId: `tasks-tile-${s.toLowerCase().replace(/\s+/g, '-')}` })),
             ]} />
         </div>
         <div className="border-b px-3 py-2.5">
@@ -144,17 +148,21 @@ const TasksGrid: React.FC<TasksGridProps> = ({
             </div>
           </div>}
         </div>
-        {shown === 0 && total > 0 && <div className="flex flex-col items-center gap-2 border-b px-3 py-8 text-center">
+        {countsReady && shown === 0 && total > 0 && <div className="flex flex-col items-center gap-2 border-b px-3 py-8 text-center">
           <SearchXIcon aria-hidden className="size-5 text-muted-foreground" />
           <p className="text-sm font-medium">{t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}</p>
           <p className="text-sm text-muted-foreground">{t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}</p>
           <Button variant="outline" size="sm" onClick={onClearFilters}>{t('projectDetail.tasks.clearFilters', 'Clear filters')}</Button>
         </div>}
         {children}
-        {!loading && <div className="border-t px-3 py-2 text-xs text-muted-foreground">
-          {t('projectDetail.tasks.showing', 'Showing {{shown}} of {{total}} tasks', { shown, total })}
+        {countsReady && <div className="border-t px-3 py-2 text-xs text-muted-foreground">
+          {t('projectDetail.tasks.showing', {
+            shown, total, count: total,
+            defaultValue_one: 'Showing {{shown}} of {{total}} task',
+            defaultValue_other: 'Showing {{shown}} of {{total}} tasks',
+          })}
         </div>}
-      </div>
+      </TableFrame>
     </Card>
   );
 };

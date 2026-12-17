@@ -1,3 +1,4 @@
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -96,12 +97,13 @@ export const AdministrationNavigation: React.FC<{
       <nav aria-label={ariaLabel} data-tab-kind="section" className="mb-4 min-w-0">
         <SelectField id="administration-section-picker"
           label={ariaLabel}
+          hideLabel
           aria-label={ariaLabel}
-          value={section && (section === 'all-settings' ? showAllSettings : [...listed, ...operatorListed].includes(section)) ? section : ''}
+          value={section ?? ''}
           onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(`/administration/${value}`); }}
           placeholder={ariaLabel}
           options={[
-            ...[...listed, ...operatorListed].map((id) => ({ value: id, label: label(id) })),
+            ...[...new Set([...listed, ...operatorListed, ...(section && section !== 'all-settings' ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
             ...(showAllSettings ? [{ value: 'all-settings', label: t('allSettings.title', 'All settings') }] : []),
             ...(section === 'all-settings' ? ORG_SETTING_GROUPS.map((group) => ({ value: `#all-settings-${group}`, label: orgSettingGroupLabels(t)[group] })) : []),
           ]}
@@ -226,14 +228,10 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
 const OperatorMembershipPending: React.FC = () => {
   const { t } = useTranslation();
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex items-start gap-2.5 rounded-lg border border-border bg-secondary/35 px-3.5 py-3 text-control text-muted-foreground"
-    >
+    <StatusNotice tone="neutral" density="roomy" layout="row" role="status" aria-live="polite">
       <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-mark-neutral" />
       <span>{t('admin.access.checking', 'Checking your Administration access…')}</span>
-    </div>
+    </StatusNotice>
   );
 };
 

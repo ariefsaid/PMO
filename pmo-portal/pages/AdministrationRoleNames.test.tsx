@@ -46,7 +46,7 @@ describe('AC-TX-008 role names screen', () => {
     await userEvent.click(saveButton);
     await waitFor(() => expect(bahasa).toHaveValue(''));
     expect(english).toHaveValue('Yard Supervisor');
-    expect(saveButton).toBeDisabled();
+    await waitFor(() => expect(saveButton).toBeDisabled());
   });
   it('lists every built-in role with both languages', async () => {
     wrap();

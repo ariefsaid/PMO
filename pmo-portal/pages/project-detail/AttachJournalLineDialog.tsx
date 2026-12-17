@@ -97,7 +97,7 @@ export const AttachJournalLineDialog: React.FC<{ line: ErpJournalLine; onClose: 
           <button type="button" className="underline" onClick={() => void refetch()}>{t('erpLinks.retry', 'Retry')}</button>
         </div>
       )}
-      <Combobox
+      <Combobox searchSurface="purchase-picker" module="journals"
         label={t('erpLinks.purchase', 'Purchase')}
         noun={t('erpJournal.purchaseNoun', 'purchase of this project')}
         value={target}

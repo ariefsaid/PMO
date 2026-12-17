@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { supabase } from '@/src/lib/supabase/client';
 import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
+import { signedOutGate } from './signedOutGate';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
+import { authStorageKey } from './authStorageKey';
 
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
@@ -131,6 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         dropIdentityCache();
       }
       sessionRef.current = s;
+      if (s?.user) signedOutGate.open();
       const gen = ++profileGenRef.current;
       setSession(s);
       if (s?.user) {
@@ -170,9 +173,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getSession()
       .then(({ data }) => { if (!authEventReceived) void apply(data.session); })
       .catch(() => { if (!authEventReceived) void apply(null); });
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+    const onAuthEvent = (e: AuthChangeEvent, s: Session | null) => {
       // #3027: nothing but build files may stay on the device after sign-out or an account switch.
-      if (e === 'SIGNED_OUT') void purgeNonBuildCaches();
+      if (e === 'SIGNED_OUT') {
+        // A screen still mounted for a moment must not start a new read.
+        signedOutGate.close();
+        void purgeNonBuildCaches();
+      }
       authEventReceived = true;
       // Supabase also emits SIGNED_IN when the existing session is confirmed on focus.
       // It carries no profile change; explicit refresh and USER_UPDATED/TOKEN_REFRESHED still revalidate.
@@ -182,10 +189,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       void apply(s);
-    });
+    };
+    const { data: sub } = supabase.auth.onAuthStateChange(onAuthEvent);
+    // Another tab clears the session key just before its sign-out broadcast arrives. Treat the cleared key
+    // as the sign-out, through the same handler. Act only when the key is still empty when read.
+    const onStorage = (e: StorageEvent) => {
+      const key = authStorageKey();
+      if (e.newValue !== null || !key || e.key !== key) return;
+      let stillEmpty = false;
+      try { stillEmpty = window.localStorage.getItem(key) === null; } catch { /* storage unreadable: leave to the broadcast */ }
+      // The same signed-out path as the broadcast: stop reads and clear the cache.
+      if (stillEmpty) onAuthEvent('SIGNED_OUT', null);
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       active = false;
       mountedRef.current = false;
+      window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
     };
   }, [syncRole]);

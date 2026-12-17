@@ -354,6 +354,7 @@
         "subtitle": "Satu tagihan menjadi satu invoice. Lampirkan bukti sebelum menerbitkannya.",
         "recoverRest": "Pulihkan sisa uang muka dengan tagihan ini",
         "scope": "Menagih",
+        "scopeNoun": "perintah kerja",
         "scopeContract": "Baris tanpa $t(common:terms.clientWorkOrder)",
         "title": "Tagihan baru",
         "prefill": "Mulai dari penilaian {{month}}",
@@ -397,7 +398,8 @@
         "title": "Lampirkan bukti penagihan",
         "revision": "rev {{revision}}",
         "earlier": "Dipakai pada klaim sebelumnya untuk pekerjaan ini",
-        "document": "Dokumen bukti"
+        "document": "Dokumen bukti",
+        "documentNoun": "dokumen"
       },
       "stages": {
         "title": "Tahap penagihan",
@@ -888,6 +890,8 @@
       "doneManaging": "Selesai",
       "manage": "Perbarui tahapan",
       "error": "Linimasa tahapan tidak dapat dimuat",
+      "tasksError": "Jumlah tugas tidak dapat dimuat. Progres fase tetap ditampilkan tanpanya.",
+      "tasksPending": "Menghitung tugas fase…",
       "empty": "Belum ada tahapan. Tambahkan tahapan untuk melacak progres pelaksanaan.",
       "openTimeline": "Buka linimasa",
       "phasesDone": "{{done}} dari {{total}} fase selesai",
@@ -1206,6 +1210,7 @@
     },
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
+      "unnamedPerson": "Orang tanpa nama",
       "form": {
         "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
@@ -1235,6 +1240,7 @@
         "chooseStatus": "Pilih status",
         "assigneeLabel": "Penanggung jawab tugas yang dipilih",
         "chooseAssignee": "Pilih penanggung jawab",
+        "searchPeople": "Cari orang…",
         "dueDateLabel": "Tenggat untuk tugas yang dipilih",
         "clearDueDate": "Hapus tenggat",
         "archiveHelp": "Arsipkan {{count}} tugas aktif yang dipilih.",
@@ -1404,12 +1410,14 @@
         "all": "Semua tugas"
       },
       "searchContains": "berisi",
-      "taskCount": "{{count}} tugas",
+      "taskCount_one": "{{count}} tugas",
+      "taskCount_other": "{{count}} tugas",
       "selectAll": "Pilih semua tugas",
       "statusTabs": "Tugas menurut status",
       "settings": "Pengaturan",
       "columns": "Kolom",
-      "showing": "Menampilkan {{shown}} dari {{total}} tugas"
+      "showing_one": "Menampilkan {{shown}} dari {{total}} tugas",
+      "showing_other": "Menampilkan {{shown}} dari {{total}} tugas"
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",
@@ -1531,6 +1539,7 @@
       "title": "Penyetuju per langkah",
       "intro": "Tetapkan satu orang untuk sebuah langkah di proyek ini. Tanpa penetapan, siapa pun dengan peran langkah itu dapat memutuskannya.",
       "anyone": "Siapa pun dengan peran ini",
+      "unnamed": "Orang tanpa nama",
       "pinnedTo": "Ditetapkan ke {{name}}",
       "unpinned": "Setiap {{role}}",
       "save": "Simpan",

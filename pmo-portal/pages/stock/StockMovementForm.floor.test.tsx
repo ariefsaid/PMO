@@ -6,13 +6,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
+import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 
 const { master, documents, project } = vi.hoisted(() => ({
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn() },
-  documents: { create: vi.fn(), issuableWorkItems: vi.fn(), issueLines: vi.fn() },
-  project: { list: vi.fn() },
+  documents: { create: vi.fn(), issuableWorkItems: vi.fn(), issueLines: vi.fn(), issueLinesPage: vi.fn() },
+  project: { list: vi.fn(), searchPickerOptions: vi.fn(), getWithRefs: vi.fn(), identitiesByIds: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, documents }, project } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
@@ -20,6 +21,7 @@ let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-01' }) }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }) }));
 
 import StockMovementForm from './StockMovementForm';
 
@@ -53,7 +55,9 @@ beforeEach(() => {
   master.listItems.mockResolvedValue([item, { ...item, id: 'i2', code: 'CAB', name: 'Cable 4mm', unit_id: 'u2' }]);
   master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), wh('w2', 'SITE-B')]);
   master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
-  project.list.mockResolvedValue([{ id: 'p1', name: 'Tower A' }, { id: 'p2', name: 'Tower B' }]);
+  const towers = [{ id: 'p1', name: 'Tower A', short_name: null, code: 'TA-1' }, { id: 'p2', name: 'Tower B', short_name: null, code: 'TB-1' }];
+  project.searchPickerOptions.mockResolvedValue({ rows: towers, hasMore: false });
+  project.identitiesByIds.mockImplementation(async (ids: string[]) => towers.filter((t) => ids.includes(t.id)));
   documents.issuableWorkItems.mockImplementation(async (projectId: string) => projectId === 'p2'
     ? [
       { id: 'b1', line_no: 1, item_code: 'W-1', description: 'Slab pour', unit: 'm3' },
@@ -61,13 +65,16 @@ beforeEach(() => {
     ]
     : [{ id: 'b1', line_no: 1, item_code: 'W-1', description: 'Slab pour', unit: 'm3' }]);
   documents.issueLines.mockResolvedValue([]);
+  documents.issueLinesPage.mockResolvedValue({ rows: [], hasMore: false, nextCursor: null });
   documents.create.mockResolvedValue('doc-1');
 });
 
+const serveLines = (rows: unknown[]) => documents.issueLinesPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: f.ids ? (rows as Array<{ id: string }>).filter((r) => f.ids!.includes(r.id)) : rows, hasMore: false, nextCursor: null }));
+
 async function fillIssue(qty = '5') {
-  await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
-  await userEvent.selectOptions(screen.getByLabelText(/^Project/), 'p1');
-  await userEvent.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+  await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+  await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
+  await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
   await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
@@ -78,34 +85,36 @@ describe('StockMovementForm floor', () => {
   it('floor: project query preselects the project and offers its work items', async () => {
     renderForm('issue', 'Engineer', '/stock/new/issue?project=p1');
 
-    expect(await screen.findByLabelText(/^Project/)).toHaveValue('p1');
-    expect(await screen.findByRole('option', { name: 'W-1 - Slab pour' })).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Project/)).toHaveTextContent('Tower A');
+    await userEvent.click(await screen.findByLabelText(/^Work item/));
+    expect(await screen.findByRole('option', { name: /W-1 - Slab pour/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'W-2 - Beam pour' })).not.toBeInTheDocument();
   });
 
   it('floor: changing project clears each line work item', async () => {
     renderForm('issue');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Project/), 'p1');
-    await userEvent.selectOptions((await screen.findAllByLabelText(/^Work item/))[0], 'b1');
+    await pickOption(await screen.findByLabelText(/^Project/), /Tower A/);
+    await pickOption((await screen.findAllByLabelText(/^Work item/))[0], /W-1/);
     await userEvent.click(screen.getByRole('button', { name: 'Add another line' }));
-    await userEvent.selectOptions(await screen.findByLabelText(/^Work item 2/), 'b1');
+    await pickOption(await screen.findByLabelText(/^Work item 2/), /W-1/);
 
-    await userEvent.selectOptions(screen.getByLabelText(/^Project/), 'p2');
+    await pickOption(screen.getByLabelText(/^Project/), /Tower B/);
 
-    expect(screen.getAllByLabelText(/^Work item/).map((field) => (field as HTMLSelectElement).value)).toEqual(['', '']);
+    expect(screen.getAllByLabelText(/^Work item/).map((field) => (field.textContent ?? '').trim())).toEqual(['Choose a work item', 'Choose a work item']);
   });
 
   it('floor: choosing a return source fills its item and warehouse and posts its reference', async () => {
-    documents.issueLines.mockResolvedValue([{
+    serveLines([{
       id: 'source-line-1', item_id: 'i1', quantity: '7', boq_item_id: null,
       item: { code: 'CEM', name: 'Cement 50kg', unit: { code: 'bag' } }, boq: null,
       document: { id: 'source-doc', number: 'ISS-001', occurred_on: '2026-10-30', warehouse_id: 'w2' },
     }]);
     renderForm('return', 'Admin');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Project/), 'p1');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Issue to return/), 'source-line-1');
+    await pickOption(await screen.findByLabelText(/^Project/), /Tower A/);
+    await userEvent.click(await screen.findByRole('combobox', { name: /^Issue to return/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement 50kg/ }));
 
-    expect(screen.getByLabelText(/^Warehouse/)).toHaveValue('w2');
+    expect(screen.getByLabelText(/^Warehouse/)).toHaveTextContent('SITE-B store');
     await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
     await userEvent.click(screen.getByRole('button', { name: 'Post stock return' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));   // the posting confirmation names item, quantity and place

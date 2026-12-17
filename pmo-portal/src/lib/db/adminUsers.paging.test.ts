@@ -108,7 +108,7 @@ describe('AC-AU-001 directory server page', () => {
 
   it('applies a search on the SERVER before the range, escaping LIKE metacharacters', async () => {
     await listUsersPage({ page: 1, pageSize: 50, search: '50%_off"\\x' });
-    expect(h.calls.or).toEqual(['full_name.ilike."%50\\%\\_off\\"\\\\x%",email.ilike."%50\\%\\_off\\"\\\\x%"']);
+    expect(h.calls.or).toEqual(['full_name.ilike."%50\\\\%\\\\_off\\"\\\\\\\\x%",email.ilike."%50\\\\%\\\\_off\\"\\\\\\\\x%"']);
     expect(h.calls.range).toEqual([[0, 49]]);
   });
 

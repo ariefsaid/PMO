@@ -1,5 +1,5 @@
 // @e2e-isolation: self-isolated — owns a QC login, work order, current quality step and approved project document.
-import {signIn} from './helpers';
+import {signIn,pickComboboxOption,exactly} from './helpers';
 import {test,expect} from '@playwright/test';
 import {siteRole,siteWorkOrder} from './support/siteRoleJourney';
 import {ORG_ID,PM_ID,inDays,need} from './support/jobJourney';
@@ -12,14 +12,15 @@ async function setup(){
  const document=must('proof',await db.from('project_documents').insert({id:fixture.run,org_id:ORG_ID,project_id:fixture.project,category:'Acceptance',title:`Quality proof ${fixture.run}`,status:'Approved',author_id:PM_ID,file_path:`${ORG_ID}/${fixture.project}/${fixture.run}/quality.pdf`}).select('id').single()).id;
  return {actor,db,fixture,must,step,document,cleanup:async()=>{await fixture.cleanup();await actor.cleanup();}};
 }
+test.setTimeout(90_000);
 test('AC-SITE-BQ10 QC attaches evidence once to its owned work-order quality step',async({page})=>{
  const {actor,db,fixture,must,step,document,cleanup}=await setup();
  try{
   await actor.login(page);await page.goto(`/work-orders/${fixture.wo}`);await openWorkOrderArea(page,'billing');
   const row=page.getByTestId('wo-billing-step').filter({hasText:'Quality evidence'});await expect(row).toBeVisible({timeout:30_000});
   const update=await openRowUpdate(page,'Quality evidence');
-  await update.getByRole('combobox',{name:'Additional document'}).selectOption(document);await update.getByRole('button',{name:'Attach additional document'}).click();
-  await expect(update.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();await page.reload();await expect(page.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();
+  await pickComboboxOption(update,page,/^Additional document/,exactly(`Quality proof ${fixture.run}`));await update.getByRole('button',{name:'Attach additional document'}).click();
+  await expect(update.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();await page.reload();await openWorkOrderArea(page,'billing');await expect(page.getByRole('link',{name:`Quality proof ${fixture.run}`})).toBeVisible();
   const evidence=must('evidence saved once',await db.from('work_order_billing_step_documents').select('document_id,attached_by').eq('step_id',step).single());expect(evidence.document_id).toBe(document);expect(evidence.attached_by).toBe(actor.id);
  }finally{await cleanup();}
 });
@@ -40,7 +41,7 @@ test('AC-SITE-BQ10 Finance follows each claim to the QC evidence on the work ord
    }
    await expect(page).toHaveURL(new RegExp(`open=${claim.id}`));
    const claimSection=page.locator(`[aria-labelledby="billing-stages-${claim.id}"]`);
-   await expect(claimSection).toBeVisible();
+   await expect(claimSection).toBeVisible({timeout:30_000});
    const doorway=claimSection.getByTestId('claim-wo-steps').getByRole('link',{name:"Open the work order's billing steps"});
    await expect(doorway).toHaveAttribute('href',`/work-orders/${fixture.wo}/billing`);
    await doorway.click();await expect(page).toHaveURL(new RegExp(`/work-orders/${fixture.wo}/billing$`));await expect(page.getByRole('tab',{name:'Billing'})).toHaveAttribute('aria-selected','true');

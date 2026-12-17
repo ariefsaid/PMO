@@ -7,6 +7,7 @@ import { Card, CardPad } from '../components/ui/Card';
 import { ListState } from '../components/ui/ListState';
 import { Icon } from '../components/ui/icons';
 import { returnToState } from './returnTo';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 import { useOrgDefaultsReady } from '@/src/hooks/useResolvedLocale';
 
 // -----------------------------------------------------------------------
@@ -27,9 +28,9 @@ const AuthLoading: React.FC = () => (
       variant="loading"
       shape="detail"
       rows={4}
-      loadingLabel="Authenticating…"
+      loadingLabel={loadingCopy().auth}
       loadingRole="status"
-      loadingAriaLabel="Authenticating…"
+      loadingAriaLabel={loadingCopy().auth}
       className="mx-auto w-full max-w-3xl px-4 py-10"
     />
   </div>

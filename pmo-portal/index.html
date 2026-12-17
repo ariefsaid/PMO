@@ -43,26 +43,140 @@
         }
       })();
     </script>
+    <style>
+      #startup-screen {
+        box-sizing: border-box;
+        display: flex;
+        min-height: 100vh;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        padding: 1rem;
+        color: #475569;
+        background: #fff;
+        font: 500 1rem/1.5 system-ui, sans-serif;
+      }
+      #startup-feedback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        color: inherit;
+      }
+      #startup-feedback[hidden],
+      #startup-recovery[hidden] {
+        display: none;
+      }
+      #startup-brand {
+        color: #4b61dc;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      #startup-indicator {
+        box-sizing: border-box;
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: startup-spin 0.8s linear infinite;
+      }
+      #startup-feedback[data-startup-state='failed'] #startup-indicator {
+        display: none;
+      }
+      #startup-recovery {
+        display: flex;
+        justify-content: center;
+        padding: 0;
+      }
+      #startup-retry {
+        min-height: 2.75rem;
+        padding: 0.5rem 1rem;
+        border: 0;
+        border-radius: 0.5rem;
+        color: #fff;
+        background: #4b61dc;
+        font: inherit;
+        cursor: pointer;
+      }
+      @keyframes startup-spin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes startup-reveal {
+        to { visibility: visible; }
+      }
+      #root [data-loading-feedback='startup'] {
+        visibility: hidden;
+        animation: startup-reveal 0s linear 150ms forwards;
+      }
+      html[data-startup-loading-delay] #root [data-loading-feedback='route'] {
+        visibility: hidden;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #startup-indicator { animation: none; border-right-color: currentColor; border-top-color: transparent; }
+      }
+      html.dark #startup-screen,
+      html.dark #startup-recovery {
+        color: #e2e8f0;
+        background: #111827;
+      }
+    </style>
     <!-- Start-up watchdog (#3258): if a start-up script fails to load, the entry module never runs and
          the page stays blank. Reload once (same session key as src/lib/chunkReload.ts) when a script
-         or preload from this site fails. No timer: a slow field phone can take long to mount, and a reload restarts it. -->
+         or preload from this site fails. A slow status only updates the existing cue; it never retries. -->
     <script id="startup-watchdog">
       (function () {
         var KEY = 'pmo_chunk_reloaded';
+        var documentElement = document.documentElement;
+        documentElement.dataset.startupLoadingDelay = 'true';
+        window.setTimeout(function () {
+          delete documentElement.dataset.startupLoadingDelay;
+        }, 150);
+
+        function failWithoutReload() {
+          delete documentElement.dataset.startupRecovering;
+          documentElement.dataset.startupRecoveryFailed = 'true';
+          window.dispatchEvent(new Event('pmo-startup-failed'));
+        }
+
         function recover() {
           try {
-            if (sessionStorage.getItem(KEY) === '1') return;
+            if (sessionStorage.getItem(KEY) === '1') {
+              failWithoutReload();
+              return;
+            }
             sessionStorage.setItem(KEY, '1');
+          } catch (e) {
+            failWithoutReload();
+            return;
+          }
+          documentElement.dataset.startupRecovering = 'true';
+          location.reload();
+        }
+
+        window.addEventListener('error', function (event) {
+          if (typeof event.filename !== 'string' || !event.filename) return;
+          var cue = document.getElementById('startup-feedback');
+          if (!cue || !cue.isConnected || !document.getElementById('startup-screen')?.contains(cue)) return;
+          try {
+            if (new URL(event.filename, window.location.href).origin !== window.location.origin) return;
           } catch (e) {
             return;
           }
-          location.reload();
-        }
+          // Runtime exceptions cannot be retried safely. Keep the one-shot resource recovery above;
+          // a confirmed same-origin startup exception gets a manual reload while the cue is mounted.
+          failWithoutReload();
+        });
+
         window.addEventListener(
           'error',
           function (event) {
             var t = event.target;
             if (!t || !t.tagName || !(t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'modulepreload'))) return;
+            // After React replaces the startup screen, a failed preload can belong to an
+            // optional editor. Leave recovery to the app so a reload cannot discard a draft.
+            if (document.getElementById('root') && !document.getElementById('startup-screen')) return;
             // Only the app's own files: a blocked third-party script (analytics) must not reload the app.
             try {
               if (new URL(t.src || t.href, location.href).origin !== location.origin) return;
@@ -77,7 +191,93 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="startup-screen">
+        <div
+          id="startup-feedback"
+          data-loading-feedback="startup"
+          role="status"
+          aria-label="Loading page"
+        >
+          <span id="startup-brand" aria-hidden="true">PMO</span>
+          <span id="startup-indicator" aria-hidden="true"></span>
+          <span id="startup-message" lang="en">Loading…</span>
+        </div>
+        <div id="startup-recovery" hidden>
+          <button id="startup-retry" type="button">Reload</button>
+        </div>
+      </div>
+    </div>
+  <script id="startup-feedback-copy">
+    (function () {
+      // Match preSessionLocale.ts before the entry module can load. This reads only the existing
+      // explicit pre-session choice, then falls back to the browser language; startup never writes it.
+      var storedLocale;
+      try {
+        storedLocale = window.localStorage.getItem('login.language');
+      } catch (e) {
+        /* Storage denied — use the browser language. */
+      }
+      var browserLanguage = typeof navigator === 'undefined'
+        ? ''
+        : (navigator.languages?.[0] ?? navigator.language ?? '');
+      var locale = storedLocale === 'id' || storedLocale === 'en'
+        ? storedLocale
+        : browserLanguage.toLowerCase().indexOf('id') === 0 ? 'id' : 'en';
+      var documentElement = document.documentElement;
+      var status = document.getElementById('startup-feedback');
+      var message = document.getElementById('startup-message');
+      var recovery = document.getElementById('startup-recovery');
+      var retry = document.getElementById('startup-retry');
+      var copy = locale === 'id'
+        ? {
+            loading: 'Memuat…',
+            slow: 'Masih memuat. Ini membutuhkan waktu lebih lama dari biasanya.',
+            failed: 'PMO tidak dapat dimulai. Muat ulang untuk mencoba lagi.',
+            loadingLabel: 'Memuat halaman',
+            slowLabel: 'Masih memuat',
+            retry: 'Muat ulang',
+          }
+        : {
+            loading: 'Loading…',
+            slow: 'Still loading. This is taking longer than usual.',
+            failed: 'PMO could not start. Reload to try again.',
+            loadingLabel: 'Loading page',
+            slowLabel: 'Still loading',
+            retry: 'Reload',
+          };
+
+      window.setTimeout(function () {
+        if (
+          !status || !message || !status.isConnected ||
+          !document.getElementById('startup-screen')?.contains(status) ||
+          status.dataset.startupState === 'failed' ||
+          (recovery && !recovery.hidden) ||
+          documentElement.dataset.startupRecovering === 'true' ||
+          documentElement.dataset.startupRecoveryFailed === 'true'
+        ) return;
+        status.setAttribute('aria-label', copy.slowLabel);
+        message.textContent = copy.slow;
+      }, 5_000);
+
+      function applyFailure() {
+        status.dataset.startupState = 'failed';
+        status.setAttribute('aria-label', copy.failed);
+        message.textContent = copy.failed;
+        recovery.hidden = false;
+      }
+
+      status.lang = locale;
+      status.setAttribute('aria-label', copy.loadingLabel);
+      message.lang = locale;
+      message.textContent = copy.loading;
+      retry.lang = locale;
+      retry.textContent = copy.retry;
+      retry.addEventListener('click', function () { location.reload(); });
+      window.addEventListener('pmo-startup-failed', applyFailure);
+      if (document.documentElement.dataset.startupRecoveryFailed === 'true') applyFailure();
+    })();
+  </script>
   <script type="module" src="/index.tsx"></script>
 </body>
 </html>

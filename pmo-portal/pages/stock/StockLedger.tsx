@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -93,7 +94,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
     },
     { key: 'warehouse', header: t('ledger.columns.warehouse'), size: 115, minSize: 115, cell: (r) => <CodeText code={r.warehouseCode} testId="stock-ledger-warehouse-code" className="block min-w-0 break-all record-id" />, exportValue: (r) => r.warehouseCode },
     {
-      key: 'project', header: t('ledger.columns.project'), size: 120, minSize: 120, maxSize: 160, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
+      key: 'project', header: t('ledger.columns.project'), size: 160, minSize: 150, maxSize: 180, colClassName: 'hidden lg:table-cell [&_[id^=datatable-header-label]]:whitespace-normal',
       // The whole cell wraps long tokens instead of clipping (AC-STOCK-LAYOUT-004): a real work-item
       // code can be longer than its column, so the code emergency-breaks inside the cell
       // (overflow-wrap:anywhere) rather than clipping with an ellipsis; names keep their space wrap.
@@ -153,7 +154,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     const text = deferredSearch.trim().toLowerCase();
     return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
   }, [loaded, deferredSearch]);
-  const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
+  const searchSettled = search === deferredSearch;
+  const total = ledger.data && !ledger.isError && !ledger.hasNextPage && searchSettled ? rows.length : undefined;
   const loadedPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const requestedPage = parsePageParam(params.get('page') ?? '');
   const page = Math.min(requestedPage, loadedPages);
@@ -179,34 +181,58 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
 
   // A failed next page keeps the trace already read: that failure is reported under the table, not by
   // replacing the whole trace with a page-level error.
+  // A failed item or warehouse lookup only costs the filter choices: the loaded trace stays on screen.
+  // "Empty" means the trace itself holds nothing; a search that hides loaded entries is a different answer.
   const state: 'loading' | 'empty' | 'error' | undefined =
-    (ledger.isError && !ledger.isFetchNextPageError) || items.isError || warehouses.isError
+    ledger.isError && !ledger.isFetchNextPageError
       ? 'error'
-      : ledger.isPending ? 'loading' : rows.length === 0 && !ledger.hasNextPage ? 'empty' : undefined;
+      : ledger.isPending ? 'loading' : loaded.length === 0 && !ledger.hasNextPage ? 'empty' : undefined;
+  const searching = deferredSearch.trim() !== '';
+  // Nothing loaded matches the search, yet older entries remain unread: a partial trace, never a zero.
+  const searchHasMore = searching && searchSettled && rows.length === 0 && loaded.length > 0 && Boolean(ledger.hasNextPage);
+  // Same lookups, only the failed idle ones are read again.
+  const itemRetry = lookupRecovery(items);
+  const warehouseRetry = lookupRecovery(warehouses);
+  const lookupFailed = !embedded && (itemRetry.visible || warehouseRetry.visible);
+  const retryLookups = () => {
+    if (items.isError && !items.isFetching) void items.refetch();
+    if (warehouses.isError && !warehouses.isFetching) void warehouses.refetch();
+  };
   const filtered = Boolean(itemId || warehouseId || from || to || documentId || (!fixedProject && projectId));
 
   const body = (
     <>
+      {lookupFailed && (
+        <ListState variant="error" quiet className="mb-2" title={t('ledger.lookupFailed', "Couldn't load the item and warehouse choices")}
+          retrying={itemRetry.retrying || warehouseRetry.retrying} retryLabel={t('actions.retry')} onRetry={retryLookups} />
+      )}
       {state === 'loading' && <ListState variant="loading" rows={6} framed />}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')}
-          onRetry={() => { void ledger.refetch(); void items.refetch(); void warehouses.refetch(); }} />
+          onRetry={() => { if (!ledger.isFetching) void ledger.refetch(); }} />
       )}
       {state === 'empty' && <ListState variant="empty" icon="folder" title={t(filtered ? 'ledger.states.noMatch' : 'ledger.states.empty')} sub={t(filtered ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')} />}
       {state === undefined && (
         <>
+          {searchHasMore ? !ledger.isFetchNextPageError && (
+            <ListState variant="partial" className="p-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:text-center"
+              title={t('ledger.searchNoneLoaded', { count: loaded.length, defaultValue: 'No matches in the {{count}} entries loaded so far' })}
+              sub={t('ledger.searchNoneLoadedSub', 'Older entries are available.')}
+              action={{ label: t('ledger.loadMore'), loading: ledger.isFetchingNextPage, onClick: () => { if (!ledger.isFetchingNextPage) void ledger.fetchNextPage(); } }} />
+          ) : (
           <DataTable<StockLedgerRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
             groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`, r.kind) : r.warehouseCode)}
             groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
-            emptyTitle={t(filtered || search.trim() ? 'ledger.states.noMatch' : 'ledger.states.empty')}
-            emptySub={t(filtered || search.trim() ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')}
+            emptyTitle={searching ? t('ledger.states.noSearchMatch', 'No entries match your search') : t(filtered ? 'ledger.states.noMatch' : 'ledger.states.empty')}
+            emptySub={searching ? t('ledger.states.noSearchMatchSub', 'Check the spelling or search another document, item or warehouse.') : t(filtered ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')}
             total={rows.length}
             paginateRows
             pagination={{ page, pageSize, allowEmpty: Boolean(ledger.hasNextPage), pageCount: loadedPages + (ledger.hasNextPage ? 1 : 0), onPageChange: setPage,
-              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}}–{{to}} of {{total}} loaded' }) : undefined,
+              rangeLabel: ledger.hasNextPage ? (range) => t('ledger.showingLoaded', { ...range, defaultValue: 'Showing {{from}} to {{to}} of {{total}} loaded' }) : undefined,
               onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
             footerNote={ledger.hasNextPage ? t('ledger.moreAvailable', 'More entries are available') : undefined} />
+          )}
           {!ledger.hasNextPage && <p className="mt-3 text-center text-sm text-muted-foreground">{t('ledger.end', { count: total })}</p>}
           {ledger.isFetchNextPageError && (
             /* C1: a failed next page must not leave the trace looking complete. */
@@ -216,7 +242,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
                 title={t('ledger.loadMoreFailed', "Couldn't load more entries")}
                 sub={t('states.errorSub')}
                 retryLabel={t('actions.retry')}
-                onRetry={() => void ledger.fetchNextPage()}
+                onRetry={() => { if (!ledger.isFetchingNextPage) void ledger.fetchNextPage(); }}
               />
             </div>
           )}
@@ -238,13 +264,13 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     <ListPage sectionNavigation={<StockTabs />}
       title={t('ledger.title')}
       count={total}
-      countLine={ledger.data ? t(ledger.hasNextPage ? 'ledger.countLoaded' : 'ledger.countLine', { count: rows.length,
+      countLine={ledger.data && !ledger.isError && searchSettled && !searchHasMore ? t(ledger.hasNextPage ? 'ledger.countLoaded' : 'ledger.countLine', { count: rows.length,
         defaultValue: ledger.hasNextPage ? '{{count}} ledger entries loaded' : '{{count}} ledger entries' }) : undefined}
       searchConfig={{
         value: search, onChange: setSearch,
         placeholder: t('ledger.columns.document'),
         ariaLabel: t('ledger.columns.document'),
-        module: 'stock', searchSurface: 'stock-ledger', resultCount: rows.length,
+        module: 'stock', searchSurface: 'stock-ledger', resultCount: total,
       }}
       filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setParams((p) => {
         const n = new URLSearchParams(p);

@@ -8,17 +8,20 @@ import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
+import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 
-const { master, documents, project } = vi.hoisted(() => ({
+const { master, documents, project, orgFx } = vi.hoisted(() => ({
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn() },
-  documents: { create: vi.fn(), issuableWorkItems: vi.fn(), issueLines: vi.fn() },
-  project: { list: vi.fn() },
+  documents: { create: vi.fn(), issuableWorkItems: vi.fn(), issueLines: vi.fn(), issueLinesPage: vi.fn() },
+  project: { list: vi.fn(), searchPickerOptions: vi.fn(), getWithRefs: vi.fn(), identitiesByIds: vi.fn() },
+  orgFx: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, documents }, project } }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => orgFx.current }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
@@ -58,20 +61,25 @@ const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = r
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
+  orgFx.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
   master.listUnits.mockResolvedValue([unit, metre]);
   master.listItems.mockResolvedValue([item, { ...item, id: 'i2', code: 'CAB', name: 'Cable 4mm', unit_id: 'u2' }]);
   master.listWarehouses.mockResolvedValue([wh('w1', 'SITE-A'), wh('w2', 'SITE-B')]);
   master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
-  project.list.mockResolvedValue([{ id: 'p1', name: 'Tower A' }]);
+  project.searchPickerOptions.mockResolvedValue({ rows: [{ id: 'p1', name: 'Tower A', short_name: null, code: 'TA-1' }], hasMore: false });
+  project.identitiesByIds.mockResolvedValue([{ id: 'p1', name: 'Tower A', short_name: null }]);
   documents.issuableWorkItems.mockResolvedValue([{ id: 'b1', line_no: 1, item_code: 'W-1', description: 'Slab pour', unit: 'm3' }]);
   documents.issueLines.mockResolvedValue([]);
+  documents.issueLinesPage.mockResolvedValue({ rows: [], hasMore: false, nextCursor: null });
   documents.create.mockResolvedValue('doc-1');
 });
 
+const serveLines = (rows: unknown[]) => documents.issueLinesPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: f.ids ? (rows as Array<{ id: string }>).filter((r) => f.ids!.includes(r.id)) : rows, hasMore: false, nextCursor: null }));
+
 async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Cement 50kg/) {
-  await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
-  await userEvent.selectOptions(screen.getByLabelText(/^Project/), 'p1');
-  await userEvent.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+  await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+  await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
+  await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), search);
   await userEvent.click(await screen.findByRole('option', { name: option }));
@@ -86,13 +94,31 @@ describe('StockMovementForm', () => {
   });
 
   it('#2612 citing an issue line prefills the work order that issue was for', async () => {
-    documents.issueLines.mockResolvedValue([{ id: 'il1', item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name: 'Cement', unit: { code: 'bag' } }, boq: null,
+    serveLines([{ id: 'il1', item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name: 'Cement', unit: { code: 'bag' } }, boq: null,
       document: { id: 'd1', number: 'ISS-1', occurred_on: '2026-11-01', warehouse_id: 'w1', work_order_id: 'wo-7' } }]);
     renderForm('return', 'Admin');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Project/), 'p1');
+    await pickOption(await screen.findByLabelText(/^Project/), /Tower A/);
     expect(screen.getByTestId('cost-attribution-stub')).toHaveAttribute('data-wo', '');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Issue to return/), 'il1');
+    await userEvent.click(await screen.findByRole('combobox', { name: /^Issue to return/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement/ }));
     expect(screen.getByTestId('cost-attribution-stub')).toHaveAttribute('data-wo', 'wo-7');
+  });
+
+  it('#3558 a source line made unavailable before saving is flagged, the save is blocked and the other fields are kept', async () => {
+    const row = { id: 'il1', item_id: 'i1', quantity: '5', boq_item_id: null, item: { code: 'CEM', name: 'Cement', unit: { code: 'bag' } }, boq: null,
+      document: { id: 'd1', number: 'ISS-1', occurred_on: '2026-11-01', warehouse_id: 'w1', work_order_id: null } };
+    // the search still lists the line, but the confirming read of the chosen id no longer does: it was returned in full meanwhile
+    documents.issueLinesPage.mockImplementation(async (f: { ids?: string[] }) => ({ rows: f.ids ? [] : [row], hasMore: false, nextCursor: null }));
+    renderForm('return', 'Admin');
+    await pickOption(await screen.findByLabelText(/^Project/), /Tower A/);
+    await userEvent.click(await screen.findByRole('combobox', { name: /^Issue to return/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Cement/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '2');
+    expect(await screen.findByText(/no longer available to return/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /post stock return/i }));
+    expect(documents.create).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Quantity/)).toHaveValue('2');
+    expect(screen.getByLabelText(/^Project/)).toHaveTextContent('Tower A');
   });
 
   it('AC-STK-030 every field has a label, the item picker finds by code or name, and axe reports no violation', async () => {
@@ -144,9 +170,9 @@ describe('StockMovementForm', () => {
     const user = userEvent.setup();
     renderForm('issue');
     // Native selects take their value from the keyboard in a browser; jsdom has no such behaviour, so selectOptions stands in.
-    await user.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
-    await user.selectOptions(screen.getByLabelText(/^Project/), 'p1');
-    await user.selectOptions(await screen.findByLabelText(/^Work item/), 'b1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickOption(screen.getByLabelText(/^Project/), /Tower A/);
+    await pickOption(await screen.findByLabelText(/^Work item/), /W-1/);
     const picker = screen.getByRole('combobox', { name: /^Item/ });
     await user.tab({ shift: true }); // work item -> back to the item picker (it sits above the work item)
     expect(picker).toHaveFocus();
@@ -192,6 +218,39 @@ describe('StockMovementForm', () => {
       expect(documents.create).toHaveBeenCalledTimes(1);   // the Draft exists: the form never creates it again
       view.unmount();
     }
+  });
+
+  it('shows the organisation currency beside the receiving unit cost and keeps the exact amount in a foreign currency', async () => {
+    orgFx.current = { data: { currency: 'USD', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).toHaveTextContent('USD');
+    expect(cost.parentElement).not.toHaveTextContent('IDR');
+    await userEvent.type(cost, '5.125');
+    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalled());
+    expect(documents.create.mock.calls[0][0].lines[0]).toMatchObject({ itemId: 'i1', quantity: '10', unitCost: '5.125' });
+  });
+
+  it('shows no guessed currency while the organisation currency loads, and keeps the unit cost editable', async () => {
+    orgFx.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    const cost = screen.getByLabelText(/^Unit cost/);
+    expect(cost.parentElement).not.toHaveTextContent(/IDR|USD/);
+    await userEvent.type(cost, '5');
+    expect(cost).toHaveValue('5');
   });
 
   it('FR-STK-015 sends the exact payload as decimal strings with the chosen work item', async () => {
@@ -264,7 +323,7 @@ describe('StockMovementForm', () => {
     master.listItems.mockResolvedValue([{ ...item, tag_id: 'g1' }]);
     master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
     renderForm('receive', 'Engineer');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
     await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
@@ -281,7 +340,7 @@ describe('StockMovementForm', () => {
   async function pickReceiptItem(flagged: boolean) {
     master.listItems.mockResolvedValue([{ ...item, needs_quality_check: flagged }]);
     renderForm('receive', 'Project Manager');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
     await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
     await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
@@ -346,7 +405,7 @@ describe('StockMovementForm', () => {
     renderForm('receive');
     const warehouse = await screen.findByLabelText(/^Warehouse/);
     expect(warehouse).toBeEnabled();
-    await userEvent.selectOptions(warehouse, 'w1');
+    await pickOption(warehouse, /SITE-A/);
     const lines = screen.getByTestId('stock-lines-region');
     expect(within(lines).getByTestId('liststate-loading')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /^Item/ })).not.toBeInTheDocument();
@@ -356,7 +415,7 @@ describe('StockMovementForm', () => {
   it('AC-NBR-033 (F) units failed: the header stays editable and the line editor shows the error with retry', async () => {
     master.listUnits.mockRejectedValueOnce(new Error('boom'));
     renderForm('receive');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     const lines = screen.getByTestId('stock-lines-region');
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
@@ -368,13 +427,13 @@ describe('StockMovementForm', () => {
 
   it('FR-STK-064 a view-as session keeps the page read-only: no submit', async () => {
     renderForm('receive', 'Admin', 'Engineer');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     expect(screen.queryByRole('button', { name: /Post receipt/ })).not.toBeInTheDocument();
   });
 
   it('FR-STK-064 an Admin may post to any warehouse; an unknown kind is a calm empty state', async () => {
     renderForm('receive', 'Admin');
-    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w2');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-B/);
     expect(screen.getByRole('button', { name: 'Post receipt' })).toBeInTheDocument();
   });
 
@@ -387,14 +446,14 @@ describe('StockMovementForm', () => {
 it.each(['yard', 'staging'])('offers destination project work orders for a %s transfer', async (kind) => {
   master.listWarehouses.mockResolvedValue([wh('w1', 'CENTRAL'), { ...wh('w2', 'SITE-B'), kind, project_id: 'p1' }]);
   renderForm('transfer');
-  await userEvent.selectOptions(await screen.findByLabelText(/^To warehouse/), 'w2');
+  await pickOption(await screen.findByLabelText(/^To warehouse/), /SITE-B/);
   expect(screen.getByTestId('cost-attribution-stub')).toHaveAttribute('data-project', 'p1');
 });
 
 it('saves a transfer as a draft so paper can be attached before posting', async () => {
   renderForm('transfer');
-  await userEvent.selectOptions(await screen.findByLabelText(/^From warehouse/), 'w1');
-  await userEvent.selectOptions(screen.getByLabelText(/^To warehouse/), 'w2');
+  await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+  await pickOption(screen.getByLabelText(/^To warehouse/), /SITE-B/);
   await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
   await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
   await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
@@ -417,15 +476,27 @@ describe('StockMovementForm posting guard (#1122 item 4)', () => {
   });
 });
 
-describe('a movement form reads the project list only where the kind picks a project', () => {
-  it('a transfer never reads the projects; an issue does', async () => {
+describe('a movement form reads projects only when the project picker is opened', () => {
+  it('an issue reads no project until its picker opens, then one bounded search; a transfer never does', async () => {
     renderForm('transfer');
     await screen.findByLabelText(/^From warehouse/);
     await waitFor(() => expect(master.listItems).toHaveBeenCalled());
-    expect(project.list).not.toHaveBeenCalled();
+    expect(project.searchPickerOptions).not.toHaveBeenCalled();
   });
-  it('an issue reads them for its project picker', async () => {
+  it('an issue searches Ongoing projects only, one page, when its picker opens', async () => {
     renderForm('issue');
-    await waitFor(() => expect(project.list).toHaveBeenCalledOnce());
+    expect(project.searchPickerOptions).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByLabelText(/^Project/));
+    await waitFor(() => expect(project.searchPickerOptions).toHaveBeenCalledWith({ query: '', offset: 0, statuses: ['Ongoing Project'] }));
+  });
+  it('#3556 a transfer cannot be sent to its own location, even after the source changes', async () => {
+    renderForm('transfer', 'Admin');
+    await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByLabelText(/^To warehouse/));
+    expect(screen.queryByRole('option', { name: /SITE-A/ })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('option', { name: /SITE-B/ }));
+    await pickOption(screen.getByLabelText(/^From warehouse/), /SITE-B/);
+    expect(screen.getByLabelText(/^To warehouse/)).not.toHaveTextContent('SITE-B');
   });
 });
+

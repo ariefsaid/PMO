@@ -1,6 +1,6 @@
 // @e2e-isolation: serial — turns the org-wide built-in roles setting on, gives the seeded Engineer a built-in role and sets the org's material-request chain; restores all three (try/finally).
 import { test, expect, type Page } from '@playwright/test';
-import { signIn, pinEnglishLocale } from '../helpers';
+import { signIn, pinEnglishLocale, pickComboboxOption, exactly } from '../helpers';
 import { ORG_ID, need, serviceClient } from '../support/jobFixtures';
 import { mrqSetup, submittedRequest } from '../support/mrqJobFixture';
 import { runSuffix, userClient } from '../support/stockFixture';
@@ -18,7 +18,7 @@ async function decide(page: Page, email: string, requestUrl: string, source?: st
   await page.goto(requestUrl);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-  if (source) await dialog.getByLabel(/warehouse the material leaves from/i).selectOption({ label: source });
+  if (source) await pickComboboxOption(dialog, page, /warehouse the material leaves from/i, exactly(source.split(' · ').slice(1).join(' · ')));
   await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }

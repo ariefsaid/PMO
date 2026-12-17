@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useTranslation } from 'react-i18next';
+import { trackFormClosed, trackFormOutcome, trackFormStarted } from '@/src/lib/analytics';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -67,6 +68,9 @@ export interface SubmitError {
 export interface EntityFormModalProps {
   open: boolean;
   title: string;
+  /** Optional reviewed analytics identifiers for an explicit user cancellation. */
+  formSurface?: string;
+  module?: string;
   /**
    * @deprecated No sentence sits under a form title (screen rule "Words"): it no longer renders there. ~60
    * callers still pass one and some carry real consequences ("creates a draft for a second person to approve"),
@@ -126,6 +130,8 @@ export interface EntityFormModalProps {
 export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   open,
   title,
+  formSurface,
+  module,
   subtitle,
   submitLabel,
   cancelLabel,
@@ -153,6 +159,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   const saveErrorRef = useRef<HTMLDivElement>(null);
 
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const cancellationReportedRef = useRef(false);
   // Bumped on every submit attempt. The ONLY thing allowed to move focus to an invalid
   // field (see the header note: blur-surfaced errors must not).
   const [submitSeq, setSubmitSeq] = useState(0);
@@ -166,12 +173,31 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   // tried to save, the field's own inline error is the whole story.
   const showSummary = hasSummary && submitSeq > 0;
 
+  useEffect(() => {
+    if (!open) cancellationReportedRef.current = false;
+  }, [open]);
+
+  // Eligible start and unexplained exit (#3584). Analytics only: no form behaviour depends on it.
+  useEffect(() => {
+    if (!open || !formSurface || !module) return;
+    trackFormStarted(formSurface, module);
+    return () => trackFormClosed(formSurface, module);
+  }, [open, formSurface, module]);
+
+  const closeAsCancelled = useCallback(() => {
+    if (!cancellationReportedRef.current && formSurface && module) {
+      cancellationReportedRef.current = true;
+      trackFormOutcome(formSurface, module, 'cancelled');
+    }
+    onClose();
+  }, [formSurface, module, onClose]);
+
   // Intercept a close request: while loading => ignore; dirty => confirm; else close.
   const requestClose = useCallback(() => {
     if (loading) return;
     if (dirty) setConfirmDiscard(true);
-    else onClose();
-  }, [loading, dirty, onClose]);
+    else closeAsCancelled();
+  }, [loading, dirty, closeAsCancelled]);
 
   // AC-A11Y-MODAL-001: background inert while open (the library hides siblings of its own
   // portal; the app shell is a different subtree, so it is made inert here).
@@ -325,7 +351,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
                           <p className="text-control">{visibleSaveError.action}</p>
                         )}
                         <p className="text-control text-muted-foreground">
-                          {t('entityForm.nothingSaved', 'Nothing was saved: your entries are still here.')}
+                          {/* The key keeps its old name: check:i18n refuses a new key in common.json. The line says only what the modal knows. */}
+                          {t('entityForm.nothingSaved', 'Your entries are still here.')}
                         </p>
                       </div>
                     </div>
@@ -404,7 +431,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
         cancelLabel={discardCopy?.cancelLabel ?? t('entityForm.keepEditing', 'Keep editing')}
         onConfirm={() => {
           setConfirmDiscard(false);
-          onClose();
+          closeAsCancelled();
         }}
         onCancel={() => setConfirmDiscard(false)}
       />

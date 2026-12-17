@@ -10,7 +10,7 @@ import { PM_ID } from "./support/jobFixtures";
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey } from './helpers';
+import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -69,7 +69,7 @@ test('AC-SCWO-013 an expense claim names its work order and discipline on the sa
   await signIn(page, 'pm@acme.test');
   await page.goto('/expenses/new');
   await page.getByRole('textbox', { name: 'Title' }).fill(`${tag} cable ties`);
-  await page.getByLabel('Project').selectOption({ label: tag });
+  await pickComboboxOption(page, page, /^Project/, exactly(tag), tag);
   await page.getByLabel('Budget category').selectOption({ index: 1 });
 
   await page.getByRole('combobox', { name: 'Work order' }).click();

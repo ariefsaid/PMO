@@ -47,7 +47,7 @@ export const OwnershipDomainsPanel: React.FC<OwnershipDomainsPanelProps> = ({ qu
       </h4>
       <div data-testid="integrations-tier-list">
       {query?.isPending ? (
-        <div className="rounded-lg border border-border bg-card">
+        <div className="rounded-card border border-border bg-card">
           <p className="px-4 pt-4 text-sm text-muted-foreground" role="status">
             {t('uxs07.ownershipLoading', 'Checking which information is updated automatically…')}
           </p>
@@ -65,7 +65,7 @@ export const OwnershipDomainsPanel: React.FC<OwnershipDomainsPanelProps> = ({ qu
         </div>
       ) : ownershipRows.length === 0 ? (
         <div className="flex flex-col gap-3.5">
-          <div className="rounded-lg border border-border bg-card" data-testid="ownership-empty">
+          <div className="rounded-card border border-border bg-card" data-testid="ownership-empty">
             <ListState
               variant="empty"
               title={t('uxs07.ownershipEmpty', 'No information is set to update automatically')}

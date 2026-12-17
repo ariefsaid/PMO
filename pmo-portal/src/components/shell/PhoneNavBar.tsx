@@ -12,7 +12,7 @@ import { useApprovalsEntryOffered } from '@/src/hooks/useWaitingForYou';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { FEATURE_ENV_DEFAULT, type OrgFeatureKey } from '@/src/lib/features';
 import { UserRole } from '@/types';
-import { visibleNavItems, type NavItem } from './Rail';
+import { visibleNavItems, type NavItem } from './navVisibility';
 import { usePermission } from '@/src/auth/usePermission';
 import { PHONE_DESTINATION_SLOTS, ROLE_PHONE_DESTINATIONS } from './navigationOrder';
 
@@ -111,7 +111,7 @@ const PhoneNavBarContent: React.FC<PhoneNavBarProps & { hasEligibleDecisions: bo
   };
   const itemClass = (active: boolean) =>
     cn(
-      'touch-target flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1',
+      'touch-target flex min-h-[44px] min-w-[44px] py-1 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1',
       'text-control font-medium leading-tight transition-colors',
       'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       active
@@ -126,11 +126,11 @@ const PhoneNavBarContent: React.FC<PhoneNavBarProps & { hasEligibleDecisions: bo
       aria-label={t('nav.label', 'Phone navigation')}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex h-14 max-w-[560px] items-stretch gap-0.5 px-1">
+      <ul className="mx-auto flex min-h-14 flex-wrap max-w-[560px] items-stretch gap-0.5 px-1">
         {destinations.map((destination) => {
           const active = isActive(pathname, destination.to);
           return (
-            <li key={destination.to} className="flex min-w-0 flex-auto">
+            <li key={destination.to} className="flex min-w-min flex-auto">
               <Link to={destination.to} className={itemClass(active)} aria-current={active ? 'page' : undefined}>
                 <span className="relative inline-flex" data-testid="phone-nav-icon">
                   <Icon name={destination.icon} className="size-[18px]" />
@@ -141,13 +141,13 @@ const PhoneNavBarContent: React.FC<PhoneNavBarProps & { hasEligibleDecisions: bo
             </li>
           );
         })}
-        <li className="flex min-w-0 flex-auto">
+        <li className="flex min-w-min flex-auto">
           <button type="button" onClick={onOpenSearch} className={itemClass(false)}>
             <Icon name="search" className="size-[18px]" />
             <span>{t('nav.search', 'Search')}</span>
           </button>
         </li>
-        <li className="flex min-w-0 flex-auto">
+        <li className="flex min-w-min flex-auto">
           <button type="button" onClick={onOpenMore} data-drawer-toggle aria-expanded={moreOpen} className={itemClass(false)}>
             <Icon name="menu" className="size-[18px]" />
             <span>{t('nav.more', 'More')}</span>

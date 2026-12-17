@@ -2,10 +2,11 @@
 /** JOB-PU12 — an item flagged "needs quality check" arrives (10 units); the storekeeper must say how many passed and how many were rejected:
  *  accept 8, reject 2 with a note. Stock on hand rises by 8, and the receipt shows 2 rejected. */
 import { test, expect } from '@playwright/test';
+import { exactly, pickComboboxOption } from './helpers';
 import { serviceClient, runId, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, label } from './support/jobStock';
+import { chooseItem } from './support/jobStock';
 
 test.setTimeout(180_000);
 
@@ -33,7 +34,7 @@ test('JOB-PU12 receiving 10 of a flagged item as 8 passed and 2 rejected puts 8 
     await expect(page).toHaveURL(/\/stock\/new\/receive$/);
     const form = page.getByTestId('stock-movement-form');
     await expect(form).toBeVisible();
-    await form.getByLabel(/^Warehouse/).selectOption({ label: label(warehouse) });
+    await pickComboboxOption(form, page, /^Warehouse/, exactly(warehouse.name));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('10');
     await page.getByLabel(/^Unit cost/).fill('25');

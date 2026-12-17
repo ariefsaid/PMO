@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 import { e2eDbContainer, need, ok, ORG_ID } from './jobFixtures';
 import { openContractWork } from './contractWork';
+import { chooseOptionById } from '../helpers';
 
 export interface BillingFixture {
   companyId: string; projectId: string; boqId: string; workOrderId: string; workOrderNumber: string; entryId: string; documentId: string; documentTitle: string;
@@ -78,7 +79,7 @@ export async function raiseClaimAndOpen(page: import('@playwright/test').Page, f
   await openContractWork(page, `/projects/${fx.projectId}/contract`);
   await page.getByRole('button', { name: /new claim|tagihan baru/i }).click();
   const form = page.getByRole('dialog');
-  await form.getByLabel(/^(Bills|Menagih)$/i).selectOption(fx.workOrderId);
+  await chooseOptionById(form, page, /^(Bills|Menagih)$/i, fx.workOrderId, fx.workOrderNumber);
   await form.getByLabel(/SURVEY/).fill(qty);
   await form.getByRole('button', { name: /create claim|buat tagihan/i }).click();
   // The next dialog asks for the evidence document; leave it — the stages are what these journeys are about.

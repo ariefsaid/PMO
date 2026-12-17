@@ -32,6 +32,7 @@ vi.mock('@/src/hooks/useOrgId', () => ({ useOrgId: () => 'org-1', useOptionalOrg
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useModuleOn: () => true }));
 vi.mock('@/src/hooks/moduleGate', () => ({ useEnabledOffWhenModuleOff: (on: boolean) => on }));
 vi.mock('@/src/lib/db/approvalsInbox', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/db/approvalsInbox')>()), readApprovalsInbox: h.read }));
+vi.mock('@/src/lib/repositories/shellRepositories', async () => ({ shellRepositories: (await import('@/src/lib/repositories')).repositories }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     procurement: { list: h.own.procurements },
@@ -42,7 +43,8 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { waitingForMe: h.own.material } }));
-vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: { visible: h.own.leave, settings: async () => ({ enabled: true }) } }));
+vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: { visible: h.own.leave } }));
+vi.mock('@/src/lib/repositories/leaveSettings', () => ({ leaveSettingsRepository: { settings: async () => ({ enabled: true }) } }));
 vi.mock('@/src/lib/repositories/medicalRelease', () => ({ medicalReleaseRepository: { visible: h.own.medical, canEnter: h.own.canEnter } }));
 vi.mock('@/src/hooks/useWaitingDecisions', async () => vi.importActual('@/src/hooks/useWaitingDecisions'));
 vi.mock('@/src/lib/db/waitingDecisions', async (importOriginal) => ({

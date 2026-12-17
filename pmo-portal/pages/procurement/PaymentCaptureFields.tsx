@@ -1,7 +1,8 @@
-import React from 'react';
+import { FormReference } from '@/src/components/blocks/form';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import type { ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import { formatMoneyInputValue } from '@/src/lib/format';
 import { vendorInvoiceIdentityAccessibleLabel, type VendorInvoiceContext } from '@/src/components/procurement/vendorInvoiceIdentityLabels';
@@ -26,12 +27,33 @@ export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
   formId, invoices, invoiceIdentityContext, paymentBillRequired, odooProcurement, invoiceId, billError, onSelect, onOutstandingAmount,
 }) => {
   const { t } = useTranslation();
+  // The same eligible bills, labels and the not-payable rule as before; only the control is the shared searchable picker.
+  const invoiceOptions: ComboboxOption[] = invoices.map((inv) => {
+    const label = vendorInvoiceIdentityAccessibleLabel({
+      t,
+      referenceNumber: inv.reference_number,
+      viNumber: inv.vi_number,
+      invoiceDate: inv.invoice_date,
+      context: invoiceIdentityContext ?? { state: 'unavailable' },
+    });
+    // FR-OPP-044: a bill whose total Odoo computed differently is not payable until a person has checked it in Odoo.
+    const needsAttention = odooProcurement && Boolean((inv as { erp_attention?: string | null }).erp_attention);
+    return needsAttention
+      ? { value: inv.id, label: `${label} — ${t('procurement:odoo.billCheckFirst', 'check in Odoo first')}`, disabled: true }
+      : { value: inv.id, label };
+  });
+  const optionsRef = useRef(invoiceOptions);
+  optionsRef.current = invoiceOptions;
+  const optionsKey = invoiceOptions.map((o) => `${o.value}\u0000${o.label}\u0000${o.disabled ? 1 : 0}`).join('|');
+  const loadInvoiceOptions = useCallback(async () => optionsRef.current, [optionsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
       <div className="flex flex-col gap-1">
-        <SelectField
+        <Combobox
           id={`${formId}-invoice`}
           label={<>{t('procurementDetail.paymentLinksToInvoice', 'Links to invoice')} {!paymentBillRequired && <span className="font-normal">({t('procurementDetail.vendorInvoice.optional', 'optional')})</span>}</>}
-          value={invoiceId}
+          noun="invoice"
+          value={invoiceId || null}
+          selectedOption={invoiceId ? invoiceOptions.find((o) => o.value === invoiceId) ?? null : null}
           onChange={(next) => {
             onSelect(next);
             // DD-VPAY-10: the bill's mirrored ERP outstanding is the default amount — what we
@@ -46,34 +68,22 @@ export const PaymentCaptureFields: React.FC<PaymentCaptureFieldsProps> = ({
               }
             }
           }}
-          data-testid="payment-invoice-select"
+          clearable
+          onClear={() => onSelect('')}
           placeholder={t('procurementDetail.noInvoiceSelected', '— none —')}
-          options={invoices.map((inv) => {
-            const label = vendorInvoiceIdentityAccessibleLabel({
-              t,
-              referenceNumber: inv.reference_number,
-              viNumber: inv.vi_number,
-              invoiceDate: inv.invoice_date,
-              context: invoiceIdentityContext ?? { state: 'unavailable' },
-            });
-            // FR-OPP-044: a bill whose total Odoo computed differently is not payable until a person has checked it in Odoo.
-            const needsAttention = odooProcurement && Boolean((inv as { erp_attention?: string | null }).erp_attention);
-            return needsAttention
-              ? { value: inv.id, label: `${label} — ${t('procurement:odoo.billCheckFirst', 'check in Odoo first')}`, disabled: true }
-              : { value: inv.id, label };
-          })}
+          loadOptions={loadInvoiceOptions}
         />
         {invoiceId && (() => {
           const selected = invoices.find((inv) => inv.id === invoiceId);
           return selected ? (
-            <div data-testid="payment-selected-invoice-identity" className="mt-1 min-w-0 rounded-md border border-border/60 bg-muted/30 p-2">
+            <FormReference compact data-testid="payment-selected-invoice-identity" className="mt-1">
               <VendorInvoiceIdentity
                 referenceNumber={selected.reference_number}
                 viNumber={selected.vi_number}
                 invoiceDate={selected.invoice_date}
                 context={invoiceIdentityContext ?? { state: 'unavailable' }}
               />
-            </div>
+            </FormReference>
           ) : null;
         })()}
         <FieldError id={`${formId}-invoice-error`}>{billError}</FieldError>

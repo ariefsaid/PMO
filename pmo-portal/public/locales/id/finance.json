@@ -1,5 +1,8 @@
 {
-  "receiptActivity": { "description": "Tanggal yang tersedia pada catatan ini.", "date": "Tanggal pembayaran" },
+  "receiptActivity": {
+    "description": "Tanggal yang tersedia pada catatan ini.",
+    "date": "Tanggal pembayaran"
+  },
   "budgetCategoryCount_one": "{{count}} kategori anggaran",
   "budgetCategoryCount_other": "{{count}} kategori anggaran",
   "invoice": {
@@ -107,6 +110,10 @@
     "clear": "Hapus pilihan"
   },
   "receivables": {
+    "customerReceiptReference": "{{customer}} · penerimaan {{reference}}",
+    "customerMatchNumber": "{{customer}} · pilihan {{number}}",
+    "customerNameMatches": "{{customer}} · semua pelanggan yang cocok",
+    "customerFilterUnavailable": "Pelanggan tidak tersedia",
     "reviewInvoice": "Tinjau invoice",
     "invoiceCount": "{{count}} tagihan",
     "paymentCount": "{{count}} pembayaran diterima",
@@ -1197,6 +1204,8 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "filterOwner": "Menunggu",
+    "filterOverdue": "Lewat target",
     "claimCount": "Klaim",
     "claimSteps": "Tahap klaim",
     "title": "Papan penagihan",
@@ -1220,10 +1229,12 @@
     "empty": "Tidak ada klaim untuk ditampilkan",
     "emptySub": "Klaim muncul di sini setelah memiliki langkah penagihan. Buka klaim di tab Kontrak proyek, lalu tambahkan langkahnya.",
     "entryLink": "Papan penagihan",
-    "columnTotal": "Total {{amount}}"
+    "columnTotal": "Total {{amount}}",
+    "countLine_other": "{{count}} klaim",
+    "countLine_one": "{{count}} klaim"
   },
   "billingPlan": {
-    "countLine": "{{count}} kandidat penagihan",
+    "countLine_other": "{{count}} baris untuk ditagih",
     "title": "Rencana penagihan",
     "entryLink": "Rencana penagihan",
     "statement": "Hanya kandidat. Tidak ada yang membuat klaim atau invoice dari sini.",
@@ -1262,7 +1273,10 @@
       "target": "Target bulanan bawaan",
       "targetHelp": "Kosongkan jika tidak ada target.",
       "currency": "Mata uang",
-      "currencyNeeded": "Target memerlukan mata uang tiga huruf.",
+      "currencyNeeded": "Mata uang belum dimuat. Tunggu, lalu simpan.",
+      "currencyLoading": "Mata uang sedang dimuat. Anda bisa mengisi target; penyimpanan menunggu.",
+      "currencyUnavailable": "Mata uang tidak dapat dimuat. Target Anda tetap ada di form.",
+      "currencyRetry": "Coba lagi",
       "monthTarget": "Target untuk {{month}}",
       "monthTargetHelp": "Menggantikan target bawaan untuk bulan ini. Kosong memakai target bawaan.",
       "badAmount": "Masukkan jumlah nol atau lebih.",
@@ -1287,7 +1301,8 @@
     "overLimit_one": "Melewati batas {{count}} hari",
     "overLimit_other": "Melewati batas {{count}} hari",
     "overCount_one": "{{count}} baris melewati batas hari",
-    "overCount_other": "{{count}} baris melewati batas hari"
+    "overCount_other": "{{count}} baris melewati batas hari",
+    "countLine_one": "{{count}} baris untuk ditagih"
   },
   "workOrderReference": "$t(common:terms.clientWorkOrder)",
   "invoiceProject": {

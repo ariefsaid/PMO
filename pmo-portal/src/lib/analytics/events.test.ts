@@ -106,3 +106,15 @@ describe('AC-PHO-043 business events are pre-registered with a facade producer (
     expect(EVENT_PRODUCERS[event as keyof typeof EVENT_PRODUCERS]).toEqual({ producer, kind: 'facade' });
   });
 });
+
+describe('search and form outcome events have facade producers', () => {
+  it.each([
+    ['search_outcome', 'trackSearchOutcome'],
+    ['search_result_selected', 'trackSearchResultSelected'],
+    ['search_retried', 'trackSearchRetried'],
+    ['form_outcome', 'trackFormOutcome'],
+    ['form_retried', 'trackFormRetried'],
+  ])('%s -> %s', (event, producer) => {
+    expect(EVENT_PRODUCERS[event as keyof typeof EVENT_PRODUCERS]).toEqual({ producer, kind: 'facade' });
+  });
+});

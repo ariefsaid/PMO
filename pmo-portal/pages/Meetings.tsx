@@ -52,7 +52,7 @@ const Meetings: React.FC = () => {
   const showArchived = values.archived === '1';
   const search = values.q;
 
-  const { data, total: exactTotal, isPartial, isPending, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = useMeetingsPages({
+  const { data, total: exactTotal, isPartial, isPending, isError, isPlaceholderData, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = useMeetingsPages({
     projectId: !projectFilter || projectFilter === 'All' ? undefined : projectFilter,
     search: search.trim() || undefined,
     includeArchived: showArchived,
@@ -64,6 +64,14 @@ const Meetings: React.FC = () => {
   // A search whose full-text leg failed loaded only the substring matches: an exact count would
   // promise rows this list cannot reach, so the pager uses "x loaded, more available" instead.
   const total = !isPlaceholderData && !isPartial ? exactTotal : undefined;
+  const count = data && !isPending && !isError && !isPlaceholderData && !isPartial
+    ? total ?? (!hasNextPage ? rows.length : undefined)
+    : undefined;
+  const countLine = count === 1
+    ? tMeetings('list.oneMeeting', '1 meeting')
+    : data && !isPartial && !isPlaceholderData && total === undefined && hasNextPage
+      ? tMeetings('list.loadedCount', { count: rows.length, defaultValue: '{{count}} meetings loaded, more available' })
+      : undefined;
   // A filter/search change keeps the PREVIOUS query's rows on screen (placeholderData in the
   // hook). A kept-previous EMPTY result says nothing about the new query — e.g. right after Clear
   // filters it would read as "No meetings yet" — so the body shows loading until it lands.
@@ -73,7 +81,10 @@ const Meetings: React.FC = () => {
     list: 'meetings',
     contentReady: !isPending && !isError && !isPlaceholderData,
   });
-  const { data: projects } = useProjectPickerOptions();
+  const projectQuery = useProjectPickerOptions();
+  const projects = projectQuery.data;
+  const retryingProjects = projectQuery.isFetching && (projectQuery.isError || (projectQuery.isPending && projectQuery.isFetched));
+  const projectReadFailed = projectQuery.isError || retryingProjects;
   const { archive, restore, remove } = useMeetingMutations();
   const [archiveTarget, setArchiveTarget] = useState<MeetingListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MeetingListItem | null>(null);
@@ -85,17 +96,23 @@ const Meetings: React.FC = () => {
     () => sortProjectOptions(projects ?? []).map((p) => ({ value: p.id, label: projectDisplayName(p) })),
     [projects],
   );
-  const filterDefs = useMemo(
-    () => meetingFilterDefs(t, projectOptions, projectFilter, Boolean(projects)),
-    [t, projectOptions, projectFilter, projects],
-  );
+  const filterDefs = useMemo(() => {
+    // The meeting already carries its project. Keep that name while the choices are unresolved.
+    const known = projectFilter && (!projects || projectReadFailed)
+      ? rows.find((row) => row.project?.id === projectFilter)?.project
+      : null;
+    const unresolved = known ? projectDisplayName(known) : projectQuery.isError
+      ? tMeetings('filters.nameUnavailable', 'Name unavailable')
+      : tMeetings('filters.loadingName', 'Loading name…');
+    return meetingFilterDefs(t, projectOptions, projectFilter, Boolean(projects) && !projectReadFailed, unresolved);
+  }, [t, tMeetings, projectOptions, projectFilter, projects, projectReadFailed, projectQuery.isError, rows]);
 
   // Filter/search state changes keep the previous rows on screen (placeholderData in the hook),
   // so 'loading' (which also hides the toolbar) is only the true first load; a kept-previous empty
   // result is `awaitingRows` — a body-only skeleton with the toolbar left mounted.
   const state: 'loading' | 'empty' | 'error' | undefined = isPending
     ? 'loading'
-    : isError || !data
+    : (isError && !isFetchNextPageError) || !data
       ? 'error'
       : awaitingRows
         ? undefined
@@ -194,13 +211,14 @@ const Meetings: React.FC = () => {
 
   return (
     <ListPage
+      resultsPending={isPlaceholderData}
       title={t('meetings.title', 'Meetings')}
-      count={data && !isPending && !isError && !isPlaceholderData && !isPartial ? (total ?? (!hasNextPage ? rows.length : undefined)) : undefined}
-      countLine={data && !isPartial && !isPlaceholderData && total === undefined && hasNextPage ? tMeetings('list.loadedCount', { count: rows.length, defaultValue: '{{count}} meetings loaded, more available' }) : undefined}
-      total={((search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total) ?? '…'}
+      count={count}
+      countLine={countLine}
+      total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (
-          <Button variant="primary" onClick={() => openRecord('/meetings/new')}>
+          <Button variant="primary" onClick={() => openRecord('/meetings/new')} data-list-return-focus="meetings:new">
             <Icon name="plus" />
             {t('meetings.actions.new', 'New meeting')}
           </Button>
@@ -228,7 +246,8 @@ const Meetings: React.FC = () => {
         ariaLabel: tMeetings('filters.showArchived', 'Show archived'),
         semantics: 'toggle',
       }}
-      filterBuilder={(
+      filterBuilderPending={!projectFilter && !projects && projectQuery.isPending && !retryingProjects}
+      filterBuilder={(projectFilter || projects) && (
         <ListFilterChips
           defs={filterDefs}
           values={{ project: projectFilter }}
@@ -250,6 +269,10 @@ const Meetings: React.FC = () => {
       desktopToolbarTestId="meetings-toolbar-row"
       mobileCountTestId="meetings-mobile-count"
     >
+      {projectReadFailed && (
+        <ListState quiet variant="error" title={tMeetings('filters.loadError', "Couldn't load the project filter")}
+          retrying={retryingProjects} onRetry={() => void projectQuery.refetch()} />
+      )}
       {(state === 'loading' || (state === undefined && awaitingRows)) && (
         <ListState variant="loading" shape="table" columns={6} rows={6} framed />
       )}
@@ -299,6 +322,7 @@ const Meetings: React.FC = () => {
           total={total}
           hasMore={Boolean(hasNextPage) && !isPlaceholderData}
           isLoadingMore={isFetchingNextPage}
+          loadMoreError={isFetchNextPageError ? { title: tMeetings('list.loadMoreFailed', "Couldn't load more meetings") } : undefined}
           onLoadMore={() => void fetchNextPage()}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('meetings.table.emptyTitle', 'No meetings match')}

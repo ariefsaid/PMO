@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { serviceClient, need, ok, runId } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { jobRoleUser } from './support/jobRole';
+import { pickComboboxOption, exactly } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -53,7 +54,7 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
     // The equipment rental check ("Check invoice") is the same job: the equipment officer must be able to run it.
     await page.goto('/equipment/availability');
     await page.getByRole('button', { name: 'Rental invoice check' }).click();
-    await page.getByLabel('Rented machine').selectOption(asset.id);
+    await pickComboboxOption(page, page, /^Rented machine/, exactly(`000-${tag}`.slice(0, 40)), `000-${tag}`.slice(0, 40));
     await page.getByLabel('Invoice period from').fill('2026-09-01');
     await page.getByLabel('Invoice period to').fill('2026-09-30');
     await page.getByLabel('Vendor invoice amount').fill('30000.00');
@@ -95,7 +96,7 @@ test('AC-VBJR-006 with prices hidden the equipment officer is shown prices and r
     await officer.signIn(page);
     await page.goto('/equipment/availability');
     await page.getByRole('button', { name: 'Rental invoice check' }).click();
-    await page.getByLabel('Rented machine').selectOption(asset.id);
+    await pickComboboxOption(page, page, /^Rented machine/, exactly(`000-${tag}`.slice(0, 40)), `000-${tag}`.slice(0, 40));
     await page.getByLabel('Invoice period from').fill('2026-09-01');
     await page.getByLabel('Invoice period to').fill('2026-09-30');
     await page.getByLabel('Vendor invoice amount').fill('30000.00');

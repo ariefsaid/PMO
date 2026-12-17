@@ -401,7 +401,7 @@ const Projects: React.FC = () => {
             compactRows
             mobileCardTitle={mobileCardTitle}
             mobileCardDetails={mobileCardDetails}
-            cardBelow={1120}
+            cardBelow={900}
             rowKey={(p) => p.id}
             rowTarget={(p) => p.id}
             tableId="projects-list"
@@ -472,7 +472,7 @@ const Projects: React.FC = () => {
  */
 const newProjectAction = (canCreate: boolean | undefined, onNew: () => void, label: string) =>
   canCreate ? (
-    <Button variant="primary" onClick={onNew}>
+    <Button variant="primary" onClick={onNew} data-list-return-focus="projects:new">
       <Icon name="plus" />
       {label}
     </Button>

@@ -133,6 +133,25 @@ describe('the state-machine writes', () => {
     }]]);
   });
 
+  it('#3562 refuses a bad estimate before any request: unsupported currency, a half pair, rounding, negative', async () => {
+    const base = { workOrderId: 'wo1', title: 'T', testKind: null, plannedDate: '2026-03-10', vendorId: null, note: null, requiredFor: [] as never[] };
+    const before = h.calls.rpc.length;
+    await expect(createInspection({ ...base, estimate: 10, estimateCurrency: 'XXZ' })).rejects.toMatchObject({ details: 'currency-unsupported' });
+    await expect(createInspection({ ...base, estimate: 10, estimateCurrency: null })).rejects.toMatchObject({ details: 'estimate-currency-pair' });
+    await expect(createInspection({ ...base, estimate: null, estimateCurrency: 'IDR' })).rejects.toMatchObject({ details: 'estimate-currency-pair' });
+    await expect(createInspection({ ...base, estimate: 12.345, estimateCurrency: 'IDR' })).rejects.toMatchObject({ details: 'estimate-invalid' });
+    await expect(createInspection({ ...base, estimate: -1, estimateCurrency: 'IDR' })).rejects.toMatchObject({ details: 'estimate-invalid' });
+    expect(h.calls.rpc.length).toBe(before);
+  });
+  it('#3562 blank, zero and a fractional estimate all pass the boundary and stay distinct', async () => {
+    const base = { workOrderId: 'wo1', title: 'T', testKind: null, plannedDate: '2026-03-10', vendorId: null, note: null, requiredFor: [] as never[] };
+    for (const [estimate, estimateCurrency] of [[null, null], [0, 'IDR'], [10.5, 'USD']] as const) {
+      h.push({ data: 'i', error: null });
+      await createInspection({ ...base, estimate, estimateCurrency });
+      expect(h.calls.rpc.at(-1)).toEqual(['tpi_create', expect.objectContaining({ p_estimate: estimate, p_estimate_currency: estimateCurrency })]);
+    }
+  });
+
   it('raiseInspectionPurchase sends the procurement id, or null when none', async () => {
     h.push({ data: 'po9', error: null });
     await expect(raiseInspectionPurchase('i1', 'po9')).resolves.toBe('po9');

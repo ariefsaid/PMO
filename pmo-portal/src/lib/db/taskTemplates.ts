@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { nullableArg } from './nullableArg';
 
 /**
@@ -154,40 +155,109 @@ export async function applyTaskTemplate(templateId: string, recordId: string): P
   return { groupId: r.group_id, groupName: r.group_name, tasks: Number(r.tasks), needsOwner: Number(r.needs_owner), noDates: Number(r.no_dates) };
 }
 
-/** A record a template can be applied to, with the person and date fields its owner rules and timing read. */
-export interface TemplateRecord { id: string; label: string; people: Record<string, string | null>; dates: Record<string, string | null> }
+/** The records of one project a template of this type can be applied to, with the person and date fields its owner rules and timing read. */
+export interface TemplateRecord {
+  id: string;
+  label: string;
+  people: Record<string, string | null>;
+  dates: Record<string, string | null>;
+  claim?: { kind: string; createdAt: string };
+}
 
-/**
- * The records of one project a template of this type can be applied to (for the picker and the preview). The preview is
- * display only: apply_task_template resolves owners and dates itself.
- */
-export async function listTemplateRecords(projectId: string, recordType: TemplateRecordType): Promise<TemplateRecord[]> {
-  const project = await supabase.from('projects').select('id, name, project_manager_id, deputy_manager_id, start_date, end_date, contract_date').eq('id', projectId).single();
+const TEMPLATE_PICKER_PAGE_SIZE = 25;
+export interface TemplatePickerPage<T> { rows: T[]; hasMore: boolean }
+
+function pickerPage<T>(rows: T[]): TemplatePickerPage<T> {
+  return { rows: rows.slice(0, TEMPLATE_PICKER_PAGE_SIZE), hasMore: rows.length > TEMPLATE_PICKER_PAGE_SIZE };
+}
+
+/** Search the readable active templates before applying the page range. */
+export async function searchTaskTemplatePickerOptions(
+  input: { query: string; offset: number },
+  client: typeof supabase = supabase,
+): Promise<TemplatePickerPage<TaskTemplateSummary>> {
+  const term = input.query.trim();
+  let q = client.from('task_templates').select('id, name, record_type, auto_event, task_template_items(count)').is('archived_at', null);
+  if (term) q = q.ilike('name', likeContains(term));
+  const { data, error } = await q.order('name', { ascending: true }).order('id', { ascending: true })
+    .range(input.offset, input.offset + TEMPLATE_PICKER_PAGE_SIZE);
+  if (error) fail(error);
+  return pickerPage((data ?? []).map((r) => ({
+    id: r.id, name: r.name, recordType: r.record_type as TemplateRecordType, autoEvent: r.auto_event as TemplateAutoEvent | null,
+    archivedAt: null, taskCount: r.task_template_items[0]?.count ?? 0,
+  })));
+}
+
+/** Interpret a claim search as its displayed UTC day, or a year or month prefix. */
+function claimSearchBounds(term: string): [string, string] | null {
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(term);
+  if (!match || match[1] === '0000') return null;
+  const [, year, month, day] = match;
+  const from = `${year}-${month ?? '01'}-${day ?? '01'}T00:00:00.000Z`;
+  const end = new Date(from);
+  if (Number.isNaN(end.getTime()) || end.toISOString() !== from) return null;
+  if (day) end.setUTCDate(end.getUTCDate() + 1);
+  else if (month) end.setUTCMonth(end.getUTCMonth() + 1);
+  else end.setUTCFullYear(end.getUTCFullYear() + 1);
+  return [from, end.toISOString()];
+}
+
+/** Read one page from the selected record type and project, with the fields used by the display-only preview. */
+export async function searchTemplateRecords(
+  input: { projectId: string; recordType: TemplateRecordType; query: string; offset: number },
+  client: typeof supabase = supabase,
+): Promise<TemplatePickerPage<TemplateRecord>> {
+  const project = await client.from('projects').select('id, name, project_manager_id, deputy_manager_id, start_date, end_date, contract_date').eq('id', input.projectId).single();
   if (project.error) fail(project.error);
   const p = project.data!;
   const pm = p.project_manager_id;
-  if (recordType === 'project') {
-    return [{ id: p.id, label: p.name, people: { project_manager: pm, deputy_project_manager: p.deputy_manager_id },
-      dates: { start: p.start_date, end: p.end_date, contract_date: p.contract_date } }];
+  if (input.recordType === 'project') {
+    return pickerPage([{ id: p.id, label: p.name, people: { project_manager: pm, deputy_project_manager: p.deputy_manager_id },
+      dates: { start: p.start_date, end: p.end_date, contract_date: p.contract_date } }]);
   }
-  if (recordType === 'work_order') {
-    const { data, error } = await supabase.from('work_orders').select('id, wo_number, title, responsible_person_id, order_date, start_date, end_date')
-      .eq('project_id', projectId).order('created_at', { ascending: false }).limit(500);
+
+  const term = input.query.trim();
+  const end = input.offset + TEMPLATE_PICKER_PAGE_SIZE;
+  if (input.recordType === 'work_order') {
+    let q = client.from('work_orders').select('id, wo_number, title, responsible_person_id, order_date, start_date, end_date')
+      .eq('project_id', input.projectId);
+    if (term) {
+      const pattern = likeAny(term);
+      q = q.or(`wo_number.ilike.${pattern},title.ilike.${pattern}`);
+    }
+    const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(input.offset, end);
     if (error) fail(error);
-    return (data ?? []).map((w) => ({ id: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title,
-      people: { responsible_person: w.responsible_person_id, project_manager: pm }, dates: { order_date: w.order_date, start: w.start_date, end: w.end_date } }));
+    return pickerPage((data ?? []).map((w) => ({
+      id: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title,
+      people: { responsible_person: w.responsible_person_id, project_manager: pm }, dates: { order_date: w.order_date, start: w.start_date, end: w.end_date },
+    })));
   }
-  if (recordType === 'purchase') {
-    const { data, error } = await supabase.from('procurements').select('id, code, title, requested_by_id')
-      .eq('project_id', projectId).order('created_at', { ascending: false }).limit(500);
+  if (input.recordType === 'purchase') {
+    let q = client.from('procurements').select('id, code, title, requested_by_id').eq('project_id', input.projectId);
+    if (term) {
+      const pattern = likeAny(term);
+      q = q.or(`code.ilike.${pattern},title.ilike.${pattern}`);
+    }
+    const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(input.offset, end);
     if (error) fail(error);
-    return (data ?? []).map((r) => ({ id: r.id, label: r.code ? `${r.code} · ${r.title}` : r.title,
-      people: { requester: r.requested_by_id, project_manager: pm }, dates: {} }));
+    return pickerPage((data ?? []).map((r) => ({
+      id: r.id, label: r.code ? `${r.code} · ${r.title}` : r.title, people: { requester: r.requested_by_id, project_manager: pm }, dates: {},
+    })));
   }
-  const { data, error } = await supabase.from('progress_claims').select('id, created_at, created_by')
-    .eq('project_id', projectId).is('withdrawn_at', null).order('created_at', { ascending: false }).limit(500);
+
+  let q = client.from('progress_claims').select('id, kind, created_at, created_by')
+    .eq('project_id', input.projectId).is('withdrawn_at', null);
+  if (term) {
+    const bounds = claimSearchBounds(term);
+    if (!bounds) return pickerPage([]);
+    q = q.gte('created_at', bounds[0]).lt('created_at', bounds[1]);
+  }
+  const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).range(input.offset, end);
   if (error) fail(error);
-  return (data ?? []).map((c) => ({ id: c.id, label: c.created_at.slice(0, 10), people: { creator: c.created_by, project_manager: pm }, dates: {} }));
+  return pickerPage((data ?? []).map((c) => ({
+    id: c.id, label: c.created_at.slice(0, 10), people: { creator: c.created_by, project_manager: pm }, dates: {},
+    claim: { kind: c.kind, createdAt: c.created_at },
+  })));
 }
 
 export interface PreviewPerson { id: string; built_in_role: string | null; status: string | null }

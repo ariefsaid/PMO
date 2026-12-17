@@ -200,7 +200,7 @@ export default function OrgVendorTaxAccounts() {
                 : undefined;
               return (
                 <div key={field.key} className="space-y-1.5">
-                  <Combobox
+                  <Combobox searchSurface="erp-account-picker" module="administration"
                     label={t(field.labelKey, field.label)}
                     value={value}
                     selectedOption={value ? valueOption(value, fieldCandidates, savedUnavailableCopy) : null}

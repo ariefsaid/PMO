@@ -1,3 +1,5 @@
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -86,6 +88,7 @@ const StockTransferDetail: React.FC = () => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [recalling, setRecalling] = useState(false);
+  const confirmationRetry = lookupRecovery(confirmations);
   const transfer = q.data ? stringQuantities(q.data) : q.data;   // a numeric column can arrive as a JSON number; the formatters take strings
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   const tagById = useMemo(() => new Map((tags.data ?? []).map((g) => [g.id, g])), [tags.data]);
@@ -258,9 +261,9 @@ const StockTransferDetail: React.FC = () => {
                 <Checkbox label={t('handover.confirmNow')} checked={withHandover || blocking} disabled={blocking} onChange={(c) => setWithHandover(c === true)}>{t('handover.confirmNow')}</Checkbox>
                 {(withHandover || blocking) && <HandoverCapture idPrefix="receive" value={handover} onChange={(v) => { setHandover(v); setWithHandover(true); }} signerName={me?.full_name ?? ''} proofs={['in_app', 'paper']} photosRequired={photosRequired} />}
                 </>}
-                <div className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
+                <MobileActionBar dock="medium">
                   <Button variant="primary" type="submit" disabled={!canSubmit} loading={busy} className="max-md:w-full">{countOnly ? t('transfers.recordCountAction') : t('transfers.receiveAction')}</Button>
-                </div>
+                </MobileActionBar>
               </div>
             </RecordSection>
           </form>
@@ -290,8 +293,12 @@ const StockTransferDetail: React.FC = () => {
         )}
 
         <RecordSection title={t('handover.recorded')} flush={(confirmations.data ?? []).length > 0}>
-          {(confirmations.data ?? []).length === 0 ? <p className="text-control text-muted-foreground">{t('handover.none')}</p> : (
-            <ul className="divide-y divide-border">{(confirmations.data ?? []).map((c) => (
+          {confirmationRetry.visible && <ListState variant="error" quiet title={t('handover.loadFailed')} retryLabel={t('actions.retry')}
+            onRetry={confirmationRetry.button.onClick} retrying={confirmationRetry.retrying} />}
+          {confirmations.data === undefined ? (
+            !confirmationRetry.visible && <p role="status" className="text-control text-muted-foreground">{t('handover.loading')}</p>
+          ) : confirmations.data.length === 0 ? <p className="text-control text-muted-foreground">{t('handover.none')}</p> : (
+            <ul className="divide-y divide-border">{confirmations.data.map((c) => (
               <li key={c.id} className="space-y-2 px-[var(--panel-inset)] py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <span className="font-medium">{c.signerName}{c.signerKind === 'guest' ? ` (${t('handover.guestBadge')})` : ''}</span>

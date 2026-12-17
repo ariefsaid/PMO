@@ -2,6 +2,7 @@ import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -63,7 +64,8 @@ const ExpenseClaimDetail: React.FC = () => {
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const backLabel = t('expenses.detail.back', 'Expenses');
-  const goBack = () => navigate('/expenses');
+  // Followed from the approvals queue: Back returns to that same history entry (filters, scroll, row).
+  const goBack = useQueueBack(() => navigate('/expenses'));
 
   if (query.isPending) {
     return (<><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" rows={5} /></>);

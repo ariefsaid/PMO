@@ -1,5 +1,5 @@
 import type {
-  BackchargeRow, BillCertificateInput, BillResult, CertificateFilters, CertificateRow, CertificateView, RateLineRow,
+  BackchargeRow, BillCertificateInput, BillResult, CertificateFilters, CertificateRow, CertificateView, OpenBackchargeScope, RateLineRow,
   RecordBackchargeInput, SetRateInput, SubcontractPoOption,
 } from '@/src/lib/db/subcontractCertificates';
 
@@ -17,8 +17,12 @@ export interface SubcontractCertificateRepository {
   prepareAcceptance(certificateId: string): Promise<string>;
   recordBackcharge(input: RecordBackchargeInput): Promise<string>;
   setBackcharge(certificateId: string, backchargeId: string, include: boolean): Promise<void>;
-  openBackcharges(vendorId: string, projectId: string): Promise<BackchargeRow[]>;
+  openBackcharges(scope: OpenBackchargeScope): Promise<BackchargeRow[]>;
   rateLines(vendorId?: string): Promise<RateLineRow[]>;
   setRate(input: SetRateInput): Promise<string>;
   subcontractPos(): Promise<SubcontractPoOption[]>;
+  /** One server-searched page (PO number or procurement title) of subcontract POs; `projectIds` narrows to those projects. */
+  searchSubcontractPos(input: { query: string; offset: number; projectIds?: readonly string[] }): Promise<{ rows: SubcontractPoOption[]; hasMore: boolean }>;
+  /** One bounded read so a chosen PO stays named when it is not on the current search page. */
+  getSubcontractPoById(id: string): Promise<SubcontractPoOption | null>;
 }

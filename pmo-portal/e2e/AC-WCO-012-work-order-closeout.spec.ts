@@ -4,7 +4,7 @@
 // while a required item is open, and once both are done the record shows Closed with the person who closed it.
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey, signIn, pickComboboxOption, exactly } from './helpers';
 import { orgToday } from './support/jobJourney';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
@@ -73,14 +73,14 @@ test('AC-WCO-012 required close-out items are done with documents, then the work
     // A document is needed before an item can be marked done; the first item is current.
     await openRowUpdate(page, 'Item one ' + suffix);
     await expect(page.getByRole('button', { name: 'Mark Item one ' + suffix + ' done' })).toBeDisabled();
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: 'Evidence ' + suffix });
+    await pickComboboxOption(page, page, /^Project documents/, exactly('Evidence ' + suffix));
     await page.getByRole('button', { name: 'Attach to Item one ' + suffix }).click();
     await page.getByRole('button', { name: 'Mark Item one ' + suffix + ' done' }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Required items not done: 1');
 
     // The second item cannot be marked done before it has a document either; then it can.
     await openRowUpdate(page, 'Item two ' + suffix);
-    await page.getByRole('combobox', { name: 'Project documents' }).selectOption({ label: 'Evidence ' + suffix });
+    await pickComboboxOption(page, page, /^Project documents/, exactly('Evidence ' + suffix));
     await page.getByRole('button', { name: 'Attach to Item two ' + suffix }).click();
 
     // Closing while the second required item is open is refused by the database, with the count.

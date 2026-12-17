@@ -21,7 +21,8 @@ export const DoneNotClaimedSection: React.FC<{ projectId: string; workOrderId: s
   const totalCents = rows.reduce((sum, c) => sum + Math.round(c.value * 100), 0);
   return (
     <RecordSection title={title} data-testid="wo-done-not-claimed">
-      {q.isPending && <ListState variant="loading" rows={1} />}
+      {/* A read held back until the opening screen is ready is idle, not loading: a skeleton here would keep that screen from ever being ready. */}
+      {q.isPending && q.fetchStatus !== 'idle' && <ListState variant="loading" rows={1} />}
       {q.isError && <ListState variant="error" title={t('billing.doneNotClaimed.loadError', "Couldn't load the work not yet claimed")} onRetry={() => void q.refetch()} />}
       {/* A capped read is never "all claimed": it says how many lines it covers. */}
       {q.data?.truncated && <p className="text-control text-muted-foreground" data-testid="wo-done-not-claimed-capped">

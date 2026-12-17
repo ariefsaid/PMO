@@ -3,7 +3,7 @@
  *  and the transfer shows the sent, counted and rejected quantities. */
 import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
-import { visibleToast } from '../helpers';
+import { visibleToast, chooseOption, pickComboboxOption, exactly } from '../helpers';
 import { roleJobUser } from '../support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 import { chooseItem } from '../support/jobStock';
@@ -15,7 +15,8 @@ test('JOB-W18 the receiver counts less and rejects part, and the transfer shows 
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
   const sender = await roleJobUser(svc, 'storekeeper', runId('w18-send'));
-  const receiver = await roleJobUser(svc, 'storekeeper', runId('w18-recv'));
+  const receiverRun = runId('w18-recv');
+  const receiver = await roleJobUser(svc, 'storekeeper', receiverRun);
   let itemId = '';
   let unitId = '';
   const whIds: string[] = [];
@@ -40,9 +41,9 @@ test('JOB-W18 the receiver counts less and rejects part, and the transfer shows 
     // 1. Storekeeper sends 10 to the site, addressed to the receiving storekeeper.
     await sender.signIn(page);
     await page.goto('/stock/transfers/new');
-    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${source.code} - ${source.name}` });
-    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${dest.code} - ${dest.name}` });
-    await page.getByRole('combobox', { name: /Receiver/ }).selectOption(receiver.id);
+    await chooseOption(page, page, /From warehouse/, `${source.code} - ${source.name}`, source.name);
+    await chooseOption(page, page, /To warehouse/, `${dest.code} - ${dest.name}`, dest.name);
+    await pickComboboxOption(page, page, /Receiver/, exactly(receiverRun));
     await chooseItem(page, item.code);
     await page.getByLabel(/^Quantity/).fill('10');
     await page.getByRole('button', { name: 'Send stock transfer' }).click();

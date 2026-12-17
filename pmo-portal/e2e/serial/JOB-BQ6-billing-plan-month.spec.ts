@@ -20,9 +20,11 @@ test.beforeEach(async () => {
   admin = serviceClient('JOB-BQ6');
   const db = admin;
   const run = runId('bq6');
-  const companyId = need('client', await db.from('companies').insert({ org_id: ORG_ID, name: `${run} client`, type: 'Client' }).select('id').single()).id as string;
+  const orgCurrency = need('org currency', await db.from('organizations').select('default_currency').eq('id', ORG_ID).single()).default_currency as string;
+  // The plan's target takes the organisation's currency (#3578), so the work it picks is in that currency too.
+    const companyId = need('client', await db.from('companies').insert({ org_id: ORG_ID, name: `${run} client`, type: 'Client' }).select('id').single()).id as string;
   projectId = need('project', await db.from('projects').insert({
-    org_id: ORG_ID, name: run, status: 'Ongoing Project', currency: 'IDR', client_id: companyId,
+    org_id: ORG_ID, name: run, status: 'Ongoing Project', currency: orgCurrency, client_id: companyId,
     contract_value: 100_000_000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 12, tax_base_numerator: 11, tax_base_denominator: 12,
   }).select('id').single()).id as string;
   const finance = need('finance profile', await db.from('profiles').select('id').eq('org_id', ORG_ID).eq('email', 'finance@acme.test').single());
@@ -34,7 +36,7 @@ test.beforeEach(async () => {
     const workOrderId = crypto.randomUUID();
     ok(`${label} order`, await db.from('work_orders').insert({
       id: workOrderId, org_id: ORG_ID, project_id: projectId, title: `${run} ${label} order`, wo_number: `WO-${run}-${i + 1}`, status: 'Issued',
-      issued_at: new Date().toISOString(), order_value: 100_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'IDR',
+      issued_at: new Date().toISOString(), order_value: 100_000, tax_treatment: 'exclusive', tax_amount: 0, currency: orgCurrency,
     }));
     ok(`${label} allocation`, await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: workOrderId, boq_item_id: boqId, quantity: 20 }));
     const acceptanceId = need(`${label} acceptance`, await db.from('work_order_acceptances').insert({
@@ -74,7 +76,6 @@ test('JOB-BQ6 the billing officer picks two of three accepted work orders and th
     await page.getByTestId('billing-plan-settings-button').click();
     const settings = page.getByRole('dialog');
     await settings.getByLabel(/Default monthly target/).fill('30000');
-    await settings.getByLabel(/^Currency/).fill('IDR');
     await settings.getByRole('button', { name: /Save settings/ }).click();
     await expect(settings).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('billing-plan-target')).toContainText(/30[.,]000/);

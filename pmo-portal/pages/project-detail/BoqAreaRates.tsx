@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { TextField } from '@/src/components/blocks/fields';
+import { NumberField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useAuth } from '@/src/auth/useAuth';
@@ -30,7 +30,7 @@ const parsePositiveAreaRate = (rate: string) => {
   return units === null || units <= 0n ? null : formatDecimal(units, 8, { trim: true });
 };
 
-const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId }) => {
+const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId, currency }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   const { toast } = useToast();
@@ -77,7 +77,7 @@ const BoqAreaRates: React.FC<Props> = ({ boqItemId, catalogueItemId }) => {
         {live.map((a) => (
           <li key={a.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <span className="col-span-2 min-w-0 break-words text-foreground sm:col-span-1 sm:pt-2">{a.name}{a.description ? <span className="block text-muted-foreground">{a.description}</span> : null}</span>
-            <TextField hideLabel label={t('projectDetail.billing.areaRates.rate', 'Rate for {{name}}', { name: a.name })} inputMode="decimal" value={draft[a.id] ?? ''}
+            <NumberField hideLabel label={t('projectDetail.billing.areaRates.rate', 'Rate for {{name}}', { name: a.name })} prefix={currency} inputMode="decimal" value={draft[a.id] ?? ''}
               onChange={(v) => { dirty.current.add(a.id); setDraft((d) => ({ ...d, [a.id]: v })); }} error={errors[a.id]} disabled={save.isPending} />
             <Button variant="outline" size="sm" onClick={() => void run(a.id, a.name)} disabled={save.isPending}>{t('projectDetail.billing.areaRates.save', 'Save')}</Button>
           </li>

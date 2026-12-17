@@ -35,6 +35,8 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
   // The drawer has ONE filter row: the comment view is a chip in it beside the recorded-change kinds,
   // so the two filter sets no longer stack. 'changes' is the whole recorded history (every kind).
   const [filter, setFilter] = useState('all');
+  // The side card holds the empty comments text until the history above it has loaded: one state at a time.
+  const [historyLoading, setHistoryLoading] = useState(true);
   const kindChips = useMemo(() => {
     const labels = filterLabels(tCommon);
     return KIND_FILTERS
@@ -60,11 +62,11 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
             className={
-              'touch-target touch-target-overlay inline-flex h-[var(--control-height-sm)] items-center whitespace-nowrap rounded-full border px-2.5 text-control font-medium transition-colors ' +
+              'touch-target touch-target-overlay inline-flex h-[var(--control-height-sm)] items-center whitespace-nowrap rounded-badge border px-2.5 text-control font-medium transition-colors ' +
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ' +
               (filter === value
-                ? 'border-primary/30 bg-primary/10 text-nav-active-text'
-                : 'border-input bg-background text-muted-foreground hover:text-foreground')
+                ? 'border-border bg-secondary text-foreground'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground')
             }
           >
             {label}
@@ -74,7 +76,7 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
       {filter !== 'comments' && (
         <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters kind={kind} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {showComments && (filter === 'all' || filter === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle />}
+      {(filter === 'comments' || (filter === 'all' && showComments)) && <CommentsSection entityType="project" entityId={projectId} hideTitle firstContent={deferSecondary && filter === 'comments'} />}
 
     </>
   );
@@ -91,9 +93,9 @@ export const ProjectActivity: React.FC<{ projectId: string; compact?: boolean; t
         ]}
       />
       {(view === 'all' || view === 'changes') && (
-        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} deferReferences={deferSecondary} referencesReady={referencesReady} />
+        <RecordHistory entityType="project" entityId={projectId} includeChildren kindFilters={view === 'all'} activity={side} onCountChange={onHistoryCount} onLoadingChange={setHistoryLoading} deferReferences={deferSecondary} referencesReady={referencesReady} />
       )}
-      {showComments && (view === 'all' || view === 'comments') && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
+      {showComments && (view === 'comments' || (view === 'all' && !historyLoading)) && <CommentsSection entityType="project" entityId={projectId} hideTitle hideComposer={side} />}
 
     </>
   );

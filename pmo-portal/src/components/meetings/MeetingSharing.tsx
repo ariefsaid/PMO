@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
@@ -55,7 +56,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
     const profiles = await loadProfiles();
     return profiles
       .filter((profile) => !withAccess.has(profile.id))
-      .map((profile) => ({ value: profile.id, label: profile.full_name }));
+      .map((profile) => personOption(profile));
   }, [loadProfiles, accessKey]);
 
   const shareWith = async (userId: string, name: string) => {
@@ -146,7 +147,7 @@ const MeetingSharing: React.FC<MeetingSharingProps> = ({
           </ul>
         )}
         <div className="mt-3 max-w-md">
-          <Combobox
+          <Combobox searchSurface="person-picker" module="meetings"
             label={t('meetingDetail.share.addLabel', 'Share with a named person')}
             value={null}
             onChange={(_value, option) => void shareWith(option.value, option.label)}

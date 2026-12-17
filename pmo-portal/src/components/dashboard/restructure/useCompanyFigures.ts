@@ -46,7 +46,7 @@ export interface CompanyFiguresResult {
   dashboard: ReturnType<typeof useDashboard>['data'];
   dashboardPending: boolean;
   dashboardError: boolean;
-  dashboardRetry: () => void;
+  dashboardRetry: () => Promise<unknown>;
   pipeline: ReturnType<typeof useSalesPipeline>['data'];
   pipelinePending: boolean;
   pipelineError: boolean;
@@ -566,7 +566,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
     dashboard: dashboard.data,
     dashboardPending: dashboard.isPending,
     dashboardError: dashboard.isError,
-    dashboardRetry: () => { void dashboard.refetch(); },
+    dashboardRetry: () => dashboard.refetch(),
     pipeline: pipeline.data,
     pipelinePending: pipeline.isPending,
     pipelineError: pipeline.isError,

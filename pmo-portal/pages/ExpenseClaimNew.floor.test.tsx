@@ -5,18 +5,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
+  advOptions: null as null | { value: string; label: string; floatId?: string | null }[], advTruncated: false,
   create: vi.fn(), addLine: vi.fn(), capture: vi.fn(), cleanup: vi.fn(), may: vi.fn(() => true), navigate: vi.fn(),
-  claims: [] as unknown[], readiness: 'ready' as string, choices: [] as unknown[], choicesArgs: [] as unknown[][],
+  claims: [] as unknown[], readiness: 'ready' as string,
   limit: null as number | null, orgCurrency: { currency: 'IDR', isResolved: true, isError: false }, setFloat: vi.fn(),
   adv: { pending: false, error: false, refetch: vi.fn() }, proj: { pending: false, error: false, refetch: vi.fn() },
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1' } }) }));
-vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [{ value: 'adv-1', label: 'EXP-1 · Rp 1' }], isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: h.proj.error || h.proj.pending ? undefined : [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }, { id: 'p2', name: 'Project two', short_name: null }], isPending: h.proj.pending, isError: h.proj.error, refetch: h.proj.refetch }) }));
+// An advance's float is read from the advance record itself; `h.claims` stands in for that record here.
+vi.mock('./expenses/useOwnAdvanceOptions', () => ({
+  useOwnAdvanceOptions: () => ({ options: h.advOptions ?? [{ value: 'adv-1', label: 'EXP-1 · Rp 1', floatId: (h.claims.find((c) => (c as { id: string }).id === 'adv-1') as { imprest_float_id?: string | null } | undefined)?.imprest_float_id ?? null }], truncated: h.advTruncated, isPending: h.adv.pending, isError: h.adv.error, refetch: h.adv.refetch }),
+}));
+const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }, { id: 'p2', name: 'Project two', short_name: null }]);
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: () => ({ data: { rows: h.claims } }), useExpenseClaimMutations: () => ({ create: { mutateAsync: h.create }, addLine: { mutateAsync: h.addLine } }) }));
+vi.mock('./expenses/ExpenseFloatField', () => ({ ExpenseFloatCombobox: () => null }));
+vi.mock('./expenses/useExpenseFloatSearch', () => ({
+  useExpenseFloatSearch: () => ({ selectedFloat: null, eligibleFloatId: '' }),
+}));
 vi.mock('@/src/hooks/useImprest', () => ({
-  useImprestFloatChoices: (...a: unknown[]) => { h.choicesArgs.push(a); return { data: h.choices }; },
   useImprestProcurementLimit: () => ({ data: h.limit }),
   useSetClaimFloat: () => ({ mutateAsync: h.setFloat }),
 }));
@@ -44,8 +53,6 @@ describe('Expense claim floor', () => {
     h.may.mockReturnValue(true);
     h.claims = [];
     h.readiness = 'ready';
-    h.choices = [];
-    h.choicesArgs = [];
     h.limit = null;
     h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
     h.adv.pending = false;

@@ -188,7 +188,7 @@ describe('Assembled ListPage block', () => {
     expect(within(toolbar).getByLabelText('Group by')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /Columns/i })).toBeInTheDocument();
     // The count moved from the toolbar to the frame's footer.
-    expect(screen.getByRole('status')).toHaveTextContent('Showing 1–2 of 10');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 to 2 of 10');
 
     // Hide a column via toolbar Columns chooser
     await user.click(within(toolbar).getByRole('button', { name: /Columns/i }));

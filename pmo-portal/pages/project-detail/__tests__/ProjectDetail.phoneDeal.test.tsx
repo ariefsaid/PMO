@@ -13,6 +13,10 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import ProjectDetail from '../ProjectDetail';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { repositories } from '@/src/lib/repositories';
+import { OverviewContent, ProjectSCurve } from '../lazyProjectChunks';
+
+// The record's lazily loaded parts: load them before the tests so the first render is not cold (#3524).
+await Promise.all([import('../../sales/DealBand'), import('../ProjectDetailRail'), OverviewContent.preload(), ProjectSCurve.preload()]);
 
 // ── shared mutable state ─────────────────────────────────────────────────────
 const projectsState = {

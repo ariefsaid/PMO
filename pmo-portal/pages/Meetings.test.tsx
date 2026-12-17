@@ -5,6 +5,11 @@ import { toast as sonnerToast } from 'sonner';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const withQuery = (ui: React.ReactElement) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
+);
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
@@ -14,16 +19,20 @@ import { AppError } from '@/src/lib/appError';
 const { listState, mutations, useMeetingsSpy, projectsState, trackFilterApplied } = vi.hoisted(() => ({
   /** The picker read's rows, in whatever order the reader returns them (C18 order is the page's). */
   projectsState: {
-    data: [] as Array<{ id: string; name: string; short_name?: string | null }>,
+    data: [] as Array<{ id: string; name: string; short_name?: string | null }> | undefined,
+    isPending: false, isError: false, isFetching: false, isFetched: false, refetch: vi.fn(),
   },
   listState: {
     data: [] as unknown[],
     isPending: false,
     isError: false,
     isPlaceholderData: false,
+    filteredRows: [] as unknown[],
+    unfilteredTotal: undefined as number | undefined,
     total: 2 as number | undefined,
     hasNextPage: false,
     isFetchingNextPage: false,
+    isFetchNextPageError: false,
     /** The loaded pages are incomplete (one search leg failed) — their row set is a subset. */
     isPartial: false,
     fetchNextPage: vi.fn(),
@@ -75,7 +84,7 @@ vi.mock('@/src/hooks/useMeetings', () => ({
     const visibleRows = params.includeArchived
       ? listState.data
       : listState.data.filter((row) => !(row as { archived_at?: string | null }).archived_at);
-    return { ...listState, data: { pages: [{ rows: narrowed ? [] : visibleRows }] } };
+    return { ...listState, total: narrowed ? listState.total : listState.unfilteredTotal ?? listState.total, data: { pages: [{ rows: narrowed ? listState.filteredRows : visibleRows }] } };
   },
   useMeetingMutations: () => mutations,
 }));
@@ -85,7 +94,7 @@ vi.mock('@/src/hooks/useOrgProfilesLoader', async () => {
   return { useOrgProfilesLoader: () => () => repositories.profile.listOrgProfiles() };
 });
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: () => ({ data: projectsState.data, isPending: false }),
+  useProjectPickerOptions: () => projectsState,
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
@@ -173,14 +182,14 @@ const LocationProbe: React.FC = () => {
 
 const renderPage = (role: Role = 'Admin', initialPath = '/meetings') => {
   realRole = role;
-  return render(
+  return render(withQuery(
     <ToastProvider>
       <MemoryRouter initialEntries={[initialPath]}>
         <LocationProbe />
         <RouteContent />
       </MemoryRouter>
     </ToastProvider>,
-  );
+  ));
 };
 
 /** The shell's scroll container, sized so a restore has a real range to land in (jsdom has no layout). */
@@ -200,7 +209,11 @@ const clearProjectChip = async () => {
 };
 
 beforeEach(() => {
+  listState.filteredRows = [];
+  listState.unfilteredTotal = undefined;
   listState.data = seed;
+  Object.assign(projectsState, { isPending: false, isError: false, isFetching: false, isFetched: false });
+  projectsState.refetch.mockClear();
   projectsState.data = [{ id: '33333333-3333-4333-8333-333333333333', name: 'Harbour Upgrade', short_name: 'North Terminal' }];
   listState.isPending = false;
   listState.isError = false;
@@ -208,6 +221,7 @@ beforeEach(() => {
   listState.total = 2;
   listState.hasNextPage = false;
   listState.isFetchingNextPage = false;
+  listState.isFetchNextPageError = false;
   listState.isPartial = false;
   listState.fetchNextPage.mockClear();
   listState.unfilteredPlaceholder = false;
@@ -241,7 +255,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 2 of 2')).toBeInTheDocument();
   });
 
   it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
@@ -268,7 +282,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.hasNextPage = true;
     listState.total = 250;
     renderPage();
-    expect(screen.getAllByText('Showing 1–50 of 250')).toHaveLength(1);
+    expect(screen.getAllByText('Showing 1 to 50 of 250')).toHaveLength(1);
     expect(screen.queryByText('200 loaded, more available')).toBeNull();
     for (let page = 1; page <= 4; page += 1) {
       await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
@@ -283,7 +297,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     listState.isPartial = true;
     renderPage();
     expect(screen.queryByText(/Showing 25 of 250/)).toBeNull();
-    expect(screen.getByText('Showing 1–25 of 25 loaded')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 to 25 of 25 loaded')).toBeInTheDocument();
     expect(screen.getByText('More entries are available')).toBeInTheDocument();
   });
 
@@ -302,6 +316,15 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
   it('C8 residual: a complete page never claims matches are missing', () => {
     renderPage();
     expect(screen.queryByText(/may be missing/i)).toBeNull();
+  });
+
+  it('keeps the previous meetings visible without claiming the new count or range', () => {
+    listState.isPlaceholderData = true;
+    renderPage();
+    expect(screen.getByText('Kickoff with Acme')).toBeInTheDocument();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByLabelText(/Search meetings/i)).toBeEnabled();
   });
 
   it('C8b F4 does not claim a count while the rows on screen are the previous query’s placeholder', () => {
@@ -449,6 +472,17 @@ describe('Meetings — states', () => {
     renderPage();
     expect(screen.getByText('No meetings yet')).toBeInTheDocument();
     expect(screen.getByText('Rows per page')).toBeInTheDocument();
+  });
+
+  it('keeps loaded meetings on a later-page failure and retries only the missing page', async () => {
+    Object.assign(listState, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
+    renderPage('Admin', '/meetings?page=2');
+    expect(screen.getByText('Kickoff with Acme')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load more meetings")).toBeInTheDocument();
+    expect(listState.fetchNextPage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(listState.fetchNextPage).toHaveBeenCalledOnce();
+    expect(listState.refetch).not.toHaveBeenCalled();
   });
 
   it('error state renders with retry', async () => {
@@ -627,6 +661,67 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     await clearProjectChip();
     await userEvent.clear(screen.getByLabelText(/Search meetings/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
+  });
+
+  it('shows one meeting without an unfinished second range when the wider total is unknown', () => {
+    listState.filteredRows = [seed[0]];
+    listState.total = undefined;
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    expect(screen.getByTestId('list-page-count').textContent).toBe('1 meeting');
+    expect(screen.getByText(/^Showing 1(?: to |–)1 of 1$/)).toBeVisible();
+    expect(screen.queryByText('Showing 1 of …')).not.toBeInTheDocument();
+  });
+
+  it('keeps a known wider total alongside the filtered range', () => {
+    listState.filteredRows = [seed[0]];
+    listState.total = undefined;
+    listState.unfilteredTotal = 12;
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    expect(screen.getByText('Showing 1 of 12')).toBeVisible();
+  });
+
+  it('keeps the meeting and its known project on screen when the filter read fails and retries only that read', async () => {
+    listState.filteredRows = [seed[0]];
+    projectsState.data = undefined;
+    projectsState.isError = true;
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    expect(screen.getByText('Kickoff with Acme')).toBeVisible();
+    expect(projectChip()).toHaveTextContent('Harbour Upgrade');
+    expect(screen.getByText("Couldn't load the project filter")).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    expect(projectsState.refetch).toHaveBeenCalledTimes(1);
+    expect(listState.refetch).not.toHaveBeenCalled();
+    await clearProjectChip();
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('');
+    expect(screen.queryByTestId('meetings-filter-chips')).not.toBeInTheDocument();
+  });
+
+  it('keeps an unresolved filter removable without claiming the project is gone or showing an id', async () => {
+    projectsState.data = undefined;
+    projectsState.isError = true;
+    const id = '99999999-9999-4999-8999-999999999999';
+    renderPage('Admin', `/meetings?project=${id}`);
+    expect(projectChip()).toHaveTextContent('Name unavailable');
+    expect(projectChip()).not.toHaveTextContent(id);
+    await clearProjectChip();
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('');
+  });
+
+  it('waits before offering an empty picker and leaves search available', () => {
+    projectsState.data = undefined;
+    projectsState.isPending = true;
+    renderPage();
+    expect(screen.getByTestId('list-page-filter-pending')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByLabelText(/Search meetings/i)).toBeEnabled();
+  });
+
+  it('keeps retry mounted and prevents duplicate activation while project names reload', async () => {
+    Object.assign(projectsState, { data: undefined, isPending: true, isFetching: true, isFetched: true });
+    renderPage();
+    const button = screen.getByRole('button', { name: /updating/i });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button);
+    expect(projectsState.refetch).not.toHaveBeenCalled();
   });
 
   it('AC-LRC-001: an unavailable ?project= stays the active, clearable choice (control agrees with the URL)', async () => {

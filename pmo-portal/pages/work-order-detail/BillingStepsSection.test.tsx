@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -97,8 +98,8 @@ describe('BillingStepsSection', () => {
       const recovered = renderIt();
       await recovered.click(screen.getByRole('button', { name: 'Update Step two' }));
       expect(within(screen.getByRole('dialog', { name: 'Step two' })).queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
-      const picker = screen.getByLabelText(key === 'docsError' ? 'Document for Pack' : 'Person on this step');
-      expect(within(picker).getByRole('option', { name: key === 'docsError' ? 'Survey sheet A' : 'Dewi Survey' })).toBeInTheDocument();
+      if (key === 'docsError') expect((await optionNames(screen.getByRole('combobox', { name: 'Document for Pack' }))).some((n) => /^Survey sheet A/.test(n))).toBe(true);
+      else expect((await optionNames(screen.getByRole('combobox', { name: 'Person on this step' }))).some((n) => /^Dewi Survey/.test(n))).toBe(true);
     } finally { h[key] = false; }
   });
   it('#1126 the age of an open step counts to the organisation\'s day, not the browser\'s', () => {
@@ -158,7 +159,7 @@ describe('BillingStepsSection', () => {
     const done = screen.getByRole('button', { name: 'Mark Step two done' });
     expect(done).toBeDisabled();
     expect(screen.getByText('Attach every required document before marking this step done.')).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Document for Pack' }), 'd1');
+    await pickOption(screen.getByRole('combobox', { name: 'Document for Pack' }), /^Survey sheet A/);
     await user.click(screen.getByRole('button', { name: 'Attach to Pack' }));
     expect(h.attach).toHaveBeenCalledWith({ stepId: 's2', slotId: 'x2', documentId: 'd1' });
   });
@@ -166,7 +167,7 @@ describe('BillingStepsSection', () => {
   it('AC-WBS-005 the person list offers active full accounts only', async () => {
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Update Step two' }));
-    const options = within(screen.getByRole('combobox', { name: 'Person on this step' })).getAllByRole('option').map((o) => o.textContent);
+    const options = (await optionNames(screen.getByRole('combobox', { name: 'Person on this step' }))).join(' | ');
     expect(options).toContain('Dewi Survey');
     expect(options).not.toContain('Field Foreman');
     expect(options).not.toContain('Gone Person');
@@ -176,7 +177,7 @@ describe('BillingStepsSection', () => {
     h.steps = [step({ id: 's1', position: 1, name: 'Step one', ownerRoleKey: 'billing_officer', assigneeId: 'u3', assigneeName: 'Gone Person', startedOn: '2026-03-01' })];
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Update Step one' }));
-    const options = within(screen.getByRole('combobox', { name: 'Person on this step' })).getAllByRole('option').map((o) => o.textContent ?? '');
+    const options = await optionNames(screen.getByRole('combobox', { name: 'Person on this step' }));
     expect(options.join(' | ')).toContain('Gone Person');
     expect(options.join(' | ')).toContain('Inactive');
     expect(options.join(' | ')).not.toContain('Field Foreman');
@@ -188,7 +189,7 @@ describe('BillingStepsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Update Step two' }));
     const drawer = screen.getByRole('dialog', { name: 'Step two' });
     expect(within(drawer).getByRole('combobox', { name: 'Person on this step' })).toBeInTheDocument();
-    await user.selectOptions(within(drawer).getByRole('combobox', { name: 'Document for Pack' }), 'd1');
+    await pickOption(within(drawer).getByRole('combobox', { name: 'Document for Pack' }), /^Survey sheet A/);
     expect(within(drawer).getByRole('button', { name: 'Attach to Pack' })).toBeEnabled();
   });
   it('AC-WBS-005 a reader who is not the owner, the named person or a runner sees no controls', () => {
@@ -369,7 +370,7 @@ it('AC-SITE-BQ10 an inspector files evidence on an owned step with no template s
  h.steps=[step({id:'quality',position:1,name:'Quality',ownerRoleKey:'quality_inspector',startedOn:'2026-03-10',documents:[]})];
  const user=renderIt();
  await user.click(screen.getByRole('button',{name:'Update Quality'}));
- await user.selectOptions(screen.getByRole('combobox',{name:'Additional document'}),'d1');
+ await pickOption(screen.getByRole('combobox',{name:'Additional document'}),/^Survey sheet A/);
  await user.click(screen.getByRole('button',{name:'Attach additional document'}));
  expect(h.attach).toHaveBeenCalledWith({stepId:'quality',slotId:null,documentId:'d1'});
 });

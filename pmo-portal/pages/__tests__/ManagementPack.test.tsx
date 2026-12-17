@@ -168,7 +168,7 @@ describe('AC-MMP-012 who sees the pack and who records progress', () => {
     await user.click(stableRecordItem);
 
     // Record progress modal opens
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { SelectField } from '@/src/components/blocks/fields/SelectField';
+import { TextField } from '@/src/components/blocks/fields/TextField';
 import type { DashboardPeriod, PeriodKey } from './usePeriod';
 
 export interface PeriodPickerProps {

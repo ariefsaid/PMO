@@ -10,6 +10,11 @@ vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({
 
 vi.mock('@/src/hooks/useImprest', () => ({ useImprestFloatChoices: () => ({ data: [] }) }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1' } }) }));
+const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Harbour Upgrade', short_name: null }]);
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
+import { pickOption } from '@/src/test/pickCombobox';
 import { ExpenseClaimFormModal, type ExpenseCategoryPrecedent } from './ExpenseClaimFormModal';
 
 describe('AC-S29-001 receipt or first expense starts a new claim', () => {
@@ -22,9 +27,8 @@ describe('AC-S29-001 receipt or first expense starts a new claim', () => {
       <ToastProvider>
         <ExpenseClaimFormModal
           kind="claim"
-          projectOptions={[{ value: 'p1', label: 'Harbour Upgrade' }]}
           advanceOptions={[]}
-          advanceLoad={{ isPending: false, isError: false, refetch: vi.fn() }} projectLoad={{ isPending: false, isError: false, refetch: vi.fn() }}
+          advanceLoad={{ isPending: false, isError: false, refetch: vi.fn() }}
           categoryPrecedents={categoryPrecedents}
           onClose={onClose}
           onSubmit={onSubmit}
@@ -128,7 +132,7 @@ describe('AC-S29-001 receipt or first expense starts a new claim', () => {
   it('proposes the last same-project category with its source and lets the claimant clear it', async () => {
     renderForm(undefined, [{ projectId: 'p1', budgetCategory: 'Special expenses', sourceTitle: 'Previous site visit' }]);
     const dialog = screen.getByRole('dialog');
-    await userEvent.selectOptions(within(dialog).getByLabelText('Project'), 'p1');
+    await pickOption(within(dialog).getByRole('combobox', { name: 'Project' }), 'Harbour Upgrade');
 
     const category = within(dialog).getByLabelText('Budget category');
     expect(category).toHaveValue('Special expenses');

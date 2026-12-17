@@ -37,4 +37,7 @@ A screen passes when a person can see what waits on them without reading. The ch
 and fails on a taste, impeccable or raw-colour finding.
 
 ## Visual authority
-DESIGN.md is the visual-system authority. Preserve its established identity and tokens.
+[`DESIGN.md`](DESIGN.md) is the visual-system authority. Preserve its established identity and
+tokens. Screen behaviour lives in [`docs/ux/screen-rules.md`](docs/ux/screen-rules.md), reusable
+parts in [`docs/ui-catalog.md`](docs/ui-catalog.md), and review order in
+[`docs/ux/screen-workflow.md`](docs/ux/screen-workflow.md).
