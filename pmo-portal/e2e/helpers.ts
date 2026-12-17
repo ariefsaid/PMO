@@ -130,9 +130,13 @@ export function requireServiceRoleKey(): string | undefined {
  * @param password unused for injection (the captured session already encodes a successful
  *   sign-in) — kept so the call signature is unchanged for the 70+ existing call sites.
  */
-export async function signIn(page: Page, email: string, passwordOrOptions: string | { home: '/my' } = SEED_PASSWORD) {
+export async function signIn(page: Page, email: string, passwordOrOptions: string | { home: '/my' } | { goto: string } = SEED_PASSWORD) {
   // A light account is sent on to its phone home; its journey says so: signIn(page, email, { home: '/my' }). Every other account lands on `/`.
-  const landing = typeof passwordOrOptions === 'object' ? /\/my$/ : /\/$/;
+  // A journey that goes straight to one page says so: signIn(page, email, { goto: '/projects/<id>/budget' }). That saves one boot of the dashboard.
+  const target = typeof passwordOrOptions === 'object' && 'goto' in passwordOrOptions ? passwordOrOptions.goto : '/';
+  const landing: RegExp | ((url: URL) => boolean) = typeof passwordOrOptions === 'object'
+    ? ('goto' in passwordOrOptions ? (url: URL) => url.pathname === target : /\/my$/)
+    : /\/$/;
 
   const statePath = path.join(AUTH_DIR, `${email}.json`);
   let state: CapturedStorageState;
@@ -157,7 +161,7 @@ export async function signIn(page: Page, email: string, passwordOrOptions: strin
   // A captured session close to expiry is not replayed: sign in again and capture it afresh (capturedSession.mjs).
   if (needsFreshSignIn(entries)) {
     await signInAgain(page, email, typeof passwordOrOptions === 'string' ? passwordOrOptions : SEED_PASSWORD, statePath);
-    await page.goto('/');
+    await page.goto(target);
     await expect(page).toHaveURL(landing);
     return;
   }
@@ -175,7 +179,7 @@ export async function signIn(page: Page, email: string, passwordOrOptions: strin
   // app's async unauth-redirect already bounced us to /login — would reload /login (no
   // already-authed guard there) and hang the assertion. An explicit goto('/') boots the app
   // authenticated (session now in localStorage) and lands deterministically on the dashboard.
-  await page.goto('/');
+  await page.goto(target);
 
   await expect(page).toHaveURL(landing);
 }
