@@ -118,4 +118,11 @@ describe('RecordSection title size', () => {
     render(<RecordSection title="Billing steps" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Billing steps' })).toHaveClass('text-section');
   });
+
+  it('keeps a footer inside the section border, under the content', () => {
+    render(<RecordSection title="Machines" flush footer={<p>Rows per page</p>}><table><tbody><tr><td>EXC-01</td></tr></tbody></table></RecordSection>);
+    const section = screen.getByRole('region', { name: 'Machines' });
+    expect(section).toContainElement(screen.getByText('Rows per page'));
+    expect(section.lastElementChild).toBe(screen.getByTestId('record-section-footer'));
+  });
 });

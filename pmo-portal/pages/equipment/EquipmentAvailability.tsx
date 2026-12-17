@@ -151,6 +151,11 @@ const EquipmentAvailabilityScreen: React.FC = () => {
     <p className="text-muted-foreground">{t('equipment:availability.unrecordedNote', 'Unrecorded days are days in service with no status. Days before the organisation started recording are not counted.')}</p>
   </>;
 
+  const pager = !assets.isPending && !firstReadFailed && rows.length > 0 ? <WindowPaginationFooter page={assetPage + 1} pageSize={pageSize} shown={rows.length}
+        total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * pageSize < loaded.length || Boolean(assets.hasNextPage)}
+        disabled={dirty || retryInProgress || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)}
+        onPageSizeChange={(size) => { setPageSize(size); setAssetPage(0); setMetricAssets([]); }} /> : null;
+
   return (
     <ListPage sectionNavigation={<EquipmentNavigation />} title={t('equipment:availability.title', 'Availability')} help={help}
       count={!assets.isPending && !firstReadFailed && !assets.hasNextPage ? loaded.length : undefined}
@@ -171,17 +176,13 @@ const EquipmentAvailabilityScreen: React.FC = () => {
         <ListState variant="empty" title={t('equipment:availability.empty', 'No equipment yet')}
           sub={t('equipment:availability.emptySub', 'Add equipment from the Equipment screen, then set its daily status here.')} />
       )}
-      {statusView && !firstReadFailed && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} />}
-
-      {!assets.isPending && !firstReadFailed && rows.length > 0 && <WindowPaginationFooter page={assetPage + 1} pageSize={pageSize} shown={rows.length}
-        total={assets.hasNextPage ? undefined : loaded.length} hasMore={(assetPage + 1) * pageSize < loaded.length || Boolean(assets.hasNextPage)}
-        disabled={dirty || retryInProgress || assets.isFetchingNextPage} onPageChange={(next) => void goToPage(next)}
-        onPageSizeChange={(size) => { setPageSize(size); setAssetPage(0); setMetricAssets([]); }} />}
+      {statusView && !firstReadFailed && rows.length > 0 && <MachineStatusSection rows={rows} allowDate externallyPaged onDirtyChange={setDirty} onProblem={setProblem} footer={pager} />}
+      {!(statusView && !firstReadFailed && rows.length > 0) && pager}
 
       {statusView && canMetrics && rows.length > 0 && (
         <RecordSection headingId="eav-metrics-h" title={t('equipment:availability.metricsHeading', 'This month')} flush
           actions={canConfigure ? <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>{t('equipment:availability.settings', 'Targets and hours')}</Button> : undefined}>
-          <div className="flex flex-wrap items-end gap-3 px-[var(--panel-inset)] pb-4">
+          <div className="flex flex-wrap items-end gap-3 px-[var(--space-content-inset)] pb-4">
             <div className="w-40"><SelectField label={t('equipment:availability.interval', 'Metric interval')} value={grain} onChange={(v) => setGrain(v as 'day' | 'week' | 'month')} options={[{ value: 'day', label: t('equipment:availability.day', 'Day') }, { value: 'week', label: t('equipment:availability.week', 'Week') }, { value: 'month', label: t('equipment:availability.month', 'Month') }]} /></div>
             <div className="w-44"><DateField label={t('equipment:availability.metricFrom', 'Metric period from')} value={metricFrom} onChange={setMetricFrom} /></div>
             <div className="w-44"><DateField label={t('equipment:availability.metricTo', 'Metric period to')} value={metricTo} onChange={setMetricTo} /></div>
@@ -190,7 +191,7 @@ const EquipmentAvailabilityScreen: React.FC = () => {
                 {rows.map((a) => <Checkbox key={a.id} label={`${a.code} ${a.name}`} checked={metricAssets.includes(a.id)} onChange={(checked) => setMetricAssets((selected) => checked ? [...selected, a.id] : selected.filter((id) => id !== a.id))}>{a.code} {a.name}</Checkbox>)}
             </DisclosurePicker>
           </div>
-          {metrics.isError && <p role="alert" className="px-[var(--panel-inset)] pb-3">{t('equipment:availability.metricsError', 'Could not load metrics for this period.')}</p>}
+          {metrics.isError && <p role="alert" className="px-[var(--space-content-inset)] pb-3">{t('equipment:availability.metricsError', 'Could not load metrics for this period.')}</p>}
           <DataTable<MetricRow> embedded rows={metricRows} columns={metricColumns} rowKey={(m) => `${m.asset_id}-${m.bucket_start}`} tableId="equipment-metrics"
             accessibleName={t('equipment:availability.metricsHeading', 'This month')}
             state={metricRows.length === 0 && !metrics.isPending && !metrics.isError ? 'empty' : undefined}
