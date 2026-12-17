@@ -770,7 +770,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
         <ListFooterContext.Provider value={{ frameHasPager: hasPager || resultsPending, registerTableFooter }}>
           <EmbeddedExportTarget.Provider value={exportTarget}>
-            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : children}</ListSummaryTargetContext.Provider>
+            <ListSummaryTargetContext.Provider value={summaryPortal ? summaryTarget : null}>{bodyClassName ? <div className={bodyClassName}>{children}</div> : <div data-testid="list-page-slot" className="contents [&>p]:px-3">{children}</div>}</ListSummaryTargetContext.Provider>
           </EmbeddedExportTarget.Provider>
         </ListFooterContext.Provider>
 
