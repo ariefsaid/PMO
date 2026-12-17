@@ -22,6 +22,7 @@ import { login, requireServiceRoleKey } from '../helpers';
 // create -> activate -> $1,000,000; journey 2 owns whole-project distribution authoring; journey 3 the Engineer fallback.
 // Both are PMO-only: the live ERPNext boundary is stubbed so the confirm dialog stays deterministic.
 const P001 = '40000000-0000-0000-0000-000000000001';
+const BUDGET_PATH = `/projects/${P001}/budget`;
 
 // AC-APU-030: `hangPush` leaves the budget `create` push unanswered (ERPNext hung), parked until teardown.
 async function mockAdapter(page: Page, opts: { hangPush?: boolean } = {}) {
@@ -76,8 +77,7 @@ async function mockAdapter(page: Page, opts: { hangPush?: boolean } = {}) {
 
 async function createDraftWithLines(page: Page, name: string, opts: { hangPush?: boolean } = {}) {
   await mockAdapter(page, opts);
-  await login(page, 'pm@acme.test');
-  await page.goto('/projects/40000000-0000-0000-0000-000000000001/budget');
+  await login(page, 'pm@acme.test', { goto: BUDGET_PATH });
   await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
 
   // --- Step 1: Create a new Draft version (confirm-gated) ---
@@ -87,7 +87,7 @@ async function createDraftWithLines(page: Page, name: string, opts: { hangPush?:
   const nameInput = page.getByPlaceholder('Version name (e.g. Budget v1)');
   await nameInput.fill(name);
   // Click "Create" — this STAGES a ConfirmDialog (no single-click write)
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
 
   // Confirm inside the dialog (confirmLabel="Create version" per confirmCopy.create)
   const createDialog = page.getByRole('dialog');
@@ -176,30 +176,40 @@ async function removeE2eDrafts() {
 
 // The Return journey's goal starts at a waiting Draft, so its setup is a service-role seed of one (drafted by the PM,
 // two lines): building it through the editor cost ~11 s of the 30 s test budget and the journey's four logins the rest.
-async function seedWaitingDraft(name: string) {
+async function seedWaitingDraft(name: string, opts: { perYear?: boolean } = {}) {
   const key = requireServiceRoleKey();
   if (!key) throw new Error('AC-732 seed needs the service role key');
   const admin = createClient(process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '', key, { auth: { persistSession: false } });
   const pm = (await admin.from('profiles').select('id,org_id').eq('email', 'pm@acme.test').single().throwOnError()).data!;
   const latest = (await admin.from('budget_versions').select('version').eq('project_id', P001).order('version', { ascending: false }).limit(1).throwOnError()).data ?? [];
-  const version = (await admin.from('budget_versions').insert({ org_id: pm.org_id, project_id: P001, version: (latest[0]?.version ?? 0) + 1, name, status: 'Draft', budget_mode: 'whole_project', created_by: pm.id }).select('id').single().throwOnError()).data!;
+  // A per-year Draft is the shape switch_budget_draft_mode (0693) leaves: mode per_year, every line on a fiscal year, no distribution rows,
+  // and the person who switched recorded as an editor, so the drafter still cannot activate it.
+  const fiscalYear = opts.perYear ? '2026' : null;
+  const version = (await admin.from('budget_versions').insert({ org_id: pm.org_id, project_id: P001, version: (latest[0]?.version ?? 0) + 1, name, status: 'Draft', budget_mode: opts.perYear ? 'per_year' : 'whole_project', created_by: pm.id }).select('id').single().throwOnError()).data!;
   await admin.from('budget_line_items').insert([
-    { org_id: pm.org_id, budget_version_id: version.id, category: 'Labor', description: null, budgeted_amount: 600000, actual_amount: 0 },
-    { org_id: pm.org_id, budget_version_id: version.id, category: 'Materials', description: null, budgeted_amount: 400000, actual_amount: 0 },
+    { org_id: pm.org_id, budget_version_id: version.id, category: 'Labor', description: null, budgeted_amount: 600000, actual_amount: 0, fiscal_year: fiscalYear },
+    { org_id: pm.org_id, budget_version_id: version.id, category: 'Materials', description: null, budgeted_amount: 400000, actual_amount: 0, fiscal_year: fiscalYear },
   ]).throwOnError();
+  if (opts.perYear) await admin.from('budget_version_editors').insert({ org_id: pm.org_id, budget_version_id: version.id, user_id: pm.id }).throwOnError();
 }
 
 test.beforeEach(removeE2eDrafts);
 test.afterEach(removeE2eDrafts);
 
-test('AC-732 PM creates a Draft, adds line-items {600000,400000}, a second person activates, project shows formatCurrency(1000000)', async ({ page }) => {
+// The journey is split in two so each half fits the 30 s limit. Part A: the PM authors the Draft on screen up to the mode switch.
+// Part B: a second person (Finance) activates a Draft in the shape part A leaves (a seeded per-year Draft) and the project shows the total.
+test('AC-732 part A: the PM creates a Draft, adds line-items {600000,400000}, saves the distribution and switches it to per-year', async ({ page }) => {
   const { draftEditor } = await createDraftWithLines(page, 'E2E Test Budget');
 
   await saveDistributionAndSwitchToPerYear(draftEditor, page);
+});
+
+test('AC-732 part B: a second person (Finance) activates the per-year Draft, and the project shows formatCurrency(1000000)', async ({ page }) => {
+  await seedWaitingDraft('E2E Test Budget', { perYear: true });
+  await mockAdapter(page);
 
   // --- Step 6: a second person (Finance) opens the same Draft and activates it (confirm-gated) ---
-  await login(page, 'finance@acme.test');
-  await page.goto('/projects/40000000-0000-0000-0000-000000000001/budget');
+  await login(page, 'finance@acme.test', { goto: BUDGET_PATH });
   await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
   const financeBanner = page.getByRole('region', { name: 'Draft waiting for approval' });
   await expect(financeBanner).toBeVisible({ timeout: 10_000 });
@@ -250,11 +260,11 @@ test('AC-732 PM creates a Draft, adds line-items {600000,400000}, a second perso
 });
 
 test('AC-APU-030 activating with ERPNext hung keeps the app interactive: the dialog closes on the PMO write, the budget is Active', async ({ page }) => {
-  const { draftEditor } = await createDraftWithLines(page, 'E2E Hung Push Budget', { hangPush: true });
-  await saveDistributionAndSwitchToPerYear(draftEditor, page);
+  // This journey's goal starts at a waiting per-year Draft, so it is seeded (how it was built through the editor is AC-732's own journey).
+  await seedWaitingDraft('E2E Hung Push Budget', { perYear: true });
+  await mockAdapter(page, { hangPush: true });
 
-  await login(page, 'finance@acme.test');
-  await page.goto('/projects/40000000-0000-0000-0000-000000000001/budget');
+  await login(page, 'finance@acme.test', { goto: BUDGET_PATH });
   await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
   const financeBanner = page.getByRole('region', { name: 'Draft waiting for approval' });
   await expect(financeBanner).toContainText('E2E Hung Push Budget');
@@ -270,8 +280,8 @@ test('AC-APU-030 activating with ERPNext hung keeps the app interactive: the dia
   await expect(activatedVersion.getByRole('cell', { name: 'Active', exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
-test('AC-732 whole-project Draft authoring: distribution saves, goes stale on a source edit, recovers from a read failure; the drafter cannot activate', async ({ page }) => {
-  const { draftBanner, draftEditor } = await createDraftWithLines(page, 'E2E Authoring Budget');
+test('AC-732 whole-project Draft authoring: the PM creates the Draft, previews the distribution and saves it', async ({ page }) => {
+  const { draftEditor } = await createDraftWithLines(page, 'E2E Authoring Budget');
 
   // Whole-project Drafts need an explicit saved distribution before an eligible approver can
   // review them. The source lines come from the seeded project; the adapter precheck below supplies
@@ -286,6 +296,24 @@ test('AC-732 whole-project Draft authoring: distribution saves, goes stale on a 
   await distribution.getByRole('button', { name: 'Save reviewed distribution', exact: true }).click();
   const distributionDialog = page.getByRole('dialog', { name: 'Save this distribution?' });
   await distributionDialog.getByRole('button', { name: 'Save distribution', exact: true }).click();
+  await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+// Middle part of the authoring journey. It starts from a seeded whole-project Draft with the distribution saved on screen, then runs the
+// mode review cancel, the category override preview and the reload of the saved distribution.
+test('AC-732 whole-project Draft authoring: the mode review cancels, a category override previews and the saved distribution reloads', async ({ page }) => {
+  await seedWaitingDraft('E2E Authoring Budget C');
+  await mockAdapter(page);
+  await login(page, 'pm@acme.test', { goto: BUDGET_PATH });
+  await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
+  const draftBanner = page.getByRole('region', { name: 'Draft waiting for approval' });
+  await draftBanner.getByRole('button', { name: 'Edit draft', exact: true }).click();
+  const draftEditor = page.getByRole('region', { name: 'Draft budget editor' });
+  const distribution = draftEditor.getByTestId('budget-distribution-grid');
+  await distribution.getByRole('button', { name: 'Preview distribution', exact: true }).click();
+  await distribution.getByRole('status').filter({ hasText: 'Preview ready' }).waitFor({ state: 'visible' });
+  await distribution.getByRole('button', { name: 'Save reviewed distribution', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save this distribution?' }).getByRole('button', { name: 'Save distribution', exact: true }).click();
   await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // The mode-conversion review remains a user-controlled confirmation and can be canceled safely.
@@ -313,17 +341,35 @@ test('AC-732 whole-project Draft authoring: distribution saves, goes stale on a 
   const refreshedEditor = page.getByRole('region', { name: 'Draft budget editor' });
   const refreshedDistribution = refreshedEditor.getByTestId('budget-distribution-grid');
   await expect(refreshedDistribution.getByText('Saved distribution', { exact: true })).toBeVisible();
+});
+
+// Second half of the authoring journey: the first half is over the 30 s limit with it. It starts from a seeded whole-project Draft, saves the
+// distribution (the state the first half ends in), then runs the stale-edit scenario, the read failure and the drafter rule.
+test('AC-732 whole-project Draft authoring: the saved distribution goes stale on a source edit and recovers, a failed read is retried, and the drafter cannot activate', async ({ page }) => {
+  await seedWaitingDraft('E2E Authoring Budget B');
+  await mockAdapter(page);
+  await login(page, 'pm@acme.test', { goto: BUDGET_PATH });
+  await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
+  const draftBanner = page.getByRole('region', { name: 'Draft waiting for approval' });
+  await draftBanner.getByRole('button', { name: 'Edit draft', exact: true }).click();
+  const draftEditor = page.getByRole('region', { name: 'Draft budget editor' });
+  const distribution = draftEditor.getByTestId('budget-distribution-grid');
+  await distribution.getByRole('button', { name: 'Preview distribution', exact: true }).click();
+  await distribution.getByRole('status').filter({ hasText: 'Preview ready' }).waitFor({ state: 'visible' });
+  await distribution.getByRole('button', { name: 'Save reviewed distribution', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save this distribution?' }).getByRole('button', { name: 'Save distribution', exact: true }).click();
+  await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // A real source edit makes the persisted distribution stale; reverting the exact source amount restores it.
-  const laborRow = refreshedEditor.locator('tbody tr').filter({ hasText: 'Labor' }).first();
+  const laborRow = draftEditor.locator('tbody tr').filter({ hasText: 'Labor' }).first();
   await laborRow.getByRole('button', { name: 'Edit line item Labor', exact: true }).click();
-  await refreshedEditor.getByRole('textbox', { name: 'Amount', exact: true }).fill('600001');
+  await draftEditor.getByRole('textbox', { name: 'Amount', exact: true }).fill('600001');
   await laborRow.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(refreshedDistribution.getByText('Saved distribution needs review', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(distribution.getByText('Saved distribution needs review', { exact: true })).toBeVisible({ timeout: 10_000 });
   await laborRow.getByRole('button', { name: 'Edit line item Labor', exact: true }).click();
-  await refreshedEditor.getByRole('textbox', { name: 'Amount', exact: true }).fill('600000');
+  await draftEditor.getByRole('textbox', { name: 'Amount', exact: true }).fill('600000');
   await laborRow.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(refreshedDistribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // Controlled read failure; retry reads the real saved plan again.
   const failSnapshotRead = async (route: Route) => route.fulfill({

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, renderHook, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { useState } from 'react';
 
@@ -34,6 +34,12 @@ const defer = () => {
 const mockedReset = vi.hoisted(() => vi.fn());
 const mockedUpdate = vi.hoisted(() => vi.fn());
 const mockedResend = vi.hoisted(() => vi.fn());
+
+const pwa = vi.hoisted(() => ({ purge: vi.fn(async () => {}) }));
+vi.mock('@/src/lib/pwa', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/lib/pwa')>()),
+  purgeNonBuildCaches: pwa.purge,
+}));
 
 vi.mock('@/src/lib/supabase/client', () => {
   return {
@@ -393,6 +399,89 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
       cancel.mockRestore();
       clear.mockRestore();
     }
+  });
+
+  describe('a tab that learns of a sign-out from storage', () => {
+    const KEY = 'sb-peer-auth-token';
+    const fireStorage = async (key: string, newValue: string | null) => {
+      await act(async () => {
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue, oldValue: newValue === null ? 'x' : null }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    };
+    const signedInTab = async (id: string) => {
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://peer.supabase.co');
+      state.session = { user: { id } };
+      state.profile = profileFor(id, 'en');
+      render(<AuthProvider><RefreshProbe /></AuthProvider>);
+      await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
+    };
+    afterEach(() => { vi.unstubAllEnvs(); window.localStorage.clear(); });
+
+    it('AC-S20: stops reads at once when the session key is cleared, before any broadcast', async () => {
+      await signedInTab('u-peer');
+      const cancel = vi.spyOn(queryClient, 'cancelQueries');
+      queryClient.setQueryData(['peer-read'], true);
+      state.session = null;
+      await fireStorage(KEY, null);
+      expect(cancel).toHaveBeenCalled();
+      expect(queryClient.getQueryData(['peer-read'])).toBeUndefined();
+      expect(screen.queryByTestId('refresh-locale')).not.toHaveTextContent('en');
+      cancel.mockRestore();
+    });
+
+    it('AC-S20: clears the cache at once when the session key is cleared, through the signed-out path', async () => {
+      await signedInTab('u-peer-purge');
+      pwa.purge.mockClear();
+      state.session = null;
+      await fireStorage(KEY, null);
+      expect(pwa.purge).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not clear the cache for a storage event that carries a new value', async () => {
+      await signedInTab('u-peer-keep');
+      pwa.purge.mockClear();
+      await fireStorage(KEY, '{"access_token":"t"}');
+      expect(pwa.purge).not.toHaveBeenCalled();
+    });
+
+    it('ignores a storage event that carries a new value', async () => {
+      await signedInTab('u-peer-value');
+      queryClient.setQueryData(['peer-read'], true);
+      state.session = null;
+      await fireStorage(KEY, '{"access_token":"t"}');
+      expect(queryClient.getQueryData(['peer-read'])).toBe(true);
+      expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en');
+    });
+
+    it('ignores a cleared key when storage already holds a session again', async () => {
+      await signedInTab('u-peer-held');
+      queryClient.setQueryData(['peer-read'], true);
+      window.localStorage.setItem(KEY, '{"access_token":"t"}');
+      await fireStorage(KEY, null);
+      expect(queryClient.getQueryData(['peer-read'])).toBe(true);
+      expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en');
+    });
+
+    it('ignores another key that becomes empty', async () => {
+      await signedInTab('u-peer-other');
+      queryClient.setQueryData(['peer-read'], true);
+      state.session = null;
+      await fireStorage('sb-other-auth-token', null);
+      await fireStorage('unrelated', null);
+      expect(queryClient.getQueryData(['peer-read'])).toBe(true);
+    });
+
+    it('stops listening when the provider unmounts', async () => {
+      const remove = vi.spyOn(window, 'removeEventListener');
+      vi.stubEnv('VITE_SUPABASE_URL', 'https://peer.supabase.co');
+      state.session = null;
+      const { unmount } = render(<AuthProvider><span /></AuthProvider>);
+      unmount();
+      expect(remove).toHaveBeenCalledWith('storage', expect.any(Function));
+      remove.mockRestore();
+    });
   });
 
   it('a same-session SIGNED_IN notification does not reload the shell on navigation or tab focus', async () => {

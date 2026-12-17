@@ -59,8 +59,26 @@ describe('Projects list columns', () => {
   it('keeps every separator with the clause after it, so a line never ends on "·"', () => {
     const projectColumn = columnsFor([project]).tableColumns.find((column) => column.key === 'project')!;
     render(<MemoryRouter>{projectColumn.secondaryCell!(project)}</MemoryRouter>);
-    expect(screen.getByTitle('PRJ-26-0002 · S01-001').parentElement?.textContent).toMatch(/^·\u00a0/u);
+    expect(screen.getByTitle('PRJ-26-0002').textContent).toMatch(/^·\u00a0PMO Project Number: PRJ-26-0002$/u);
+    expect(screen.getByTitle('S01-001').textContent).toMatch(/^·\u00a0S01-001$/u);
     expect(screen.getByText(/Harbour Authority/u).textContent).toMatch(/^·\u00a0Harbour Authority$/u);
+  });
+
+  it('AC-CELL-FIT-001 renders the PMO number and a long code as separate pieces, so the line wraps between them inside the cell', () => {
+    const entry = { ...project, pmo_project_number: 'PRJ-26-0033-EXTENDED-REFERENCE', code: 'CLIENTREFERENCE20261217VERYLONGCODE' } as ProjectWithRefs;
+    const projectColumn = columnsFor([entry]).tableColumns.find((column) => column.key === 'project')!;
+    render(<MemoryRouter>{projectColumn.secondaryCell!(entry)}</MemoryRouter>);
+    const number = screen.getByTitle(entry.pmo_project_number!);
+    const code = screen.getByTitle(entry.code!);
+    expect(number).not.toBe(code);
+    expect(number.contains(code) || code.contains(number)).toBe(false);
+    for (const piece of [number, code]) {
+      expect(piece).toHaveClass('max-w-full', 'truncate');
+      expect(piece.parentElement).not.toHaveClass('shrink-0');
+    }
+    expect(screen.getByText('PMO Project Number:')).toHaveClass('sr-only');
+    expect(number).toHaveTextContent(entry.pmo_project_number!);
+    expect(code).toHaveTextContent(entry.code!);
   });
 
   it('fits the 1440 track when the Project manager column shows, so the list never scrolls sideways', () => {

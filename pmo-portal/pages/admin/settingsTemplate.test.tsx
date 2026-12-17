@@ -41,6 +41,7 @@ vi.mock('./OrgProjectNumberPattern', () => ({ default: () => <p>OrgProjectNumber
 vi.mock('./OrgPurchaseLines', () => ({ default: () => <p>OrgPurchaseLines</p> }));
 vi.mock('./OrgStageNames', () => ({ default: () => <p>OrgStageNames</p> }));
 vi.mock('./OrgTaxDefault', () => ({ default: () => <p>OrgTaxDefault</p> }));
+vi.mock('@/src/hooks/useOrgTaxDefault', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useOrgTaxDefault')>()), useOrgTaxDefaultQuery: () => ({ isPending: false }) }));
 vi.mock('./OrgThreeWayMatch', () => ({ default: () => <p>OrgThreeWayMatch</p> }));
 vi.mock('./OrgVendorTaxAccounts', () => ({ default: () => <p>OrgVendorTaxAccounts</p> }));
 vi.mock('./OrgWithholdingAccount', () => ({ default: () => <p>OrgWithholdingAccount</p> }));

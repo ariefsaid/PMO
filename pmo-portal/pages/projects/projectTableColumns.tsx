@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
@@ -167,6 +168,8 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
       primaryTitle: (p) => p.name,
       secondaryCell: (p) => {
         const ids = [p.pmo_project_number, p.code].filter(Boolean).join(' · ');
+        const idPieces = [{ key: 'pmo', value: p.pmo_project_number }, { key: 'code', value: p.code }]
+          .filter((piece): piece is { key: string; value: string } => Boolean(piece.value));
         const clientName = p.client ? companyDisplayName(p.client) : null;
         const endClientName = p.end_client ? companyDisplayName(p.end_client) : null;
         const metadata = [clientName, ids, endClientName].filter(Boolean).join(' · ');
@@ -174,11 +177,17 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
           // A separator never ends a line: each "·" travels with the clause after it (nowrap to the clause's first word).
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1" title={metadata} onClick={(event) => event.stopPropagation()}>
             {clientName && <span className="min-w-0 break-words"><CompanyNameLink companyId={p.client_id} name={clientName} className="inline" /></span>}
-            {ids && <span className="shrink-0 whitespace-nowrap">
-              {clientName && <span aria-hidden>·{'\u00a0'}</span>}
-              {p.pmo_project_number && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
-              <span className="whitespace-nowrap record-id" title={ids}>{ids}</span>
-            </span>}
+            {/* Each id is its own piece, so the line wraps between the PMO number and the code; one very long id ends in an ellipsis inside the cell. */}
+            {idPieces.map((piece, index) => (
+              <Fragment key={piece.key}>
+                {index > 0 && ' '}
+                <span className="max-w-full truncate" title={piece.value}>
+                  {(clientName || index > 0) && <span aria-hidden>·{'\u00a0'}</span>}
+                  {piece.key === 'pmo' && <span className="sr-only">{t('projects.identifiers.pmo', 'PMO Project Number')}: </span>}
+                  <span className="record-id">{piece.value}</span>
+                </span>
+              </Fragment>
+            ))}
             {endClientName && <span className="min-w-0 break-words text-muted-foreground">
               {(clientName || ids) && <span aria-hidden>·{'\u00a0'}</span>}{endClientName}
             </span>}

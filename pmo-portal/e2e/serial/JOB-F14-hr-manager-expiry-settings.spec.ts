@@ -39,7 +39,8 @@ test('JOB-F14 HR manager configures expiry recipients and warning days and the d
     await page.goto('/administration/document-types');
     const section = page.locator('#document-types');
     await expect(section).toBeVisible({ timeout: 20_000 });
-    await section.getByRole('button', { name: 'Add document type' }).first().click();
+    // The Add button sits in the Administration title row, outside the section.
+    await page.getByRole('button', { name: 'Add document type' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add document type' });
     await dialog.locator('#document-type-name').fill(typeName);
     await dialog.getByRole('checkbox', { name: 'Project Manager' }).check();
@@ -47,7 +48,7 @@ test('JOB-F14 HR manager configures expiry recipients and warning days and the d
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(visibleToast(page, 'Document type saved')).toBeVisible({ timeout: 15_000 });
 
-    const typeRow = section.getByRole('row', { name: new RegExp(typeName) });
+    const typeRow = section.getByRole('row', { name: new RegExp(typeName) }).or(section.getByRole('listitem').filter({ hasText: typeName }));
     await expect(typeRow).toBeVisible({ timeout: 15_000 });
     await expect(typeRow).toContainText('Direct manager');
     await expect(typeRow).toContainText('Project Manager');
