@@ -155,7 +155,8 @@ for (const surface of SURFACES) {
 
       await page.reload();
       if (workOrder) await openWorkOrderArea(page, 'documents');
-      else await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+      // After the reload the tab can already carry its count ("Documents 1"), so match the start of the name.
+      else await page.getByRole('tab', { name: /^Documents\b/ }).click();
 
       const row = page.getByRole('row').filter({ has: page.getByText(title, { exact: true }) });
       await expect(row).toHaveCount(1, { timeout: 20_000 });
