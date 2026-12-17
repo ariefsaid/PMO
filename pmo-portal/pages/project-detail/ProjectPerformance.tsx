@@ -43,7 +43,7 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);
   const title = t('performance.title', 'Cost and schedule performance');
-  if (query.isPending) return <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance"><ListState variant="loading" rows={2} /></RecordSection>;
+  if (query.isPending) return null; // no rows shows nothing, so reserve nothing while the read is out
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} subline={t('project:recordFrame.performance', 'The project’s recorded performance.')} className="mt-[var(--space-section)]" data-testid="project-performance">

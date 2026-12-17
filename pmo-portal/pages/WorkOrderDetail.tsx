@@ -399,10 +399,10 @@ const WorkOrderDetail: React.FC = () => {
               isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }}
             />}
-            <WhenNearViewport rootMargin="0px">
+            <WhenNearViewport rootMargin="0px" minHeight={112}>
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>
-            <WhenNearViewport rootMargin="0px"><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
+            <WhenNearViewport rootMargin="0px" minHeight={112}><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
             <WhenNearViewport rootMargin="0px"><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
           </>}
           {area === 'cost' && <>
