@@ -93,8 +93,10 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
     return String(await page.locator('tbody tr').count());
   };
   const rowCount = async (name: RegExp) => {
-    // The "Waits on you" card groups its entries in tabs now: the row link sits in the page's top list.
-    const row = page.getByRole('main').getByRole('link', { name }).first();
+    // The "Waits on you" card groups its entries in tabs: the client and supplier invoice rows are follow-up work.
+    const waits = page.getByTestId('waits-on-you');
+    await waits.getByRole('tab', { name: /^Follow-up work/ }).click();
+    const row = waits.getByRole('link', { name });
     await expect(row).toBeVisible();
     return { row, count: (await row.textContent())?.match(/^\s*(\d+)/)?.[1] ?? '' };
   };
@@ -112,8 +114,7 @@ test('AC-1461: overdue and supplier-payable rows drill to lists whose count equa
   await page.goto('/');
   // ux/1110 copy: the supplier-invoice row now reads "Payables" (the finance section's own word),
   // instead of "N supplier invoices to pay". Same row, same drill to the Vendor Invoiced segment.
-  // The Finance areas card also has a "Payables" link with no count: wait for the needs row, which starts with its count.
-  const supplier = await rowCount(/^\d+\s+payables/i);
+  const supplier = await rowCount(/payables/i);
   expect(supplier.count, 'seed has awaiting-payment supplier invoices').not.toBe('');
   await supplier.row.click();
   await expect(page).toHaveURL(/[?&]status=Vendor\+Invoiced/);
