@@ -325,7 +325,8 @@ export async function pickComboboxOption(
 // magic-link trigger, then polls): clear → trigger → poll.
 // -----------------------------------------------------------------------
 
-export const MAILPIT = 'http://127.0.0.1:54324';
+// Mailpit is the Supabase API port plus 3: 54321 -> 54324 in slot 1, 62321 -> 62324 in slot 2, and so on.
+export const MAILPIT = `http://127.0.0.1:${process.env.PMO_E2E_SUPABASE_PORT ? Number(process.env.PMO_E2E_SUPABASE_PORT) + 3 : 54324}`;
 
 /** Clear the Mailpit inbox so the next poll reads the freshest message. Call this BEFORE the
  *  send/trigger action (button click / service-role invite), mirroring AC-AUTH-005.spec.ts. */
