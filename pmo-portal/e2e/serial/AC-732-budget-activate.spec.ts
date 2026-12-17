@@ -280,8 +280,8 @@ test('AC-APU-030 activating with ERPNext hung keeps the app interactive: the dia
   await expect(activatedVersion.getByRole('cell', { name: 'Active', exact: true })).toBeVisible({ timeout: 10_000 });
 });
 
-test('AC-732 whole-project Draft authoring: distribution saves, the mode review cancels, a category override previews and the saved distribution reloads', async ({ page }) => {
-  const { draftBanner, draftEditor } = await createDraftWithLines(page, 'E2E Authoring Budget');
+test('AC-732 whole-project Draft authoring: the PM creates the Draft, previews the distribution and saves it', async ({ page }) => {
+  const { draftEditor } = await createDraftWithLines(page, 'E2E Authoring Budget');
 
   // Whole-project Drafts need an explicit saved distribution before an eligible approver can
   // review them. The source lines come from the seeded project; the adapter precheck below supplies
@@ -296,6 +296,24 @@ test('AC-732 whole-project Draft authoring: distribution saves, the mode review 
   await distribution.getByRole('button', { name: 'Save reviewed distribution', exact: true }).click();
   const distributionDialog = page.getByRole('dialog', { name: 'Save this distribution?' });
   await distributionDialog.getByRole('button', { name: 'Save distribution', exact: true }).click();
+  await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+// Middle part of the authoring journey. It starts from a seeded whole-project Draft with the distribution saved on screen, then runs the
+// mode review cancel, the category override preview and the reload of the saved distribution.
+test('AC-732 whole-project Draft authoring: the mode review cancels, a category override previews and the saved distribution reloads', async ({ page }) => {
+  await seedWaitingDraft('E2E Authoring Budget C');
+  await mockAdapter(page);
+  await login(page, 'pm@acme.test', { goto: BUDGET_PATH });
+  await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 10_000 });
+  const draftBanner = page.getByRole('region', { name: 'Draft waiting for approval' });
+  await draftBanner.getByRole('button', { name: 'Edit draft', exact: true }).click();
+  const draftEditor = page.getByRole('region', { name: 'Draft budget editor' });
+  const distribution = draftEditor.getByTestId('budget-distribution-grid');
+  await distribution.getByRole('button', { name: 'Preview distribution', exact: true }).click();
+  await distribution.getByRole('status').filter({ hasText: 'Preview ready' }).waitFor({ state: 'visible' });
+  await distribution.getByRole('button', { name: 'Save reviewed distribution', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Save this distribution?' }).getByRole('button', { name: 'Save distribution', exact: true }).click();
   await expect(distribution.getByText('Saved distribution', { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // The mode-conversion review remains a user-controlled confirmation and can be canceled safely.
