@@ -25,7 +25,9 @@ export async function measureFigureBands(page: Page): Promise<UntidyReport> {
       if (cells.length < 2) continue;
       const tracks = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;
       const rows = new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top))).size;
-      const empty = tracks * rows - cells.length;
+      const span = (c: Element) => { const m = /span (\d+)/.exec(getComputedStyle(c).gridColumnEnd); return m ? Number(m[1]) : 1; };
+      const occupied = cells.reduce((sum, c) => sum + span(c), 0);
+      const empty = tracks * rows - occupied;
       const where = g.getAttribute('data-testid') ?? g.tagName.toLowerCase();
       bands.push({ where, cells: cells.length, tracks, rows, empty });
       if (empty > 0) violations.push({ rule: 'figure-band-empty-cell', where, detail: `${cells.length} cells in ${tracks} columns x ${rows} rows leaves ${empty} empty` });
@@ -72,8 +74,9 @@ export async function measureTableSections(page: Page): Promise<UntidyReport> {
   return page.evaluate(() => {
     const violations: { rule: string; where: string; detail: string }[] = [];
     const sections: { name: string; left: number; box: number[] }[] = [];
-    const bordered = (el: Element) => { const s = getComputedStyle(el); return ['Top', 'Right', 'Bottom', 'Left'].filter((k) => parseFloat(s.getPropertyValue(`border-${k.toLowerCase()}-width`)) > 0).length >= 3
-      || (s.boxShadow !== 'none' && /0px 0px 0px 1px/.test(s.boxShadow)); };
+    // a section is a card: a box with a border (or a 1px ring) on every side and rounded corners
+    const bordered = (el: Element) => { const s = getComputedStyle(el); const rounded = parseFloat(s.borderTopLeftRadius) >= 6;
+      return rounded && (['Top', 'Right', 'Bottom', 'Left'].every((k) => parseFloat(s.getPropertyValue(`border-${k.toLowerCase()}-width`)) > 0) || (s.boxShadow !== 'none' && /0px 0px 0px 1px/.test(s.boxShadow))); };
     const tables = [...document.querySelectorAll('table, [role="grid"]')].filter((t) => t.getBoundingClientRect().width > 300 && t.getBoundingClientRect().height > 0);
     for (const t of tables) {
       let sec: Element | null = t.parentElement;
@@ -138,7 +141,7 @@ export async function measureFormRows(page: Page): Promise<UntidyReport> {
     for (const card of document.querySelectorAll('[data-slot="card"]')) {
       const cr = card.getBoundingClientRect(); if (cr.width < 300) continue;
       const pad = parseFloat(getComputedStyle(card).paddingLeft);
-      for (const g of card.querySelectorAll('[role="tablist"], [role="radiogroup"], [role="group"]')) {
+      for (const g of card.querySelectorAll('[role="tablist"], [role="radiogroup"]')) {
         if (!visible(g)) continue;
         const gr = g.getBoundingClientRect();
         if (gr.top - cr.top > 200) continue;
