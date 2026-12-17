@@ -411,7 +411,7 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
       render(<AuthProvider><RefreshProbe /></AuthProvider>);
       await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
     };
-    afterEach(() => { vi.unstubAllEnvs(); });
+    afterEach(() => { vi.unstubAllEnvs(); window.localStorage.clear(); });
 
     it('AC-S20: stops reads at once when the session key is cleared, before any broadcast', async () => {
       await signedInTab('u-peer');
@@ -434,9 +434,10 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
       expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en');
     });
 
-    it('ignores a cleared key when a session is still held', async () => {
+    it('ignores a cleared key when storage already holds a session again', async () => {
       await signedInTab('u-peer-held');
       queryClient.setQueryData(['peer-read'], true);
+      window.localStorage.setItem(KEY, '{"access_token":"t"}');
       await fireStorage(KEY, null);
       expect(queryClient.getQueryData(['peer-read'])).toBe(true);
       expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en');
