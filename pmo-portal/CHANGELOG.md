@@ -10,6 +10,23 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.52.0](https://github.com/ariefsaid/PMO/compare/v0.51.1...v0.52.0) (2026-12-17)
+
+
+### Features
+
+* **pwa:** the version file names the deployed commit, so a release can be matched to its tag ([86bdaff](https://github.com/ariefsaid/PMO/commit/86bdaff493818764c3c4ed128cbd2099371810ee))
+
+
+### Bug Fixes
+
+* **auth:** a tab that learns of a sign-out from storage also clears its cache at once, through the same signed-out path ([460d677](https://github.com/ariefsaid/PMO/commit/460d677c24894c30f2fb099e10061505a73e6580))
+* **auth:** a tab that learns of a sign-out from storage stops its reads at once ([9d1531a](https://github.com/ariefsaid/PMO/commit/9d1531a09be0541efdebb4e43ffc96b37086749c))
+* **auth:** a tab that learns of a sign-out sends no data request until a session is applied again ([e74d107](https://github.com/ariefsaid/PMO/commit/e74d107859567689019180460146714a6f02e699))
+* **auth:** confirm the cleared session key from storage, not from the client lock ([49b42f3](https://github.com/ariefsaid/PMO/commit/49b42f38755b0e34249540c52c7d904a87250ba1))
+* **auth:** the early read client stops with the main client after a sign-out ([99b5a65](https://github.com/ariefsaid/PMO/commit/99b5a65a74469bc0dd94a3fb5fda9e9639a54591))
+* **ui:** at Large and Larger text, menus and popovers open under their buttons ([61abd51](https://github.com/ariefsaid/PMO/commit/61abd51593f0564e0045913298ec0414fd45042b))
+
 ## [0.51.1](https://github.com/ariefsaid/PMO/compare/v0.51.0...v0.51.1) (2026-12-14)
 
 
