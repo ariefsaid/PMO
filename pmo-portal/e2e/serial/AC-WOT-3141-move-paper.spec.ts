@@ -50,7 +50,6 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     unitId = unit.data.id;
     siteId = need('site', await admin.from('stock_warehouses').insert({ code: `E2E-WP${sfx}`, name: `Paper site ${sfx}`, kind: 'site', project_id: SEED_PROJECT_ID }).select('id,code,name').single()).id;
     const site = need('site row', await admin.from('stock_warehouses').select('code,name').eq('id', siteId).single());
-    const siteLabel = `${site.code} - ${site.name}`;
     await postReceive(admin, siteId, item.id, '10', '25');
     const issue = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: siteId, project_id: SEED_PROJECT_ID }, p_lines: [{ item_id: item.id, quantity: '6', boq_item_id: work.id }], p_post: true });
     if (issue.error) throw issue.error;
@@ -68,7 +67,7 @@ test('#3141 a storekeeper attaches the signed paper on the move form and posts t
     await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
     await pickComboboxOption(page, page, /From work order/, exactly(a.label));
     await pickComboboxOption(page, page, /To work order/, exactly(b.label));
-    await pickComboboxOption(page, page, /Where the material is/, exactly(siteLabel));
+    await pickComboboxOption(page, page, /Where the material is/, exactly(site.name));
     await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
     await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
     await page.getByLabel('Signed handover paper').setInputFiles(photo('signed.jpg'));

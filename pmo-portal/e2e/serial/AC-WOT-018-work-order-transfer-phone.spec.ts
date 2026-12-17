@@ -48,7 +48,7 @@ test('AC-WOT-018 a keeper moves 4 leftover from one work order to another on a p
   await chooseOption(page, page, /^Project/, SEED_PROJECT_NAME, SEED_PROJECT_NAME, SEED_PROJECT_NAME);
   await pickComboboxOption(page, page, /From work order/, exactly(a.label));
   await pickComboboxOption(page, page, /To work order/, exactly(b.label));
-  await pickComboboxOption(page, page, /Where the material is/, exactly(`${site.data.code} - ${site.data.name}`));
+  await pickComboboxOption(page, page, /Where the material is/, exactly(site.data.name));
   await chooseOption(page, page, /Item 1/, `${item.code} - ${item.name}`, item.code, item.code);
   await expect(page.getByText(/Held by the work order: 6/)).toBeVisible();
   await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
