@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ListFigureBand, ListFigureBandFrame, FigureBandPanel, ListFigureBandComposition } from '../ListFigureBand';
+import { ListFigureBand, ListFigureBandFrame, FigureBandPanel, ListFigureBandComposition, figureBandColumns } from '../ListFigureBand';
 import { ToolbarPanel, ToolbarRow } from '../ToolbarRow';
 import { SettingsContentFrame } from '../SettingsContentFrame';
 import { FigureDetailsGrid } from '../FigureDetailsGrid';
@@ -40,5 +40,24 @@ describe('shared frames', () => {
     expect(screen.getByText('Paid').parentElement).toHaveClass('mb-6', 'grid-cols-2', 'sm:grid-cols-4');
     rerender(<FigureDetailsGrid variant="cascade" aria-label="Contract to payment"><div>Paid</div></FigureDetailsGrid>);
     expect(screen.getByLabelText('Contract to payment')).toHaveClass('@lg:grid-cols-4', 'gap-y-5');
+  });
+
+  it('chooses figure band columns so no cell is left empty', () => {
+    expect(figureBandColumns(3)).toEqual({ columns: 3, lastSpan: 1 });
+    expect(figureBandColumns(4)).toEqual({ columns: 4, lastSpan: 1 });
+    expect(figureBandColumns(5)).toEqual({ columns: 3, lastSpan: 2 });
+    expect(figureBandColumns(6)).toEqual({ columns: 3, lastSpan: 1 });
+    expect(figureBandColumns(7)).toEqual({ columns: 4, lastSpan: 2 });
+    for (let count = 1; count <= 24; count += 1) {
+      const { columns, lastSpan } = figureBandColumns(count);
+      expect(count + lastSpan - 1).toBe(Math.ceil(count / columns) * columns);
+    }
+  });
+  it('sets the band columns from the cells it holds, looking through wrappers that take no box', () => {
+    render(<ListFigureBandComposition><div style={{ display: 'contents' }}><span>A</span><span>B</span><span>C</span></div><div style={{ display: 'contents' }}><span>D</span><span>E</span><span>F</span></div></ListFigureBandComposition>);
+    const band = screen.getByTestId('list-page-figure-cards');
+    expect(band.style.getPropertyValue('--band-cols')).toBe('3');
+    expect(band).toHaveClass('lg:grid-cols-[repeat(var(--band-cols),minmax(0,1fr))]!');
+    expect(screen.getByText('F')).toHaveAttribute('data-band-last');
   });
 });
