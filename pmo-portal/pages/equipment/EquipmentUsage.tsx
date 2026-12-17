@@ -8,7 +8,7 @@ import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { Tabs } from '@/src/components/blocks/Tabs';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { FieldRow, FieldRowActions, SelectField, TextField } from '@/src/components/blocks/fields';
 import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -441,7 +441,7 @@ const EquipmentUsagePage: React.FC = () => {
       count={tab === 'log' && !usageQ.isPending && !usageQ.isError && usageQ.data ? rowCount : undefined}
       filters={header}
     >
-      {canApproveTab && <Tabs kind="view" controlsPanel variant="pill" items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mb-3" />}
+      {canApproveTab && <Tabs kind="view" controlsPanel variant="pill" items={tabs} value={tab} onChange={setTab} ariaLabel={t('equipment:usage.tabsLabel', 'Equipment usage views')} idBase="equipment-usage" className="mx-3 mt-3 mb-3" />}
       {/* The machine reads (picker, row names) page through the register: say how many are loaded so
           a machine past the first page is never silently missing from the picker. */}
       {assetsQ.hasNextPage && <ListState variant="partial" className="mb-3"
@@ -472,10 +472,10 @@ const EquipmentUsagePage: React.FC = () => {
       {!usageQ.isPending && !usageQ.isError && usageQ.data && tab === 'log' && (
         <>
           {!noMachines && <CanWrite entity="equipmentUsage" action="create" ctx={writeCtx}>
-            <div className="mb-3">
+            <div className="mb-3 px-3 pt-3">
               {!adding
                 ? <Button variant="outline" onClick={() => setAdding(true)}><Icon name="plus" />{t('equipment:usage.addRow', 'Add row')}</Button>
-                : <div className="flex flex-wrap items-end gap-2 rounded-card border border-border p-3">
+                : <FieldRow className="rounded-card border border-border p-3">
                   <div className="w-64"><AssetSearchField label={t('equipment:usage.rowAsset', 'Equipment')} required module="equipment"
                     value={draftRow.assetId} onChange={(v) => setDraftRow((d) => ({ ...d, assetId: v }))} subFor={assetSub} /></div>
                   <div className="w-64"><ProjectSearchField label={t('equipment:usage.rowProject', 'Project')} required noneLabel={t('equipment:usage.projectPlaceholder', 'Choose a project')}
@@ -484,9 +484,11 @@ const EquipmentUsagePage: React.FC = () => {
                     options={[{ value: 'work', label: t('equipment:usage.kindWork', 'Work') }, { value: 'standby', label: t('equipment:usage.kindStandby', 'Standby') }]} /></div>
                   <CostAttributionFields idPrefix="equipment-row" itemClassName="w-64" projectId={draftRow.projectId} value={draftRow.attribution}
                     onChange={(attribution) => setDraftRow((d) => ({ ...d, attribution }))} />
-                  <Button variant="primary" disabled={!draftRow.assetId || !draftRow.projectId} onClick={() => addRow()}>{t('equipment:usage.addRowConfirm', 'Add')}</Button>
-                  <Button variant="ghost" onClick={() => setAdding(false)}>{t('equipment:usage.cancel', 'Cancel')}</Button>
-                </div>}
+                  <FieldRowActions>
+                    <Button variant="primary" disabled={!draftRow.assetId || !draftRow.projectId} onClick={() => addRow()}>{t('equipment:usage.addRowConfirm', 'Add')}</Button>
+                    <Button variant="ghost" onClick={() => setAdding(false)}>{t('equipment:usage.cancel', 'Cancel')}</Button>
+                  </FieldRowActions>
+                </FieldRow>}
             </div>
           </CanWrite>}
           {mine.filter((e) => e.status === 'Rejected' || (e.status === 'Draft' && !!(e.rejected_at || e.rejected_by || e.decision_notes?.trim()))).map((e) => <div key={e.id} className="mb-3">
