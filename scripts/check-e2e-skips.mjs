@@ -149,6 +149,18 @@ export const ALLOWED_SKIPS = [
     restore: 'Runs whenever SUPABASE_FUNCTIONS_URL is set. Permanent fix: serve admin-invite-user in the ordinary lane, or page.route-mock it and seed the row.',
     verified: '2026-09-30',
   },
+  {
+    file: 'AC-INV-011-invited-pm-is-pickable.spec.ts',
+    reason: 'Invokes the REAL admin-invite-user edge fn, like AC-INV-001. Passed with the functions served on 2026-12-17.',
+    restore: 'Runs whenever SUPABASE_FUNCTIONS_URL and SITE_URL are set (scripts/serve-functions.sh). Permanent fix: add the AC-INV journeys to the CI serve-functions step.',
+    verified: '2026-12-17',
+  },
+  {
+    file: 'AC-INV-012-invited-and-historical-pm-by-email.spec.ts',
+    reason: 'Invokes the REAL admin-invite-user edge fn, like AC-INV-001. Passed with the functions served on 2026-12-17.',
+    restore: 'Runs whenever SUPABASE_FUNCTIONS_URL and SITE_URL are set (scripts/serve-functions.sh). Permanent fix: add the AC-INV journeys to the CI serve-functions step.',
+    verified: '2026-12-17',
+  },
 
   // ── ERPNext bench specs. A live Docker bench is a dev-bed concern, not CI's.
   // ⚑ These are the BENCH prefixes, NOT a blanket `serial/`. The blanket covered all 41 specs in

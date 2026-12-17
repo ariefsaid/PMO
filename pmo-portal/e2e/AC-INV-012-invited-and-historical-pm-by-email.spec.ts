@@ -24,7 +24,8 @@ function adminClient() {
 
 const run = Date.now();
 const invitedEmail = `ac-inv-012-new-${run}@invite.test`;
-const invitedName = `Invited Manager ${run}`;
+// Not "Invited Manager": AC-INV-011 runs beside this test and searches for that name.
+const invitedName = `Named Invitee ${run}`;
 const historicalRun = `ac-inv-012-hist-${run}`;
 const historicalEmail = `${historicalRun}@example.test`;
 
@@ -39,14 +40,17 @@ test.afterEach(async () => {
   for (const fn of cleanups.splice(0)) await fn();
 });
 
-async function pickProjectManagerByEmail(page: Page, projectName: string, email: string) {
+const exact = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+// The search is by email. The option shows the saved name, or the email when the person has no name.
+async function pickProjectManagerByEmail(page: Page, projectName: string, email: string, shown: string) {
   await page.goto('/projects');
   await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /new project/i }).first().click();
   await page.getByLabel(/project name/i).fill(projectName);
   await pickComboboxOption(page, page, /client company/i, /^Meridian Steelworks/);
   // The search is by email: a person with no saved name is still named by their email, never blank or an id.
-  await pickComboboxOption(page, page, /^Project manager/, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), email);
+  await pickComboboxOption(page, page, /^Project manager/, exact(shown), email);
   await page.getByRole('button', { name: /^Create project$/i }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u, { timeout: 15_000 });
 }
@@ -81,18 +85,20 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // 2 — People: both accounts are found by email in "App user (optional)", saved, then reopened.
     for (const [index, account] of [[0, { email: invitedEmail, id: invited?.id }], [1, { email: historicalEmail, id: historical.id }]] as const) {
       const personName = `${PREFIX}${run} ${index}`;
-      await page.goto('/administration/people');
+      // The people register is its own list under HR; Administration only links to it.
+      await page.goto('/people');
       await page.getByRole('button', { name: /add person/i }).first().click();
       const form = page.getByRole('dialog');
       await form.getByLabel(/^name/i).fill(personName);
-      await pickComboboxOption(form, page, /app user/i, new RegExp(account.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), account.email);
+      await pickComboboxOption(form, page, /app user/i, exact(index === 0 ? invitedName : historicalEmail), account.email);
       await form.getByRole('button', { name: /save person/i }).click();
       await expect(form).toBeHidden({ timeout: 15_000 });
       const { data: person } = await db.from('people').select('profile_id').eq('name', personName).single();
       expect(person?.profile_id).toBe(account.id);
       // Reopen from the list: the linked account reads by name or email, never by id.
       await page.reload();
-      await page.getByRole('row', { name: new RegExp(personName) }).getByRole('button', { name: /edit/i }).first().click();
+      await page.getByRole('row', { name: new RegExp(personName) }).getByRole('button', { name: /row actions/i }).click();
+      await page.getByRole('menuitem', { name: /edit/i }).first().click();
       const reopened = page.getByRole('dialog').getByRole('combobox', { name: /app user/i });
       await expect(reopened).toContainText(index === 0 ? invitedName : historicalEmail);
       await expect(reopened).not.toContainText(account.id ?? 'unreachable-id');
@@ -102,7 +108,7 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // 3 — Project manager picker: each account is found by email and the saved project names it, also after a reload.
     for (const [index, account] of [[0, { email: invitedEmail, id: invited?.id, shown: invitedName }], [1, { email: historicalEmail, id: historical.id, shown: historicalEmail }]] as const) {
       const projectName = `${PREFIX}${run} P${index}`;
-      await pickProjectManagerByEmail(page, projectName, account.email);
+      await pickProjectManagerByEmail(page, projectName, account.email, account.shown);
       const { data: project } = await db.from('projects').select('project_manager_id').eq('name', projectName).single();
       expect(project?.project_manager_id).toBe(account.id);
       await page.reload();
