@@ -309,7 +309,11 @@ export const Combobox: React.FC<ComboboxProps> = ({
   // exactly when the underlying data source changed, not on unrelated re-renders.
   const loadRef = useRef(load);
   useEffect(() => {
-    if (open && localState !== 'idle' && loadRef.current !== load) load();
+    if (loadRef.current !== load) {
+      if (open && localState !== 'idle') load();
+      // Closed: drop the cached list so the next open reads the new source (AC-DSF-015).
+      else if (!open) setState((s) => (s === 'ready' || s === 'error' ? 'idle' : s));
+    }
     loadRef.current = load;
   }, [open, localState, load]);
 
