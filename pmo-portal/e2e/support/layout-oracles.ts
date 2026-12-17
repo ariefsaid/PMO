@@ -1341,3 +1341,45 @@ export async function assertResponsiveRailAfterItLoads(page: Page, email = 'exec
   await expect(phoneNav.getByRole('link', { name: /Approvals/ })).toBeVisible();
   await expect(phoneNav.getByRole('button', { name: 'More' })).toBeVisible();
 }
+
+/** Every body cell of every table/grid holds its content: no cell content runs past the cell's right edge
+ *  (the column check of procurement-columns, applied to every cell). Returns the offenders. */
+export async function findCellOverflows(page: Page) {
+  return page.evaluate((hiddenSrc) => {
+    const hidden = new Function(`return ${hiddenSrc}`)() as (el: Element) => boolean;
+    const out: { table: string; row: number; col: string; text: string; over: number; kind: string; ws: string; ov: string }[] = [];
+    document.querySelectorAll('table').forEach((table, ti) => {
+      const heads = Array.from(table.querySelectorAll<HTMLElement>('thead th'));
+      table.querySelectorAll<HTMLElement>('tbody tr').forEach((tr, ri) => {
+        // A group heading row spans the table: only rows with a cell per column count.
+        if (tr.children.length !== heads.length) return;
+        Array.from(tr.children).forEach((cell, ci) => {
+          const c = cell as HTMLElement;
+          const box = c.getBoundingClientRect();
+          if (box.width === 0) return;
+          const head = heads[ci];
+          const col = head?.dataset.colKey ?? head?.textContent?.trim() ?? String(ci);
+          let worst = 0;
+          const found: { el: Element | null } = { el: null };
+          c.querySelectorAll('*').forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0 || hidden(el)) return;
+            const over = r.right - box.right;
+            if (over > 1 && over > worst) { worst = over; found.el = el; }
+          });
+          if (!found.el && c.scrollWidth > c.clientWidth + 1) { worst = c.scrollWidth - c.clientWidth; found.el = c; }
+          const culprit = found.el;
+          if (culprit) {
+            const cs = getComputedStyle(culprit);
+            out.push({ table: `table#${ti}`, row: ri, col, text: (culprit.textContent ?? '').trim().slice(0, 40), over: Math.round(worst), kind: `${culprit.tagName.toLowerCase()}.${(culprit.getAttribute('class') ?? '').slice(0, 40)}`, ws: cs.whiteSpace, ov: cs.overflowX });
+          }
+        });
+      });
+    });
+    return out;
+  }, VISUALLY_HIDDEN_SRC);
+}
+
+export async function assertCellsHoldContent(page: Page) {
+  expect(await findCellOverflows(page), 'a table cell whose content runs past its own column').toEqual([]);
+}

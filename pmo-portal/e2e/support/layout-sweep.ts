@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { grantM365EntitlementFixture, openAppPath, signIn, stubM365StatusUnavailable, waitForFonts } from '../helpers';
-import { assertIconSizes, assertNoBleed, assertProjectsDisclosures, assertPageWithinWidth } from './layout-oracles';
+import { assertCellsHoldContent, assertIconSizes, assertNoBleed, assertProjectsDisclosures, assertPageWithinWidth } from './layout-oracles';
 
 interface LayoutRoute {
   path: string;
@@ -44,6 +44,22 @@ export function registerLayoutSweep(route: LayoutRoute) {
         await settle(page);
         await assertIconSizes(page);
       }
+    });
+  }
+  // Desktop widths: every table cell holds its own content (no text runs over the next column).
+  for (const width of [1440, 1280]) {
+    test(`@layout AC-CELL-FIT-001 ${route.label} @${width}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'chromium', 'one browser is enough for a geometry check');
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, 'admin@acme.test');
+      if (route.integrations) {
+        await grantM365EntitlementFixture(page);
+        await stubM365StatusUnavailable(page);
+      }
+      await openAppPath(page, route.path);
+      if (route.ready) await expect(route.ready(page)).toBeVisible({ timeout: 20_000 });
+      await settle(page);
+      await assertCellsHoldContent(page);
     });
   }
   if (route.icons) {
