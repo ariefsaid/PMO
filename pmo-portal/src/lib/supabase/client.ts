@@ -5,6 +5,7 @@ import { createReadTimeoutFetch } from './readTimeoutFetch';
 import { createPriceVisibilityFetch } from '../priceVisibilityFetch';
 import { recoverySession } from '../../auth/recoverySession';
 import { authStorageKey } from '../../auth/authStorageKey';
+import { signedOutGate } from '../../auth/signedOutGate';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -17,7 +18,7 @@ if (!anonKey) throw new Error('Missing VITE_SUPABASE_ANON_KEY — copy .env.exam
 // ("inferred type exceeds the maximum length the compiler will serialize") and the whole module stops typechecking.
 export const supabase: SupabaseClient<Database> = createClient<Database>(url, anonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: authStorageKey() ?? undefined },
-  global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
+  global: { fetch: signedOutGate.wrap(createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch))) },
 });
 supabase.auth.onAuthStateChange((event, session) => recoverySession.record(event, session));
 
@@ -26,6 +27,6 @@ export function createSessionReadClient(accessToken: string): SupabaseClient<Dat
   return createClient<Database>(url, anonKey, {
     accessToken: async () => accessToken,
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { fetch: createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch)) },
+    global: { fetch: signedOutGate.wrap(createPriceVisibilityFetch(createReadTimeoutFetch(abortedAwareFetch))) },
   });
 }
