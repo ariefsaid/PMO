@@ -16,7 +16,10 @@ import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
 import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
-import { makeProcurementImportDescriptor, makeRefLookup } from '@/src/lib/import';
+import { makeRefLookup } from '@/src/lib/import/refLookup';
+
+// The bulk-import field map loads when someone starts an import, not with the list (#3526).
+type MakeProcurementImportDescriptor = typeof import('@/src/lib/import/procurementDescriptor').makeProcurementImportDescriptor;
 import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useProcurementStatusName } from '@/src/components/procurement/useProcurementStatusName';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
@@ -270,8 +273,13 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     }
   };
   const [moreOpen, setMoreOpen] = useState(false);
+  const [makeImportDescriptor, setMakeImportDescriptor] = useState<MakeProcurementImportDescriptor | null>(null);
   const beginImport = async (kind: 'bulk' | 'cycle') => {
     if (await refreshReferences()) {
+      if (kind === 'bulk' && !makeImportDescriptor) {
+        const module = await import('@/src/lib/import/procurementDescriptor');
+        setMakeImportDescriptor(() => module.makeProcurementImportDescriptor);
+      }
       setMoreOpen(false);
       setImportKind(kind);
     }
@@ -280,14 +288,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     ? [{ id: fixedProjectId, name: projectName ?? importRefs.projects.find((project) => project.id === fixedProjectId)?.name ?? fixedProjectId }]
     : importRefs.projects, [fixedProjectId, importRefs.projects, projectName]);
   const importDescriptor = useMemo(() => {
-    const descriptor = makeProcurementImportDescriptor(importProjects, importRefs.suppliers, userId ?? '');
+    if (!makeImportDescriptor) return null;
+    const descriptor = makeImportDescriptor(importProjects, importRefs.suppliers, userId ?? '');
     if (!fixedProjectId) return descriptor;
     return {
       ...descriptor,
       fields: descriptor.fields.filter((field) => field.key !== 'projectId'),
       toInput: (cells: Record<string, string>) => ({ ...descriptor.toInput(cells), projectId: fixedProjectId }),
     };
-  }, [fixedProjectId, importProjects, importRefs.suppliers, userId]);
+  }, [fixedProjectId, importProjects, importRefs.suppliers, makeImportDescriptor, userId]);
   const cycleProjectLookup = useMemo(() => makeRefLookup(importProjects, 'Project', true), [importProjects]);
   const cycleSupplierLookup = useMemo(() => makeRefLookup(importRefs.suppliers, 'Supplier'), [importRefs.suppliers]);
 
@@ -792,7 +801,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
           <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
         )}
 
-        {importKind === 'bulk' && userId && canCreate && <Suspense fallback={null}><ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} /></Suspense>}
+        {importKind === 'bulk' && userId && canCreate && importDescriptor && <Suspense fallback={null}><ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} /></Suspense>}
         {importKind === 'cycle' && userId && canCreate && (
           <Suspense fallback={null}><ProcurementCycleImportWizard
             requestedById={userId}

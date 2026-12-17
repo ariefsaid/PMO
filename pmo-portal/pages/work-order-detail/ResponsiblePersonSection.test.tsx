@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, retry: vi.fn(),
+const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, peoplePending: false, fetching: false, retry: vi.fn(),
   people: [{ id: 'p1', name: 'Eli Engineer', status: 'active' }, { id: 'p2', name: 'Pia Manager', status: 'active' }] as Array<{ id: string; name: string; status: string }> }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/hooks/useWorkOrderResponsible', () => ({
   useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }; },
-  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError ? undefined : h.people, isError: h.peopleError, refetch: h.retry }; },
+  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError || h.peoplePending ? undefined : h.people, isError: h.peopleError, isFetching: h.fetching, refetch: h.retry }; },
   useSetResponsiblePerson: () => ({ mutate: h.mutate, isPending: false, isError: false, error: null }),
 }));
 
@@ -77,5 +77,43 @@ describe('AC-UW-011 the work order names its responsible person', () => {
     render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p2" />);
     expect(h.candidates.at(-1)).toBe(true);
     expect(screen.getByText('Pia Manager')).toBeInTheDocument();
+  });
+  describe('a saved person the list has not named yet', () => {
+    it.each([true, false])('says it is loading, never Not set, and keeps the saved choice (editable=%s)', (canEdit) => {
+      h.canEdit = canEdit; h.current = 'p2'; h.peoplePending = true;
+      try {
+        render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p2" />);
+        expect(screen.queryByText(/Not set|Belum diatur/, { ignore: 'option' })).not.toBeInTheDocument();
+        expect(screen.queryByText('p2')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Loading the site engineer…').length).toBeGreaterThan(0);
+        if (canEdit) {
+          const field = screen.getByLabelText('Site engineer for this work order');
+          expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Loading the site engineer…');
+          expect(field).toBeDisabled();
+        }
+      } finally { h.peoplePending = false; }
+    });
+    it.each([true, false])('says unavailable, not Not set, when the list lacks them (editable=%s)', (canEdit) => {
+      h.canEdit = canEdit; h.current = 'p9';
+      render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p9" />);
+      expect(screen.queryByText(/Not set/, { ignore: 'option' })).not.toBeInTheDocument();
+      expect(screen.queryByText('p9')).not.toBeInTheDocument();
+      expect(screen.getAllByText('The saved site engineer is not available to show.').length).toBeGreaterThan(0);
+      if (canEdit) expect(screen.getByRole('option', { selected: true })).toHaveTextContent('The saved site engineer is not available to show.');
+    });
+    it('still reserves Not set for a confirmed null', () => {
+      h.current = null;
+      render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId={null} />);
+      expect(screen.getByLabelText('Site engineer for this work order')).toHaveValue('');
+      expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();
+    });
+    it('retries a failed list once while a retry is already running', async () => {
+      h.canEdit = false; h.current = 'p2'; h.peopleError = true; h.fetching = true; h.retry.mockClear();
+      try {
+        render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p2" />);
+        await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+        expect(h.retry).not.toHaveBeenCalled();
+      } finally { h.peopleError = false; h.fetching = false; }
+    });
   });
 });

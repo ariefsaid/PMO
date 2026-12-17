@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -45,7 +46,8 @@ const ActionItemModal: React.FC<ActionItemModalProps> = ({
   const roleLabel = usePersonRoleLabel();
   const assigneeOptions: ComboboxOption[] = offerablePeople(profiles ?? []).map((profile) => ({
     value: profile.id,
-    label: profile.full_name,
+    label: personLabel(profile),
+    searchTerms: personSearchTerms(profile),
     sub: roleLabel(profile),
   }));
   const selectedAssignee = assigneeOptions.find((option) => option.value === assigneeField.value) ?? null;
@@ -104,7 +106,7 @@ const ActionItemModal: React.FC<ActionItemModalProps> = ({
               {t('projectDetail.tasks.form.peopleLoadFailed', 'People could not be loaded; you can still save and assign later.')}
             </p>
           )}
-          <Combobox
+          <Combobox searchSurface="person-picker" module="meetings"
             label={t('meetingDetail.minutes.ownerLabel', 'Owner')}
             value={assigneeField.value || null}
             selectedOption={selectedAssignee}

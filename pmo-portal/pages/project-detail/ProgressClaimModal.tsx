@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FieldError, FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { NumberField, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -68,7 +68,7 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
-  const scopes = workOrders.filter((wo) => wo.status === 'Issued' || wo.status === 'Closed');
+  const sourcesUnavailable = sources.some((source) => source.pending || source.error);
   // A scope bills only its own allocations; "no work order" bills only lines no work order ever took.
   const allocatedElsewhere = new Set(allocations.map((row) => row.boq_item_id));
   const allocatedHere = new Set(allocations.filter((row) => row.work_order_id === scope).map((row) => row.boq_item_id));
@@ -137,10 +137,16 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
     { value: 'progress', label: t('projectDetail.billing.claimForm.kindProgress', 'Progress: quantities against the bill of quantities') },
     ...(hasDownPayment ? [] : [{ value: 'down_payment', label: t('projectDetail.billing.claimForm.kindDownPayment', 'Down payment') }]),
   ];
-  const scopeOptions = [
-    { value: '', label: t('projectDetail.billing.claimForm.scopeContract', 'Lines with no work order') },
-    ...scopes.map((wo) => ({ value: wo.id, label: wo.wo_number ? `${wo.wo_number} — ${wo.title}` : wo.title })),
-  ];
+  const { scopeOptions, scopeOptionsKey } = useMemo(() => {
+    const options = [
+      { value: '', label: t('projectDetail.billing.claimForm.scopeContract', 'Lines with no work order') },
+      ...workOrders.filter((wo) => wo.status === 'Issued' || wo.status === 'Closed')
+        .map((wo) => ({ value: wo.id, label: wo.wo_number ? `${wo.wo_number} — ${wo.title}` : wo.title })),
+    ];
+    // Invalidate the picker's cached local choices when the source or labels change.
+    return { scopeOptions: options, scopeOptionsKey: JSON.stringify(options) };
+  }, [workOrders, t]);
+  const loadScopeOptions = useCallback(async () => scopeOptions, [scopeOptions]);
 
   const build = (): { errs: Record<string, string>; input: Omit<ProgressClaimInput, 'projectId'> | null } => {
     const errs: Record<string, string> = {};
@@ -184,7 +190,7 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (sources.some((source) => source.pending || source.error)) return;
+    if (sourcesUnavailable) return;
     const { errs, input } = build();
     setErrors(errs);
     if (!input) return;
@@ -224,7 +230,7 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
       submitError={saveError}
       onClose={onClose}
       loading={saving}
-      submitDisabled={sources.some((source) => source.pending || source.error)}
+      submitDisabled={sourcesUnavailable}
       dirty={kind !== 'progress' || dpAmount !== '' || recoveryPct !== '' || Object.values(quantities).some((q) => q !== '')}
     >
       {sources.filter((source) => source.pending || source.error).map((source) => source.error
@@ -233,11 +239,25 @@ const ProgressClaimModal: React.FC<ProgressClaimModalProps> = ({
       <div>
         <FormGrid className="sm:[grid-template-columns:1fr]">
           <SelectField id="claim-kind" label={t('projectDetail.billing.claimForm.kind', 'Claim type')} value={kind}
-            disabled={sources.some((source) => source.pending || source.error)}
+            disabled={sourcesUnavailable}
             onChange={(value) => { setKind(value as Kind); setErrors({}); }} options={kindOptions} />
           {kind === 'progress' && (
-            <SelectField id="claim-scope" label={t('projectDetail.billing.claimForm.scope', 'Bills')} value={scope}
-              onChange={(value) => { setScope(value); setQuantities({}); setErrors({}); }} options={scopeOptions} />
+            <Combobox
+              key={scopeOptionsKey}
+              id="claim-scope"
+              label={t('projectDetail.billing.claimForm.scope', 'Bills')}
+              noun={t('projectDetail.billing.claimForm.scopeNoun', 'work order')}
+              value={scope}
+              selectedOption={scopeOptions.find((option) => option.value === scope)}
+              loadOptions={loadScopeOptions}
+              disabled={sourcesUnavailable}
+              onChange={(value) => {
+                if (value === scope) return;
+                setScope(value);
+                setQuantities({});
+                setErrors({});
+              }}
+            />
           )}
         </FormGrid>
       </div>

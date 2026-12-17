@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -381,9 +382,11 @@ describe('AC-CQ-014 WorkOrderAcceptanceModal (BAST preparation)', () => {
 
   it('AC-CQ-014 only an issued or approved document with a file from the register can be cited', async () => {
     const { onSave, user } = renderModal();
-    const select = screen.getByLabelText(/Signed BAST/) as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['None yet', expect.stringContaining('Signed BAST 1')]);
-    await user.selectOptions(select, 'd1');
+    const field = screen.getByRole('combobox', { name: /Signed BAST/ });
+    const offered = await optionNames(field);
+    expect(offered).toHaveLength(1);
+    expect(offered[0]).toContain('Signed BAST 1');
+    await pickOption(field, /Signed BAST 1/);
     await user.type(screen.getByLabelText(/SURVEY/), '10');
     await user.type(screen.getByLabelText(/Note/), 'Site walk');
     await submit(user);

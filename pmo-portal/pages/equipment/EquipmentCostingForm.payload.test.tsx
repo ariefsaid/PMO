@@ -10,8 +10,10 @@ import { EquipmentCostingForm } from './EquipmentCostingForm';
 const h = vi.hoisted(() => ({
   preview: { mutateAsync: vi.fn(), isPending: false },
   save: { mutateAsync: vi.fn(), isPending: false },
+  org: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({ usePreviewCosting: () => h.preview, useSaveCosting: () => h.save }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org.current }));
 
 const asset = { id: 'a1', code: 'EX-200', name: 'Excavator 200', default_unit: 'hours', org_id: 'o1' } as unknown as EquipmentAssetRow;
 const existing = {
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 18, 12) });
   h.preview.mutateAsync.mockReset().mockResolvedValue([]);
   h.save.mutateAsync.mockReset().mockResolvedValue({ setting_key: 'k', version: 1, changed: true });
+  h.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
 });
 afterEach(() => vi.useRealTimers());
 
@@ -51,6 +54,28 @@ describe('#2544 EquipmentCostingForm payloads', () => {
       work_rate: 150.5, standby_rate: 60, rate_unit: 'days',
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the organisation currency on the work rate and standby rate, and no guessed default while it loads', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} });
+    const { rerender } = render(
+      <ToastProvider>
+        <EquipmentCostingForm asset={asset} current={undefined} projectName={(id) => `Project ${id}`} money={(n) => `Rp ${n}`} onClose={vi.fn()} />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('radio', { name: 'Hire rate' }));
+    expect(screen.getByLabelText(/Work rate per unit/).parentElement).toHaveTextContent('IDR');
+    expect(screen.getByLabelText(/Standby rate per unit/).parentElement).toHaveTextContent('IDR');
+
+    h.org.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    rerender(
+      <ToastProvider>
+        <EquipmentCostingForm asset={asset} current={undefined} projectName={(id) => `Project ${id}`} money={(n) => `Rp ${n}`} onClose={vi.fn()} />
+      </ToastProvider>,
+    );
+    const work = screen.getByLabelText(/Work rate per unit/);
+    expect(work.parentElement).not.toHaveTextContent('USD');
+    expect(work).toBeEnabled();
   });
 
   it('#1126 the effective-from month starts on the organisation\'s month, not the browser\'s', async () => {

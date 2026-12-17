@@ -35,7 +35,7 @@ export const NewVendorBillDialog: React.FC<{ onClose: () => void }> = ({ onClose
     <EntityFormModal open title={t('financeHub:hub.newVendorBill.title', 'New vendor bill')}
       submitLabel={t('financeHub:hub.newVendorBill.continue', 'Continue to the bill')} onSubmit={submit} onClose={onClose}
       submitDisabled={!purchaseId}>
-      <Combobox id="new-vendor-bill-purchase" label={t('financeHub:hub.newVendorBill.purchase', 'Purchase')} required
+      <Combobox searchSurface="purchase-picker" module="finance" id="new-vendor-bill-purchase" label={t('financeHub:hub.newVendorBill.purchase', 'Purchase')} required
         noun={t('financeHub:hub.newVendorBill.purchaseNoun', 'purchase')}
         value={purchaseId} selectedOption={options.find((o) => o.value === purchaseId) ?? null}
         loadOptions={() => Promise.resolve(options)} onChange={(v) => setPurchaseId(v || null)}

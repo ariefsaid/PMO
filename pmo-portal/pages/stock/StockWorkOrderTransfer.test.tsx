@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
@@ -20,11 +21,12 @@ vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
   useWoTransferRefresh: () => async () => [],
   useProjectWorkOrdersForStock: (p?: string) => ({ data: p ? [
     { id: 'wa', wo_number: 'WO-1', title: 'Slab', status: 'Issued' }, { id: 'wb', wo_number: 'WO-2', title: 'Wall', status: 'Issued' }, { id: 'wc', wo_number: 'WO-3', title: 'Old', status: 'Cancelled' }] : [] }),
-  useReturnable: (w?: string) => ({ data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: 'e1', value: null }] : w ? [] : undefined }),
+  useReturnable: (w?: string) => ({ data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: 'e1', value: null }, { itemId: 'i2', itemCode: 'PIPE-B', itemName: 'Pipe', unitCode: 'm', quantity: '9', boqItemId: 'e2', value: null }] : w ? [] : undefined }),
 }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Tower A', short_name: null, code: 'TA-1' }, { id: 'p2', name: 'Tower A', short_name: null, code: 'TA-2' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: { id: 'p1', name: 'Tower A', short_name: null }, isError: false, isFetching: false, refetch: () => undefined }), useProjectIdentitiesByIds: () => ({ data: { p1: { id: 'p1', name: 'Tower A', short_name: null } }, isError: false, isFetching: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useIssuableProjects: () => ({ data: [{ id: 'p1', name: 'Tower A' }] }),
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'SITE1', name: 'Site one', kind: 'site', project_id: 'p1' }, { id: 'w2', code: 'CEN', name: 'Central', kind: 'central', project_id: null },
     { id: 'w3', code: 'SITE9', name: 'Other site', kind: 'site', project_id: 'p1' }] }),
@@ -46,11 +48,11 @@ beforeEach(() => {
 const renderPage = () => render(<ToastProvider><MemoryRouter initialEntries={['/stock/work-order-transfer']}><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
 
 const fill = async (qty: string) => {
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'Tower A');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /From work order/ }), 'WO-1 - Slab');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /To work order/ }), 'WO-2 - Wall');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Where the material is/ }), 'SITE1 - Site one');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Item 1/ }), 'PIPE - Pipe');
+  await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);
+  await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-1/);
+  await pickOption(screen.getByRole('combobox', { name: /To work order/ }), /WO-2/);
+  await pickOption(screen.getByRole('combobox', { name: /Where the material is/ }), /Site one/);
+  await pickOption(screen.getByRole('combobox', { name: /Item 1/ }), /^PIPE - Pipe/);
   await userEvent.type(screen.getByRole('textbox', { name: /Quantity 1/ }), qty);
 };
 
@@ -83,16 +85,40 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     expect(screen.queryByRole('combobox', { name: /Project/ })).not.toBeInTheDocument();
   });
 
+  it('Cancel returns to the work order the move was started from, and to the stock documents when opened directly', async () => {
+    const from = render(<ToastProvider><MemoryRouter initialEntries={[{ pathname: '/stock/work-order-transfer', state: { pmoRowReturn: { idx: 0 } } }]}><StockWorkOrderTransfer /></MemoryRouter></ToastProvider>);
+    await userEvent.click(screen.getByRole('button', { name: /Cancel|actions\.cancel/ }));
+    expect(h.navigate).toHaveBeenLastCalledWith(-1);
+    from.unmount();
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /Cancel|actions\.cancel/ }));
+    expect(h.navigate).toHaveBeenLastCalledWith('/stock/documents');
+  });
+
   it('AC-WOT-016 the pickers list the kept project locations and the open work orders, never a cancelled one or another kind of location', async () => {
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Project/ }), 'Tower A');
-    const from = screen.getByRole('combobox', { name: /From work order/ });
-    expect(from).toHaveTextContent('WO-1 - Slab');
-    expect(from).not.toHaveTextContent('WO-3');
-    const loc = screen.getByRole('combobox', { name: /Where the material is/ });
-    expect(loc).toHaveTextContent('SITE1 - Site one');
-    expect(loc).not.toHaveTextContent('CEN');       // central is not a project location
-    expect(loc).not.toHaveTextContent('SITE9');     // not kept by this person
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-1/);
+    const from = await optionNames(screen.getByRole('combobox', { name: /From work order/ }));
+    expect(from.some((n) => /WO-1/.test(n))).toBe(true);
+    expect(from.some((n) => /WO-3/.test(n))).toBe(false);
+    const loc = await optionNames(screen.getByRole('combobox', { name: /Where the material is/ }));
+    expect(loc.some((n) => /Site one/.test(n))).toBe(true);
+    expect(loc.some((n) => /CEN/.test(n))).toBe(false);       // central is not a project location
+    expect(loc.some((n) => /SITE9/.test(n))).toBe(false);     // not kept by this person
+    // #3556: an SPK cannot be moved onto itself
+    await pickOption(screen.getByRole('combobox', { name: /From work order/ }), /WO-1/);
+    expect((await optionNames(screen.getByRole('combobox', { name: /To work order/ }))).some((n) => /WO-1/.test(n))).toBe(false);
+  });
+
+  it('#3556 changing the project drops both work orders, the location and the lines, so nothing posts against the old project', async () => {
+    renderPage();
+    await fill('2');
+    await pickOption(screen.getByRole('combobox', { name: /Project/ }), /TA-2/);
+    expect(screen.getByRole('combobox', { name: /From work order/ })).toHaveTextContent(/^(?!.*WO-1)/);
+    expect(screen.getByRole('combobox', { name: /To work order/ })).toHaveTextContent(/^(?!.*WO-2)/);
+    expect(screen.getByRole('textbox', { name: /Quantity 1/ })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    expect(h.post).not.toHaveBeenCalled();
   });
 
   it('AC-WOT-016 a quantity above what the work order holds is refused before submitting, in the person\'s words', async () => {
@@ -153,5 +179,22 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
       expect((refusalsEn as Record<string, string>)[code]).toBeTruthy();
       expect((refusalsId as Record<string, string>)[code]).toBeTruthy();
     }
+  });
+
+  it('#3558 two items with the same name are told apart by code and unit, and the search finds one by its code', async () => {
+    renderPage();
+    await fill('2');
+    const item = screen.getByRole('combobox', { name: /Item 1/ });
+    expect((await optionNames(item)).join('|')).toMatch(/PIPE - Pipe.*pc.*PIPE-B - Pipe.*m/);
+    await userEvent.click(item);
+    await userEvent.type(await screen.findByRole('combobox', { name: /search/i }).catch(() => document.activeElement as HTMLElement), 'PIPE-B');
+    expect(await screen.findByRole('option', { name: /PIPE-B - Pipe/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^PIPE - Pipe/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: /PIPE-B - Pipe/ }));
+    expect(screen.getByRole('textbox', { name: /Quantity 1/ })).toHaveValue('2');
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    expect(h.post.mock.calls[0][0].lines).toEqual([{ itemId: 'i2', quantity: '2', boqItemId: 'e2' }]);
   });
 });

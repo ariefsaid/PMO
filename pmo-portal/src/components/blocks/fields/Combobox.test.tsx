@@ -165,6 +165,35 @@ describe('Combobox: keyboard navigation', () => {
     expect(onChange).toHaveBeenCalledWith('c2', OPTIONS[1]);
   });
 
+  it('a disabled option is listed but is skipped by ArrowDown, is not chosen by Enter and ignores a click', async () => {
+    const onChange = vi.fn();
+    const withDisabled: ComboboxOption[] = [
+      { value: 'a', label: 'Alpha bill' },
+      { value: 'b', label: 'Bravo bill, check first', disabled: true },
+      { value: 'c', label: 'Charlie bill' },
+    ];
+    render(<Combobox label="Bill" value={null} onChange={onChange} loadOptions={() => Promise.resolve(withDisabled)} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await screen.findByRole('listbox');
+    expect(screen.getByRole('option', { name: /Bravo bill/ })).toHaveAttribute('aria-disabled', 'true');
+    const search = await screen.findByRole('combobox', { name: /^(search|cari) /i });
+    fireEvent.keyDown(search, { key: 'ArrowDown' }); // Alpha
+    fireEvent.keyDown(search, { key: 'ArrowDown' }); // would land on the disabled Bravo: moves on to Charlie
+    await waitFor(() => expect(screen.getByRole('option', { name: /Charlie bill/ })).toHaveAttribute('data-highlighted'));
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('c', withDisabled[2]);
+  });
+
+  it('a click on a disabled option chooses nothing', async () => {
+    const onChange = vi.fn();
+    render(<Combobox label="Bill" value={null} onChange={onChange} loadOptions={() => Promise.resolve([{ value: 'b', label: 'Bravo bill', disabled: true }, { value: 'c', label: 'Charlie bill' }])} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(await screen.findByRole('option', { name: /Bravo bill/ }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
   it('Escape closes the popover without selecting', async () => {
     const onChange = vi.fn();
     render(<Combobox label="Client company" value={null} onChange={onChange} loadOptions={loadOk} />);
@@ -275,6 +304,49 @@ describe('Combobox: load states', () => {
 
     // GOAL: the combobox re-loads and now renders the options (no reopen needed).
     await screen.findByRole('option', { name: /Cascade Port Authority/ });
+  });
+
+  it('refreshes the choices on reopen if the retry finished with the popup closed', async () => {
+    const user = userEvent.setup();
+    const loadOptions = vi.fn<() => Promise<ComboboxOption[]>>()
+      .mockResolvedValueOnce([]).mockResolvedValueOnce(OPTIONS);
+    const props = { label: 'Client', value: null, onChange: vi.fn(), loadOptions, onRetry: vi.fn() };
+    const { rerender } = render(<Combobox {...props} statusOverride="error" />);
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.click(await screen.findByRole('button', { name: /Retry/ }));
+    rerender(<Combobox {...props} statusOverride="loading" />);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    rerender(<Combobox {...props} />);
+    expect(loadOptions).toHaveBeenCalledTimes(1);
+    await user.click(trigger);
+    await screen.findByRole('option', { name: /Camden Waterworks/ });
+    expect(loadOptions).toHaveBeenCalledTimes(2);
+    expect(props.onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the search and keyboard focus when retry replaces the error button', async () => {
+    const loadOptions = vi.fn<() => Promise<ComboboxOption[]>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(OPTIONS);
+    const onChange = vi.fn();
+    render(<Combobox label="Client company" value={null} onChange={onChange} loadOptions={loadOptions} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox'));
+    const search = await screen.findByRole('combobox', { name: /^search /i });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't load/i);
+    await user.type(search, 'cam');
+    await user.tab();
+    expect(screen.getByRole('button', { name: /Retry/i })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('option', { name: /Camden Waterworks/ });
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('cam');
+    expect(loadOptions).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard('den{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith('c2', OPTIONS[1]);
   });
 
   it('shows an error state with a retry that re-invokes loadOptions', async () => {

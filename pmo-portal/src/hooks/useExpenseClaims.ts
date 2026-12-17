@@ -9,7 +9,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { expenseClaimsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 export { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
 
@@ -84,14 +84,24 @@ export function useExpenseAdvanceAgingTotals() {
   return useOrgQuery(['expense-advance-aging', 'totals'], () => repositories.expenseClaim.agingTotals());
 }
 
-/** The signed-in user's own outstanding advances, filtered on the server before the page cap (claim form choices). */
-export function useOwnExpenseAdvances() {
+/** The signed-in user's own outstanding advances, filtered on the server before the page cap (claim form choices).
+ *  With `withFloat` each row also carries `floatId`, read from the advance records themselves: `null` is off-float and
+ *  `undefined` means that advance's float was not returned (unknown, never off-float). The float read is part of this
+ *  one query, so a failure of either shows as the same error and one retry repeats both. */
+export function useOwnExpenseAdvances(opts: { withFloat?: boolean } = {}) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   return useQuery({
-    queryKey: ['expense-advance-aging', orgId, 'own', userId],
-    queryFn: () => repositories.expenseClaim.aging({ claimantId: userId as string }),
+    queryKey: opts.withFloat ? ['expense-advance-aging', orgId, 'own', userId, 'float'] : ['expense-advance-aging', orgId, 'own', userId],
+    queryFn: async () => {
+      const own = await repositories.expenseClaim.aging({ claimantId: userId as string });
+      if (!opts.withFloat) return own;
+      // Loaded when asked for, so the claim-form reads stay out of every other screen that imports this file.
+      const { ownAdvanceReads } = await import('@/src/lib/repositories/expenseClaims');
+      const floats = await ownAdvanceReads.floats(userId as string, own.rows.map((r) => r.advanceId));
+      return { ...own, rows: own.rows.map((r) => ({ ...r, floatId: floats.has(r.advanceId) ? floats.get(r.advanceId) : undefined })) };
+    },
     enabled: Boolean(orgId) && Boolean(userId),
   });
 }

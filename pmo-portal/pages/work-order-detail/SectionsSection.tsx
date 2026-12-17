@@ -102,7 +102,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   if ((rollPhase.status === 'empty' || (rollPhase.status === 'ready' && !rollPhase.refreshError && sections.length === 0)) && !canAdd) return null;
 
   const title = terms.sections;
-  if (rollPhase.status === 'loading') return <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections"><ListState variant="loading" rows={3} /></RecordSection>;
+  if (rollPhase.status === 'loading') return <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections"><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (rollPhase.status === 'error') {
     return (
       <RecordSection title={title} subline={t('recordFrame.sections', { ...vars, defaultValue: '{{sections}}, readiness and progress for this work order.' })} data-testid="wo-page-sections">

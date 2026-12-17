@@ -201,7 +201,11 @@ describe('Work in hand screen', () => {
     expect(retry).toHaveClass('text-foreground');
 
     for (const { name, tokens } of THEME_TOKENS) {
-      const textToken = [...retry.classList].find((className) => className.startsWith('text-'))?.slice('text-'.length);
+      // `text-left` is alignment, not colour: take the first `text-*` class that names a theme token.
+      const textToken = [...retry.classList]
+        .filter((className) => className.startsWith('text-'))
+        .map((className) => className.slice('text-'.length))
+        .find((name) => tokens[name] !== undefined);
       expect(textToken, `retry text token in ${name} theme`).toBe('foreground');
       for (const surface of ['background', 'card'] as const) {
         const ink = tokens[textToken!];

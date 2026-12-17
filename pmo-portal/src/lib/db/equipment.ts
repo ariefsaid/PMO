@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import type { AdapterOperation, CommandResult } from '@/src/lib/adapterSeam/contract';
 import type { Database, Json, Tables } from '@/src/lib/supabase/database.types';
 
@@ -91,6 +92,56 @@ export async function countAssets(): Promise<number | undefined> {
     .select('id', { count: 'exact', head: true }).is('archived_at', null);
   fail(error);
   return count ?? undefined;
+}
+
+// ── the server-searched asset picker (ux3551) ─────────────────────────────────────────────────────
+/** What an asset picker offers (and what names a saved machine): no client facts, no money. */
+export type AssetPickerRow = Pick<EquipmentAssetRow, 'id' | 'code' | 'name' | 'ownership'>;
+export type AssetIdentity = Pick<EquipmentAssetRow, 'id' | 'code' | 'name'>;
+/** A picker page is small and bounded; one extra row is fetched to know there is a next page. */
+export const ASSET_SEARCH_PAGE_SIZE = 25;
+const ASSET_PICKER_COLUMNS = 'id,code,name,ownership';
+
+/**
+ * The machine register searched on the server for the shared asset picker: typed text narrows by name or code (a plate
+ * rides in the code), one bounded page at a time — the same live-asset scope and `code, id` order as `listAssets`, so a
+ * picker offers exactly what the register offers, past any page count. `ownership: 'rented'` keeps the rental invoice
+ * check's subset of the register. `excludeIds` removes a caller's ineligible machines (the ones already on this work
+ * order) BEFORE pagination, so a page never fills up with hidden rows and a picker with more eligible machines beyond
+ * the page is never told there are none; the set is the caller's existing eligibility read, deduped and capped at the
+ * 200-row bound that read already carries. A plain RLS read: no database function.
+ */
+export async function searchAssetPickerOptions(
+  input: { query: string; offset: number; ownership?: 'rented'; excludeIds?: readonly string[] },
+  client: typeof supabase = supabase,
+): Promise<{ rows: AssetPickerRow[]; hasMore: boolean }> {
+  const term = input.query.trim();
+  let q = client.from('equipment_assets').select(ASSET_PICKER_COLUMNS).is('archived_at', null);
+  if (input.ownership) q = q.eq('ownership', input.ownership);
+  const excluded = [...new Set(input.excludeIds ?? [])].slice(0, LIST_LIMIT);
+  if (excluded.length > 0) q = q.not('id', 'in', `(${excluded.join(',')})`);
+  if (term) {
+    const pattern = likeAny(term);
+    q = q.or(`name.ilike.${pattern},code.ilike.${pattern}`);
+  }
+  const { data, error } = await q.order('code', { ascending: true }).order('id', { ascending: true })
+    .range(input.offset, input.offset + ASSET_SEARCH_PAGE_SIZE);
+  if (error) throw toAppError(error);
+  const rows = (data ?? []) as AssetPickerRow[];
+  return { rows: rows.slice(0, ASSET_SEARCH_PAGE_SIZE), hasMore: rows.length > ASSET_SEARCH_PAGE_SIZE };
+}
+
+/**
+ * Display identities of the named machines only (a saved choice a closed picker must keep named): one `in` read bounded
+ * at 100 ids. No archive filter, so a machine archived after it was picked keeps its name; RLS decides readability, and
+ * an id the reader cannot read is simply absent from the answer. A read error throws and is never an empty answer.
+ */
+export async function listAssetIdentitiesByIds(ids: readonly string[], client: typeof supabase = supabase): Promise<AssetIdentity[]> {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (unique.length === 0) return [];
+  const { data, error } = await client.from('equipment_assets').select('id,code,name').in('id', unique).limit(unique.length);
+  if (error) throw toAppError(error);
+  return (data ?? []) as AssetIdentity[];
 }
 export async function createAsset(input: { code: string; name: string; default_unit: 'hours' | 'days' }): Promise<EquipmentAssetRow> {
   const { data, error } = await supabase.from('equipment_assets')

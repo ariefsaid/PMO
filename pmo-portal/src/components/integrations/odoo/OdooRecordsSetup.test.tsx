@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { pickOption } from '@/src/test/pickCombobox';
 import { AppError } from '@/src/lib/appError';
 
 vi.mock('@/src/components/ui', async (importOriginal) => {
@@ -27,6 +28,7 @@ const h = vi.hoisted(() => ({
   links: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   can: { manage: true },
   setPlan: vi.fn(),
+  searchPlans: vi.fn(),
   census: vi.fn(),
 }));
 vi.mock('@/src/hooks/useOdoo', () => ({
@@ -34,6 +36,8 @@ vi.mock('@/src/hooks/useOdoo', () => ({
   useOdooProjectLinks: () => h.links,
   useOdooSetup: () => ({ mutateAsync: h.setPlan, isPending: false }),
 }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
+vi.mock('@/src/lib/repositories/projectOdooChoices', () => ({ searchProjectOdooChoices: h.searchPlans }));
 vi.mock('./useOdooCan', () => ({ useOdooCan: () => h.can }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { integrations: { startConnectCensus: h.census } } }));
 vi.mock('../ConnectProposalReview', () => ({ ConnectProposalReview: (p: { tier: string }) => <div data-testid="review" data-tier={p.tier} /> }));
@@ -52,6 +56,11 @@ beforeEach(() => {
   h.links.data = { planId: 7, plans: [], accounts: [], linked: [] };
   h.links.isPending = false;
   h.links.isError = false;
+  h.searchPlans.mockImplementation(async (_scope, term: string, offset: number) => {
+    const { plans } = h.links.data as { plans: Array<{ id: string; name: string }> };
+    const matches = plans.filter((plan) => plan.name.toLowerCase().includes(term.toLowerCase()));
+    return { rows: matches.slice(offset, offset + 25), hasMore: matches.length > offset + 25 };
+  });
   h.setPlan.mockResolvedValue({ saved: true });
   h.census.mockResolvedValue(undefined);
 });
@@ -96,12 +105,28 @@ describe('AC-ODS-004 the analytic plan is chosen once, inside setup', () => {
     await waitFor(() => expect(h.census).toHaveBeenCalledWith('odoo'));
   });
 
+  it('AC-ODS-004 searches analytic plans beyond the first page', async () => {
+    h.links.data = {
+      planId: null,
+      plans: Array.from({ length: 30 }, (_, index) => ({ id: String(index), name: `Plan ${index}` })),
+      accounts: [],
+      linked: [],
+    };
+    renderIt();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Analytic plan' }));
+    expect(await screen.findByRole('button', { name: 'Show more analytic plans' })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('combobox', { name: /^search/i }), 'Plan 29');
+    await userEvent.click(await screen.findByRole('option', { name: 'Plan 29' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use this plan' }));
+    await waitFor(() => expect(h.setPlan).toHaveBeenCalledWith({ planId: '29' }));
+  });
+
   it('AC-ODS-004 several plans: the Admin picks one first; the button stays off until then', async () => {
     h.links.data = { planId: null, plans: [{ id: '3', name: 'Projects' }, { id: '5', name: 'Sites' }], accounts: [], linked: [] };
     renderIt();
     const use = screen.getByRole('button', { name: 'Use this plan' });
     expect(use).toBeDisabled();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Analytic plan' }), '5');
+    await pickOption(screen.getByRole('combobox', { name: 'Analytic plan' }), 'Sites');
     await userEvent.click(use);
     await waitFor(() => expect(h.setPlan).toHaveBeenCalledWith({ planId: '5' }));
     await waitFor(() => expect(h.census).toHaveBeenCalledWith('odoo'));

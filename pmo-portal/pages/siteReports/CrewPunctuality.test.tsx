@@ -13,10 +13,12 @@ const h = vi.hoisted(() => ({
   crewsData: { from: '2026-02-10', to: '2026-03-10', truncated: false, crews: [] as CrewPunctualityRow[] } as PunctualityResult,
   lost: { isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
   lostData: { from: '2026-02-10', to: '2026-03-10', total_minutes: 0, report_count: 0, rows: [] } as LostTimeResult,
+  crewsEnabled: [] as boolean[],
+  lostEnabled: [] as boolean[],
 }));
 vi.mock('@/src/hooks/useSiteCheckpoints', () => ({
-  useCrewPunctuality: () => ({ ...h.crews, data: h.crewsData }),
-  useLostTimeByCause: () => ({ ...h.lost, data: h.lostData }),
+  useCrewPunctuality: (_filter: unknown, enabled = true) => { h.crewsEnabled.push(enabled); return { ...h.crews, data: h.crewsData }; },
+  useLostTimeByCause: (_filter: unknown, enabled = true) => { h.lostEnabled.push(enabled); return { ...h.lost, data: h.lostData }; },
 }));
 
 import CrewPunctuality from './CrewPunctuality';
@@ -31,13 +33,16 @@ const crew = (o: Partial<CrewPunctualityRow> = {}): CrewPunctualityRow => ({
   ...o,
 });
 
-const view = () => render(<MemoryRouter><ToastProvider><CrewPunctuality /></ToastProvider></MemoryRouter>);
+const tree = () => <MemoryRouter><ToastProvider><CrewPunctuality /></ToastProvider></MemoryRouter>;
+const view = () => render(tree());
 
 beforeEach(() => {
   h.crews = { isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.crewsData = { from: '2026-02-10', to: '2026-03-10', truncated: false, crews: [] };
   h.lost = { isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.lostData = { from: '2026-02-10', to: '2026-03-10', total_minutes: 0, report_count: 0, rows: [] };
+  h.crewsEnabled = [];
+  h.lostEnabled = [];
 });
 
 describe('CrewPunctuality', () => {
@@ -135,5 +140,85 @@ describe('CrewPunctuality', () => {
     expect(screen.getByText('Choose a range of 1 to 92 days.')).toBeInTheDocument();
     expect(screen.queryByText('No crew days in this range')).not.toBeInTheDocument();
     expect(screen.queryByText('No idle time recorded in this range')).not.toBeInTheDocument();
+  });
+
+  it('a second press of Retry while the crews read is pending sends no extra request', async () => {
+    h.crews = { isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
+    const user = userEvent.setup();
+    view();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await user.click(retry);
+    await user.click(retry);
+    expect(h.crews.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('Retry keeps focus on the same button and shows busy copy while the crews read runs', async () => {
+    h.crews = { isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
+    const user = userEvent.setup();
+    const ui = view();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await user.click(retry);
+    h.crews = { isPending: true, isError: false, error: null, refetch: h.crews.refetch, isFetching: true } as typeof h.crews;
+    ui.rerender(tree());
+    expect(screen.getByRole('button', { name: 'Retry' })).toBe(retry);
+    expect(retry).toHaveFocus();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByText('Update failed')).toBeInTheDocument();
+  });
+
+  it('lets the user retry again after a fast failure with no intermediate fetching render', async () => {
+    const refetch = vi.fn().mockResolvedValue({ isError: true });
+    h.crews = { isPending: false, isError: true, error: new Error('offline'), refetch };
+    view();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await userEvent.click(retry);
+    await userEvent.click(retry);
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('Retry does nothing when the crews read is already fetching', async () => {
+    h.crews = { isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn(), isFetching: true } as typeof h.crews;
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.crews.refetch).not.toHaveBeenCalled();
+  });
+
+  it('a failed crews read keeps lost time and the chosen dates usable, and retries only crews', async () => {
+    h.crews = { isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
+    h.lostData = { from: '2026-02-10', to: '2026-03-10', total_minutes: 60, report_count: 1, rows: [{ reason_id: 'r1', label: 'Rain', archived: false, minutes: 60 }] };
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByText('Rain')).toBeInTheDocument();
+    const from = screen.getByLabelText('From') as HTMLInputElement;
+    const before = from.value;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.crews.refetch).toHaveBeenCalledTimes(1);
+    expect(h.lost.refetch).not.toHaveBeenCalled();
+    expect(screen.getByText('Rain')).toBeInTheDocument();
+    expect(from.value).toBe(before);
+  });
+
+  it('a failed lost-time read keeps the crew list usable, and its Retry reloads only lost time', async () => {
+    h.crewsData = { ...h.crewsData, crews: [crew()] };
+    h.lost = { isPending: false, isError: true, error: new Error('boom'), refetch: vi.fn() };
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByTestId('crew-c1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.lost.refetch).toHaveBeenCalledTimes(1);
+    expect(h.crews.refetch).not.toHaveBeenCalled();
+    expect(screen.getByTestId('crew-c1')).toBeInTheDocument();
+  });
+
+  it('an invalid range starts no crews or lost-time read', async () => {
+    const user = userEvent.setup();
+    view();
+    expect(h.crewsEnabled.at(-1)).toBe(true);
+    expect(h.lostEnabled.at(-1)).toBe(true);
+    await user.clear(screen.getByLabelText('From'));
+    await user.type(screen.getByLabelText('From'), '2026-06-01');
+    expect(h.crewsEnabled.at(-1)).toBe(false);
+    expect(h.lostEnabled.at(-1)).toBe(false);
   });
 });

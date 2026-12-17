@@ -73,7 +73,7 @@ export function useEmbeddedList<Row>({
       placeholder: t('ui:listPage.searchPlaceholder', 'Search…'),
       ariaLabel: t('ui:listPage.searchAria', 'Search this list'),
       searchSurface: id,
-      resultCount: narrowed.length,
+      resultCount: known ? narrowed.length : undefined,
     },
     filterBuilder: filterDefs && filterDefs.length > 0 ? (
       <ListFilterChips defs={filterDefs} values={values} onChange={setValues} testId={`${id}-filter-chips`} />
@@ -85,7 +85,17 @@ export function useEmbeddedList<Row>({
       options: [{ value: GROUP_NONE, label: groupNoneLabel }, ...group.options],
     } : undefined,
     columnsConfig: visibility.columnsConfig,
-    showing: { shown: narrowed.length, total: rows.length },
+    showing: known ? {
+      shown: narrowed.length,
+      total: rows.length,
+      label: !partial && searchText.trim() && narrowed.length !== rows.length
+        ? t('ui:listPage.matchesOf', {
+          count: narrowed.length, total: rows.length,
+          defaultValue_one: '{{count}} match out of {{total}}',
+          defaultValue_other: '{{count}} matches out of {{total}}',
+        })
+        : undefined,
+    } : undefined,
     exportImport: {
       label: t('ui:table.exportImport', 'Export & import'),
       content: <ExportButton rows={narrowed} columns={columns} entity={exportEntity} size="sm" disabled={narrowed.length === 0} />,
@@ -111,5 +121,15 @@ export function useEmbeddedList<Row>({
     state: narrowed.length === 0 ? ('empty' as const) : undefined,
   };
 
-  return { pageProps, tableProps };
+  // A known, non-empty set that the search or filters narrowed to zero. Spread on `DataTable` by the lists
+  // that opt in; the table then explains the miss instead of showing the confirmed-empty advice.
+  const missProps = known && !partial && rows.length > 0 && narrowed.length === 0 ? {
+    filteredEmpty: {
+      message: t('ui:listPage.noMatches', 'No matches for the current search or filters.'),
+      clearFiltersLabel: t('ui:listPage.clearSearchAndFilters', 'Clear search and filters'),
+      onClearFilters: () => { setSearchText(''); setValues({}); },
+    },
+  } : {};
+
+  return { pageProps, tableProps, missProps };
 }

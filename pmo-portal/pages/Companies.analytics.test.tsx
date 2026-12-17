@@ -69,7 +69,8 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
-vi.mock('@/src/lib/analytics', () => ({
+vi.mock('@/src/lib/analytics', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
   trackFilterApplied: analytics.trackFilterApplied,
   trackEmptyStateSeen: analytics.trackEmptyStateSeen,
   trackSearchUsed: analytics.trackSearchUsed,

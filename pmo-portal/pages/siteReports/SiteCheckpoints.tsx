@@ -33,7 +33,7 @@ export const SiteCheckpoints: React.FC<{ workOrderId: string; workDate: string; 
   const now = new Date();
 
   if (query.isError) return <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void query.refetch()} />;
-  if (query.isPending) return <ListState variant="loading" />;
+  if (query.isPending) return null; // no rows is the usual result, so a skeleton here would shrink the page
   const rows = query.data ?? [];
   if (rows.length === 0) return null;
 

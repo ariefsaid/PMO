@@ -8,6 +8,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 /**
  * Floor list (all-screens/floor-tests/stock-reorder.md). Every other row is covered on the base
@@ -61,7 +62,7 @@ const renderPage = () => {
 async function pickPair() {
   await userEvent.click(await screen.findByRole('combobox', { name: /^Item/ }));
   await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w1');
+  await pickOption(screen.getByRole('combobox', { name: 'Warehouse' }), /Central/);
 }
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });

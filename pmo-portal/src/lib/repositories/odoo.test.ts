@@ -151,3 +151,14 @@ it('#895 getConnection hands the client the chosen desk journal so the setup ste
   h.setResult({ data: { status: 'active', activated_at: null, config: { desk_journal_id: 7, desk_journal_id_set_by: 'u1' } }, error: null });
   expect((await odooRepository.getConnection()).config).toEqual({ desk_journal_id: 7 });
 });
+
+it('journalTypes filters server-side to those types, before the page window, and pages in a stable order', async () => {
+  h.setResult({ data: [], error: null, count: 0 });
+  await odooRepository.listMasterRecords({ kind: 'journal', journalTypes: ['bank', 'cash'], search: 'bca', page: 2, pageSize: 25 });
+  expect(h.calls).toContainEqual(['in', 'attrs->>type', ['bank', 'cash']]);
+  expect(h.calls).toContainEqual(['or', 'name.ilike."%bca%",code.ilike."%bca%"']);
+  expect(h.calls).toContainEqual(['order', 'external_id']);
+  expect(h.calls).toContainEqual(['range', 25, 49]);
+  const filterAt = h.calls.findIndex((c) => c[0] === 'in' && c[1] === 'attrs->>type');
+  expect(filterAt).toBeLessThan(h.calls.findIndex((c) => c[0] === 'range'));
+});

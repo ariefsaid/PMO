@@ -10,12 +10,12 @@ import type { PeopleListStatus, PeoplePage } from '@/src/lib/db/people';
  *
  *  This is the WHOLE register — for the reads that need completeness (the people import matches by code). The
  *  register SCREEN reads one page at a time (`usePeoplePage`): see #3257. */
-export function usePeople(status: PeopleListStatus = 'active') {
+export function usePeople(status: PeopleListStatus = 'active', enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['people', orgId, 'list', status],
     queryFn: () => repositories.people.list(status),
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
   });
 }
 

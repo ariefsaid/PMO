@@ -32,6 +32,27 @@ describe('ListPage template', () => {
     expect(screen.getByText('the rows')).toBeInTheDocument();
   });
 
+  it('marks previous results, withholds stale figures and keeps the search usable', async () => {
+    const change = vi.fn();
+    renderPage({
+      resultsPending: true,
+      count: 24,
+      countLine: '24 orders, 3 need approval',
+      showing: { shown: 24, total: 120 },
+      pagination: { page: 2, pageSize: 10, onPageChange: vi.fn() },
+      paginationShown: 10,
+      paginationTotal: 24,
+      searchConfig: { value: 'new', resultCount: 24, onChange: change, ariaLabel: 'Search orders' },
+    });
+    expect(screen.getByText('Updating results…')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('the rows')).toBeInTheDocument();
+    expect(screen.queryByText(/24 orders|Showing /)).toBeNull();
+    const search = screen.getByLabelText('Search orders');
+    await userEvent.type(search, 's');
+    expect(change).toHaveBeenCalledWith('news');
+    expect(search).toHaveFocus();
+  });
+
   it('shows a descriptive count line once under the title', () => {
     renderPage({ count: 24, countLine: '24 orders, 3 need approval', searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' } });
     expect(screen.getByTestId('list-page-count')).toHaveTextContent('24 orders, 3 need approval');

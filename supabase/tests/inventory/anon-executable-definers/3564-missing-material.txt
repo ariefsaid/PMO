@@ -1,0 +1,3 @@
+# #3564: a requester asks the catalogue maintainers for a missing material, and a maintainer answers it (3009, 3011, 3012 pgTAP).
+request_missing_material  # called by the material picker's "ask for it" action
+answer_missing_material   # called when a maintainer adds the requested item

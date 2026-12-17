@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppError } from '@/src/lib/appError';
+import { pickOption } from '@/src/test/pickCombobox';
 import { M365DefaultLibraryCard } from '../M365DefaultLibraryCard';
 
 vi.unmock('../M365DefaultLibraryCard');
@@ -56,10 +57,8 @@ beforeEach(() => {
 async function chooseLibrary() {
   await userEvent.click(screen.getByRole('button', { name: 'Choose default library' }));
   const dialog = await screen.findByRole('dialog');
-  await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Synthetic site' })).toBeInTheDocument());
-  await userEvent.selectOptions(within(dialog).getByLabelText(/^Site/), 's1');
-  await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Synthetic library' })).toBeInTheDocument());
-  await userEvent.selectOptions(within(dialog).getByLabelText(/^Library/), 'd1');
+  await pickOption(within(dialog).getByRole('combobox', { name: /^Site/ }), 'Synthetic site');
+  await pickOption(within(dialog).getByRole('combobox', { name: /^Library/ }), 'Synthetic library');
   return dialog;
 }
 
@@ -108,9 +107,41 @@ describe('M365DefaultLibraryCard choose', () => {
     const dialog = await chooseLibrary();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save default' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not save the default library.');
-    expect(within(dialog).getByLabelText(/^Site/)).toHaveValue('s1');
-    expect(within(dialog).getByLabelText(/^Library/)).toHaveValue('d1');
+    expect(within(dialog).getByRole('combobox', { name: /^Site/ })).toHaveTextContent('Synthetic site');
+    expect(within(dialog).getByRole('combobox', { name: /^Library/ })).toHaveTextContent('Synthetic library');
     expect(screen.queryByText(/org_m365_document_settings/)).not.toBeInTheDocument();
+  });
+
+  it('searches Microsoft sites on the server via browseSites, pages further results, and keeps a site chosen beyond page one', async () => {
+    const nextPage = { path: '/sites', query: { search: '*', '$top': '100', '$skiptoken': 'p2' } };
+    mock.browseSites.mockImplementation(async (search?: string, next?: unknown) => {
+      if (next) return { value: [{ id: 's2', name: 'Page Two Site', web_url: 'https://x.invalid/s2' }], next: null };
+      if (search === 'harb') return { value: [{ id: 's-harb', name: 'Harbour Operations', web_url: 'https://x.invalid/harb' }], next: null };
+      return { value: [{ id: 's1', name: 'Synthetic site', web_url: 'https://x.invalid' }], next: nextPage };
+    });
+    view();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Choose default library' }));
+    const dialog = await screen.findByRole('dialog');
+    const siteCombo = within(dialog).getByRole('combobox', { name: /^Site/ });
+    await user.click(siteCombo);
+    await screen.findByRole('option', { name: 'Synthetic site' });
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('option', { name: 'Page Two Site' })).toBeInTheDocument();
+    expect(mock.browseSites).toHaveBeenCalledWith(undefined, nextPage);
+
+    const searchBox = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(searchBox, 'harb');
+    expect(await screen.findByRole('option', { name: 'Harbour Operations' })).toBeInTheDocument();
+    expect(mock.browseSites).toHaveBeenLastCalledWith('harb');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(siteCombo).toHaveTextContent('Harbour Operations');
+
+    await pickOption(within(dialog).getByRole('combobox', { name: /^Library/ }), 'Synthetic library');
+    await user.click(within(dialog).getByRole('button', { name: 'Save default' }));
+    await waitFor(() => expect(mock.setDefault).toHaveBeenCalledWith({
+      site_id: 's-harb', site_name: 'Harbour Operations', drive_id: 'd1', drive_name: 'Synthetic library',
+    }));
   });
 
   it('AC-M365DOC-056 a disconnected Admin cannot browse (choose disabled with a hint)', () => {
@@ -147,6 +178,214 @@ describe('M365DefaultLibraryCard choose', () => {
     mock.docs = docs({ defaultError: new Error('boom') });
     view();
     expect(screen.getByTestId('link-existing-stub')).toHaveAttribute('data-read-failed', 'true');
+  });
+});
+
+describe('M365DefaultLibraryCard library picker over a paged site', () => {
+  const next = { path: '/sites/s1/drives', query: { '$top': '100', '$skiptoken': 'p2' } };
+  const drive = (id: string, name: string) => ({ id, name, web_url: `https://x.invalid/${id}` });
+  async function openLibrary() {
+    view();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Choose default library' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickOption(within(dialog).getByRole('combobox', { name: /^Site/ }), 'Synthetic site');
+    return { user, dialog, lib: within(dialog).getByRole('combobox', { name: /^Library/ }) };
+  }
+
+  it('reads the same-site continuation, finds a library from page two by search, and saves its identity', async () => {
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => (n
+      ? { value: [drive('d2', 'Field Archive')], next: null }
+      : { value: [drive('d1', 'Synthetic library')], next }));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'archive');
+    await user.click(await screen.findByRole('option', { name: 'Field Archive' }));
+    expect(mock.browseDrives).toHaveBeenCalledWith('s1', next);
+    await user.click(within(dialog).getByRole('button', { name: 'Save default' }));
+    await waitFor(() => expect(mock.setDefault).toHaveBeenCalledWith({ site_id: 's1', site_name: 'Synthetic site', drive_id: 'd2', drive_name: 'Field Archive' }));
+  });
+
+  it('is not "no matches" while a later page is unread', async () => {
+    let release: (v: unknown) => void = () => {};
+    mock.browseDrives.mockImplementation((_s: string, n?: unknown) => (n
+      ? new Promise((r) => { release = r; })
+      : Promise.resolve({ value: [drive('d1', 'Synthetic library')], next })));
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'archive');
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+    release({ value: [drive('d2', 'Field Archive')], next: null });
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+  });
+
+  it('shows no matches only once every page is read and none fits', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [drive('d1', 'Synthetic library')], next: null });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'zzz');
+    expect(await screen.findByText(/no .*(found|match)/i)).toBeInTheDocument();
+  });
+
+  it('a later-page failure with nothing matching shows an error with retry that reads only the failed page', async () => {
+    let fail = true;
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
+      if (!n) return { value: [drive('d1', 'Synthetic library')], next };
+      if (fail) throw new Error('boom');
+      return { value: [drive('d2', 'Field Archive')], next: null };
+    });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'archive');
+    const retry = (await screen.findAllByRole('button', { name: /retry|try again/i })).find((b) => !b.closest('[role="status"]'))!;
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+    fail = false;
+    await user.click(retry);
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+    expect(mock.browseDrives.mock.calls.filter((c) => !c[1])).toHaveLength(1);
+  });
+
+  it('reads one page at a time: later pages wait for Load more, and loaded libraries stay choosable after a failure', async () => {
+    let fail = true;
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
+      if (!n) return { value: [drive('d1', 'Synthetic library')], next };
+      if (fail) throw new Error('boom');
+      return { value: [drive('d2', 'Field Archive')], next: null };
+    });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    expect(await screen.findByRole('option', { name: 'Synthetic library' })).toBeInTheDocument();
+    expect(mock.browseDrives).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(mock.browseDrives).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('option', { name: 'Synthetic library' })).toBeInTheDocument();
+    fail = false;
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+    expect(mock.browseDrives).toHaveBeenCalledTimes(3);
+  });
+
+  it('a repeated continuation is a cut-short list: matches stay, no match is an error with retry, never "no matches"', async () => {
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => (n
+      ? { value: [drive('d2', 'Second page')], next }
+      : { value: [drive('d1', 'Synthetic library')], next }));
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    const search = await screen.findByRole('combobox', { name: /^search /i });
+    await user.type(search, 'second');
+    expect(await screen.findByRole('option', { name: 'Second page' })).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect((await screen.findAllByRole('button', { name: /retry|try again/i })).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+  });
+
+  it('a continuation that never ends stops at the page cap as a cut-short list, not "no matches"', async () => {
+    let n = 0;
+    mock.browseDrives.mockImplementation(async () => { n += 1; return { value: [drive(`d${n}`, `Lib ${n}`)], next: { path: '/sites/s1/drives', query: { '$skiptoken': `p${n}` } } }; });
+    const { user, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'zzz');
+    expect((await screen.findAllByRole('button', { name: /retry|try again/i }, { timeout: 55000 })).length).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(100);
+    expect(screen.queryByText(/no .*(found|match)/i)).not.toBeInTheDocument();
+  }, 60000);
+
+  it('a chosen duplicate-name library shows its address as visible text, by keyboard too, and the control points to it', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [{ ...drive('d1', 'Documents'), web_url: 'https://x.invalid/a' }, { ...drive('d2', 'Documents'), web_url: 'https://x.invalid/b' }], next: null });
+    const { user, dialog, lib } = await openLibrary();
+    lib.focus();
+    await user.keyboard('{Enter}');
+    // The libraries load after the list opens; arrow keys sent before both options render land on the wrong row.
+    await waitFor(() => expect(screen.getAllByRole('option', { name: /Documents/ })).toHaveLength(2));
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    const note = await within(dialog).findByText(/Selected: Documents \(https:\/\/x\.invalid\/b\)/);
+    expect(lib.getAttribute('aria-describedby')).toContain(note.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Save default' }));
+    await waitFor(() => expect(mock.setDefault).toHaveBeenCalledWith({ site_id: 's1', site_name: 'Synthetic site', drive_id: 'd2', drive_name: 'Documents' }));
+  });
+
+  it('a uniquely named library adds no address note', async () => {
+    const { dialog } = await openLibrary().then(async (r) => { await pickOption(r.lib, 'Synthetic library'); return r; });
+    expect(within(dialog).queryByText(/^Selected:/)).not.toBeInTheDocument();
+  });
+
+  it('a failed next page announces partial results, keeps loaded libraries usable, and Try again reads only that page', async () => {
+    let fail = true;
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => {
+      if (!n) return { value: [drive('d1', 'Synthetic library')], next };
+      if (fail) throw new Error('boom');
+      return { value: [drive('d2', 'Field Archive')], next: null };
+    });
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    const notice = await within(dialog).findByRole('status');
+    expect(notice).toHaveTextContent(/not all libraries could be loaded/i);
+    await user.click(await screen.findByRole('option', { name: 'Synthetic library' }));
+    expect(lib).toHaveTextContent('Synthetic library');
+    fail = false;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(dialog).queryByRole('status')).not.toBeInTheDocument());
+    expect(mock.browseDrives.mock.calls.filter((c) => !c[1])).toHaveLength(1);
+    await user.click(lib);
+    expect(await screen.findByRole('option', { name: 'Field Archive' })).toBeInTheDocument();
+  });
+
+  it('a cut-short list with matches announces that the list is incomplete and Try again starts the read over', async () => {
+    mock.browseDrives.mockImplementation(async (_s: string, n?: unknown) => (n
+      ? { value: [drive('d2', 'Second page')], next }
+      : { value: [drive('d1', 'Synthetic library')], next }));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'second');
+    await screen.findByRole('option', { name: 'Second page' });
+    const notice = await within(dialog).findByRole('status');
+    expect(notice).toHaveTextContent(/list is incomplete/i);
+    const before = mock.browseDrives.mock.calls.filter((c) => !c[1]).length;
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mock.browseDrives.mock.calls.filter((c) => !c[1]).length).toBe(before + 1));
+  });
+
+  it('a complete list and a failed first page show no partial notice', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [drive('d1', 'Synthetic library')], next: null });
+    const a = await openLibrary();
+    await a.user.click(a.lib);
+    await screen.findByRole('option', { name: 'Synthetic library' });
+    expect(within(a.dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('a failed first page shows no partial notice, only the control Retry', async () => {
+    mock.browseDrives.mockRejectedValue(new Error('boom'));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    await screen.findByRole('button', { name: /retry|try again/i });
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('a library failure shows only the library control\'s Retry; a site failure keeps its own message', async () => {
+    mock.browseDrives.mockRejectedValue(new Error('boom'));
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Close this dialog/)).not.toBeInTheDocument();
+  });
+
+  it('tells same-named libraries apart and clears the library when the site changes', async () => {
+    mock.browseDrives.mockResolvedValue({ value: [{ ...drive('d1', 'Documents'), web_url: 'https://x.invalid/a' }, { ...drive('d2', 'Documents'), web_url: 'https://x.invalid/b' }], next: null });
+    const { user, dialog, lib } = await openLibrary();
+    await user.click(lib);
+    expect(await screen.findByText('https://x.invalid/a')).toBeInTheDocument();
+    expect(screen.getByText('https://x.invalid/b')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('option')[1]!);
+    expect(lib).toHaveTextContent('Documents');
+    expect(lib).toHaveAttribute('title', expect.stringContaining('https://x.invalid/b'));
+    mock.browseSites.mockResolvedValue({ value: [{ id: 's2', name: 'Other site', web_url: 'https://x.invalid/o' }], next: null });
+    await user.click(within(dialog).getByRole('combobox', { name: /^Site/ }));
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'other');
+    await user.click(await screen.findByRole('option', { name: 'Other site' }));
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: /^Library/ })).not.toHaveTextContent('Documents'));
+    expect(within(dialog).getByRole('button', { name: 'Save default' })).toBeDisabled();
   });
 });
 

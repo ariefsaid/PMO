@@ -35,7 +35,7 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
   useClientCompanyOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ inFlightIds: new Set(), download: vi.fn() }) }));
-vi.mock('@/src/lib/analytics', () => ({ trackFilterApplied: vi.fn(), trackSaveFailed: vi.fn(), trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackFilterApplied: vi.fn(), trackSaveFailed: vi.fn(), trackSearchUsed: vi.fn() }));
 
 import SalesInvoices from '../SalesInvoices';
 

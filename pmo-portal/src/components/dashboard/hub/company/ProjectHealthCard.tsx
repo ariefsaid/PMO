@@ -9,7 +9,7 @@ import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap
 import { formatTileMoney } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { AttentionProject } from '@/src/lib/db/dashboard';
-import { CardLink } from './OverviewCards';
+import { CardLink } from './CardLink';
 import { bulletFor, overBudget, overdueTaskCount, type Bullet, type BulletTone } from './homeHealth';
 
 /** On a phone a project's row wraps to about 150px in English and 182px in Bahasa (longer fact lines): loading rows

@@ -276,7 +276,8 @@ test('AC-VPAY-001 finance pays an ERP-owned bill through the ledger form: PE lan
     // The form asks only what PMO owns: NO status select (DD-VPAY-8), the bill REQUIRED (DD-VPAY-3).
     await expect(page.getByTestId('form-capture-payment')).toBeVisible();
     await expect(page.getByTestId('payment-status-select')).toHaveCount(0);
-    await page.getByTestId('payment-invoice-select').selectOption(s.piRecordId);
+    await page.getByRole('combobox', { name: /links to invoice/i }).click();
+    await page.getByRole('option').first().click(); // the one bill of this purchase
     // DD-VPAY-10: the amount prefills the bill's ERP outstanding — accepted as-is.
     // #1455 added useMoneyInputMask to this field; assert its exact English number display.
     await expect(page.getByTestId('payment-amount-input')).toHaveValue(formatMoneyInputValue(1_090_000, 'en-US'));

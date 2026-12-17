@@ -76,7 +76,8 @@ export const ProjectAttention: React.FC<{
           </li>
         ))}
       </ul>
-      {hasPending && <ListState variant="loading" shape="cards" rows={1} testId="project-attention-pending" />}
+      {/* While a read is out the count shows its own placeholder. A card here shrank the page when no item came. */}
+      {hasPending && <span role="status" className="sr-only" data-testid="project-attention-pending">{t('common:ui.listState.loading', 'Loading…')}</span>}
       {errorLine('border-t border-border/70 pt-3')}
     </>,
     <Tooltip content={t('projectDetail.attention.countTooltip', 'Count of current project items that need follow-up.')}>

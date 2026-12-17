@@ -6,6 +6,8 @@ required screen behaviour; the [`screen-owner workflow`](ux/screen-workflow.md) 
 Reusing a component means its appearance and behaviour stay shared. Route imports remain scoped to
 the route or interaction that needs them.
 
+A part that stores a record id, a label or a currency is checked by the [field binding check](ux/field-bindings.md). Declare a new picker or source in `scripts/field-meanings.json`.
+
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
@@ -170,5 +172,5 @@ until their move lands.
 | `TextField` | Block | A labelled single-line field with validation and optional secret entry | A form collects short text | `pages/Companies.tsx` |
 | `TextArea` | Block | A labelled multi-line field with validation | A form collects longer text | `pages/Companies.tsx` |
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
-| `Combobox` | Block | A searchable picker with asynchronously loaded options | A form selects a record | `pages/Companies.tsx` |
+| `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |

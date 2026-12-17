@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import React from 'react';
 import { toast as sonnerToast } from 'sonner';
 import { ToastProvider, useToast } from '../Toast';
+import { loadSonner } from '../toastLibrary';
 
 // AC-IXD-WP-005 (write-policy, plan task 11), recomposed on Sonner:
 //   Given rapid successive transitions, feedback stays bounded and self-clearing —
@@ -25,6 +26,9 @@ const Harness: React.FC = () => {
 };
 
 const sonnerToasts = () => document.querySelectorAll<HTMLElement>('[data-sonner-toast]');
+
+// The library loads on the first notice (#3534); these tests read its elements synchronously.
+beforeAll(async () => { await loadSonner(); });
 
 describe('AC-IXD-WP-005: rapid feedback stays bounded and self-clearing', () => {
   beforeEach(() => {

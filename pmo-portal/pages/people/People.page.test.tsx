@@ -19,19 +19,37 @@ const h = vi.hoisted(() => ({
   builtInRole: 'hr_officer' as string | null,
   may: (_action: string, _entity: string): boolean => true,
   rows: [] as unknown[],
+  profiles: [] as Array<{ id: string; full_name: string; email: string; status: string }>,
+  state: 'ok' as 'ok' | 'pending' | 'error',
+  listProps: [] as CapturedListProps[],
 }));
+
+type CapturedListProps = import('@/src/components/templates/ListPage').ListPageProps;
+vi.mock('@/src/components/templates/ListPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/templates/ListPage')>();
+  return {
+    ...actual,
+    ListPage: (props: CapturedListProps) => {
+      h.listProps.push(props);
+      return React.createElement(actual.ListPage, props);
+    },
+  };
+});
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may, useBuiltInRoleKey: () => h.builtInRole, CanWrite: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/src/hooks/usePeople', () => ({
   usePeople: (status: string = 'active') => ({
-    data: h.rows.filter((r) => status === 'all' || (status === 'former') === Boolean((r as { archived_at: unknown }).archived_at)),
-    isPending: false, isError: false, refetch: vi.fn(),
+    data: h.state === 'ok' ? h.rows.filter((r) => status === 'all' || (status === 'former') === Boolean((r as { archived_at: unknown }).archived_at)) : undefined,
+    isPending: h.state === 'pending', isError: h.state === 'error', refetch: vi.fn(),
   }),
   usePeopleMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, markLeft: { mutateAsync: vi.fn(), isPending: false } }),
 }));
-vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([]) }));
+vi.mock('@/src/hooks/useOrgProfilesLoader', () => {
+  const loadProfiles = async () => h.profiles;
+  return { useOrgProfilesLoader: () => loadProfiles };
+});
 vi.mock('@/pages/admin/PersonDocumentImport', () => ({ PersonDocumentImport: () => null }));
 vi.mock('@/pages/admin/MarkLeftDialog', () => ({ MarkLeftDialog: () => null }));
 vi.mock('@/src/components/import', () => ({ ImportButton: () => null }));
@@ -51,6 +69,9 @@ beforeEach(() => {
   h.role = 'Project Manager';
   h.builtInRole = 'hr_officer';
   h.rows = [person];
+  h.profiles = [];
+  h.state = 'ok';
+  h.listProps = [];
 });
 
 describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
@@ -99,5 +120,51 @@ describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
     const row = await screen.findByRole('row', { name: /Budi Santoso/ });
     await userEvent.click(within(row).getByRole('button', { name: /row actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Mark as left' })).toBeInTheDocument();
+  });
+
+  it('#3486 shows the email of a saved nameless app user in the register and reopened form', async () => {
+    const email = 'historical.pm@example.test';
+    h.role = 'Admin';
+    h.rows = [{ ...person, profile_id: 'u1' }];
+    h.profiles = [{ id: 'u1', full_name: '', email, status: 'active' }];
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByRole('row', { name: /Budi Santoso/ });
+    await user.click(within(row).getByRole('button', { name: 'Row actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+
+    expect(await within(row).findByText(email)).toBeInTheDocument();
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit person' }));
+    expect(dialog.getByRole('combobox', { name: /App user/ })).toHaveTextContent(email);
+  });
+});
+
+describe('#3546 list counts wait for the people answer', () => {
+  const lastListProps = () => h.listProps[h.listProps.length - 1];
+
+  it('withholds the count, the showing range and the search result count while the read is pending', () => {
+    h.state = 'pending';
+    renderPage();
+    expect(lastListProps()).toMatchObject({ count: undefined, showing: undefined, searchConfig: { resultCount: undefined } });
+    expect(screen.queryByText(/Showing 0 of 0/)).toBeNull();
+  });
+
+  it('withholds the same figures when the read fails', () => {
+    h.state = 'error';
+    renderPage();
+    expect(lastListProps()).toMatchObject({ count: undefined, showing: undefined, searchConfig: { resultCount: undefined } });
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('reports a successful empty answer as a numeric zero', () => {
+    h.rows = [];
+    renderPage();
+    expect(lastListProps()).toMatchObject({ count: 0, showing: { shown: 0, total: 0 }, searchConfig: { resultCount: 0 } });
+  });
+
+  it('reports the loaded total once the read succeeds', () => {
+    renderPage();
+    expect(lastListProps()).toMatchObject({ count: 1, showing: { shown: 1, total: 1 }, searchConfig: { resultCount: 1 } });
   });
 });

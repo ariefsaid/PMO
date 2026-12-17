@@ -1,3 +1,4 @@
+import { pickOption } from '@/src/test/pickCombobox';
 /**
  * AC-TIER-012 — Administration › Spend approvers, amount tiers (#2695). UX only (ADR-0016): the
  * spend_approval_settings and spend_approvers RLS are the authority (supabase/tests/spend_approval_tiers.test.sql).
@@ -18,8 +19,13 @@ const m = vi.hoisted(() => ({
   getSpendApprovalTiersEnabled: vi.fn(),
   setSpendApprovalTiersEnabled: vi.fn(),
   listOrgProfiles: vi.fn(),
+  org: { current: { data: { currency: 'IDR', timezone: 'UTC' } as { currency: string; timezone: string } | undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() } },
 }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => m.org.current }));
 
+vi.mock('@/src/lib/db/spendApproverPeople', () => ({
+  searchSpendApproverPeople: async () => ({ rows: [{ id: 'u-exec', full_name: 'Eve Exec', email: null }], hasMore: false }),
+}));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     orgSettings: {
@@ -69,6 +75,7 @@ beforeEach(() => {
   m.listOrgProfiles.mockReset().mockResolvedValue([
     { id: 'u-exec', full_name: 'Eve Exec', role: 'Executive', status: 'active' },
   ]);
+  m.org.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
 });
 afterEach(() => {
   act(() => { sonnerToast.dismiss(); });
@@ -101,8 +108,23 @@ describe('AC-TIER-012 amount tiers on the spend approvers card', () => {
   it('AC-TIER-012: an Admin adds an approver with a from-amount', async () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
-    await userEvent.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
-    await userEvent.type(screen.getByLabelText(/From amount/), '250000');
+    await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
+    const amount = screen.getByLabelText(/From amount/);
+    expect(amount.parentElement).toHaveTextContent('IDR');
+    await userEvent.type(amount, '250000');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null, 250000));
+  });
+
+  it('shows no guessed currency on the from-amount while the organisation currency loads, and keeps the field usable', async () => {
+    m.org.current = { data: undefined, isPlaceholderData: false, isError: false, refetch: vi.fn() };
+    renderPanel('Admin');
+    await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+    await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
+    const amount = screen.getByLabelText(/From amount/);
+    expect(amount.parentElement).not.toHaveTextContent('USD');
+    expect(amount).toBeEnabled();
+    await userEvent.type(amount, '250000');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null, 250000));
   });
@@ -110,7 +132,7 @@ describe('AC-TIER-012 amount tiers on the spend approvers card', () => {
   it('AC-TIER-012: an empty from-amount adds the base tier (null)', async () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
-    await userEvent.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
+    await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(m.addSpendApprover).toHaveBeenCalledWith('u-exec', null));
   });
@@ -118,7 +140,7 @@ describe('AC-TIER-012 amount tiers on the spend approvers card', () => {
   it('AC-TIER-012: a negative from-amount is refused before it is sent', async () => {
     renderPanel('Admin');
     await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
-    await userEvent.selectOptions(await screen.findByLabelText('Person'), 'u-exec');
+    await pickOption(screen.findByLabelText('Person'), 'Eve Exec');
     await userEvent.type(screen.getByLabelText(/From amount/), '-5');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Enter an amount of zero or more.')).toBeInTheDocument();

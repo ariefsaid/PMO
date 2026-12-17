@@ -18,7 +18,7 @@ const row = (id: string, number: string) => ({ id, number, workOrderId: 'w', pro
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: (id?: string) => { h.detail(id); return ({ data: id === 'r99' ? row('r99', 'MRQ-0099') : undefined }); },
-  useMaterialRequestHeaders: (ids: string[]) => { h.headers(ids); return { data: ids.map(id => ({ ...row(id, id === 'r99' ? 'MRQ-0099' : 'MRQ-0002'), workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })) }; },
+  useMaterialRequestHeaders: (ids: string[]) => h.headers(ids) ?? { data: ids.map(id => ({ ...row(id, id === 'r99' ? 'MRQ-0099' : 'MRQ-0002'), workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })) },
   useMaterialRequestPages: (filter: unknown) => { h.allFilters(filter); return { data: { rows: [row('r1', 'MRQ-0001'), row('r2', 'MRQ-0002')].map((r) => ({ ...r, workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })), nextCursor: null }, total: 2, isPending: false, isError: false, refetch: vi.fn() }; },
   useWaitingForMe: () => ({ data: h.waiting, isPending: false, isError: false, refetch: vi.fn() }),
   useMaterialRequests: () => ({ data: { rows: [row('r1', 'MRQ-0001'), row('r2', 'MRQ-0002')].map((r) => ({ ...r, workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })), nextCursor: null }, isPending: false, isError: false, refetch: vi.fn() }),
@@ -30,7 +30,10 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import MaterialRequestsPage from './MaterialRequests';
 
-const Loc = () => <span data-testid="loc">{useLocation().pathname}</span>;
+const Loc = () => {
+  const location = useLocation();
+  return <span data-testid="loc">{location.pathname}{location.search}</span>;
+};
 const renderPage = (url = '/material-requests') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><MaterialRequestsPage /><Loc /></ToastProvider></MemoryRouter>);
 
 describe('material requests list', () => {
@@ -114,9 +117,17 @@ describe('material requests list', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/work-orders/w');
   });
 
-  it('empty queue says nothing is waiting', () => {
+  it('#3589 opens on every request when nothing waits and no view is chosen, so a draft is not hidden', () => {
     h.waiting = [];
     renderPage();
+    expect(screen.queryByText('Nothing is waiting for you')).not.toBeInTheDocument();
+    expect(screen.getByText('MRQ-0001')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /All requests/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('empty queue says nothing is waiting when Waiting for me is chosen', () => {
+    h.waiting = [];
+    renderPage('/material-requests?view=waiting');
     const empty = screen.getByText('Nothing is waiting for you').parentElement!;
     expect(within(empty).getByRole('button', { name: /New request/ })).toBeInTheDocument();
     expect(screen.queryByText('Rows per page')).not.toBeInTheDocument();
@@ -180,5 +191,91 @@ describe('material requests list', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'project');
 
     expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('recovering the waiting list when request details are missing (#3546)', () => {
+  const requests = [
+    { requestId: 'r2', stepPosition: 1, label: 'Site check', submittedAt: '2026-11-19T08:00:00Z' },
+    { requestId: 'r99', stepPosition: 2, label: 'Stock check', submittedAt: '2026-11-20T08:00:00Z' },
+  ];
+  const details = { ...row('r2', 'MRQ-0002'), workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } };
+  const restoreWaiting = h.waiting;
+  const retry = vi.fn();
+  afterEach(() => {
+    h.waiting = restoreWaiting;
+    h.headers.mockReset();
+    retry.mockReset();
+  });
+
+  it('keeps an unfiltered waiting step reachable even when its details have failed', async () => {
+    h.waiting = requests;
+    h.headers.mockReturnValue({ data: undefined, isError: true, refetch: retry });
+    renderPage();
+    expect(screen.getByText(/Some request details are unavailable/).closest('[role=alert]')).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(table).toHaveTextContent('Stock check');
+    expect(table).not.toHaveTextContent('…');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledOnce();
+    await userEvent.click(within(table).getByText(/Stock check/));
+    expect(screen.getByTestId('loc')).toHaveTextContent('/material-requests/r99');
+  });
+
+  it('preserves a filtered page until its details arrive', () => {
+    h.waiting = requests;
+    h.headers.mockReturnValue({ data: undefined, isPending: true, refetch: retry });
+    renderPage('/material-requests?q=MRQ&page=2');
+    expect(screen.getByTestId('loc')).toHaveTextContent('page=2');
+    expect(screen.getByTestId('list-page-count').textContent?.trim()).toBe('');
+    expect(screen.queryByText('No waiting requests match this search')).toBeNull();
+  });
+
+  it('does not turn a partial response into a zero-match result or reset the page', async () => {
+    h.waiting = requests;
+    h.headers.mockReturnValue({ data: [details], isPending: false, refetch: retry });
+    renderPage('/material-requests?q=0099&page=2');
+    expect(screen.queryByText('No waiting requests match this search')).toBeNull();
+    expect(screen.getByTestId('loc')).toHaveTextContent('q=0099&page=2');
+    expect(screen.getByText(/Some request details are unavailable/).closest('[role=alert]')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('keeps known matches available and labels the count as partial', () => {
+    h.waiting = requests;
+    h.headers.mockReturnValue({ data: [details], isPending: false, refetch: retry });
+    renderPage('/material-requests?q=Slab');
+    expect(screen.getByRole('table')).toHaveTextContent('MRQ-0002');
+    expect(screen.getByText(/Some request details are unavailable/).closest('[role=alert]')).toBeInTheDocument();
+    expect(screen.getByText(/of 1 loaded/)).toBeInTheDocument();
+  });
+
+  it('keeps cached matches visible when an update fails', () => {
+    h.waiting = requests;
+    const cached = { data: [details, row('r99', 'MRQ-0099')], isError: true, refetch: retry };
+    h.headers.mockReturnValue(cached);
+    renderPage('/material-requests?q=Slab');
+    expect(screen.getByRole('table')).toHaveTextContent('MRQ-0002');
+    expect(screen.getByText(/Could not update request details/).closest('[role=alert]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+
+  it('announces a retry without offering another one', async () => {
+    h.waiting = requests;
+    h.headers.mockReturnValue({ data: [details], isFetching: true, refetch: retry });
+    renderPage();
+    const updating = screen.getByRole('button', { name: 'Updating…' });
+    expect(updating.closest('[role=status]')).toBeInTheDocument();
+    expect(updating).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(updating);
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('shows a true zero-match result once the complete list has loaded', () => {
+    h.waiting = requests;
+    renderPage('/material-requests?q=unknown-xxxxx');
+    expect(screen.getByText('No waiting requests match this search')).toBeInTheDocument();
+    expect(screen.queryByText(/Some request details are unavailable/)).toBeNull();
   });
 });

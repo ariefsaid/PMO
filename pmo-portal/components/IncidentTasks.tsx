@@ -63,7 +63,7 @@ const AddTaskModal: React.FC<{
           placeholder={t('tasks.namePlaceholder', 'e.g. Order the replacement part')}
           fullWidth
         />
-        <Combobox
+        <Combobox searchSurface="person-picker" module="incidents"
           label={t('form.assignee', 'Person in charge')}
           noun={t('form.assigneeNoun', 'person')}
           placeholder={t('form.assigneePlaceholder', 'Optional — who must fix it…')}

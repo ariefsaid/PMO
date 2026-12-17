@@ -393,7 +393,7 @@ describe('AC-ECX-030 DirectCostAccounts', () => {
     fireEvent.change(await within(dialog).findByLabelText(/^Expense group/), { target: { value: 'Direct Expenses - EC' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create accounts' }));
     const saveError = await within(dialog).findByTestId('entity-modal-save-error');
-    expect(saveError).toHaveTextContent(/Nothing was saved/);
+    expect(saveError).toHaveTextContent(/Your entries are still here/);
     expect(repo.requestAccountSend).toHaveBeenCalledTimes(2);
     // per-category result kept; the reason text is not repeated in the save-failed banner
     expect(within(dialog).getByText(`Labor: ${reason} Equipment: ${reason}`)).toBeInTheDocument();

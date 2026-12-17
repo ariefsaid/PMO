@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import ProjectClassificationFilters from './ProjectClassificationFilters';
 import type { ProjectClassificationFilters as FilterValues } from '@/src/lib/projectClassification';
 
@@ -19,10 +20,8 @@ describe('ProjectClassificationFilters location box', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  it('AC-TAG-002 keeps typed location when several own select changes commit in separate renders', () => {
+  it('AC-TAG-002 keeps typed location when other filters commit in separate renders', () => {
     const { onChange, rerenderWith } = setup();
-    fireEvent.change(screen.getByLabelText('Filter by service line'), { target: { value: 'Engineering' } });
-    fireEvent.change(screen.getByLabelText('Filter by sector'), { target: { value: 'Energy' } });
     fireEvent.change(screen.getByLabelText('Filter by location'), { target: { value: 'West Java' } });
     // The URL-backed value catches up in two sequential commits (router transitions).
     act(() => rerenderWith({ serviceLine: 'Engineering' }));
@@ -62,4 +61,27 @@ describe('ProjectClassificationFilters location box', () => {
     act(() => { vi.advanceTimersByTime(500); });
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+
+it('searches the observed service lines and sectors and emits the original labels', async () => {
+  const onChange = vi.fn();
+  const user = userEvent.setup();
+  const labels = Array.from({ length: 110 }, (_, i) => ({ service_line: `Service ${i}`, sector: `Sector ${i}` }));
+  render(<ProjectClassificationFilters rows={[...labels, { service_line: 'Wind engineering', sector: 'Offshore energy' }]}
+    value={{ serviceLine: 'Retired service' }} onChange={onChange} panel={(fields) => fields} />);
+
+  expect(screen.getByRole('combobox', { name: 'Filter by service line' })).toHaveTextContent('Retired service');
+  for (const [field, search, label, patch] of [
+    ['Filter by service line', 'Wind', 'Wind engineering', { serviceLine: 'Wind engineering' }],
+    ['Filter by sector', 'Offshore', 'Offshore energy', { sector: 'Offshore energy' }],
+  ] as const) {
+    const trigger = screen.getByRole('combobox', { name: field });
+    await user.click(trigger);
+    const popup = within(await screen.findByRole('dialog', { name: field }));
+    await user.click(popup.getByRole('combobox', { name: /^search /i }));
+    await user.paste(search);
+    await user.click(await popup.findByRole('option', { name: label }));
+    expect(onChange).toHaveBeenLastCalledWith(patch);
+  }
 });

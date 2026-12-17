@@ -17,6 +17,8 @@ const checkedFiles = [
   'docs/ux/screen-rules.md',
   'docs/ux/screen-workflow.md',
   'docs/ux/evidence-check.md',
+  'docs/ux/field-bindings.md',
+  'docs/ux/record-selection.md',
   'docs/ui-catalog.md',
   '.claude/skill-overrides/restructure/SKILL.md',
   '.claude/skill-overrides/restructure/references/compose.md',

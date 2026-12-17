@@ -18,6 +18,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
+import { AccountingHelp } from './AccountingHelp';
 import { findPageAnnouncement, queryPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 
 const { getTaxDefault, setTaxDefault } = vi.hoisted(() => ({
@@ -109,13 +110,16 @@ describe('OrgTaxDefault — the org-wide pre-selection (OD-TAX-1, migration 0207
     },
   );
 
-  it('#548: the panel states, before anyone changes it, that existing records are untouched', async () => {
+  it('#548: the Accounting help states, before anyone changes it, that existing records are untouched', async () => {
     // The single most important sentence on this screen: the setting pre-selects, it does not
-    // restate history. An Admin who believes otherwise flips it expecting old figures to move.
+    // restate history. The panel no longer prints it: the page's one help popover (AccountingHelp)
+    // holds it under this section's name, so the panel shows the field only.
     renderPanel('Admin');
-    expect(
-      await screen.findByText(/existing records keep theirs/i),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(select().value).toBe('exclusive'));
+    expect(screen.queryByText(/existing records keep theirs/i)).not.toBeInTheDocument();
+    render(<AccountingHelp />);
+    expect(screen.getByText('Default tax treatment', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText(/existing records keep theirs/i)).toBeInTheDocument();
   });
 
   it('#695: a rejected default read shows an error with Retry, not a skeleton that never resolves', async () => {

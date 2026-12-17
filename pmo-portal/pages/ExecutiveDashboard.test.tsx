@@ -510,6 +510,7 @@ describe('company home — finance (one question: what must I collect, pay and i
     const rows = links.map((link) => link.getAttribute('href'));
     expect(rows).toEqual(['/approvals', '/procurement?status=Vendor+Invoiced', '/finance/receivables?overdue=true', '/projects']);
     expect(screen.getByText('oldest 118 days overdue')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Ready to pay' });
     const order = ['Waits on you', 'Client overdue', 'Ready to pay'].map((name) => screen.getByRole('heading', { name }));
     for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(figures()).getAllByText(/^(Owed by clients|Owed to suppliers|Invoiced|Collected)$/)).toHaveLength(4);
@@ -751,6 +752,7 @@ describe('company home — Overview layout (the default: one page, charts carry 
     const trendRetry = vi.fn();
     figureState.result = { ...figuresBefore, trendRetry };
     await renderPage();
+    await screen.findByRole('img', { name: /Why deals were lost/ }); // the chart cards load on use
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh dashboard' }));
 

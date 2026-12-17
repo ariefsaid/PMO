@@ -60,7 +60,7 @@ vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useInvoicePdfDownload', () => ({ useInvoicePdfDownload: () => ({ download: vi.fn(), inFlightIds: new Set() }) }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
-vi.mock('@/src/lib/analytics', () => ({ trackFilterApplied: vi.fn(), trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/lib/analytics')>()), trackFilterApplied: vi.fn(), trackSearchUsed: vi.fn() }));
 
 import SalesInvoices from './SalesInvoices';
 

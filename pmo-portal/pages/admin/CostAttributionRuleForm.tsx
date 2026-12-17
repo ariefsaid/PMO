@@ -159,7 +159,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
           {v.targets.map((target, index) => (
             <div key={index} className="flex flex-wrap items-end gap-2">
               <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-              <Combobox
+              <Combobox searchSurface="project-picker" module="administration"
                 label={multi ? t('costAttribution:form.projectN', 'Project {{n}}', { n: index + 1 }) : t('costAttribution:form.project', 'Project')}
                 value={target.projectId || null}
                 selectedOption={target.projectId ? { value: target.projectId, label: nameOf(target.projectId) } : null}

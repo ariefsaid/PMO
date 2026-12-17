@@ -37,6 +37,7 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 | [`ux/screen-rules.md`](ux/screen-rules.md) | Required content and behaviour for a screen. |
 | [`ux/screen-workflow.md`](ux/screen-workflow.md) | The current screen-owner sequence and authority map for design, rules and library parts. |
 | `ux/evidence-check.md` | The local check that rejects incomplete or stale UX evidence. |
+| `ux/field-bindings.md` | The local check of what each form control stores and where its options come from. |
 | `jtbd.md` | Jobs per role. |
 | `runbooks/` | Operations: client CLI, test runs, incidents, restore, integrations. |
 | `user-guide/` | The published user guide. |

@@ -7,6 +7,8 @@
     "crews": "Orang yang dijadwalkan untuk perintah kerja ini hari ini."
   },
   "back": "$t(common:terms.clientWorkOrder)",
+  "listCount_one": "{{count}} perintah kerja",
+  "listCount_other": "{{count}} perintah kerja",
   "errorTitle": "$t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
   "notFound": "$t(common:terms.clientWorkOrder) tidak ditemukan",
   "notFoundSub": "$t(common:terms.clientWorkOrder) ini tidak ada, atau Anda tidak memiliki akses.",
@@ -176,6 +178,8 @@
     "title": "Penanggung jawab",
     "label": "Insinyur lapangan untuk perintah kerja ini",
     "personInactive": "Nonaktif",
+    "loading": "Memuat insinyur lapangan…",
+    "unavailable": "Insinyur lapangan yang tersimpan tidak dapat ditampilkan.",
     "none": "Belum diatur",
     "noneReadOnly": "Belum diatur. Minta manajer proyek menunjuk insinyur lapangan.",
     "help": "Peringatan pemakaian material untuk perintah kerja ini dikirim ke orang ini. Selama belum diatur, peringatan dikirim ke manajer proyek."
@@ -283,6 +287,7 @@
     "description": "Deskripsi (opsional)"
   },
   "equipment": {
+    "retry": "Coba lagi",
     "title": "Peralatan pada $t(common:terms.clientWorkOrder) ini",
     "machine": "Mesin",
     "clientRef": "Referensi klien",
@@ -290,7 +295,6 @@
     "pick": "Mesin untuk dimasukkan ke $t(common:terms.clientWorkOrder) ini",
     "choose": "Pilih mesin",
     "putOn": "Masukkan ke $t(common:terms.clientWorkOrder)",
-    "more": "Muat lebih banyak mesin",
     "takeOff": "Keluarkan",
     "takeOffLabel": "Keluarkan {{code}} dari $t(common:terms.clientWorkOrder) ini",
     "assigned": "Mesin dimasukkan ke $t(common:terms.clientWorkOrder)",
@@ -307,7 +311,9 @@
       "title": "Jadwalkan pengambilan",
       "date": "Tanggal pengambilan",
       "person": "Penjaga Gudang",
+      "personNoun": "penjaga gudang",
       "choose": "Pilih penjaga gudang",
+      "morePeople": "Tampilkan lebih banyak penjaga gudang",
       "scheduled": "Pengambilan dijadwalkan pada {{date}}",
       "task": "Ambil material klien {{number}}"
     },
@@ -325,6 +331,10 @@
     "form": {
       "addLine": "Tambah item",
       "allocation": "Baris kontrak (opsional)",
+      "allocationNoun": "baris kontrak",
+      "savedAllocation": "Baris kontrak tersimpan",
+      "retryAllocationName": "Coba lagi memuat baris kontrak",
+      "moreAllocations": "Tampilkan lebih banyak baris kontrak",
       "clientReference": "Referensi klien",
       "create": "Buat permintaan",
       "editTitle": "Ubah permintaan material klien",
@@ -340,7 +350,12 @@
       "requested": "Kuantitas diminta",
       "requestedHelper": "Kosongkan untuk meminta sebesar kuantitas take-off.",
       "save": "Simpan perubahan",
-      "takeoff": "Kuantitas take-off"
+      "takeoff": "Kuantitas take-off",
+      "choicesLoading": "Memuat pilihan barang",
+      "tagsError": "Grup barang tidak dapat dimuat",
+      "itemsError": "Barang tidak dapat dimuat",
+      "unitsError": "Nama satuan tidak dapat dimuat",
+      "choicesRetry": "Coba lagi"
     },
     "history": "Reservasi dan pengambilan",
     "historyPickup": "Diambil {{n}} · {{date}}{{who}}{{paper}}",
@@ -600,7 +615,10 @@
     "checks_other": "{{count}} pemeriksaan"
   },
   "new": {
-    "action": "$t(common:terms.clientWorkOrder) baru"
+    "action": "$t(common:terms.clientWorkOrder) baru",
+    "loadingProjects": "Memuat proyek…",
+    "projectsFailed": "Proyek tidak dapat dimuat. Formulir belum dibuka.",
+    "cancel": "Batal"
   },
   "complete": "Selesai",
   "stockOpen": "Buka stok",

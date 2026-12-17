@@ -4,7 +4,7 @@
  * The real hooks run; only the repository seam (the network) is stubbed, so what is counted is what would be asked of the database.
  */
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -95,10 +95,15 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiv
 
 import { CompanyDashboard } from './CompanyDashboard';
 
+// The dashboard loads its tables and chart cards on use; load them once so the first render settles in a tick.
+beforeAll(async () => {
+  await Promise.all([import('./ProjectHealthTable'), import('./ProjectPortfolioTable'), import('./FinanceBlocks'), import('./OverdueClientsTable'), import('./OverviewCards'), import('./FinancesCard')]);
+}, 60_000);
+
 /** An observer the test drives: sections are "far" until `reveal` says otherwise. */
 const watched: Array<{ el: Element; fire: () => void; live: boolean }> = [];
-const reveal = (testId: string) => {
-  const target = testId === 'figures-band' ? screen.getByRole('region', { name: /Company figures/ }) : screen.getByTestId(testId);
+const reveal = async (testId: string) => {
+  const target = testId === 'figures-band' ? screen.getByRole('region', { name: /Company figures/ }) : await screen.findByTestId(testId);
   const hit = watched.filter((w) => w.live && w.el.contains(target));
   expect(hit.length, `no watched wrapper holds ${testId}`).toBeGreaterThan(0);
   act(() => hit.forEach((w) => w.fire()));
@@ -170,17 +175,17 @@ describe('company home reads start when a section comes near (#3180)', () => {
   it('a section starts its own reads when it comes near, and only its own', async () => {
     renderHome();
     await settle();
-    reveal('work-orders-tile');
+    await reveal('work-orders-tile');
     await settle();
     expect(names(h.reads.openWorkOrders)).toBe(1);
     expect(names(h.reads.workInHand)).toBe(0);
     expect(names(h.reads.salesPipeline)).toBe(0);
 
-    reveal('dashboard-work-in-hand');
+    await reveal('dashboard-work-in-hand');
     await settle();
     expect(names(h.reads.workInHand)).toBe(1);
 
-    reveal('sales-overview');
+    await reveal('sales-overview');
     await settle();
     expect(names(h.reads.salesPipeline)).toBe(1);
     expect(names(h.reads.winRate)).toBe(1);
@@ -190,16 +195,16 @@ describe('company home reads start when a section comes near (#3180)', () => {
   it('the figures band and the billing chart read the management pack, once per window, and the project list is read only for the portfolio', async () => {
     renderHome();
     await settle();
-    reveal('figures-band');
+    await reveal('figures-band');
     await settle();
     // The period window only: the billing chart's window waits for its own section.
     const windows = () => h.reads.managementPack.mock.calls.map(([range]) => range);
     expect(windows()).toHaveLength(1);
-    reveal('billing');
+    await reveal('billing');
     await settle();
     expect(windows()).toHaveLength(2);
     expect(names(h.reads.pickerOptions)).toBe(0);
-    reveal('project-portfolio-table');
+    await reveal('project-portfolio-table');
     await settle();
     expect(names(h.reads.pickerOptions)).toBe(1);
   });
@@ -208,7 +213,7 @@ describe('company home reads start when a section comes near (#3180)', () => {
     renderHome();
     await settle();
     expect(names(h.reads.managementPack)).toBe(0);
-    reveal('project-portfolio-table');
+    await reveal('project-portfolio-table');
     await settle();
     expect(names(h.reads.managementPack)).toBe(1);
     expect(names(h.reads.pickerOptions)).toBe(1);
@@ -255,10 +260,10 @@ describe('company home reads start when a section comes near (#3180)', () => {
     await settle();
     const homeReads = () => h.reads.procurementList.mock.calls.filter(([f]) => (f as { homeReadyToPay?: boolean } | undefined)?.homeReadyToPay === true);
     expect(homeReads()).toHaveLength(0);
-    reveal('billing');
+    await reveal('billing');
     await settle();
     expect(homeReads()).toHaveLength(0);
-    reveal('ready-to-pay');
+    await reveal('ready-to-pay');
     await settle();
     expect(homeReads()).toHaveLength(1);
   });

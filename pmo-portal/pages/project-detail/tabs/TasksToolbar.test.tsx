@@ -36,6 +36,45 @@ const baseProps = () => ({
   assignableProfiles: [{ id: 'u1', full_name: 'Sam Member' }] as never,
 });
 
+describe('TasksBulkBar — bulk reassign picker (#3551)', () => {
+  const people = [
+    { id: 'u1', full_name: 'Sam Member', email: 'sam@corp.example', role: 'Engineer', built_in_role: null, status: 'active' },
+    { id: 'u2', full_name: 'Tata Still', email: null, role: 'Finance', built_in_role: null, status: 'active' },
+    { id: 'u3', full_name: 'Noor Gone', email: 'noor@corp.example', role: 'Engineer', built_in_role: null, status: 'disabled' },
+  ];
+  it('offers a searchable person list, keeps Unassigned reachable, and leaves out people who have left', async () => {
+    render(<TasksBulkBar {...baseProps()} bulkAction="assignee" assignableProfiles={people as never} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee for selected tasks' }));
+    expect(await screen.findByRole('option', { name: /Sam Member/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Unassigned' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Noor Gone/ })).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'sam@corp.example');
+    expect(screen.getByRole('option', { name: /Sam Member/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Tata Still/ })).not.toBeInTheDocument();
+  });
+
+  it('writes the chosen person id, the Unassigned sentinel, and a clear as three separate values', async () => {
+    const props = baseProps();
+    const view = render(<TasksBulkBar {...props} bulkAction="assignee" assignableProfiles={people as never} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee for selected tasks' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Sam Member/ }));
+    expect(props.setBulkAssignee).toHaveBeenLastCalledWith('u1');
+    view.rerender(<TasksBulkBar {...props} bulkAction="assignee" assignableProfiles={people as never} bulkAssignee="u1" />);
+    expect(screen.getByRole('combobox', { name: 'Assignee for selected tasks' })).toHaveTextContent('Sam Member');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee for selected tasks' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Unassigned' }));
+    expect(props.setBulkAssignee).toHaveBeenLastCalledWith('__unassigned__');
+    view.rerender(<TasksBulkBar {...props} bulkAction="assignee" assignableProfiles={people as never} bulkAssignee="__unassigned__" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear person' }));
+    expect(props.setBulkAssignee).toHaveBeenLastCalledWith('');
+  });
+
+  it('shows a loading picker while the people read is pending', () => {
+    render(<TasksBulkBar {...baseProps()} bulkAction="assignee" peopleStatus="loading" />);
+    expect(screen.getByRole('combobox', { name: 'Assignee for selected tasks' })).toHaveTextContent('Loading people…');
+  });
+});
+
 describe('TasksBulkBar', () => {
   it('renders nothing without a selection', () => {
     const { container } = render(<TasksBulkBar {...baseProps()} selectedCount={0} />);

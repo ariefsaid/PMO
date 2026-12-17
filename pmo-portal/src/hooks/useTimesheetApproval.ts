@@ -9,7 +9,7 @@ import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
 import { listEmployeeMatchReview } from '@/src/lib/repositories/employeeMatchReview';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { pushesNeedingAttentionOf, reopenableOf, timesheetsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
@@ -75,23 +75,8 @@ export function useTimesheetsAwaitingApproval(enabled = true) {
   });
 }
 
-/**
- * Does the signed-in user have any timesheet to approve or re-open? One narrow row per half, for the
- * rail and phone bar; the approvals page reads the full lists above (#2111).
- */
-export function useHasTimesheetApprovalWork(enabled = true) {
-  const { currentUser, role } = useAuth();
-  const orgId = currentUser?.org_id;
-  const userId = currentUser?.id;
-
-  return useQuery<boolean>({
-    queryKey: ['timesheet-approval-work', orgId, userId, role],
-    queryFn: () => repositories.timesheet.hasApprovalWork(userId!, role),
-    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
-    meta: POLLED_META,
-    enabled: Boolean(orgId && userId) && enabled,
-  });
-}
+// Its own module: the rail and phone bar read it on every signed-in screen (#3534).
+export { useHasTimesheetApprovalWork } from './useHasTimesheetApprovalWork';
 
 // ---------------------------------------------------------------------------
 // Slice A — re-openable Approved timesheets (AC-TSC-R3 / F5 surface honesty)

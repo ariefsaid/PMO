@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { cn } from '@/src/lib/ui/cn';
 import { SearchIcon } from 'lucide-react';
 import { Input } from '@/src/components/shadcn/input';
-import { trackSearchUsed } from '@/src/lib/analytics';
+import { trackSearchOutcome, trackSearchUsed } from '@/src/lib/analytics';
+import { searchOutcomeOf } from '@/src/lib/analytics/searchProducers';
 
 const SEARCH_USED_DEBOUNCE_MS = 500;
 
@@ -71,17 +72,22 @@ export const SearchMini: React.FC<SearchMiniProps> = ({
   const timerRef = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const fire = useCallback(() => {
-    if (!searchSurface || !module) return;
+  // The last intent already reported, so Enter right after the idle debounce adds no second event.
+  const firedValueRef = useRef<string | undefined>(undefined);
+
+  const fire = useCallback((query: string) => {
+    if (!searchSurface || !module || firedValueRef.current === query) return;
+    firedValueRef.current = query;
     trackSearchUsed(searchSurface, resultCountRef.current, module);
+    trackSearchOutcome(searchSurface, module, searchOutcomeOf(resultCountRef.current));
   }, [searchSurface, module]);
 
   useEffect(() => {
     if (!searchSurface || !module) return undefined;
     const str = typeof value === 'string' ? value : '';
-    if (!str.trim()) return undefined;
+    if (!str.trim()) { firedValueRef.current = undefined; return undefined; }
     timerRef.current = window.setTimeout(() => {
-      fire();
+      fire(str);
       timerRef.current = undefined;
     }, SEARCH_USED_DEBOUNCE_MS);
     return () => {
@@ -97,7 +103,7 @@ export const SearchMini: React.FC<SearchMiniProps> = ({
         timerRef.current = undefined;
       }
       const str = typeof value === 'string' ? value : '';
-      if (str.trim()) fire();
+      if (str.trim()) fire(str);
     }
     onKeyDown?.(e);
   };

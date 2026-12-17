@@ -45,6 +45,7 @@
     "line": "Rate line",
     "person": "Person",
     "personNoun": "person",
+    "lineNoun": "rate line",
     "chooseLine": "Choose a rate line",
     "choosePerson": "Choose an active person",
     "validation": {

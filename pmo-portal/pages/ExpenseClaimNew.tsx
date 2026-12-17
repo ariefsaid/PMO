@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -6,7 +6,7 @@ import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -17,8 +17,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useExpenseClaimMutations, useExpenseClaims } from '@/src/hooks/useExpenseClaims';
 import { useExpenseCapture } from '@/src/hooks/useExpenseCapture';
-import { useImprestFloatChoices, useImprestProcurementLimit, useSetClaimFloat } from '@/src/hooks/useImprest';
-import { floatChoiceOptions } from '@/src/lib/imprest/floatDisplay';
+import { useImprestProcurementLimit, useSetClaimFloat } from '@/src/hooks/useImprest';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { isPlanException, toCents } from '@/src/lib/imprest/imprestRules';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -32,12 +31,14 @@ import { BackBar } from '@/src/components/shell';
 import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, NO_ATTRIBUTION, workOrderCostRepository, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+import { ExpenseFloatCombobox } from './expenses/ExpenseFloatField';
+import { useExpenseFloatSearch } from './expenses/useExpenseFloatSearch';
 import { expenseTypeLabel } from './expenses/expenseLabels';
 import { PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
 import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
+import { AdvanceSearchPicker } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceLoadNotice } from './expenses/AdvanceLoadNotice';
-import { ProjectLoadNotice } from './expenses/ProjectLoadNotice';
-import { useProjectChoices } from './expenses/useProjectChoices';
+import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { BudgetCategoryHelp } from './procurement/BudgetCategoryHelp';
 import { DateField } from '@/src/components/blocks/fields';
 
@@ -56,8 +57,7 @@ const ExpenseClaimNew: React.FC = () => {
   const may = usePermission();
   const canCreate = may('create', 'expenseClaim');
   const currentUserId = useAuth().currentUser?.id;
-  const projectChoices = useProjectChoices();
-  // One read of the caller's own claims and advances: category precedents and each advance's float use only their own rows.
+  // One read of the caller's own claims: the category precedents use only their own rows.
   const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId });
   const capture = useExpenseCapture();
   const { transition } = useExpenseClaimMutations();
@@ -73,15 +73,15 @@ const ExpenseClaimNew: React.FC = () => {
   const [advanceId, setAdvanceId] = useState('');
   const [floatId, setFloatId] = useState('');
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
-  const ownAdvances = useOwnAdvanceOptions();
+  // Each advance's float comes from the advance record itself, never from the capped claim list above.
+  const ownAdvances = useOwnAdvanceOptions(null, { withFloat: true });
+  const [pickedAdvance, setPickedAdvance] = useState<ComboboxOption | null>(null);
   // An unloaded list is "unknown", never "no advance": a new claim is not saved until it has loaded.
   const advancesNotReady = ownAdvances.isPending || ownAdvances.isError;
-  // Likewise the project list: an unloaded one must not let the claim save as "Overhead (no project)".
-  const projectsNotReady = projectChoices.isPending || projectChoices.isError;
   const orgCurrency = useOrgCurrencyState();
   const currency = orgCurrency.currency;
   const setClaimFloat = useSetClaimFloat();
-  const floatChoices = useImprestFloatChoices(projectId || undefined, (category || null) as BudgetCategory | null).data ?? [];
+  const floatSearch = useExpenseFloatSearch(projectId, (category || null) as BudgetCategory | null, floatId);
   const procurementLimit = useImprestProcurementLimit().data ?? null;
   const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -92,7 +92,6 @@ const ExpenseClaimNew: React.FC = () => {
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const dirty = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || receipt || lines.some((line) => line.date || line.type || line.description || line.amount));
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave) => setBlockedLeave(() => leave) });
-  const options = projectChoices.options;
   const categoryPrecedents = useMemo(() => {
     const newestByProject = new Map<string, { budgetCategory: BudgetCategory; sourceTitle: string }>();
     const ordered = [...(ownRecords?.rows ?? []).filter((row) => row.kind === 'claim')].sort((left, right) =>
@@ -108,12 +107,17 @@ const ExpenseClaimNew: React.FC = () => {
   const lineInputs: ExpenseLineInput[] = lines.filter((line) => line.date || line.type || line.description || line.amount).map((line) => ({
     expenseDate: line.date, expenseType: line.type as ExpenseType, description: line.description.trim(), amount: parseMoneyInputAtScale(line.amount, 2) ?? 0,
   }));
-  const chosenFloat = floatChoices.find((choice) => choice.float_id === floatId);
-  const chargedFloatId = chosenFloat ? floatId : '';
+  const chosenFloat = floatSearch.selectedFloat;
+  const chargedFloatId = floatSearch.eligibleFloatId;
   const unknownCurrency = t('imprest:form.unknownCurrency', 'Unknown');
   // PQ-7: a claim settles only an advance on its own float (or an off-float advance when it is off-float).
-  const advanceFloat = new Map((ownRecords?.rows ?? []).filter((row) => row.kind === 'advance').map((row) => [row.id, row.imprest_float_id ?? '']));
-  const advanceOptions = ownAdvances.options.filter((option) => (advanceFloat.get(option.value) ?? '') === chargedFloatId);
+  // An advance whose float is unknown is never offered: absent is not off-float.
+  const advanceOptions = useMemo(
+    () => ownAdvances.options.filter((option) => option.floatId !== undefined && (option.floatId ?? '') === chargedFloatId),
+    [ownAdvances.options, chargedFloatId],
+  );
+  const loadAdvances = useCallback(async () => advanceOptions, [advanceOptions]);
+  // Past the list's cap the choices come from a narrowed, paged search over the same advances (AdvanceSearchPicker).
   const totalCents = toCents(lineInputs.reduce((sum, line) => sum + line.amount, 0));
   const floatHint = chosenFloat && totalCents > 0 ? {
     remaining: category && chosenFloat.remaining != null
@@ -126,11 +130,11 @@ const ExpenseClaimNew: React.FC = () => {
   } : null;
   const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0));
 
-  const busy = saving !== null || advancesNotReady || projectsNotReady;
+  const busy = saving !== null || advancesNotReady;
 
   const save = async (event: React.FormEvent | React.MouseEvent, mode: 'draft' | 'submit' = 'draft') => {
     event.preventDefault();
-    if (saveInFlight.current || advancesNotReady || projectsNotReady) return;
+    if (saveInFlight.current || advancesNotReady) return;
     setSubmitted(true);
     if (!title.trim() || invalidLine) {
       setError(t('expenseClaims:new.validation', 'Enter a title and complete any expense line you start.'));
@@ -210,7 +214,14 @@ const ExpenseClaimNew: React.FC = () => {
         <FormGrid>
           <TextField label={t('expenses.form.title.label', 'Title')} required error={submitted && !title.trim() ? t('expenseClaims:new.required', 'Required') : undefined} value={title} onChange={(value) => { setTitle(value); setTitleEdited(true); }} fullWidth />
           <div className="col-span-full grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
-            <SelectField label={t('expenses.form.project.label', 'Project')} value={projectId} onChange={(value) => { setProjectId(value); if (floatId) setAdvanceId(''); setFloatId(''); if (!categoryEdited) setCategory(value ? categoryPrecedents.get(value)?.budgetCategory ?? '' : ''); }} options={[{ value: '', label: t('expenses.form.project.none', 'Overhead (no project)') }, ...options]} />
+            <ProjectSearchField label={t('expenses.form.project.label', 'Project')} value={projectId} noneLabel={t('expenses.form.project.none', 'Overhead (no project)')}
+              onChange={(value) => {
+                if (value === projectId) return;
+                setProjectId(value);
+                if (floatId) setAdvanceId('');
+                setFloatId('');
+                if (!categoryEdited) setCategory(categoryPrecedents.get(value)?.budgetCategory ?? '');
+              }} />
             <SelectField label={t('expenses.form.category.label', 'Budget category')} value={category} onChange={(value) => { setCategory(value); setCategoryEdited(true); }} options={categories} helper={<BudgetCategoryHelp />} />
           </div>
           {!categoryEdited && categoryPrecedents.get(projectId) && <p className="col-span-full text-control text-muted-foreground" role="note">{t('uxs29.expenseCapture.categorySource', 'Suggested from your most recent same-project claim: {{title}}.', { title: categoryPrecedents.get(projectId)?.sourceTitle })}</p>}
@@ -220,20 +231,35 @@ const ExpenseClaimNew: React.FC = () => {
             </div>
           )}
           <TextField label={t('expenses.form.purpose.label', 'Purpose')} value={purpose} onChange={setPurpose} fullWidth />
-          {floatChoices.length > 0 && <>
-            <SelectField label={t('imprest:form.chargeToFloat', 'Charge to site cash')} value={floatId} onChange={(value) => { setFloatId(value); setAdvanceId(''); }}
-              fullWidth options={[{ value: '', label: t('imprest:form.noFloat', 'Not charged to site cash') },
-                ...floatChoiceOptions(floatChoices)]}
-              helper={t('imprest:form.helper', 'Cash paid out of site cash held by the custodian.')} />
-            {floatHint && <div className="col-span-full space-y-1 text-control text-muted-foreground" role="note">
-              {floatHint.remaining && <p>{t('imprest:form.remainingHint', 'Remaining this month for this category: {{amount}}.', { amount: floatHint.remaining })}</p>}
-              {floatHint.exception && <p>{t('imprest:form.exceptionHint', "This is above this month's plan: it goes to a senior approver as an out-of-plan item.")}</p>}
-              {floatHint.overLimit && <p>{t('imprest:form.limitHint', 'Above the procurement limit ({{limit}}): site cash will refuse this. Raise it as a procurement request.', { limit: orgCurrency.isResolved ? formatCurrency(procurementLimit as number, currency) : unknownCurrency })}</p>}
-            </div>}
-          </>}
-          <ProjectLoadNotice projects={projectChoices} />
+          <ExpenseFloatCombobox
+            key={projectId}
+            value={floatId}
+            onChange={(value) => {
+              if (value !== floatId) {
+                setFloatId(value);
+                setAdvanceId('');
+              }
+            }}
+            className="col-span-full"
+            search={floatSearch}
+          />
+          {floatHint && <div className="col-span-full space-y-1 text-control text-muted-foreground" role="note">
+            {floatHint.remaining && <p>{t('imprest:form.remainingHint', 'Remaining this month for this category: {{amount}}.', { amount: floatHint.remaining })}</p>}
+            {floatHint.exception && <p>{t('imprest:form.exceptionHint', "This is above this month's plan: it goes to a senior approver as an out-of-plan item.")}</p>}
+            {floatHint.overLimit && <p>{t('imprest:form.limitHint', 'Above the procurement limit ({{limit}}): site cash will refuse this. Raise it as a procurement request.', { limit: orgCurrency.isResolved ? formatCurrency(procurementLimit as number, currency) : unknownCurrency })}</p>}
+          </div>}
           <AdvanceLoadNotice advances={ownAdvances} />
-          {advanceOptions.length > 0 && <SelectField label={t('expenses.form.advance.label', 'Settle against advance')} value={advanceId} onChange={setAdvanceId} options={[{ value: '', label: t('expenses.form.advance.none', 'No advance') }, ...advanceOptions]} />}
+          {ownAdvances.truncated ? (
+            <AdvanceSearchPicker floatId={chargedFloatId} value={advanceId} selected={pickedAdvance}
+              onChange={(value, option) => { setAdvanceId(value); setPickedAdvance(option); }} />
+          ) : advanceOptions.length > 0 && (
+            // A complete list is searched in place (no further read); a cut-off one is searched on the server above.
+            <Combobox label={t('expenses.form.advance.label', 'Settle against advance')}
+              value={advanceId || null} selectedOption={advanceOptions.find((o) => o.value === advanceId) ?? null} loadOptions={loadAdvances}
+              placeholder={t('expenses.form.advance.none', 'No advance')} searchPlaceholder={t('expenseClaims:advances.search', 'Search by advance number')}
+              noun={t('expenseClaims:advances.noun', 'advance')} nounPlural={t('expenseClaims:advances.nounPlural', 'advances')}
+              clearable onClear={() => setAdvanceId('')} onChange={(value) => setAdvanceId(value)} />
+          )}
         </FormGrid>
       </FormSection>
       <FormSection legend={t('expenses.lines.title', 'Lines')}>

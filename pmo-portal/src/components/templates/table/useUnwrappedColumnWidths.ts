@@ -17,6 +17,18 @@ export function useUnwrappedColumnWidths(
       frame = null;
       const next: Record<string, number> = {};
       const paddingByColumn = new Map<number, number>();
+      const zoom = scroller.currentCSSZoom || 1;
+      for (const header of scroller.querySelectorAll<HTMLElement>('thead th[data-col-key]')) {
+        const key = header.dataset.colKey;
+        const button = header.querySelector('button');
+        if (!key || !button?.offsetWidth) continue;
+        const style = getComputedStyle(header);
+        const rail = getComputedStyle(button.parentElement!);
+        // ReUI's sort button is intrinsic, including its icon. Its rail uses a negative start margin.
+        next[key] = Math.ceil(button.offsetWidth
+          + (parseFloat(style.paddingInlineStart) || 0) + (parseFloat(style.paddingInlineEnd) || 0)
+          + (parseFloat(style.borderInlineEndWidth) || 0) + (parseFloat(rail.marginInlineStart) || 0));
+      }
       for (const row of scroller.querySelectorAll('tbody tr')) {
         columns.forEach((column, index) => {
           const cell = row.children[index + offset] as HTMLElement | undefined;
@@ -51,7 +63,14 @@ export function useUnwrappedColumnWidths(
             paddingByColumn.set(index, padding);
           }
           for (const line of lines.values()) {
-            next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(line.right - line.left + padding));
+            next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil((line.right - line.left) / zoom + padding));
+          }
+          for (const progress of cell.querySelectorAll('[data-slot="progress"]')) {
+            const figure = progress.parentElement;
+            if (figure && getComputedStyle(figure).display === 'inline-flex') {
+              // ProgressBar's intrinsic wrapper holds both the track and the unwrapped percentage.
+              next[column.key] = Math.max(next[column.key] ?? 0, Math.ceil(figure.offsetWidth + padding));
+            }
           }
         });
       }

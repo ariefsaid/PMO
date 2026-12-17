@@ -10,6 +10,7 @@
  *      that has left Draft (the body freezes, DD-WO-5), nothing at all for an Engineer.
  *   4. OD-TAX-1: no bare money figure — every order value renders with its tax basis.
  */
+import { pickOption } from '@/src/test/pickCombobox';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -189,18 +190,18 @@ describe('list states', () => {
 
     const orderFilter = screen.getByRole('combobox', { name: 'Order' });
     const statusFilter = screen.getByRole('combobox', { name: 'Status' });
-    expect(orderFilter).toHaveValue('all');
+    expect(orderFilter).toHaveTextContent('All orders');
     expect(statusFilter).toHaveValue('all');
     expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
     expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
 
-    await user.selectOptions(orderFilter, 'wo-2');
+    await pickOption(orderFilter, /WO-02/);
     expect(screen.queryByTestId('customer-order-wo-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('customer-order-wo-2')).toBeInTheDocument();
 
     await user.selectOptions(statusFilter, 'Closed');
     expect(screen.queryByTestId('customer-order-wo-2')).not.toBeInTheDocument();
-    await user.selectOptions(orderFilter, 'all');
+    await user.click(screen.getByRole('button', { name: /clear/i }));
     expect(screen.getByTestId('customer-order-wo-1')).toBeInTheDocument();
     await user.selectOptions(statusFilter, 'Issued');
     expect(screen.queryByTestId('customer-order-wo-1')).not.toBeInTheDocument();

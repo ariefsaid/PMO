@@ -86,7 +86,7 @@ export const NewProjectButton: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) =
 
 /** Phone: one stage selector over the stage list (same control the default page offers). */
 export const PhoneStageSelect: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) => (
-  <Combobox
+  <Combobox searchSurface="pipeline-stage-picker" module="sales"
     label={t('uxs24.stageLabel', 'Pipeline stage')}
     value={m.selectedStatus ?? ''}
     selectedOption={{ value: m.selectedStatus ?? '', label: m.selectedStatus ? m.stageLabel(m.funnel.openColumns.find((c) => c.statuses.includes(m.selectedStatus!))!) : t('uxs24.allStages', 'All stages') }}

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { DocumentViewerProvider } from './DocumentViewerProvider';
+import { loadDocumentViewer } from './viewerDialogCode';
 import { deferred, target } from './testkit';
 import { PreviewFailure, type PreviewResult } from './types';
 import { Harness } from './Harness';
@@ -28,6 +29,8 @@ function app() {
 }
 
 describe('document-preview AC-001 the panel never moves the user', () => {
+  // The dialog code is present, as on every preview after a session's first (the first: DocumentViewer.cold.test.tsx).
+  beforeAll(async () => { await loadDocumentViewer(); });
   it('keeps the same dialog and close control as a loading preview becomes ready', async () => {
     const read = deferred<PreviewResult>();
     render(<MemoryRouter><DocumentViewerProvider><Harness targets={[target({ load: () => read.promise })]} /></DocumentViewerProvider></MemoryRouter>);

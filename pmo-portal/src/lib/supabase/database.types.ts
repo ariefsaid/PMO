@@ -39932,6 +39932,16 @@ export type Database = {
         Args: { p_limit?: number; p_query: string }
         Returns: Json
       }
+      search_receiving_orders: {
+        Args: { p_offset?: number; p_order_id?: string; p_query?: string }
+        Returns: {
+          id: string
+          number: string
+          project_name: string
+          supplier_name: string
+          title: string
+        }[]
+      }
       seed_document_categories: { Args: { p_org: string }; Returns: undefined }
       seed_org_defaults: { Args: { p_org_id: string }; Returns: undefined }
       seed_payment_channels: {
@@ -41228,6 +41238,11 @@ export type Database = {
       stock_mode_blockers: {
         Args: { p_mode: string; p_org: string }
         Returns: undefined
+      }
+      answer_missing_material: { Args: { p_request_id: string; p_item_id: string }; Returns: number }
+      request_missing_material: {
+        Args: { p_request_id: string; p_name: string; p_detail: string; p_context: string; p_return_path: string }
+        Returns: number
       }
       stock_my_default_kept_warehouses: { Args: never; Returns: string[] }
       stock_my_supervised_sites: { Args: never; Returns: string[] }

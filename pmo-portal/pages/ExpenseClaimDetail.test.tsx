@@ -58,6 +58,8 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useImprestFloat: () => { h.floatReads += 1; return { data: undefined, isPending: false }; },
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => { h.choiceReads += 1; return { data: h.projects }; } }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: (id?: string) => ({ data: h.projects.find((p: { id: string }) => p.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: h.projects, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'inactive', retry: vi.fn() }) }));
 // #775 phase B — the Ledger postings card is proven by its own test (AC-EXP-131); it needs a QueryClient this page test does not mount.
 vi.mock('./expenses/ExpensePostingsCard', () => ({ ExpensePostingsCard: () => null, ExpensePostingNote: () => null }));
@@ -419,6 +421,19 @@ describe('ExpenseClaimDetail', () => {
     expect(dialog).toHaveTextContent(money(700, 'IDR'));
     expect(dialog).toHaveTextContent(`Up to ${money(250, 'IDR')} is outstanding.`);
     expect(dialog).toHaveTextContent('Amount returned');
+    expect(within(dialog).getByLabelText(/Amount returned/).parentElement).toHaveTextContent('IDR');
+  });
+
+  it('shows the claim\'s own currency beside Amount returned, not the organisation default', async () => {
+    h.claim = { ...base, currency: 'USD', kind: 'advance', claim_number: 'ADV-2610060001', title: 'Travel advance', amount: 700, status: 'Paid' };
+    h.outstanding = 250;
+    as('f2', 'Finance');
+    renderAt();
+    await userEvent.click(screen.getByRole('button', { name: 'Record cash returned' }));
+    const dialog = screen.getByRole('dialog');
+    const amount = within(dialog).getByLabelText(/Amount returned/);
+    expect(amount.parentElement).toHaveTextContent('USD');
+    expect(amount).toBeEnabled();
   });
 
   it('AC-UWC-004 retains claim edit prefill and sends the existing line-derived update patch', async () => {
@@ -440,16 +455,16 @@ describe('ExpenseClaimDetail', () => {
     const textboxes = within(dialog).getAllByRole('textbox');
     const selects = within(dialog).getAllByRole('combobox');
     expect(textboxes[0]).toHaveValue('Original visit');
-    expect(selects[0]).toHaveValue('project-1');
-    expect(within(selects[0]).getByRole('option', { name: 'North Terminal' })).toHaveValue('project-1');
+    // The project picker leads with the short name (the contractual title is a secondary line).
+    expect(selects[0].textContent?.startsWith('North Terminal')).toBe(true);
     expect(selects[1]).toHaveValue('Special expenses');
     expect(textboxes[1]).toHaveValue('Original purpose');
-    expect(selects[2]).toHaveValue('advance-1');
+    expect(selects[2]).toHaveTextContent('ADV-1');
     expect(dialog).not.toHaveTextContent(/expense posting to accounting isn't active/i);
 
     await userEvent.clear(textboxes[0]);
     await userEvent.type(textboxes[0], 'Updated visit');
-    await userEvent.selectOptions(selects[0], '');
+    await userEvent.click(within(dialog).getByRole('button', { name: "Clear project" }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(h.m.update.mutateAsync).toHaveBeenCalledWith({
@@ -483,7 +498,7 @@ describe('ExpenseClaimDetail', () => {
     await userEvent.type(amount, '2.500,75');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await within(dialog).findByTestId('entity-modal-save-error')).toHaveTextContent(/nothing was saved/i);
+    expect(await within(dialog).findByTestId('entity-modal-save-error')).toHaveTextContent(/your entries are still here/i);
     expect(amount).toHaveValue('2.500,75');
     expect(textboxes[0]).toHaveValue('Original advance');
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
@@ -779,5 +794,46 @@ describe('AC-UXS-011 Bahasa confirmations restate identity and amount', () => {
     view.unmount();
 
     await financeTestI18n.changeLanguage('en');
+  });
+});
+
+describe('#3566 Back from a claim followed out of the approvals queue', () => {
+  const queue = (claim: unknown) => {
+    h.claim = claim;
+    as('eng', 'Engineer');
+    return render(
+      <MemoryRouter initialEntries={['/approvals?scope=all', { pathname: '/expenses/c1', state: { pmoRowReturn: true } }]} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it('a missing or forbidden claim offers a way back to the same queue entry', async () => {
+    queue(null);
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('queue at all pending')).toBeInTheDocument();
+  });
+
+  it('a claim opened directly (no queue state) still goes to the expense list', async () => {
+    h.claim = null;
+    as('eng', 'Engineer');
+    render(
+      <MemoryRouter initialEntries={['/approvals', '/expenses/c1']} initialIndex={1}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/approvals" element={<p>queue at all pending</p>} />
+            <Route path="/expenses" element={<p>expense list</p>} />
+            <Route path="/expenses/:claimId" element={<ExpenseClaimDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: /expenses/i }));
+    expect(screen.getByText('expense list')).toBeInTheDocument();
   });
 });

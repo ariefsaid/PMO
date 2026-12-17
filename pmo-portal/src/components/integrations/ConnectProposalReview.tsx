@@ -766,7 +766,7 @@ export function ConnectProposalReview({ tier = 'erpnext', open = true, onClose }
                       <CanWrite action='manage' entity='integration' ctx={{ record: { kind: proposal.kind } }} fallback={null}>
                         {isChoosing ? (
                           <div className='flex w-full min-w-0 items-center gap-2 sm:w-auto sm:min-w-[360px]'>
-                            <Combobox
+                            <Combobox searchSurface="erp-record-picker" module="administration"
                               label={t('integrations.connect.searchRecords', 'Search records')}
                               className='min-w-0 flex-1'
                               value={null}

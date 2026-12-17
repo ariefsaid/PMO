@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
+import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 const { listState, mutations } = vi.hoisted(() => ({
   listState: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
@@ -167,7 +168,7 @@ describe('Admin Users in Bahasa (#693 F-1)', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Ubah role Desmond Achebe menjadi Eksekutif?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Ubah role' }));
     await waitFor(() => expect(mutations.updateRole.mutateAsync).toHaveBeenCalled());
-    expect(await screen.findByText('Desmond Achebe sekarang Eksekutif.')).toBeInTheDocument();
+    expect(await findToastAnnouncement('status', 'Desmond Achebe sekarang Eksekutif.')).toBeInTheDocument();
   });
 
   it('#693: the reporting line reads "Atasan langsung" in the manager modal and its toast — not the literal "garis pelaporan"', async () => {

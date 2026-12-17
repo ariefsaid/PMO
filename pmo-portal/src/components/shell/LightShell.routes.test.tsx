@@ -54,6 +54,8 @@ describe('the light shell mounts every provider its pages need', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(container.querySelectorAll('main')).toHaveLength(1);
     if (path === '/settings/profile') expect(container.querySelector('main h1')).toBeInTheDocument();
+    // A page the shell wraps keeps a page gutter, so the title never touches the screen edge (/my owns its own main).
+    if (path !== '/my') expect(container.querySelector('main')).toHaveClass('px-4');
     const boundary = crashed.mock.calls.find((c) => String(c[0]).includes('ErrorBoundary caught'));
     expect(boundary?.[1]).toBeUndefined();   // the error the boundary caught, if any
   });

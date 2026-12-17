@@ -28,6 +28,7 @@ vi.mock('@/src/hooks/useImprest', async () => {
 });
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => h.projects }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => h.users }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }) }));
 let realRole: Role = 'Finance';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: realRole }) }));
 

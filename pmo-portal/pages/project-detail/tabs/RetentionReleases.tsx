@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
+import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { DateField } from '@/src/components/blocks/fields';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { useRetentionReleases } from '@/src/hooks/useBillingStages';
 import { useDocuments } from '@/src/hooks/useDocuments';
 import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
@@ -63,7 +64,7 @@ export const RetentionReleases: React.FC<{ claimId: string; projectId: string; c
           {!withdrawn && <>
           <DateField compact label={t('projectDetail.billing.releases.releaseDate', 'Release date')} value={draft.releasedOn} max={today} onChange={value => changeDraft(row.id, { releasedOn: value })} />
           <TextField label={t('projectDetail.billing.releases.reference', 'Reference (optional)')} value={draft.reference} onChange={value => changeDraft(row.id, { reference: value })} />
-          <SelectField compact disabled={!documentsReady} label={t('projectDetail.billing.releases.proof', 'Proof document (optional)')} value={draft.documentId} onChange={value => changeDraft(row.id, { documentId: value })} placeholder={t('projectDetail.billing.releases.noProof', 'No document')} options={eligible.map(d => ({ value: d.id, label: d.title ?? d.id }))} />
+          <DocumentChoice compact optional disabled={!documentsReady} label={t('projectDetail.billing.releases.proof', 'Proof document (optional)')} value={draft.documentId} onChange={value => changeDraft(row.id, { documentId: value })} placeholder={t('projectDetail.billing.releases.noProof', 'No document')} documents={eligible} />
           <Button variant="primary" size="sm" disabled={release.isPending || !draft.releasedOn || !documentsReady} onClick={() => { setError(null); setRecordFor(row.id); }}>{t('projectDetail.billing.releases.record', 'Record release')}</Button>
           </>}
           <Button variant="outline" size="sm" disabled={cancel.isPending || release.isPending} onClick={() => { setError(null); setCancelFor(row.id); }}>{t('projectDetail.billing.releases.cancel', 'Cancel release')}</Button>

@@ -218,41 +218,28 @@ export function useRecordSearch(
     mayViewContacts,
   ]);
 
-  const sourceStates: Array<[string, boolean, boolean]> = [
-    ['projects', true, projects.isPending],
-    ['procurements', mayViewProcurement, procurements.isPending],
-    ['pipeline', mayViewPipeline, pipeline.isPending],
-    ['companies', mayViewCompanies, companies.isPending],
-    ['contacts', mayViewContacts, contacts.isPending],
-    ['incidents', incidentsEnabled, incidents.isPending],
-  ];
-  const enabledSourceCount = sourceStates.filter(([, enabledForViewer]) => enabledForViewer).length;
-  const pendingSources = sourceStates
-    .filter(([, enabledForViewer, isPending]) => enabledForViewer && isPending)
-    .map(([source]) => source);
+  // A disabled query can report pending. Use the same set for feedback and retry.
+  const sources = ([
+    ['projects', true, projects],
+    ['procurements', mayViewProcurement, procurements],
+    ['pipeline', mayViewPipeline, pipeline],
+    ['companies', mayViewCompanies, companies],
+    ['contacts', mayViewContacts, contacts],
+    ['incidents', incidentsEnabled, incidents],
+  ] as const).filter(([, allowed]) => allowed);
+  const pendingSources = sources.filter(([, , query]) => query.isPending).map(([source]) => source);
 
   return {
     records,
-    // A disabled query idles with status "pending" in TanStack, so the aggregate covers only the
-    // sources this viewer actually has enabled — a denied source's in-flight/failed state never
-    // surfaces as palette skeletons or a failure it cannot resolve.
     isPending: pendingSources.length > 0,
-    nothingAnswered: pendingSources.length > 0 && pendingSources.length === enabledSourceCount,
+    nothingAnswered: pendingSources.length > 0 && pendingSources.length === sources.length,
     pendingSources,
-    isError:
-      projects.isError ||
-      (mayViewProcurement && procurements.isError) ||
-      (mayViewPipeline && pipeline.isError) ||
-      (mayViewCompanies && companies.isError) ||
-      (mayViewContacts && contacts.isError) ||
-      (incidentsEnabled && incidents.isError),
+    isError: sources.some(([, , query]) => query.isError),
     refetch: () => {
-      projects.refetch?.();
-      if (mayViewProcurement) procurements.refetch?.();
-      if (mayViewPipeline) pipeline.refetch?.();
-      if (mayViewCompanies) companies.refetch?.();
-      if (mayViewContacts) contacts.refetch?.();
-      if (incidentsEnabled) incidents.refetch?.();
+      if (!enabled) return;
+      for (const [, , query] of sources) {
+        if (query.isError && !query.isFetching) void query.refetch({ cancelRefetch: false });
+      }
     },
   };
 }

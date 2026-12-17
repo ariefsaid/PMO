@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
-import type { CertificateFilters, SetRateInput, RecordBackchargeInput, BillCertificateInput } from '@/src/lib/db/subcontractCertificates';
+import type { CertificateFilters, SetRateInput, RecordBackchargeInput, BillCertificateInput, OpenBackchargeScope } from '@/src/lib/db/subcontractCertificates';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+
+export { useSubcontractPoById, useSubcontractPoSearch } from './useSubcontractPoSearch';
 
 /**
  * Subcontractor progress certificates (#2584) over the repository seam (ADR-0017). Keys carry org_id (tenant scope).
@@ -21,11 +23,11 @@ export function useSubcontractPos() {
   return useOrgQuery([ROOT, 'pos'], () => repositories.subcontractCertificates.subcontractPos());
 }
 
-export function useOpenBackcharges(vendorId: string | undefined, projectId: string | undefined) {
+export function useOpenBackcharges(scope?: OpenBackchargeScope) {
   return useOrgQuery(
-    [ROOT, 'backcharges', vendorId, projectId],
-    () => repositories.subcontractCertificates.openBackcharges(vendorId as string, projectId as string),
-    { enabled: Boolean(vendorId && projectId) },
+    [ROOT, 'backcharges', scope],
+    () => scope ? repositories.subcontractCertificates.openBackcharges(scope) : Promise.resolve([]),
+    { enabled: Boolean(scope) },
   );
 }
 

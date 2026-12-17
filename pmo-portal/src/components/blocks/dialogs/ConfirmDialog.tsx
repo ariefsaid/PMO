@@ -56,6 +56,19 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+/**
+ * Where focus goes when the element focused before the dialog opened is gone: the caller's fallback, else the page main.
+ * Focus another part of the page already restored (the form's opener, once the form and this dialog leave together) is
+ * left alone: moving it to the page main would overwrite a correct restore.
+ */
+function restoreTarget(doc: Document, fallback: (() => HTMLElement | null) | undefined): HTMLElement | null {
+  const explicit = fallback?.();
+  if (explicit) return explicit;
+  const live = doc.activeElement;
+  if (live instanceof HTMLElement && live !== doc.body && live.isConnected && !live.closest('[inert],[role="alertdialog"],[role="dialog"]')) return null;
+  return doc.querySelector<HTMLElement>('[data-app-shell="root"] main');
+}
+
 /** Stable PMO confirmation facade backed by the library dialog's focus and dismissal engine. */
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   open,
@@ -96,9 +109,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     const trigger = triggerRef.current;
     if (!trigger) return;
     triggerRef.current = null;
-    const target = trigger.isConnected
-      ? trigger
-      : fallbackRef.current?.() ?? document.querySelector<HTMLElement>('[data-app-shell="root"] main');
+    const target = trigger.isConnected ? trigger : restoreTarget(document, fallbackRef.current);
     target?.focus({ preventScroll: true });
   }, [open]);
 
@@ -110,9 +121,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       // The element's own document, not the global: after the environment is torn down the global is gone.
       const doc = trigger.ownerDocument;
       if (!doc?.defaultView) return;
-      const target = trigger.isConnected
-        ? trigger
-        : fallbackRef.current?.() ?? doc.querySelector<HTMLElement>('[data-app-shell="root"] main');
+      const target = trigger.isConnected ? trigger : restoreTarget(doc, fallbackRef.current);
       target?.focus({ preventScroll: true });
     }, 0);
   }, []);

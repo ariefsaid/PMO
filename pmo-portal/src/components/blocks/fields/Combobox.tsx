@@ -11,10 +11,14 @@ import React, {
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { Icon } from '@/src/components/blocks/Icon';
 import { formControlInvalid } from '@/src/components/blocks/form/FieldShell';
 import { FieldError } from '@/src/components/blocks/form';
 import { formControlShell } from '@/src/components/shadcn/input';
+import { searchWords } from '@/src/lib/searchWords';
+import { trackSearchResultSelected, trackSearchRetried } from '@/src/lib/analytics';
+import { searchOutcomeOf, useSearchOutcomeOnce } from '@/src/lib/analytics/searchProducers';
 
 // ---------------------------------------------------------------------------
 // Combobox — the async FK picker (crud-components §4). A searchable
@@ -43,6 +47,8 @@ export interface ComboboxOption {
   badges?: string[];
   /** Optional 2-letter avatar for the chip/row. */
   initials?: string;
+  /** The option is listed but cannot be chosen (for example a bill that is not payable yet). */
+  disabled?: boolean;
 }
 
 /** Server-search mode: the caller owns the options (searched and paged on the server); Combobox keeps the keyboard, focus and ARIA model and skips its own load and filter. */
@@ -58,6 +64,8 @@ export interface ComboboxServerSearch {
   onLoadMore?: () => void;
   /** Label of the Show more button (translated by the caller's namespace). */
   moreLabel?: string;
+  /** Polite live-region text for the current results ("3 projects found"), translated by the caller. Shown to assistive tech only. */
+  announcement?: string;
 }
 
 export interface ComboboxProps {
@@ -98,6 +106,12 @@ export interface ComboboxProps {
    *  remains clearable — AC-S11-002/AC-S11-004). Default false: a disabled picker is fully inert
    *  (no open, no select, no clear). */
   clearWhileDisabled?: boolean;
+  /**
+   * Opt-in search analytics: a declared finite surface/module pair (see analytics `identifiers.ts`).
+   * Omit both to send nothing. Only outcome, selection and retry are sent, never the query or option.
+   */
+  searchSurface?: string;
+  module?: string;
   /** Stable DOM id for form error-summary focus links. */
   id?: string;
   className?: string;
@@ -105,6 +119,11 @@ export interface ComboboxProps {
   compact?: boolean;
   /** Keep the label as the accessible name only, for a picker whose caption sits beside it (a filter bar). */
   hideLabel?: boolean;
+  /**
+   * On a phone the open list opens in the page flow under the field and pushes the next fields down, instead of floating
+   * over them: a dependent field below (a work order under its project) stays in view and reachable. Wider screens float as usual.
+   */
+  inlineOnPhone?: boolean;
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -115,6 +134,11 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 // filtered set and stops once it has this many matches, so option #1000 is still
 // reachable by typing. Server-search mode owns its own page size, so it is not capped.
 const MAX_RENDERED_OPTIONS = 100;
+
+/** The list floats in a portal on <body>, or, on a phone for a picker that asks to open in the page flow, inside the in-flow host. */
+const PopupHost: React.FC<{ host: HTMLElement | null; children: React.ReactNode }> = ({ host, children }) => (
+  <BaseCombobox.Portal container={host ?? undefined}>{children}</BaseCombobox.Portal>
+);
 
 export const Combobox: React.FC<ComboboxProps> = ({
   label,
@@ -141,8 +165,14 @@ export const Combobox: React.FC<ComboboxProps> = ({
   className,
   compact,
   hideLabel,
+  searchSurface,
+  module,
+  inlineOnPhone,
 }) => {
   const { t } = useTranslation();
+  const narrow = useIsNarrow();
+  const inline = Boolean(inlineOnPhone) && narrow;
+  const [inlineHost, setInlineHost] = useState<HTMLElement | null>(null);
   // Callers pass the English noun; the picker's own copy reads it in the reader's language.
   const NOUNS: Record<string, string> = {
     option: t('combobox.noun.option', 'option'),
@@ -180,6 +210,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
   const options = ss ? ss.options : localOptions;
   const highlightedRef = useRef<ComboboxOption | undefined>(undefined);
 
+  const searchRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Monotonic load token: a resolution is only honored if it is still the
   // latest in-flight load (drops a stale resolve after close / a re-load).
@@ -205,12 +236,13 @@ export const Combobox: React.FC<ComboboxProps> = ({
   // sides so "new york" matches it (#684).
   const normalizeForSearch = (s: string) => s.toLowerCase().replace(/_/g, ' ');
 
+  // #3581: every typed word must appear somewhere in the name, its line or its extra terms, in any order
+  // ("spk-118 basement", "cement 50 kg"). One word behaves as before. Same word rule as the server searches.
   const filter = useCallback((o: ComboboxOption, query: string) => {
-    const q = normalizeForSearch(query.trim());
-    if (!q) return true;
-    return normalizeForSearch(o.label).includes(q)
-      || !!(o.sub && normalizeForSearch(o.sub).includes(q))
-      || !!o.searchTerms?.some((term) => normalizeForSearch(term).includes(q));
+    const words = searchWords(normalizeForSearch(query));
+    if (!words.length) return true;
+    const haystack = [o.label, o.sub ?? '', ...(o.searchTerms ?? [])].map(normalizeForSearch);
+    return words.every((word) => haystack.some((text) => text.includes(word)));
   }, []);
 
   // How many options match the query in TOTAL (not just the rendered page), so the
@@ -224,6 +256,20 @@ export const Combobox: React.FC<ComboboxProps> = ({
   }, [ss, options, query, filter]);
   const hiddenCount = ss ? 0 : Math.max(0, matchCount - MAX_RENDERED_OPTIONS);
   const hasOptions = state === 'ready' && matchCount > 0;
+  // Search analytics: a failed read, or a typed query that has been idle for 500ms on a ready list.
+  const [idleQuery, setIdleQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setIdleQuery(query.trim()), 500);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const searched = open && state === 'ready' && idleQuery !== '' && idleQuery === query.trim();
+  useSearchOutcomeOnce(
+    searchSurface,
+    module,
+    open && state === 'error' ? 'error' : searched ? `ready|${idleQuery}` : null,
+    // A paged server list has more rows than it shows, so its count is unknown, not the page size.
+    searchOutcomeOf(ss?.hasMore ? undefined : matchCount, state === 'error'),
+  );
   // The list may grow wider than the field to read names; once grown it keeps that width while open, so typing
   // a query (fewer, shorter rows) does not make the right edge jump back and forth.
   const popupRef = useRef<HTMLDivElement>(null);
@@ -271,14 +317,14 @@ export const Combobox: React.FC<ComboboxProps> = ({
   useEffect(() => { ssRef.current?.onQueryChange(query); }, [query]);
 
   // On close, invalidate any in-flight load so its late resolution is ignored,
-  // and reset a still-loading state to idle so the next open re-fetches cleanly
-  // (a 'ready'/'error' result is kept as a cache for an instant reopen).
+  // including choices read from an external query still loading or in error.
+  // The next open reads its fresh choices without making a request while closed.
   useEffect(() => {
     if (!open) {
       loadIdRef.current++;
-      setState((s) => (s === 'loading' ? 'idle' : s));
+      setState((s) => (s === 'loading' || statusOverride ? 'idle' : s));
     }
-  }, [open]);
+  }, [open, statusOverride]);
 
   return (
     <div className={cn('flex flex-col', compact ? 'gap-1.5' : 'gap-2', className)}>
@@ -316,6 +362,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
         }}
         onValueChange={(opt) => {
           if (!opt || disabledRef.current) return;
+          if (searchSurface && module) trackSearchResultSelected(searchSurface, module);
           onChange(opt.value, opt);
         }}
         onItemHighlighted={(opt) => { highlightedRef.current = opt; }}
@@ -342,7 +389,22 @@ export const Combobox: React.FC<ComboboxProps> = ({
             {selected ? (
               <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 {selected.initials && <Avatar name={selected.label} initials={selected.initials} size="xs" decorative />}
-                <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                {/* #3581: the chosen record keeps what told it apart in the list. A short code sits beside the name, as in the
+                    option row; a longer specification takes its own muted line, so two records with one name still differ. */}
+                {selected.sub && (selected.wrapLabel || selected.badges?.length) ? (
+                  // w-0: the line is cut short to the field, never widens it (a fieldset grows to its content's width).
+                  <span className="flex w-0 min-w-0 flex-1 flex-col py-0.5">
+                    <span className="truncate">{selected.label}</span>
+                    <span className="truncate text-muted-foreground">{selected.sub}</span>
+                  </span>
+                ) : selected.sub ? (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                    <span className="max-w-[50%] shrink-0 truncate text-muted-foreground">{selected.sub}</span>
+                  </>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate">{selected.label}</span>
+                )}
               </span>
             ) : (
               <span className="min-w-0 flex-1 truncate text-left text-muted-foreground">{placeholder}</span>
@@ -374,8 +436,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
         <FieldError id={errId}>{error}</FieldError>
         {helper && !error && <span id={helpId} className="text-control text-muted-foreground">{helper}</span>}
 
-        <BaseCombobox.Portal>
-          <BaseCombobox.Positioner align="start" sideOffset={5} collisionPadding={8} className="z-[820]">
+        {inline && <div ref={setInlineHost} data-testid="combobox-inline-host" />}
+        <PopupHost host={inline ? inlineHost : null}>
+          <BaseCombobox.Positioner align="start" sideOffset={5} collisionPadding={8} className={cn('z-[820]', inline && '!static !mt-1 !w-full !transform-none')}>
             <BaseCombobox.Popup
               ref={popupRef}
               aria-labelledby={labelId}
@@ -387,11 +450,14 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 // Loading, error and empty states keep the field's width.
                 hasOptions ? 'w-max min-w-[var(--anchor-width)] max-w-[min(480px,calc(100vw-16px))]' : 'w-[var(--anchor-width)] max-w-[calc(100vw-16px)]',
                 'border border-border bg-popover shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]',
+                // In the page flow the list is exactly as wide as the field.
+                inline && '!w-full !min-w-0 !max-w-full',
               )}
             >
               <div className="flex items-center gap-2 border-b border-border px-3 py-2">
                 <Icon name="search" className="size-[15px] shrink-0 text-muted-foreground" />
                 <BaseCombobox.Input
+                  ref={searchRef}
                   autoComplete="off"
                   aria-label={t('combobox.search.label', { defaultValue: 'Search {{nounPlural}}', noun, nounPlural: nounPluralLabel })}
                   placeholder={searchPlaceholder ?? t('combobox.search.placeholder', { defaultValue: 'Search {{nounPlural}}…', noun, nounPlural: nounPluralLabel })}
@@ -399,6 +465,21 @@ export const Combobox: React.FC<ComboboxProps> = ({
                     // Server paging: ArrowDown past the last loaded option asks for the next page.
                     if (e.key === 'ArrowDown' && ss?.hasMore && highlightedRef.current === options[options.length - 1]) {
                       ss.onLoadMore?.();
+                    }
+                    // A disabled option stays listed (and readable) but the arrow keys do not stop on it: press the same arrow again until
+                    // the highlight reaches an enabled option, or stops moving at the end of the list.
+                    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.some((o) => o.disabled) && !(e.nativeEvent as { skipDisabled?: boolean }).skipDisabled) {
+                      const input = e.currentTarget;
+                      const key = e.key;
+                      const step = (left: number, before: ComboboxOption | undefined) => setTimeout(() => {
+                        const now = highlightedRef.current;
+                        if (left <= 0 || !now?.disabled || now === before) return;
+                        const again = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                        (again as unknown as { skipDisabled?: boolean }).skipDisabled = true;
+                        input.dispatchEvent(again);
+                        step(left - 1, now);
+                      }, 0);
+                      step(options.length, undefined);
                     }
                   }}
                   className="w-full border-0 bg-transparent text-control text-foreground outline-none placeholder:text-muted-foreground"
@@ -415,12 +496,21 @@ export const Combobox: React.FC<ComboboxProps> = ({
               )}
 
               {state === 'error' && (
-                <div className="px-3 py-3.5 text-center text-control" style={{ color: 'hsl(0 72% 45%)' }}>
-                  {t('combobox.error.title', { defaultValue: "Couldn't load {{nounPlural}}.", noun, nounPlural: nounPluralLabel })}
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-2 text-center text-control">
+                  <span role="alert" className="break-words text-destructive-text">
+                    {t('combobox.error.title', { defaultValue: "Couldn't load {{nounPlural}}.", noun, nounPlural: nounPluralLabel })}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => (ss ? ss.onRetry() : onRetry ? onRetry() : load())}
-                    className="mt-2 inline-flex items-center gap-1.5 font-semibold text-primary-text"
+                    onClick={() => {
+                      // Retry disappears while the read runs. Keep the keyboard in the search.
+                      searchRef.current?.focus({ preventScroll: true });
+                      if (searchSurface && module) trackSearchRetried(searchSurface, module);
+                      if (ss) ss.onRetry();
+                      else if (onRetry) onRetry();
+                      else load();
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-semibold text-primary-text hover:bg-accent"
                   >
                     <Icon name="refresh" className="size-[14px]" />
                     {t('combobox.error.retry', 'Retry')}
@@ -454,7 +544,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
                       <BaseCombobox.Item
                         key={opt.value}
                         value={opt}
+                        disabled={opt.disabled}
                         className={cn(
+                          'data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                           'flex cursor-pointer gap-2 rounded-sm px-2 text-control data-[selected]:bg-primary/[0.07] data-[highlighted]:bg-accent data-[highlighted]:data-[selected]:bg-primary/[0.07]',
                           'min-h-[34px] items-start py-1.5',
                         )}
@@ -510,6 +602,8 @@ export const Combobox: React.FC<ComboboxProps> = ({
                 </>
               )}
 
+              {ss?.announcement && state === 'ready' && <span role="status" aria-live="polite" className="sr-only">{ss.announcement}</span>}
+
               {state === 'ready' && ss?.hasMore && ss.onLoadMore && (
                 <button type="button" onClick={ss.onLoadMore} className="w-full border-t border-border px-3 py-2 text-control font-semibold text-primary-text hover:bg-accent">
                   {ss.moreLabel ?? 'Show more'}
@@ -517,7 +611,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
               )}
             </BaseCombobox.Popup>
           </BaseCombobox.Positioner>
-        </BaseCombobox.Portal>
+        </PopupHost>
       </BaseCombobox.Root>
     </div>
   );

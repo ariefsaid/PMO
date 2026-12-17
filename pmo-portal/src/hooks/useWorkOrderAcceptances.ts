@@ -3,7 +3,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { workOrderAcceptancesQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import type { PrepareWorkOrderAcceptanceInput, WorkOrderLineInput } from '@/src/lib/db/workOrderAcceptances';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { acceptancesOf } from '@/src/lib/approvals/inboxMappers';
 
 /**

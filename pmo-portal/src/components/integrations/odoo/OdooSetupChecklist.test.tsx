@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { cleanup, render as renderUi, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { pickOption } from '@/src/test/pickCombobox';
 import { AppError } from '@/src/lib/appError';
 
 const h = vi.hoisted(() => ({
@@ -12,7 +15,10 @@ const h = vi.hoisted(() => ({
   accountSummary: { data: { inactive: 0, tombstoned: 0, asOf: new Date().toISOString() } },
   journals: { data: { rows: [{ external_id: '7', name: 'Miscellaneous Operations', code: 'MISC', attrs: { type: 'general' } }], total: 1 }, isError: false, isPending: false },
   setDesk: vi.fn(),
+  searchJournals: vi.fn(),
+  listMaster: vi.fn(),
 }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { odoo: { listMasterRecords: (...a: unknown[]) => h.listMaster(...a) } } }));
 vi.mock('@/src/hooks/useOdoo', () => ({
   useOdooConnection: () => h.conn,
   useOdooJournalProposal: () => h.proposal,
@@ -23,6 +29,8 @@ vi.mock('@/src/hooks/useOdoo', () => ({
   useMasterRecords: (input: { kind: string }) => (input.kind === 'journal' ? h.journals : h.accounts),
   useMasterSummary: () => h.accountSummary,
 }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
+vi.mock('@/src/lib/repositories/odooDeskJournalChoices', () => ({ searchOdooDeskJournals: h.searchJournals }));
 vi.mock('./useOdooCan', () => ({ useOdooCan: () => h.can }));
 vi.mock('@/src/hooks/useJournals', () => ({ useSetDeskJournal: () => ({ mutateAsync: h.setDesk, isPending: false }) }));
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => h.owned }));
@@ -30,7 +38,23 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 import { KIND_SPECS } from '@/src/lib/adapterSeam/odoo/kinds';
 import { OdooSetupChecklist } from './OdooSetupChecklist';
 
+const render = (ui: ReactElement) => renderUi(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    {ui}
+  </QueryClientProvider>,
+);
 afterEach(cleanup);
+beforeEach(() => {
+  h.listMaster.mockImplementation(async (input: { search?: string }) => {
+    const rows = h.accounts.data.rows.filter((r) => !input.search || r.name.toLowerCase().includes(input.search.toLowerCase()) || r.code.includes(input.search));
+    return { rows, total: rows.length };
+  });
+  h.searchJournals.mockImplementation(async (term: string, offset: number) => {
+    const rows = h.journals.data.rows.filter((row) => row.name.includes(term) || row.code.includes(term))
+      .map((row) => ({ id: row.external_id, name: row.name }));
+    return { rows: rows.slice(offset, offset + 25), hasMore: rows.length > offset + 25 };
+  });
+});
 const WH = KIND_SPECS.warehouse.model;
 const TAX = KIND_SPECS.tax.model;
 const read = (config: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ status: 'active', activated: true, capabilities: { missing: [] }, config, connection: null, ...over });
@@ -175,9 +199,23 @@ describe('AC-OPP-081 / P8-T5 the payment journal default', () => {
     render(<OdooSetupChecklist />);
     const row = item('Payment journal');
     expect(within(row).getByRole('button', { name: 'Save' })).toBeDisabled();
-    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Payment journal' }), '4');
+    await pickOption(within(row).getByRole('combobox', { name: 'Payment journal' }), /Petty cash/);
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
     expect(h.save).toHaveBeenCalledWith({ default_payment_journal_id: '4' });
+  });
+
+  it('with several journals the choice can be searched, and the saved id is the chosen one', async () => {
+    h.conn.data = read({});
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: String(100 + i), code: `B${i}`, name: `Bank ${i}` }));
+    h.proposal.data = { journal: { state: 'choose', candidates: many, current: null } };
+    h.save.mockResolvedValue({ saved: true });
+    render(<OdooSetupChecklist />);
+    const row = item('Payment journal');
+    await userEvent.click(within(row).getByRole('combobox', { name: 'Payment journal' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'Bank 37');
+    await userEvent.click(await screen.findByRole('option', { name: /Bank 37/ }));
+    await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(h.save).toHaveBeenCalledWith({ default_payment_journal_id: '137' });
   });
 
   it('a save Odoo or the database refuses says so instead of doing nothing', async () => {
@@ -206,15 +244,29 @@ describe('AC-OPP-081 / P8-T5 the payment journal default', () => {
   });
 });
 
+it('an account found by searching the server is saved with its mirror id', async () => {
+  h.can.setValue = true;
+  h.conn.data = read({});
+  h.proposal.data = { journal: { state: 'none', candidates: [], current: null } };
+  h.save.mockResolvedValue({ saved: true });
+  render(<OdooSetupChecklist />);
+  await userEvent.click(screen.getByRole('combobox', { name: 'Tax-prepaid account' }));
+  await userEvent.type(await screen.findByRole('combobox', { name: /^search /i }), 'prepay');
+  await userEvent.click(await screen.findByRole('option', { name: /Tax Prepayments/ }));
+  expect(h.listMaster).toHaveBeenCalledWith(expect.objectContaining({ kind: 'account', search: 'prepay' }));
+  await userEvent.click(within(item('Tax-prepaid account')).getByRole('button', { name: 'Save' }));
+  expect(h.save).toHaveBeenCalledWith({ tax_prepaid_account_id: '88' });
+});
+
 it('AC-OCI-091 saves the account defaults using the mirror ids', async () => {
   h.can.setValue = true;
   h.conn.data = read({});
   h.proposal.data = { journal: { state: 'none', candidates: [], current: null } };
   h.save.mockResolvedValue({ saved: true });
   render(<OdooSetupChecklist />);
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Customer-advance account' }), '210');
+  await pickOption(screen.getByRole('combobox', { name: 'Customer-advance account' }), /Advance Liability/);
   await userEvent.click(within(item('Customer-advance account')).getByRole('button', { name: 'Save' }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tax-prepaid account' }), '88');
+  await pickOption(screen.getByRole('combobox', { name: 'Tax-prepaid account' }), /Tax Prepayments/);
   await userEvent.click(within(item('Tax-prepaid account')).getByRole('button', { name: 'Save' }));
   expect(h.save).toHaveBeenNthCalledWith(1, { customer_advance_account_ref: 'account.account:210' });
   expect(h.save).toHaveBeenNthCalledWith(2, { tax_prepaid_account_id: '88' });
@@ -337,9 +389,29 @@ describe('#895 owner ruling 4: an Admin chooses the Odoo journal for desk entrie
     render(<OdooSetupChecklist />);
     const row = item('Desk journal');
     expect(doneOf('Desk journal')).toBe(false);
-    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Desk journal' }), '7');
+    await pickOption(within(row).getByRole('combobox', { name: 'Desk journal' }), 'Miscellaneous Operations');
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
     expect(h.setDesk).toHaveBeenCalledWith('7');
+  });
+
+  it('searches general journals past the first page and saves the Odoo id', async () => {
+    h.conn.data = read({});
+    const journals = h.journals.data;
+    h.journals.data = { total: 28, rows: Array.from({ length: 28 }, (_, index) => ({
+      external_id: String(index + 1), name: `General Journal ${index}`, code: `GJ-${index}`, attrs: { type: 'general' },
+    })) };
+    try {
+      render(<OdooSetupChecklist />);
+      const row = item('Desk journal');
+      const picker = within(row).getByRole('combobox', { name: 'Desk journal' });
+      await userEvent.click(picker);
+      expect(await screen.findByRole('button', { name: 'Show more journals' })).toBeInTheDocument();
+      await userEvent.type(screen.getByRole('combobox', { name: /^search/i }), 'GJ-27');
+      await userEvent.click(await screen.findByRole('option', { name: 'General Journal 27' }));
+      expect(picker).toHaveTextContent('General Journal 27');
+      await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
+      expect(h.setDesk).toHaveBeenCalledWith('28');
+    } finally { h.journals.data = journals; }
   });
 
   it('a chosen desk journal shows Done with its name', () => {
@@ -354,7 +426,7 @@ describe('#895 owner ruling 4: an Admin chooses the Odoo journal for desk entrie
     h.setDesk.mockRejectedValueOnce(new AppError('not a general journal of this connection', 'P0001'));
     render(<OdooSetupChecklist />);
     const row = item('Desk journal');
-    await userEvent.selectOptions(within(row).getByRole('combobox', { name: 'Desk journal' }), '7');
+    await pickOption(within(row).getByRole('combobox', { name: 'Desk journal' }), 'Miscellaneous Operations');
     await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
     expect(await within(row).findByRole('alert')).toHaveTextContent('The journal could not be saved. Try again.');
   });

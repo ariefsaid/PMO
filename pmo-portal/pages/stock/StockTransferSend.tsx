@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,8 @@ import { PageHeader } from '@/src/components/templates/PageHeader';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, TextField } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -88,6 +90,15 @@ const StockTransferSend: React.FC = () => {
   const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '', supervisor.data)
     .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly, supervisor.data]);
   const receiverValue = receiver ?? defaultReceiver(candidates, supervisor.data);
+  const receiverChoices = useMemo(() => candidates.map((p) => ({ ...personOption(p), wrapLabel: true })), [candidates]);
+  // Item and unit details: say so while they load, offer one Retry for only the failed idle reads, never submit or touch the draft.
+  const detailsFailed = [items, units].filter((q) => q.isError);
+  const detailsPending = items.isPending || units.isPending;
+  const retryDetails = () => { for (const q of detailsFailed) if (!q.isFetching) void q.refetch(); };
+  const detailsMissing = items.isSuccess && units.isSuccess && lines.some((l) => {
+    const item = l.itemId ? itemById.get(l.itemId) : undefined;
+    return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
+  });
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -168,13 +179,20 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
-              <SelectField label={t('form.fromWarehouse')} required value={from} onChange={setFrom} options={sources.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
-              <SelectField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} options={destinations.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
+              <WarehouseField label={t('form.fromWarehouse')} required value={from} onChange={(v) => { setFrom(v); if (v && v === to) { setTo(''); setReceiver(null); } }} warehouses={sources} placeholder={t('form.warehousePlaceholder')} error={errors.from} />
+              <WarehouseField label={t('form.toWarehouse')} required value={to} onChange={(v) => { setTo(v); setReceiver(null); }} warehouses={destinations} excludeId={from} placeholder={t('form.warehousePlaceholder')} error={errors.to} />
             </FormGrid>
-            <SelectField label={t('transfers.receiver')} value={receiverValue} onChange={setReceiver} options={candidates.map((p) => ({ value: p.id, label: p.full_name ?? '' }))} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')} />
+            <Combobox searchSurface="person-picker" module="stock" label={t('transfers.receiver')} noun="person" value={receiverValue || null}
+              selectedOption={receiverValue ? receiverChoices.find((o) => o.value === receiverValue) ?? null : null}
+              onChange={setReceiver} clearable onClear={() => setReceiver('')} placeholder={t('transfers.receiverNone')} helper={t('transfers.receiverHelp')}
+              loadOptions={() => Promise.resolve(receiverChoices)} />
           </div>
         </FormSection>
         <FormSection legend={t('form.sections.lines')}>
+          {detailsFailed.length > 0 && <ListState variant="error" quiet title={t('transfers.lineDetails.failedTitle')} sub={t('transfers.lineDetails.failedSub')}
+            retryLabel={t('transfers.lineDetails.retry')} onRetry={retryDetails} retrying={detailsFailed.every(q => q.isFetching)} />}
+          {detailsFailed.length === 0 && detailsPending && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.loading')}</p>}
+          {detailsMissing && <p role="status" className="text-control text-muted-foreground">{t('transfers.lineDetails.missing')}</p>}
           <ul className="panel-card divide-y divide-border">{lines.map((l, i) => { const n = lines.length > 1 ? ` ${i + 1}` : ''; const unit = unitCodeOf(l.itemId); return (
             <li key={l.key} className="grid gap-3 p-[var(--panel-inset)] sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-start">
               <ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={errors[`item${l.key}`]} />

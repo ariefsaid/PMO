@@ -56,7 +56,11 @@
     "none": "Tidak ada",
     "workOrder": "SPK",
     "noWorkOrder": "Tanpa SPK",
-    "unavailable": "SPK tidak tersedia"
+    "unavailable": "SPK tidak tersedia",
+    "loading": "Memuat SPK…",
+    "notFound": "SPK tidak ditemukan",
+    "loadFailed": "Nama SPK tidak dapat dimuat.",
+    "retry": "Coba lagi"
   },
   "pager": {
     "label": "Halaman",
@@ -114,7 +118,11 @@
     "tabs": {
       "label": "Bagian masalah",
       "overview": "Ringkasan"
-    }
+    },
+    "workOrderUnavailable": "SPK tidak tersedia",
+    "workOrderLoading": "Memuat SPK…",
+    "workOrderNotFound": "SPK tidak ditemukan",
+    "workOrderRetry": "Coba lagi memuat SPK"
   },
   "form": {
     "section": "Apa yang terjadi",

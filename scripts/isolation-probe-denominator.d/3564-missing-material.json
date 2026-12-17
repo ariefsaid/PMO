@@ -1,0 +1,11 @@
+{
+  "tables": [
+    {"table":"material_request_answers","has_org":true,"pk":"org_id","columns":"*","b_read":"none","by_id":"n/a: no API role has table privileges"},
+    {"table":"missing_material_requests","has_org":true,"pk":"org_id","columns":"*","b_read":"none","by_id":"n/a: no API role has table privileges"}
+  ],
+  "definer_functions": [
+    "material_request_recipients(uuid,uuid)",
+    "request_missing_material(uuid,text,text,text,text)",
+    "answer_missing_material(uuid,uuid)"
+  ]
+}

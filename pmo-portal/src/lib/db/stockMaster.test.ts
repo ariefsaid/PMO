@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Chainable, thenable query-builder mock: each awaited builder shifts the next queued result.
 const h = vi.hoisted(() => {
-  const queue: Array<{ data: unknown; error: unknown }> = [];
-  const calls = { from: [] as string[], range: [] as unknown[], is: [] as unknown[], in: [] as unknown[], eq: [] as unknown[], insert: [] as unknown[], update: [] as unknown[], not: [] as unknown[] };
+  const queue: Array<{ data: unknown; error: unknown; count?: number | null }> = [];
+  const calls = { from: [] as string[], range: [] as unknown[], is: [] as unknown[], in: [] as unknown[], eq: [] as unknown[], insert: [] as unknown[], update: [] as unknown[], not: [] as unknown[], or: [] as unknown[] };
   const builder: Record<string, unknown> = {};
-  const rec = (name: 'range' | 'is' | 'insert' | 'update' | 'in' | 'eq' | 'not') => (...a: unknown[]) => { calls[name].push(a.length === 1 ? a[0] : a); return builder; };
+  const rec = (name: 'range' | 'is' | 'insert' | 'update' | 'in' | 'eq' | 'not' | 'or') => (...a: unknown[]) => { calls[name].push(a.length === 1 ? a[0] : a); return builder; };
   for (const n of ['select', 'order', 'single']) builder[n] = () => builder;
-  builder.range = rec('range'); builder.is = rec('is'); builder.insert = rec('insert'); builder.update = rec('update'); builder.in = rec('in'); builder.eq = rec('eq'); builder.not = rec('not');
+  builder.range = rec('range'); builder.is = rec('is'); builder.insert = rec('insert'); builder.update = rec('update'); builder.in = rec('in'); builder.eq = rec('eq'); builder.not = rec('not'); builder.or = rec('or');
   builder.then = (resolve: (v: unknown) => unknown) => resolve(queue.shift() ?? { data: [], error: null });
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn(async () => queue.shift() ?? { data: null, error: null });
@@ -17,7 +17,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  archiveStockItem, createStockItem, listItemTagNames, listStockItems, setWarehouseKeeper, updateStockItem, updateStockUnit,
+  archiveStockItem, createStockItem, listItemTagNames, listStockItems, listStockItemsPage, setWarehouseKeeper, updateStockItem, updateStockUnit,
 } from './stockMaster';
 
 beforeEach(() => {
@@ -109,5 +109,63 @@ describe('stockMaster DAL', () => {
     h.queue.push({ data: [{ id: 'i1' }], error: null });
     await updateStockItem('i1', { code: 'ROD', name: 'Welding rod', description: null, unitId: 'u1', leadTimeDays: null });
     expect(h.calls.update[1]).not.toHaveProperty('consumable');
+  });
+
+  describe('#3557 the material picker page', () => {
+    it('searches code, name and description on the server, word by word, quoted and escaped, and reads one bounded page', async () => {
+      h.queue.push({ data: [{ id: 'i1' }], error: null, count: 40 });
+      const out = await listStockItemsPage({ search: 'galvanised, (2%)', page: 2, pageSize: 20 });
+      expect(out.total).toBe(40);
+      // #3581: one filter per word; a typed comma, parenthesis or percent stays literal inside the quoted value.
+      expect(h.calls.or).toEqual([
+        'code.ilike."%galvanised,%",name.ilike."%galvanised,%",description.ilike."%galvanised,%"',
+        'code.ilike."%(2\\\\%)%",name.ilike."%(2\\\\%)%",description.ilike."%(2\\\\%)%"',
+      ]);
+      expect(h.calls.range).toEqual([[20, 39]]);
+    });
+    it('#3581 "cement 50 kg" finds the cement whose name and size sit in different columns; one word and a code behave as before', async () => {
+      const items = [
+        { id: 'c40', code: 'CEM-PC-40', name: 'Portland cement', description: 'Type I, 40 kg bag' },
+        { id: 'c50', code: 'CEM-PC-50', name: 'Portland cement', description: 'Type I, 50 kg bag' },
+        { id: 'r10', code: 'RB-D10', name: 'Deformed rebar', description: 'BjTS 420, 10 mm, 12 m length' },
+      ];
+      // Applies the recorded filters the way PostgREST would: separate calls ANDed, parts ORed, contains, case-insensitive.
+      const found = async (search: string) => {
+        h.calls.or.length = 0;
+        await listStockItemsPage({ search });
+        const keep = items.filter((row) => (h.calls.or as string[]).every((f) => f.split(/,(?=\w+\.ilike\.)/).some((part) => {
+          const [, column, word] = /^(\w+)\.ilike\."%(.*)%"$/.exec(part)!;
+          return String((row as Record<string, unknown>)[column] ?? '').toLowerCase().includes(word.toLowerCase());
+        })));
+        h.queue.push({ data: keep, error: null, count: keep.length });
+        return (await listStockItemsPage({ search })).rows.map((r) => r.id);
+      };
+      expect(await found('cement 50 kg')).toEqual(['c50']);
+      expect(await found('rebar')).toEqual(['r10']);
+      // One word: one filter (recorded once per read; `found` reads twice).
+      expect([...new Set(h.calls.or)]).toEqual(['code.ilike."%rebar%",name.ilike."%rebar%",description.ilike."%rebar%"']);
+      expect(await found('cem-pc-40')).toEqual(['c40']);
+    });
+    it('#3581 the picker (no chosen sort) puts an exact code first; a list with a chosen sort keeps its order', async () => {
+      const rows = [{ id: 'a', code: 'CEM-PC-500', name: 'Cement', description: null }, { id: 'b', code: 'CEM-PC-50', name: 'Cement', description: null }];
+      h.queue.push({ data: rows, error: null, count: 2 });
+      expect((await listStockItemsPage({ search: 'cem-pc-50' })).rows.map((r) => r.id)).toEqual(['b', 'a']);
+      h.queue.push({ data: rows, error: null, count: 2 });
+      expect((await listStockItemsPage({ search: 'cem-pc-50', sortKey: 'code' })).rows.map((r) => r.id)).toEqual(['a', 'b']);
+    });
+    it('keeps the eligibility: only the given tags, never the excluded items', async () => {
+      await listStockItemsPage({ tagIds: ['t1'], excludeIds: ['x1'] });
+      expect(h.calls.in).toContainEqual(['tag_id', ['t1']]);
+      expect(h.calls.not).toContainEqual(['id', 'in', '(x1)']);
+    });
+    it('an empty eligible set or empty id lookup reads nothing', async () => {
+      expect(await listStockItemsPage({ tagIds: [] })).toEqual({ rows: [], total: 0 });
+      expect(await listStockItemsPage({ ids: [] })).toEqual({ rows: [], total: 0 });
+      expect(h.from).not.toHaveBeenCalled();
+    });
+    it('looks up named items by id for their labels', async () => {
+      await listStockItemsPage({ ids: ['i1', 'i2'], includeArchived: true });
+      expect(h.calls.in).toContainEqual(['id', ['i1', 'i2']]);
+    });
   });
 });

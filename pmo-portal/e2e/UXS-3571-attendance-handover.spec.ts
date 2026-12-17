@@ -5,7 +5,7 @@ import { jobRoleUser } from './support/jobRole';
 import { need } from './support/jobFixtures';
 import { inDays, ORG_ID, serviceClient } from './support/jobJourney';
 import { markEveryonePresent } from './support/crewJourney';
-import { pickComboboxOption } from './helpers';
+import { pickComboboxOption, visibleToast } from './helpers';
 
 const fixtures = JSON.parse(readFileSync(new URL('./UXS-3571-role-handover-fixtures.json', import.meta.url), 'utf8')) as {
   journeys: { attendance: { goal: string; sender: string; recipient: string; rejectedViewer: string } };
@@ -56,21 +56,32 @@ test('UXS-3571 attendance is recorded by the crew engineer and approved by the a
     await markEveryonePresent(page);
     await page.getByRole('textbox', { name: 'Hours for the crew' }).fill('8');
     await page.getByRole('button', { name: 'Save attendance' }).click();
-    await expect(page.getByText('Attendance saved', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(visibleToast(page, 'Attendance saved')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Send the week for approval', exact: true }).click();
-    await expect(page.getByText('Week sent for approval', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(visibleToast(page, 'Week sent for approval')).toBeVisible({ timeout: 20_000 });
     const sent = need('UXS-3571 attendance sender stamp', await db.from('attendance_days').select('recorded_by,recorded_by_ids,submitted_at,hours').eq('worker_id', worker.id).eq('work_order_id', workOrder.id).single());
     expect(sent.recorded_by).toBe(sender.id);
     expect(sent.recorded_by_ids).toContain(sender.id);
     expect(sent.submitted_at).not.toBeNull();
     expect(Number(sent.hours)).toBe(8);
 
-    // A separate Quantity Surveyor reaches Attendance through their own menu but cannot read the crew's attendance.
+    // Members can see the roster. Check the viewer's day read and the rendered marks separately.
     await viewer.signIn(page);
+    const viewerDay = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname.endsWith('/attendance_days')
+        && url.searchParams.get('work_order_id') === 'eq.' + workOrder.id && url.searchParams.has('work_date');
+    });
     await page.getByRole('link', { name: 'Crews', exact: true }).click();
     await page.getByRole('tab', { name: 'Attendance', exact: true }).click();
     await pickComboboxOption(page, page, /^Work order$/i, new RegExp(workOrder.title), workOrder.title);
-    await expect(page.getByText(worker.name, { exact: true })).toHaveCount(0);
+    const dayResponse = await viewerDay;
+    expect(dayResponse.ok()).toBe(true);
+    expect(await dayResponse.json()).toEqual([]);
+    await expect(page.getByText(worker.name, { exact: true })).toBeVisible();
+    await expect(page.getByTestId('attendance-present-count')).toHaveText('0 of 1 present');
+    await expect(page.getByRole('textbox', { name: 'Hours for the crew' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save attendance' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Weeks waiting for your approval' })).toHaveCount(0);
 
     // The assigned Project Manager first sees the submitted hours in their approval queue and records the decision.

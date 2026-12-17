@@ -64,6 +64,16 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(within(row).getByText('days')).toBeInTheDocument();
   });
 
+  it('keeps the register open after a later page fails and offers a targeted retry', async () => {
+    Object.assign(h.assetPages, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
+    renderPage();
+    expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load more assets")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.assetPages.fetchNextPage).toHaveBeenCalledOnce();
+    expect(h.assetPages.refetch).not.toHaveBeenCalled();
+  });
+
   it('C8 EquipmentAssets.tsx:117 gives a capped register a Load more path', async () => {
     h.assetPages = { data: { pages: [{ rows: [asset('a1', 'EQU-1', 'Loader 1')], truncated: true }] }, total: 5, isPending: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() };
     renderPage();
@@ -150,6 +160,56 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(screen.getByText('No assets yet')).toBeInTheDocument();
     expect(screen.getByText('Add the machines crews log their hours against.')).toBeInTheDocument();
     expect(screen.queryByText(/An Admin or Project Manager adds the machines/)).toBeNull();
+  });
+
+  describe('a search with no loaded match (#3546)', () => {
+    const page = (rows: unknown[], over: Record<string, unknown> = {}) => ({ data: { pages: [{ rows, truncated: false }] }, total: 40, isPending: false, isError: false, hasNextPage: true, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn(), ...over });
+
+    it('a first-page miss says more can be searched, offers Load more and shows no false zero', async () => {
+      const user = userEvent.setup();
+      h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')]);
+      renderPage();
+      await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
+      expect(screen.queryByText('No assets yet')).toBeNull();
+      expect(screen.queryByText(/Add the machines crews log/)).toBeNull();
+      expect(screen.getByText('No loaded assets match')).toBeInTheDocument();
+      expect(screen.queryByText(/Showing 0 of/)).toBeNull();
+      expect(screen.queryByText(/0 assets/)).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Load more' }));
+      expect(h.assetPages.fetchNextPage).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole('button', { name: 'New asset' }).length).toBeGreaterThan(0);
+    });
+
+    it('keeps partial matches visible without counting unrelated machines as matches', async () => {
+      h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1'), asset('a2', 'EQU-2', 'Roller')]);
+      renderPage();
+      await userEvent.type(screen.getByRole('searchbox'), 'Loader');
+      expect(screen.getByRole('row', { name: /Loader 1/ })).toBeInTheDocument();
+      expect(screen.queryByText(/of 40/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled();
+    });
+
+    it('the match on the next page then shows as one row', async () => {
+      const user = userEvent.setup();
+      h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')]);
+      const { rerender } = renderPage();
+      await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
+      h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1'), asset('a9', 'EQU-9', 'Grader')], { hasNextPage: false });
+      rerender(<MemoryRouter><ToastProvider><EquipmentAssetsPage /></ToastProvider></MemoryRouter>);
+      expect(await screen.findByRole('row', { name: /Grader/ })).toBeInTheDocument();
+      expect(screen.queryByText('No loaded assets match')).toBeNull();
+      expect(screen.queryByText(/of 40/)).toBeNull();
+    });
+
+    it('a confirmed miss with nothing left to load says no asset matches, not that the register is empty', async () => {
+      const user = userEvent.setup();
+      h.assetPages = page([asset('a1', 'EQU-1', 'Loader 1')], { hasNextPage: false, total: 1 });
+      renderPage();
+      await user.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Grader');
+      expect(screen.getByText('No assets match')).toBeInTheDocument();
+      expect(screen.queryByText('No assets yet')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
   });
 
   it('AC-EQU-017 activating a row opens that asset record', async () => {

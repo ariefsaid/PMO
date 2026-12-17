@@ -208,7 +208,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
       withdrawn_at: null, note: null, lines: [] }];
     renderTab('Finance', 'c-1', null, '/?wo=wo-1&action=claim');
 
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-1');
   });
 
   it('opens a draft BAST editor from the project SPK action link', async () => {
@@ -1193,7 +1193,7 @@ describe('WorkOrdersTab — billing actions', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('open=');
     await userEvent.click(within(screen.getByTestId('customer-order-wo-1')).getByRole('button', { name: /^Raise invoice/ }));
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('78');
   });
 
@@ -1236,7 +1236,7 @@ describe('WorkOrdersTab — billing actions', () => {
     const orderA = within(screen.getByTestId('customer-order-wo-1'));
     await user.click(orderA.getByRole('button', { name: 'Start a claim from this BAST' }));
 
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('897');
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -1247,7 +1247,7 @@ describe('WorkOrdersTab — billing actions', () => {
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await user.click(orderA.getByRole('button', { name: 'Start a claim from this BAST' }));
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('897');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create claim' }));
     await waitFor(() => expect(h.m.createClaim.mutateAsync).toHaveBeenCalledWith({
@@ -1435,7 +1435,7 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
         allocations: [{ workOrderId: 'wo-2', boqItemId: 'boq-1', quantity: 100, claimedQuantity: 20, acceptedQuantity: 98, final: true }] }],
     }, isPending: false, isError: false, refetch: vi.fn() };
     arrive();
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-2');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-2');
     expect(screen.queryByTestId('invoice-modal')).toBeNull();
   });
 
@@ -1487,7 +1487,7 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
     view.rerender(
       <MemoryRouter initialEntries={['/?wo=wo-2&invoice=1']}><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" focusWorkOrderId="wo-2" autoInvoiceWorkOrderId="wo-2" /><RouteSearch /></ToastProvider></MemoryRouter>,
     );
-    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-2');
+    expect(await screen.findByLabelText('Bills')).toHaveTextContent('WO-2');
     expect(screen.queryByTestId('invoice-modal')).toBeNull();
   });
 

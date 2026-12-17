@@ -1,8 +1,10 @@
 {
   "nav": "Stok",
   "setup": {
-    "unitsCount": "{{count}} satuan",
-    "warehousesCount": "{{count}} gudang",
+    "unitsCount_one": "{{count}} satuan",
+    "unitsCount_other": "{{count}} satuan",
+    "warehousesCount_one": "{{count}} gudang",
+    "warehousesCount_other": "{{count}} gudang",
     "backToStock": "Kembali ke Stok",
     "odooDirectories": "Direktori Odoo",
     "title": "Pengaturan stok",
@@ -96,7 +98,10 @@
         "qualityCheck": "Perlu pemeriksaan mutu saat penerimaan",
         "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima.",
         "needsHeatNumber": "Perlu nomor heat saat penerimaan",
-        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima."
+        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima.",
+        "unitLoading": "Memuat satuan…",
+        "unitLoadError": "Tidak bisa memuat satuan.",
+        "unitsEmpty": "Belum ada satuan. Admin menambahkan satuan di Pengaturan stok."
       },
       "warehouse": {
         "newTitle": "Gudang baru",
@@ -146,6 +151,7 @@
     },
     "toast": {
       "created": "Dibuat",
+      "createdNotTold": "Dibuat, tetapi peminta belum diberi tahu. Beri tahu mereka bahwa material ini sudah ada di katalog.",
       "updated": "Tersimpan",
       "archived": "Diarsipkan",
       "restored": "Dipulihkan",
@@ -157,6 +163,11 @@
       "title": "Penjaga gudang",
       "subtitle": "Penjaga gudang memposting penerimaan, transfer, dan pengeluaran untuk gudang ini.",
       "empty": "Tidak ada anggota aktif untuk ditetapkan.",
+      "error": "Penjaga gudang tidak dapat dimuat",
+      "loading": "Memuat penjaga gudang…",
+      "unavailable": "Tidak tersedia",
+      "waiting": "Memuat…",
+      "unknownName": "Nama tidak tersedia",
       "toggleLabel": "Penjaga",
       "close": "Selesai"
     },
@@ -212,6 +223,7 @@
   },
   "onHand": {
     "countLine": "{{count}} sisa persediaan",
+    "countLine_one": "{{count}} sisa persediaan",
     "atVendor": "Di vendor",
     "atVendorNamed": "Di {{name}}",
     "title": "Stok",
@@ -278,7 +290,9 @@
       "empty": "Belum ada dokumen stok",
       "emptySub": "Terima stok ke gudang untuk membuat yang pertama.",
       "noMatch": "Tidak ada dokumen yang cocok",
-      "noMatchSub": "Hapus filter untuk melihat lebih banyak."
+      "noMatchSub": "Hapus filter untuk melihat lebih banyak.",
+      "noMatchYet": "Belum ada yang cocok di dokumen yang sudah dimuat",
+      "noMatchYetSub": "Masih ada dokumen lain. Muat halaman berikutnya untuk terus mencari."
     },
     "loadMoreFailed": "Gagal memuat dokumen berikutnya",
     "countUnavailable": "Jumlah dokumen tidak tersedia",
@@ -360,8 +374,10 @@
     "workOrder": "$t(common:terms.clientWorkOrder)"
   },
   "ledger": {
-    "countLoaded": "{{count}} entri buku besar dimuat",
-    "countLine": "{{count}} entri buku besar",
+    "countLoaded_one": "{{count}} entri buku besar dimuat",
+    "countLoaded_other": "{{count}} entri buku besar dimuat",
+    "countLine_one": "{{count}} entri buku besar",
+    "countLine_other": "{{count}} entri buku besar",
     "showingLoaded": "Menampilkan {{from}} sampai {{to}} dari {{total}} yang dimuat",
     "moreAvailable": "Ada entri lainnya",
     "title": "Buku stok",
@@ -389,14 +405,21 @@
       "oneDocument": "Satu dokumen"
     },
     "loadMore": "Muat lebih banyak",
-    "end": "{{count}} catatan, akhir buku stok",
+    "end_one": "{{count}} catatan, akhir buku stok",
+    "end_other": "{{count}} catatan, akhir buku stok",
     "states": {
       "empty": "Belum ada posting",
       "emptySub": "Posting muncul di sini begitu dibuat.",
       "noMatch": "Tidak ada catatan yang cocok",
-      "noMatchSub": "Hapus filter untuk melihat lebih banyak."
+      "noMatchSub": "Hapus filter untuk melihat lebih banyak.",
+      "noSearchMatch": "Tidak ada entri yang cocok dengan pencarian",
+      "noSearchMatchSub": "Periksa ejaan atau cari dokumen, barang, atau gudang lain."
     },
-    "loadMoreFailed": "Gagal memuat entri berikutnya"
+    "loadMoreFailed": "Gagal memuat entri berikutnya",
+    "lookupFailed": "Pilihan barang dan gudang tidak dapat dimuat",
+    "searchNoneLoaded_one": "Entri ini tidak cocok",
+    "searchNoneLoaded_other": "Tidak ada yang cocok di {{count}} entri yang dimuat sejauh ini",
+    "searchNoneLoadedSub": "Entri yang lebih lama tersedia."
   },
   "materials": {
     "title": "Material",
@@ -429,11 +452,30 @@
     "projectPlaceholder": "Pilih proyek",
     "item": "Barang",
     "itemPlaceholder": "Pilih barang",
-    "itemSearch": "Cari dengan kode atau nama",
+    "itemSearch": "Cari dengan nama, kode atau spesifikasi",
+    "unitUnavailable": "satuan tidak tersedia",
+    "itemLoading": "Memuat barang…",
+    "itemLoadFailed": "Barang ini tidak dapat dimuat",
+    "itemLoadFailedHelp": "Barang yang tersimpan tetap dipertahankan. ",
+    "itemMissing": "Barang ini sudah tidak tersedia",
+    "itemRetry": "Coba lagi",
+    "itemRetryLabel": "Muat ulang barang tersimpan",
+    "itemNoneEligible": "Tidak ada barang yang memenuhi syarat di sini.",
+    "itemMore": "Tampilkan lebih banyak",
     "itemNoun": "barang",
     "workItem": "Item pekerjaan",
     "workItemPlaceholder": "Pilih item pekerjaan",
     "cite": "Pengeluaran yang dikembalikan",
+    "citeSearch": "Cari berdasarkan bahan, nomor pengeluaran atau kode",
+    "citeNoun": "baris pengeluaran",
+    "sourceLoading": "Memuat baris pengeluaran…",
+    "sourceLoadFailed": "Baris pengeluaran ini tidak dapat dimuat",
+    "sourceMissing": "Baris pengeluaran ini sudah tidak tersedia",
+    "sourceStale": "Baris pengeluaran ini sudah tidak dapat dikembalikan. Pilih yang lain.",
+    "sourceKept": "Baris yang dipilih tetap dipertahankan. ",
+    "sourceRetry": "Coba lagi",
+    "sourceMore": "Tampilkan lebih banyak",
+    "sourceNone": "Proyek ini belum punya pengeluaran terposting untuk dikembalikan.",
     "citePlaceholder": "Pilih baris pengeluaran",
     "pickProjectFirst": "Pilih proyek dulu",
     "issuedHelper": "Dikeluarkan: {{qty}} {{unit}}",
@@ -483,7 +525,14 @@
       "confirm": "Posting"
     },
     "clientMaterialCost": "Dipasok klien: biaya ditetapkan nol.",
-    "clientMaterialWorkOrder": "Untuk $t(common:terms.clientWorkOrder)? Catat pengambilan di $t(common:terms.clientWorkOrder)."
+    "clientMaterialWorkOrder": "Untuk $t(common:terms.clientWorkOrder)? Catat pengambilan di $t(common:terms.clientWorkOrder).",
+    "itemNoMatch": "Tidak ada barang yang cocok dengan \"{{query}}\".",
+    "itemNoneYet": "Belum ada barang yang ditambahkan.",
+    "itemAddLink": "Tambahkan di layar Material (terbuka di tab baru), lalu cari lagi",
+    "itemAskToAdd": "Anda tidak dapat menambah barang. Minta orang yang mengelola material untuk menambahkannya. Formulir ini tetap seperti sekarang.",
+    "itemRequestAsk": "Minta \"{{name}}\" ditambahkan",
+    "itemRequestSent": "Terkirim. Pengelola katalog sudah diberi tahu. Formulir ini tetap seperti sekarang.",
+    "itemRequestNobody": "Belum ada orang di organisasi Anda yang dapat menambah material. Minta administrator."
   },
   "count": {
     "sections": {
@@ -808,12 +857,18 @@
     "scopeNoCost": "Lokasi yang menyimpan stok. Peran Anda tidak menampilkan nilai atau perlindungan; stok di bawah batas ada di Pemesanan ulang."
   },
   "transfers": {
+    "storesFailed": "Nama gudang tidak dapat dimuat.",
+    "proofFailed": "Status bukti pengiriman tidak dapat dimuat.",
     "title": "Transfer stok",
     "send": "Kirim transfer stok",
     "sendTitle": "Kirim transfer stok",
     "off": {
       "title": "Transfer stok dua langkah belum aktif",
       "sub": "Transfer langsung tetap dicatat di Dokumen. Administrator dapat mengaktifkan transfer dua langkah di Pengaturan stok."
+    },
+    "noMatch": {
+      "title": "Tidak ada transfer yang cocok",
+      "sub": "Hapus pencarian atau filter untuk melihat lebih banyak."
     },
     "empty": {
       "title": "Belum ada transfer stok",
@@ -846,6 +901,13 @@
     "noAccess": {
       "title": "Anda tidak memiliki akses ke transfer stok",
       "sub": "Minta Administrator memeriksa peran stok Anda, lalu muat ulang halaman."
+    },
+    "lineDetails": {
+      "loading": "Memuat detail barang dan satuan",
+      "failedTitle": "Tidak dapat memuat detail barang atau satuan",
+      "failedSub": "Jumlah dan satuan mungkin belum tampil sampai termuat. Draf Anda tetap tersimpan.",
+      "retry": "Coba lagi memuat detail barang",
+      "missing": "Barang atau satuan pada baris tidak ada dalam daftar"
     },
     "settingsStale": {
       "title": "Tidak dapat memeriksa apakah transfer dua langkah aktif",
@@ -955,6 +1017,8 @@
     "confirmNow": "Konfirmasi serah terima di PMO sekarang",
     "recorded": "Konfirmasi serah terima",
     "none": "Belum ada konfirmasi tercatat.",
+    "loading": "Memuat konfirmasi serah terima.",
+    "loadFailed": "Konfirmasi serah terima tidak dapat dimuat.",
     "guestBadge": "tanpa akun",
     "stage": {
       "send": "Pengiriman",
@@ -1013,6 +1077,7 @@
     "inTransit_other": "{{count}} transfer stok sedang dalam perjalanan. Kembali ke satu langkah setelah diterima atau ditarik."
   },
   "workOrderTransfer": {
+    "recorded": "Tercatat",
     "title": "Pindahkan sisa material antar $t(common:terms.clientWorkOrder)",
     "detailTitle": "Transfer antar $t(common:terms.clientWorkOrder)",
     "intro": "Sisa material berpindah dari satu $t(common:terms.clientWorkOrder) ke $t(common:terms.clientWorkOrder) lain dalam satu dokumen. $t(common:terms.clientWorkOrder) pertama dikreditkan dan yang kedua dibebani; stok tetap di tempatnya.",
@@ -1054,7 +1119,8 @@
       "duplicate": "Setiap barang hanya boleh di satu baris.",
       "exceeds": "$t(common:terms.clientWorkOrder) hanya memegang {{qty}} barang ini.",
       "paper": "Lampirkan kertas bertanda tangan sebelum memposting pemindahan ini."
-    }
+    },
+    "itemGone": "Tidak lagi ada pada perintah kerja ini. Pilih barang lain."
   },
   "reservations": {
     "column": "Bebas dan dicadangkan",
@@ -1196,6 +1262,13 @@
     "loadError": "Penerimaan tidak dapat dimuat.",
     "order": "Pesanan pembelian",
     "chooseOrder": "Pilih pesanan",
+    "orderNoun": "pesanan pembelian",
+    "searchOrders": "Cari berdasarkan nomor pesanan, judul, proyek, atau pemasok",
+    "moreOrders": "Tampilkan lebih banyak pesanan",
+    "orderNameLoading": "Memuat nama pesanan…",
+    "orderNameError": "Nama pesanan belum dimuat",
+    "orderUnavailable": "Pesanan tidak tersedia",
+    "retryOrderName": "Coba lagi memuat nama pesanan",
     "date": "Tanggal penerimaan",
     "noOrders": "Belum ada pesanan terkirim.",
     "stockItem": "Barang stok",
@@ -1258,7 +1331,14 @@
     "valueTotal": "Total nilai"
   },
   "materialList": {
+    "balanceError": "Jumlah stok tidak dapat dimuat.",
+    "balanceMissing": "Tidak tersedia",
+    "balanceLoading": "Memuat…",
+    "tagUnavailable": "Tidak tersedia",
+    "tagsUnavailable": "Label tag belum bisa dimuat.",
     "title": "Bahan",
+    "count_one": "{{count}} bahan",
+    "count_other": "{{count}} bahan",
     "columns": {
       "category": "Kategori",
       "qualityCheck": "Pemeriksaan mutu",
@@ -1278,7 +1358,7 @@
       "archivedRows": "Tampilkan baris arsip"
     },
     "search": {
-      "placeholder": "Cari berdasarkan kode atau nama…",
+      "placeholder": "Kode atau nama",
       "label": "Cari bahan"
     },
     "states": {
@@ -1311,5 +1391,14 @@
     "groupBy": "Kelompokkan menurut",
     "groupNone": "Tanpa pengelompokan",
     "noProject": "Tanpa proyek"
+  },
+  "warehouseField": {
+    "noun": "lokasi",
+    "unlisted": "Lokasi tidak ada di daftar ini",
+    "siteLoading": "memuat lokasi proyek",
+    "siteUnknown": "proyek belum termuat",
+    "siteMissing": "proyek tidak tersedia",
+    "siteErrorHelp": "Nama proyek lokasi tidak dapat dimuat.",
+    "retry": "Coba lagi"
   }
 }

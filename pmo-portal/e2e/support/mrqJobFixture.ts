@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { serviceClient } from './jobFixtures';
 import { inDays } from './jobJourney';
 import { SEED_PROJECT_ID, makeItem, runSuffix, userClient } from './stockFixture';
+import { pickComboboxOption } from '../helpers';
 
 /** Material-request journeys: an issued work order + item on the seed delivery project, and the org's approval chain set. The chain and cut-off are org-wide, so journeys using this live in e2e/serial/. */
 export async function mrqSetup(steps: Array<{ role: string; label: string }>, cutoff: string | null = null) {
@@ -49,8 +50,8 @@ export async function sendForApproval(page: import('@playwright/test').Page) {
   const send = page.getByRole('button', { name: 'Send for approval' });
   const reason = page.getByLabel(/why do you need (more than the plan|this without a plan)/i);
   await expect(send).toBeEnabled({ timeout: 5_000 }).catch(() => undefined); // the locations have loaded once it is
-  const dest = page.getByLabel('Deliver to');
-  if (await dest.isVisible() && !(await dest.inputValue())) await dest.selectOption({ index: 1 });
+  const dest = page.getByRole('combobox', { name: /^Deliver to/ });
+  if (await dest.isVisible() && /choose a location/i.test((await dest.textContent()) ?? '')) await pickComboboxOption(page, page, /^Deliver to/, 'first');
   await send.click();
   if (await reason.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
     // The request may already be on its way (the reason box can show while it is sent): give the page its own page first.

@@ -7,7 +7,7 @@ import type {
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
 import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
-import { useInboxQueryFn } from './useApprovalsInbox';
+import { useInboxQueryFn } from './inboxQueryFn';
 import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
@@ -106,6 +106,12 @@ export function useStandIns() {
 }
 
 /** #2598: the approval steps pinned to a person on one project. */
+/** #3589: purchase lines ordering the request's items on its project (price-masked views; empty when none is visible). */
+export function useRequestPurchaseLines(projectId: string | undefined, workOrderId: string | undefined, itemIds: string[]) {
+  const orgId = useOrgId();
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'purchase-lines', projectId, workOrderId, itemIds], queryFn: () => repo.purchaseLines(projectId as string, workOrderId as string, itemIds), enabled: Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId) && itemIds.length > 0 });
+}
+
 export function useStepPins(projectId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'step-pins', projectId], queryFn: () => repo.stepPins(projectId as string), enabled: Boolean(orgId) && Boolean(projectId) });

@@ -3,7 +3,7 @@
  * company figures, asserted through the real figure hook (only the data sources are stubbed).
  */
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -101,6 +101,11 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiv
 
 import { CompanyDashboard } from './CompanyDashboard';
 
+// The dashboard loads its tables and chart cards on use; load them once so the first render settles in a tick.
+beforeAll(async () => {
+  await Promise.all([import('./ProjectHealthTable'), import('./ProjectPortfolioTable'), import('./FinanceBlocks'), import('./OverdueClientsTable'), import('./OverviewCards'), import('./FinancesCard')]);
+}, 60_000);
+
 const LocationProbe = () => {
   const location = useLocation();
   return <output data-testid="location">{location.pathname}{location.search}</output>;
@@ -134,7 +139,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => { await i18next.changeLanguage('en'); }); });
 
 describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
-  it('Finance opens an over-budget project directly on its Budget tab from Project health', () => {
+  it('Finance opens an over-budget project directly on its Budget tab from Project health', async () => {
     h.dash = {
       ...base,
       attention_projects: [attn('p1', 'Over-budget project', {
@@ -147,11 +152,11 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
 
     renderDashboard('Finance');
 
-    expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /Over-budget project/ }))
+    expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /Over-budget project/ }))
       .toHaveAttribute('href', '/projects/p1/budget');
   });
 
-  it('Project health draws budget against actual spending per project, with the share delivered and the contract as a quiet figure', () => {
+  it('Project health draws budget against actual spending per project, with the share delivered and the contract as a quiet figure', async () => {
     h.dash = {
       ...base,
       attention_projects: [attn('p1', 'River project', { budget: 1_500_000, spent: 900_000, contract_value: 2_000_000 })],
@@ -159,7 +164,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     h.delivery = { p1: 51 };
     renderExec();
     // The project is one table row: its facts sit in the row's cells, the contract under the Contract column.
-    const health = within(screen.getByTestId('project-health'));
+    const health = within((await screen.findByTestId('project-health')));
     const row = health.getByRole('row', { name: /River project/ });
     expect(row).toHaveTextContent('$900K spent of $1.5M budget · 51% delivered');
     expect(health.getByRole('columnheader', { name: 'Contract' })).toBeInTheDocument();
@@ -168,18 +173,18 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(within(row).getByTestId('health-bullet')).toHaveAttribute('data-tone', 'ahead');
   });
 
-  it('a project with no spending recorded keeps its budget track, says so in words, and is never drawn as zero spent', () => {
+  it('a project with no spending recorded keeps its budget track, says so in words, and is never drawn as zero spent', async () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Quiet project', { budget: 500_000, spent: null, actual_complete: false })] };
     renderExec();
-    const row = within(screen.getByTestId('project-health')).getByRole('row', { name: /Quiet project/ });
+    const row = within((await screen.findByTestId('project-health'))).getByRole('row', { name: /Quiet project/ });
     expect(row).toHaveTextContent('No spending recorded · $500K budget');
     expect(row).not.toHaveTextContent('$0 spent');
   });
 
-  it('AC-IXD-DASH-002: no figure carries the ambiguous "Projected margin" name; forecast margin appears once, on the weighted pipeline', () => {
+  it('AC-IXD-DASH-002: no figure carries the ambiguous "Projected margin" name; forecast margin appears once, on the weighted pipeline', async () => {
     renderExec();
     expect(screen.queryByText(/^Projected margin$/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/Forecast margin/)).toHaveLength(1);
+    expect(await screen.findAllByText(/Forecast margin/)).toHaveLength(1);
     expect(screen.getByText('Weighted pipeline').parentElement).toHaveTextContent('Forecast margin: 20.0%');
   });
 
@@ -284,10 +289,10 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/projects');
   });
 
-  it('Project health names each non-zero need in words, overdue and late in red, approvals not; zero needs are not printed', () => {
+  it('Project health names each non-zero need in words, overdue and late in red, approvals not; zero needs are not printed', async () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Project One', { attention_signals: 2, overdue_items: 3, overdue_tasks: 2, overdue_milestones: 1, overdue_invoices: 3, waiting_approvals: 1 })] };
     renderExec();
-    const wrong = within(screen.getByTestId('project-health')).getByTestId('health-wrong');
+    const wrong = within((await screen.findByTestId('project-health'))).getByTestId('health-wrong');
     expect(within(wrong).getByText('2 tasks overdue')).toHaveClass('text-destructive-text');
     expect(within(wrong).getByText('1 phase late')).toHaveClass('text-destructive-text');
     expect(within(wrong).getByText('3 invoices overdue')).toHaveClass('text-destructive-text');
@@ -295,10 +300,10 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(wrong).not.toHaveTextContent(/0 invoices overdue/);
   });
 
-  it('F2: an overdue-task count that is unknown is never printed as 0', () => {
+  it('F2: an overdue-task count that is unknown is never printed as 0', async () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Project One', { overdue_tasks: null as unknown as number, overdue_milestones: 1, attention_signals: 1, overdue_items: 1 })] };
     renderExec();
-    const health = screen.getByTestId('project-health');
+    const health = (await screen.findByTestId('project-health'));
     expect(health).not.toHaveTextContent(/0 tasks? overdue/);
     expect(health).toHaveTextContent('1 phase late');
   });
@@ -309,7 +314,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(screen.queryByText(/All 0 projects/)).not.toBeInTheDocument();
   });
 
-  it('Project health lists projects worst first, off-track before the rest', () => {
+  it('Project health lists projects worst first, off-track before the rest', async () => {
     h.dash = {
       ...base,
       attention_projects: [
@@ -319,7 +324,7 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
       ],
     };
     renderExec();
-    const names = within(screen.getByTestId('project-health')).getAllByRole('link').filter((link) => /^\/projects\/p\d$/.test(link.getAttribute('href') ?? '')).map((link) => link.textContent ?? '');
+    const names = within((await screen.findByTestId('project-health'))).getAllByRole('link').filter((link) => /^\/projects\/p\d$/.test(link.getAttribute('href') ?? '')).map((link) => link.textContent ?? '');
     expect(names.map((name) => name.match(/(Calm|Late|Worse) project/)?.[0])).toEqual(['Worse project', 'Late project', 'Calm project']);
   });
 
@@ -422,14 +427,14 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(invoiced.querySelector('[title="IDR\u00a0114,700,000"]')).not.toBeNull();
   });
 
-  it('Finances: owed to us is the known total split into not yet due and overdue, with one line of counts; an unknown balance is named there, never added', () => {
+  it('Finances: owed to us is the known total split into not yet due and overdue, with one line of counts; an unknown balance is named there, never added', async () => {
     h.invoices = [
       { id: 'i1', status: 'Unpaid', currency: 'USD', invoice_date: '2026-10-20', erp_due_date: '2026-11-19', received_date: null, erp_outstanding_amount: 300_000, erp_payment_terms_days: 30 },
       { id: 'i2', status: 'Unpaid', currency: 'USD', invoice_date: '2026-06-01', erp_due_date: '2026-06-29', received_date: null, erp_outstanding_amount: 100_000, erp_payment_terms_days: 30 },
       { id: 'i3', status: 'Unpaid', currency: 'USD', invoice_date: '2026-09-01', erp_due_date: '2026-09-30', received_date: null, erp_outstanding_amount: null, erp_payment_terms_days: 30 },
     ];
     renderExec();
-    const owed = screen.getByTestId('owed-to-us');
+    const owed = (await screen.findByTestId('owed-to-us'));
     expect(owed).toHaveTextContent('$400K');
     expect(owed).toHaveTextContent('Not yet due $300K');
     expect(owed).toHaveTextContent('Overdue $100K');
@@ -444,14 +449,14 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(within(screen.getByTestId('finances')).getByRole('link', { name: /Open receivables/ })).toHaveAttribute('href', '/finance/receivables');
   });
 
-  it('the home owed bar is one picture that names each side and its amount', () => {
+  it('the home owed bar is one picture that names each side and its amount', async () => {
     h.invoices = [
       { id: 'i1', status: 'Unpaid', currency: 'USD', invoice_date: '2026-10-20', erp_due_date: '2026-11-19', received_date: null, erp_outstanding_amount: 300_000, erp_payment_terms_days: 30 },
       { id: 'i2', status: 'Unpaid', currency: 'USD', invoice_date: '2026-06-01', erp_due_date: '2026-06-29', received_date: null, erp_outstanding_amount: 100_000, erp_payment_terms_days: 30 },
     ];
     renderExec();
     // A reader who cannot see the bar still gets the split: both sides, each with its amount.
-    const bar = within(screen.getByTestId('owed-to-us')).getByRole('img', { name: 'Owed to us, split by due date. Not yet due $300K, Overdue $100K' });
+    const bar = within((await screen.findByTestId('owed-to-us'))).getByRole('img', { name: 'Owed to us, split by due date. Not yet due $300K, Overdue $100K' });
     expect(bar).toBeInTheDocument();
   });
 
@@ -466,9 +471,9 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(within(suppliers).queryByRole('img')).toBeNull();
   });
 
-  it('Project health links to all projects without restating a count it does not share', () => {
+  it('Project health links to all projects without restating a count it does not share', async () => {
     renderExec();
-    const link = within(screen.getByTestId('project-health')).getByRole('link', { name: /All projects/ });
+    const link = within((await screen.findByTestId('project-health'))).getByRole('link', { name: /All projects/ });
     expect(link).toHaveTextContent(/^All projects$/);
     fireEvent.click(link);
     expect(screen.getByTestId('location')).toHaveTextContent('/projects');

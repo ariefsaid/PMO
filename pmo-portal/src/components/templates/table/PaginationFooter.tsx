@@ -51,7 +51,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
           <NativeSelect size="sm" aria-label={t('ui:listPage.rowsPerPage', 'Rows per page')} value={pageSize} disabled={pagination.disabled} onChange={(event) => pagination.onPageSizeChange?.(Number(event.target.value))}>
             {[...new Set([...(pagination.pageSizes ?? [10, 25, 50, 100]), pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
           </NativeSelect>
-        ) : <span className="rounded-md border px-2 py-1 tabular-nums">{pageSize}</span>}
+        ) : <span className="tabular-nums text-foreground">{pageSize}</span>}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       {/* An empty list says so in its body; "Showing 0 to 0 of 0" adds nothing. */}

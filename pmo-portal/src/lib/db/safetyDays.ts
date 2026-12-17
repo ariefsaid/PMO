@@ -39,7 +39,8 @@ export interface SafetyWorkOrderDay {
 }
 export interface SafetyDetailRow { date: string; work_order_id: string | null; ref_id: string | null; label: string }
 export type SafetyDetailKind = 'lost_time_incidents' | 'recordable_incidents' | 'days_without_record' | 'complete_days' | 'toolbox_talks' | 'near_misses';
-export interface RosterWorker { worker_id: string; display_name: string }
+/** A rostered worker. `crew_name`/`crew_code` come with the same roster read, so two workers with one name stay apart. */
+export interface RosterWorker { worker_id: string; display_name: string; crew_name?: string | null; crew_code?: string | null; /** Staff code (people.code is required and unique per organisation). */ code?: string | null }
 
 export const SAFETY_PHOTOS_BUCKET = 'safety-photos';
 const DAY_COLS = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, correction_reason, author_id, submitted_at';
@@ -135,9 +136,16 @@ export async function rosterWorkers(workOrderId: string, workDate: string): Prom
   const seen = new Map<string, RosterWorker>();
   for (const crew of data ?? []) {
     // `members` is declared `jsonb` in the generated row: its shape is stated here.
-    for (const m of (crew.members ?? []) as unknown as RosterWorker[]) seen.set(m.worker_id, { worker_id: m.worker_id, display_name: m.display_name });
+    for (const m of (crew.members ?? []) as unknown as RosterWorker[]) seen.set(m.worker_id, { worker_id: m.worker_id, display_name: m.display_name, crew_name: crew.crew_name ?? null, crew_code: crew.crew_code ?? null });
   }
-  return [...seen.values()].sort((a, b) => a.display_name.localeCompare(b.display_name) || (a.worker_id < b.worker_id ? -1 : 1));
+  // The roster read carries no staff code. people.code is NOT NULL and unique among live people, so one read of the permitted directory
+  // view for exactly these ids (bounded by the roster) tells two workers with one name apart.
+  if (seen.size > 0) {
+    const { data: dir, error: dirError } = await supabase.from('people_directory').select('id, code').in('id', [...seen.keys()]).limit(seen.size);
+    if (dirError) fail(dirError);
+    for (const d of dir ?? []) { const w = d.id ? seen.get(d.id) : undefined; if (w) w.code = d.code ?? null; }
+  }
+  return [...seen.values()].sort((a, b) => (a.display_name ?? '').localeCompare(b.display_name ?? '') || (a.worker_id < b.worker_id ? -1 : 1));
 }
 
 // ── parts ───────────────────────────────────────────────────────────────────────────────────────────────

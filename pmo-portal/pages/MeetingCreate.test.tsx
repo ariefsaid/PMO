@@ -2,19 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, useLocation } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { zonedDatetimeLocalToInstant } from '@/src/lib/format';
 
-const { mutations, permission, projectsState, editorConfig, editorSuspend } = vi.hoisted(() => ({
+const { mutations, permission, projectSearch, editorConfig, editorSuspend } = vi.hoisted(() => ({
   permission: { allowed: true },
   /** What the page hands the minutes editor — the flag that withholds the /action entry (C9). */
   editorConfig: { tasksExternal: null as boolean | null },
   /** Optional promise that makes the stubbed MinutesEditor suspend like the lazy chunk in prod. */
   editorSuspend: { promise: null as Promise<void> | null },
-  /** The picker read's rows, in whatever order the reader returns them (C18 order is the page's). */
-  projectsState: {
-    data: [] as Array<{ id: string; name: string; short_name?: string | null }>,
-  },
+  /** The server search the project picker reads (one bounded page per text). */
+  projectSearch: { read: vi.fn() },
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
     update: { mutateAsync: vi.fn(), isPending: false },
@@ -34,10 +33,9 @@ vi.mock('@/src/hooks/useOrgProfilesLoader', async () => {
   return { useOrgProfilesLoader: () => () => repositories.profile.listOrgProfiles() };
 });
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => permission.allowed }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: projectsState.data }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { profile: { listOrgProfiles: vi.fn().mockResolvedValue([{ id: 'u2', full_name: 'Sam Member' }]) } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { profile: { listOrgProfiles: vi.fn().mockResolvedValue([{ id: 'u2', full_name: 'Sam Member' }]) }, project: { searchPickerOptions: projectSearch.read } } }));
 vi.mock('@/src/components/meetings/MinutesEditor', async () => {
   const React = await import('react');
   const liveDocument: never[] = [];
@@ -61,10 +59,14 @@ const Probe = () => {
   const location = useLocation();
   return <output data-testid="path">{location.pathname}</output>;
 };
-const renderPage = (path = '/meetings/new') => render(<ToastProvider><MemoryRouter initialEntries={[path]}><Probe /><Link to="/meetings">Meetings</Link><MeetingCreate /></MemoryRouter></ToastProvider>);
+const renderPage = (path = '/meetings/new') => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><MemoryRouter initialEntries={[path]}><Probe /><Link to="/meetings">Meetings</Link><MeetingCreate /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 beforeEach(() => {
-  projectsState.data = [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }];
+  projectSearch.read.mockReset().mockImplementation(async ({ query }: { query: string }) => ({
+    rows: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal', code: 'HB-1' }, { id: 'p2', name: 'Harbour Upgrade', short_name: 'North Terminal', code: 'HB-2' }]
+      .filter((r) => !query || `${r.name} ${r.short_name} ${r.code}`.toLowerCase().includes(query.toLowerCase())),
+    hasMore: false,
+  }));
   Object.values(mutations).forEach((mutation) => { mutation.mutateAsync.mockReset().mockResolvedValue(undefined); mutation.isPending = false; });
   mutations.create.mutateAsync.mockResolvedValue({ id: 'meeting-new' });
   permission.allowed = true;
@@ -73,22 +75,15 @@ beforeEach(() => {
 });
 
 describe('AC-MTG1-001 one-page meeting creation', () => {
-  it('AC-002 #1325: new meeting project option shows the short name only on its stable UUID', () => {
+  it('#3553: project choice searches by partial title, tells equal titles apart by code and keeps No project optional', async () => {
     renderPage();
-    expect(screen.getByRole('option', { name: 'North Terminal' })).toHaveValue('p1');
-  });
-
-  it('C18 #1325: the new-meeting project select lists projects by the name a person reads, not the picker UUID order', () => {
-    projectsState.data = [
-      { id: '90000000-0000-4000-8000-000000000001', name: 'Zulu Refinery Upgrade', short_name: null },
-      { id: '10000000-0000-4000-8000-000000000002', name: 'Legal Title', short_name: 'Arun Terminal' },
-    ];
-    renderPage();
-    const select = screen.getByLabelText('Project', { selector: 'select' });
-    expect([...select.querySelectorAll('option')].slice(1).map((option) => option.textContent)).toEqual([
-      'Arun Terminal',
-      'Zulu Refinery Upgrade',
-    ]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Project' }));
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('No project');
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'north');
+    const options = await screen.findAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['North TerminalHarbour Upgrade · HB-1', 'North TerminalHarbour Upgrade · HB-2']);
+    expect(projectSearch.read).toHaveBeenLastCalledWith({ query: 'north', offset: 0 });
   });
 
   it('AC-MTG1-001: shows inline header, minutes and attendees, but no saved-only sections', () => {
@@ -350,14 +345,32 @@ describe('New meeting — floor: capture controls (floor-tests/new-meeting.md)',
     expect(mutations.create.mutateAsync.mock.calls[0][0]).toMatchObject({ location: 'Site office' });
   });
 
-  it('floor 5: the chosen project id reaches the payload', async () => {
+  it('floor 5 #3553: the chosen project id reaches the payload; clearing it saves no project', async () => {
     renderPage();
-    await userEvent.type(screen.getByLabelText(/Title/), 'Site walk');
-    await userEvent.selectOptions(screen.getByLabelText('Project', { selector: 'select' }), 'p1');
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Title/), 'Site walk');
+    await user.click(screen.getByRole('combobox', { name: 'Project' }));
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'HB-2');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Project' })).toHaveTextContent('North Terminal');
+    await user.click(screen.getByRole('button', { name: 'Clear project' }));
+    await user.click(screen.getByRole('combobox', { name: 'Project' }));
+    await user.type(await screen.findByRole('combobox', { name: /^search /i }), 'HB-2');
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    await user.keyboard('{ArrowDown}{Enter}');
     await save();
 
     await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
-    expect(mutations.create.mutateAsync.mock.calls[0][0]).toMatchObject({ project_id: 'p1' });
+    expect(mutations.create.mutateAsync.mock.calls[0][0]).toMatchObject({ project_id: 'p2' });
+  });
+
+  it('#3553: with no project chosen the payload carries null', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/Title/), 'Site walk');
+    await save();
+    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
+    expect(mutations.create.mutateAsync.mock.calls[0][0]).toMatchObject({ project_id: null });
   });
 
   it('#2112 writes attendees in pick order, one at a time, and still reports the one that failed', async () => {

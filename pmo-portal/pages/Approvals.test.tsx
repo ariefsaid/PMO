@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
@@ -135,7 +135,9 @@ vi.mock('@/src/hooks/useProcurementDetail', async (importOriginal) => {
   return { ...actual, useProcurementBulkTransition: () => procurementTransition };
 });
 vi.mock('./approvals/ProcurementApprovalRow', () => ({
-  ProcurementApprovalPreview: ({ row }: { row: { title: string } }) => <h2>{row.title}</h2>,
+  ProcurementApprovalPreview: ({ row, onOpenRecord }: { row: { id: string; title: string }; onOpenRecord?: (e: React.MouseEvent) => void }) => (
+    <><h2>{row.title}</h2><Link to={`/procurement/${row.id}`} data-return-open="open" onClick={onOpenRecord}>Open {row.title}</Link></>
+  ),
 }));
 
 // Mutable so a P3b test can flip the signed-in role to Admin/Engineer without a per-test module mock.
@@ -1188,5 +1190,51 @@ describe('AC-NBR-030 per-group loading', () => {
     expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
     expect(screen.getByText("Couldn't load timesheets")).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
+  });
+});
+
+describe('#3566 Back from an opened procurement restores the queue selection', () => {
+  const Record = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>record back</button>; };
+  const mount = () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    return render(
+      <MemoryRouter initialEntries={['/approvals?scope=procurement']}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/approvals" element={<ApprovalsPage />} />
+              <Route path="/procurement/:id" element={<Record />} />
+            </Routes>
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  };
+  const rows = (...ids: string[]) => ids.map((id) => ({ id, title: `Item ${id}`, status: 'Requested', requested_by_id: 'someone', total_value: 10, currency: 'EUR' }));
+  const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  it('reselects the second item and focuses its Open link', async () => {
+    procState.data = rows('a', 'b');
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByText('Item b'));
+    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    await user.click(screen.getByText('record back'));
+    await settle(); await settle();
+    expect(screen.getByRole('link', { name: 'Open Item b' })).toBe(document.activeElement);
+  });
+
+  it('an item that left the queue while away restores nothing', async () => {
+    procState.data = rows('a', 'b');
+    Element.prototype.scrollIntoView = vi.fn();
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByText('Item b'));
+    await user.click(await screen.findByRole('link', { name: 'Open Item b' }));
+    procState.data = rows('a');
+    await user.click(screen.getByText('record back'));
+    await settle(); await settle();
+    expect(screen.getByRole('link', { name: 'Open Item a' })).not.toBe(document.activeElement);
   });
 });

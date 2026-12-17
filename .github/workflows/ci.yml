@@ -371,6 +371,7 @@ jobs:
           node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs || fail=1
           node --test pmo-portal/e2e/support/AC-1869-*.test.mjs || fail=1
           node --test pmo-portal/e2e/support/slowJourney.test.mjs || fail=1
+          node --test pmo-portal/e2e/support/capturedSession.test.mjs || fail=1
           node scripts/check-e2e-skips.mjs --self-test || fail=1
           node scripts/check-browser-shard-inventory.mjs --self-test || fail=1
           node scripts/check-e2e-time-budget.mjs --self-test || fail=1

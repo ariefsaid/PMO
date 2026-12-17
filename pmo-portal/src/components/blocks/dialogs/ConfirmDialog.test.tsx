@@ -498,3 +498,57 @@ describe('AC-A11Y-MODAL-001: ConfirmDialog makes the app shell inert while open'
     expect(shell).not.toHaveAttribute('inert');
   });
 });
+
+describe('ConfirmDialog focus after the form behind it is gone (real EntityFormModal)', () => {
+  const Board = () => {
+    const [open, setOpen] = React.useState(false);
+    const [text, setText] = React.useState('');
+    return (
+      <div data-app-shell="root">
+        <main tabIndex={-1} id="probe-main">
+          <button type="button" onClick={() => setOpen(true)}>New work order</button>
+        </main>
+        {/* Mounted only while open, as the work-order board does: closing removes the form and its confirm together. */}
+        {open && (
+          <EntityFormModal open title="New work order" submitLabel="Create" dirty={text !== ''}
+            onSubmit={(e) => e.preventDefault()} onClose={() => { setOpen(false); setText(''); }}>
+            <input aria-label="Client reference" value={text} onChange={(e) => setText(e.target.value)} />
+          </EntityFormModal>
+        )}
+      </div>
+    );
+  };
+
+  it('Discard returns focus to the button that opened the form, not to the page main', async () => {
+    render(<Board />);
+    const opener = screen.getByRole('button', { name: 'New work order' });
+    opener.focus();
+    await userEvent.click(opener);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Client reference' }), 'probe');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: /discard/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // Let every restore timer settle: the dialog's own unmount restore runs after the form's.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(opener).toHaveFocus();
+  });
+
+  it('with nothing else focused and no fallback, a removed trigger still falls back to the page main', async () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    const main = document.createElement('div');
+    main.setAttribute('data-app-shell', 'root');
+    const mainEl = document.createElement('main');
+    mainEl.tabIndex = -1;
+    main.appendChild(mainEl);
+    document.body.appendChild(main);
+    trigger.focus();
+    const { unmount } = render(<ConfirmDialog {...baseProps} />);
+    trigger.remove();
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mainEl).toHaveFocus();
+    main.remove();
+  });
+});
+

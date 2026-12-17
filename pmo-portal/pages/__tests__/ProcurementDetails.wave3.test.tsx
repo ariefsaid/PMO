@@ -423,6 +423,17 @@ describe('AC-W3-O3: mark supplier invoiced opens inline capture and performs tra
     expect(screen.getByTestId('vi-tax-amount-input')).toBeInTheDocument();
   });
 
+  it('AC-W3-O3: the inline capture shows the purchase currency beside the PPh amount', async () => {
+    detailState.data = { ...receivedProcurement };
+    detailState.isPending = false;
+    detailState.isError = false;
+    renderPage();
+
+    await userEvent.click(headerActions().getByRole('button', { name: 'Record supplier invoice' }));
+    await userEvent.selectOptions(screen.getByTestId('vi-pph-type-select'), 'pph23');
+    expect(await screen.findByLabelText('PPh amount · USD')).toBeInTheDocument();
+  });
+
   it('#505: the inline capture cannot be submitted until the tax treatment is chosen', async () => {
     // ⚑ The org states nothing readable — since #548 that is the only route to an unanswered
     // treatment on this form, and the #505 guard behind it is unchanged.

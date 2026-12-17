@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LIGHT_ROUTE_PATHS } from '@/src/components/shell/lightPages';
 import { routeAnalyticsForPath, type NavGroup, type PageType, type PanelContext } from './route';
 
 // The contract's vocabulary (docs/specs/measurement-contract.spec.md §3/§4 MR-1), plus the HR group this
@@ -118,6 +121,9 @@ const ROUTES: Array<[path: string, expected: { route: string; module: string; na
   ['/finance/receivables', { route: '/finance/receivables', module: 'finance', nav_group: 'finance', page_type: 'list' }],
   ['/finance/billing-board', { route: '/finance/billing-board', module: 'finance', nav_group: 'finance', page_type: 'list' }],
   ['/finance/billing-plan', { route: '/finance/billing-plan', module: 'finance', nav_group: 'finance', page_type: 'list' }],
+  ['/finance/receivables/invoices', { route: '/finance/receivables/invoices', module: 'finance', nav_group: 'finance', page_type: 'list' }],
+  ['/finance/receivables/payments', { route: '/finance/receivables/payments', module: 'finance', nav_group: 'finance', page_type: 'list' }],
+  ['/my', { route: '/my', module: 'my', nav_group: 'my-work', page_type: 'dashboard' }],
   ['/finance/payables', { route: '/finance/payables', module: 'finance', nav_group: 'finance', page_type: 'list' }],
   ['/finance/reports', { route: '/finance/reports', module: 'finance', nav_group: 'finance', page_type: 'dashboard' }],
   ['/finance/work-in-hand', { route: '/finance/work-in-hand', module: 'finance', nav_group: 'finance', page_type: 'list' }],
@@ -229,5 +235,42 @@ describe('a record opened as a panel over a list (AC-MC-005: the panel is one op
 
   it('only the three list pages open a panel: ?open elsewhere is a page open', () => {
     expect(routeAnalyticsForPath('/projects?open=p1')).toEqual(withPanelContext({ route: '/projects', module: 'projects', nav_group: 'delivery', page_type: 'list' }));
+  });
+});
+
+describe('no registered route reports as /unknown (#3584)', () => {
+  /** Registered paths that legitimately have no analytics name. Each needs a reason; add none without one. */
+  const NAMED_EXCEPTIONS: Record<string, string> = {
+    '/*': 'the catch-all 404 page names no screen',
+    '/work-orders/:id/:area': 'each served area has its own named pattern; an area no screen serves stays unknown',
+  };
+
+  const appSource = readFileSync(resolve(__dirname, '../../../App.tsx'), 'utf8');
+  const registered = [...new Set([
+    ...[...appSource.matchAll(/\bpath:\s*'(\/[^']*)'/g)].map((m) => m[1]),
+    ...LIGHT_ROUTE_PATHS,
+  ])];
+
+  it('reads a real list of registered routes', () => {
+    expect(registered.length).toBeGreaterThan(100);
+  });
+
+  it('the three routes the owner flagged are named', () => {
+    for (const path of ['/my', '/finance/receivables/invoices', '/finance/receivables/payments']) {
+      expect(routeAnalyticsForPath(path).route, path).not.toBe('/unknown');
+    }
+  });
+
+  it('every registered route has a name, or is a listed exception', () => {
+    const unnamed = registered
+      .filter((path) => !(path in NAMED_EXCEPTIONS))
+      // A `:param` segment stands for any one value; a sample value stands in for it.
+      .filter((path) => routeAnalyticsForPath(path.replace(/:[A-Za-z]+/g, 'x1')).route === '/unknown');
+    expect(unnamed).toEqual([]);
+  });
+
+  it('a listed exception still needs its entry', () => {
+    const stale = Object.keys(NAMED_EXCEPTIONS).filter((path) => !registered.includes(path));
+    expect(stale).toEqual([]);
   });
 });

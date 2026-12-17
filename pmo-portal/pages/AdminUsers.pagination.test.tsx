@@ -29,6 +29,7 @@ const h = vi.hoisted(() => {
   const state = {
     all: [] as DirectoryUser[],
     isPending: false,
+    placeholder: false,
     isError: false,
     refetch: vi.fn(),
     /** null = unresolved count (must never read as zero). */
@@ -80,7 +81,8 @@ vi.mock('@/src/hooks/useUsers', () => ({
       data: { rows: matched.slice(from, from + input.pageSize), total: matched.length },
       isPending: h.state.isPending,
       isError: h.state.isError,
-      isFetching: false,
+      isFetching: h.state.placeholder,
+      isPlaceholderData: h.state.placeholder,
       refetch: h.state.refetch,
     };
   },
@@ -191,6 +193,7 @@ const openManagerModal = async (email: string) => {
 beforeEach(() => {
   h.state.all = makeUsers(120);
   h.state.isPending = false;
+  h.state.placeholder = false;
   h.state.isError = false;
   h.state.countsOverride = undefined;
   h.state.countsError = false;
@@ -215,6 +218,24 @@ beforeEach(() => {
 });
 
 describe('directory server pagination', () => {
+  it('keeps the previous users and the search box while withholding the old range', () => {
+    h.state.placeholder = true;
+    renderPage(true);
+    expect(dataRowCount()).toBe(50);
+    expect(screen.getByLabelText(/Search users/i)).toBeEnabled();
+    expect(screen.queryByTestId('admin-users-range')).toBeNull();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
+  it('does not report an empty directory when clearing a no-match search', () => {
+    h.state.placeholder = true;
+    h.state.all = [];
+    renderPage();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Search users/i)).toBeEnabled();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
+  });
+
   it('keeps the count while the Administration header owns the page title', () => {
     renderPage(true);
     expect(screen.queryByRole('heading', { name: 'All users' })).not.toBeInTheDocument();

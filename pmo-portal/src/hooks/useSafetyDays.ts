@@ -1,13 +1,11 @@
-import { useContext } from 'react';
-import { QueryClient, QueryClientContext, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AuthContext } from '@/src/auth/AuthContext';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { repositories } from '@/src/lib/repositories';
-import { orgSwitchKey } from '@/src/hooks/useOrgSwitch';
-import { orgSwitchRepository } from '@/src/lib/repositories/orgSwitches';
-import { SERVER_SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import type { SafetyDay, SafetyDetailKind, SafetyListKind } from '@/src/lib/db/safetyDays';
+
+/** The on/off menu hook lives in `useSafetyMenuOn` (#3534) so the rail skips this module's repository. Re-exported here. */
+export { useSafetyMenuOn } from '@/src/hooks/useSafetyMenuOn';
 
 /** #2596 daily safety records hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the safety family. */
 const root = (orgId: string | undefined) => ['safety-days', orgId] as const;
@@ -22,14 +20,6 @@ export const safetyKeys = {
 };
 const repo = () => repositories.safetyDay;
 
-// The menu sits on shared chrome: outside a query provider or a session the safety switch is simply off (no throw, no request).
-const IDLE_CLIENT = new QueryClient();
-/** True only when the organisation switched safety on (the shared switch's cache entry). Unknown (loading, failed, gated) is false. */
-export function useSafetyMenuOn(enabled = true): boolean {
-  const qc = useContext(QueryClientContext);
-  const orgId = useContext(AuthContext)?.currentUser?.org_id;
-  return useQuery({ queryKey: orgSwitchKey(orgId, 'safetyRecords'), queryFn: () => orgSwitchRepository.read('safetyRecords'), enabled: Boolean(orgId) && Boolean(qc) && enabled, ...SERVER_SESSION_QUERY_OPTIONS }, qc ?? IDLE_CLIENT).data === true;
-}
 export function useSafetyList(kind: SafetyListKind, includeArchived = false) {
   return useOrgQuery(['safety-days', 'list', kind, includeArchived], () => repo().listItems(kind, includeArchived));
 }

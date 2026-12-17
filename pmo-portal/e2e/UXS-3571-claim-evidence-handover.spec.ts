@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — creates unique quality, finance and viewer profiles, work order, step, approved document and open claim; deletes every row it owns.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { exactly, pickComboboxOption } from './helpers';
 import { siteRole } from './support/siteRoleJourney';
 import { createBillingFixture, cleanupBilling, type BillingFixture } from './support/billingFixture';
 import { inDays, need, ORG_ID } from './support/jobJourney';
@@ -40,15 +41,16 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     }).select('id').single());
     const claimId = claim.id;
 
-    // The Quality Inspector opens the Orders menu and attaches the approved report to their owned step.
+    // The Quality Inspector opens the Work order menu and attaches the approved report to their owned step.
     await quality.login(page);
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await page.getByRole('link', { name: 'Work order', exact: true }).click();
+    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
     await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
     await openWorkOrderArea(page, 'billing');
     const stepName = `${fixture.documentTitle} quality check`;
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });
     const update = await openRowUpdate(page, stepName);
-    await update.getByRole('combobox', { name: 'Additional document' }).selectOption(fixture.documentId);
+    await pickComboboxOption(update, page, /^Additional document/, exactly(fixture.documentTitle));
     await update.getByRole('button', { name: 'Attach additional document' }).click();
     await expect(update.getByRole('link', { name: fixture.documentTitle })).toBeVisible();
     const stepDocument = must('UXS-3571 attached work-order document', await db.from('work_order_billing_step_documents').select('document_id,attached_by').eq('step_id', stepId).single());
@@ -60,7 +62,8 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
 
     // A base Engineer can read a billing step but cannot attach claim evidence to it.
     await viewer.login(page);
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await page.getByRole('link', { name: 'Work order', exact: true }).click();
+    await page.getByLabel('Search by number, title or project', { exact: true }).fill(fixture.workOrderNumber);
     await page.getByRole('link', { name: new RegExp(`Open ${fixture.workOrderNumber}`) }).click();
     await openWorkOrderArea(page, 'billing');
     await expect(page.getByTestId('wo-billing-step').filter({ hasText: stepName })).toBeVisible({ timeout: 25_000 });

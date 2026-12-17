@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
-import { TextArea, TextField } from '@/src/components/blocks/fields';
+import { NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -174,7 +174,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
         description={
           <div className="space-y-3">
             {decisionContext}
-            <TextField label={t('expenses.confirm.returnAmountLabel', 'Amount returned')} inputMode="decimal" value={returnAmount} onChange={setReturnAmount}
+            <NumberField label={t('expenses.confirm.returnAmountLabel', 'Amount returned')} inputMode="decimal" prefix={claim.currency} value={returnAmount} onChange={setReturnAmount}
               helper={advanceOutstanding !== null
                 ? t('expenses.confirm.returnAmountHelper', 'Up to {{amount}} is outstanding.', { amount: money(advanceOutstanding) })
                 : undefined} />

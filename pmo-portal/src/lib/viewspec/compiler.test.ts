@@ -648,6 +648,24 @@ describe('compileQuerySpec — array filter value token scanning', () => {
   });
 });
 
+describe('compileQuerySpec — optional row limit', () => {
+  const query: QuerySpec = { entity: 'companies', select: ['id'] };
+
+  it.each([NaN, Infinity, 12.5, '12', null])('rejects invalid stored limit %s', (limit) => {
+    const spec = { ...query, limit } as QuerySpec;
+    expect(() => compileQuerySpec(spec, CTX)).toThrow(expect.objectContaining({ code: 'INVALID_LIMIT' }));
+  });
+
+  it.each([1, 500])('preserves valid explicit limit %s', (limit) => {
+    expect(compileQuerySpec({ ...query, limit }, CTX).limit).toBe(limit);
+  });
+
+  it('keeps the missing limit and aggregate default distinct', () => {
+    expect(compileQuerySpec(query, CTX)).not.toHaveProperty('limit');
+    expect(compileQuerySpec({ ...query, groupBy: 'type' }, CTX).limit).toBe(500);
+  });
+});
+
 // ── compileCompositionSpec (FR-VR-010..014, AC-VR-011) ───────────────────────
 
 import { compileCompositionSpec } from './compiler';
@@ -723,6 +741,23 @@ describe('compileCompositionSpec', () => {
     const panels = compileCompositionSpec(spec, BASE_CTX);
     expect(panels[0].layout).toEqual({ colSpan: 2 });
     expect(panels[0].props).toEqual({ icon: 'doc', tone: 'blue', label: 'Total CV' });
+  });
+
+  it.each([NaN, '2', null, 2.5, 0, 5])('rejects invalid column span %s when writing but preserves reads', (colSpan) => {
+    const spec = {
+      version: 1,
+      panels: [{ ...VALID_PANEL_SPEC, layout: { colSpan, rowSpan: 2 } }],
+    } as CompositionSpec;
+    expect(compileCompositionSpec(spec, BASE_CTX)[0].layout).toEqual({ colSpan, rowSpan: 2 });
+    expect(() => compileCompositionSpec(spec, BASE_CTX, 'write')).toThrow(
+      expect.objectContaining({ code: 'INVALID_COLUMN_SPAN', detail: expect.stringContaining('p1') }),
+    );
+  });
+
+  it.each([undefined, 1, 4])('retains optional and valid column span %s when writing', (colSpan) => {
+    const layout = colSpan === undefined ? { rowSpan: 2 } : { colSpan, rowSpan: 2 };
+    const spec: CompositionSpec = { version: 1, panels: [{ ...VALID_PANEL_SPEC, layout }] };
+    expect(compileCompositionSpec(spec, BASE_CTX, 'write')[0].layout).toEqual(layout);
   });
 
   it('AC-VR-011: fails fast on the first invalid panel (fail-fast, FR-VR-013)', () => {

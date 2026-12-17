@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/shadcn/button';
-import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { Badge } from '@/src/components/reui/badge';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
-  useAssignEquipmentToWorkOrder, useEquipmentAssetPages, useUnassignEquipmentFromWorkOrder, useWorkOrderEquipment,
+  useAssignEquipmentToWorkOrder, useUnassignEquipmentFromWorkOrder, useWorkOrderEquipment,
 } from '@/src/hooks/useEquipment';
+import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderEquipmentRow } from '@/src/lib/db/equipment';
 import { clientPassBadgeVariant, clientPassLabel } from '../equipment/clientPass';
@@ -25,8 +25,6 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
   const viewOnly = realRole !== effectiveRole;
   const canWrite = may('edit', 'equipmentAsset', { record: { viewOnly } }) && workOrderStatus !== 'Cancelled';
   const q = useWorkOrderEquipment(workOrderId);
-  // Only a writer needs the picker's list; a reader's tab skips that read.
-  const assets = useEquipmentAssetPages({ enabled: canWrite });
   const assign = useAssignEquipmentToWorkOrder();
   const unassign = useUnassignEquipmentFromWorkOrder();
   const headingId = React.useId();
@@ -37,12 +35,7 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
   const title = t('equipment.title', 'Equipment on this work order');
   const rows = useMemo(() => q.data?.rows ?? [], [q.data]);
   // A machine already live on the order is not offered again (the database refuses a duplicate, too).
-  const options = useMemo(() => {
-    const taken = new Set(rows.map((row) => row.asset_id));
-    return (assets.data?.pages.flatMap((page) => page.rows) ?? [])
-      .filter((asset) => !taken.has(asset.id))
-      .map((asset) => ({ value: asset.id, label: `${asset.code} · ${asset.name}` }));
-  }, [assets.data, rows]);
+  const takenIds = useMemo(() => rows.map((row) => row.asset_id), [rows]);
 
   const fail = (err: unknown) => {
     const { headline, detail } = classifyMutationError(err);
@@ -71,22 +64,15 @@ export const WorkOrderEquipmentSection: React.FC<{ workOrderId: string; workOrde
         <h2 id={headingId} className="min-w-0 flex-[1_1_auto] text-group font-semibold text-foreground">{title}</h2>
         {canWrite && (
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-control">
-              <span className="text-muted-foreground">{t('equipment.pick', 'Machine to put on this work order')}</span>
-              <NativeSelect size="sm" value={picked ?? ''} onChange={(e) => setPicked(e.target.value || null)}>
-                <option value="">{t('equipment.choose', 'Choose a machine')}</option>
-                {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </NativeSelect>
-            </label>
+            <div className="w-64">
+              <AssetSearchField label={t('equipment.pick', 'Machine to put on this work order')}
+                module="workOrders"
+                value={picked} noneLabel={t('equipment.choose', 'Choose a machine')}
+                excludeIds={takenIds} onChange={(assetId) => setPicked(assetId)} />
+            </div>
             <Button size="sm" variant="outline" onClick={() => void putOn()} disabled={!picked || assign.isPending}>
               {t('equipment.putOn', 'Put on order')}
             </Button>
-            {/* The register pages at 200: a machine past the loaded pages is offered once they arrive, never silently missing. */}
-            {assets.hasNextPage && (
-              <Button size="sm" variant="ghost" onClick={() => void assets.fetchNextPage()} disabled={assets.isFetchingNextPage}>
-                {t('equipment.more', 'Load more machines')}
-              </Button>
-            )}
           </div>
         )}
       </div>

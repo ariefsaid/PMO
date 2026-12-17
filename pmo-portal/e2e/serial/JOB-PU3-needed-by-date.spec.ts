@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — sets the org-wide material-request approval chain and cut-off (cleared) that every material-request journey reads.
 /** JOB-PU3 — a requester cannot send a request with no needed-by date; with one it is saved and the approver sees the date. */
 import { test, expect } from '@playwright/test';
-import { signIn, pickComboboxOption } from '../helpers';
+import { signIn, pickComboboxOption, exactly } from '../helpers';
 import { inDays } from '../support/jobJourney';
 import { mrqSetup, sendForApproval } from '../support/mrqJobFixture';
 import { SEED_PROJECT_NAME } from '../support/stockFixture';
@@ -16,7 +16,7 @@ test('JOB-PU3 a request without a needed-by date is refused; with one it is save
   await page.goto('/material-requests/new');
   await pickComboboxOption(page, page, /^project/i, new RegExp(SEED_PROJECT_NAME));
   await pickComboboxOption(page, page, /^work order/i, new RegExp(wo.wo_number));
-  await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+  await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
   await page.getByLabel(/^quantity/i).fill('2');
 
   const neededBy = page.getByLabel(/needed by/i);

@@ -15,9 +15,17 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1' } }) }));
 vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Project one', short_name: 'North' }], isPending: false, isError: false, refetch: vi.fn() }) }));
+const projectRows = vi.hoisted(() => [{ id: 'p1', name: 'Contractual Project one', short_name: 'North Terminal' }]);
+vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: projectRows, status: 'ready', onQueryChange: vi.fn(), onOpenChange: vi.fn(), onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectIdentities', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useProjectIdentities')>()), useProjectIdentityById: (id?: string) => ({ data: projectRows.find((r) => r.id === id) ?? null, isError: false, isFetching: false, refetch: vi.fn() }) }));
+import { pickOption } from '@/src/test/pickCombobox';
+const pickProject = (id: string) => pickOption(screen.getByRole('combobox', { name: 'Project' }), id === 'p1' ? /North Terminal/ : /Project two/);
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: () => ({ data: { rows: [] } }), useExpenseClaimMutations: () => ({ create: { mutateAsync: vi.fn() }, addLine: { mutateAsync: vi.fn() }, transition: { mutateAsync: vi.fn() } }) }));
-vi.mock('@/src/hooks/useImprest', () => ({ useImprestFloatChoices: () => ({ data: [] }), useImprestProcurementLimit: () => ({ data: null }), useSetClaimFloat: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock('./expenses/ExpenseFloatField', () => ({ ExpenseFloatCombobox: () => null }));
+vi.mock('./expenses/useExpenseFloatSearch', () => ({
+  useExpenseFloatSearch: () => ({ selectedFloat: null, eligibleFloatId: '' }),
+}));
+vi.mock('@/src/hooks/useImprest', () => ({ useImprestProcurementLimit: () => ({ data: null }), useSetClaimFloat: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'ready', retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseCapture', () => ({ useExpenseCapture: () => ({ capture: h.capture, cleanupUnlinkedAttachment: vi.fn(), recovery: null }) }));
@@ -41,17 +49,17 @@ const renderPage = () => render(<MemoryRouter initialEntries={['/expenses/new']}
 describe('AC-SCWO-011 claim form carries the work order and discipline', () => {
   beforeEach(() => { vi.clearAllMocks(); h.capture.mockResolvedValue('claim-1'); h.attribute.mockResolvedValue(undefined); });
 
-  it('offers no work-order pickers until a project is chosen, then offers them for that project', () => {
+  it('offers no work-order pickers until a project is chosen, then offers them for that project', async () => {
     renderPage();
     expect(screen.queryByRole('button', { name: 'pick work order' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
+    await pickProject('p1');
     expect(screen.getByRole('button', { name: 'pick work order' })).toHaveAttribute('data-project', 'p1');
   });
 
   it('names the picked work order and discipline on the saved claim, through the one attribution path', async () => {
     renderPage();
     fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Cable ties' } });
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
+    await pickProject('p1');
     fireEvent.click(screen.getByRole('button', { name: 'pick work order' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(h.attribute).toHaveBeenCalledWith('expense_claim', 'claim-1', { workOrderId: 'wo-1', disciplineId: 'disc-1' }));
@@ -63,7 +71,7 @@ describe('AC-SCWO-011 claim form carries the work order and discipline', () => {
     h.attribute.mockRejectedValue(new AttributionRefusedError({ message: 'COST_WO_CANCELLED: the work order is cancelled' }, 'claim-1'));
     renderPage();
     fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Cable ties' } });
-    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
+    await pickProject('p1');
     fireEvent.click(screen.getByRole('button', { name: 'pick work order' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Saved, but the work order or discipline was not set')).toBeInTheDocument();

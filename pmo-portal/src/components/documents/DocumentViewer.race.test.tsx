@@ -4,13 +4,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DocumentViewerProvider } from './DocumentViewerProvider';
 import { useDocumentViewer } from './viewerContext';
 import { PreviewFailure, type PreviewResult } from './types';
 import { deferred, renderViewer, target } from './testkit';
 import { Harness } from './Harness';
 
+// The viewer dialog loads on first open (#3534); warm the cold import so it is not inside a 1 s findBy.
+beforeAll(async () => { await import('./DocumentViewer'); }, 60_000);
 afterEach(() => vi.useRealTimers());
 
 describe('document-preview AC-006 the viewer state machine', () => {

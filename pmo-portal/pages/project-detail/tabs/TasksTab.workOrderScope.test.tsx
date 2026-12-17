@@ -10,6 +10,8 @@ import { AfterFirstDataContext } from '@/src/components/shell/afterFirstDataCont
 
 const h = vi.hoisted(() => ({
   tasks: [] as TaskWithRefs[],
+  readFailed: false,
+  refetch: vi.fn(),
   createMutate: vi.fn(),
   role: 'Project Manager' as string,
   userId: 'u-pm',
@@ -19,10 +21,10 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/src/hooks/useTasks', () => ({
   useTasks: () => ({
-    data: h.tasks,
+    data: h.readFailed ? undefined : h.tasks,
     isPending: false,
-    isError: false,
-    refetch: vi.fn(),
+    isError: h.readFailed,
+    refetch: h.refetch,
     related: {
       groups: [],
       orders: [
@@ -114,6 +116,8 @@ const renderScoped = () =>
 
 describe('#3282 TasksTab workOrderId scope', () => {
   beforeEach(() => {
+    h.readFailed = false;
+    h.refetch.mockClear();
     h.role = 'Project Manager';
     h.userId = 'u-pm';
     h.canLinkWo = true;
@@ -124,6 +128,25 @@ describe('#3282 TasksTab workOrderId scope', () => {
       makeTask({ id: 't3', name: 'WO2 Hidden', work_order_id: 'w2', assignee_id: 'u-pm' }),
       makeTask({ id: 't4', name: 'No WO Hidden', work_order_id: null, assignee_id: 'u-pm' }),
     ];
+  });
+
+  it('keeps the task count unknown when the list cannot be read', async () => {
+    h.readFailed = true;
+    renderScoped();
+    expect(screen.getByText(/load tasks/i).closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.queryByText('0 tasks')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing 0 of 0/)).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All tasks' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: /Retry/i }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a real zero only when a successful lookup found no tasks', () => {
+    h.tasks = [];
+    renderScoped();
+    expect(screen.getByText('0 tasks')).toBeInTheDocument();
+    expect(screen.getByText('No tasks yet')).toBeInTheDocument();
   });
 
   it('loads assignee options after the task list, or immediately when a task form opens', async () => {

@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,6 @@ import { getWorkOrderSiteLocation } from '@/src/lib/db/dsrStockIssue';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Action } from '@/src/auth/policy';
 import { useClientRequisitionMutations, useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
-import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { rollupClientRequisitions, rollupEvents, type CsrLineFigures } from '@/src/lib/clientRequisitionRollup';
@@ -24,7 +24,8 @@ import type { ClientRequisitionLineRow, ClientRequisitionRow, ClientRequisitionS
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { OwnerMaterialPipeline } from './OwnerMaterialPipeline';
 import { PickupDialog, ReleaseDialog, RequisitionFormDialog, ReservationDialog, SchedulePickupDialog, type RequisitionDraftLine } from './ClientMaterialDialogs';
-import { useSubmitError, type Option } from './clientMaterialText';
+import { useSubmitError } from './clientMaterialText';
+import type { WarehouseChoice } from '@/src/components/stock/WarehouseField';
 
 interface Props {
   workOrderId: string;
@@ -32,8 +33,6 @@ interface Props {
   projectId: string;
   /** The work order's status: a Closed or Cancelled work order takes no new requisition. */
   workOrderStatus: string;
-  /** The work order's allocation rows as "item code - description" options (optional link of a line to a contract line). */
-  allocationOptions: Option[];
 }
 
 const STATUS_VARIANT: Record<ClientRequisitionStatus, StatusVariant> = { draft: 'draft', open: 'progress', cancelled: 'neutral' };
@@ -65,7 +64,7 @@ export const ClientMaterialSection: React.FC<Props> = (props) => (
   </>
 );
 
-const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus, allocationOptions }) => {
+const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumber, projectId, workOrderStatus }) => {
   const { t } = useTranslation('workOrders');
   const { t: tAll } = useTranslation();
   const submitError = useSubmitError();
@@ -77,14 +76,14 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const q = useWorkOrderClientMaterial(workOrderId);
   const m = useClientRequisitionMutations();
   const maySchedule = !viewOnly && !isLightAccount(currentUser) && may('create', 'task');
-  const people = useAssignableProfiles({ enabled: maySchedule });
   const toast = useOptionalToast();
   const tags = useStockTags();
   const zeroCostTagIds = useMemo(() => (tags.data ?? []).filter((tg) => tg.zero_cost).map((tg) => tg.id), [tags.data]);
   const zeroCostTagSet = useMemo(() => new Set(zeroCostTagIds), [zeroCostTagIds]);
+  const itemsEnabled = zeroCostTagIds.length > 0;
   const items = useStockItems(
     { tagIds: zeroCostTagIds, limit: 1000 },
-    { enabled: Boolean(tags.data) && zeroCostTagIds.length > 0 },
+    { enabled: itemsEnabled },
   );
   const units = useStockUnits();
   const warehouses = useStockWarehouses();
@@ -99,11 +98,21 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const figuresByLine = useMemo(() => new Map(rollupClientRequisitions(data?.lines ?? [], sums).lines.map((f) => [f.lineId, f])), [data?.lines, sums]);
 
   // Items offered on the form: only those whose tag is zero-cost (the organisation names the tag; the rule is the flag).
-  const unitCode = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.code])), [units.data]);
-  const formItems = useMemo(
-    () => (items.data ?? []).filter((i) => i.tag_id && zeroCostTagSet.has(i.tag_id)).map((i) => ({ id: i.id, code: i.code, name: i.name, unit: unitCode.get(i.unit_id) ?? '' })),
-    [items.data, zeroCostTagSet, unitCode],
-  );
+  // The eligible tags come from a read: until it ends (or when it fails) the picker offers nothing; an empty set is a real empty result.
+  const { isError: tagsError, isPending: tagsPending, refetch: tagsRefetch } = tags;
+  const scope = useMemo(() => ({ tagIds: zeroCostTagIds, status: tagsError ? 'error' as const : tagsPending ? 'loading' as const : 'ready' as const, onRetry: () => void tagsRefetch() }), [zeroCostTagIds, tagsError, tagsPending, tagsRefetch]);
+
+  const tagRetry = lookupRecovery(tags);
+  const itemRetry = lookupRecovery(items);
+  const unitRetry = lookupRecovery(units);
+  const choices = {
+    loading: tags.isPending || (itemsEnabled && items.isPending) || units.isPending,
+    failures: [
+      ...(tagRetry.visible ? [{ key: 'tags' as const, onRetry: tagRetry.button.onClick, retrying: tagRetry.retrying }] : []),
+      ...(itemsEnabled && itemRetry.visible ? [{ key: 'items' as const, onRetry: itemRetry.button.onClick, retrying: itemRetry.retrying }] : []),
+      ...(unitRetry.visible ? [{ key: 'units' as const, onRetry: unitRetry.button.onClick, retrying: unitRetry.retrying }] : []),
+    ],
+  };
 
   // Receiving locations: site, yard and staging locations of this project; a keeper offers the ones they keep, an Admin all.
   const projectLocations = useMemo(
@@ -121,9 +130,9 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   // Only an Admin may record a pickup without keeping the location (the policy's keeper test fails for them): any location of the project.
   const isKeeper = projectLocations.some((w) => mine.keeps(w.id));
   const isAdmin = may('recordPickup', 'clientRequisition', { currentUserId: userId, record: { status: 'open', isKeeper: false, viewOnly } });
-  const pickupLocations: Option[] = projectLocations
+  const pickupLocations: WarehouseChoice[] = projectLocations
     .filter((w) => isAdmin || mine.keeps(w.id))
-    .map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
+    .map((w) => ({ id: w.id, code: w.code, name: w.name, project_id: w.project_id }));
 
   const takeoffDescriptor = useMemo(() => makeClientTakeoffImportDescriptor({
     workOrderId,
@@ -149,7 +158,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
     </>
   ) : undefined;
 
-  if (q.isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
+  if (q.isPending) return <RecordSection title={title}><ListState variant="loading" rows={1} className="py-0" /></RecordSection>;
   if (q.isError || !data) {
     return <RecordSection title={title}><ListState variant="error" title={t('clientMaterial.error', "Couldn't load the client material")} onRetry={() => void q.refetch()} /></RecordSection>;
   }
@@ -157,7 +166,8 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const draftInitial = (r: ClientRequisitionRow): { clientReference: string; lines: RequisitionDraftLine[] } => ({
     clientReference: r.clientReference ?? '',
     lines: data.lines.filter((l) => l.requisitionId === r.id).map((l) => ({
-      stockItemId: l.itemId, takeoff: l.takeoffQuantity, requested: l.requestedQuantity === l.takeoffQuantity ? '' : l.requestedQuantity, allocationId: l.workOrderLineId ?? '',
+      stockItemId: l.itemId, itemLabel: l.unit ? `${l.itemCode} · ${l.itemName} (${l.unit})` : `${l.itemCode} · ${l.itemName}`,
+      takeoff: l.takeoffQuantity, requested: l.requestedQuantity === l.takeoffQuantity ? '' : l.requestedQuantity, allocationId: l.workOrderLineId ?? '',
     })),
   });
 
@@ -263,12 +273,12 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
 
       {dialog?.kind === 'new' && (
         <RequisitionFormDialog title={t('clientMaterial.form.newTitle', 'New client requisition')} submitLabel={t('clientMaterial.form.create', 'Create requisition')}
-          items={formItems} allocationOptions={allocationOptions} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
+          scope={scope} workOrderId={workOrderId} choices={choices} initial={{ clientReference: '', lines: [] }} onClose={() => setDialog(null)}
           onSave={(v) => m.create.mutateAsync({ workOrderId, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })), clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'edit' && (
         <RequisitionFormDialog title={t('clientMaterial.form.editTitle', 'Edit client requisition')} submitLabel={t('clientMaterial.form.save', 'Save changes')}
-          items={formItems} allocationOptions={allocationOptions} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
+          scope={scope} workOrderId={workOrderId} choices={choices} initial={draftInitial(dialog.requisition)} onClose={() => setDialog(null)}
           onSave={(v) => m.updateDraft.mutateAsync({ id: dialog.requisition.id, clientReference: v.clientReference, lines: v.lines.map((l) => ({ ...l })) })} />
       )}
       {dialog?.kind === 'reserve' && (
@@ -276,7 +286,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
           onSave={(v) => m.recordReservation.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'schedule' && (
-        <SchedulePickupDialog people={(people.data ?? []).filter((p) => p.status === 'active' && p.built_in_role === 'storekeeper').map((p) => ({ value: p.id, label: p.full_name }))} onClose={() => setDialog(null)}
+        <SchedulePickupDialog onClose={() => setDialog(null)}
           onSave={(date, assigneeId, onCreated, taskId) => m.schedulePickup.mutateAsync({ requisitionId: dialog.requisition.id, projectId, number: dialog.requisition.number, workOrderNumber, date, assigneeId, onCreated, taskId, taskName: t('clientMaterial.schedule.task', 'Collect client material {{number}}', { number: dialog.requisition.number }) })} />
       )}
       {dialog?.kind === 'release' && (

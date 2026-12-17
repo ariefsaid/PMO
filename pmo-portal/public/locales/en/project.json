@@ -354,6 +354,7 @@
         "subtitle": "A claim becomes one invoice. Attach the evidence before raising it.",
         "recoverRest": "Recover the rest of the down payment with this claim",
         "scope": "Bills",
+        "scopeNoun": "work order",
         "scopeContract": "Lines with no work order",
         "title": "New billing claim",
         "prefill": "Start from the {{month}} assessment",
@@ -397,7 +398,8 @@
         "title": "Attach billing evidence",
         "revision": "rev {{revision}}",
         "earlier": "Used on earlier claims of this work order",
-        "document": "Evidence document"
+        "document": "Evidence document",
+        "documentNoun": "document"
       },
       "stages": {
         "title": "Billing stages",
@@ -888,6 +890,8 @@
       "doneManaging": "Done",
       "manage": "Update phases",
       "error": "Couldn't load the phase timeline",
+      "tasksError": "Couldn't load task counts. Phase progress is shown without them.",
+      "tasksPending": "Counting phase tasks…",
       "empty": "No phases yet. Add phases to track delivery progress.",
       "openTimeline": "Open timeline",
       "phasesDone": "{{done}} of {{total}} phases complete",
@@ -1206,6 +1210,7 @@
     },
     "tasks": {
       "selectTask": "Select task {{name}}",
+      "unnamedPerson": "Unnamed person",
       "form": {
         "inactive": "Inactive",
         "noAssignees": "No assignable people are available. Add or activate a user in Administration.",
@@ -1235,6 +1240,7 @@
         "chooseStatus": "Choose a status",
         "assigneeLabel": "Assignee for selected tasks",
         "chooseAssignee": "Choose an assignee",
+        "searchPeople": "Search people…",
         "dueDateLabel": "Due date for selected tasks",
         "clearDueDate": "Clear due date",
         "archiveHelp": "Archive {{count}} active selected tasks.",
@@ -1404,12 +1410,14 @@
         "all": "All tasks"
       },
       "searchContains": "contains",
-      "taskCount": "{{count}} tasks",
+      "taskCount_one": "{{count}} task",
+      "taskCount_other": "{{count}} tasks",
       "selectAll": "Select all tasks",
       "statusTabs": "Tasks by status",
       "settings": "Settings",
       "columns": "Columns",
-      "showing": "Showing {{shown}} of {{total}} tasks"
+      "showing_one": "Showing {{shown}} of {{total}} task",
+      "showing_other": "Showing {{shown}} of {{total}} tasks"
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",
@@ -1531,6 +1539,7 @@
       "title": "Approver by step",
       "intro": "Pin a step to one person on this project. With no pin, anyone with the step's role can decide it.",
       "anyone": "Anyone with the role",
+      "unnamed": "Unnamed person",
       "pinnedTo": "Pinned to {{name}}",
       "unpinned": "Any {{role}}",
       "save": "Save",

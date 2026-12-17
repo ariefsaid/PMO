@@ -35,7 +35,9 @@
       "empty": "Belum ada data",
       "allRowsLoaded": "Semua data sudah dimuat",
       "rowActions": "Tindakan baris",
-      "resizeColumn": "Ubah lebar kolom {{column}}"
+      "resizeColumn": "Ubah lebar kolom {{column}}",
+      "scrollLeft": "Gulir kolom ke kiri",
+      "scrollRight": "Gulir kolom ke kanan"
     }
   },
   "listPage": {
@@ -43,12 +45,20 @@
     "showingLoaded": "Menampilkan {{from}} sampai {{to}} dari {{total}} yang dimuat",
     "loadedEntityCount": "{{count}} {{entity}} dimuat, masih ada lainnya",
     "moreAvailable": "Ada entri lainnya",
+    "singleResult": "1 hasil",
+    "matchesOf_one": "{{count}} dari {{total}} sesuai pencarian",
+    "matchesOf_other": "{{count}} dari {{total}} sesuai pencarian",
+    "searchResults": "{{count}} hasil",
+    "updatingResults": "Memperbarui hasil…",
+    "loadingNext": "Memuat halaman berikutnya…",
     "groupBy": "Kelompokkan berdasarkan",
     "none": "Tidak ada",
     "rowsPerPage": "Baris per halaman",
     "noGrouping": "Tanpa pengelompokan",
     "searchPlaceholder": "Cari…",
     "searchAria": "Cari di daftar ini",
+    "noMatches": "Tidak ada yang cocok dengan pencarian atau filter saat ini.",
+    "clearSearchAndFilters": "Hapus pencarian dan filter",
     "groupNone": "Tanpa kelompok"
   },
   "pageSave": {

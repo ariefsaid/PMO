@@ -21,7 +21,7 @@ export interface DsrStockStatus {
   state: DsrStockState; reason: string | null; occurredOn: string | null; reversed: boolean; location: string | null;
   documentNumber: string | null; lines: DsrStockLine[];
 }
-export interface SiteLocationOption { id: string; name: string; kind: string }
+export interface SiteLocationOption { id: string; code: string; name: string; kind: string }
 
 const OFF: DsrStockSettings = { enabled: false, items: 'all' };
 const FLAGGED: DsrStockLineState[] = ['short', 'no_location', 'no_work_item', 'failed'];
@@ -81,7 +81,7 @@ export async function listDsrStockFlags(reportIds: string[]): Promise<Set<string
 }
 
 export async function listSiteLocations(projectId: string): Promise<SiteLocationOption[]> {
-  return fetchAllPages<SiteLocationOption>((from, to) => supabase.from('stock_warehouses').select('id, name, kind').eq('project_id', projectId)
+  return fetchAllPages<SiteLocationOption>((from, to) => supabase.from('stock_warehouses').select('id, code, name, kind').eq('project_id', projectId)
     .in('kind', ['site', 'yard', 'staging']).is('archived_at', null).order('name').order('id').range(from, to));
 }
 export async function getWorkOrderSiteLocation(workOrderId: string): Promise<string | null> {

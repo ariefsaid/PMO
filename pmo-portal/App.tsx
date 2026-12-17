@@ -1,4 +1,4 @@
-import { TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage, ExecutiveDashboard,
+import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage, ExecutiveDashboard,
   Projects, ProjectNew, ProjectDetail, SalesPipeline, ProcurementPage, ProcurementDetails, ProcurementCreate,
   TimesheetsPage, TimesheetReviewPage, ImprestFloatsPage, WorkOrdersPage, WorkOrderDetailPage,
   ImprestFloatDetailPage, MaterialRequestsPage, MaterialRequestNewPage, MaterialRequestDetailPage,
@@ -53,10 +53,8 @@ import { AnalyticsProvider } from '@/src/lib/analytics';
 import { ImpersonationBanner } from '@/src/auth/ImpersonationBanner';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOperatorMembership } from '@/src/auth/useIsOperator';
-import LoginPage from '@/src/auth/LoginPage';
 import {
   AppShell,
-  Rail,
   ContextBar,
   PhoneNavBar,
   LegacyHomeRedirect,
@@ -77,7 +75,7 @@ import { roleHasCapability } from '@/src/auth/builtInRoles';
 import { UserRole } from './types';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { TOOLTIP_OPEN_DELAY_MS } from '@/src/components/blocks/Tooltip';
+import { TOOLTIP_OPEN_DELAY_MS } from '@/src/components/blocks/tooltipDelay';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
 import { EnvBadge } from '@/src/components/EnvBadge';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
@@ -96,15 +94,16 @@ import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
 import { useAgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import { AssistantPanelSlot } from '@/src/components/panel/AssistantPanelSlot';
-import { FeedbackWidget } from '@/src/components/feedback/FeedbackWidget';
-import { SurveyHost } from '@/src/components/feedback/SurveyHost';
 import { useAssistantHotkey } from '@/src/hooks/useAssistantHotkey';
 // ADR-0056: seeds the fail-closed task-write ownership cache load-on-auth (mounted once in Shell).
 // ADR-0045 §3: live context (route/entity/selection) source for agent runs.
 import { AgentContextProvider } from '@/src/lib/agent/context/AgentContextProvider';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
-import { AccountMenu } from '@/src/components/shell/AccountMenu';
+import { DeferredAccountMenu } from '@/src/components/shell/DeferredAccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
+import { RailSlot } from '@/src/components/shell/RailSlot';
+import { DeferredFeedbackWidget } from '@/src/components/shell/DeferredFeedbackWidget';
+import { DeferredSurveyHost } from '@/src/components/shell/DeferredSurveyHost';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
@@ -113,6 +112,9 @@ import { usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
 //    #1834 fires it on nav-link hover/focus/pointerdown and on route entry, so
 //    the chunk downloads in parallel with the route's data instead of after it) ─
+// AppShell mounts the rail on wide signed-in screens and on drawer open elsewhere.
+// Starting this import at module load would also fetch the rail on public and light-account routes.
+const LazyRail = lazyWithPreload(() => import('@/src/components/shell/Rail').then((m) => ({ default: m.Rail })));
 // Perf: the palette and cmdk are needed only once ⌘K / Search is first used. Own chunk, mounted on first open, then kept mounted.
 const CommandPaletteHost = lazyWithPreload(() => import('@/src/components/shell/CommandPaletteHost').then((m) => ({ default: m.CommandPaletteHost })));
 interface RouteDataContext {
@@ -520,42 +522,9 @@ export const AppRoutes: React.FC = React.memo(function AppRoutes() {
 });
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
-/**
- * #3041: the palette is its own chunk. Once the opening screen's data has settled, fetch it on the person's first sign of presence
- * (pointer, touch, scroll or key) or after a long quiet, whichever is first, and only when the browser is idle. The download never
- * competes with the first screen on a slow link, and the shortcut still finds the chunk ready. (If the shortcut itself is first,
- * opening the palette starts the same download.)
- */
-const PALETTE_PREFETCH_QUIET_MS = 8000;
-const PALETTE_PRESENCE_EVENTS = ['pointermove', 'pointerdown', 'touchstart', 'scroll', 'keydown'] as const;
-const PalettePrefetch: React.FC = () => {
-  const settled = useAfterFirstData();
-  useEffect(() => {
-    if (!settled) return;
-    let idle: number | undefined;
-    let done = false;
-    const warm = () => { void CommandPaletteHost.preload(); };
-    const start = () => {
-      if (done) return;
-      done = true;
-      cleanupListeners();
-      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 5000 });
-      else warm();
-    };
-    const cleanupListeners = () => {
-      for (const type of PALETTE_PRESENCE_EVENTS) window.removeEventListener(type, start, true);
-      window.clearTimeout(timer);
-    };
-    for (const type of PALETTE_PRESENCE_EVENTS) window.addEventListener(type, start, { capture: true, passive: true, once: true });
-    const timer = window.setTimeout(start, PALETTE_PREFETCH_QUIET_MS);
-    return () => {
-      done = true;
-      cleanupListeners();
-      if (idle !== undefined) window.cancelIdleCallback(idle);
-    };
-  }, [settled]);
-  return null;
-};
+// #3041: the palette chunk loads when the person first reaches for it: the shortcut or the search button opens it, and hovering or focusing
+// the search button starts the same download early. No global pointer, key or timer prefetch runs on the opening screen.
+const warmPalette = () => { void CommandPaletteHost.preload(); };
 
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
@@ -678,7 +647,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   // Stable callbacks/elements so the memoised Rail and ContextBar skip shell re-renders.
   const closeRail = useCallback(() => setRailOpen(false), []);
   const toggleRail = useCallback(() => setRailOpen((v) => !v), []);
-  const feedbackWidget = useMemo(() => <FeedbackWidget />, []);
+  const feedbackWidget = useMemo(() => <DeferredFeedbackWidget />, []);
   const assistantPanel = useMemo(() => <AssistantPanelSlot open={assistantOpen} />, [assistantOpen]);
 
   // Breadcrumb derives from the ROUTE (URL is the source of truth) — no tab
@@ -850,7 +819,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   return (
     <>
       {/* ShellChrome already sits inside Shell's AfterFirstData gate, so the prefetch reads the same settled state. */}
-      <PalettePrefetch />
       <AppShell
         phoneNav={
           <PhoneNavBar
@@ -859,9 +827,10 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
             moreOpen={railOpen}
           />
         }
-        drawerActions={<AccountMenu showIdentity />}
+        drawerActions={<DeferredAccountMenu showIdentity />}
         rail={
-          <Rail
+          <RailSlot
+            source={LazyRail}
             onNavigate={closeRail}
             onPreloadHref={preloadOnIntent}
             railActiveOverride={railActiveOverride}
@@ -876,6 +845,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
           <ContextBar
             breadcrumb={breadcrumb}
             onOpenPalette={openPalette}
+            onWarmPalette={warmPalette}
             onOpenMore={toggleRail}
             moreOpen={railOpen}
             beforeBell={feedbackWidget}
@@ -890,7 +860,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       >
         <AppRoutes />
       </AppShell>
-      <SurveyHost />
+      <DeferredSurveyHost />
       {(paletteOpen || paletteSeen) && (
         <Suspense fallback={null}>
           <CommandPaletteHost

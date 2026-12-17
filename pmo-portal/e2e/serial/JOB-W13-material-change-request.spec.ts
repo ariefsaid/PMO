@@ -7,6 +7,7 @@ import { cleanupAll, need, ok, ORG_ID, projectWithWorkOrders, runId, serviceClie
 import { roleJobUser } from '../support/roleJobUser';
 import { makeItem, makeWarehouse, runSuffix, userClient } from '../support/stockFixture';
 import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
+import { pickComboboxOption, exactly } from '../helpers';
 
 // Serial lane (#3417): the chain is org-wide, so the journey puts the prior chain back afterwards.
 let restoreChain: (() => Promise<void>) | undefined;
@@ -62,7 +63,7 @@ test('JOB-W13 the requester asks 120 against a plan of 100 with a reason and it 
     await page.goto('/material-requests/new');
     await pick(page, /^project/i, `JOBW13-${sfx} project`);
     await pick(page, /^work order/i, `${wo.number} · ${wo.title}`);
-    await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
+    await pickComboboxOption(page, page, /^item/i, exactly(item.name), item.code);
     await page.getByLabel(/^quantity/i).fill('120');
     await expect(page.getByTestId('mrq-plan')).toContainText('Over plan');
     await expect(page.getByTestId('mrq-plan')).toContainText('100');

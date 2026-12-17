@@ -10,7 +10,9 @@ const { expenseClaim } = vi.hoisted(() => ({
     routes: vi.fn(), aging: vi.fn(), agingTotals: vi.fn(), count: vi.fn(), page: vi.fn(),
   },
 }));
+const ownReads = vi.hoisted(() => ({ floats: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { expenseClaim } }));
+vi.mock('@/src/lib/repositories/expenseClaims', () => ({ ownAdvanceReads: ownReads }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 
 import { expenseClaimsAwaitingKey, useExpenseClaims, useExpenseClaimPages, useExpenseClaimMutations, useExpenseClaimsAwaitingDecision, useOwnExpenseAdvances, useExpenseAdvanceAgingTotals, EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
@@ -105,6 +107,30 @@ describe('AC-EXP-062 advance aging reads', () => {
     const { result } = renderHook(() => useOwnExpenseAdvances(), { wrapper: wrap(client) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(expenseClaim.aging).toHaveBeenCalledWith({ claimantId: 'u1' });
+  });
+  it('with floats the own-advance read adds each advance\'s own float (null = off-float, absent = unknown), as one query', async () => {
+    const row = (advanceId: string) => ({ advanceId, claimNumber: advanceId, currency: 'IDR', outstanding: 1 });
+    expenseClaim.aging.mockResolvedValue({ rows: [row('a1'), row('a2'), row('a3')], truncated: false });
+    ownReads.floats.mockResolvedValue(new Map<string, string | null>([['a1', 'f1'], ['a2', null]]));
+    const client = fresh();
+    const { result } = renderHook(() => useOwnExpenseAdvances({ withFloat: true }), { wrapper: wrap(client) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(ownReads.floats).toHaveBeenCalledWith('u1', ['a1', 'a2', 'a3']);
+    expect(result.current.data?.rows.map((r) => [r.advanceId, (r as { floatId?: string | null }).floatId])).toEqual([['a1', 'f1'], ['a2', null], ['a3', undefined]]);
+    expect(client.getQueryCache().getAll().map((q) => q.queryKey[0])).toEqual(['expense-advance-aging']);
+  });
+  it('a failed float read fails the whole own-advance read, so the form cannot save past it', async () => {
+    expenseClaim.aging.mockResolvedValue({ rows: [{ advanceId: 'a1' }], truncated: false });
+    ownReads.floats.mockRejectedValue(new Error('down'));
+    const { result } = renderHook(() => useOwnExpenseAdvances({ withFloat: true }), { wrapper: wrap(fresh()) });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+  it('without floats the own-advance read never asks for them', async () => {
+    ownReads.floats.mockClear();
+    expenseClaim.aging.mockResolvedValue({ rows: [{ advanceId: 'a1' }], truncated: false });
+    const { result } = renderHook(() => useOwnExpenseAdvances(), { wrapper: wrap(fresh()) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(ownReads.floats).not.toHaveBeenCalled();
   });
   it('AC-EXP-062 the bucket totals come from the aggregate read, keyed under the aging root', async () => {
     expenseClaim.agingTotals.mockResolvedValue({ IDR: { '0-30': 5, '31-60': 0, '61-90': 0, '90+': 0 } });

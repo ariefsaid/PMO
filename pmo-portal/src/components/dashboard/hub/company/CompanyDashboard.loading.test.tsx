@@ -4,7 +4,7 @@
  * still show theirs.
  */
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -154,6 +154,11 @@ vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.mana
 
 import { CompanyDashboard } from './CompanyDashboard';
 
+// The dashboard loads its tables and chart cards on use; load them once so the first render settles in a tick.
+beforeAll(async () => {
+  await Promise.all([import('./ProjectHealthTable'), import('./ProjectPortfolioTable'), import('./FinanceBlocks'), import('./OverdueClientsTable'), import('./OverviewCards'), import('./FinancesCard')]);
+}, 60_000);
+
 const renderRole = (role: 'Executive' | 'Admin' | 'Finance', includeProbe = true) => {
   h.role = role;
   return render(
@@ -282,10 +287,10 @@ it('clears the refresh status promptly when the dashboard read rejects', async (
   view.unmount();
 });
 
-it('reuses the waiting snapshot for company invoice and unbilled facts while keeping the dashboard first', () => {
+it('reuses the waiting snapshot for company invoice and unbilled facts while keeping the dashboard first', async () => {
   renderAdmin();
   expect(tile('Contract on hand')).toHaveTextContent('$8M');
-  expect(screen.getByTestId('owed-to-us')).toHaveTextContent('$40K');
+  expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   expect(h.invoiceReadsEnabled.at(-1)).toBe(false);
   expect(h.unbilledReadsEnabled.at(-1)).toBe(false);
 });
@@ -335,7 +340,7 @@ it('shows the admin company figures while the waiting snapshot is pending, then 
   expect(screen.getByLabelText('Waits on you')).toHaveTextContent(/check.in/i);
 });
 
-it('AC-MV-007 keeps the portfolio hidden and its dedicated reads disabled until the organisation opts in', () => {
+it('AC-MV-007 keeps the portfolio hidden and its dedicated reads disabled until the organisation opts in', async () => {
   renderExec();
   expect(screen.queryByTestId('project-portfolio-table')).toBeNull();
   // #3180: only the portfolio table reads the project list on the overview, so without it nothing downloads the list.
@@ -343,25 +348,25 @@ it('AC-MV-007 keeps the portfolio hidden and its dedicated reads disabled until 
   expect(h.portfolioIds.length).toBeGreaterThan(0);
   expect(h.portfolioIds.every((ids) => ids.length === 0)).toBe(true);
   expect(tile('Contract on hand')).toHaveTextContent('$8M');
-  expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ })).toBeInTheDocument();
+  expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /River project/ })).toBeInTheDocument();
 });
 
-it('AC-MV-001 shows the cold empty portfolio instead of a skeleton when disabled empty-ID queries are pending', () => {
+it('AC-MV-001 shows the cold empty portfolio instead of a skeleton when disabled empty-ID queries are pending', async () => {
   h.managementViews = true;
   h.reads.portfolioMilestones = pending;
   h.reads.portfolioDelivery = pending;
   renderExec();
   expect(h.projectListEnabled).toBe(true);
-  const portfolio = screen.getByTestId('project-portfolio-table');
+  const portfolio = (await screen.findByTestId('project-portfolio-table'));
   expect(within(portfolio).getByText('No active delivery projects')).toBeInTheDocument();
   expect(within(portfolio).queryByTestId('liststate-loading')).toBeNull();
 });
 
-it('AC-MV-001 keeps the portfolio loading while its enabled project list is still pending', () => {
+it('AC-MV-001 keeps the portfolio loading while its enabled project list is still pending', async () => {
   h.managementViews = true;
   h.projectListPending = true;
   renderExec();
-  expect(within(screen.getByTestId('project-portfolio-table')).getByTestId('liststate-loading')).toBeInTheDocument();
+  expect(within((await screen.findByTestId('project-portfolio-table'))).getByTestId('liststate-loading')).toBeInTheDocument();
 });
 
 it('AC-2077 finance company-home overdue rows keep the existing list destination as real links', async () => {
@@ -375,21 +380,21 @@ it('AC-2077 finance company-home overdue rows keep the existing list destination
 });
 
 describe('company home loading gates: one read pending', () => {
-  it('the management pack still loading holds only Invoiced and Left to bill; Contract on hand, Project health and Owed to us show', () => {
+  it('the management pack still loading holds only Invoiced and Left to bill; Contract on hand, Project health and Owed to us show', async () => {
     h.reads.pack = pending;
     renderExec();
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
     expect(within(tile('Invoiced')).getByTestId('kpi-skeleton')).toBeInTheDocument();
-    expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ })).toBeInTheDocument();
-    expect(screen.getByTestId('owed-to-us')).toHaveTextContent('$40K');
+    expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /River project/ })).toBeInTheDocument();
+    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   });
 
-  it('client invoices still loading hold only Owed to us; the figures band and the supplier side show', () => {
+  it('client invoices still loading hold only Owed to us; the figures band and the supplier side show', async () => {
     h.reads.invoices = pending;
     renderExec();
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
     expect(tile('Invoiced')).toHaveTextContent('$1.2M');
-    expect(within(screen.getByTestId('owed-to-us')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
+    expect(within((await screen.findByTestId('owed-to-us'))).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
     expect(screen.getByTestId('owed-to-suppliers')).toHaveTextContent('No supplier invoice to pay');
   });
 
@@ -402,28 +407,28 @@ describe('company home loading gates: one read pending', () => {
 });
 
 describe('company home loading gates: one read failed', () => {
-  it('a failed management pack says so on Invoiced (never blank, never $0); the other figures show', () => {
+  it('a failed management pack says so on Invoiced (never blank, never $0); the other figures show', async () => {
     h.reads.pack = failed;
     renderExec();
     expect(tile('Invoiced')).toHaveTextContent("Couldn't load");
     expect(tile('Invoiced')).not.toHaveTextContent('$0');
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
-    expect(screen.getByTestId('owed-to-us')).toHaveTextContent('$40K');
+    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   });
 
-  it('a failed dashboard read says so on Contract on hand and in Project health; Invoiced and Owed to us show', () => {
+  it('a failed dashboard read says so on Contract on hand and in Project health; Invoiced and Owed to us show', async () => {
     h.reads.dashboard = failed;
     renderExec();
     expect(tile('Contract on hand')).toHaveTextContent("Couldn't load");
-    expect(within(screen.getByTestId('project-health')).getByText("Couldn't load projects")).toBeInTheDocument();
+    expect(within((await screen.findByTestId('project-health'))).getByText("Couldn't load projects")).toBeInTheDocument();
     expect(tile('Invoiced')).toHaveTextContent('$1.2M');
-    expect(screen.getByTestId('owed-to-us')).toHaveTextContent('$40K');
+    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   });
 
-  it('failed client invoices say so in Owed to us; the figures band and the supplier side show', () => {
+  it('failed client invoices say so in Owed to us; the figures band and the supplier side show', async () => {
     h.reads.invoices = failed;
     renderExec();
-    expect(screen.getByTestId('owed-to-us')).toHaveTextContent("Couldn't load invoices");
+    expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent("Couldn't load invoices");
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
     expect(screen.getByTestId('owed-to-suppliers')).toHaveTextContent('No supplier invoice to pay');
   });
@@ -445,10 +450,10 @@ describe('company home states keep the filled structure', () => {
     expect(failedTile).toHaveTextContent(/Couldn't load.*Retry/);
   });
 
-  it('Project health loads as rows, not four short lines, so the column keeps its height', () => {
+  it('Project health loads as rows, not four short lines, so the column keeps its height', async () => {
     h.reads.dashboard = pending;
     renderExec();
-    const health = screen.getByTestId('project-health');
+    const health = (await screen.findByTestId('project-health'));
     expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
   });
 });
@@ -478,17 +483,17 @@ describe('#3490 the plan chart and the project health table wait for the first d
     expect(within(plan).queryByTestId('liststate-loading')).toBeNull();
   });
 
-  it('before the gate opens, project health holds its row placeholder and its table is not rendered', () => {
+  it('before the gate opens, project health holds its row placeholder and its table is not rendered', async () => {
     renderGated(false, 'overview');
-    const health = screen.getByTestId('project-health');
+    const health = (await screen.findByTestId('project-health'));
     expect(health.querySelector('[data-skeleton-shape="rows"]')).not.toBeNull();
     expect(within(health).getByTestId('liststate-loading')).toHaveAttribute('aria-busy', 'false');
     expect(within(health).queryByRole('link', { name: /River project/ })).toBeNull();
   });
 
-  it('after the gate opens, project health draws its table', () => {
+  it('after the gate opens, project health draws its table', async () => {
     renderGated(true, 'overview');
-    expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ })).toBeInTheDocument();
+    expect(within((await screen.findByTestId('project-health'))).getByRole('link', { name: /River project/ })).toBeInTheDocument();
   });
 });
 

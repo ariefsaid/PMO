@@ -1,3 +1,4 @@
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
@@ -32,7 +33,7 @@ vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: [{ id:
 import { AreaHelpProvider } from './AreaHelp';
 import { SurveySection } from './SurveySection';
 
-const LINES = [{ id: 'b1', label: 'CODE1 · Route survey', unit: 'km' }];
+const LINES = [{ id: 'b1', label: 'CODE1 · Route survey', unit: 'km' }, { id: 'b2', label: 'CODE2 · Route survey', unit: 'm' }];
 const rec = (p: Partial<SurveyRecord> & Pick<SurveyRecord, 'id'>): SurveyRecord => ({
   boqItemId: 'b1', surveyDate: '2026-11-10', surveyedQuantity: 4, qualityReadyQuantity: 2, note: null, status: 'draft', recordedBy: 'u-pm', recordedByName: 'Dewi Recorder',
   confirmedByName: null, confirmBasis: null, supersedesId: null, supersededAt: null, participants: [{ id: 'p1', name: 'Site Supervisor', company: 'Customer side', role: 'Supervisor' }], documentIds: ['d1'], ...p,
@@ -137,7 +138,7 @@ describe('AC-SCR-013 SurveySection', () => {
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Record a survey' }));
     const dialog = screen.getByRole('dialog');
-    await user.selectOptions(within(dialog).getByLabelText(/Contract line/), 'b1');
+    await pickOption(within(dialog).getByRole('combobox', { name: /Contract line/ }), /CODE1/);
     await user.type(within(dialog).getByLabelText(/Surveyed quantity/), '4');
     await user.type(within(dialog).getByLabelText('Quality-ready quantity'), '5');
     await user.type(within(dialog).getByLabelText('Name'), 'Typed Person');
@@ -154,6 +155,23 @@ describe('AC-SCR-013 SurveySection', () => {
     }));
   });
 
+  it('#3558 two lines with the same description are told apart by code and unit; search by code saves that line id and keeps the typed quantity', async () => {
+    const user = renderIt();
+    await user.click(screen.getByRole('button', { name: 'Record a survey' }));
+    const dialog = screen.getByRole('dialog');
+    const field = within(dialog).getByRole('combobox', { name: /Contract line/ });
+    expect((await optionNames(field)).join('|')).toMatch(/CODE1 · Route survey.*km.*CODE2 · Route survey.*m/);
+    await user.type(within(dialog).getByLabelText(/Surveyed quantity/), '4');
+    await user.click(field);
+    await user.keyboard('CODE2');
+    expect(screen.queryByRole('option', { name: /CODE1/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: /CODE2/ }));
+    expect(within(dialog).getByLabelText(/Surveyed quantity/)).toHaveValue('4');
+    await user.type(within(dialog).getByLabelText('Name'), 'P');
+    await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    expect(h.record).toHaveBeenCalledWith(expect.objectContaining({ boqItemId: 'b2', surveyedQuantity: 4 }));
+  });
+
   it('#2817 retries a failed second attachment on the same saved survey', async () => {
     h.record.mockImplementation(recordSurvey);
     h.attachDocuments.mockImplementation(({ id, documentIds }: { id: string; documentIds: string[] }) => attachSurveyDocuments(id, documentIds));
@@ -164,7 +182,7 @@ describe('AC-SCR-013 SurveySection', () => {
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Record a survey' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.selectOptions(dialog.getByLabelText(/Contract line/), 'b1');
+    await pickOption(dialog.getByRole('combobox', { name: /Contract line/ }), /CODE1/);
     await user.type(dialog.getByLabelText(/Surveyed quantity/), '4');
     await user.type(dialog.getByLabelText('Name'), 'Survey participant');
     await user.click(dialog.getByLabelText('Quality certificate'));
@@ -183,7 +201,7 @@ describe('AC-SCR-013 SurveySection', () => {
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: 'Record a survey' }));
     const dialog = screen.getByRole('dialog');
-    await user.selectOptions(within(dialog).getByLabelText(/Contract line/), 'b1');
+    await pickOption(within(dialog).getByRole('combobox', { name: /Contract line/ }), /CODE1/);
     await user.type(within(dialog).getByLabelText(/Surveyed quantity/), '4');
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
     expect(await within(dialog).findByText('Add at least one person, each with a name')).toBeInTheDocument();
@@ -195,7 +213,7 @@ describe('AC-SCR-013 SurveySection', () => {
     const user = renderIt();
     await user.click(screen.getByRole('button', { name: /Correct CODE1/ }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByLabelText(/Contract line/)).toBeDisabled();
+    expect(within(dialog).getByRole('combobox', { name: /Contract line/ })).toBeDisabled();
     await user.type(within(dialog).getByLabelText(/Surveyed quantity/), '3');
     await user.type(within(dialog).getByLabelText('Name'), 'Someone');
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));

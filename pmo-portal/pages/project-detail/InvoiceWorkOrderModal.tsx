@@ -207,7 +207,7 @@ const InvoiceWorkOrderModal: React.FC<InvoiceWorkOrderModalProps> = ({
         {/* #913: a PMO line needs no ERP item (FR-NAR-002) — the work-order description completes it. The ERP picker
             only ever offers itself when ERPNext owns revenue, so it cannot appear in a native org. */}
         {!native && erpItems.connected ? (
-          <Combobox
+          <Combobox searchSurface="erp-item-picker" module="workOrders"
             label={t('projectDetail.workOrders.billing.modal.item', 'ERP item')}
             value={itemField.value || null}
             selectedOption={itemField.value ? { value: itemField.value, label: itemField.value } : null}

@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import { sendForApproval } from './support/mrqJobFixture';
 import { need, serviceClient } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
+import { pickComboboxOption, exactly } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -42,7 +43,7 @@ test('JOB-PC23 material use passing the first threshold warns the engineer, and 
     await page.getByRole('option', { name: 'Quay extension' }).click();
     await page.getByRole('combobox', { name: /^work order/i }).click();
     await page.getByRole('option', { name: /WO-PC23/ }).first().click();
-    await page.getByLabel(/^item/i).selectOption({ label: 'CEM-PC23 · Cement' });
+    await pickComboboxOption(page, page, /^item/i, exactly('Cement'), 'CEM-PC23');
     await page.getByLabel(/^quantity/i).fill('85');
     await expect(page.getByTestId('mrq-usage-warning')).toContainText('80%');
     await sendForApproval(page);
@@ -61,7 +62,7 @@ test('JOB-PC23 material use passing the first threshold warns the engineer, and 
     await page.getByRole('option', { name: 'Quay extension' }).click();
     await page.getByRole('combobox', { name: /^work order/i }).click();
     await page.getByRole('option', { name: /WO-PC23/ }).first().click();
-    await page.getByLabel(/^item/i).selectOption({ label: 'CEM-PC23 · Cement' });
+    await pickComboboxOption(page, page, /^item/i, exactly('Cement'), 'CEM-PC23');
     await page.getByLabel(/^quantity/i).fill('20');
     await expect(page.getByTestId('mrq-usage-warning')).toContainText('100%');
     await sendForApproval(page);

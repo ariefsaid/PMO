@@ -6,6 +6,7 @@ import { formatDay } from '@/src/lib/format';
 import { scopeLabelText, waitingHeadingText } from '@/src/lib/approvals/waitingKinds';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
+import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
 
@@ -24,9 +25,13 @@ export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPo
     .filter((entry) => entry.kind === 'work_order_acceptance')
     .map((entry) => entry.row as AcceptanceAwaitingConfirmationRow)
     .filter((row) => matchesApprovalSearch(search, row.work_order_id, row.acceptance_date, row.prepared_at, row.is_final ? 'final' : 'stage'));
+  const rowIds = rows.map((row) => row.id);
+  const returnState = useRowReturnState();
+  const { panelRef, remember } = useRowReturn({ scope: 'work-order-acceptance', rowIds, ready: true });
   if (rows.length === 0) return null;
   return (
     <section
+      ref={panelRef}
       aria-label={scopeLabelText('work_order_acceptance', translate)}
       className="mb-4"
       data-testid="approvals-waiting-work_order_acceptance"
@@ -37,8 +42,8 @@ export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPo
       <Card>
         <ul className="divide-y divide-border">
           {rows.map((row) => (
-            <li key={row.id} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
-              <Link to={`/work-orders/${row.work_order_id}`} className="min-w-0 break-words font-semibold text-primary-text hover:underline">
+            <li key={row.id} data-return-row={row.id} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+              <Link to={`/work-orders/${row.work_order_id}`} state={returnState} data-return-open="record" onClick={(e) => remember(e, row.id, 'record')} className="min-w-0 break-words font-semibold text-primary-text hover:underline">
                 {t('waitingList:bast.row', 'Client acceptance ({{kind}}) of {{date}}', {
                   kind: row.is_final ? t('waitingList:bast.final', 'final') : t('waitingList:bast.stage', 'stage'),
                   date: formatDay(row.acceptance_date),

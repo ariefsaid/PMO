@@ -101,6 +101,12 @@ describe('ProfileSettings — the always-visible effective resolution lines (ux/
     expect(screen.getByText('Effective timezone: Asia/Jakarta')).toBeInTheDocument();
   });
 
+  it('reads the full timezone choice under the field, without opening it', () => {
+    resolvedLocaleState.current = { locale: 'id', numberLocale: 'en-US', timezone: 'Asia/Jakarta' };
+    renderPage();
+    expect(screen.getByTestId('timezone-full')).toHaveTextContent(/Asia\/Jakarta/);
+  });
+
   it('shows the resolved organization defaults for a user with no overrides (all inherit)', () => {
     currentUserState = { ...currentUserState, locale: null, number_locale: null, timezone: null };
     resolvedLocaleState.current = { locale: 'en', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' };
@@ -110,6 +116,8 @@ describe('ProfileSettings — the always-visible effective resolution lines (ux/
     expect(screen.getByText('Effective language: English')).toBeInTheDocument();
     expect(screen.getByText('Effective number format: 1.234.567,89')).toBeInTheDocument();
     expect(screen.getByText('Effective timezone: Asia/Jakarta')).toBeInTheDocument();
+    // The field's full choice keeps the organization-default wording next to the zone.
+    expect(screen.getByTestId('timezone-full')).toHaveTextContent(/Organization default.*Asia\/Jakarta/);
   });
 
   it('the lines follow the SAVED resolution, never the pending unsaved selection', () => {

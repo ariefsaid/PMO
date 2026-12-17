@@ -1,0 +1,222 @@
+{
+ "meanings": "declared-meanings.json",
+ "fixtures": {
+  "free-currency.tsx": [
+   {
+    "component": "TextField",
+    "line": 5,
+    "status": "invalid",
+    "rule": "free-currency"
+   },
+   {
+    "component": "TextField",
+    "line": 6,
+    "status": "ok",
+    "rule": "readonly-currency"
+   }
+  ],
+  "typed-code.tsx": [
+   {
+    "component": "TextField",
+    "line": 5,
+    "status": "invalid",
+    "rule": "typed-internal-code"
+   },
+   {
+    "component": "TextField",
+    "line": 6,
+    "status": "invalid",
+    "rule": "typed-internal-code"
+   },
+   {
+    "component": "input",
+    "line": 7,
+    "status": "invalid",
+    "rule": "typed-internal-code"
+   },
+   {
+    "component": "config:projectCode",
+    "line": 10,
+    "status": "invalid",
+    "rule": "typed-internal-code"
+   }
+  ],
+  "label-as-id.tsx": [
+   {
+    "component": "SelectField",
+    "line": 13,
+    "status": "invalid",
+    "rule": "label-saved-as-id"
+   },
+   {
+    "component": "Combobox",
+    "line": 14,
+    "status": "invalid",
+    "rule": "label-saved-as-id"
+   }
+  ],
+  "wrong-source.tsx": [
+   {
+    "component": "SelectField",
+    "line": 6,
+    "status": "invalid",
+    "rule": "wrong-source"
+   }
+  ],
+  "declared.tsx": [
+   {
+    "component": "SelectField",
+    "line": 9,
+    "status": "advisory",
+    "rule": "growing-native-select"
+   },
+   {
+    "component": "SelectField",
+    "line": 10,
+    "status": "invalid",
+    "rule": "wrong-source"
+   },
+   {
+    "component": "NumberField",
+    "line": 11,
+    "status": "invalid",
+    "rule": "wrong-currency"
+   },
+   {
+    "component": "NumberField",
+    "line": 12,
+    "status": "ok",
+    "rule": "numeric"
+   }
+  ],
+  "legit.tsx": [
+   {
+    "component": "TextArea",
+    "line": 12,
+    "status": "ok",
+    "rule": "narrative"
+   },
+   {
+    "component": "TextField",
+    "line": 13,
+    "status": "ok",
+    "rule": "external-reference-text"
+   },
+   {
+    "component": "SelectField",
+    "line": 14,
+    "status": "ok",
+    "rule": "bounded-literal"
+   },
+   {
+    "component": "SelectField",
+    "line": 15,
+    "status": "ok",
+    "rule": "bounded-literal"
+   },
+   {
+    "component": "NumberField",
+    "line": 16,
+    "status": "ok",
+    "rule": "numeric"
+   },
+   {
+    "component": "TextField",
+    "line": 17,
+    "status": "ok",
+    "rule": "readonly-currency"
+   },
+   {
+    "component": "SelectField",
+    "line": 18,
+    "status": "ok",
+    "rule": "bounded-by-parent"
+   }
+  ],
+  "WorkItemSelect.tsx": [
+   {
+    "component": "SelectField",
+    "line": 6,
+    "status": "advisory",
+    "rule": "growing-native-select"
+   }
+  ],
+  "indirect.tsx": [
+   {
+    "component": "Pick",
+    "line": 16,
+    "status": "advisory",
+    "rule": "growing-native-select"
+   },
+   {
+    "component": "WorkItemSelect",
+    "line": 17,
+    "status": "advisory",
+    "rule": "growing-native-select"
+   },
+   {
+    "component": "Pick",
+    "line": 19,
+    "status": "advisory",
+    "rule": "growing-native-select"
+   },
+   {
+    "component": "Combobox",
+    "line": 21,
+    "status": "ok",
+    "rule": "search-picker-stores-id"
+   },
+   {
+    "component": "Pick",
+    "line": 22,
+    "status": "unknown",
+    "rule": "options-unresolved"
+   },
+   {
+    "component": "Pick",
+    "line": 23,
+    "status": "unknown",
+    "rule": "stored-value-unresolved"
+   },
+   {
+    "component": "config:project",
+    "line": 31,
+    "status": "advisory",
+    "rule": "filter-renderer-unresolved"
+   },
+   {
+    "component": "config:status",
+    "line": 32,
+    "status": "ok",
+    "rule": "bounded-literal"
+   }
+  ],
+  "declared-source.tsx": [
+   {
+    "component": "Combobox",
+    "line": 5,
+    "key": "workOrderId",
+    "status": "ok",
+    "rule": "declared-source"
+   },
+   {
+    "component": "Combobox",
+    "line": 6,
+    "key": "projectId",
+    "status": "invalid",
+    "rule": "wrong-source"
+   }
+  ]
+ },
+ "exit": {
+  "free-currency.tsx": 1,
+  "typed-code.tsx": 1,
+  "label-as-id.tsx": 1,
+  "wrong-source.tsx": 1,
+  "declared.tsx": 1,
+  "legit.tsx": 0,
+  "WorkItemSelect.tsx": 0,
+  "indirect.tsx": 0,
+  "declared-source.tsx": 1
+ }
+}

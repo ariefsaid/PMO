@@ -5,3 +5,4 @@ read_order_receiving
 list_receiving_orders
 reverse_order_receiving
 set_order_receiving_enabled
+search_receiving_orders  # the receiving form searches the orders a caller may receive against (3014)

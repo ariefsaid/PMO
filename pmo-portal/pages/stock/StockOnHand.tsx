@@ -1,3 +1,4 @@
+import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
@@ -86,6 +87,7 @@ const StockOnHand: React.FC = () => {
   }, !belowOnly);
   const full = useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, belowOnly);
   const onHand = belowOnly ? full : paged;
+  const resultsPending = !belowOnly && paged.isPlaceholderData;
   const pagedData = belowOnly ? undefined : paged.data;
 
   // Reservations (#2693): off until an Admin turns them on; while off nothing below renders or loads.
@@ -209,10 +211,21 @@ const StockOnHand: React.FC = () => {
   }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, below.data, requestPurchase, rsvOn, figureOf, mayReserveAt]);
 
   const columnVisibility = useColumnVisibility('stock-on-hand', columns);
+  const retrying = lookupRecovery(onHand).retrying || lookupRecovery(warehouses).retrying
+    || mine.retryingKeepers || (belowOnly && lookupRecovery(below).retrying);
   const lookupError = warehouses.isError || mine.isError || (belowOnly && below.isError);
+  const awaitingRows = onHand.isPending || (resultsPending && pageRows.length === 0);
   const state: 'loading' | 'empty' | 'error' | undefined =
-    onHand.isError || lookupError ? 'error' : onHand.isPending ? 'loading' : total === 0 ? 'empty' : undefined;
+    onHand.isError || lookupError || retrying ? 'error' : awaitingRows ? 'loading' : total === 0 ? 'empty' : undefined;
+  const resultsKnown = state === undefined || state === 'empty';
   const tooMany = parseRefusal(onHand.error)?.code === 'STK_TOO_MANY';
+  // #3546: retry only the reads that failed and are idle. Healthy, busy and disabled (off-view worklist, Admin keeper lists) reads are not contacted.
+  const retryFailed = () => {
+    if (onHand.isError && !onHand.isFetching) void onHand.refetch();
+    if (warehouses.isError && !warehouses.isFetching) void warehouses.refetch();
+    if (mine.isError) mine.retryKeepers();
+    if (belowOnly && below.isError && !below.isFetching) void below.refetch();
+  };
 
   const centralCount = pagedData ? pagedData.central : rows.filter((r) => r.warehouseKind === 'central').length;
   const itemCount = pagedData ? pagedData.items : new Set(rows.map((r) => r.itemId)).size;
@@ -223,9 +236,10 @@ const StockOnHand: React.FC = () => {
 
   return (
     <ListPage sectionNavigation={<StockTabs />}
+      resultsPending={resultsPending}
       title={t('onHand.title')}
-      count={state === undefined || state === 'empty' ? total : undefined}
-      countLine={state === undefined || state === 'empty' ? t('onHand.countLine', { count: total, defaultValue: '{{count}} stock balances' }) : undefined}
+      count={resultsKnown ? total : undefined}
+      countLine={resultsKnown ? t('onHand.countLine', { count: total, defaultValue: '{{count}} stock balances' }) : undefined}
       viewsConfig={{
         options: [
           { value: 'all', label: t('stock:block.all', 'All') },
@@ -242,7 +256,7 @@ const StockOnHand: React.FC = () => {
         value: search, onChange: setSearch,
         placeholder: t('onHand.filters.search'),
         ariaLabel: t('onHand.filters.search'),
-        module: 'stock', searchSurface: 'stock-on-hand', resultCount: total,
+        module: 'stock', searchSurface: 'stock-on-hand', resultCount: resultsKnown ? total : undefined,
       }}
       filterBuilder={<ListFilterChips
         defs={[
@@ -265,11 +279,12 @@ const StockOnHand: React.FC = () => {
       }}
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
-      showing={{ shown: total, total: allTotal }}
+      showing={resultsKnown ? { shown: total, total: allTotal } : undefined}
       pagination={state === 'empty' ? { page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) } : undefined}
       paginationTotal={state === 'empty' ? total : undefined}
       paginationShown={state === 'empty' ? 0 : undefined}
       summary={state === undefined ? {
+        pending: resultsPending,
         summaryLabel: t('onHand.summary.label', 'Balances'),
         exceptions: [
           ...(totalValue !== null ? [{ key: 'value', iconName: 'dollar' as const, iconTone: 'info' as const, label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatBandMoney(totalValue, currency), exactValue: formatStockValue(totalValue, currency, loc) }] : []),
@@ -312,7 +327,8 @@ const StockOnHand: React.FC = () => {
           title={t(tooMany ? 'onHand.states.tooManyTitle' : 'states.errorTitle')}
           sub={t(tooMany ? 'errors.STK_TOO_MANY' : 'states.errorSub')}
           retryLabel={t('actions.retry')}
-          onRetry={() => { void onHand.refetch(); void warehouses.refetch(); void mine.refetch(); void below.refetch(); }}
+          retrying={retrying}
+          onRetry={retryFailed}
         />
       )}
       {state === 'empty' && (

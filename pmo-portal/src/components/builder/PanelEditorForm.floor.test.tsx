@@ -75,7 +75,7 @@ describe('PanelEditorForm floor', () => {
     }));
   });
 
-  it('floor: a date range uses the chosen date column and from/to dates', async () => {
+  it('floor: a date range uses DateField for From date and To date and keeps ISO yyyy-mm-dd values in querySpec', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     openForm({ onConfirm });
@@ -83,7 +83,9 @@ describe('PanelEditorForm floor', () => {
     await user.click(screen.getByRole('checkbox', { name: 'id' }));
 
     await user.selectOptions(screen.getByRole('combobox', { name: /date column/i }), 'start_date');
-    await user.type(screen.getByLabelText('From date'), '2026-01-01');
+    expect(screen.getAllByRole('button', { name: /open calendar/i })).toHaveLength(2);
+    await user.type(screen.getByLabelText('From date'), '1 Jan 2026');
+    await user.tab();
     await user.type(screen.getByLabelText('To date'), '2026-12-31');
 
     await user.click(screen.getByRole('button', { name: /add panel|confirm/i }));

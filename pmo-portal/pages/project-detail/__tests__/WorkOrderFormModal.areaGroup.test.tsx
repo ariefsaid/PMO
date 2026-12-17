@@ -8,6 +8,7 @@ import type { WorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 
 const h = vi.hoisted(() => ({ lists: null as unknown }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({ useWorkOrderLists: () => h.lists }));
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import WorkOrderFormModal from '../WorkOrderFormModal';
 
 const e = (id: string, name: string, archived_at: string | null = null) => ({ id, code: id, name, archived_at });
@@ -30,8 +31,8 @@ beforeEach(() => { h.lists = NONE; onCreate.mockReset().mockResolvedValue(undefi
 describe('AC-WAG-008 area and group pickers', () => {
   it('AC-WAG-008 shows no picker, and sends no area or group, when the organisation has no lists', async () => {
     renderForm(draft());
-    expect(screen.queryByTestId('wo-area')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('wo-group')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Area/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Group/ })).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Title/), ' b');
     await userEvent.click(screen.getByRole('button', { name: 'Save work order' }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalled());
@@ -42,12 +43,12 @@ describe('AC-WAG-008 area and group pickers', () => {
   it('AC-WAG-008 lists only live areas (no group picker without live groups) and sends the chosen area on create', async () => {
     h.lists = WITH_AREAS;
     renderForm(null);
-    const area = screen.getByTestId('wo-area');
-    expect(screen.queryByTestId('wo-group')).not.toBeInTheDocument();
-    expect(Array.from(area.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['No area', 'North']);
+    const area = screen.getByRole('combobox', { name: /^Area/ });
+    expect(screen.queryByRole('combobox', { name: /^Group/ })).not.toBeInTheDocument();
+    expect(await optionNames(area)).toEqual(['North']);
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '500');
-    await userEvent.selectOptions(area, 'a-n');
+    await pickOption(area, /North/);
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
     expect(onCreate.mock.calls[0][0]).toMatchObject({ areaId: 'a-n' });
@@ -56,9 +57,9 @@ describe('AC-WAG-008 area and group pickers', () => {
   it('AC-WAG-008 keeps an archived area the work order already names in its own picker, and can clear it', async () => {
     h.lists = WITH_AREAS;
     renderForm(draft({ area_id: 'a-old' }));
-    const area = screen.getByTestId('wo-area') as HTMLSelectElement;
-    expect(area.value).toBe('a-old');
-    await userEvent.selectOptions(area, '');
+    const area = screen.getByRole('combobox', { name: /^Area/ });
+    expect(area).toHaveTextContent(/Retired/);
+    await userEvent.click(screen.getByRole('button', { name: /Clear area/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Save work order' }));
     await waitFor(() => expect(onUpdate).toHaveBeenCalled());
     expect(onUpdate.mock.calls[0][1]).toMatchObject({ areaId: null });

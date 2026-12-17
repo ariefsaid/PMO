@@ -57,7 +57,7 @@ export const EffectiveHoursPanel: React.FC<{ from?: string; to?: string }> = ({ 
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Combobox
+          <Combobox searchSurface="project-picker" module="incidents"
             label={t('effectiveHours.project', 'Project')}
             noun={t('effectiveHours.projectNoun', 'project')}
             placeholder={t('effectiveHours.projectPlaceholder', 'Choose a project…')}
@@ -66,7 +66,7 @@ export const EffectiveHoursPanel: React.FC<{ from?: string; to?: string }> = ({ 
             onChange={(v) => { setProjectId(v || null); setWorkOrderId(null); }}
             loadOptions={loadProjects}
           />
-          <Combobox
+          <Combobox searchSurface="work-order-picker" module="incidents"
             label={t('effectiveHours.workOrder', 'Work order')}
             noun={t('effectiveHours.workOrderNoun', 'work order')}
             placeholder={projectId ? t('effectiveHours.workOrderPlaceholder', 'Choose a work order…') : t('effectiveHours.workOrderNeedsProject', 'Choose a project first')}

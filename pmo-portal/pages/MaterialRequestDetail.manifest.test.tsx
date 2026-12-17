@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: () => h.req,
   useStepPins: () => ({ data: [] }),
+  useRequestPurchaseLines: () => ({ data: [], isPending: false, isError: false }),
   useWaitingForMe: () => h.waiting,
   useDeliveryNoteSettings: () => ({ data: null }),
   useMaterialRequestMutations: () => ({
@@ -34,6 +35,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
+  useStockDocument: () => ({ data: undefined, isPending: false }),
   useStockWarehouses: () => ({ data: [{ id: 'w1', code: 'MAIN', name: 'Main store', kind: 'central', archived_at: null }] }),
   useStockKeepers: () => ({ data: h.keepers }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.keepers as { user_id: string; warehouse_id: string }[], h.userId),

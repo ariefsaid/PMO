@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CompanyChoice } from '@/src/components/companies/CompanyChoice';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
@@ -137,7 +138,8 @@ export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
           submitDisabled={!termAsset || !vendor || !rate || !rentedFrom || currency === null || saveTerm.isPending} loading={saveTerm.isPending}
           submitError={problem ? { headline: problem } : null}>
           <FormGrid>
-            <SelectField label={t('equipment:availability.vendor', 'Vendor')} value={vendor} onChange={setVendor} options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name }))]} />
+            <CompanyChoice label={t('equipment:availability.vendor', 'Vendor')} value={vendor} onChange={setVendor} companies={vendors.data ?? []} noun="vendor"
+              placeholder={t('equipment:availability.choose', 'Choose…')} status={vendors.isPending ? 'loading' : vendors.isError ? 'error' : undefined} onRetry={() => void vendors.refetch()} />
             {rateField}
             <SelectField label={t('equipment:availability.basis', 'Rate basis')} value={basis} onChange={(v) => setBasis(v as Basis)} options={(['hour', 'day', 'month'] as const).map((b) => ({ value: b, label: basisName(b) }))} />
             <DateField label={t('equipment:availability.rentedFrom', 'Rental start')} value={rentedFrom} onChange={setRentedFrom} />

@@ -3484,7 +3484,7 @@
     "cancel": "Cancel",
     "saveFailed": "Save failed",
     "formErrors": "Form errors",
-    "nothingSaved": "Nothing was saved: your entries are still here.",
+    "nothingSaved": "Your entries are still here.",
     "completeRequired": "Complete all required fields (marked with an asterisk) to save.",
     "discardTitle": "Discard your changes?",
     "discardBody": "This form has unsaved changes. Discarding will lose them.",

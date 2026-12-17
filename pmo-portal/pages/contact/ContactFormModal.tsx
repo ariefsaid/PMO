@@ -2,7 +2,7 @@ import { contactIdentityChanged } from '@/src/lib/crmOwnership';
 import React, { useMemo, useState } from 'react';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormSection, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
+import { Combobox, TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -217,25 +217,19 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             />
           ) : (
             <div>
-              <SelectField
+              <Combobox searchSurface="company-picker" module="contacts"
                 id={companyField.id}
                 label={t('contacts.form.company.label', 'Company')}
-                aria-label={t('contacts.form.company.label', 'Company')}
                 required
-                value={companyField.value}
+                value={companyField.value || null}
+                selectedOption={companyOptions.find((o) => o.value === companyField.value) ?? null}
                 onChange={(v) => companyField.onChange(v)}
-                onBlur={companyField.onBlur}
                 error={companyField.error}
-                options={[
-                  { value: '', label: t('contacts.form.company.placeholder', 'Select a company…') },
-                  ...(companyOptionsState === 'pending'
-                    ? [{ value: 'pending', label: t('contacts.form.company.loading', 'Loading companies…'), disabled: true }]
-                    : []),
-                  ...(companyOptionsState === 'error'
-                    ? [{ value: 'error', label: t('contacts.form.company.loadFailed', 'Companies could not be loaded.'), disabled: true }]
-                    : []),
-                  ...companyOptions,
-                ]}
+                loadOptions={() => Promise.resolve(companyOptions)}
+                statusOverride={companyOptionsState === 'pending' ? 'loading' : companyOptionsState === 'error' ? 'error' : undefined}
+                onRetry={onRetryCompanies}
+                placeholder={t('contacts.form.company.placeholder', 'Select a company…')}
+                noun="company" nounPlural="companies"
                 disabled={mirrorReadOnly || companyOptionsState !== 'ready'}
               />
               {companyOptionsState === 'error' && onRetryCompanies && (

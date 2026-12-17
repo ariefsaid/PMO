@@ -79,7 +79,15 @@
     "title": "Laporan lapangan",
     "version": "Versi {{n}}",
     "needsPhotoAuthor": "Tambahkan foto formulir kertas sebelum mengirim. Validator tidak bisa menerima laporan tanpa foto itu.",
-    "sections": "Bagian laporan"
+    "sections": "Bagian laporan",
+    "restored": "Perubahan Anda yang belum disimpan dipulihkan di perangkat ini.",
+    "restoredStale": "Perubahan Anda yang belum disimpan dipulihkan, tetapi laporan ini berubah sejak Anda mulai. Periksa nilainya sebelum menyimpan.",
+    "saveFailed": "Belum tersimpan. Perubahan Anda tetap ada di perangkat ini. Coba lagi.",
+    "retrySave": "Coba lagi",
+    "discard": "Buang perubahan",
+    "discardTitle": "Buang perubahan yang belum disimpan",
+    "discardBody": "Perubahan sejak penyimpanan terakhir dihapus dari perangkat ini. Draf yang tersimpan dan fotonya tetap ada.",
+    "discardConfirm": "Buang"
   },
   "equipment": {
     "add": "Tambah pemakaian",
@@ -102,7 +110,9 @@
     "minutes": "1 sampai 1440 menit",
     "positive": "Lebih dari 0, paling banyak 3 desimal",
     "remove": "Hapus",
-    "required": "Wajib diisi"
+    "required": "Wajib diisi",
+    "fixTitle": "Periksa kolom yang ditandai",
+    "fixDetail": "Perbaiki kolom yang ditandai merah, lalu simpan lagi."
   },
   "history": {
     "corrected": "Koreksi dimulai",
@@ -136,6 +146,11 @@
   "list": {
     "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
     "allStatuses": "Semua status",
+    "allReports": "Semua laporan",
+    "noMatches": "Tidak ada laporan yang sesuai dengan filter ini",
+    "showAll": "Tampilkan semua laporan",
+    "emptyPage": "Tidak ada laporan di halaman ini",
+    "firstPage": "Halaman pertama",
     "empty": "Belum ada laporan lapangan",
     "error": "Laporan tidak dapat dimuat",
     "next": "Berikutnya",
@@ -174,9 +189,24 @@
     "noCrew": "Tanpa regu",
     "person": "Orang (jika tanpa regu)",
     "noPerson": "Tanpa orang",
+    "loadingProjects": "Memuat daftar proyek…",
+    "unavailable": "Tidak tersedia",
+    "projectsError": "Proyek tidak dapat dimuat.",
+    "noProjects": "Belum ada proyek",
+    "loadingWorkOrders": "Memuat $t(common:terms.clientWorkOrder)…",
+    "searchWorkOrders": "Cari perintah kerja",
+    "moreWorkOrders": "Tampilkan lebih banyak perintah kerja",
+    "loadingWorkOrder": "Memuat perintah kerja…",
+    "workOrderUnavailable": "Perintah kerja tidak tersedia",
+    "workOrderNoun": "perintah kerja",
+    "workOrdersError": "$t(common:terms.clientWorkOrder) tidak dapat dimuat.",
+    "noWorkOrders": "Tidak ada $t(common:terms.clientWorkOrder) terbuka",
     "loadingPeople": "Memuat daftar orang…",
     "peopleError": "Daftar orang tidak dapat dimuat.",
-    "retryPeople": "Coba lagi"
+    "retryPeople": "Coba lagi",
+    "startOver": "Mulai dari awal",
+    "loadingCrew": "Memuat regu…",
+    "crewsError": "Tidak bisa memuat regu."
   },
   "newReport": "Laporan baru",
   "note": {
@@ -261,6 +291,12 @@
     "noItemsAsk": "$t(common:terms.clientWorkOrder) ini belum punya butir pekerjaan. Tanyakan kepada {{name}}.",
     "noRate": "Tanpa tarif",
     "none": "Belum ada progres",
+    "searchItems": "Cari item kontrak",
+    "moreItems": "Tampilkan lebih banyak item kontrak",
+    "loadingItem": "Memuat item kontrak…",
+    "itemUnavailable": "Item kontrak tidak tersedia",
+    "savedItemsError": "Gagal memuat item kontrak yang tersimpan.",
+    "itemNoun": "item kontrak",
     "pickItem": "Pilih item",
     "quantity": "Jumlah",
     "stage": "Sub-tahap",
@@ -338,7 +374,13 @@
     "personHelp": "Laporan menyebut satu regu atau satu orang, bukan keduanya. Kosongkan regu untuk menyebut orang.",
     "area": "Wilayah tarif",
     "areaDefault": "Wilayah perintah kerja",
-    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja."
+    "areaHelp": "Menghargai baris laporan dengan tarif wilayah itu. Biarkan kosong untuk memakai wilayah perintah kerja.",
+    "crewGone": "Regu tersimpan (tidak lagi ada di daftar)",
+    "crewUnavailable": "Regu tersimpan (detail gagal dimuat)",
+    "personGone": "Orang tersimpan (tidak lagi ada di daftar)",
+    "crewSearch": "Cari dengan kode atau nama regu",
+    "personSearch": "Cari dengan nama atau kode staf",
+    "unnamedPerson": "Orang tanpa nama"
   },
   "woSection": {
     "title": "Laporan lapangan",
@@ -360,5 +402,28 @@
     "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
     "clearFilters": "Kosongkan filter"
+  },
+  "conflict": {
+    "toastTitle": "Tidak tersimpan: laporan berubah",
+    "toastDetail": "Seseorang menyimpan versi yang lebih baru. Perubahan Anda tetap ada. Pilih langkah berikutnya.",
+    "title": "Laporan ini berubah saat Anda mengedit",
+    "differs": "Berbeda di versi tersimpan: {{parts}}.",
+    "same": "Versi tersimpan sama dengan milik Anda.",
+    "keepMine": "Pakai milik saya, lalu timpa",
+    "useTheirs": "Pakai versi tersimpan",
+    "later": "Putuskan nanti",
+    "part": {
+      "startTime": "jam mulai",
+      "endTime": "jam selesai",
+      "weatherId": "cuaca",
+      "weatherNote": "catatan cuaca",
+      "note": "catatan",
+      "crewId": "regu",
+      "personId": "orang",
+      "areaId": "wilayah tarif",
+      "progress": "progres",
+      "idle": "waktu menganggur",
+      "consumables": "bahan habis pakai"
+    }
   }
 }

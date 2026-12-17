@@ -330,15 +330,36 @@ export interface ClassifiedMutationError {
   classification: FrictionClass;
 }
 
+/**
+ * No reply reached the app, so whether the server saved is unknown. The shapes the Supabase client and the browser
+ * throw: a `fetch` TypeError (`Failed to fetch`, Safari `Load failed`, Firefox `NetworkError when attempting to fetch
+ * resource`, Node `fetch failed`), PostgREST's error object for one (`message: 'TypeError: Failed to fetch'`, `code: ''`),
+ * a `FunctionsFetchError` (`Failed to send a request to the Edge Function`), and `invokeWithTimeout`'s synthetic one
+ * (`code: 'external-unreachable'`). An error that carries any other code came back from the server: a refusal.
+ */
+const NO_REPLY_MESSAGE = /^(TypeError:\s*)?(Failed to fetch|fetch failed|Load failed|NetworkError when attempting to fetch resource)|^Failed to send a request to the Edge Function/i;
+export function isNoReplyError(err: unknown): boolean {
+  const e = err as { name?: unknown; code?: unknown; message?: unknown } | null | undefined;
+  if (!e || typeof e !== 'object') return false;
+  const code = typeof e.code === 'string' ? e.code : '';
+  if (code === 'external-unreachable') return true;
+  if (code !== '') return false;
+  return e.name === 'FunctionsFetchError' || (typeof e.message === 'string' && NO_REPLY_MESSAGE.test(e.message));
+}
+
 export function classifyMutationError(
   err: unknown,
   overrides?: Record<string, string>,
   context?: ClassifyContext,
 ): ClassifiedMutationError {
-  const rawDetail = err instanceof Error ? err.message : 'An error occurred';
-  const code = typeof (err as { code?: unknown })?.code === 'string'
-    ? (err as { code: string }).code
-    : undefined;
+  const noReply = isNoReplyError(err);
+  // A lost reply is a timeout for the person: the same class and headline. The raw text ("Failed to fetch") is not product copy.
+  const rawDetail = noReply ? 'The connection dropped before the server replied.' : err instanceof Error ? err.message : 'An error occurred';
+  const code = noReply
+    ? 'REQUEST_TIMEOUT'
+    : typeof (err as { code?: unknown })?.code === 'string'
+      ? (err as { code: string }).code
+      : undefined;
   // ⚑ 42501 is decided by the MESSAGE, not by the code alone — see POSTGRES_AUTHORED_42501. Every
   // other code in the map is written only by Postgres, so the code is enough for those.
   const generated =

@@ -167,7 +167,7 @@ const BoqItemFormModal: React.FC<BoqItemFormModalProps> = ({ item, currencySymbo
         )}
         <FormGrid>
           {erpItems.connected ? (
-            <Combobox label={itemLabel} required value={itemField.value || null}
+            <Combobox searchSurface="erp-item-picker" module="projects" label={itemLabel} required value={itemField.value || null}
               onChange={(value) => itemField.onChange(value)} loadOptions={erpItems.loadOptions} error={itemField.error} />
           ) : (
             <TextField id={itemField.id} label={itemLabel} required value={itemField.value}

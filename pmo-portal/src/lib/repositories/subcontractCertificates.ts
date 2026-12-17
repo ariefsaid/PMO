@@ -14,8 +14,10 @@ export const subcontractCertificateRepository: SubcontractCertificateRepository 
   prepareAcceptance: (id) => dal.prepareCertificateAcceptance(id),
   recordBackcharge: (input) => dal.recordBackcharge(input),
   setBackcharge: (certificateId, backchargeId, include) => dal.setCertificateBackcharge(certificateId, backchargeId, include),
-  openBackcharges: (vendorId, projectId) => dal.listOpenBackcharges(vendorId, projectId),
+  openBackcharges: dal.listOpenBackcharges,
   rateLines: (vendorId) => dal.listRateLines(vendorId),
   setRate: (input) => dal.setRate(input),
   subcontractPos: () => dal.listSubcontractPos(),
+  searchSubcontractPos: (input) => dal.searchSubcontractPos(input),
+  getSubcontractPoById: (id) => dal.getSubcontractPoById(id),
 };

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -94,8 +95,10 @@ describe('CloseoutSection', () => {
     expect(screen.queryByRole('button', { name: /Mark Item one done/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Update Item one' }));
     const select = screen.getByRole('combobox', { name: 'Project documents' });
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a project document', 'Certificate A', 'Letter B']);
-    await user.selectOptions(select, 'd2');
+    const offered = await optionNames(select);
+    expect(offered).toHaveLength(2);
+    expect(offered[0]).toMatch(/^Certificate A/);
+    await pickOption(select, /^Letter B/);
     await user.click(screen.getByRole('button', { name: 'Attach to Item one' }));
     expect(h.attach).toHaveBeenCalledWith({ itemId: 'i1', documentId: 'd2' });
   });

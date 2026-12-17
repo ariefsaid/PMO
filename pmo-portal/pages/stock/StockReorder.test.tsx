@@ -11,6 +11,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AppError } from '@/src/lib/appError';
 import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
+import { pickOption } from '@/src/test/pickCombobox';
 
 const { master, reorder } = vi.hoisted(() => ({
   master: { listWarehouses: vi.fn(), listItems: vi.fn(), listUnits: vi.fn() },
@@ -21,6 +22,9 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me'
 let realRole: Role = 'Project Manager';
 let effectiveRole: Role | null = null;
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole: effectiveRole ?? realRole }) }));
+
+const { trackSearchUsed } = vi.hoisted(() => ({ trackSearchUsed: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/src/lib/analytics')>()), trackSearchUsed }));
 
 import StockReorder from './StockReorder';
 
@@ -53,7 +57,7 @@ const renderPage = (role: Role = 'Project Manager', viewAs: Role | null = null, 
 async function pickPair(itemLabel: RegExp = /^Item/, whLabel: string | RegExp = 'Warehouse') {
   await userEvent.click(await screen.findByRole('combobox', { name: itemLabel }));
   await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: whLabel }), 'w1');
+  await pickOption(screen.getByRole('combobox', { name: whLabel }), /Central/);
 }
 
 beforeAll(() => {
@@ -181,6 +185,28 @@ describe('StockReorder', () => {
     await userEvent.type(level, '45.5');
     await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
     expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60' });
+  });
+
+  it('a level and quantity typed with a decimal comma are saved with a point, and a pasted word is refused', async () => {
+    renderPage();
+    await pickPair();
+    await screen.findByText('Suggested level');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const level = screen.getByRole('textbox', { name: /^Reorder level/ });
+    await userEvent.clear(level);
+    await userEvent.click(level);
+    await userEvent.paste('lots');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(await screen.findByText('Enter a level of 0 or more, with at most 3 decimals.')).toBeInTheDocument();
+    expect(reorder.setLevel).not.toHaveBeenCalled();
+    await userEvent.clear(level);
+    await userEvent.paste('45,5');
+    const quantity = screen.getByRole('textbox', { name: /^Order quantity/ });
+    await userEvent.clear(quantity);
+    await userEvent.click(quantity);
+    await userEvent.paste('60,25');
+    await userEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(reorder.setLevel).toHaveBeenCalledWith({ warehouseId: 'w1', itemId: 'i1', level: '45.5', quantity: '60.25' });
   });
 
   it('asks before discarding an edited reorder level and Stay keeps both values', async () => {
@@ -340,5 +366,57 @@ describe('StockReorder', () => {
     const { container } = renderPage();
     await screen.findByRole('table', { name: 'Below reorder level' });
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  describe('#3546 unknown worklist never reads as zero', () => {
+    const SHOWING = /showing \d+ of \d+/i;
+
+    it('withholds range and search result count while loading and keeps the panel', async () => {
+      reorder.worklist.mockReturnValue(new Promise(() => {}));
+      renderPage();
+      expect(await screen.findByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Set a reorder level' })).toBeInTheDocument();
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Item' }), 'x');
+      await new Promise((r) => setTimeout(r, 600));
+      expect(trackSearchUsed).not.toHaveBeenCalled();
+    });
+
+    it('withholds the range on failure and sends one request for a double retry', async () => {
+      reorder.worklist.mockRejectedValue(new AppError('boom'));
+      renderPage();
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      expect(screen.queryByText(SHOWING)).not.toBeInTheDocument();
+      reorder.worklist.mockClear();
+      reorder.worklist.mockReturnValue(new Promise(() => {}));
+      retry.focus();
+      await userEvent.click(retry);
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      expect(reorder.worklist).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+    });
+
+    it('sends one request for a double suggestion retry', async () => {
+      reorder.suggestion.mockRejectedValue(new AppError('STK_NOT_FOUND: nope', 'P0001'));
+      renderPage('Project Manager', null, '/reorder?item=i1&warehouse=w1');
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      reorder.suggestion.mockClear();
+      reorder.suggestion.mockReturnValue(new Promise(() => {}));
+      await userEvent.click(retry);
+      expect(retry).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      expect(reorder.suggestion).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a confirmed empty result and the settled range', async () => {
+      reorder.worklist.mockResolvedValue([]);
+      const { unmount } = renderPage();
+      expect(await screen.findByText('Nothing is below its reorder level')).toBeInTheDocument();
+      unmount();
+      reorder.worklist.mockResolvedValue([rowBelow]);
+      renderPage();
+      expect(await screen.findByRole('table', { name: 'Below reorder level' })).toBeInTheDocument();
+    });
   });
 });

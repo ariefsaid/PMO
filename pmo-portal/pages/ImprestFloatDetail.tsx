@@ -3,6 +3,7 @@ import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -92,7 +93,7 @@ const ImprestFloatDetail: React.FC = () => {
   const [counted, setCounted] = useState('');
   const close = () => { setDialog(null); setDialogError(null); setNotes(''); setReference(''); setCounted(''); };
   const backLabel = t('imprest:detail.back', 'Site cash');
-  const goBack = () => navigate('/imprest');
+  const goBack = useQueueBack(() => navigate('/imprest'));
 
   if (floats.isPending) return <><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" shape="detail" rows={5} /></>;
   if (floats.isError) {

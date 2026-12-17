@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { SelectField } from '@/src/components/blocks/fields';
+import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { repositories } from '@/src/lib/repositories';
@@ -15,6 +15,9 @@ import { ConnectProposalReview } from '../ConnectProposalReview';
 import { ErpSendStates } from '../ErpSendStates';
 import { odooErrorMessage } from './odooErrors';
 import { useOdooCan } from './useOdooCan';
+import { useAuth } from '@/src/auth/useAuth';
+import { usePagedPickerSearch } from '@/src/hooks/usePagedPickerSearch';
+import { searchProjectOdooChoices } from '@/src/lib/repositories/projectOdooChoices';
 
 /** The analytic plan that holds one cost account per project. Until it is chosen the census cannot propose to send projects. */
 function OdooPlanChoice() {
@@ -22,7 +25,12 @@ function OdooPlanChoice() {
   const qc = useQueryClient();
   const links = useOdooProjectLinks();
   const setPlan = useOdooSetup('set-analytic-plan');
-  const [picked, setPicked] = useState('');
+  const orgId = useAuth().currentUser?.org_id;
+  const { rows, ...plansSearch } = usePagedPickerSearch(
+    ['odoo', 'project-link-choices', orgId, 'plans'], Boolean(orgId),
+    (term, offset) => searchProjectOdooChoices('plans', term, offset),
+  );
+  const [picked, setPicked] = useState<ComboboxOption | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [censusFailed, setCensusFailed] = useState(false);
@@ -69,8 +77,20 @@ function OdooPlanChoice() {
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-2">
-              <SelectField label={t('administration:odoo.projectLink.plan', 'Analytic plan')} value={picked} onChange={setPicked} options={plans.map((p) => ({ value: p.id, label: p.name }))} placeholder={t('administration:odoo.mapOnce.choose', 'Choose…')} />
-              <Button size="sm" variant="outline" loading={busy} disabled={!picked} onClick={() => { void choose(picked); }}>{t('administration:odoo.projectLink.usePlan', 'Use this plan')}</Button>
+              <Combobox searchSurface="odoo-analytic-plan-picker" module="administration"
+                label={t('administration:odoo.projectLink.plan', 'Analytic plan')}
+                noun={t('administration:odoo.projectLink.planNoun', 'analytic plan')}
+                value={picked?.value ?? null}
+                selectedOption={picked}
+                onChange={(_id, option) => setPicked(option)}
+                placeholder={t('administration:odoo.mapOnce.choose', 'Choose…')}
+                serverSearch={{
+                  ...plansSearch,
+                  options: rows.map(({ id, name }) => ({ value: id, label: name })),
+                  moreLabel: t('administration:odoo.projectLink.morePlans', 'Show more analytic plans'),
+                }}
+              />
+              <Button size="sm" variant="outline" loading={busy} disabled={!picked} onClick={() => { if (picked) void choose(picked.value); }}>{t('administration:odoo.projectLink.usePlan', 'Use this plan')}</Button>
             </div>
           )}
         </>

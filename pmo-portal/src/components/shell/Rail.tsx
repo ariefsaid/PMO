@@ -7,10 +7,10 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsOperator } from '@/src/auth/useIsOperator';
 import { UserRole } from '@/types';
 import { cn } from '@/src/lib/ui/cn';
-import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { useLeaveEnabled } from '@/src/hooks/useLeave';
-import { useClearanceMenuOn } from '@/src/hooks/useClearance';
-import { useSafetyMenuOn } from '@/src/hooks/useSafetyDays';
+import { Icon } from '@/src/components/blocks/Icon';
+import { useLeaveEnabled } from '@/src/hooks/useLeaveEnabled';
+import { useClearanceMenuOn } from '@/src/hooks/useClearanceMenuOn';
+import { useSafetyMenuOn } from '@/src/hooks/useSafetyMenuOn';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { roleHasCapability } from '@/src/auth/builtInRoles';
@@ -21,7 +21,7 @@ import { AuthContext } from '@/src/auth/AuthContext';
 import { useFeature } from '@/src/auth/useFeature';
 import { AppVersion } from '@/src/components/AppVersion';
 import { ApprovalsNavCount } from './ApprovalsNavCount';
-import { AccountMenu } from './AccountMenu';
+import { DeferredAccountMenu } from './DeferredAccountMenu';
 import {
   FEATURE_ENV_DEFAULT,
   type OrgFeatureKey,
@@ -31,8 +31,7 @@ import { useUserViews } from '@/src/hooks/useUserViews';
 import { MODULES, railParentForPath } from './routeMatch';
 import { functionItemRank, groupOrderForRole, type NavigationGroup } from './navigationOrder';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
-import { NAV_REGISTRY, audienceRoles } from './navRegistry';
-import type { Action, Entity } from '@/src/auth/policy';
+import { ALL_ITEMS, visibleNavItems, type NavItem, type NavVisibility } from './navVisibility';
 
 // Map profiles.role string → UserRole enum explicitly (preserved from Sidebar.tsx).
 // A future enum rename is a compile error here rather than a silent nav bug.
@@ -49,47 +48,9 @@ function toUserRole(role: string | null): UserRole | null {
   return ROLE_MAP[role] ?? null;
 }
 
-export interface NavItem {
-  to: string;
-  text: string;
-  icon: IconName;
-  roles: UserRole[];
-  /** Missing for the three unheaded destinations above the grouped sections. */
-  group?: NavigationGroup;
-  /**
-   * Optional per-org entitlement gate (ops-admin-surface S6, FR-ENT-005). When set, the item
-   * renders only if the org's `org_features` row (or the env default when absent) resolves the
-   * key to true. An Operator may toggle these for an org (Admin › Features); core modules
-   * (projects/dashboard/approvals/administration) are NEVER gated and stay ungated here.
-   */
-  feature?: OrgFeatureKey;
-  /** Show only when this entitlement is OFF (the item's job is done elsewhere when it is on). */
-  unlessFeature?: OrgFeatureKey;
-  /** Finance destinations require both the signed-in role and the selected preview role. */
-  realRoleOnly?: boolean;
-}
-
-/**
- * The rail's destinations, derived from the one navigation registry (#2986): every entry except the
- * Administration foot, in registry order. Role, feature and real-role gates only remove entries.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- registry view co-located with its rail; HMR-only lint concern
-export const ALL_ITEMS: NavItem[] = NAV_REGISTRY.filter(({ placement }) => placement !== 'foot').map((entry) => ({
-  to: entry.path,
-  text: entry.label,
-  icon: entry.icon,
-  roles: [...audienceRoles(entry.audience)],
-  ...(entry.placement !== 'top' && entry.placement !== 'foot' ? { group: entry.placement } : {}),
-  ...(entry.feature ? { feature: entry.feature } : {}),
-  ...(entry.unlessFeature ? { unlessFeature: entry.unlessFeature } : {}),
-  ...(entry.realRoleOnly ? { realRoleOnly: true } : {}),
-}));
-
-/**
- * Walk G9: a menu entry whose page refuses by policy is offered only when `can()` admits the reader to that page, so the
- * menu never shows a door the role is then refused at. The page's own gate, named once in the registry.
- */
-const NAV_PERMISSION = new Map(NAV_REGISTRY.flatMap(({ path, permission }) => (permission ? [[path, permission] as const] : [])));
+// The rail's callers import these from here; the definitions sit in the leaf so the phone bar skips the rail.
+// eslint-disable-next-line react-refresh/only-export-components -- re-export of the shared destination data
+export { ALL_ITEMS, visibleNavItems, type NavItem, type NavVisibility };
 
 /** Whether `pathname` is inside the rail item `to` (query ignored; `/` and Finance match exactly). */
 const pathInItem = (pathname: string, to: string): boolean => {
@@ -139,41 +100,6 @@ const FinanceOverdueCountValue: React.FC<{ enabled: boolean }> = ({ enabled }) =
     </span>
   );
 };
-
-export interface NavVisibility {
-  role: UserRole;
-  realRole: UserRole | null;
-  featureEnabled: (key: OrgFeatureKey) => boolean;
-  canViewStatements: boolean;
-  userViewsEnabled: boolean;
-  hasEligibleTimesheets: boolean;
-  /** #2708: the organisation switched leave requests on. Absent means off, so the entry stays out. */
-  leaveEnabled?: boolean;
-  /** #3275: the organisation switched the clearance checklist on. Absent means off, so the entry stays out. */
-  clearanceEnabled?: boolean;
-  /** roles-that-decide FR-RTD-009: the person orders by built-in role (the database gate), so Procurement is theirs too. */
-  mayOrderPurchases?: boolean;
-  /** The organisation switched the safety module on. Absent means off, so the entry stays out. */
-  safetyEnabled?: boolean;
-  /** The reader's `can()`; when given, an entry whose page gates by policy shows only if that gate admits them. */
-  may?: (action: Action, entity: Entity) => boolean;
-}
-
-/**
- * The destinations this person can open, in registry order. Shared by the rail and the phone bar
- * so the two never disagree about what a role may reach.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- pure gate shared with the phone bar
-export function visibleNavItems({ role, realRole, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }: NavVisibility): NavItem[] {
-  return ALL_ITEMS.filter(
-    (i) => (i.realRoleOnly
-      ? realRole !== null && i.roles.includes(role) && i.roles.includes(realRole)
-      : (i.roles.includes(role) || (i.to === '/approvals' && hasEligibleTimesheets)
-         || (i.to === '/procurement' && mayOrderPurchases === true && role === realRole))) && (!i.feature || featureEnabled(i.feature)) && (!i.unlessFeature || !featureEnabled(i.unlessFeature)) && (i.to !== '/finance/statements' || canViewStatements),
-  ).filter((i) => i.to !== '/views' || userViewsEnabled).filter((i) => i.to !== '/leave' || leaveEnabled === true).filter((i) => i.to !== '/clearance' || clearanceEnabled === true).filter((i) => i.to !== '/safety' || safetyEnabled === true)
-    .filter((i) => { const gate = NAV_PERMISSION.get(i.to); return !may || !gate || may(gate[0], gate[1]); })
-    .map((item) => item.to === '/imprest' && (role === UserRole.Finance || role === UserRole.Executive) ? { ...item, group: 'Finance' as const } : item);
-}
 
 export interface RailProps {
   onNavigate?: () => void;
@@ -281,6 +207,15 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   }, [viewsVisible, userViewsEnabled, role]);
   const [hasScrollCue, setHasScrollCue] = useState(false);
   const listExists = Boolean(role);
+  // The drawer opens before this module has arrived (#3534). On arrival the first destination takes focus,
+  // unless the person has already moved it: the drawer's own mark says focus is still where the shell put it.
+  useEffect(() => {
+    const dialog = inDrawer ? scrollRegionRef.current?.closest<HTMLElement>('[role="dialog"]') : null;
+    if (!dialog) return;
+    const active = document.activeElement;
+    if (dialog.dataset.autoFocus !== 'pending' && active !== dialog && active !== document.body) return;
+    scrollRegionRef.current?.closest('nav')?.querySelector<HTMLElement>('a[href]:not([aria-disabled="true"])')?.focus();
+  }, [inDrawer, listExists]);
   useEffect(() => {
     const region = scrollRegionRef.current;
     if (!region || typeof IntersectionObserver === 'undefined') return;
@@ -701,18 +636,20 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
 
-      {/* Build version — a quiet sidebar footer. Moved here from a fixed bottom-left
-          corner overlay that collided with this very nav; in normal flow it sits cleanly
-          at the sidebar foot. Always visible, incl. prod (ADR-0042 §4). */}
-      <div className="flex-shrink-0 px-4 py-1">
-        <AppVersion />
-      </div>
-
-      {/* The signed-in person sits at the foot of the sidebar. In the phone drawer the drawer's own
-          account row does this job, so the foot renders only on the persistent desktop rail. */}
-      {!inDrawer && authCtx && (
+      {/* The foot of the sidebar: the signed-in person, then the build version as its last quiet
+          line, on the same left edge as the menu icons. In the phone drawer the drawer's own account
+          row does the person's job, so only the version renders. Always visible, incl. prod
+          (ADR-0042 §4). */}
+      {!inDrawer && authCtx ? (
         <div className="flex-shrink-0 border-t border-border p-2">
-          <AccountMenu placement="rail" />
+          <DeferredAccountMenu placement="rail" />
+          <div className="px-2 pt-1.5 pb-0.5">
+            <AppVersion />
+          </div>
+        </div>
+      ) : (
+        <div className="flex-shrink-0 px-4 py-1">
+          <AppVersion />
         </div>
       )}
     </aside>

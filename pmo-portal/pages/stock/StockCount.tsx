@@ -8,7 +8,8 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { WarehouseField } from '@/src/components/stock/WarehouseField';
+import { Combobox, NumberField, SelectField, TextArea, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -21,6 +22,7 @@ import { StockError } from '@/src/components/stock/StockError';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
@@ -42,7 +44,7 @@ const COST = /^\d+(\.\d{1,4})?$/;
  * that line's card.
  */
 const CountLineCard = React.memo(function CountLineCard({
-  line, number, index, kind, canSeeCost, showRemove, system, variance, unitCode,
+  line, number, index, kind, canSeeCost, showRemove, system, variance, unitCode, currency,
   itemError, qtyError, costError, onPatch, onRemove,
 }: {
   line: Line;
@@ -51,6 +53,7 @@ const CountLineCard = React.memo(function CountLineCard({
   index: number;
   kind: WriteOffKind;
   canSeeCost: boolean;
+  currency?: string;
   showRemove: boolean;
   system: string | undefined;
   variance: string | undefined;
@@ -76,7 +79,7 @@ const CountLineCard = React.memo(function CountLineCard({
           value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
           helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCode, t) }) : t('count.unitAfterItem', 'The unit shows once you pick the item.')} />
         {needsCost && (
-          <TextField label={costLabel} required={system === '0' && !line.costOnFile} inputMode="decimal" autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
+          <NumberField label={costLabel} required={system === '0' && !line.costOnFile} prefix={currency} inputMode="decimal" autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? undefined : t('count.costDefault')} error={costError} />
         )}
       </FormGrid>
@@ -136,6 +139,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const me = useAuth().currentUser?.id;
   const currentOrgId = useAuth().currentUser?.org_id;
   const m = useStockDocumentMutations();
+  const governing = useGoverningCurrency({});
+  const currency = governing.status === 'ready' ? governing.currency : undefined;
 
   const warehouses = useStockWarehouses(false);
   const items = useStockItems(false);
@@ -334,10 +339,10 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           <div data-testid="stock-count-header">
           <FormSection legend={t('form.sections.where')}>
             <FormGrid>
-              <SelectField label={t('form.warehouse')} required value={warehouseId} onChange={handleWarehouseChange}
-                options={usable.map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('form.warehousePlaceholder')} error={errors.warehouse} />
+              <WarehouseField label={t('form.warehouse')} required value={warehouseId} onChange={handleWarehouseChange}
+                warehouses={usable} placeholder={t('form.warehousePlaceholder')} error={errors.warehouse} />
               {kind === 'count' && countProjectId && (
-                <Combobox
+                <Combobox searchSurface="work-order-picker" module="stock"
                   id="stock-count-work-order"
                   label={t('count.workOrder')}
                   value={workOrderId || null}
@@ -388,6 +393,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
                     index={idx + 1}
                     kind={kind}
                     canSeeCost={canSeeCost}
+                    currency={currency}
                     showRemove={lines.length > 1}
                     system={sys}
                     variance={variances[idx]}

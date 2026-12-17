@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
-  role: 'Project Manager' as string, viewAs: null as string | null, canEnter: false, rows: [] as unknown[], keepDataOnError: false,
+  role: 'Project Manager' as string, viewAs: null as string | null, canEnter: false, rows: [] as unknown[], people: [{ id: 'p1', name: 'Ana', code: 'S-001', job_title: 'Welder' }] as { id: string; name: string; code: string | null; job_title: string | null }[], peopleStatus: 'ready' as string, onPeopleOpen: vi.fn(), onPeopleQuery: vi.fn(), keepDataOnError: false,
   decide: vi.fn(), create: vi.fn(), withdraw: vi.fn(), reassign: vi.fn(), state: { isError: false, isPending: false, refetch: vi.fn() },
 }));
 vi.mock('@/src/hooks/useMedicalRelease', () => ({
   useMedicalReleases: () => ({ data: (h.state.isError && !h.keepDataOnError) || h.state.isPending ? undefined : h.rows, ...h.state }),
   useCanEnterRelease: () => h.canEnter,
-  useReleasePeople: () => ({ data: [{ id: 'p1', name: 'Ana' }] }),
+  useReleasePeopleSearch: () => ({ rows: h.people, status: h.peopleStatus, onQueryChange: h.onPeopleQuery, onOpenChange: h.onPeopleOpen, onRetry: vi.fn(), hasMore: false, onLoadMore: vi.fn() }),
   useMedicalReleaseMutations: () => ({
     decide: { mutateAsync: h.decide, isPending: false }, create: { mutateAsync: h.create, isPending: false },
     withdraw: { mutateAsync: h.withdraw, isPending: false }, reassign: { mutateAsync: h.reassign, isPending: false },
@@ -30,10 +30,15 @@ const row = (o: Record<string, unknown> = {}) => ({
   id: 'r1', person_id: 'p1', person_name: 'Ana', release_date: '2026-11-20', status: 'Pending', note: null,
   decided_at: null, decision_note: null, can_decide: false, own: false, decider_active: true, ...o,
 });
+const pickPerson = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+  await user.click(screen.getByRole('combobox', { name: /Person/ }));
+  await user.click(await screen.findByRole('option', { name }));
+};
 const page = () => render(<MemoryRouter><ToastProvider><MedicalReleaseSection /></ToastProvider></MemoryRouter>);
 
 describe('medical release section (AC-MR-009)', () => {
   beforeEach(() => {
+    h.peopleStatus = 'ready'; h.people = [{ id: 'p1', name: 'Ana', code: 'S-001', job_title: 'Welder' }]; h.onPeopleOpen.mockClear();
     h.role = 'Project Manager'; h.viewAs = null; h.canEnter = false; h.rows = []; h.keepDataOnError = false; h.state = { isError: false, isPending: false, refetch: vi.fn() };
     h.decide = vi.fn().mockResolvedValue(undefined); h.create = vi.fn().mockResolvedValue('r9');
     h.withdraw = vi.fn().mockResolvedValue(undefined); h.reassign = vi.fn().mockResolvedValue(undefined);
@@ -112,9 +117,37 @@ describe('medical release section (AC-MR-009)', () => {
     page();
     expect(screen.getByText(/The people team opens one/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open a release' }));
-    await user.selectOptions(screen.getByLabelText(/Person/), 'p1');
+    await pickPerson(user, /Ana/);
     await user.click(screen.getByRole('button', { name: 'Open release' }));
     expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ personId: 'p1', note: null }));
+  });
+
+  it('#3560 two people with one name are told apart by staff code and job title, and the write carries the chosen id', async () => {
+    const user = userEvent.setup();
+    h.canEnter = true;
+    h.people = [{ id: 'p1', name: 'Ana', code: 'S-001', job_title: 'Welder' }, { id: 'p2', name: 'Ana', code: 'S-014', job_title: null }, { id: 'p3', name: '', code: 'S-020', job_title: null }];
+    page();
+    await user.click(screen.getByRole('button', { name: 'Open a release' }));
+    await user.click(screen.getByRole('combobox', { name: /Person/ }));
+    expect(await screen.findByRole('option', { name: /Ana.*S-001 · Welder/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^Unnamed person.*S-020/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /Ana.*S-014/ }));
+    expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Ana');
+    await user.click(screen.getByRole('button', { name: 'Open release' }));
+    expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ personId: 'p2', note: null }));
+  });
+
+  it('#3560 the people read starts only when the picker opens, and a failed read offers a retry without losing the form', async () => {
+    const user = userEvent.setup();
+    h.canEnter = true;
+    h.peopleStatus = 'error';
+    page();
+    await user.click(screen.getByRole('button', { name: 'Open a release' }));
+    expect(h.onPeopleOpen).not.toHaveBeenCalledWith(true);
+    await user.click(screen.getByRole('combobox', { name: /Person/ }));
+    await waitFor(() => expect(h.onPeopleOpen).toHaveBeenCalledWith(true));
+    expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open release' })).toBeDisabled();
   });
 
   it('#1126 the return date starts on the organisation\'s day, not the browser\'s', async () => {
@@ -127,7 +160,7 @@ describe('medical release section (AC-MR-009)', () => {
     try {
       page();
       await user.click(screen.getByRole('button', { name: 'Open a release' }));
-      await user.selectOptions(screen.getByLabelText(/Person/), 'p1');
+      await pickPerson(user, /Ana/);
       await user.click(screen.getByRole('button', { name: 'Open release' }));
       expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ personId: 'p1', date: '2026-12-01', note: null }));
     } finally {

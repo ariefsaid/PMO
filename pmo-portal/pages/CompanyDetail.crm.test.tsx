@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -337,11 +338,11 @@ describe('CompanyDetail — account activity timeline (AC-CRM-CD-04, AC-CRM-CD-0
     await userEvent.click(screen.getByRole('button', { name: /^log activity$/i }));
 
     // The log-activity form should have a contact selector
-    const contactSelect = screen.getByLabelText(/^contact$/i);
+    const contactSelect = screen.getByRole('combobox', { name: /^contact$/i });
     expect(contactSelect).toBeInTheDocument();
 
     // Select first contact
-    await userEvent.selectOptions(contactSelect, 'ct1');
+    await pickOption(contactSelect, /Jane Doe/);
 
     // Fill in a subject
     await userEvent.type(screen.getByLabelText(/subject/i), 'Quarterly review');

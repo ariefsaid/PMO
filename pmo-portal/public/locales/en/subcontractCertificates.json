@@ -30,6 +30,9 @@
     "short": "Verified {{verified}} of {{needed}} needed"
   },
   "chooseBackcharge": "Choose one",
+  "backchargeNoun": "backcharge",
+  "moreBackcharges": "Show more backcharges",
+  "noAvailableBackcharges": "No eligible backcharges for this certificate.",
   "chooseItem": "Choose an item",
   "choosePo": "Choose a purchase order",
   "clearFilter": "Show all",
@@ -97,6 +100,17 @@
   "open": "Open",
   "openProcurement": "Open subcontract purchase orders",
   "po": "Subcontract purchase order",
+  "poSearch": {
+    "found_one": "{{count}} purchase order found",
+    "found_other": "{{count}} purchase orders found",
+    "more": "Show more purchase orders",
+    "placeholder": "Search by purchase order number or title",
+    "loadingName": "Loading purchase order…",
+    "missing": "Purchase order not available",
+    "nameError": "Purchase order name not loaded",
+    "nameErrorHelp": "Couldn't load this purchase order's name.",
+    "retry": "Retry"
+  },
   "prepare": "Prepare certificate",
   "prepareRemedy": "Certificates are prepared from subcontract purchase orders by Finance or the project manager.",
   "putBack": "Put back",

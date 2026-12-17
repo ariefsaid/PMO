@@ -23,6 +23,11 @@
       "label": "Tampilan biaya"
     }
   },
+  "floatSearch": {
+    "noun": "kas lapangan",
+    "placeholder": "Cari menurut proyek atau pemegang kas",
+    "more": "Tampilkan lebih banyak kas lapangan"
+  },
   "new": {
     "validation": "Isi judul dan lengkapi setiap rincian pengeluaran yang mulai Anda isi.",
     "noPermission": "Anda tidak memiliki izin untuk membuat klaim pengeluaran.",
@@ -48,7 +53,11 @@
   "advances": {
     "loadError": "Uang muka Anda tidak dapat dimuat. Penyimpanan dijeda agar klaim ini tidak diajukan tanpa uang mukanya.",
     "loading": "Memuat uang muka Anda…",
-    "retry": "Coba lagi"
+    "retry": "Coba lagi",
+    "search": "Cari berdasarkan nomor uang muka",
+    "noun": "uang muka",
+    "nounPlural": "uang muka",
+    "more": "Tampilkan uang muka lainnya"
   },
   "projects": {
     "loadError": "Proyek tidak dapat dimuat. Penyimpanan dijeda agar klaim ini tidak diajukan pada proyek yang salah.",

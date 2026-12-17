@@ -51,7 +51,7 @@ export const SAFE_TAB_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const MODULE_NAV_GROUP: Readonly<Record<string, NavGroup>> = {
   // My work
   timesheets: 'my-work', expenses: 'my-work', imprest: 'my-work', 'material-requests': 'my-work',
-  'my-tasks': 'my-work', tasks: 'my-work',
+  'my-tasks': 'my-work', tasks: 'my-work', my: 'my-work',
   // Delivery
   projects: 'delivery', 'work-orders': 'delivery', procurement: 'delivery', 'purchase-types': 'delivery',
   stock: 'delivery', equipment: 'delivery', 'equipment-plans': 'delivery', safety: 'delivery',
@@ -113,6 +113,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['material-requests', ':requestId'], route: '/material-requests/:requestId', page_type: 'record' },
   { segments: ['material-requests', ':requestId', 'edit'], route: '/material-requests/:requestId/edit', page_type: 'form' },
   { segments: ['material-requests', ':requestId', 'delivery-note'], route: '/material-requests/:requestId/delivery-note' },
+  { segments: ['my'], route: '/my', page_type: 'dashboard' },
   { segments: ['my-tasks'], route: '/my-tasks', page_type: 'list' },
   // A task's own page (page-hierarchy round): a record under My work.
   { segments: ['tasks', ':id'], route: '/tasks/:id', page_type: 'record' },
@@ -177,10 +178,12 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['incidents'], route: '/incidents', page_type: 'list' },
   { segments: ['incidents', 'closing-time'], route: '/incidents/closing-time', page_type: 'dashboard' },
   { segments: ['incidents', ':incidentId'], route: '/incidents/:incidentId', page_type: 'record' },
+  { segments: ['incidents', ':incidentId', ':tab'], route: '/incidents/:incidentId/:tab', page_type: 'record', section: 'dynamic' },
   { segments: ['approvals'], route: '/approvals', page_type: 'list' },
   { segments: ['meetings'], route: '/meetings', page_type: 'list' },
   { segments: ['meetings', 'new'], route: '/meetings/new', page_type: 'form' },
   { segments: ['meetings', ':meetingId'], route: '/meetings/:meetingId', page_type: 'record' },
+  { segments: ['meetings', ':meetingId', ':tab'], route: '/meetings/:meetingId/:tab', page_type: 'record', section: 'dynamic' },
   { segments: ['calendar'], route: '/calendar', page_type: 'list' },
 
   // ── Sales ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -188,12 +191,16 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['sales', ':opportunityId'], route: '/sales/:opportunityId', page_type: 'record' },
   { segments: ['companies'], route: '/companies', page_type: 'list' },
   { segments: ['companies', ':companyId'], route: '/companies/:companyId', page_type: 'record' },
+  { segments: ['companies', ':companyId', ':tab'], route: '/companies/:companyId/:tab', page_type: 'record', section: 'dynamic' },
   { segments: ['contacts'], route: '/contacts', page_type: 'list' },
   { segments: ['contacts', ':contactId'], route: '/contacts/:contactId', page_type: 'record' },
+  { segments: ['contacts', ':contactId', ':tab'], route: '/contacts/:contactId/:tab', page_type: 'record', section: 'dynamic' },
 
   // ── Finance ─────────────────────────────────────────────────────────────────────────────────────────────────
   { segments: ['finance'], route: '/finance', page_type: 'dashboard' },
   { segments: ['finance', 'receivables'], route: '/finance/receivables', page_type: 'list' },
+  { segments: ['finance', 'receivables', 'invoices'], route: '/finance/receivables/invoices', page_type: 'list' },
+  { segments: ['finance', 'receivables', 'payments'], route: '/finance/receivables/payments', page_type: 'list' },
   { segments: ['finance', 'billing-board'], route: '/finance/billing-board', page_type: 'list' },
   { segments: ['finance', 'billing-plan'], route: '/finance/billing-plan', page_type: 'list' },
   { segments: ['finance', 'payables'], route: '/finance/payables', page_type: 'list' },

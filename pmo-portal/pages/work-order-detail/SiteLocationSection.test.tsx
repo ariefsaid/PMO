@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { pickOption } from '@/src/test/pickCombobox';
 import { AuthContext } from '@/src/auth/AuthContext';
 
 /**
@@ -20,7 +21,7 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }))
 import { SiteLocationSection } from './SiteLocationSection';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 
-const LOCATIONS = [{ id: 'l1', name: 'Site store' }];
+const LOCATIONS = [{ id: 'l1', code: 'SS-1', name: 'Site store' }];
 const record = (siteWarehouseId: string | null) => ({ id: 'w1', project_id: 'p1', site_warehouse_id: siteWarehouseId });
 
 /** The page's own wiring: the section's value is the record read's `site_warehouse_id` (WorkOrderDetail.tsx). */
@@ -57,7 +58,7 @@ describe('SiteLocationSection', () => {
     await screen.findByRole('button', { name: /retry|try again/i });
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
-    expect(await screen.findByRole('combobox')).toHaveValue('l1');
+    expect(await screen.findByRole('combobox')).toHaveTextContent('Site store');
     view.unmount();
   });
 
@@ -65,7 +66,7 @@ describe('SiteLocationSection', () => {
     repo.get.mockResolvedValue(record(null));
     const { view } = renderSection(null);
     await screen.findByRole('combobox');
-    await userEvent.selectOptions(screen.getByRole('combobox'), await screen.findByRole('option', { name: 'Site store' }));
+    await pickOption(screen.getByRole('combobox'), /Site store/);
     expect(dal.setWorkOrderSiteLocation).toHaveBeenCalledWith('w1', 'l1');
     expect(await screen.findByTestId('wo-site-location-saved')).toHaveTextContent('Site location saved');
     view.unmount();
@@ -79,11 +80,11 @@ describe('SiteLocationSection', () => {
     const { view, client } = renderSection(null);
     await screen.findByRole('combobox');
     const select = screen.getByRole('combobox');
-    expect(select).toHaveValue(''); // the record read says: not set
-    await userEvent.selectOptions(select, await screen.findByRole('option', { name: 'Site store' }));
+    expect(select).toHaveTextContent('Not set'); // the record read says: not set
+    await pickOption(select, /Site store/);
     // The save succeeded; the record read is refreshed and the select shows the saved value instead of
     // snapping back to the previous one for the rest of the 45 s freshness window.
-    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('l1'));
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Site store'));
     expect(repo.get).toHaveBeenCalledTimes(1); // exactly the invalidation refetch — the cache did not expire into it
     view.unmount();
     client.clear();

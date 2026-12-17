@@ -3,7 +3,7 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField, personOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -282,7 +282,8 @@ const StandInEditor: React.FC = () => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const people = (users ?? []).filter((u) => u.status === 'active').map((u) => ({ value: u.id, label: u.full_name }));
+  const people = (users ?? []).filter((u) => u.status === 'active')
+    .map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('settings.unnamedPerson', 'Unnamed person')));
   // #3404: a stand-in or delegator whom HR marked as left keeps their row, their name marked inactive.
   const statusById = useMemo(() => new Map((users ?? []).map((u) => [u.id, u.status])), [users]);
   const displayName = (id: string) => {
@@ -318,9 +319,11 @@ const StandInEditor: React.FC = () => {
       <SettingRow label={t('settings.addStandIn', 'Add stand-in')}>
         <div className="grid w-full gap-3">
           {error && <FormErrorStrip>{error}</FormErrorStrip>}
-          {isAdmin && <SelectField label={t('settings.delegator', 'Person who is away')} value={delegator} onChange={setDelegator} fullWidth options={people} />}
-          <SelectField label={t('settings.standInPerson', 'Stand-in')} required value={standIn} onChange={setStandIn} fullWidth
-            options={[{ value: '', label: t('settings.chooseStandIn', 'Choose a colleague') }, ...people.filter((p) => p.value !== delegator)]} />
+          {isAdmin && <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.delegator', 'Person who is away')} value={delegator || null} selectedOption={people.find((p) => p.value === delegator) ?? null}
+            onChange={setDelegator} loadOptions={() => Promise.resolve(people)} noun="person" />}
+          <Combobox searchSurface="person-picker" module="material-requests" label={t('settings.standInPerson', 'Stand-in')} required value={standIn || null} selectedOption={people.find((p) => p.value === standIn) ?? null}
+            onChange={setStandIn} loadOptions={() => Promise.resolve(people.filter((p) => p.value !== delegator))}
+            placeholder={t('settings.chooseStandIn', 'Choose a colleague')} noun="person" />
           <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />
           <DateField label={t('settings.to', 'To')} required value={to} min={from || undefined} onChange={setTo} fullWidth />
           <span><Button variant="primary" disabled={!may_ || !standIn || !from || !to} loading={m.setStandIn.isPending} onClick={() => void add()}>{t('settings.addStandIn', 'Add stand-in')}</Button></span>

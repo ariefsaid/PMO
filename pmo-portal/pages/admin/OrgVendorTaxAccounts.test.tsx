@@ -230,7 +230,10 @@ it.each([
   renderSetting();
   const savedField = await screen.findByRole('combobox', { name: language === 'id' ? 'Akun PPN Masukan' : 'Input VAT account' });
   expect(savedField).toHaveTextContent('1100 - Legacy Input VAT');
-  expect(await screen.findByText(savedCopy)).toBeInTheDocument();
+  // The shared picker field keeps the chosen record's distinguishing line (#3581), so the saved-value
+  // copy shows in the field and, in full, in the paragraph beneath it. Both must say it.
+  expect(await screen.findByText(savedCopy, { selector: 'p' })).toBeInTheDocument();
+  expect(within(savedField).getByText(savedCopy)).toBeInTheDocument();
   expect(screen.queryByText(draftCopy)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: language === 'id' ? 'Simpan akun' : 'Save accounts' })).toBeDisabled();
   cleanup();

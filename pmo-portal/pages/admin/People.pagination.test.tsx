@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   calls: [] as Array<{ status: string; page: number; pageSize: number; search: string }>,
   page: { rows: [] as unknown[], total: 0 },
   isPending: false,
+  placeholder: false,
   refetch: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/usePeople', () => ({
   usePeoplePage: (input: { status: string; page: number; pageSize: number; search: string }) => {
     h.calls.push(input);
-    return { data: h.page, isPending: h.isPending, isError: false, refetch: h.refetch };
+    return { data: h.page, isPlaceholderData: h.placeholder, isPending: h.isPending, isError: false, refetch: h.refetch };
   },
   usePeopleMutations: () => ({
     create: { mutateAsync: h.create }, update: { mutateAsync: h.update },
@@ -40,7 +41,10 @@ vi.mock('@/src/hooks/usePeople', () => ({
   }),
   locatePersonPage: (...args: unknown[]) => h.locate(...args),
 }));
-vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([]) }));
+// The real loader keeps its identity until the org changes, and the page reloads profiles when it changes:
+// a fresh function per render would reload them on every render and starve the debounced URL write.
+const loadNoProfiles = () => Promise.resolve([]);
+vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => loadNoProfiles }));
 // The document import has its own test (PersonDocumentImport.test.tsx); this file is about the register.
 vi.mock('./PersonDocumentImport', () => ({ PersonDocumentImport: () => null }));
 
@@ -56,12 +60,30 @@ describe('People register paging (#3257)', () => {
     h.role = 'Admin';
     h.calls = [];
     h.isPending = false;
+    h.placeholder = false;
     h.page = { rows: Array.from({ length: 50 }, (_, i) => person(i + 1)), total: 3220 };
     h.refetch = vi.fn();
     h.locate = vi.fn().mockResolvedValue(1);
     h.create.mockReset().mockResolvedValue(person(3221));
     h.update.mockReset().mockResolvedValue(undefined);
     h.markLeft.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('keeps the requested staff page when the previous search had no matches', () => {
+    h.page = { rows: [], total: 0 };
+    h.placeholder = true;
+    renderPage('/administration/people?page=2');
+    expect(screen.getByTestId('search')).toHaveTextContent('?page=2');
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search people')).toBeEnabled();
+  });
+
+  it('keeps earlier staff visible while withholding their range during a search', () => {
+    h.placeholder = true;
+    renderPage('/administration/people?q=Lee');
+    expect(screen.getByText('Person 1')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.getByText('Updating results…')).toBeInTheDocument();
   });
 
   it('AC-PPL-012 reads ONE page of 50 and says how many people there are', () => {

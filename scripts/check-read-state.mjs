@@ -107,9 +107,6 @@ export function compare(offenders, allowKeys) {
 
 /** key -> one-line reason (pre-existing sites not yet migrated). */
 const ALLOWLIST = {
-  'pmo-portal/pages/crews/ManpowerNeedForm.tsx :: positions (useCostDisciplines)': 'form option list; migrate in follow-up form-lookup batch',
-  'pmo-portal/pages/stock/StockSetup.tsx :: people (useStockKeeperCandidates)': 'keeper candidate picker in setup dialog; migrate in follow-up batch',
-  'pmo-portal/pages/stock/StockTransferDetail.tsx :: confirmations (useTransferConfirmations)': 'secondary confirmation sub-list; migrate in follow-up batch',
 };
 
 function selfTest() {

@@ -1,14 +1,14 @@
 import HourlyRentalCheck from './HourlyRentalCheck';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { DateField } from '@/src/components/blocks/fields';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
+import { AssetSearchField } from '@/src/components/equipment/AssetSearchField';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
-import { ListState } from '@/src/components/blocks/ListState';
 import { useRentalCheck } from '@/src/hooks/useEquipmentAvailability';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -33,12 +33,6 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
   const [proofLinks, setProofLinks] = useState<Record<string, string>>({});
   const money = (value: string, currency: string | null) => currency ? (formatTableMoney(value, currency) ?? '—') : '—';
   const from = start ?? monthFrom; const to = end ?? today;
-  const resetCheck = check.reset;
-  useEffect(() => {
-    if (asset && !assets.some((a) => a.id === asset)) {
-      setAsset(''); setProofLinks({}); setProblem(null); setReason(''); resetCheck();
-    }
-  }, [asset, assets, resetCheck]);
   const clear = () => { check.reset(); setProofLinks({}); setProblem(null); setReason(''); };
   const run = async (includeReason: boolean) => {
     setProblem(null); setProofLinks({});
@@ -52,12 +46,12 @@ export default function RentalInvoiceCheck({ assets, today, monthFrom, statusLab
     try { const url = await repositories.equipmentAvailability.proofUrl(path); setProofLinks((previous) => ({ ...previous, [path]: url })); }
     catch (error) { setProblem(classifyMutationError(error).headline); }
   };
-  if (!assets.length) return <ListState variant="empty" title={t('equipment:availability.noRentedOnPage', 'No rented equipment on this page')} />;
   return <RecordSection headingId="eav-check-h" title={t('equipment:availability.checkHeading', 'Rental invoice check')}>
-    <p className="mb-3 text-muted-foreground">{t("equipment:availability.loadedScope", "{{count}} machines from the loaded equipment pages. Load the next equipment page to find more machines.", {count: assets.length})}</p>
+    <p className="mb-3 text-muted-foreground">{t('equipment:availability.loadedScope', '{{count}} machines on the loaded pages. The search lists every rented machine.', { count: assets.length })}</p>
     {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <SelectField label={t('equipment:availability.rentedAsset', 'Rented machine')} value={asset} onChange={(v) => { clear(); setAsset(v); }} options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...assets.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))]} />
+      <AssetSearchField rentedOnly module="equipment" label={t('equipment:availability.rentedAsset', 'Rented machine')} value={asset || null}
+        noneLabel={t('equipment:availability.choose', 'Choose…')} onChange={(v) => { clear(); setAsset(v ?? ''); }} />
       <DateField label={t('equipment:availability.from', 'Invoice period from')} value={from} onChange={(v) => { clear(); setStart(v); }} />
       <DateField label={t('equipment:availability.to', 'Invoice period to')} value={to} onChange={(v) => { clear(); setEnd(v); }} />
       {!hourly && <NumberField localeAware label={t('equipment:availability.invoiceAmount', 'Vendor invoice amount')} value={invoice} onChange={(v) => { clear(); setInvoice(v); }} />}

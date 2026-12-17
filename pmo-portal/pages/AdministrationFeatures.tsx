@@ -4,7 +4,7 @@ import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Switch } from '@/src/components/blocks/Switch';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -306,14 +306,16 @@ const OperatorConsole: React.FC<ConsoleProps> = ({ defaultOrgId }) => {
         notice={anyPending ? <span className="text-control text-muted-foreground">{t('console.saving', 'Saving…')}</span> : undefined}
       >
         <SettingRow label={t('console.organisation', 'Organisation')} help={t('console.organisationHelper', 'Effective state shows saved settings. Changes apply when you select Save.')}>
-          <SelectField
+          <Combobox
             label={t('console.organisation', 'Organisation')}
             hideLabel
-            value={selectedOrgId}
-            options={orgOptions}
+            noun={t('console.organisation', 'Organisation').toLowerCase()}
+            value={selectedOrgId || null}
+            selectedOption={orgOptions.find((o) => o.value === selectedOrgId) ?? null}
+            loadOptions={() => Promise.resolve(orgOptions)}
             onChange={(value) => setSelectedOrgId(value)}
             disabled={anyPending || Object.keys(queued).length > 0 || limitDraft !== null}
-            fullWidth
+            className="w-full"
           />
         </SettingRow>
         <SettingRow

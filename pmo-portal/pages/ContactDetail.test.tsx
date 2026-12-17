@@ -1,4 +1,5 @@
 import { clearOwnershipCache, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
+import { pickOption } from '@/src/test/pickCombobox';
 import { ownershipMock } from '@/test/domainOwnershipMock';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -10,7 +11,15 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { firstInstantOfZonedCalendarDay, formatDay } from '@/src/lib/format';
 
 // ── The single-contact hook + activities + mutations + the companies list are mocked. ──
-const { detailState, activitiesState, mutations, companiesState, companyRefState } = vi.hoisted(() => ({
+const { detailState, meetingsState, activitiesState, mutations, companiesState, companyRefState } = vi.hoisted(() => ({
+  meetingsState: {
+    hasNextPage: false, isFetchNextPageError: false, fetchNextPage: vi.fn(),
+    isFetched: false, isFetching: false,
+    data: [] as { id: string; title: string; occurred_at: string }[] | undefined,
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(() => new Promise<unknown>(() => {})),
+  },
   detailState: {
     data: undefined as Record<string, unknown> | null | undefined,
     isPending: false,
@@ -72,8 +81,8 @@ vi.mock('@/src/auth/usePermission', async (importOriginal) => {
 vi.mock('@/src/hooks/useContacts', () => ({
   useContact: () => detailState,
   useContactActivities: () => activitiesState,
-  // DD-MTG-6 (I7): the timeline's meetings half — empty by default in these suites.
-  useContactMeetings: () => ({ data: [], isPending: false, isError: false }),
+  // DD-MTG-6 (I7): the timeline's meetings half — empty by default; a describe block sets it per case.
+  useContactMeetings: () => meetingsState,
   useContactMutations: () => mutations,
 }));
 vi.mock('@/src/hooks/useCompanies', () => ({
@@ -115,7 +124,7 @@ const IndexProbe: React.FC<{ label: string }> = ({ label }) => {
 
 const renderPage = (role: Role = 'Admin') => {
   realRole = role;
-  return render(
+  const page = () => (
     <ToastProvider>
       <MemoryRouter initialEntries={['/contacts/ct1']}>
         <Routes>
@@ -125,8 +134,10 @@ const renderPage = (role: Role = 'Admin') => {
           <Route path="/companies/:companyId" element={<IndexProbe label="Company record" />} />
         </Routes>
       </MemoryRouter>
-    </ToastProvider>,
+    </ToastProvider>
   );
+  const view = render(page());
+  return { ...view, refresh: () => view.rerender(page()) };
 };
 
 // AC-LRC-007: the record was opened FROM a narrowed Contacts list (captured in router state).
@@ -182,10 +193,99 @@ beforeEach(() => {
   activitiesState.isPending = false;
   activitiesState.isError = false;
   activitiesState.refetch.mockClear();
+  meetingsState.data = [];
+  meetingsState.isPending = false;
+  meetingsState.isError = false;
+  meetingsState.isFetched = false; meetingsState.isFetching = false;
+  meetingsState.hasNextPage = false; meetingsState.isFetchNextPageError = false;
+  meetingsState.fetchNextPage.mockClear();
+  meetingsState.refetch.mockClear();
   mutations.update.mutateAsync.mockClear().mockResolvedValue(undefined);
   mutations.archive.mutateAsync.mockClear().mockResolvedValue(undefined);
   mutations.logActivity.mutateAsync.mockClear().mockResolvedValue(undefined);
   realRole = 'Admin';
+});
+
+describe('ContactDetail meetings history', () => {
+  const meeting = { id: 'm1', title: 'Site walk', occurred_at: '2026-03-02T09:00:00Z' };
+
+  it('shows the Meetings tab without a count while the history is pending', async () => {
+    meetingsState.data = undefined;
+    meetingsState.isPending = true;
+    renderPage('Admin');
+    await userEvent.click(screen.getByRole('tab', { name: 'Meetings' }));
+    expect(screen.getByRole('tab', { name: 'Meetings' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows the Meetings tab without a count when the history failed', () => {
+    meetingsState.data = undefined;
+    meetingsState.isError = true;
+    renderPage('Admin');
+    expect(screen.getByRole('tab', { name: 'Meetings' })).toBeInTheDocument();
+  });
+
+  it('retries only the meeting history and ignores a second retry while it runs', async () => {
+    meetingsState.data = undefined;
+    meetingsState.isError = true;
+    const view = renderPage('Admin');
+    await userEvent.click(screen.getByRole('tab', { name: 'Meetings' }));
+    expect(screen.getAllByText('Minuted meetings could not be loaded.').length).toBeGreaterThan(0);
+    const retry = screen.getByRole('button', { name: /^retry$/i });
+    await userEvent.click(retry);
+    Object.assign(meetingsState, { isError: false, isFetched: true, isFetching: true, isPending: true });
+    view.refresh();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(meetingsState.refetch).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveFocus();
+  });
+
+  it('offers the next page without claiming that the first page is the full history', async () => {
+    meetingsState.data = [meeting];
+    meetingsState.hasNextPage = true;
+    const view = renderPage();
+    await userEvent.click(screen.getByRole('tab', { name: 'Meetings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Load more meetings' }));
+    expect(meetingsState.fetchNextPage).toHaveBeenCalledTimes(1);
+    meetingsState.isError = true;
+    meetingsState.isFetchNextPageError = true;
+    view.refresh();
+    expect(screen.getAllByRole('link', { name: 'Site walk' }).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: /^retry$/i }));
+    expect(meetingsState.fetchNextPage).toHaveBeenCalledTimes(2);
+    expect(meetingsState.refetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps the search while looking beyond the first page of meetings', async () => {
+    meetingsState.data = [meeting];
+    meetingsState.hasNextPage = true;
+    const view = renderPage();
+    await userEvent.click(screen.getByRole('tab', { name: 'Meetings' }));
+    const search = screen.getByLabelText('Search this list');
+    await userEvent.type(search, 'Design');
+    expect(await screen.findByText('No matches in the meetings loaded so far')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load more meetings' }));
+    meetingsState.data = [meeting, { ...meeting, id: 'm2', title: 'Design review' }];
+    meetingsState.hasNextPage = false;
+    view.refresh();
+    expect(search).toHaveValue('Design');
+    expect(screen.getAllByRole('link', { name: 'Design review' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: 'Meetings 2' })).toBeInTheDocument();
+  });
+
+  it('reports zero for a confirmed empty history', () => {
+    meetingsState.data = [];
+    renderPage('Admin');
+    expect(screen.getByRole('tab', { name: 'Meetings 0' })).toBeInTheDocument();
+  });
+
+  it('counts and lists the meetings once the history is known', async () => {
+    meetingsState.data = [meeting, { ...meeting, id: 'm2', title: 'Design review' }];
+    renderPage('Admin');
+    expect(screen.getByRole('tab', { name: 'Meetings 2' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Meetings 2' }));
+    expect(screen.getAllByRole('link', { name: 'Site walk' }).length).toBeGreaterThan(0);
+  });
 });
 
 describe('ContactDetail', () => {
@@ -387,7 +487,7 @@ describe('ContactDetail', () => {
     const nameField = within(dialog).getByLabelText(/full name/i);
     await userEvent.clear(nameField);
     await userEvent.type(nameField, 'Jane Smith');
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^company$/i), 'co2');
+    await pickOption(within(dialog).getByRole('combobox', { name: /^company$/i }), /Keystone Systems/);
     const titleField = within(dialog).getByLabelText(/^title$/i);
     await userEvent.clear(titleField);
     await userEvent.type(titleField, 'Account Lead');

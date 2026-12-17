@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { pickOption } from '@/src/test/pickCombobox';
 import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
@@ -23,11 +24,15 @@ const h = vi.hoisted(() => ({
   userId: 'u-approver',
   keepers: [{ warehouse_id: 'w1', user_id: 'u-approver' }] as unknown[],
   decide: { mutateAsync: vi.fn(), isPending: false },
+  doc: { data: undefined as unknown, isPending: false },
+  purchases: { data: [] as unknown[], isPending: false, isError: false },
+  desktop: true,
 }));
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: () => h.req,
   useStepPins: () => h.pins,
+  useRequestPurchaseLines: () => h.purchases,
   useWaitingForMe: () => h.waiting,
   useDeliveryNoteSettings: () => h.dnSettings,
   useMaterialRequestMutations: () => ({
@@ -35,6 +40,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
+  useStockDocument: () => h.doc,
   useStockWarehouses: () => ({ data: [{ id: 'w1', code: 'MAIN', name: 'Main store', kind: 'central', archived_at: null }] }),
   useStockKeepers: () => ({ data: h.keepers }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.keepers as { user_id: string; warehouse_id: string }[], h.userId),
@@ -45,9 +51,12 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (on = true)
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [{ id: 'u-author', full_name: 'Eli Engineer' }, { id: 'u-approver', full_name: 'Pia Manager' }, { id: 'u-away', full_name: 'Finn Away' }] }),
 }));
+vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => h.desktop }));
+vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-01' }));
 
 import MaterialRequestDetailPage from './MaterialRequestDetail';
 import { setOrgRoleNames } from '@/src/hooks/useOrgRoleNames';
@@ -78,6 +87,29 @@ describe('material request detail', () => {
     h.waiting = { data: [{ requestId: 'r1', stepPosition: 2, role: 'Project Manager', label: 'Check 2', actingFor: null, submittedAt: '2026-11-19T08:05:00Z' }] };
     h.req = { data: request(), isPending: false, isError: false, refetch: vi.fn() };
     h.decide.mutateAsync = vi.fn().mockResolvedValue(undefined);
+  });
+
+  it('returns to approvals through the record Back action when opened from that queue', async () => {
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
+  });
+
+  it('keeps the queue destination when the opened request is unavailable', async () => {
+    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+    render(<MemoryRouter initialEntries={['/approvals', { pathname: '/material-requests/r1', state: { pmoRowReturn: { idx: null } } }]} initialIndex={1}>
+      <ToastProvider><Routes>
+        <Route path="/approvals" element={<h1>Approval queue</h1>} />
+        <Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} />
+      </Routes></ToastProvider>
+    </MemoryRouter>);
+    await userEvent.click(screen.getByRole('link', { name: 'Back to approvals' }));
+    expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
   });
 
   it('AC-MRQ recovery offers retry and a list destination when a request is absent', async () => {
@@ -200,9 +232,17 @@ describe('material request detail', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const confirm = screen.getAllByRole('button', { name: 'Approve' }).at(-1)!;
     expect(confirm).toBeEnabled();
-    await userEvent.selectOptions(screen.getByLabelText(/Warehouse the material leaves from/), 'w1');
+    await pickOption(screen.getByLabelText(/Warehouse the material leaves from/), /Main/);
     await userEvent.click(confirm);
     expect(h.decide.mutateAsync).toHaveBeenCalledWith({ id: 'r1', position: 3, decision: 'approve', reason: undefined, sourceWarehouseId: 'w1' });
+  });
+
+  it('#3559 the request destination is never offered as the source warehouse', async () => {
+    finalStep();
+    h.req = { ...h.req, data: request({ toWarehouseId: 'w1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'open')] }) };
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(screen.queryByLabelText(/Warehouse the material leaves from/)).not.toBeInTheDocument();
   });
 
   it('AC-MRQ-030 the final approver who keeps a warehouse can approve without choosing one', async () => {
@@ -319,6 +359,83 @@ describe('material request detail', () => {
       };
       renderPage();
       expect(screen.queryByRole('button', { name: 'Print delivery note' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('#3589 the requester\'s next step on a draft', () => {
+    afterEach(() => { h.desktop = true; });
+    const draft = () => { h.userId = 'u-author'; h.waiting = { data: [] }; h.req = { ...h.req, data: request({ status: 'draft', steps: [] }) }; };
+
+    it('shows Edit and send on a phone without opening the ⋯ menu', () => {
+      draft(); h.desktop = false;
+      renderPage();
+      expect(screen.getByRole('button', { name: 'Edit and send' })).toBeVisible();
+    });
+
+    it('keeps Edit and send as the header action on a desk', () => {
+      draft();
+      renderPage();
+      expect(screen.getByRole('button', { name: 'Edit and send' })).toBeVisible();
+    });
+  });
+
+  describe('#3589 where it stands', () => {
+    const posted = (qty: string) => ({ data: { status: 'Posted', posted_at: '2026-11-28T03:00:00Z', lines: [{ item_id: 'i1', quantity: qty }] }, isPending: false });
+    beforeEach(() => { h.doc = { data: undefined, isPending: false }; h.purchases = { data: [], isPending: false, isError: false }; });
+
+    it('names who holds a pending request, since when, and how late it is in words', () => {
+      h.req = { ...h.req, data: request({ events: [{ id: 'e1', action: 'approved', fromStatus: null, toStatus: null, stepPosition: 1, actorId: 'u-away', actedFor: null, reason: null, createdAt: '2026-11-19T09:00:00Z' }] }) };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent(/Check 2/);
+      expect(screen.getByTestId('mrq-trace-since')).toHaveTextContent('12 days');
+      expect(screen.getByTestId('mrq-trace-late')).toHaveTextContent('Late by 6 days: needed by');
+    });
+
+    it('shows a short delivery per line with what is still outstanding, and is no longer late', () => {
+      h.req = { ...h.req, data: request({ status: 'fulfilled', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = posted('8');
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('Delivered on');
+      expect(screen.getByTestId('mrq-trace-short')).toHaveTextContent('1 item arrived short');
+      expect(screen.queryByTestId('mrq-trace-late')).toBeNull();
+      expect(screen.getByRole('columnheader', { name: 'Delivered' })).toBeInTheDocument();
+      expect(screen.getByTestId('mrq-line-outstanding')).toHaveTextContent('Short by 4');
+    });
+
+    it('shows a draft transfer as still to send, with no outstanding column yet', () => {
+      h.req = { ...h.req, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = { data: { status: 'Draft', posted_at: null, lines: [{ item_id: 'i1', quantity: '12' }] }, isPending: false };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-holder')).toHaveTextContent('With the stock keeper to post the delivery');
+      expect(screen.getByRole('columnheader', { name: 'To send' })).toBeInTheDocument();
+      expect(screen.queryByRole('columnheader', { name: 'Outstanding' })).toBeNull();
+    });
+
+    it('lists purchases ordering the item on the project with a link, marks this work order, and shows no price', () => {
+      h.purchases = { data: [{ procurementId: 'pc1', number: 'PO-0007', status: 'Ordered', neededBy: null, stockItemId: 'i1', quantity: 20, sameWorkOrder: true }], isPending: false, isError: false };
+      renderPage();
+      const box = screen.getByTestId('mrq-trace-purchases');
+      expect(screen.getByRole('link', { name: 'PO-0007' })).toHaveAttribute('href', '/procurement/pc1');
+      expect(box).toHaveTextContent('This work order');
+      expect(box).toHaveTextContent('orders 20');
+      expect(box).toHaveTextContent('What has arrived against a purchase shows on the purchase itself.');
+      expect(box.textContent).not.toMatch(/\bRp\b|\bIDR\b|\$|\bprice\b|\btotal\b/i);
+    });
+
+    it('names no holder until the delivery document has loaded', () => {
+      h.req = { ...h.req, data: request({ status: 'approved', transferDocumentId: 'd1', steps: [step(1, 'approved'), step(2, 'approved'), step(3, 'approved')] }) };
+      h.doc = { data: undefined, isPending: true };
+      renderPage();
+      expect(screen.queryByTestId('mrq-trace-holder')).toBeNull();
+    });
+
+    it('says plainly when no purchase is visible, and when the read fails', () => {
+      const { unmount } = renderPage();
+      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('No purchase you can see orders these items on this project.');
+      unmount();
+      h.purchases = { data: [], isPending: false, isError: true };
+      renderPage();
+      expect(screen.getByTestId('mrq-trace-purchases')).toHaveTextContent('Purchases could not be read just now.');
     });
   });
 });

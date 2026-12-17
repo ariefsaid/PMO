@@ -1103,7 +1103,7 @@ const ProcurementDetails: React.FC = () => {
             /> : null}
             {vendorPickerOpen && canSetVendor && (
               <div role="dialog" aria-label={t('bupot.setVendor', 'Set supplier')} className="panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]">
-                <Combobox
+                <Combobox searchSurface="vendor-picker" module="procurement"
                   label={t('bupot.vendor', 'Supplier')}
                   noun={t('bupot.vendor', 'Supplier').toLowerCase()}
                   value={selectedVendorId}

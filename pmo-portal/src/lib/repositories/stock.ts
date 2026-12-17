@@ -2,10 +2,10 @@
 import {
   listStockUnits, listStockItems, listStockItemsPage, listStockMaterialCategories, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, listMySupervisedSites, listKeptLocations, createStockUnit, updateStockUnit,
   createStockItem, updateStockItem, createStockWarehouse, updateStockWarehouse, setArchived as setStockArchived,
-  setWarehouseKeeper, listItemTagNames,
+  setWarehouseKeeper, listItemTagNames, requestMissingMaterial, answerMissingMaterial,
 } from '@/src/lib/db/stockMaster';
 import {
-  cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listStockDocuments, postStockDocument, saveStockDraft,
+  cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listProjectIssueLinesPage, listStockDocuments, postStockDocument, saveStockDraft,
 } from '@/src/lib/db/stockDocuments';
 import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand, getStockOnHandPage } from '@/src/lib/db/stockReports';
 import { clearAllowance, listAllowances, setAllowance } from '@/src/lib/db/stockAllowances';
@@ -30,6 +30,8 @@ export const stockRepository: StockRepository = {
   master: {
     listUnits: (i) => wrap(() => listStockUnits(i)),
     listItemTagNames: () => wrap(listItemTagNames),
+    requestMissingMaterial: (i) => wrap(() => requestMissingMaterial(i)),
+    answerMissingMaterial: (i) => wrap(() => answerMissingMaterial(i)),
     listItems: (i) => wrap(() => listStockItems(i)),
     listItemsPage: (f) => wrap(() => listStockItemsPage(f)),
     listMaterialCategories: () => wrap(listStockMaterialCategories),
@@ -86,6 +88,7 @@ export const stockRepository: StockRepository = {
     cancel: (id) => wrap(() => cancelStockDocument(id)),
     issuableWorkItems: (p) => wrap(() => listIssuableWorkItems(p)),
     issueLines: (p) => wrap(() => listProjectIssueLines(p)),
+    issueLinesPage: (f) => wrap(() => listProjectIssueLinesPage(f)),
   },
   reports: {
     onHand: (f, tags) => wrap(() => getStockOnHand(f, tags)),
