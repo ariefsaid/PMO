@@ -662,7 +662,7 @@ describe('WorkOrderDetail', () => {
     unmount();
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
     await renderPage();
-    expect(screen.getByTestId('wo-checks-stub').textContent).toBe('w1');
+    expect((await screen.findByTestId('wo-checks-stub')).textContent).toBe('w1');
   });
   it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', async () => {
     h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });

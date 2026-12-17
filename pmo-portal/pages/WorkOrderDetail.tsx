@@ -44,43 +44,52 @@ import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 
-const WorkOrderSupplyWarning = React.lazy(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
-const ScopeSection = React.lazy(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
-const ProgressCurveSection = React.lazy(() => import('./work-order-detail/ProgressCurveSection').then((module) => ({ default: module.ProgressCurveSection })));
-const SiteReportsSection = React.lazy(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
-const SectionsSection = React.lazy(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
-const SiteCheckpointFlag = React.lazy(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
-const WorkOrderCheckpoints = React.lazy(() => import('./work-order-detail/WorkOrderCheckpoints').then((module) => ({ default: module.WorkOrderCheckpoints })));
-const SiteLocationSection = React.lazy(() => import('./work-order-detail/SiteLocationSection').then((module) => ({ default: module.SiteLocationSection })));
-const ResponsiblePersonSection = React.lazy(() => import('./work-order-detail/ResponsiblePersonSection').then((module) => ({ default: module.ResponsiblePersonSection })));
-const WorkOrderCrewLink = React.lazy(() => import('./work-order-detail/WorkOrderCrewLink').then((module) => ({ default: module.WorkOrderCrewLink })));
-const WorkOrderChecksSection = React.lazy(() => import('./work-order-detail/WorkOrderChecksSection').then((module) => ({ default: module.WorkOrderChecksSection })));
-const SafetySection = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetySection })));
-const SafetyTodayLink = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetyTodayLink })));
+// Each section waits for its own code. One shared boundary swapped the whole area for a skeleton every time a
+// late section started loading, which shrank the page and threw the reader back to the top.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- same bound as React.lazy
+function lazySection<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const Lazy = React.lazy(load);
+  return function LazySection(props: React.ComponentProps<T>) {
+    return <React.Suspense fallback={null}><Lazy {...props} /></React.Suspense>;
+  };
+}
+const WorkOrderSupplyWarning = lazySection(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
+const ScopeSection = lazySection(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
+const ProgressCurveSection = lazySection(() => import('./work-order-detail/ProgressCurveSection').then((module) => ({ default: module.ProgressCurveSection })));
+const SiteReportsSection = lazySection(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
+const SectionsSection = lazySection(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
+const SiteCheckpointFlag = lazySection(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
+const WorkOrderCheckpoints = lazySection(() => import('./work-order-detail/WorkOrderCheckpoints').then((module) => ({ default: module.WorkOrderCheckpoints })));
+const SiteLocationSection = lazySection(() => import('./work-order-detail/SiteLocationSection').then((module) => ({ default: module.SiteLocationSection })));
+const ResponsiblePersonSection = lazySection(() => import('./work-order-detail/ResponsiblePersonSection').then((module) => ({ default: module.ResponsiblePersonSection })));
+const WorkOrderCrewLink = lazySection(() => import('./work-order-detail/WorkOrderCrewLink').then((module) => ({ default: module.WorkOrderCrewLink })));
+const WorkOrderChecksSection = lazySection(() => import('./work-order-detail/WorkOrderChecksSection').then((module) => ({ default: module.WorkOrderChecksSection })));
+const SafetySection = lazySection(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetySection })));
+const SafetyTodayLink = lazySection(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetyTodayLink })));
 // Each path tab loads its own panels; the record header never waits for an inactive list.
-const CostSection = React.lazy(() => import('./work-order-detail/CostSection').then((module) => ({ default: module.CostSection })));
-const DoneNotClaimedSection = React.lazy(() => import('./work-order-detail/DoneNotClaimedSection').then((module) => ({ default: module.DoneNotClaimedSection })));
-const BillingSection = React.lazy(() => import('./work-order-detail/BillingSection').then((module) => ({ default: module.BillingSection })));
-const PlanVsActualSection = React.lazy(() => import('./work-order-detail/PlanVsActualSection').then((module) => ({ default: module.PlanVsActualSection })));
-const RevenuePlanGate = React.lazy(() => import('./work-order-detail/RevenuePlanGate').then((module) => ({ default: module.RevenuePlanGate })));
-const PerformanceIndices = React.lazy(() => import('./work-order-detail/PerformanceIndices').then((module) => ({ default: module.PerformanceIndices })));
-const DailyTargetGate = React.lazy(() => import('./work-order-detail/DailyTargetGate').then((module) => ({ default: module.DailyTargetGate })));
-const DocumentsSection = React.lazy(() => import('./work-order-detail/DocumentsSection').then((module) => ({ default: module.DocumentsSection })));
-const CloseoutSection = React.lazy(() => import('./work-order-detail/CloseoutSection').then((module) => ({ default: module.CloseoutSection })));
-const MaterialCompletionLink = React.lazy(() => import('./work-order-detail/MaterialCompletionLink').then((module) => ({ default: module.MaterialCompletionLink })));
-const MissingSection = React.lazy(() => import('./work-order-detail/MissingSection').then((module) => ({ default: module.MissingSection })));
-const BillingStepsSection = React.lazy(() => import('./work-order-detail/BillingStepsSection').then((module) => ({ default: module.BillingStepsSection })));
-const SurveySection = React.lazy(() => import('./work-order-detail/SurveySection').then((module) => ({ default: module.SurveySection })));
-const QuantityChangesSection = React.lazy(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
-const ConsumablePlanSection = React.lazy(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
-const InspectionsSection = React.lazy(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
-const ClientMaterialSection = React.lazy(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
-const WorkOrderEquipmentSection = React.lazy(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
-const IncidentsList = React.lazy(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
-const WorkOrderStockBalance = React.lazy(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
-const WorkOrderCostVariations = React.lazy(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
-const WorkOrderUsageWarningBanner = React.lazy(() => import('./materialRequests/WorkOrderUsageWarningBanner').then((module) => ({ default: module.WorkOrderUsageWarningBanner })));
-const TasksTab = React.lazy(() => import('./project-detail/tabs/TasksTab'));
+const CostSection = lazySection(() => import('./work-order-detail/CostSection').then((module) => ({ default: module.CostSection })));
+const DoneNotClaimedSection = lazySection(() => import('./work-order-detail/DoneNotClaimedSection').then((module) => ({ default: module.DoneNotClaimedSection })));
+const BillingSection = lazySection(() => import('./work-order-detail/BillingSection').then((module) => ({ default: module.BillingSection })));
+const PlanVsActualSection = lazySection(() => import('./work-order-detail/PlanVsActualSection').then((module) => ({ default: module.PlanVsActualSection })));
+const RevenuePlanGate = lazySection(() => import('./work-order-detail/RevenuePlanGate').then((module) => ({ default: module.RevenuePlanGate })));
+const PerformanceIndices = lazySection(() => import('./work-order-detail/PerformanceIndices').then((module) => ({ default: module.PerformanceIndices })));
+const DailyTargetGate = lazySection(() => import('./work-order-detail/DailyTargetGate').then((module) => ({ default: module.DailyTargetGate })));
+const DocumentsSection = lazySection(() => import('./work-order-detail/DocumentsSection').then((module) => ({ default: module.DocumentsSection })));
+const CloseoutSection = lazySection(() => import('./work-order-detail/CloseoutSection').then((module) => ({ default: module.CloseoutSection })));
+const MaterialCompletionLink = lazySection(() => import('./work-order-detail/MaterialCompletionLink').then((module) => ({ default: module.MaterialCompletionLink })));
+const MissingSection = lazySection(() => import('./work-order-detail/MissingSection').then((module) => ({ default: module.MissingSection })));
+const BillingStepsSection = lazySection(() => import('./work-order-detail/BillingStepsSection').then((module) => ({ default: module.BillingStepsSection })));
+const SurveySection = lazySection(() => import('./work-order-detail/SurveySection').then((module) => ({ default: module.SurveySection })));
+const QuantityChangesSection = lazySection(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
+const ConsumablePlanSection = lazySection(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
+const InspectionsSection = lazySection(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
+const ClientMaterialSection = lazySection(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
+const WorkOrderEquipmentSection = lazySection(() => import('./work-order-detail/WorkOrderEquipmentSection').then((module) => ({ default: module.WorkOrderEquipmentSection })));
+const IncidentsList = lazySection(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
+const WorkOrderStockBalance = lazySection(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
+const WorkOrderCostVariations = lazySection(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
+const WorkOrderUsageWarningBanner = lazySection(() => import('./materialRequests/WorkOrderUsageWarningBanner').then((module) => ({ default: module.WorkOrderUsageWarningBanner })));
+const TasksTab = lazySection(() => import('./project-detail/tabs/TasksTab'));
 
 /**
  * The page's areas, ordered by the question asked most (#1126, #3282): how far has it got, is it costing what we planned,
