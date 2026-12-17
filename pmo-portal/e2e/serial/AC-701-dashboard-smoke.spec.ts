@@ -4,7 +4,8 @@ import { test, expect } from '@playwright/test';
 import { login } from '../helpers';
 import { overrideProfile, localePatch } from '../support/profile-override';
 import { userClient } from '../support/stockFixture';
-import { ON_HAND_STATUSES } from '../../src/lib/db/projectTransitions';
+// The on-hand statuses of src/lib/db/projectTransitions.ts (not imported: that module builds the browser Supabase client, which a Node spec cannot).
+const ON_HAND_STATUSES = ['Won, Pending KoM', 'Ongoing Project', 'On Hold', 'Close Out'];
 
 async function pinViewerLocale(page: import('@playwright/test').Page) {
   await overrideProfile(page, localePatch('en'));
