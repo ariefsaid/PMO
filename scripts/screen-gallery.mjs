@@ -5,7 +5,7 @@
  * so a redesign cannot reach the owner without its reference and its list.
  *
  * A screen's proof lives in the main checkout: docs/private/look-proof/<screen>/
- *   reference.png  before.png  after.png  promise.md  audit.md   (after-390.png is optional)
+ *   reference.png (owner-approved target)  before.png  after.png  promise.md  audit.md   (after-390.png is optional)
  * Run: node scripts/screen-gallery.mjs [screen ...]   → docs/private/look-proof/gallery.html
  */
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,7 @@ if (!screens.length) { console.error(`screen-gallery: no screen folder with an a
 const bad = screens.map((s) => [s, missing(existsSync(join(root, s)) ? readdirSync(join(root, s)) : [])]).filter(([, m]) => m.length);
 if (bad.length) {
   for (const [s, m] of bad) console.error(`screen-gallery: ${s} lacks ${m.join(', ')}`);
-  console.error('A redesign is shown with its reference, its before, its after, its list and its audit (the restructure skill, steps 3, 5 and 7).');
+  console.error('A redesign is shown with its reference, its before, its after, its list and its audit (see docs/ux/screen-workflow.md).');
   process.exit(1);
 }
 

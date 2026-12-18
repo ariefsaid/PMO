@@ -27,12 +27,14 @@ export const refusal = (issue, { live = [] } = {}) =>
 
 const SCREEN = `Minimal code on a screen means compose a vendored or shared component (\`docs/ui-catalog.md\`). A hand-written control, table or layout is the over-build.
 Test shared behaviour once and scan every use for binding, allowed data, role and stored value. The coordinator reuses one browser journey per role job and one comparison per screen type against live ReUI. Inspect individual exceptions only.
-Work that follows the shared rules needs no owner reply: build it, then hand it to the coordinator to verify. A removal needs the owner's words naming the feature. Keep the feature until then.`;
+Use the PMO BMad workflow in docs/ux/screen-workflow.md. Read docs/ux/lessons.md before work. Each specialist uses a fresh chat.
+Sally (bmad-agent-ux-designer) audits the job and prepares the target picture and capability inventory. Start bmad-build only with the owner-approved picture and its decision reference. Report a missing target instead of deciding placement.
+Return the rendered result for independent comparison by bmad-review. The coordinator arranges browser evidence. A removal needs the owner's words naming the feature. Keep the feature until then.`;
 
 /** What each kind of brief adds. Every kind states the same eight headings. */
 export const KINDS = {
   field: { skills: '`tdd`; `docs/ux/screen-rules.md` for the field meaning.', evidence: 'Test the shared field and its stored identity once. Supply the binding scan or focused exception evidence with `UX-Evidence: <path>` (kind `visual`).', screen: true },
-  redesign: { skills: '`restructure`, `tdd`, `impeccable`.', evidence: 'A live ReUI reference (a https://reui.io/ link), the retained functions, the five Impeccable dimensions (accessibility, performance, theming, responsive, integrity) and `UX-Evidence: <path>` (kind `redesign`). The coordinator captures the representative before, after and phone states once.', screen: true },
+  redesign: { skills: '`bmad-build` with the approved target and library parts.', evidence: 'A live ReUI reference (a https://reui.io/ link), the retained functions, the five Impeccable dimensions (accessibility, performance, theming, responsive, integrity) and `UX-Evidence: <path>` (kind `redesign`). The coordinator captures the representative before, after and phone states once.', screen: true },
   analytics: { skills: '`tdd`.', evidence: 'A test that each event fires exactly once per action and carries no personal data or token. No screen review.', screen: false },
   nonvisual: { skills: '`tdd`.', evidence: 'The unit test and the `Proof:` command. No screen review.', screen: false },
 };
@@ -76,17 +78,20 @@ const NEGATED = /\b(no|not|none|nothing|never|without)\b/i;
 export const reportRoute = (text, { ui = false, shared = false } = {}) => {
   const has = (key) => new RegExp(`^${key}:[ \\t]*[^\\s<]`, 'm').test(text);
   if (!has('Proof')) return { refuse: 'no Proof: line with a command' };
-  if (ui && !has('UX-Evidence')) return { refuse: 'a UI report needs a UX-Evidence: line with a path' };
+  if ((ui || shared) && !has('UX-Evidence')) return { refuse: 'a UI report needs a UX-Evidence: line with a path' };
   if (text.split('\n').some((l) => REMOVAL.test(l) && !NEGATED.test(l))) return { hold: 'keep the feature until the owner names the removal' };
-  if (ui) return { next: shared ? 'coordinator verification of the shared design (check-ux-evidence, then the rendered result); no owner reply needed' : 'node scripts/check-ux-evidence.mjs, then scripts/accept-work.sh', waitForOwner: false };
+  if (ui || shared) {
+    const scope = shared ? 'shared design and its exceptions' : 'screen';
+    return { next: `Verify prior owner approval of the target. Run node scripts/check-ux-evidence.mjs <evidence.json>. In a fresh chat use bmad-review to compare the rendered ${scope} with the approved picture before scripts/accept-work.sh.`, waitForOwner: false };
+  }
   return { next: 'scripts/accept-work.sh <branch>' };
 };
 
 /** The coordinator's checks before a branch joins the batch. Workers never run these. */
 export const VERIFY = `# Pre-merge verification (coordinator only)
-1. \`scripts/accept-work.sh <branch>\` runs each \`Proof:\` command and merges only when all pass.
-2. A screen change: \`npx vitest run src/components/ui/__tests__\` and every journey \`node scripts/affected-e2e.mjs --base origin/dev\` lists. Run at most one journey on this machine. Run repeats and groups on the test box: push \`box/<topic>\`, then \`scripts/test-box.sh box/<topic> e2e <spec>\`.
-3. Before the one push: \`scripts/prove.sh\`, and \`scripts/prove.sh --box\` for a screen (docs/burst.md, step 4).
+1. Before screen work, confirm the owner-approved picture, decision reference and original capability list. After the build, arrange an independent bmad-review against the rendered result.
+2. For screens, run \`npx vitest run src/components/ui/__tests__\` and identify affected journeys with \`node scripts/affected-e2e.mjs --base origin/dev\`. Use the test box for browser runs. Prove new journeys before dev with \`scripts/test-box.sh box/<topic> e2e <spec>\`.
+3. After review, \`scripts/accept-work.sh <branch>\` checks proof before merging. Run \`scripts/prove.sh\` before pushing. Follow docs/ci-push-rules.md for integrated and affected proof after merge.
 4. The type check, database tests and every push stay with the coordinator.
 `;
 

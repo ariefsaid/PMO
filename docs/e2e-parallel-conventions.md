@@ -75,7 +75,10 @@ Don't let a test block on a real served-function or external-ERP round-trip. Moc
 `dedicated-row` or `serial` per their actual blast radius, never assumed `read-only` just because
 they don't touch Postgres directly.
 
-## 6. Running locally
+## 6. Browser lane isolation
+
+Agents run browser tests on the test box under [the test runbook](runbooks/test-runs.md).
+The application script below shows the three lanes and their required separation.
 
 ```bash
 npm run e2e

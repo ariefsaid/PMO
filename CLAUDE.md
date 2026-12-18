@@ -1,106 +1,69 @@
-# PMO Portal
+<!-- bmad:context -->
+<!-- Verified 2026-12-18 against 8153178232. Managed by bmad-project-context. Refresh replaces this block. Keep manual additions outside the markers. -->
 
-SaaS for contract- and project-based organizations. React 19 + Vite + TypeScript on Supabase
-(Postgres, Auth, RLS, Storage). Multi-tenant through `org_id`.
+## PMO Portal
 
-## Hard stops
-- **This repo is public.** Keep unpatched security weaknesses, personal data, secrets or their
-  locations, and competitor names out of every tracked file, issue, PR and comment. Open-weakness
-  detail goes in a private security advisory or the untracked `docs/private/`.
-- **Production needs the owner's yes, in the current message, naming production.** That covers the
-  `main` → `production` push, the production database, and production function deploys.
-- **Work lands on `dev`.** Merging to `main` needs the owner's word; while a release PR's CI runs,
-  nothing is pushed to `dev`.
+PMO supports contract- and project-based organisations. The React 19, Vite and TypeScript app uses Supabase with organisation isolation through `org_id`. GitHub issues hold the roadmap and specifications. Start with [docs/README.md](docs/README.md) for deeper documentation.
 
-## How to work
-Your role comes from how the session started. A dispatch brief makes you a worker: do that one task,
-commit locally, report proof, push nothing. Otherwise you are one session doing the owner's
-request. Planning and screen work follow the BMad route; `/bmad` names the next step.
+## Policy
 
-Build the change yourself in this session: read the code, write the test, make it pass. Work in your
-own git worktree off `origin/dev`; the main checkout is shared. A new worktree needs `npm ci` in
-`pmo-portal/` and `scripts/setup-hooks.sh`. Orca copies `.claude/skills` and `.agents/skills`, BMad
-included, from the main checkout as APFS clones (no extra disk); a hand-made worktree copies them with `cp -cR`. Use subagents for independent
-searches or genuinely parallel pieces. Fix the cause of a red test in the app; a test changes only
-when the behaviour it describes changed on purpose.
+- This repository is public. Keep unpatched security weaknesses, personal data, secrets, their locations and competitor names out of tracked files, issues, PRs and comments. Use private security advisories or untracked `docs/private/` for sensitive findings.
+- Production requires the owner's explicit approval in the current message naming production. This covers the push from `main` to `production`, the production database and function deployments.
+- Land work on `dev`. Merging to `main` requires the owner's approval. Freeze pushes to `dev` while release PR CI runs.
+- A dispatch brief makes you a worker. Complete the assigned task, commit locally, report proof and push nothing. Otherwise complete the owner's request in this session.
+- Work in a dedicated worktree from `origin/dev`. Keep the shared checkout untouched. Use subagents for independent searches or genuinely parallel work.
+- Read the code, write the failing test and implement the correction. Fix failures in the app. Change a test expectation only when the intended behaviour changes.
+- Follow [docs/burst.md](docs/burst.md) for batches and parallel delivery. Group features and fixes locally on `batch/<date>-<topic>`. Keep one open delivery branch. Push once per proven round. A pushed batch takes only its fixes. Queue new work for the next batch.
+- Ship sign-in, permissions, RLS, tenancy and money changes as separate PRs with a security review of the diff and `CI_ROUND_OK="<owner's words>" git push ...`.
+- Push documentation-only changes directly to `dev` under the release rules. Never bypass hooks or add attribution lines to commits or PRs.
+- Write issues, PRs and documentation in plain, complete sentences. Use one idea per sentence and tables for comparisons.
 
-**Work reaches `dev` in batches, features included.** CI is slow, so a change does not get a pull
-request of its own. Commit locally; when a pull request to `dev` is already open, add your commits to
-its branch, otherwise start `batch/<date>-<topic>` and keep adding until the batch is worth one CI
-run. Push once, when the batch is proven (`docs/burst.md`). A batch that has been pushed takes no new
-work: new commits wait for the next batch. The pre-push hook refuses a second open
-branch. The only changes that ship alone are sign-in, permissions, RLS, tenancy and money.
+## Where things are
 
-Before a push, run `scripts/prove.sh` (`docs/ci-push-rules.md`): the fast checks. CI is the full proof.
-A change to sign-in, permissions, RLS, tenancy or money also gets a security review of the diff, and
-ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>" git push ...`).
+- Run app npm commands in `pmo-portal/`. Start with `App.tsx`, `pages/` and `src/{auth,components,hooks,lib}`.
+- Run Supabase commands from the repository root. Find migrations, pgTAP tests and Edge Functions under `supabase/`. Use `scripts/` for tooling and guards.
+- Edit the published guide in `docs/user-guide/`. The `docs-site/` build regenerates its content from that source.
+- Read `workers/availability-probe/README.md` before changing the probe. Keep its synthetic journey read-only and its telemetry allowlisted. Read `landing/README.md` for the standalone landing page.
+- For issues, labels and domain references, read `docs/agents/`. Start work selection with the pinned GitHub Roadmap issue.
+- Resolve domain terms through `docs/glossary.md` and past rulings through `docs/decisions.md`.
+- For budgets, invoices, payments, procurement or timesheet push, read `docs/money-path-primer.md`.
+- For Supabase environments, secrets or deployments, read `docs/environments.md`.
+- For assistant prompts, tools and evaluations, read `docs/adr/0050-*` and `docs/adr/0052-*`.
 
-## Layout
-- `pmo-portal/` is the app; run npm there. Pages and routes sit at its root (`pages/`, `App.tsx`);
-  `src/` holds `auth/ components/ hooks/ lib/`.
-- `supabase/` holds migrations, pgTAP tests and edge functions; run `supabase` from the repo root.
-- `scripts/` holds guards and tooling. `docs/` is reference, read on demand (index: `docs/README.md`).
+## Running and verifying
 
-## Patterns to copy
-- **Reference slice:** `pmo-portal/pages/Companies.tsx` + `src/lib/db/companies.ts`.
-- **Data:** screen → typed repository (`src/lib/repositories/`) → Supabase. The database stamps `org_id`.
-- **Permissions:** `can()` / `<CanWrite>` (`src/auth/policy.ts`) decide what a role sees; RLS decides
-  what it can do. A rule that must hold (approver ≠ author, admin-only delete) lives in the database
-  with a pgTAP test. Archive with `archived_at` rather than delete.
-- **Screens use the current design guidance**: [DESIGN.md](DESIGN.md) owns shared visual decisions
-  and tokens; [docs/ux/screen-rules.md](docs/ux/screen-rules.md) owns screen content and interaction
-  rules; [docs/ui-catalog.md](docs/ui-catalog.md) names reusable parts and examples;
-  [docs/ux/screen-workflow.md](docs/ux/screen-workflow.md) gives the screen-owner review sequence.
-  A shared style does not mean every route imports its code.
-- **Screens are assembled from the library**: `src/components/shadcn` and `src/components/reui`
-  (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
-  hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
-  of it and a new hand-written table.
-- **Screen work follows the BMad route, each role in a fresh chat.** Sally (`bmad-agent-ux-designer`)
-  audits the job and draws the target screen. The owner approves the picture. `bmad-build` builds to
-  it. A fresh `bmad-review` compares the built screen with the approved picture. The builder never
-  decides placement.
-- **Dropping something from a screen needs the owner's words naming it.**
-- **A feature for a role's job** gets one browser test that signs in as that role and does the job.
+- Use Node 22.22.0 or later for the app. Match CI's Deno 2.7.11 for Edge Functions.
+- In a new worktree, run `npm ci` inside `pmo-portal/` and `scripts/setup-hooks.sh` from the root. Verify `.claude/skills` and `.agents/skills` include BMad. Orca provisions both from the main checkout. For manual Mac worktrees use APFS copies with `cp -cR`.
+- Use `npm run typecheck`. Bare `tsc` can exhaust memory. Regenerate the app lockfile with `scripts/relock.sh`. Mac npm installs can remove Linux dependencies required by CI.
+- Before fixing a bug, slow page, failing test or red CI run, use `diagnosing-bugs` to establish the cause.
+- Read `docs/e2e-parallel-conventions.md` for browser tests and `docs/runbooks/test-runs.md` for heavy runs, locks and the test box.
+- Run database and browser tests on the test box. Push a `box/<name>` branch without a PR or CI, then use `scripts/test-box.sh box/<name> db` or `scripts/test-box.sh box/<name> e2e`. Wrap every local database command in `scripts/with-db-lock.sh`. Batch workers run only their own unit tests and `npm run check:guards`.
+- Use `npm run e2e` for all three browser lanes. Bare Playwright can overlap tests that require isolation.
+- Before pushing, run `scripts/prove.sh` for the fast checks and commit stamp. Follow `docs/ci-push-rules.md` for push rules and authorised hotfixes. CI supplies the full proof. A fourth round requires the owner's words.
+- Prove new browser journeys before `dev`. Run integrated browser proof against the pinned merged revision. Use the pre-merge dev SHA as `PROVE_BASE` for affected checks with `scripts/prove.sh --box`.
+- Apply production schema changes through `scripts/db-push-prod.sh` only after production approval. Keep `seed.sql` local. Obtain secrets through `op-get.sh`. Never read token or `.env` files.
 
-## Gotchas no config will tell you
-- A comment that points at `docs/specs/`, `docs/plans/` or another removed folder is history, not a
-  broken link: read it with `git show e1cd6e1dd:<path>` (`docs/README.md` lists what was removed).
-- A hook that refuses a command names itself and the script to use instead. It judges the command
-  being run, so searching for or writing about that command is fine.
-- `npm run e2e` runs every browser lane; bare `npx playwright test` silently skips the serial lane.
-- Import from `react-router` (v8 removed `react-router-dom`).
-- Typecheck with `npm run typecheck`; a bare `tsc` runs out of memory.
-- A new screen string goes in the feature's own locale file, English and Indonesian; `check:i18n`
-  refuses a new key in `common.json`.
-- Regenerate `package-lock.json` with `scripts/relock.sh`; `npm install` on a Mac drops Linux-only
-  entries and breaks CI.
-- Database and browser tests run on the test box, not the shared local stack: push the branch as
-  `box/<name>` (no PR, no CI), then `scripts/test-box.sh`. A batch worker runs only its own unit
-  test (`docs/burst.md`). Wrap any local database command in `scripts/with-db-lock.sh`.
-- Schema reaches production through `scripts/db-push-prod.sh`; `seed.sql` is local only. Secrets
-  come through `op-get.sh`; token files and `.env` files stay unread.
-- Before pushing any branch, run `scripts/prove.sh`; the pre-push hook refuses a commit it has not
-  stamped. A screen change also runs `scripts/prove.sh --box` while CI runs. A fourth CI round on
-  one branch needs the owner's words. Git hooks are never skipped.
-- Skills are edited in `.claude/skill-overrides/`; `scripts/vendor-skills.sh` installs them. They
-  are tools to reach for, never a required sequence: a small change needs none of them.
-- Commits and PRs carry no attribution lines. Docs-only changes push straight to `dev`.
-- PR text, issues and docs are written for a person: whole sentences, one idea each, plain words, a
-  table for any comparison.
+## Conventions that differ from defaults
 
-## Read when touching
-| Area | Read |
-|---|---|
-| A red test, a red CI run, a bug or a slow page | the `diagnosing-bugs` skill, before any fix |
-| Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
-| Supabase environments, secrets, deploys | `docs/environments.md` |
-| A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | [DESIGN.md](DESIGN.md) (visual tokens); [screen rules](docs/ux/screen-rules.md) (required behaviour); [UI catalog](docs/ui-catalog.md) (library parts and examples); [screen workflow](docs/ux/screen-workflow.md) (review sequence); the rendered proof beside its reference, `node scripts/proof.mjs /route --ref <url>` |
-| A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
-| The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
-| A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
-| Getting work to `dev`: batches, and bursts of parallel builds | `docs/burst.md` |
-| Which skill fits a task | the `ask-matt` skill |
-| The issue tracker, its labels, the domain docs | `docs/agents/` |
-| What to work on next | the pinned Roadmap issue on GitHub |
+- Use `/bmad` for planning and screen workflow decisions. Use the smallest workflow that covers the change. A trivial edit needs no ceremony. Consult `ask-matt` for supporting engineering tools.
+- In the app, follow `pages/Companies.tsx`, `src/lib/repositories/companies.ts` and `src/lib/db/companies.ts`. Route screen data through typed repositories. Let the database assign `org_id`.
+- Use `can()` in `src/auth/policy.ts` and `CanWrite` in `src/auth/usePermission.tsx` for visibility. Enforce access through RLS and database functions. Test database invariants such as approver separation and admin-only deletion with pgTAP. Archive through `archived_at`.
+- Import routing from `react-router`. Put new screen strings in the feature locale files in English and Indonesian. Keep new keys out of `common.json`.
+- Build screens from `src/components/shadcn` and `src/components/reui`. Add parts with `scripts/ui-add.sh <part>`. Keep legacy `src/components/ui` imports shrinking and use library tables. Run `npm run check:ui-library`. Scope heavy code to its route.
+- For screens, read [DESIGN.md](DESIGN.md) for visual tokens, [screen rules](docs/ux/screen-rules.md) for behaviour, [catalog](docs/ui-catalog.md) for parts, [workflow](docs/ux/screen-workflow.md) for review and [lessons](docs/ux/lessons.md) for prior failures.
+- Start with the role, task, decision and existing capabilities. Investigate current behaviour, specifications, past decisions and approved references. Diagnose reported friction using information architecture, cognitive effort, familiar interactions, progressive disclosure and recovery.
+- Give each specialist a fresh chat. Sally (`bmad-agent-ux-designer`) audits the job and designs the target screen. The owner approves the picture. `bmad-build` implements it. A fresh `bmad-review` compares the rendered result with the approved picture. The builder never decides placement.
+- Preserve every capability and permission. Moving an action requires a working destination. Removal requires the owner's words naming it.
+- Give each role-job feature a browser test that signs in as that role, completes the job and verifies the outcome.
+- Verify shared behaviour once, inspect each consumer for differences and reuse valid evidence. Read `docs/ux/field-bindings.md` and `docs/ux/evidence-check.md` for the checks.
+- Render screens beside their references with `node scripts/proof.mjs /route --ref <url>`. Keep screenshots and review evidence private.
+
+## Known pitfalls
+
+- Reproduce the reported revision, role, state and viewport. A different screenshot cannot disprove a fault. Review the actual job and rendered hierarchy independently of automated checks.
+- Capture recurring mistakes with cause, correction and evidence. Prefer a regression test or guard. Record remaining UX judgment lessons in `docs/ux/lessons.md`.
+- Read removed specifications and plans with `git show e1cd6e1dd:<path>`. See `docs/README.md` for the removed set.
+- Follow the permitted alternative named by a refusing hook. Its command check permits searching and documenting the command.
+- Edit tracked project skills in `.claude/skill-overrides/`. Refresh with `scripts/vendor-skills.sh`. Preserve BMad and the parked skills listed in `.claude/skills-parked.txt`.
+
+<!-- /bmad:context -->

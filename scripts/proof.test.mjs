@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as proof from './proof.mjs';
 import { blockingFindings, rawColours, critiqueScore, renderPlan, refClipSelector, takeClicks, detectorFindings, landedOnRoute, TEXT_SIZES, WIDTHS } from './proof.mjs';
 
 test('the app renders each width and size in both themes beside one reusable reference', () => {
@@ -113,4 +114,15 @@ test('dark dialog findings retain the offending elements and preserve advisory s
   const detect = ['#owner', '#next'].map((selector) => ({ selector, antipattern: 'side-tab', severity: 'warning' }));
   detect.push({ antipattern: 'example', severity: 'advisory' });
   assert.deepEqual(blockingFindings({ detect }).map((f) => f.selector), ['#owner', '#next']);
+});
+
+test('proof can inspect a parked skill in this checkout or its parent worktree without loading it as a skill', () => {
+  const local = '/work/.claude/skills-parked/taste/scripts/inspect.mjs';
+  const parent = '/main/.claude/skills-parked/taste/scripts/inspect.mjs';
+  const active = '/work/.claude/skills/taste/scripts/inspect.mjs';
+  const pick = (...files) => proof.findInspector('/work', '/main', file => files.includes(file));
+  assert.equal(pick(parent), parent);
+  assert.equal(pick(local, parent), local);
+  assert.equal(pick(active), active);
+  assert.throws(() => pick(), /inspector/i);
 });

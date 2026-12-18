@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/.claude/skills"
 # Orca clones .claude/skills from the main checkout, or links it when it cannot clone. A link is shared: install there.
-if [ -L "$DEST" ]; then echo "skills are linked from the main checkout; run this script there"; exit 0; fi
+if [ -L "$DEST" ] || [ -L "$ROOT/.agents/skills" ]; then echo "skills are linked from the main checkout; run this script there"; exit 0; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$DEST"
@@ -17,10 +17,28 @@ mkdir -p "$DEST"
 # upstream rename cannot leave a worker without its skills. `--fresh` clones upstream again.
 MAIN="$(git -C "$ROOT" worktree list --porcelain | sed -n '1s/^worktree //p')"
 REUSE=0
-if [ "${1:-}" != "--fresh" ] && [ "$MAIN" != "$ROOT" ] && [ -f "$MAIN/.claude/skills/restructure/SKILL.md" ]; then
+if [ "${1:-}" != "--fresh" ] && [ "$MAIN" != "$ROOT" ] && [ -f "$MAIN/.claude/skills/impeccable/SKILL.md" ]; then
   REUSE=1
   echo "==> reusing the vendored skills of $MAIN (run with --fresh to clone upstream)"
-  cp -R "$MAIN/.claude/skills/." "$DEST/"
+  # BMad links point back into .agents. Seed their targets before mirroring a new worktree.
+  for source in "$MAIN/.claude/skills/"*; do
+    s="$(basename "$source")"
+    if [ -L "$source" ] && [ "$(readlink "$source")" = "../../.agents/skills/$s" ]; then
+      if [ ! -d "$ROOT/.agents/skills/$s" ]; then
+        mkdir -p "$ROOT/.agents/skills"
+        cp -R "$MAIN/.agents/skills/$s" "$ROOT/.agents/skills/$s"
+      fi
+      [ -e "$DEST/$s" ] || ln -s "../../.agents/skills/$s" "$DEST/$s"
+    else
+      cp -R "$source" "$DEST/"
+    fi
+  done
+  # The two vendored tools still supply proof scripts even when their interactive skills are parked.
+  for s in taste stageshow; do
+    if [ ! -d "$DEST/$s" ] && [ -d "$MAIN/.claude/skills-parked/$s" ]; then
+      cp -R "$MAIN/.claude/skills-parked/$s" "$DEST/"
+    fi
+  done
   # Where the main checkout overlaid an override, start from its pristine snapshot so THIS
   # worktree's overrides are what gets overlaid below.
   for o in "$MAIN/.claude/skill-original"/*/; do

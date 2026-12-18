@@ -32,7 +32,8 @@ const listTreeFiles = (dir) => {
   const visit = (current) => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, entry.name);
-      if (entry.isDirectory()) {
+      // Match mirrorDirectory's handling of linked top-level skills.
+      if (entry.isDirectory() || (current === dir && entry.isSymbolicLink() && fs.statSync(full).isDirectory())) {
         visit(full);
       } else if (entry.isFile()) {
         out.push(full);

@@ -8,7 +8,7 @@
 #                            CI script proofs. The full unit suite runs in CI's 8 shards (about 10 min);
 #                            on the box as one process it took over 80 min (#3252).
 #   scripts/prove.sh --box   affected browser journeys and, for migrations, schema freshness checks on
-#                            the test box. Start it with the CI round.
+#                            the test box. After merge set PROVE_BASE to the pre-merge dev SHA.
 #   scripts/prove.sh --self-test
 set -uo pipefail
 root="$(git rev-parse --show-toplevel)"
@@ -111,4 +111,4 @@ run "lint scripts" npm run --silent lint:scripts
 if [ -n "$reds" ]; then printf '\nprove: RED. Nothing is stamped. Fix every one of these, then run again:\n%s' "$reds" >&2; exit 1; fi
 mkdir -p "$stamps"; echo "fast $(date -u +%FT%TZ)" > "$stamps/$(git rev-parse HEAD)"
 if [ -n "$box_lanes" ]; then printf '\nprove: test box required for: %s\n' "$(echo "$box_lanes" | tr '\n' ' ')"; fi
-echo; echo "prove: $(git rev-parse --short HEAD) stamped. Push it; CI is the full proof. Run scripts/prove.sh --box at the same time."
+echo; echo "prove: $(git rev-parse --short HEAD) stamped. Push it; CI is the full proof. Follow docs/ci-push-rules.md for post-merge box proof."

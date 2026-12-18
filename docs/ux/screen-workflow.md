@@ -7,13 +7,30 @@ This is the current sequence for a screen change. The design sources have distin
 | [`DESIGN.md`](../../DESIGN.md) | Shared visual identity and tokens. The source values are in `pmo-portal/index.css`. |
 | [`screen-rules.md`](screen-rules.md) | Required information, field meaning, interaction and responsive behaviour. |
 | [`ui-catalog.md`](../ui-catalog.md) | Existing parts, blocks, templates and their examples. |
-| [`chief-of-staff/ux-delivery.md`](../../.claude/skill-overrides/chief-of-staff/ux-delivery.md) | Programme coordination and acceptance handoff. |
-| [`restructure`](../../.claude/skill-overrides/restructure/SKILL.md) | Detailed composition and rendered review steps for redesigns. |
+| [Lessons](lessons.md) | Observed mistakes to revisit during design and independent review. |
+| [Project instructions](../../AGENTS.md) | PMO approval policy and BMad specialist roles. |
 
-When wording differs, use the source that owns that decision: tokens come from `DESIGN.md`, screen
-behaviour from the screen rules, library choices from the catalog, and task order from this workflow
-and the linked restructure skill. Preserve app behaviour, access and the owner-approved scope in all
-cases. Generic skill guidance does not replace these project decisions.
+## Handoff between fresh chats
+
+1. **Design.** Sally (`bmad-agent-ux-designer`) uses steps 1–4 below. Review the relevant
+   specification, GitHub issue, existing tests and prior decisions. Walk the role's job.
+   Identify friction and compare plausible solutions. Explain the choice in terms of the task.
+   Draw the target, including layout, grouping, actions and important states. Record the
+   capability inventory before changing the screen.
+2. **Approval.** Show the owner the target picture. Record the approved picture, its scope
+   and decision reference privately. A matching approved target can be reused within that
+   scope. A reference from a library alone provides no approval. Keep proposed removals until
+   the owner names them. Escalate a change to the design before building it.
+3. **Build.** Start `bmad-build` in a fresh chat with the story, approved picture, relevant
+   lessons and inventory. Use steps 5–6. Return unresolved placement to Sally. Preserve
+   permissions and behaviour. Batch workers hand browser checks to the coordinator.
+4. **Review.** Give a fresh `bmad-review` the diff, approved picture, original inventory
+   and rendered evidence. Apply steps 7–8. Compare the actual task, layout and interactions
+   with the approved design. Record gaps and retest corrections. The coordinator arranges
+   evidence and integration. A passing check alone cannot decide usability.
+
+Keep the handoff small. Link the inputs and name the changed scope, exceptions and unresolved
+decisions. Use the [evidence format](evidence-check.md) for the original inventory and results.
 
 ## Sequence
 
@@ -55,8 +72,10 @@ cases. Generic skill guidance does not replace these project decisions.
    mechanical check for integration; they do not get a blanket visual redesign. Apply one focused
    fix round and repeat the relevant proof. Keep unobserved combinations open for central verification.
 8. **Verify and share.** Record the revision, command and result, pattern, retained actions, gaps
-   and follow-up. The coordinator accepts shared designs and local adaptations that meet #3551
-   without waiting for owner feedback. Provide the private gallery for optional inspection.
+   and follow-up. Compare the working screen against the approved picture and exercise moved actions.
+   Use `node scripts/proof.mjs /route --ref <url>` for the live library comparison.
+   In the private gallery, use the approved picture as `reference.png` and run
+   `node scripts/screen-gallery.mjs <screen>` to compare it with the before and after states.
    Correct failures and retest. Keep any proposed removal in place until explicitly authorised.
 
 ## Choosing field patterns

@@ -29,13 +29,23 @@ export const gitChanged = (revision, files, cwd) => {
 
 const fileOk = (ref, base) => { const p = resolve(base, ref); return existsSync(p) && statSync(p).isFile() && statSync(p).size > 0; };
 
-function redesignReasons(r, env) {
+function redesignReasons(r, env, design) {
   if (!r) return ['redesign_missing'];
   const why = [];
   for (const k of ['before', 'after', 'phone']) if (blank(r[k]) || !env.fileOk(r[k])) why.push(`redesign_${k}_missing_or_empty`);
   if (blank(r.reference) || !/^https:\/\/(www\.)?reui\.io\//.test(r.reference)) why.push('redesign_reference_not_live_reui_url');
   if (!Array.isArray(r.retained) || !r.retained.length || r.retained.some((f) => blank(f?.name))) why.push('redesign_retained_functions_missing');
   else for (const f of r.retained) if (f.result !== 'passed') why.push(`retained_function_${f.result === 'failed' ? 'failed' : 'untested'}:${f.name}`);
+  // The designer records the original scope separately from the builder's test results.
+  if (typeof design?.approvalRef !== 'string' || blank(design.approvalRef)) why.push('design_approval_ref_missing');
+  if (typeof design?.target !== 'string' || blank(design.target) || !env.fileOk(design.target)) why.push('design_target_missing_or_empty');
+  const required = design?.capabilities;
+  if (!Array.isArray(required) || !required.length || required.some(name => typeof name !== 'string' || blank(name))) {
+    why.push('design_inventory_missing');
+  } else {
+    const listed = new Set(Array.isArray(r.retained) ? r.retained.map(f => f?.name) : []);
+    for (const name of required) if (!listed.has(name)) why.push(`retained_function_missing:${name}`);
+  }
   const a = r.audit;
   if (!a || blank(a.file) || !env.fileOk(a.file)) return [...why, 'audit_missing_or_empty'];
   const s = a.scores ?? {};
@@ -170,6 +180,14 @@ export function validate(input, env = {}) {
   if (!expected.length) problems.push('no_expected_set');
   if (!claims.length) problems.push('no_claims');
   for (const x of expected) if (SCOPE.some((k) => blank(x[k]))) problems.push(`expected_entry_incomplete:${keyOf(x)}`);
+  const designs = new Map();
+  for (const [i, x] of expected.entries()) {
+    const design = input.expected[i]?.design;
+    if (!design) continue;
+    const key = keyOf(x);
+    if (designs.has(key)) problems.push(`duplicate_design:${key}`);
+    designs.set(key, design);
+  }
   const results = claims.map((c) => {
     const key = SCOPE.map((k) => c[k]);
     const why = REQUIRED.filter((k) => blank(c[k])).map((k) => `missing_${k}`);
@@ -189,7 +207,9 @@ export function validate(input, env = {}) {
         if (blank(own.data) || blank(own.role) || blank(own.visible)) why.push('shared_consumer_proof_missing');
         else if (own.role !== c.role) why.push('shared_consumer_role_mismatch');
       }
-      if (c.kind === 'redesign') why.push(...redesignReasons(c.redesign, e));
+      const design = designs.get(keyOf(c));
+      if (design && c.kind !== 'redesign') why.push('redesign_evidence_required');
+      if (c.kind === 'redesign') why.push(...redesignReasons(c.redesign, e, design));
       else if (c.kind === 'assets') { const a = assetReasons(c.assets); why.push(...a.why); gap = a.gap; }
       else if (c.kind !== 'nonvisual' && c.kind !== 'visual') why.push('unknown_kind');
     }
@@ -198,6 +218,9 @@ export function validate(input, env = {}) {
     return { key, ticket: c.ticket, status, reasons: excepted ? ['owner_exception:' + c.exception.decisionRef, ...why] : why, ...(gap ? { gap } : {}) };
   });
   const listed = new Set(claims.flatMap((c) => c.files ?? []));
+  // Reusing a binding scan cannot replace review of an explicitly designed screen.
+  const reviewed = new Set(claims.filter(c => c.kind === 'redesign').map(keyOf));
+  for (const key of designs.keys()) if (!reviewed.has(key)) problems.push(`redesign_claim_missing:${key}`);
   if (expected.length) addScannedUses(input, claims, results, e, problems, listed);
   const seen = new Set(results.map((r) => r.key.join('|')));
   const missing = expected.filter((x) => !seen.has(keyOf(x)))

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -134,4 +135,35 @@ test('write mode keeps a skill whose .claude entry links into .agents/skills', (
     assert.equal(result.ok, true);
     assert.equal(read(root, '.agents/skills/bmad/SKILL.md'), '# BMad\n');
     assert.equal(read(root, '.claude/skills/bmad/SKILL.md'), '# BMad\n');
+    assert.equal(syncAgentSurfaces({ root, write: false, includeAgents: false, includeSkills: true }).ok, true);
+  }));
+
+test('a new worktree reuses BMad and parked inspection tools without restoring retired routes', () =>
+  withTempRoot(root => {
+    const main = path.join(root, 'main');
+    const work = path.join(root, 'work');
+    write(main, '.agents/skills/bmad/SKILL.md', 'BMad');
+    write(main, '.claude/skills/impeccable/SKILL.md', 'active');
+    fs.symlinkSync('../../.agents/skills/bmad', path.join(main, '.claude/skills/bmad'));
+    for (const name of ['taste','stageshow']) write(main, `.claude/skills-parked/${name}/SKILL.md`, name);
+    write(main, '.claude/skills-parked/taste/scripts/inspect.mjs', 'inspect');
+    execFileSync('git', ['init', '-q', main]);
+    execFileSync('git', ['-C', main, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      'commit', '--allow-empty', '-qm', 'fixture']);
+    execFileSync('git', ['-C', main, 'worktree', 'add', '-q', '--detach', work]);
+    for (const file of ['vendor-skills.sh','sync-agent-surfaces.mjs'])
+      write(work, 'scripts/' + file, fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
+    write(work, '.claude/skills-parked.txt', 'taste\nstageshow\nrestructure\n');
+    write(work, '.claude/skill-overrides/restructure/SKILL.md', 'retired');
+    // Never contact upstream during a regression test.
+    const env = { ...process.env, GIT_ALLOW_PROTOCOL: 'file' };
+    for (let i = 0; i < 2; i++) {
+      execFileSync('bash', ['scripts/vendor-skills.sh'], { cwd: work, env, stdio: 'pipe' });
+      for (const dir of ['.claude', '.agents']) {
+        assert.equal(read(work, dir + '/skills/bmad/SKILL.md'), 'BMad');
+        for (const name of ['taste','stageshow','restructure'])
+          assert.equal(fs.existsSync(path.join(work, dir, 'skills', name)), false);
+      }
+      assert.equal(read(work, '.claude/skills-parked/taste/scripts/inspect.mjs'), 'inspect');
+    }
   }));
