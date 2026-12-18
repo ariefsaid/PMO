@@ -73,10 +73,19 @@ const compareSignatures = ({ sourceDir, targetDir, label }) => {
   return sortByPath(findings);
 };
 
+// Copy first, then swap: a source entry can be a symlink into the target (`npx skills` links
+// .claude/skills/<s> to .agents/skills/<s>), so deleting the target first would lose the files.
 const mirrorDirectory = (sourceDir, targetDir) => {
-  fs.rmSync(targetDir, { recursive: true, force: true });
+  const tmp = `${targetDir}.sync-tmp`;
+  fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(targetDir), { recursive: true });
-  fs.cpSync(sourceDir, targetDir, { recursive: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  // cpSync's `dereference` keeps nested links, so resolve each top-level entry by hand.
+  for (const name of fs.readdirSync(sourceDir)) {
+    fs.cpSync(fs.realpathSync(path.join(sourceDir, name)), path.join(tmp, name), { recursive: true });
+  }
+  fs.rmSync(targetDir, { recursive: true, force: true });
+  fs.renameSync(tmp, targetDir);
 };
 
 export const parseClaudeAgent = (contents, filePath = '<memory>') => {

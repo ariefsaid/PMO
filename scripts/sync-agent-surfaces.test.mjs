@@ -117,3 +117,21 @@ test('write mode mirrors ignored skills to Codex and optional Pi skill directori
     assert.equal(read(root, '.agents/skills/grill-with-docs/references/r.md'), 'ref\n');
     assert.equal(read(root, '.pi/skills/grill-with-docs/SKILL.md'), '# Grill\n');
   }));
+
+test('write mode keeps a skill whose .claude entry links into .agents/skills', () =>
+  withTempRoot((root) => {
+    write(root, '.agents/skills/bmad/SKILL.md', '# BMad\n');
+    fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
+    fs.symlinkSync('../../.agents/skills/bmad', path.join(root, '.claude/skills/bmad'));
+
+    const result = syncAgentSurfaces({
+      root,
+      write: true,
+      includeAgents: false,
+      includeSkills: true,
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(read(root, '.agents/skills/bmad/SKILL.md'), '# BMad\n');
+    assert.equal(read(root, '.claude/skills/bmad/SKILL.md'), '# BMad\n');
+  }));

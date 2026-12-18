@@ -1,0 +1,6 @@
+# Skills that sessions do not load. Owner decision 18 Dec 2026: the BMad route replaces them.
+# scripts/vendor-skills.sh moves each one to .claude/skills-parked/. Delete a line to bring it back.
+chief-of-staff
+restructure
+taste
+stageshow

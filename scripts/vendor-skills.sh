@@ -7,6 +7,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/.claude/skills"
+# Orca clones .claude/skills from the main checkout, or links it when it cannot clone. A link is shared: install there.
+if [ -L "$DEST" ]; then echo "skills are linked from the main checkout; run this script there"; exit 0; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$DEST"
@@ -134,4 +136,10 @@ if [ -n "$MISSING" ]; then
 fi
 
 echo "Cloned: impeccable taste stageshow and Emil's skills. Tracked skills: $(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' ')"
+# Parked skills (.claude/skills-parked.txt) leave the loaded folder; one line removed brings one back.
+for s in $(grep -v '^#' "$ROOT/.claude/skills-parked.txt" 2>/dev/null); do
+  [ -d "$DEST/$s" ] || continue
+  mkdir -p "$ROOT/.claude/skills-parked"; rm -rf "$ROOT/.claude/skills-parked/$s"
+  mv "$DEST/$s" "$ROOT/.claude/skills-parked/$s"; echo "==> parked: $s"
+done
 node "$ROOT/scripts/sync-agent-surfaces.mjs" --write --skills-only
