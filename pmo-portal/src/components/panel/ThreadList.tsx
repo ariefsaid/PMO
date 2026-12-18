@@ -64,12 +64,12 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
                     ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
                     ?.focus();
                 }}
-                className={`flex min-h-10 max-w-56 min-w-36 items-center gap-2 rounded-md border-b-2 px-3 py-1.5 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-primary font-medium' : 'border-transparent'}`}
+                className={`flex min-h-10 max-w-56 min-w-36 items-center gap-2 rounded-md border-b-2 px-3 py-1.5 text-left text-panel text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-primary font-medium' : 'border-transparent'}`}
               >
                 {thread.pinned_at !== null && (
                   <span
                     data-pinned-marker
-                    className="shrink-0 text-sm font-medium text-muted-foreground"
+                    className="shrink-0 text-panel font-medium text-muted-foreground"
                   >
                     {t('pinned', 'Pinned')}
                     {/* Separator so the accessible name reads "Pinned. <title>" instead of
@@ -80,7 +80,7 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate">{thread.title}</span>
                   {label !== null && (
-                    <span className="truncate text-sm text-muted-foreground">{label}</span>
+                    <span className="truncate text-panel text-muted-foreground">{label}</span>
                   )}
                 </span>
               </button>
@@ -88,7 +88,7 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
           );
         })}
       </ul>
-      {threads.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>}
+      {threads.length === 0 && <p className="px-2 py-1.5 text-panel text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>}
     </div>
   );
 };

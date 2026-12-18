@@ -24,6 +24,9 @@
     "running": "Sedang menyiapkan jawaban… Anda bisa mengetik pertanyaan berikutnya"
   },
   "panelTitle": "Asisten",
+  "panelTabs": "Tampilan asisten",
+  "chat": "Obrolan",
+  "copy": "Salin",
   "send": "Kirim",
   "stop": "Berhenti",
   "retry": "Coba lagi",
@@ -49,6 +52,10 @@
   "assistantSaid": "Asisten: ",
   "resize": "Ubah lebar panel asisten",
   "conversation": "Percakapan",
+  "reasoning": {
+    "step": "Langkah",
+    "forSeconds": "selama {{count}} dtk"
+  },
   "attachFile": "Lampirkan berkas",
   "recentConversations": "Percakapan terbaru",
   "pinned": "Disematkan",

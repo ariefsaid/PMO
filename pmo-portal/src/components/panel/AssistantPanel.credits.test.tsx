@@ -165,10 +165,10 @@ describe('AssistantPanel — out-of-credits', () => {
     const sendButton = screen.queryByRole('button', { name: /^send$/i });
     expect(sendButton).toBeDisabled();
 
-    // F1 (Discover finding): disabled Send must NOT remain brand-blue at opacity-50 — a neutral
-    // disabled treatment (bg-secondary/text-muted-foreground) instead, and never carry bg-primary
+    // F1 (Discover finding): disabled Send must use the approved quiet neutral treatment
+    // (bg-border/text-muted-foreground), and never carry bg-primary
     // while disabled.
-    expect(sendButton).toHaveClass('bg-secondary');
+    expect(sendButton).toHaveClass('bg-border');
     expect(sendButton).toHaveClass('text-muted-foreground');
     expect(sendButton).not.toHaveClass('bg-primary');
   });

@@ -24,7 +24,7 @@ function safeUrl(url: string): string {
 
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
-    <div data-testid="assistant-markdown" className="text-sm text-foreground [&_*]:break-words prose-pmo">
+    <div data-testid="assistant-markdown" className="text-panel text-foreground [&_*]:break-words prose-pmo">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         /* no rehypePlugins — raw HTML stays inert (ADR-0054 §2) */

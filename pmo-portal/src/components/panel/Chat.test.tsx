@@ -194,9 +194,8 @@ describe('Chat — AC-AGP-022 thumbs feedback persists', () => {
     render(<Chat transcript={entries} onRate={onRate} />);
 
     await user.tab();
-    // First focusable in the panel-less Chat is the "good response" thumb
-    // (Chat renders no other interactive control for a single assistant entry).
-    expect(screen.getByRole('button', { name: /good response/i })).toHaveFocus();
+    // The redesigned answer actions row starts with Copy, followed by Retry and ratings.
+    expect(screen.getByRole('button', { name: /copy/i })).toHaveFocus();
   });
 });
 
@@ -241,7 +240,7 @@ describe('Chat — tool chips and streaming caret', () => {
     const user = userEvent.setup();
     render(<Chat transcript={[tool(1, 'projects'), tool(2, 'invoices'), answer('done')]} />);
     expect(screen.getAllByRole('list')).toHaveLength(1);
-    await user.click(screen.getAllByText('2 tool calls')[0]);
+    await user.click(screen.getByTestId('turn-summary').querySelector('summary') as HTMLElement);
     const toolList = screen.getByRole('list', { name: 'Tool calls' });
     const rows = within(toolList).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
@@ -272,7 +271,7 @@ describe('Chat — tool chips and streaming caret', () => {
     ];
     render(<Chat transcript={entries} />);
     const summary = screen.getByTestId('turn-summary');
-    expect(summary).toHaveTextContent('2 tool calls');
+    expect(summary).toHaveTextContent('projects');
     expect(summary).toHaveTextContent('projects');
     expect(summary).toHaveTextContent('4s');
     expect(summary.compareDocumentPosition(screen.getByText('The schedule is on track.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

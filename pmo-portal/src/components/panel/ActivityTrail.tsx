@@ -34,36 +34,36 @@ export const ActivityTrail: React.FC<ActivityTrailProps> = ({ items }) => {
   if (items.length === 0) return null;
 
   return (
-    <ul aria-label={t('activityLabel', 'Assistant activity')} className="mt-2 space-y-2 text-sm motion-reduce:animate-none">
+    <ul aria-label={t('activityLabel', 'Assistant activity')} className="mt-1 space-y-0.5 text-xs motion-reduce:animate-none">
       {items.map((step, index) => (
         <li
           key={step.id}
-          className="flex min-h-12 items-center gap-3 rounded-card border border-border bg-card px-3 py-2 motion-reduce:animate-none"
+          className="flex min-h-7 items-center gap-2 rounded-md px-2 py-1 motion-reduce:animate-none"
         >
           <Crossfade swapKey={step.failed ? 'failed' : step.done ? 'done' : 'busy'}>
             {step.failed ? (
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-destructive/10 text-xs font-semibold text-destructive-text">
+              <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-destructive/10 text-xs font-semibold text-destructive-text">
                 !
               </span>
             ) : step.done ? (
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+              <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                 ✓
               </span>
             ) : (
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+              <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                 {index + 1}
               </span>
             )}
           </Crossfade>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-foreground">{friendlyActivity(step.label, t)}</p>
+            <p className="truncate text-xs text-foreground">{friendlyActivity(step.label, t)}</p>
             {detailText(step.detail, t) && (
               <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                 {detailText(step.detail, t)}
               </p>
             )}
           </div>
-          <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-sm text-secondary-foreground">
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
             {step.failed
               ? t('activityRow.failed', 'Failed')
               : step.done

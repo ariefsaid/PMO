@@ -14,7 +14,7 @@ const DELAYS = Array.from({ length: 9 }, (_, i) => {
 });
 
 export const LoadingState: React.FC<{ label: string }> = ({ label }) => (
-  <span className="inline-flex items-center gap-2.5 text-sm">
+  <span className="inline-flex items-center gap-2.5 text-panel">
     <span aria-hidden className="grid shrink-0 grid-cols-[repeat(3,4px)] gap-[1.5px]">
       {DELAYS.map((delay, i) => (
         <span

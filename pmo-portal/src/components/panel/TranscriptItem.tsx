@@ -13,6 +13,7 @@ import { ApprovalChip } from './ApprovalChip';
 import { ArtifactSlot } from './ArtifactSlot';
 import type { ArtifactSlotPayload } from './ArtifactSlot';
 import { FeedbackControl } from './FeedbackControl';
+import { ToolChips } from './ToolChips';
 import { WidgetSlot } from './widgets/WidgetSlot';
 import { QuestionChips } from './QuestionChips';
 import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
@@ -28,6 +29,7 @@ interface TranscriptItemProps {
   /** Summary for a tool run immediately before this assistant turn. */
   toolCount?: number;
   toolLabel?: string;
+  toolPayloads?: unknown[];
   durationSeconds?: number;
   /** True for the assistant row whose answer is still arriving (shows the caret). */
   streaming?: boolean;
@@ -63,6 +65,7 @@ interface TranscriptItemProps {
    * user rates an assistant event. Thumbs render only when this is provided.
    */
   onRate?: (eventId: string, rating: 'up' | 'down', reason?: DownvoteReason) => void;
+  onRetry?: () => void;
 }
 
 /** Memoised (#2047 performance audit): a streamed frame re-renders only the row that changed. */
@@ -70,6 +73,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
   entry,
   toolCount,
   toolLabel,
+  toolPayloads = [],
   durationSeconds,
   streaming = false,
   chipStateMap = NO_CHIPS,
@@ -80,6 +84,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
   onDeny,
   onAnswer,
   onRate,
+  onRetry,
 }) => {
   const { t } = useTranslation('assistantPanel');
   const { event } = entry;
@@ -90,14 +95,19 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
       : toolLabel === 'act'
         ? 'change'
         : toolLabel ?? '';
+  const firstPayload = toolPayloads[0] && typeof toolPayloads[0] === 'object' ? toolPayloads[0] as Record<string, unknown> : {};
+  const firstResult = firstPayload.result && typeof firstPayload.result === 'object' ? firstPayload.result as Record<string, unknown> : {};
+  const summaryRowCount = typeof firstPayload.rowCount === 'number' ? firstPayload.rowCount : typeof firstResult.rowCount === 'number' ? firstResult.rowCount : undefined;
+  const rawToolName = firstPayload.toolName ?? firstPayload.name;
+  const toolVerbKey = rawToolName === 'find' ? 'searching' : rawToolName === 'read' || rawToolName === 'query_entity' ? 'reading' : rawToolName === 'act' ? 'preparing' : 'lookingUp';
 
   switch (event.type) {
     case 'user':
       // The user's own message: plain text, never markdown-parsed (ADR-0054 §3, D-A2-8; NOT
       // primary blue, One-Blue rule). break-words so a long unbroken string wraps, not overflows.
       return (
-        <div className="flex justify-end">
-          <div className="max-w-[85%] break-words rounded-2xl bg-secondary px-3.5 py-2 text-sm text-secondary-foreground">
+        <div className="flex justify-end pl-12">
+            <div className="max-w-[85%] break-words rounded-xl bg-muted px-3 py-1.5 text-panel text-foreground">
             <span className="sr-only">{t('youSaid', 'You said: ')}</span>
             {event.text ?? ''}
           </div>
@@ -108,21 +118,20 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
       return (
         <div data-transcript-item className="max-w-[90%]">
           {toolCount !== undefined && (
-            <p data-testid="turn-summary" className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <span>{t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
-              {toolLabel && (
-                <span>{t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey })}</span>
-              )}
-              {durationSeconds !== undefined && (
-                <span className="tabular-nums">{t('turnSummary.duration', { count: durationSeconds, defaultValue: '{{count}}s' })}</span>
-              )}
-            </p>
+            <details data-testid="turn-summary" className="group mb-1">
+              <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span className="font-medium capitalize text-foreground">{toolLabel ? t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey }) : t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
+                {toolLabel && <span>{t(`toolChips.${toolVerbKey}`, { defaultValue: toolVerbKey })}{summaryRowCount !== undefined ? ` · ${t('toolChips.rowCount', { count: summaryRowCount, defaultValue: '{{count}} rows' })}` : ''}</span>}
+                {durationSeconds !== undefined && <span className="tabular-nums">{t('reasoning.forSeconds', { count: durationSeconds, defaultValue: 'for {{count}}s' })}</span>}
+              </summary>
+              <div className="pl-2"><ToolChips payloads={toolPayloads} compact /></div>
+            </details>
           )}
-          <div data-testid="assistant-bubble" className="text-sm text-foreground">
+          <div data-testid="assistant-bubble" className="text-panel text-foreground">
             <span className="sr-only">{t('assistantSaid', 'Assistant: ')}</span>
             <StreamingText text={event.text ?? ''} streaming={streaming} />
           </div>
-          {onRate && <FeedbackControl eventId={event.id} runId={event.runId} onRate={onRate} />}
+          {onRate && <FeedbackControl eventId={event.id} runId={event.runId} text={event.text ?? ''} onRate={onRate} onRetry={onRetry} />}
         </div>
       );
 
@@ -144,7 +153,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
         const answered = answeredMap[q.questionId];
         return (
           <div>
-            <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
+            <p className="mb-1 text-label font-semibold text-muted-foreground">
               {t('answerNeeded', 'Answer needed')}
             </p>
             <QuestionChips
@@ -189,7 +198,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
         return (
           <div
             role="status"
-            className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground"
+            className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-panel text-muted-foreground"
           >
             {t('stepLimit', "I've reached my step limit for this question — you can follow up to continue.")}
           </div>
@@ -212,11 +221,11 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
         const label =
           sysPayload.decision === 'approved' ? t('writeApproved', 'Write approved ✓') : t('writeDenied', 'Write denied');
         return (
-          <div className="text-center text-sm text-muted-foreground">{label}</div>
+          <div className="text-center text-panel text-muted-foreground">{label}</div>
         );
       }
       return (
-        <div className="text-center text-sm text-muted-foreground">{event.text}</div>
+        <div className="text-center text-panel text-muted-foreground">{event.text}</div>
       );
     }
 

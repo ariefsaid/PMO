@@ -55,7 +55,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
     <section
       aria-label={prompt}
       aria-live="polite"
-      className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm"
+      className="rounded-xl border border-border bg-card p-4 text-panel shadow-sm"
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <p className="font-medium text-foreground">{prompt}</p>
@@ -67,7 +67,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
       </div>
 
       {isResolved && (
-        <p className="mb-3 text-sm text-muted-foreground">
+        <p className="mb-3 text-panel text-muted-foreground">
           {t('youAnswered', 'You answered: ')}<span className="font-medium text-foreground">{resolvedText ?? options.find((option) => option.id === selectedOptionId)?.label}</span>
         </p>
       )}
@@ -122,7 +122,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
                   setChoice({ optionId: 'free-text' });
                 }}
                 onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } }}
-                className="mt-2 h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                className="mt-2 h-10 w-full rounded-md border border-border bg-background px-3 text-panel text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                 placeholder={t('answerPlaceholder', 'Type an answer…')}
               />
             </div>
@@ -136,7 +136,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
             type="button"
             disabled={controlsDisabled}
             onClick={() => onAnswer({ freeText: t('question.skipAnswer', 'Skip') })}
-            className="min-h-10 rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-10 rounded-md px-3 text-panel text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('question.skip', 'Skip')}
           </button>
@@ -144,7 +144,7 @@ export const QuestionChips: React.FC<QuestionChipsProps> = ({
             type="button"
             disabled={!canContinue}
             onClick={submit}
-            className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-10 rounded-md bg-primary px-4 text-panel font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('question.continue', 'Continue')}
           </button>
