@@ -11,7 +11,7 @@ making agents slower and less reliable. These were deleted deliberately. Do not 
 | `docs/specs/`, `docs/plans/`, `docs/briefs/`, `docs/reviews/`, `docs/spikes/` | Per-feature specs, build plans and point-in-time reviews. The code and its tests are the record now. |
 | `docs/evidence/` | Proof screenshots from the November build rounds. Tests still write here; the folder is ignored. |
 | `.claude/agents/`, `.codex/agents/`, `adws/`, `justfile` | The role roster and the old build factory. |
-| `docs/director-playbook.md`, `factory-workflow.md`, `orca-dispatch.md`, `orca-model-launch.md`, `qa-portfolio.md`, `design-workflow.md`, `cloud-session-rules.md`, `product-expectations.md`, `kanna-program.md`, `docs/agents/`, `docs/archive/`, `docs/superpowers/`, `docs/owner-digests/` | Process rules for orchestrating agents. |
+| `docs/director-playbook.md`, `factory-workflow.md`, `orca-dispatch.md`, `orca-model-launch.md`, `qa-portfolio.md`, `design-workflow.md`, `cloud-session-rules.md`, `product-expectations.md`, `kanna-program.md`, `docs/archive/`, `docs/superpowers/`, `docs/owner-digests/` | Process rules for orchestrating agents. |
 
 Older docs, ADRs and code comments may still cite these paths. Every file is in git at the last
 commit before the cut:
@@ -24,6 +24,8 @@ git ls-tree -r --name-only e1cd6e1dd -- docs/plans
 ## What is here
 | Path | Holds |
 |---|---|
+| `agents/` | Current GitHub issue, triage, domain and enforcement guidance. |
+| [UX lessons](ux/lessons.md) | Recurring screen failures and ways to check the correction. |
 | `decisions.md` | Locked owner rulings. Grep by topic. |
 | `glossary.md` | Domain language. The definition wins when usage conflicts. |
 | [`DESIGN.md`](../DESIGN.md) | Shared visual identity and tokens. |

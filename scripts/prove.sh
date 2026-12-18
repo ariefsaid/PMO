@@ -8,7 +8,7 @@
 #                            CI script proofs. The full unit suite runs in CI's 8 shards (about 10 min);
 #                            on the box as one process it took over 80 min (#3252).
 #   scripts/prove.sh --box   affected browser journeys and, for migrations, schema freshness checks on
-#                            the test box. Start it with the CI round.
+#                            the test box. After merge set PROVE_BASE to the pre-merge dev SHA.
 #   scripts/prove.sh --self-test
 set -uo pipefail
 root="$(git rev-parse --show-toplevel)"
@@ -40,6 +40,13 @@ needs_script_proofs() {
   done < <(printf '%s\n' "$1")
   return 1
 }
+
+# The test lock enforces the app's Node major. Catch a mismatch before the script suite.
+node_major="$(cat "$root/pmo-portal/.node-version")" || exit 1
+if [ "$(node -p 'process.versions.node.split(".")[0]')" != "$node_major" ]; then
+  echo "prove: use Node $node_major from pmo-portal/.node-version before running proof (found $(node -v))." >&2
+  exit 1
+fi
 
 if [ "${1:-}" = "--self-test" ]; then
   run "a red step" false; run "a green step" true; run "another red step" false
@@ -111,4 +118,4 @@ run "lint scripts" npm run --silent lint:scripts
 if [ -n "$reds" ]; then printf '\nprove: RED. Nothing is stamped. Fix every one of these, then run again:\n%s' "$reds" >&2; exit 1; fi
 mkdir -p "$stamps"; echo "fast $(date -u +%FT%TZ)" > "$stamps/$(git rev-parse HEAD)"
 if [ -n "$box_lanes" ]; then printf '\nprove: test box required for: %s\n' "$(echo "$box_lanes" | tr '\n' ' ')"; fi
-echo; echo "prove: $(git rev-parse --short HEAD) stamped. Push it; CI is the full proof. Run scripts/prove.sh --box at the same time."
+echo; echo "prove: $(git rev-parse --short HEAD) stamped. Push it; CI is the full proof. Follow docs/ci-push-rules.md for post-merge box proof."

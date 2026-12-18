@@ -2,8 +2,8 @@
 
 `DESIGN.md` owns shared visual choices and tokens; their values live in `pmo-portal/index.css`.
 These rules own screen content and behaviour. `docs/ui-catalog.md` owns the reusable library
-inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.md); a redesign also
-follows the tracked `restructure` skill. Shared style never requires a route to download code it
+inventory. Follow the ordered review in [`screen-workflow.md`](screen-workflow.md).
+Read [lessons](lessons.md) for recurring failures. Shared style never requires a route to download code it
 does not use.
 
 **Minimal code on a screen means the library.** The shortest correct change composes a vendored or
@@ -65,8 +65,8 @@ removes reading or makes the same thing identical everywhere.
   reason matters, pair it with optional detail. Text is not a substitute for a governed identity,
   state, unit or currency.
 - Keep labels, selected values, errors and recovery understandable in English and Indonesian and in
-  both themes. The coordinator verifies designs and adaptations against these rules. Only a waiver
-  of a visual requirement needs explicit product owner approval. Record the reason and affected
+  both themes. The owner approves the target picture. A fresh reviewer checks the result.
+  A waiver of a visual requirement needs separate product owner approval. Record the reason and affected
   consumers privately. Business exceptions remain with the domain owner.
 
 ## Layout

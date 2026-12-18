@@ -13,7 +13,7 @@ The release agent commissions the full integrated browser suite on a pushed ref 
 merged dev SHA, with matching schema and all applicable browser lanes. Record that ref and
 the result separately from affected checks. Never use the updated `origin/dev` as the diff
 base for post-merge affected proof: that would compare dev with itself and select no checks.
-The helper's older suggestion to start box proof with CI is advisory; the merge rule below governs.
+Run new journeys before dev and the integrated suite after the merge.
 
 1. **Every round shows every red.** Each CI step runs after an earlier red. Let the CI round finish,
    diagnose the complete failure list, then fix it in one push. An independent browser run does
@@ -32,8 +32,8 @@ The helper's older suggestion to start box proof with CI is advisory; the merge 
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** the change that keeps failing comes out of the batch. Do not
    patch a third time.
-7. **One branch open to `dev` at a time.** New work joins the open branch or waits for the next batch
-   (`docs/burst.md`); the hook refuses a second one without the owner's quoted OK.
+7. **One branch open to `dev` at a time.** Only fixes for the pushed batch join the open branch. New work waits for the next batch
+   (`docs/burst.md`). The hook refuses a second one without the owner's quoted OK.
 8. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
 9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
 

@@ -2,7 +2,7 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
-This repo is public. Keep unpatched security weaknesses, personal data, secrets and competitor names out of every issue and comment (`CLAUDE.md`, Hard stops). Pass a multi-line body from a file with `--body-file`.
+This repo is public. Keep unpatched security weaknesses, personal data, secrets and competitor names out of every issue and comment (`CLAUDE.md`, Policy). Pass a multi-line body from a file with `--body-file`.
 
 ## Conventions
 
