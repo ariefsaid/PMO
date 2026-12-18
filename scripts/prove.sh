@@ -52,7 +52,7 @@ agent_tooling_only() {
       scripts/check-ux-evidence.mjs|scripts/check-ux-evidence.test.mjs|scripts/screen-gallery.mjs|\
       scripts/proof.mjs|scripts/proof.test.mjs|scripts/vendor-skills.sh|\
       scripts/sync-agent-surfaces.mjs|scripts/sync-agent-surfaces.test.mjs|\
-      scripts/prove.sh|scripts/prove.test.mjs) found=1 ;;
+      scripts/prove.sh|scripts/prove.test.mjs|pmo-portal/src/lib/__tests__/designGuidance.test.ts) found=1 ;;
       *) return 1 ;;
     esac
   done <<< "$1"
@@ -69,7 +69,8 @@ fi
 if [ "${1:-}" = "--self-test" ]; then
   agent_tooling_only $'CLAUDE.md\nscripts/brief.mjs\ndocs/ux/lessons.md\nscripts/vendor-skills.sh' || exit 1
   agent_tooling_only '.claude/skill-overrides/ask-matt/SKILL.md' || exit 1
-  for other in pmo-portal/App.tsx supabase/migrations/x.sql scripts/new.mjs scripts/ci-round.sh \
+  agent_tooling_only 'pmo-portal/src/lib/__tests__/designGuidance.test.ts' || exit 1
+  for other in pmo-portal/src/lib/__tests__/other.test.ts pmo-portal/App.tsx supabase/migrations/x.sql scripts/new.mjs scripts/ci-round.sh \
     pmo-portal/package.json .github/workflows/ci.yml .githooks/pre-push .claude/hooks/gate.sh; do
     if agent_tooling_only $'scripts/brief.mjs\n'"$other"; then echo "FAIL: unexpected scope for $other"; exit 1; fi
   done
@@ -122,7 +123,7 @@ if [ "$base" = origin/dev ] && [[ "$(git branch --show-current)" == batch/* ]] &
   cd "$root" || exit 1
   run "agent tooling tests" node --test scripts/{brief,check-ux-evidence,proof,prove,sync-agent-surfaces,burst-hooks}.test.mjs
   run "screen gallery" node scripts/screen-gallery.mjs --self-test
-  run "design guidance" node scripts/check-design-guidance.mjs
+  run "design guidance and fixture" "$root/scripts/with-test-lock.sh" bash -c 'cd pmo-portal && npx vitest run src/lib/__tests__/designGuidance.test.ts'
   run "agent mirrors" node scripts/sync-agent-surfaces.mjs --check
   run "skill installer syntax" bash -n scripts/vendor-skills.sh
   cd "$root/pmo-portal" || exit 1
