@@ -14,12 +14,13 @@ SaaS for contract- and project-based organizations. React 19 + Vite + TypeScript
 
 ## How to work
 Your role comes from how the session started. A dispatch brief makes you a worker: do that one task,
-commit locally, report proof, push nothing. The owner starts a coordinating session with
-`/chief-of-staff`. With neither, you are one session doing the owner's request.
+commit locally, report proof, push nothing. Otherwise you are one session doing the owner's
+request. Planning and screen work follow the BMad route; `/bmad` names the next step.
 
 Build the change yourself in this session: read the code, write the test, make it pass. Work in your
 own git worktree off `origin/dev`; the main checkout is shared. A new worktree needs `npm ci` in
-`pmo-portal/`, `scripts/setup-hooks.sh` and `scripts/vendor-skills.sh`. Use subagents for independent
+`pmo-portal/` and `scripts/setup-hooks.sh`. Orca copies `.claude/skills` and `.agents/skills`, BMad
+included, from the main checkout as APFS clones (no extra disk); a hand-made worktree copies them with `cp -cR`. Use subagents for independent
 searches or genuinely parallel pieces. Fix the cause of a red test in the app; a test changes only
 when the behaviour it describes changed on purpose.
 
@@ -50,13 +51,15 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
   and tokens; [docs/ux/screen-rules.md](docs/ux/screen-rules.md) owns screen content and interaction
   rules; [docs/ui-catalog.md](docs/ui-catalog.md) names reusable parts and examples;
   [docs/ux/screen-workflow.md](docs/ux/screen-workflow.md) gives the screen-owner review sequence.
-  Follow `restructure` for a redesign. A shared style does not mean every route imports its code.
+  A shared style does not mean every route imports its code.
 - **Screens are assembled from the library**: `src/components/shadcn` and `src/components/reui`
   (the ReUI data grid, filters, gantt, calendar). Add a part with `scripts/ui-add.sh <part>`. The
   hand-built set in `src/components/ui` only shrinks: `npm run check:ui-library` fails a new import
   of it and a new hand-written table.
-- **A screen redesign** uses the `restructure` skill and a reference picture. The skill holds the
-  pictures, the screens to copy and the proof the owner sees (`node scripts/screen-gallery.mjs`).
+- **Screen work follows the BMad route, each role in a fresh chat.** Sally (`bmad-agent-ux-designer`)
+  audits the job and draws the target screen. The owner approves the picture. `bmad-build` builds to
+  it. A fresh `bmad-review` compares the built screen with the approved picture. The builder never
+  decides placement.
 - **Dropping something from a screen needs the owner's words naming it.**
 - **A feature for a role's job** gets one browser test that signs in as that role and does the job.
 
@@ -93,7 +96,7 @@ ships as its own PR (push it with the owner's words: `CI_ROUND_OK="<their words>
 | Money: budgets, invoices, payments, procurement, timesheet push | `docs/money-path-primer.md` |
 | Supabase environments, secrets, deploys | `docs/environments.md` |
 | A browser test | `docs/e2e-parallel-conventions.md` |
-| A screen | [DESIGN.md](DESIGN.md) (visual tokens); [screen rules](docs/ux/screen-rules.md) (required behaviour); [UI catalog](docs/ui-catalog.md) (library parts and examples); [screen workflow](docs/ux/screen-workflow.md) (review sequence); for a redesign, [.claude/skill-overrides/restructure/SKILL.md](.claude/skill-overrides/restructure/SKILL.md) (the tracked text; an installed copy can be older); the rendered proof beside its reference, `node scripts/proof.mjs /route --ref <url>` |
+| A screen | [DESIGN.md](DESIGN.md) (visual tokens); [screen rules](docs/ux/screen-rules.md) (required behaviour); [UI catalog](docs/ui-catalog.md) (library parts and examples); [screen workflow](docs/ux/screen-workflow.md) (review sequence); the rendered proof beside its reference, `node scripts/proof.mjs /route --ref <url>` |
 | A heavy test run, the locks, the test box | `docs/runbooks/test-runs.md` |
 | The assistant: prompts, tools, evals | `docs/adr/0050-*`, `docs/adr/0052-*` |
 | A domain term or a past ruling | `docs/glossary.md`, `docs/decisions.md` |
