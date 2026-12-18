@@ -4,7 +4,7 @@
 #
 #   scripts/prove.sh         guards, typecheck and both lints, a few minutes. Every step runs even after a
 #                            red, and the end lists every red. All green stamps the commit, which the
-#                            pre-push hook needs (scripts/ci-round.sh). Script changes also run the
+#                            pre-push hook needs (scripts/ci-round.sh). Other script changes also run the
 #                            CI script proofs. The full unit suite runs in CI's 8 shards (about 10 min);
 #                            on the box as one process it took over 80 min (#3252).
 #   scripts/prove.sh --box   affected browser journeys and, for migrations, schema freshness checks on
@@ -41,6 +41,24 @@ needs_script_proofs() {
   return 1
 }
 
+# Scope only local proof. CI still runs the complete repository script suite.
+agent_tooling_only() {
+  local path found=0
+  while IFS= read -r path; do
+    case "$path" in
+      CLAUDE.md|AGENTS.md|GEMINI.md|docs/*.md) ;;
+      .claude/skill-overrides/*.md|.claude/skills-parked.txt|\
+      scripts/brief.mjs|scripts/brief.test.mjs|scripts/check-design-guidance.mjs|\
+      scripts/check-ux-evidence.mjs|scripts/check-ux-evidence.test.mjs|scripts/screen-gallery.mjs|\
+      scripts/proof.mjs|scripts/proof.test.mjs|scripts/vendor-skills.sh|\
+      scripts/sync-agent-surfaces.mjs|scripts/sync-agent-surfaces.test.mjs|\
+      scripts/prove.sh|scripts/prove.test.mjs|pmo-portal/src/lib/__tests__/designGuidance.test.ts) found=1 ;;
+      *) return 1 ;;
+    esac
+  done <<< "$1"
+  [ "$found" = 1 ]
+}
+
 # The test lock enforces the app's Node major. Catch a mismatch before the script suite.
 node_major="$(cat "$root/pmo-portal/.node-version")" || exit 1
 if [ "$(node -p 'process.versions.node.split(".")[0]')" != "$node_major" ]; then
@@ -49,6 +67,15 @@ if [ "$(node -p 'process.versions.node.split(".")[0]')" != "$node_major" ]; then
 fi
 
 if [ "${1:-}" = "--self-test" ]; then
+  agent_tooling_only $'CLAUDE.md\nscripts/brief.mjs\ndocs/ux/lessons.md\nscripts/vendor-skills.sh' || exit 1
+  agent_tooling_only '.claude/skill-overrides/ask-matt/SKILL.md' || exit 1
+  agent_tooling_only 'pmo-portal/src/lib/__tests__/designGuidance.test.ts' || exit 1
+  for other in pmo-portal/src/lib/__tests__/other.test.ts pmo-portal/App.tsx supabase/migrations/x.sql scripts/new.mjs scripts/ci-round.sh \
+    pmo-portal/package.json .github/workflows/ci.yml .githooks/pre-push .claude/hooks/gate.sh; do
+    if agent_tooling_only $'scripts/brief.mjs\n'"$other"; then echo "FAIL: unexpected scope for $other"; exit 1; fi
+  done
+  if agent_tooling_only '' || agent_tooling_only 'docs/only.md'; then exit 1; fi
+  echo "agent tooling scope: ok"
   run "a red step" false; run "a green step" true; run "another red step" false
   [ "$reds" = "  a red step"$'\n'"  another red step"$'\n' ] || { echo "FAIL: reds were '$reds'"; exit 1; }
   [ -z "$(box_needs 'pmo-portal/src/hooks/useThing.ts')" ] || { echo 'FAIL: shared code runs its full unit proof in CI, not on the box'; exit 1; }
@@ -91,29 +118,40 @@ if [ "${1:-}" = "--box" ]; then
   echo; echo "prove: test box checks green for $(git rev-parse --short HEAD)."; exit 0
 fi
 
-if needs_script_proofs "$changes"; then
+if [ "$base" = origin/dev ] && [[ "$(git branch --show-current)" == batch/* ]] &&
+   agent_tooling_only "$changes" && git diff --quiet --no-renames --diff-filter=DT "$base"...HEAD; then
   cd "$root" || exit 1
-  run "script test list" node scripts/run-script-tests.mjs --self-test
-  run "repository script tests" node scripts/run-script-tests.mjs
-  run "CI support test AC-S21-005" node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs
-  run "CI support test AC-1869" node --test pmo-portal/e2e/support/AC-1869-*.test.mjs
-  run "CI slow journey test" node --test pmo-portal/e2e/support/slowJourney.test.mjs
-  run "CI captured session test" node --test pmo-portal/e2e/support/capturedSession.test.mjs
-  for script in check-e2e-skips check-browser-shard-inventory check-e2e-time-budget check-slow-journey-files check-redirect-targets ci-test-scope ci-tree-proof shard-plan; do
-    run "$script self-test" node "scripts/$script.mjs" --self-test
-  done
-  for script in check-e2e-isolation check-e2e-org-day check-nul-bytes ci-round ci-e2e e2e-local renumber-migration; do
-    run "$script self-test" bash "scripts/$script.sh" --self-test
-  done
-  run "db-seed-prod test" bash scripts/db-seed-prod.test.sh
+  run "agent tooling tests" node --test scripts/{brief,check-ux-evidence,proof,prove,sync-agent-surfaces,burst-hooks}.test.mjs
+  run "screen gallery" node scripts/screen-gallery.mjs --self-test
+  run "design guidance and fixture" "$root/scripts/with-test-lock.sh" bash -c 'cd pmo-portal && npx vitest run src/lib/__tests__/designGuidance.test.ts'
+  run "agent mirrors" node scripts/sync-agent-surfaces.mjs --check
+  run "skill installer syntax" bash -n scripts/vendor-skills.sh
+  cd "$root/pmo-portal" || exit 1
+else
+  if needs_script_proofs "$changes"; then
+    cd "$root" || exit 1
+    run "script test list" node scripts/run-script-tests.mjs --self-test
+    run "repository script tests" node scripts/run-script-tests.mjs
+    run "CI support test AC-S21-005" node --test pmo-portal/e2e/support/AC-S21-005-*.test.mjs
+    run "CI support test AC-1869" node --test pmo-portal/e2e/support/AC-1869-*.test.mjs
+    run "CI slow journey test" node --test pmo-portal/e2e/support/slowJourney.test.mjs
+    run "CI captured session test" node --test pmo-portal/e2e/support/capturedSession.test.mjs
+    for script in check-e2e-skips check-browser-shard-inventory check-e2e-time-budget check-slow-journey-files check-redirect-targets ci-test-scope ci-tree-proof shard-plan; do
+      run "$script self-test" node "scripts/$script.mjs" --self-test
+    done
+    for script in check-e2e-isolation check-e2e-org-day check-nul-bytes ci-round ci-e2e e2e-local renumber-migration; do
+      run "$script self-test" bash "scripts/$script.sh" --self-test
+    done
+    run "db-seed-prod test" bash scripts/db-seed-prod.test.sh
+  fi
+  cd "$root/pmo-portal" || exit 1
+  run "repo guards" npm run --silent check:guards
+  # ponytail: one whole-tree unit test that a page change can break far from its own tests (batch 2 CI, 12 Dec).
+  # More such tests join this line when CI finds one; the full unit suite stays in CI's shards.
+  run "table id guard" "$root/scripts/with-test-lock.sh" npx vitest run src/components/templates/table/__tests__/DataTable.tableIds.test.ts
+  run "typecheck" "$root/scripts/with-test-lock.sh" npm run --silent typecheck
+  run "lint" npm run --silent lint:ci
 fi
-cd "$root/pmo-portal" || exit 1
-run "repo guards" npm run --silent check:guards
-# ponytail: one whole-tree unit test that a page change can break far from its own tests (batch 2 CI, 12 Dec).
-# More such tests join this line when CI finds one; the full unit suite stays in CI's shards.
-run "table id guard" "$root/scripts/with-test-lock.sh" npx vitest run src/components/templates/table/__tests__/DataTable.tableIds.test.ts
-run "typecheck" "$root/scripts/with-test-lock.sh" npm run --silent typecheck
-run "lint" npm run --silent lint:ci
 run "lint scripts" npm run --silent lint:scripts
 if [ -n "$reds" ]; then printf '\nprove: RED. Nothing is stamped. Fix every one of these, then run again:\n%s' "$reds" >&2; exit 1; fi
 mkdir -p "$stamps"; echo "fast $(date -u +%FT%TZ)" > "$stamps/$(git rev-parse HEAD)"

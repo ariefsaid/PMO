@@ -12,3 +12,9 @@ test('self-test: every red step is listed, a green one is not', () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /prove self-test: ok/);
 });
+
+test('the proof self-test exercises the agent-only scope and its fallback cases', () => {
+  const r = spawnSync('bash', [prove, '--self-test'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /agent tooling scope: ok/);
+});
