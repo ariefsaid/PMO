@@ -6,8 +6,14 @@ fourth CI round on one branch is refused without the owner's quoted OK.
 
 | Step | Command | What it does |
 |---|---|---|
-| Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
+| Fast checks | `scripts/prove.sh` | Runs guards, typecheck and both lints unless the agent tooling rule below applies. Every step runs after a red, and the end lists every red. Unit tests: the worker runs its own, CI runs them all. |
 | Affected browser and schema proof | `PROVE_BASE=<pre-merge-dev-sha> scripts/prove.sh --box` | On the pinned merged dev revision, compares with the recorded pre-merge dev SHA. Pushes its own `box/` branch without CI. This affected subset is not the full integrated browser suite. |
+
+For a batch that changes only known agent tools and accompanying Markdown, local proof
+runs the agent tests, gallery, design guidance, mirror check, installer syntax and script lint.
+The allowlist lives in `agent_tooling_only` in `scripts/prove.sh`. Mixed changes, deletions,
+file type changes, unknown scripts and custom bases use the ordinary checks. The commit
+stamp, hooks and full PR CI still apply.
 
 The release agent commissions the full integrated browser suite on a pushed ref pinned to the
 merged dev SHA, with matching schema and all applicable browser lanes. Record that ref and
