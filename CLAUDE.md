@@ -32,7 +32,7 @@ PMO supports contract- and project-based organisations. The React 19, Vite and T
 
 ## Running and verifying
 
-- Use Node 22.22.0 or later for the app. Match CI's Deno 2.7.11 for Edge Functions.
+- Use Node 22, at least 22.22.0, for the app and proof. The test lock rejects other majors. Match CI's Deno 2.7.11 for Edge Functions.
 - In a new worktree, run `npm ci` inside `pmo-portal/` and `scripts/setup-hooks.sh` from the root. Verify `.claude/skills` and `.agents/skills` include BMad. Orca provisions both from the main checkout. For manual Mac worktrees use APFS copies with `cp -cR`.
 - Use `npm run typecheck`. Bare `tsc` can exhaust memory. Regenerate the app lockfile with `scripts/relock.sh`. Mac npm installs can remove Linux dependencies required by CI.
 - Before fixing a bug, slow page, failing test or red CI run, use `diagnosing-bugs` to establish the cause.

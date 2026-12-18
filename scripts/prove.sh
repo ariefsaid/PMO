@@ -41,6 +41,13 @@ needs_script_proofs() {
   return 1
 }
 
+# The test lock enforces the app's Node major. Catch a mismatch before the script suite.
+node_major="$(cat "$root/pmo-portal/.node-version")" || exit 1
+if [ "$(node -p 'process.versions.node.split(".")[0]')" != "$node_major" ]; then
+  echo "prove: use Node $node_major from pmo-portal/.node-version before running proof (found $(node -v))." >&2
+  exit 1
+fi
+
 if [ "${1:-}" = "--self-test" ]; then
   run "a red step" false; run "a green step" true; run "another red step" false
   [ "$reds" = "  a red step"$'\n'"  another red step"$'\n' ] || { echo "FAIL: reds were '$reds'"; exit 1; }
