@@ -151,11 +151,11 @@ const OutOfCreditsCard: React.FC = () => {
   <div
     role="status"
     aria-live="polite"
-    className="mx-4 my-2 shrink-0 rounded-md border border-border bg-secondary/40 px-3 py-2 text-panel"
+    className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-muted text-panel"
   >
-    <p className="font-medium text-foreground">
+    <div className="border-t border-border bg-card p-3 text-panel text-muted-foreground">
       {t('outOfCredits', "You've used up your assistant credits for now — contact your admin to request more.")}
-    </p>
+    </div>
   </div>
   );
 };
@@ -717,7 +717,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
                 <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
                 {threadsMoreError && <p role="alert" className="px-4 py-2 text-panel text-destructive-text">{t('loadConversationsError', "Couldn't load your conversations.")}</p>}
                 {threadsHaveMore && (
-                  <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 px-4 py-2 text-panel text-foreground hover:bg-accent disabled:opacity-50">
+                  <button type="button" onClick={loadOlderThreads} disabled={threadsLoadingMore} className="min-h-10 rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 max-sm:min-h-11">
                     {threadsLoadingMore ? t('loadingConversations', 'Loading conversations…') : t('loadOlderConversations', 'Load older conversations')}
                   </button>
                 )}
