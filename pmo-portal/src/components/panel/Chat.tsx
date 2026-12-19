@@ -156,7 +156,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
         aria-label={t('conversation', 'Conversation')}
         aria-live="polite"
         aria-relevant="additions"
-        className="flex min-h-full flex-col gap-3"
+        className={`flex flex-col gap-3 ${transcript.length === 0 ? 'min-h-full justify-end' : ''}`}
       >
         {transcript.length === 0 && emptySlot}
 

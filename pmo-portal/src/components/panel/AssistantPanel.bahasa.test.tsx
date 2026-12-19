@@ -100,12 +100,30 @@ describe.each(['overlay', 'docked'])('AssistantPanel under Bahasa (%s)', (mode) 
 
   it.each(Object.keys(SCENARIOS))('#2392 no English chrome in the %s state', async (name) => {
     const user = userEvent.setup();
-    renderPanel(runtimeWith(SCENARIOS[name]));
+    let events = SCENARIOS[name];
+    if (name === 'tool call') {
+      const start = Date.now() + 30_000;
+      events = events.map((event) => event.type === 'tool'
+        ? { ...event, createdAt: new Date(start).toISOString() }
+        : event.type === 'assistant'
+          ? { ...event, createdAt: new Date(start + 5_000).toISOString() }
+          : event);
+    }
+    renderPanel(runtimeWith(events));
     if (name !== 'empty') {
       await user.type(screen.getByRole('textbox'), 'Halo{Enter}');
       await waitFor(() => expect(screen.getAllByText(/Halo/).length).toBeGreaterThan(0));
       if (name === 'tool call') await screen.findByText(/Ada 5 proyek/);
       if (name === 'error') await screen.findByText(/kesalahan/i);
+    }
+    if (name === 'empty') {
+      expect(screen.getByRole('tab', { name: 'Obrolan' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Riwayat' })).toBeInTheDocument();
+    }
+    if (name === 'tool call') {
+      expect(screen.getByRole('button', { name: 'Salin' })).toBeInTheDocument();
+      const reasoning = await screen.findByTestId('turn-summary');
+      expect(reasoning).toHaveTextContent(/selama \d+ dtk/);
     }
     expectNoEnglish();
   });

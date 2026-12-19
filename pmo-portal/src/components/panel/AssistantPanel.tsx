@@ -81,7 +81,7 @@ interface ErrorCardProps {
 const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry, reason, activityTrail = [] }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div role="alert" aria-live="assertive" className="mx-3 my-2 overflow-hidden rounded-xl border border-border bg-card text-panel shadow-xs">
+    <div role="alert" aria-live="assertive" className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-card text-panel shadow-xs">
       <div className="bg-status-danger-surface px-3 py-1.5 text-xs font-medium text-destructive-text">{t('errorTitle', 'Something went wrong')}</div>
       <div className="p-3">
       <div className="flex items-start gap-2.5">
@@ -151,7 +151,7 @@ const OutOfCreditsCard: React.FC = () => {
   <div
     role="status"
     aria-live="polite"
-    className="mx-4 my-2 rounded-md border border-border bg-secondary/40 px-3 py-2 text-panel"
+    className="mx-4 my-2 shrink-0 rounded-md border border-border bg-secondary/40 px-3 py-2 text-panel"
   >
     <p className="font-medium text-foreground">
       {t('outOfCredits', "You've used up your assistant credits for now — contact your admin to request more.")}
@@ -695,7 +695,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
                 </div>
               )}
             </div>
-            <button type="button" onClick={closePanel} aria-label={t('close', 'Close assistant')} title={t('close', 'Close assistant')} className="grid size-7 place-items-center rounded-badge text-lg leading-none text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11">×</button>
+            <button type="button" onClick={closePanel} aria-label={t('close', 'Close assistant')} title={t('close', 'Close assistant')} className="grid size-7 place-items-center rounded-badge text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"><Icon name="x" aria-hidden="true" /></button>
           </div>
         </div>
         {/* ── History region (collapsible ThreadList, FR-AGP-020/AC-AGP-019) ── */}
@@ -794,7 +794,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
           <div
             role={attachments.error ? 'alert' : 'status'}
             aria-live={attachments.error ? 'assertive' : 'polite'}
-            className="border-t border-border px-3 py-2 text-panel text-muted-foreground"
+            className="shrink-0 border-t border-border px-3 py-2 text-panel text-muted-foreground"
           >
             {attachments.error
               ? attachmentErrorText(attachments.error, t)

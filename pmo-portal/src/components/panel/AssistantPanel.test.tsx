@@ -779,7 +779,9 @@ describe('AssistantPanel', () => {
     } finally { release(); }
     const reasoning = await screen.findByTestId('turn-summary');
     await user.click(reasoning.querySelector('summary') as HTMLElement);
-    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeVisible();
+    const toolTrace = screen.getByRole('list', { name: 'Tool calls' });
+    expect(within(toolTrace).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(toolTrace).getByText('projects')).toBeVisible();
     expect(await screen.findByText(/5 active projects/i)).toBeVisible();
     await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();

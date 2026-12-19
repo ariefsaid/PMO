@@ -251,7 +251,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
               onClick={onStop}
               aria-label={t('stopLabel', "Stop generating")}
               className={cn(
-                'col-start-3 row-start-1 grid size-7 shrink-0 place-items-center self-end rounded-sm border border-border bg-background text-panel font-medium text-foreground hover:bg-accent max-sm:size-11 sm:row-start-2',
+                'col-start-3 row-start-1 grid h-7 w-auto shrink-0 place-items-center self-end rounded-sm border border-border bg-background px-2.5 text-panel font-medium text-foreground hover:bg-accent max-sm:size-11 max-sm:px-0 sm:row-start-2',
                 focusRing,
               )}
             >

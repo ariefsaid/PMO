@@ -74,6 +74,13 @@ describe('Chat — NFR-AP-PERF-003 entry cap', () => {
   it('renders empty slot when transcript is empty', () => {
     render(<Chat transcript={[]} emptySlot={<div>Empty here</div>} />);
     expect(screen.getByText('Empty here')).toBeInTheDocument();
+    expect(screen.getByRole('log')).toHaveClass('min-h-full', 'justify-end');
+  });
+
+  it('keeps a populated log content-sized so trailing status rows follow the latest message', () => {
+    render(<Chat transcript={makeEntries(1)} trailing={<div>Still working</div>} />);
+    expect(screen.getByRole('log')).not.toHaveClass('min-h-full', 'justify-end');
+    expect(screen.getByRole('log').nextElementSibling).toHaveTextContent('Still working');
   });
 });
 
@@ -250,7 +257,7 @@ describe('Chat — tool chips and streaming caret', () => {
     expect(within(rows[1]).getByText('invoices')).toBeInTheDocument();
   });
 
-  it('opens an assistant turn with the preceding tool count and elapsed time', () => {
+  it('opens an assistant turn with tool details and elapsed time', () => {
     const entries: TranscriptEntry[] = [
       {
         key: 'user',
@@ -272,7 +279,8 @@ describe('Chat — tool chips and streaming caret', () => {
     render(<Chat transcript={entries} />);
     const summary = screen.getByTestId('turn-summary');
     expect(summary).toHaveTextContent('projects');
-    expect(summary).toHaveTextContent('projects');
+    expect(summary.querySelector('[data-icon="chev"]')).toBeInTheDocument();
+    expect(summary).toHaveClass('group');
     expect(summary).toHaveTextContent('4s');
     expect(summary.compareDocumentPosition(screen.getByText('The schedule is on track.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

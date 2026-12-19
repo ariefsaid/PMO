@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { NeedsApprovalPayload, WriteResolvedPayload, QuestionPayload } from '@/src/lib/agent/runtime/port';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { StreamingText } from './StreamingText';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ApprovalChip } from './ApprovalChip';
 import { ArtifactSlot } from './ArtifactSlot';
 import type { ArtifactSlotPayload } from './ArtifactSlot';
@@ -120,6 +121,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
           {toolCount !== undefined && (
             <details data-testid="turn-summary" className="group mb-1">
               <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <Icon name="chev" aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" />
                 <span className="font-medium capitalize text-foreground">{toolLabel ? t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey }) : t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
                 {toolLabel && <span>{t(`toolChips.${toolVerbKey}`, { defaultValue: toolVerbKey })}{summaryRowCount !== undefined ? ` · ${t('toolChips.rowCount', { count: summaryRowCount, defaultValue: '{{count}} rows' })}` : ''}</span>}
                 {durationSeconds !== undefined && <span className="tabular-nums">{t('reasoning.forSeconds', { count: durationSeconds, defaultValue: 'for {{count}}s' })}</span>}

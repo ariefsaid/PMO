@@ -42,6 +42,7 @@ describe('AssistantPanel inline error card', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The request timed out.');
     expect(alert).toHaveClass('rounded-xl', 'border-border', 'bg-card');
+    expect(alert).toHaveClass('shrink-0');
     expect(alert).not.toHaveClass('bg-destructive/10');
     await user.click(screen.getByText('Show steps'));
     expect(screen.getByText('Failed')).toBeInTheDocument();
