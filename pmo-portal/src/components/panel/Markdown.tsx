@@ -24,7 +24,7 @@ function safeUrl(url: string): string {
 
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
-    <div data-testid="assistant-markdown" className="text-sm text-foreground [&_*]:break-words prose-pmo">
+    <div data-testid="assistant-markdown" className="text-panel text-foreground [&_*]:break-words prose-pmo">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         /* no rehypePlugins — raw HTML stays inert (ADR-0054 §2) */
@@ -32,6 +32,11 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         disallowedElements={['script', 'style', 'iframe', 'form', 'input', 'button', 'object', 'embed', 'link', 'meta', 'img']}
         unwrapDisallowed
         components={{
+          table: ({ children, ...props }) => (
+            <div className="my-2 max-w-full overflow-x-auto">
+              {React.createElement('table', props, children)}
+            </div>
+          ),
           a: ({ href, children, ...rest }) => {
             // Only same-origin links are clickable; anything else is plain text with its domain visible.
             const sameOrigin = (() => {

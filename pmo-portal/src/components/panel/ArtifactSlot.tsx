@@ -73,7 +73,7 @@ export const ArtifactSlot: React.FC<ArtifactSlotProps> = ({ payload, runId }) =>
         aria-label={composedLabel}
         className="my-2 rounded-card border border-border bg-card p-4"
       >
-        <p className="text-sm text-destructive">
+        <p className="text-panel text-destructive">
           {t('artifact.validationFailed', "The composed view couldn't be validated — try rephrasing your request.")}
         </p>
         {/* Dev-mode detail (mirrors UserViewRenderer OD-2 pattern) */}

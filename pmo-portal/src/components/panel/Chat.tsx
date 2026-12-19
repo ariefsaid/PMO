@@ -57,6 +57,7 @@ interface ChatProps {
    * assistant rows. Thumbs render only when this is provided.
    */
   onRate?: (eventId: string, rating: 'up' | 'down', reason?: DownvoteReason) => void;
+  onRetry?: () => void;
   /**
    * Rows that belong under the newest message while a run is live or has failed (working cue,
    * activity trail, error card). They sit after every message inside the scroll area, so the
@@ -68,6 +69,20 @@ interface ChatProps {
 
 /** Consecutive tool events read as one run of chips, not a stack of separate rows. */
 type Row = { key: string; entry: TranscriptEntry } | { key: string; tools: TranscriptEntry[] };
+
+const toolPayloadCache = new WeakMap<TranscriptEntry, { entries: TranscriptEntry[]; payloads: unknown[] }>();
+
+function payloadsForTools(entries: TranscriptEntry[]): unknown[] {
+  const first = entries[0];
+  if (!first) return [];
+  const cached = toolPayloadCache.get(first);
+  if (cached && cached.entries.length === entries.length && cached.entries.every((entry, index) => entry === entries[index])) {
+    return cached.payloads;
+  }
+  const payloads = entries.map((entry) => entry.event.payload);
+  toolPayloadCache.set(first, { entries: [...entries], payloads });
+  return payloads;
+}
 
 function toRows(entries: TranscriptEntry[]): Row[] {
   const rows: Row[] = [];
@@ -87,7 +102,7 @@ const ToolRun = React.memo(
 );
 ToolRun.displayName = 'ToolRun';
 
-export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, chipMessageMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, trailing }) => {
+export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, chipMessageMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, onRetry, trailing }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -125,6 +140,30 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
   );
   const hiddenCount = transcript.length - visibleEntries.length;
   const rows = useMemo(() => toRows(visibleEntries), [visibleEntries]);
+  const finalAssistantKeys = useMemo(() => {
+    const finalKeys = new Set<string>();
+    let candidate: string | undefined;
+    for (const entry of transcript) {
+      if (entry.event.type === 'user') {
+        if (candidate) finalKeys.add(candidate);
+        candidate = undefined;
+      } else if (entry.event.type === 'tool') {
+        candidate = undefined;
+      } else if (entry.event.type === 'assistant') {
+        candidate = entry.key;
+      } else if (entry.event.type === 'status') {
+        const payload = entry.event.payload as { status?: string } | undefined;
+        if (payload?.status === 'completed') {
+          if (candidate) finalKeys.add(candidate);
+          candidate = undefined;
+        } else if (payload?.status === 'needs-approval' || payload?.status === 'errored') {
+          candidate = undefined;
+        }
+      }
+    }
+    if (candidate) finalKeys.add(candidate);
+    return finalKeys;
+  }, [transcript]);
   // The answer is streaming while the run is live and the newest entry is assistant text.
   const newest = transcript[transcript.length - 1];
   const streamingKey = phase === 'running' && newest?.event.type === 'assistant' ? newest.key : null;
@@ -133,7 +172,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
     <div
       ref={containerRef}
       data-testid="chat-scroll"
-      className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+      className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 text-panel"
       onScroll={handleScroll}
     >
       <div
@@ -141,13 +180,13 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
         aria-label={t('conversation', 'Conversation')}
         aria-live="polite"
         aria-relevant="additions"
-        className="flex flex-col gap-4"
+        className={`flex flex-col gap-3 ${transcript.length === 0 ? 'min-h-full justify-end' : ''}`}
       >
         {transcript.length === 0 && emptySlot}
 
         {/* "Show earlier" affordance — appears at the top when entries are hidden */}
         {isCapped && (
-          <div className="text-center text-sm text-muted-foreground">
+          <div className="text-center text-panel text-muted-foreground">
             <button
               type="button"
               onClick={() => setShowAll(true)}
@@ -159,8 +198,19 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
         )}
 
         {rows.map((row, index) => {
-          if ('tools' in row) return <ToolRun key={row.key} tools={row.tools} />;
+          if ('tools' in row) {
+            const next = rows[index + 1];
+            if (next && 'entry' in next && next.entry.event.type === 'assistant') return null;
+            return <ToolRun key={row.key} tools={row.tools} />;
+          }
           const previous = rows[index - 1];
+          const isSettledFinalAnswer = row.entry.event.type === 'assistant'
+            && finalAssistantKeys.has(row.entry.key)
+            && !streamingKey
+            && phase !== 'running'
+            && phase !== 'needs-approval'
+            && phase !== 'error'
+            && phase !== 'out-of-credits';
           const precedingTools = row.entry.event.type === 'assistant' && previous && 'tools' in previous ? previous.tools : undefined;
           const turnStart = precedingTools ? precedingUser(rows, index) ?? precedingTools[0] : undefined;
           const toolLabel = precedingTools ? firstToolSource(precedingTools[0]) : undefined;
@@ -170,6 +220,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
               entry={row.entry}
               toolCount={precedingTools?.length}
               toolLabel={toolLabel}
+              toolPayloads={precedingTools ? payloadsForTools(precedingTools) : undefined}
               durationSeconds={turnStart ? turnDurationSeconds(turnStart, row.entry) : undefined}
               streaming={row.key === streamingKey}
               chipStateMap={chipStateMap}
@@ -179,7 +230,8 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
               onApprove={onApprove}
               onDeny={onDeny}
               onAnswer={onAnswer}
-              onRate={onRate}
+              onRate={isSettledFinalAnswer ? onRate : undefined}
+              onRetry={isSettledFinalAnswer ? onRetry : undefined}
             />
           );
         })}

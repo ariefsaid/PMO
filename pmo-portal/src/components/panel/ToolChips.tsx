@@ -26,7 +26,7 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function ToolCallRow({ payload }: { payload: unknown }) {
+function ToolCallRow({ payload, compact = false }: { payload: unknown; compact?: boolean }) {
   const { t } = useTranslation('assistantPanel');
   const call = isToolPayload(payload) ? payload : {};
   const input = asRecord(call.input);
@@ -47,9 +47,9 @@ function ToolCallRow({ payload }: { payload: unknown }) {
     : typeof result.rowCount === 'number'
       ? result.rowCount
       : undefined;
-  if (!entityName && toolName !== 'act' && toolName !== 'find' && toolName !== 'read') {
+  if (!entityName && !toolName) {
     return (
-      <li className="flex min-h-10 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+      <li className={`flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground ${compact ? '' : 'min-h-10 bg-muted/50'}`}>
         <Icon name="check" aria-hidden="true" className="size-4 shrink-0" />
         {t('toolChips.checking', 'Checking your data…')}
       </li>
@@ -60,11 +60,11 @@ function ToolCallRow({ payload }: { payload: unknown }) {
     ? 'change'
     : toolName === 'find' && !entityName
       ? 'catalog'
-      : entityName ?? (toolName === 'read' ? 'record' : undefined);
+      : entityName ?? (toolName === 'read' ? 'record' : toolName);
   const entity = entityKey
     ? entityKey === 'record'
       ? t('entities.record', 'records')
-      : t(`entities.${entityKey}`, { defaultValue: entityKey })
+      : t(`entities.${entityKey}`, { defaultValue: entityKey.replace(/_/g, ' ') })
     : undefined;
   const verb = toolName === 'find'
     ? t('toolChips.searching', 'Searching')
@@ -75,10 +75,10 @@ function ToolCallRow({ payload }: { payload: unknown }) {
         : t('toolChips.lookingUp', 'Looking up');
 
   return (
-    <li className="flex min-h-10 flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground">
+    <li className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 text-xs text-foreground ${compact ? '' : 'min-h-10 bg-muted/50'}`}>
       <Icon name={toolName === 'read' ? 'doc' : toolName === 'act' ? 'check' : 'search'} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <span>{verb}</span>
-      {entity && <span className="rounded bg-background px-1.5 py-0.5 text-sm text-muted-foreground">{entity}</span>}
+      {entity && <span className="rounded bg-background px-1.5 py-0.5 text-xs text-muted-foreground">{entity}</span>}
       {rowCount !== undefined && (
         <span className="ml-auto text-xs tabular-nums text-muted-foreground">
           {t('toolChips.rowCount', { count: rowCount, defaultValue: '{{count}} rows' })}
@@ -88,15 +88,22 @@ function ToolCallRow({ payload }: { payload: unknown }) {
   );
 }
 
-export const ToolChips: React.FC<{ payloads: unknown[] }> = ({ payloads }) => {
+export const ToolChips: React.FC<{ payloads: unknown[]; compact?: boolean }> = ({ payloads, compact = false }) => {
   const { t } = useTranslation('assistantPanel');
   if (payloads.length === 0) return null;
 
   const visible = payloads.slice(0, 4);
   const overflow = payloads.slice(4);
 
+  if (compact) return (
+    <ul className="mt-1 space-y-1" aria-label={t('toolChips.listLabel', 'Tool calls')}>
+      {visible.map((payload, index) => <ToolCallRow key={index} payload={payload} compact />)}
+      {overflow.length > 0 && <li className="text-xs text-muted-foreground">{t('toolChips.more', { count: overflow.length, defaultValue: '+{{count}} more' })}</li>}
+    </ul>
+  );
+
   return (
-    <details className="group max-w-full text-sm">
+    <details className="group max-w-full text-panel">
       <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         <span>{t('toolChips.callCount', { count: payloads.length, defaultValue_one: '{{count}} tool call', defaultValue_other: '{{count}} tool calls' })}</span>

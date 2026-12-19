@@ -37,14 +37,14 @@ export const Thinking: React.FC<{ label?: string | null; items?: TrailStep[] }> 
         </div>
         {/* Only after a few seconds: no clutter on a fast reply, reassurance on a slow one. */}
         {elapsed >= 3 && (
-          <span aria-hidden="true" className="text-sm tabular-nums text-muted-foreground">
+          <span aria-hidden="true" className="text-xs tabular-nums text-muted-foreground">
             {t('elapsedSeconds', { count: elapsed, defaultValue: '{{count}}s' })}
           </span>
         )}
       </div>
       {items.length > 0 && (
         <details className="group max-w-full">
-          <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-1 text-sm text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="text-foreground">✦</span>
             <span>{t('thinking.thoughtFor', { count: elapsed, defaultValue: 'Thought for {{count}} seconds' })}</span>
             <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />

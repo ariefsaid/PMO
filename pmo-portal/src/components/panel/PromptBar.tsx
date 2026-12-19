@@ -108,6 +108,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   const composerId = 'assistant-composer-textarea';
   const attachmentsEnabled = Boolean(onAttachFile);
   const inputDisabled = running || disabled;
+  const canSend = value.trim().length > 0 && !disabled && !uploading;
 
   // IMPORTANT-3 (review, FR-AT2-ATT-009): useAgentAttachments is the SOLE owner of upload-error
   // classification (classifyUploadError → timeout/cancel/network/server). acceptFile classifies
@@ -182,11 +183,11 @@ export const PromptBar: React.FC<PromptBarProps> = ({
   return (
     <div
       ref={rootRef}
-      className="border-t border-border px-4 py-3"
+      className="px-2 py-2"
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      <div className="rounded-xl border border-border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
+      <div className="rounded-md border border-border bg-muted p-2 shadow-xs focus-within:border-input">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-1 rounded-lg px-1 pb-1 sm:pb-1.5">
           <TextArea
             id={composerId}
@@ -210,7 +211,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                 ? t('promptBar.running', 'Working on your answer… you can type your next question')
                 : t('placeholder', "Ask a question…")
             }
-            className="block max-h-40 min-h-0 w-full resize-none bg-transparent px-2 pb-1 pt-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:pt-3"
+            className="block max-h-40 min-h-0 w-full resize-none bg-transparent px-2 pb-1 pt-2.5 text-panel text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 max-sm:text-base sm:pt-3"
             aria-label={t('askLabel', "Ask a question")}
           />
           {attachmentsEnabled && (
@@ -236,7 +237,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
                 aria-label={t('attachFile', 'Attach file')}
                 title={t('attachFile', 'Attach file')}
                 className={cn(
-                  'touch-target col-start-1 row-start-1 grid size-8 shrink-0 place-items-center self-end rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:row-start-2 [&_svg]:size-4',
+                  'touch-target col-start-1 row-start-1 grid size-7 shrink-0 place-items-center self-end rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:row-start-2 [&_svg]:size-4',
                   focusRing,
                 )}
               >
@@ -250,7 +251,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
               onClick={onStop}
               aria-label={t('stopLabel', "Stop generating")}
               className={cn(
-                'col-start-3 row-start-1 shrink-0 self-end rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent sm:row-start-2',
+                'col-start-3 row-start-1 grid h-7 w-auto shrink-0 place-items-center self-end rounded-sm border border-border bg-background px-2.5 text-panel font-medium text-foreground hover:bg-accent max-sm:size-11 max-sm:px-0 sm:row-start-2',
                 focusRing,
               )}
             >
@@ -267,11 +268,11 @@ export const PromptBar: React.FC<PromptBarProps> = ({
               // repo's `cn` is clsx-only, no tailwind-merge, so `bg-primary` is conditionally
               // OMITTED rather than relying on later-cascade `disabled:*` classes to win).
               className={cn(
-                'touch-target col-start-3 row-start-1 grid size-10 shrink-0 place-items-center self-end rounded-full disabled:cursor-not-allowed sm:row-start-2 [&_svg]:size-4',
+                'col-start-3 row-start-1 grid size-7 shrink-0 place-items-center self-end rounded-sm disabled:cursor-not-allowed max-sm:size-11 sm:row-start-2 [&_svg]:size-4',
                 focusRing,
-                disabled
-                  ? 'bg-secondary text-muted-foreground'
-                  : 'bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50',
+                canSend
+                  ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                  : 'bg-border text-muted-foreground',
               )}
             >
               <Icon name="arrow-up" aria-hidden="true" />
