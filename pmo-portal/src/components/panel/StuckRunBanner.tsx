@@ -58,27 +58,29 @@ export const StuckRunBanner: React.FC<StuckRunBannerProps> = ({
       role="status"
       aria-live="polite"
       aria-label={t('stuck.label', 'Still working')}
-      className="mx-4 my-2 rounded-xl border border-border bg-card px-3 py-3 text-sm shadow-sm"
+      className="mx-3 my-2 shrink-0 overflow-hidden rounded-xl border border-border bg-muted text-panel"
     >
-      <p className="font-medium text-foreground">{t('stuck.title', 'Still working…')}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{body}</p>
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label={t('stop', 'Stop')}
-          className="h-8 rounded-md border border-transparent bg-primary px-3 py-0 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t('stop', 'Stop')}
-        </button>
-        <button
-          type="button"
-          onClick={onRetry}
-          aria-label={t('retry', 'Retry')}
-          className="h-8 rounded-md border border-border px-3 py-0 text-xs font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t('retry', 'Retry')}
-        </button>
+      <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground">{t('stuck.title', 'Still working…')}</div>
+      <div className="border-t border-border bg-card p-3">
+        <p className="text-panel text-muted-foreground">{body}</p>
+        <div className="mt-2 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label={t('stop', 'Stop')}
+            className="h-7 rounded-sm border border-transparent bg-primary px-2.5 py-0 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
+          >
+            {t('stop', 'Stop')}
+          </button>
+          <button
+            type="button"
+            onClick={onRetry}
+            aria-label={t('retry', 'Retry')}
+            className="h-7 rounded-sm border border-border px-2.5 py-0 text-xs font-medium text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
+          >
+            {t('retry', 'Retry')}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -60,7 +60,7 @@ export function RecordsTable({ widget }: { widget: RecordsTablePayload }): React
           if (index === 0) {
             return (
               <span className="flex items-baseline gap-2">
-                <span aria-hidden className="shrink-0 text-sm tabular-nums text-muted-foreground">{row.__assistantRowNumber}</span>
+                <span aria-hidden className="shrink-0 text-xs tabular-nums text-muted-foreground">{row.__assistantRowNumber}</span>
                 {content}
               </span>
             );
@@ -83,7 +83,7 @@ export function RecordsTable({ widget }: { widget: RecordsTablePayload }): React
 
   return (
     <section aria-label={widget.caption ?? t('recordsTable.label', 'Records table')}>
-      {widget.caption && <h3 className="mb-1 text-sm font-semibold text-muted-foreground">{widget.caption}</h3>}
+      {widget.caption && <h3 className="mb-1 text-panel font-semibold text-muted-foreground">{widget.caption}</h3>}
       <div className="relative">
         <DataTable
           rows={sortedRows}

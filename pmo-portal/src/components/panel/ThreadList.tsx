@@ -1,6 +1,6 @@
 /**
  * ThreadList — the caller's own recent conversation threads (FR-AGP-020, AC-AGP-019).
- * Semantic tab strip with a keyboard-operable <button role="tab"> per conversation
+ * Semantic vertical tab list with a keyboard-operable <button role="tab"> per conversation
  * (NFR-AGP-A11Y-003). Props arrive already ordered (pinned-first, then
  * recency — DAL owns the order, listAgentThreads) — this component renders as given.
  * Scope safety: the DAL only returns the caller's own live rows (RLS) — this
@@ -34,8 +34,8 @@ function scopeLabel(scope: AgentThreadListItem['scope']): string | null {
 export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId, onOpen }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div className="border-b border-border px-3 py-2">
-      <ul role="tablist" aria-label={t('recentConversations', 'Recent conversations')} className="flex gap-1 overflow-x-auto pb-1">
+    <div className="p-2">
+      <ul role="tablist" aria-label={t('recentConversations', 'Recent conversations')} className="flex flex-col gap-0.5">
         {threads.map((thread, index) => {
           const label = scopeLabel(thread.scope);
           const active = activeThreadId === undefined ? index === 0 : thread.id === activeThreadId;
@@ -49,9 +49,9 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
                 tabIndex={active || (activeThreadId === null && index === 0) ? 0 : -1}
                 onKeyDown={(event) => {
                   const lastIndex = threads.length - 1;
-                  const nextIndex = event.key === 'ArrowRight'
+                  const nextIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
                     ? (index + 1) % threads.length
-                    : event.key === 'ArrowLeft'
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
                       ? (index - 1 + threads.length) % threads.length
                       : event.key === 'Home'
                         ? 0
@@ -64,12 +64,12 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
                     ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
                     ?.focus();
                 }}
-                className={`flex min-h-10 max-w-56 min-w-36 items-center gap-2 rounded-md border-b-2 px-3 py-1.5 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-primary font-medium' : 'border-transparent'}`}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-panel text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-muted font-medium' : ''}`}
               >
                 {thread.pinned_at !== null && (
                   <span
                     data-pinned-marker
-                    className="shrink-0 text-sm font-medium text-muted-foreground"
+                    className="order-1 shrink-0 rounded-badge border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground"
                   >
                     {t('pinned', 'Pinned')}
                     {/* Separator so the accessible name reads "Pinned. <title>" instead of
@@ -77,10 +77,10 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
                     <span className="sr-only">. </span>
                   </span>
                 )}
-                <span className="flex min-w-0 flex-col">
+                <span className="order-none flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{thread.title}</span>
                   {label !== null && (
-                    <span className="truncate text-sm text-muted-foreground">{label}</span>
+                    <span className="truncate text-xs text-muted-foreground">{label}</span>
                   )}
                 </span>
               </button>
@@ -88,7 +88,7 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId,
           );
         })}
       </ul>
-      {threads.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>}
+      {threads.length === 0 && <p className="px-2 py-1.5 text-panel text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>}
     </div>
   );
 };

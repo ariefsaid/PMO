@@ -49,6 +49,13 @@ describe('Markdown', () => {
     expect(screen.queryByText(/^\| Project/)).toBeNull();
   });
 
+  it('wraps GFM tables in a horizontally scrollable container', () => {
+    const { container } = renderMarkdown('| Project | Budget |\n|---|---|\n| Alpha | 100 |');
+    const table = screen.getByRole('table');
+    expect(table.parentElement).toHaveClass('my-2', 'max-w-full', 'overflow-x-auto');
+    expect(container.querySelectorAll('table')).toHaveLength(1);
+  });
+
   it('AC-AXP-004 partial streaming markdown does not throw', () => {
     const partial = 'Here:\n\n```ts\nconst x = 1';
     const { rerender } = render(

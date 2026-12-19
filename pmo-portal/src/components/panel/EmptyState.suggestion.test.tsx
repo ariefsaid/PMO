@@ -75,7 +75,7 @@ describe('EmptyState Bahasa copy (D-037)', () => {
       </BahasaProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Tanya asisten Anda' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tanya asisten Anda' })).not.toBeInTheDocument();
     expect(screen.getByText('Saya hanya dapat melihat data yang dapat Anda lihat.')).toBeInTheDocument();
     expect(screen.getByText('Saya dapat mencari dan membaca data, menyiapkan draf permintaan, dan mengirimkannya setelah Anda menyetujui.')).toBeInTheDocument();
     expect(screen.queryByText('Untuk saat ini, jawaban hanya dapat dibaca.')).not.toBeInTheDocument();

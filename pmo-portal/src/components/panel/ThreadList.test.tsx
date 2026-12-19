@@ -121,6 +121,30 @@ describe('ThreadList', () => {
     expect(selected).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('supports vertical arrows and Home/End focus movement', async () => {
+    const user = userEvent.setup();
+    const threads = [
+      makeThread({ id: 'thread-a', title: 'Conversation A' }),
+      makeThread({ id: 'thread-b', title: 'Conversation B' }),
+      makeThread({ id: 'thread-c', title: 'Conversation C' }),
+    ];
+    render(<ThreadList threads={threads} activeThreadId="thread-a" onOpen={vi.fn()} />);
+    const first = screen.getByRole('tab', { name: /conversation a/i });
+    const second = screen.getByRole('tab', { name: /conversation b/i });
+    const last = screen.getByRole('tab', { name: /conversation c/i });
+
+    first.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(second).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(last).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('calls onOpen with a null run id for a thread with no runs yet', async () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();

@@ -91,7 +91,7 @@ describe('Ask AI palette integration', () => {
     // The panel is lazy-loaded (#1978): wait for it to mount; the oracle is unchanged.
     expect(await screen.findByRole('complementary', { name: /agent assistant/i })).toBeVisible();
     expect(screen.getByRole('textbox', { name: /ask a question/i })).toHaveValue(query);
-    expect(screen.getByText(/ask your agent/i)).toBeVisible();
+    expect(screen.getByText(/i only see what you can see/i)).toBeVisible();
     expect(runtime.createRun).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: /^send$/i }));
     expect(await screen.findByText('I can help with that.')).toBeVisible();

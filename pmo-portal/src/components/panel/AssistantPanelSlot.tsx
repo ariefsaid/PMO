@@ -12,7 +12,7 @@ const makePanel = () => lazyWithPreload(loadPanel);
 const PanelLoadFailed: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div role="alert" className="fixed bottom-4 right-4 z-40 rounded-lg border border-border bg-card p-3 text-sm shadow-sm">
+    <div role="alert" className="fixed bottom-4 right-4 z-40 rounded-lg border border-border bg-card p-3 text-panel shadow-sm">
       <p className="text-foreground">{t('loadFailed', 'The assistant could not load.')}</p>
       <button
         type="button"

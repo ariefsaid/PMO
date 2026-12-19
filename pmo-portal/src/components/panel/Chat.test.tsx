@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import type { TranscriptEntry } from '@/src/hooks/useAssistantPanel';
 import { Chat } from './Chat';
+import { BahasaProvider } from '@/test/bahasa';
 
 function makeEntries(count: number): TranscriptEntry[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -74,6 +75,13 @@ describe('Chat — NFR-AP-PERF-003 entry cap', () => {
   it('renders empty slot when transcript is empty', () => {
     render(<Chat transcript={[]} emptySlot={<div>Empty here</div>} />);
     expect(screen.getByText('Empty here')).toBeInTheDocument();
+    expect(screen.getByRole('log')).toHaveClass('min-h-full', 'justify-end');
+  });
+
+  it('keeps a populated log content-sized so trailing status rows follow the latest message', () => {
+    render(<Chat transcript={makeEntries(1)} trailing={<div>Still working</div>} />);
+    expect(screen.getByRole('log')).not.toHaveClass('min-h-full', 'justify-end');
+    expect(screen.getByRole('log').nextElementSibling).toHaveTextContent('Still working');
   });
 });
 
@@ -141,8 +149,8 @@ describe('Chat — AC-AGP-022 thumbs feedback persists', () => {
     const onRate = vi.fn();
     const entries = [
       makeUserEntry('u1', 'How many active projects?'),
-      makeAssistantEntry('a1', 'You have 4 active projects.'),
       makeToolEntry('t1'),
+      makeAssistantEntry('a1', 'You have 4 active projects.'),
     ];
     render(<Chat transcript={entries} onRate={onRate} />);
 
@@ -194,9 +202,41 @@ describe('Chat — AC-AGP-022 thumbs feedback persists', () => {
     render(<Chat transcript={entries} onRate={onRate} />);
 
     await user.tab();
-    // First focusable in the panel-less Chat is the "good response" thumb
-    // (Chat renders no other interactive control for a single assistant entry).
-    expect(screen.getByRole('button', { name: /good response/i })).toHaveFocus();
+    // The redesigned answer actions row starts with Copy, followed by Retry and ratings.
+    expect(screen.getByRole('button', { name: /copy/i })).toHaveFocus();
+  });
+
+  it('shows one answer actions row for a multi-step assistant turn, on the final message only', () => {
+    const entries = [
+      makeUserEntry('u-multi', 'Check my projects.'),
+      makeAssistantEntry('a-intermediate', "I'll check the projects."),
+      makeToolEntry('t-multi'),
+      makeAssistantEntry('a-final', 'Two projects need attention.'),
+    ];
+    render(<Chat transcript={entries} onRate={vi.fn()} onRetry={vi.fn()} />);
+
+    const copyButtons = screen.getAllByRole('button', { name: 'Copy' });
+    const goodButtons = screen.getAllByRole('button', { name: 'Good response' });
+    expect(copyButtons).toHaveLength(1);
+    expect(goodButtons).toHaveLength(1);
+    expect(copyButtons[0].closest('[data-transcript-item]')).toHaveTextContent('Two projects need attention.');
+    expect(copyButtons[0].closest('[data-transcript-item]')).not.toHaveTextContent("I'll check the projects.");
+  });
+
+  it('localizes legacy tool names and humanizes unknown tool keys in the reasoning row', () => {
+    const entries: TranscriptEntry[] = [
+      makeUserEntry('u-overdue', 'What is overdue?'),
+      { key: 't-overdue', event: { id: 't-overdue', runId: 'test-run', type: 'tool', payload: { name: 'whats_overdue' }, createdAt: new Date().toISOString() } },
+      makeAssistantEntry('a-overdue', 'The overdue work is listed.'),
+      makeUserEntry('u-custom', 'Check the custom tool.'),
+      { key: 't-custom', event: { id: 't-custom', runId: 'test-run', type: 'tool', payload: { name: 'custom_tool_name' }, createdAt: new Date().toISOString() } },
+      makeAssistantEntry('a-custom', 'The custom check is complete.'),
+    ];
+    render(<BahasaProvider><Chat transcript={entries} /></BahasaProvider>);
+    const reasoningRows = screen.getAllByTestId('turn-summary');
+    expect(reasoningRows[0]).toHaveTextContent('pekerjaan terlambat');
+    expect(reasoningRows[1]).toHaveTextContent('custom tool name');
+    expect(reasoningRows.map((row) => row.textContent).join(' ')).not.toContain('_');
   });
 });
 
@@ -241,7 +281,7 @@ describe('Chat — tool chips and streaming caret', () => {
     const user = userEvent.setup();
     render(<Chat transcript={[tool(1, 'projects'), tool(2, 'invoices'), answer('done')]} />);
     expect(screen.getAllByRole('list')).toHaveLength(1);
-    await user.click(screen.getAllByText('2 tool calls')[0]);
+    await user.click(screen.getByTestId('turn-summary').querySelector('summary') as HTMLElement);
     const toolList = screen.getByRole('list', { name: 'Tool calls' });
     const rows = within(toolList).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
@@ -251,7 +291,7 @@ describe('Chat — tool chips and streaming caret', () => {
     expect(within(rows[1]).getByText('invoices')).toBeInTheDocument();
   });
 
-  it('opens an assistant turn with the preceding tool count and elapsed time', () => {
+  it('opens an assistant turn with tool details and elapsed time', () => {
     const entries: TranscriptEntry[] = [
       {
         key: 'user',
@@ -272,8 +312,9 @@ describe('Chat — tool chips and streaming caret', () => {
     ];
     render(<Chat transcript={entries} />);
     const summary = screen.getByTestId('turn-summary');
-    expect(summary).toHaveTextContent('2 tool calls');
     expect(summary).toHaveTextContent('projects');
+    expect(summary.querySelector('[data-icon="chev"]')).toBeInTheDocument();
+    expect(summary).toHaveClass('group');
     expect(summary).toHaveTextContent('4s');
     expect(summary.compareDocumentPosition(screen.getByText('The schedule is on track.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

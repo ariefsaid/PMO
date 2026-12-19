@@ -273,6 +273,8 @@
   --line-metric: 1.2;
   --type-label: 0.75rem;
   --line-label: 1.34;
+  --type-panel: 0.8125rem;
+  --line-panel: 1.46;
   --type-button: 0.875rem;
   --line-button: 1.43;
 
@@ -495,6 +497,8 @@
   --line-metric: 1.2;
   --type-label: 0.75rem;
   --line-label: 1.34;
+  --type-panel: 0.8125rem;
+  --line-panel: 1.46;
   --type-button: 0.875rem;
   --line-button: 1.43;
   --radius: 8px;
@@ -689,8 +693,15 @@
   --text-metric--line-height: var(--line-metric);
   --text-label: var(--type-label);
   --text-label--line-height: var(--line-label);
+  --text-panel: var(--type-panel);
+  --text-panel--line-height: var(--line-panel);
   --text-button: var(--type-button);
   --text-button--line-height: var(--line-button);
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* One framed section answers one question on the canvas. The quiet hairline works with
@@ -1226,22 +1237,26 @@
 
   /* Tables: border-collapse, borders, padding, header bg, scroll for wide tables */
   table {
-    display: block;
-    overflow-x: auto;
-    max-width: 100%;
+    display: table;
+    width: max-content;
+    max-width: none;
     border-collapse: collapse;
-    margin: 0.5em 0;
+    margin: 0;
+  }
+  tr {
+    border-bottom: 1px solid hsl(var(--border));
   }
   th,
   td {
-    border: 1px solid hsl(var(--border));
-    padding: 0.25rem 0.5rem;
+    border: 0;
+    padding: 0.25rem 0.375rem;
     text-align: left;
     vertical-align: top;
   }
   th {
     font-weight: 600;
     background: hsl(var(--muted));
+    white-space: nowrap;
   }
 
   /* Inline code: monospace, subtle bg, padding, radius */
