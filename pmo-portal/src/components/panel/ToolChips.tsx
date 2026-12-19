@@ -47,7 +47,7 @@ function ToolCallRow({ payload, compact = false }: { payload: unknown; compact?:
     : typeof result.rowCount === 'number'
       ? result.rowCount
       : undefined;
-  if (!entityName && toolName !== 'act' && toolName !== 'find' && toolName !== 'read') {
+  if (!entityName && !toolName) {
     return (
       <li className={`flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground ${compact ? '' : 'min-h-10 bg-muted/50'}`}>
         <Icon name="check" aria-hidden="true" className="size-4 shrink-0" />
@@ -60,11 +60,11 @@ function ToolCallRow({ payload, compact = false }: { payload: unknown; compact?:
     ? 'change'
     : toolName === 'find' && !entityName
       ? 'catalog'
-      : entityName ?? (toolName === 'read' ? 'record' : undefined);
+      : entityName ?? (toolName === 'read' ? 'record' : toolName);
   const entity = entityKey
     ? entityKey === 'record'
       ? t('entities.record', 'records')
-      : t(`entities.${entityKey}`, { defaultValue: entityKey })
+      : t(`entities.${entityKey}`, { defaultValue: entityKey.replace(/_/g, ' ') })
     : undefined;
   const verb = toolName === 'find'
     ? t('toolChips.searching', 'Searching')

@@ -140,6 +140,30 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
   );
   const hiddenCount = transcript.length - visibleEntries.length;
   const rows = useMemo(() => toRows(visibleEntries), [visibleEntries]);
+  const finalAssistantKeys = useMemo(() => {
+    const finalKeys = new Set<string>();
+    let candidate: string | undefined;
+    for (const entry of transcript) {
+      if (entry.event.type === 'user') {
+        if (candidate) finalKeys.add(candidate);
+        candidate = undefined;
+      } else if (entry.event.type === 'tool') {
+        candidate = undefined;
+      } else if (entry.event.type === 'assistant') {
+        candidate = entry.key;
+      } else if (entry.event.type === 'status') {
+        const payload = entry.event.payload as { status?: string } | undefined;
+        if (payload?.status === 'completed') {
+          if (candidate) finalKeys.add(candidate);
+          candidate = undefined;
+        } else if (payload?.status === 'needs-approval' || payload?.status === 'errored') {
+          candidate = undefined;
+        }
+      }
+    }
+    if (candidate) finalKeys.add(candidate);
+    return finalKeys;
+  }, [transcript]);
   // The answer is streaming while the run is live and the newest entry is assistant text.
   const newest = transcript[transcript.length - 1];
   const streamingKey = phase === 'running' && newest?.event.type === 'assistant' ? newest.key : null;
@@ -180,6 +204,13 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
             return <ToolRun key={row.key} tools={row.tools} />;
           }
           const previous = rows[index - 1];
+          const isSettledFinalAnswer = row.entry.event.type === 'assistant'
+            && finalAssistantKeys.has(row.entry.key)
+            && !streamingKey
+            && phase !== 'running'
+            && phase !== 'needs-approval'
+            && phase !== 'error'
+            && phase !== 'out-of-credits';
           const precedingTools = row.entry.event.type === 'assistant' && previous && 'tools' in previous ? previous.tools : undefined;
           const turnStart = precedingTools ? precedingUser(rows, index) ?? precedingTools[0] : undefined;
           const toolLabel = precedingTools ? firstToolSource(precedingTools[0]) : undefined;
@@ -199,8 +230,8 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
               onApprove={onApprove}
               onDeny={onDeny}
               onAnswer={onAnswer}
-              onRate={onRate}
-              onRetry={onRetry}
+              onRate={isSettledFinalAnswer ? onRate : undefined}
+              onRetry={isSettledFinalAnswer ? onRetry : undefined}
             />
           );
         })}

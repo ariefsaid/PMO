@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import type { TranscriptEntry } from '@/src/hooks/useAssistantPanel';
 import { Chat } from './Chat';
+import { BahasaProvider } from '@/test/bahasa';
 
 function makeEntries(count: number): TranscriptEntry[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -148,8 +149,8 @@ describe('Chat — AC-AGP-022 thumbs feedback persists', () => {
     const onRate = vi.fn();
     const entries = [
       makeUserEntry('u1', 'How many active projects?'),
-      makeAssistantEntry('a1', 'You have 4 active projects.'),
       makeToolEntry('t1'),
+      makeAssistantEntry('a1', 'You have 4 active projects.'),
     ];
     render(<Chat transcript={entries} onRate={onRate} />);
 
@@ -203,6 +204,39 @@ describe('Chat — AC-AGP-022 thumbs feedback persists', () => {
     await user.tab();
     // The redesigned answer actions row starts with Copy, followed by Retry and ratings.
     expect(screen.getByRole('button', { name: /copy/i })).toHaveFocus();
+  });
+
+  it('shows one answer actions row for a multi-step assistant turn, on the final message only', () => {
+    const entries = [
+      makeUserEntry('u-multi', 'Check my projects.'),
+      makeAssistantEntry('a-intermediate', "I'll check the projects."),
+      makeToolEntry('t-multi'),
+      makeAssistantEntry('a-final', 'Two projects need attention.'),
+    ];
+    render(<Chat transcript={entries} onRate={vi.fn()} onRetry={vi.fn()} />);
+
+    const copyButtons = screen.getAllByRole('button', { name: 'Copy' });
+    const goodButtons = screen.getAllByRole('button', { name: 'Good response' });
+    expect(copyButtons).toHaveLength(1);
+    expect(goodButtons).toHaveLength(1);
+    expect(copyButtons[0].closest('[data-transcript-item]')).toHaveTextContent('Two projects need attention.');
+    expect(copyButtons[0].closest('[data-transcript-item]')).not.toHaveTextContent("I'll check the projects.");
+  });
+
+  it('localizes legacy tool names and humanizes unknown tool keys in the reasoning row', () => {
+    const entries: TranscriptEntry[] = [
+      makeUserEntry('u-overdue', 'What is overdue?'),
+      { key: 't-overdue', event: { id: 't-overdue', runId: 'test-run', type: 'tool', payload: { name: 'whats_overdue' }, createdAt: new Date().toISOString() } },
+      makeAssistantEntry('a-overdue', 'The overdue work is listed.'),
+      makeUserEntry('u-custom', 'Check the custom tool.'),
+      { key: 't-custom', event: { id: 't-custom', runId: 'test-run', type: 'tool', payload: { name: 'custom_tool_name' }, createdAt: new Date().toISOString() } },
+      makeAssistantEntry('a-custom', 'The custom check is complete.'),
+    ];
+    render(<BahasaProvider><Chat transcript={entries} /></BahasaProvider>);
+    const reasoningRows = screen.getAllByTestId('turn-summary');
+    expect(reasoningRows[0]).toHaveTextContent('pekerjaan terlambat');
+    expect(reasoningRows[1]).toHaveTextContent('custom tool name');
+    expect(reasoningRows.map((row) => row.textContent).join(' ')).not.toContain('_');
   });
 });
 

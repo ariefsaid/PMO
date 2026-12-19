@@ -32,6 +32,11 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         disallowedElements={['script', 'style', 'iframe', 'form', 'input', 'button', 'object', 'embed', 'link', 'meta', 'img']}
         unwrapDisallowed
         components={{
+          table: ({ children, ...props }) => (
+            <div className="my-2 max-w-full overflow-x-auto">
+              {React.createElement('table', props, children)}
+            </div>
+          ),
           a: ({ href, children, ...rest }) => {
             // Only same-origin links are clickable; anything else is plain text with its domain visible.
             const sameOrigin = (() => {
