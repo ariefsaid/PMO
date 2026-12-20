@@ -186,3 +186,26 @@ describe('NumberField: fires onChange', () => {
     expect(parseMoneyInputAtScale(input.value, 2)).toBe(234.5);
   });
 });
+
+
+describe('quantity suffix and phone shell', () => {
+  it('shows a read-only unit beside the input and reserves space for it', () => {
+    const { rerender } = render(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="satuan" />);
+    const input = screen.getByLabelText('Quantity');
+    expect(screen.getByText('satuan')).toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription('satuan');
+    rerender(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="kg" />);
+    expect(screen.getByText('kg')).toBeInTheDocument();
+    expect(input).toHaveValue('12');
+    expect(input).toHaveStyle({ paddingRight: '30px' });
+  });
+
+  it('uses 44px and 16px at phone widths with desktop sizing restored', () => {
+    render(<NumberField label="Quantity" value="" onChange={() => {}} />);
+    const input = screen.getByLabelText('Quantity');
+    expect(input.className).toContain('min-h-11');
+    expect(input.className).toContain('text-base');
+    expect(input.className).toContain('sm:min-h-[var(--control-height)]');
+    expect(input.className).toContain('sm:text-control');
+  });
+});
