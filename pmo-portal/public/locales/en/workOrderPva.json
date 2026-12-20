@@ -212,7 +212,9 @@
       "workOrder": "Work order"
     },
     "recordCostsNext": "Record actual costs or enter a cost plan to see performance.",
-    "recordNext": "Record progress or costs to see performance."
+    "recordNext": "Record progress or costs to see performance.",
+    "scheduledWork": "Scheduled work value",
+    "scheduledBasis": "Straight line from start to finish"
   },
   "earnedBilled": {
     "title": "Earned and billed revenue",
@@ -331,5 +333,11 @@
     "noCostReason": "Direct cost cannot be determined",
     "currencyReason": "Costs include another currency",
     "fixPlan": "Enter plan"
+  },
+  "views": {
+    "label": "Cost breakdown view",
+    "category": "By category",
+    "discipline": "By discipline",
+    "noDisciplines": "No discipline costs or plans are recorded."
   }
 }

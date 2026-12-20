@@ -100,6 +100,11 @@ describe('work-order panel', () => {
     expect(screen.getByText('Record actual costs or enter a cost plan to see performance.')).toBeTruthy();
     expect(screen.queryByText('Record progress or costs to see performance.')).toBeNull();
   });
+  it('names scheduled work value and its straight-line basis', () => {
+    wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);
+    expect(screen.getByText('Scheduled work value')).toBeVisible();
+    expect(screen.getByText('Straight line from start to finish')).toBeVisible();
+  });
   it('shows both indices, readings in words, as-of date and the basis', () => {
     wrap(<PerformanceIndices projectId="p" workOrderId="w1" />);
     expect(screen.getByTestId('wo-page-performance-spi-value').textContent).toBe('0.75');

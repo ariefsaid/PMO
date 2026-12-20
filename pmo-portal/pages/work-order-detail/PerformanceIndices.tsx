@@ -31,7 +31,8 @@ export const PerformanceFigures: React.FC<{
   recordedProgress?: number | null;
   /** `true`: an index that mixes currencies shows a dash; the page says why once for the area. */
   otherCurrencyNoted?: boolean;
-}> = ({ performance, currency, bands, idPrefix, showBand = true, otherCurrencyNoted = false, recordedProgress = null }) => {
+  workOrderLabels?: boolean;
+}> = ({ performance, currency, bands, idPrefix, showBand = true, otherCurrencyNoted = false, recordedProgress = null, workOrderLabels = false }) => {
   const { t } = useTranslation('workOrderPva');
   const money = (v: string | null) =>
     v === null ? '—' : formatTableMoney(v, currency) ?? '—';
@@ -84,7 +85,8 @@ export const PerformanceFigures: React.FC<{
   const noRecordedData = performance.ev !== null && performance.ac !== null && parseExactCents(performance.ev) === 0n && parseExactCents(performance.ac) === 0n;
   const cv = noRecordedData ? null : sign(performance.costVariance);
   const sv = noRecordedData ? null : sign(performance.scheduleVariance);
-  if (noRecordedData) return <p className="text-control text-muted-foreground">{recordedProgress !== null && recordedProgress > 0 ? t('performance.recordCostsNext', 'Record actual costs or enter a cost plan to see performance.') : t('performance.recordNext', 'Record progress or costs to see performance.')}</p>;
+  const scheduledWork = <div className="min-w-0"><dt className="text-muted-foreground">{workOrderLabels ? t('performance.scheduledWork', 'Scheduled work value') : t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd>{workOrderLabels && <dd className="text-muted-foreground">{t('performance.scheduledBasis', 'Straight line from start to finish')}</dd>}</div>;
+  if (noRecordedData) return <><p className="text-control text-muted-foreground">{recordedProgress !== null && recordedProgress > 0 ? t('performance.recordCostsNext', 'Record actual costs or enter a cost plan to see performance.') : t('performance.recordNext', 'Record progress or costs to see performance.')}</p>{workOrderLabels && <dl className="mt-3 text-control">{scheduledWork}</dl>}</>;
   const acText = performance.ac === null && otherCurrencyNoted && performance.cpi.state === 'not-comparable'
     ? '—'
     : money(performance.ac);
@@ -97,7 +99,7 @@ export const PerformanceFigures: React.FC<{
       <div className="text-control text-muted-foreground">{(['cpi', 'spi'] as const).map((kind) => { const index = performance[kind]; return index.state !== 'value' && hidden(index) !== '—' ? <p key={kind} data-testid={`${idPrefix}-${kind}-hidden`}>{hidden(index)}</p> : null; })}</div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-control sm:grid-cols-3 sm:gap-x-6">
         <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ev', 'Earned value')}</dt><dd data-testid={`${idPrefix}-ev`}><Figure>{money(performance.ev)}</Figure></dd></div>
-        <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.pv', 'Planned value')}</dt><dd data-testid={`${idPrefix}-pv`}><Figure>{money(performance.pv)}</Figure></dd></div>
+        {scheduledWork}
         <div className="min-w-0"><dt className="text-muted-foreground">{t('performance.ac', 'Actual cost')}</dt><dd data-testid={`${idPrefix}-ac`}><Figure>{acText}</Figure></dd></div>
       </dl>
       {(cv || sv) && (
@@ -154,7 +156,7 @@ const PerformancePanel: React.FC<{ projectId: string; workOrderId: string; recor
       {asOfText && <p className="mb-3 text-control text-muted-foreground" data-testid="wo-page-performance-asof">{t('performance.asOf', 'As of {{date}}', { date: asOfText })}</p>}
       {perf && (perf.cpi.state === 'not-comparable' || perf.spi.state === 'not-comparable') && <OtherCurrencyNote />}
       {row && perf
-        ? <PerformanceFigures performance={perf} currency={row.currency} bands={bands} idPrefix="wo-page-performance" showBand={false} otherCurrencyNoted recordedProgress={recordedProgress} />
+        ? <PerformanceFigures performance={perf} currency={row.currency} bands={bands} idPrefix="wo-page-performance" showBand={false} otherCurrencyNoted recordedProgress={recordedProgress} workOrderLabels />
         : <p className="text-control text-muted-foreground">{t('performance.nothing', 'Nothing is recorded yet for this work order.')}</p>}
     </RecordSection>
   );

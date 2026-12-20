@@ -40,6 +40,14 @@ describe('RevenuePlanSection (#2671)', () => {
     expect(screen.getByText(/500\s+behind plan$/).textContent).toBe(`${formatTableMoney('500.00', 'IDR')} behind plan`);
     expect(screen.getByRole('button', { name: 'Enter plan' })).toBeTruthy();
   });
+  it('names revenue plan figures with their scheduled basis and as-of date', () => {
+    state.query = ok(figures());
+    renderIt();
+    expect(screen.getByText('Planned revenue to date')).toBeVisible();
+    expect(screen.getByText(/Schedule as of 5 Dec 2026/)).toBeVisible();
+    expect(screen.getByText('Total planned revenue')).toBeVisible();
+    expect(screen.getByText('Entire schedule to completion')).toBeVisible();
+  });
   it('AC-WRP-007 names submitted-not-validated reports apart from actual', () => {
     state.query = ok(figures({ pendingReports: 2 }));
     renderIt();
@@ -80,7 +88,7 @@ describe('RevenuePlanSection (#2671)', () => {
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(figures({ planToDate: '1500000.00', gap: '-1200000.00' }));
     render(<I18nextProvider i18n={i18n}><RevenuePlanSection workOrderId="w" woLabel="WO-A" frozen={false} /></I18nextProvider>);
-    expect(screen.getAllByText('Rencana sampai hari ini').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Pendapatan rencana s.d. kini').length).toBeGreaterThan(0);
     expect(screen.getByText(/di bawah rencana/)).toBeTruthy();
     expect(screen.getByTestId('wo-revenue-plan-gap').textContent).toMatch(/1\.200\.000/);
     expect(screen.getByTestId('wo-revenue-plan-plan').textContent).toMatch(/1\.500\.000/);

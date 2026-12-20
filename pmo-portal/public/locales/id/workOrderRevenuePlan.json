@@ -122,5 +122,17 @@
     "loadError": "Hari tidak kerja tidak dapat dimuat"
   },
   "asOfDate": "Per {{date}}",
-  "actualBasis": "Aktual adalah pendapatan harian yang sudah divalidasi."
+  "actualBasis": "Aktual adalah pendapatan harian yang sudah divalidasi.",
+  "figures": {
+    "plannedRevenueToDate": "Pendapatan rencana s.d. kini",
+    "planScheduleAsOf": "Jadwal rencana, per {{date}}",
+    "totalPlannedRevenue": "Total rencana pendapatan",
+    "wholeSchedule": "Seluruh jadwal sampai selesai",
+    "dailyTargetToDate": "Target harian s.d. kini",
+    "dailyTargetBasis": "Target bulan ini, dijumlah",
+    "dailyTargetMonth": "Target harian bulan ini",
+    "dailyMonthBasis": "Target harian {{month}}",
+    "dailyTargetSelectedBasis": "Target {{month}}, dijumlah",
+    "dailyTargetSelected": "Target harian {{month}}"
+  }
 }

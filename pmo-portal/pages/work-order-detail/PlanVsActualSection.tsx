@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
@@ -93,6 +94,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const { t } = useTranslation('workOrderPva');
   useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
+  const [costView, setCostView] = useState<'category' | 'discipline'>('category');
   const title = t('title', 'Plan vs actual');
   if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title} holdClass="min-h-48" /></RecordSection>;
   if (query.isError || !query.data) {
@@ -139,12 +141,20 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       cells: [planCell(plan, planId), { text: money(actual), testId: actualId }, diffCell(plan, actual)] });
   const columns = [{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }];
   return (
-    <RecordSection title={title} actions={planAction} data-testid="wo-page-pva">
+    <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="segmented" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>} data-testid="wo-page-pva">
       <CostFigures work={w} figures={f} retry={() => void query.refetch()} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
-      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
+      <div hidden={costView !== 'category'}><CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
-        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
+        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} /></div>
+      <section hidden={costView !== 'discipline'} className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
+        <h3 className="mb-1 text-control font-semibold">{t('byDiscipline', 'By discipline')}</h3>
+        {f.disciplines.length > 0 ? <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}
+          rows={f.disciplines.flatMap((d) => [
+            legRow(`d:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('directShort', 'direct')}</span></>, d.planDirect, d.direct),
+            legRow(`s:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('sharedShort', 'shared')}</span></>, d.planIndirect, d.allocated),
+          ])} /> : <p className="text-control text-muted-foreground">{t('views.noDisciplines', 'No discipline costs or plans are recorded.')}</p>}
+      </section>
       {f.lines.some((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)) && <p data-testid="wo-cost-commitments" className="mt-3 text-control"><strong>{t('figures.commitments', 'Purchase commitments')}</strong> · {t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded')}</p>}
       <PvaTable dense testId="wo-page-pva-cost" caption={title} firstColumn={<span className="sr-only">{t('col.cost', 'Cost')}</span>} columns={columns} rows={[
         legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
@@ -154,16 +164,6 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
       <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" />
-      {f.disciplines.length > 0 && (
-        <section className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
-          <h3 className="mb-1 text-control font-semibold">{t('byDiscipline', 'By discipline')}</h3>
-          <PvaTable dense caption={t('byDiscipline', 'By discipline')} firstColumn={t('col.discipline', 'Discipline')} columns={columns}
-            rows={f.disciplines.flatMap((d) => [
-              legRow(`d:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('directShort', 'direct')}</span></>, d.planDirect, d.direct),
-              legRow(`s:${d.disciplineId ?? 'none'}`, <>{nameOf(d.disciplineId)} <span className="text-muted-foreground">· {t('sharedShort', 'shared')}</span></>, d.planIndirect, d.allocated),
-            ])} />
-        </section>
-      )}
       {planModal}
     </RecordSection>
   );

@@ -108,6 +108,24 @@ describe('PlanVsActualSection', () => {
   });
 });
 
+describe('cost view switch', () => {
+  it('switches between categories and both direct and shared discipline rows without changing their amounts', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '60.00', disciplineId: 'civ' }), line({ amount: '10.00', disciplineId: 'civ' })]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={discs} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
+    expect(screen.queryByTestId('wo-page-pva-disciplines')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'By discipline' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).not.toBeVisible();
+    const section = screen.getByTestId('wo-page-pva-disciplines');
+    expect(section).toBeVisible();
+    const rows = within(section).getAllByRole('row');
+    expect(rows.some((row) => /Civil.*direct/i.test(row.textContent ?? ''))).toBe(true);
+    expect(rows.some((row) => /Civil.*shared/i.test(row.textContent ?? ''))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'By category' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
+  });
+});
+
 describe('category breakdown', () => {
   it('shows direct total before one row per category with unknown plans', () => {
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);

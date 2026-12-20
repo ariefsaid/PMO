@@ -96,6 +96,10 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       {caption}
     </div>
   );
+  const targetToDateLabel = t('figures.dailyTargetToDate', 'Daily target to date');
+  const targetToDateCaption = <dd className="text-muted-foreground">{month === currentMonth ? t('figures.dailyTargetBasis', 'This month, daily targets summed') : t('figures.dailyTargetSelectedBasis', '{{month}}, daily targets summed', { month: monthLabel })}</dd>;
+  const monthTargetLabel = month === currentMonth ? t('figures.dailyTargetMonth', 'Daily target this month') : t('figures.dailyTargetSelected', 'Daily target in {{month}}', { month: monthLabel });
+  const monthTargetCaption = <dd className="text-muted-foreground">{t('figures.dailyMonthBasis', 'Daily targets in {{month}}', { month: monthLabel })}</dd>;
   const waiting = (d: { actual: string; pendingReports: number }) => d.pendingReports > 0 && Number(d.actual) === 0;
   const costFigure = (v: number | null | undefined) => (typeof v === 'number' ? money(toMoney(v)) : '—');
   const none = t('daily.noTarget', 'No target entered');
@@ -106,6 +110,10 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   if (!data.hasTarget && rows.length === 0 && undated === null) {
     return (
       <RecordSection title={title} data-testid="wo-page-daily-target" actions={<>{nav}{plan && <Button variant="outline" size="sm" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</Button>}</>}>
+        {monthOnly && <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-4 text-control">
+          {figure('wo-daily-mtd-target', targetToDateLabel, none, targetToDateCaption)}
+          {figure('wo-daily-month-target', monthTargetLabel, none, monthTargetCaption)}
+        </dl>}
         <div className="flex flex-wrap items-center justify-between gap-3" data-testid="wo-daily-empty">
           <p className="text-control text-muted-foreground">{t('daily.nothing', 'No target and no actual in {{month}}.', { month: monthLabel })}</p>
         </div>
@@ -135,15 +143,16 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       <RecordSection title={title} actions={nav}>
         {monthOnly ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-2">
-            {figure('wo-daily-mtd-target', t('daily.mtdTarget', 'Target to date'), data.hasTarget ? money(data.mtdTarget) : none)}
-            {figure('wo-daily-month-target', t('daily.monthTarget', 'Month target'), data.hasTarget ? money(data.monthTarget) : none)}
+            {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption)}
+            {figure('wo-daily-month-target', monthTargetLabel, data.hasTarget ? money(data.monthTarget) : none, monthTargetCaption)}
             {figure('wo-daily-projection', t('daily.projection', 'Projection to month end'),
               data.projection === null ? t('daily.projectionNone', 'Not enough working days yet') : money(data.projection),
               data.hasTarget && data.projection !== null && data.projectedGap !== null ? <p className="text-control font-normal text-muted-foreground" data-testid="wo-daily-projected-gap">{gapWords(data.projectedGap)}</p> : undefined)}
           </dl>
         ) : (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-4">
-            {figure('wo-daily-mtd-target', t('daily.mtdTarget', 'Target to date'), data.hasTarget ? money(data.mtdTarget) : none)}
+            {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption)}
+            {figure('wo-daily-month-target', monthTargetLabel, data.hasTarget ? money(data.monthTarget) : none, monthTargetCaption)}
             {figure('wo-daily-mtd-actual', t('daily.mtdActual', 'Actual to date'), money(data.mtdActual))}
             {figure('wo-daily-mtd-gap', t('daily.mtdGap', 'Gap to date'), data.hasTarget ? gapWords(data.mtdGap) : none)}
             {figure('wo-daily-projection', t('daily.projection', 'Projection to month end'),
