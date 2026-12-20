@@ -467,11 +467,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const tilesRow = (tileList: React.ReactNode[]) => <KPIRow panelInset dashboardCount={tileList.length} aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
-    // The page is the `DashboardPage` template (one 12-column grid, one gutter). At 1440 the canvas is 1168px:
-    // 12c + 11 x 24 = 1168 -> c = 75.33; the main block is 8 columns (770px), the aside 4 (373px).
-    // Rows: Figures as icon tiles (12) · Billing (8) | Waits on you (4) · Project health table (12) · Finances beside Purchasing ·
-    // Executive/Admin: Sales (12); Finance: Client overdue (12) · Ready to pay (12).
-    // Below 1100px every block takes the full width: waits first, then figures, billing, health, owed.
+    // The page is the `DashboardPage` template (one 12-column grid, one gutter). Hub order:
+    // Waits on you (12) · Project health (12) · Figure tiles (12) · Billing (12) · Finances beside Purchasing ·
+    // Executive/Admin: Sales (12); Finance: Client overdue (12) · Ready to pay (12) · SPK beside work in hand · Portfolio.
+    // Below 1100px every block takes the full width in the same order, so the phone stacks the groups the same way.
     const lossRange = figures.winRateRange;
     const wonAmounts = won?.amounts && won.count !== undefined ? { count: won.count, amounts: won.amounts, href: won.href } : undefined;
     const trendRange = trendWindow(figures.organizationToday);
@@ -520,7 +519,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // A final total needs every contributing read finished: the approval sources and every follow-up source (needs.isPending / isError), not approvals alone.
     const queueComplete = !needs.isPending && !needs.isError && !needs.approvalsPending && !needs.approvalsError && !(needs.approvalsPendingKinds?.length);
     const waits = (
-      <DashboardWaitsOnYou queueComplete={queueComplete} count={queueComplete ? waitingTotal || undefined : undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
+      <DashboardWaitsOnYou queueComplete={queueComplete} count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits} tasksEnabled={afterFirstData && !figures.dashboardPending}
         waiting={needsWaiting} readKey={needsReadKey}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || (needsEnabled && needs.approvalsPendingKinds?.length) ? <>
@@ -566,6 +565,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
         <div data-company-role={role} data-home-layout="overview" data-first-content={firstContentState}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
+          {/* Hub order (epic-ux-hub-order): what waits on you full width first, then project health, then the figures and cards, then the list links. */}
           <DashboardPage
             header={(
               <PageHeader
@@ -585,14 +585,16 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               </div>
             )}
             figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')}
-            tiles={bandTiles}
-            tilesRef={bandRef}
-            main={billingBand}
-            aside={<div>{waits}</div>}
-            asideFirst
+            tiles={[]}
             testId="home-grid"
           >
+            {/* Group 1: Menunggu Anda, the first thing on the page, at full width. */}
+            {waits}
+            {/* Group 2: Kesehatan proyek, the work queue. */}
             {healthCard}
+            {/* Group 3: the position figures, then the cards. */}
+            <div ref={bandRef}>{tilesRow(bandTiles)}</div>
+            {billingBand}
             {finance ? owedCard : (
               <DashboardPair fit>
                 {owedCard}
@@ -600,7 +602,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               </DashboardPair>
             )}
             {lowerRows}
-            {/* Two short cards share one row: a card of two lines never spans the page. */}
+            {/* Group 4: the list links, SPK and work in hand. */}
             <DashboardPair fit>
               <div ref={workOrdersRef}><WorkOrdersTile enabled={near(workOrdersNear)} /></div>
               <div ref={workInHandRef}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} /></div>
@@ -617,14 +619,18 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
       <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContentState}>
-        <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]} figureBand={tilesRow(positionTiles)}>
+        {/* Hub order here too: what waits, what is off track, the figures and cards, then the list links. */}
+        <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]}>
         {waitsEl}
         {finance ? <>{overdueCard}{readyCard}</> : offTrackEl}
+        {tilesRow(positionTiles)}
+        {finance && <React.Suspense fallback={tableHold}><BudgetReviewCard rows={budgetRows} pending={budgetReview.isPending} error={budgetReview.isError} retry={() => void budgetReview.refetch()} /></React.Suspense>}
         {managementViewsEnabled && <React.Suspense fallback={tableHold}><ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} /></React.Suspense>}
         {!finance && salesCard}
-        {finance && <React.Suspense fallback={tableHold}><BudgetReviewCard rows={budgetRows} pending={budgetReview.isPending} error={budgetReview.isError} retry={() => void budgetReview.refetch()} /></React.Suspense>}
-        <WorkInHandSummary testId="dashboard-work-in-hand" />
-        <WorkOrdersTile />
+        <DashboardPair fit>
+          <WorkOrdersTile />
+          <WorkInHandSummary testId="dashboard-work-in-hand" />
+        </DashboardPair>
         <Analysis title={t('home.analysis', 'Analysis')}>{analysis}</Analysis>
         </DashboardPage>
       </div>
