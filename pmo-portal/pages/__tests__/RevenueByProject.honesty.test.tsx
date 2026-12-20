@@ -38,7 +38,7 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-// 3015: the pack carries manager names and invoice counts; neither whole list is read by the page.
+// 3019: the pack carries manager names and invoice counts; neither whole list is read by the page.
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
   useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },

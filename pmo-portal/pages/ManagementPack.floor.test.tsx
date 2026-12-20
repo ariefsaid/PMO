@@ -107,7 +107,7 @@ afterEach(() => {
 });
 
 describe('Finance reports floor controls', () => {
-  it('3015: reads manager names and invoice counts from the pack, not from whole project and invoice lists', () => {
+  it('3019: reads manager names and invoice counts from the pack, not from whole project and invoice lists', () => {
     // The useProjects and useRevenuePerProject mocks throw, so reaching this line proves neither was called.
     h.query.data = buildManagementPack({ ...facts, projects: [{ ...project('p1', 'Alpha', 'u-pm'), project_manager_name: 'Pack Manager' }, project('p2', 'Beta', 'u-other')] });
     renderPage();
@@ -115,7 +115,7 @@ describe('Finance reports floor controls', () => {
     expect(screen.getAllByTestId('pack-cell-invoices').some((cell) => cell.textContent === '2')).toBe(true);
   });
 
-  it('3015: shows Unavailable with a retry that rereads the pack when the pack carries no invoice counts', async () => {
+  it('3019: shows Unavailable with a retry that rereads the pack when the pack carries no invoice counts', async () => {
     const refetch = vi.fn();
     const { invoice_counts: _omit, ...withoutCounts } = facts;
     h.query = { data: buildManagementPack(withoutCounts), isPending: false, isError: false, error: null, refetch };

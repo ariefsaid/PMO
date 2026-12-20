@@ -27,7 +27,7 @@ export interface PackFactsProject {
   end_date: string | null;
   project_manager_id: string | null;
   client_name: string | null;
-  /** Manager's full name; null with no manager or when RLS hides the profile. Absent on a pre-3015 server. */
+  /** Manager's full name; null with no manager or when RLS hides the profile. Absent on a pre-3019 server. */
   project_manager_name?: string | null;
   /**
    * On an on-hand status and not archived (the Contract on hand set). The pack also returns projects
@@ -81,7 +81,7 @@ export interface PackFactsEarned {
   earned_value: number;
 }
 
-/** 3015: submitted invoices per project and currency (`''` for no currency; null project = unassigned), paired ERP copies excluded. */
+/** 3019: submitted invoices per project and currency (`''` for no currency; null project = unassigned), paired ERP copies excluded. */
 export interface PackFactsInvoiceCount {
   project_id: string | null;
   currency: string;
@@ -104,7 +104,7 @@ export interface ManagementPackFacts {
   invoiced_history?: PackFactsInvoicedHistory[];
   /** Absent on a pre-0908 server; treated as none. */
   unpriced?: PackFactsUnpriced[];
-  /** Absent on a pre-3015 server; the page then shows invoice counts as unavailable. */
+  /** Absent on a pre-3019 server; the page then shows invoice counts as unavailable. */
   invoice_counts?: PackFactsInvoiceCount[];
 }
 

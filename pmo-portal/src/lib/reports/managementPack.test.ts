@@ -516,7 +516,7 @@ describe('#2203 Left to bill has one derivation, distinct from remaining work', 
   });
 });
 
-describe('3015: manager name and invoice counts pass through the pack', () => {
+describe('3019: manager name and invoice counts pass through the pack', () => {
   const base = { from: '2026-03-01', to: '2026-03-01', timezone: 'UTC', org_currency: 'IDR', undated_invoice_count: 0, invoiced: [], invoiced_before: [], progress: [] };
   const proj = (id: string, name: string | null | undefined) => ({
     id, name: id, pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR', contract_net: 1,

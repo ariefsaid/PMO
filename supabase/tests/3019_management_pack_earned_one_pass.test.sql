@@ -4,7 +4,7 @@
 -- Cast, org A: PM a1 (manages P1) · FIN a2 · EXEC a3 · ENG a4 · OPM a5 (refused) · org B: PM b1.
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(32);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('30150000-0000-0000-0000-00000000000a', 'One Pass Org A', 'IDR', 'Asia/Jakarta', true),
@@ -70,6 +70,9 @@ reset pmo.confirming_work_order_acceptance;
 -- Invoices: P1 has Submitted, Unpaid, Paid, a paired PMO copy, Draft and Cancelled; one is unassigned; P2 has one.
 insert into sales_invoices (id, org_id, project_id, invoice_date, amount, tax_treatment, tax_amount, currency, status) values
   ('30150000-0000-0000-0000-0000000005e0', '30150000-0000-0000-0000-00000000000a', null, current_date, 1000, 'exclusive', 0, 'IDR', 'Unpaid');
+-- Org B has one submitted invoice on P4: org A must never count it.
+insert into sales_invoices (id, org_id, project_id, invoice_date, amount, tax_treatment, tax_amount, currency, status) values
+  ('30150000-0000-0000-0000-0000000005b1', '30150000-0000-0000-0000-00000000000b', '30150000-0000-0000-0000-0000000000c4', current_date, 7000, 'exclusive', 0, 'IDR', 'Submitted');
 insert into sales_invoices (id, org_id, project_id, invoice_date, amount, tax_treatment, tax_amount, currency, status,
                             paired_erp_invoice_id, paired_at, paired_by, paired_filled) values
   ('30150000-0000-0000-0000-0000000005a1', '30150000-0000-0000-0000-00000000000a', '30150000-0000-0000-0000-0000000000c1', current_date, 1000, 'exclusive', 0, 'IDR', 'Submitted', null, null, null, null),
@@ -228,6 +231,19 @@ select is((select (c ->> 'invoice_count')::int from jsonb_array_elements(current
             where c ->> 'project_id' = '30150000-0000-0000-0000-0000000000c1' and c ->> 'currency' = 'USD'), 1, 'P1 USD counts its one invoice');
 select is((select (c ->> 'invoice_count')::int from jsonb_array_elements(current_setting('op.a2')::jsonb -> 'invoice_counts') c
             where c ->> 'project_id' is null and c ->> 'currency' = 'IDR'), 1, 'the unassigned invoice has a row with a null project');
+
+-- ── Org isolation of invoice counts ──
+select is((select count(*)::int from jsonb_array_elements(current_setting('op.a2')::jsonb -> 'invoice_counts') c
+            where c ->> 'project_id' = '30150000-0000-0000-0000-0000000000c4'), 0,
+  'Finance in org A sees no invoice count for an org B project');
+set local request.jwt.claims = '{"sub":"30150000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+do $$ begin perform set_config('op.b1', public.get_management_pack()::text, true); end $$;
+select is((select (c ->> 'invoice_count')::int from jsonb_array_elements(current_setting('op.b1')::jsonb -> 'invoice_counts') c
+            where c ->> 'project_id' = '30150000-0000-0000-0000-0000000000c4' and c ->> 'currency' = 'IDR'), 1,
+  'the org B manager counts the org B invoice');
+select is((select count(*)::int from jsonb_array_elements(current_setting('op.b1')::jsonb -> 'invoice_counts') c
+            where c ->> 'project_id' is distinct from '30150000-0000-0000-0000-0000000000c4'), 0,
+  'the org B manager sees no org A invoice count');
 
 -- ── Refusal and shape ──
 set local request.jwt.claims = '{"sub":"30150000-0000-0000-0000-0000000000a5","role":"authenticated"}';
