@@ -1,4 +1,5 @@
 {
+  "headerFacts": {"progressBasis": "Berdasarkan nilai kontrak", "unknown": "Belum diketahui", "zeroValue": "Belum ada nilai pesanan", "progressFailed": "Progres tidak dapat dimuat", "loading": "Memuat…", "zeroProgress": "Belum ada progres tercatat", "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator."},
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",
     "responsible": "Penanggung jawab perintah kerja ini.",

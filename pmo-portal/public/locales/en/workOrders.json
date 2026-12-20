@@ -1,4 +1,5 @@
 {
+  "headerFacts": {"progressBasis": "By contract value", "unknown": "Not yet known", "zeroValue": "No order value recorded", "progressFailed": "Could not load progress", "loading": "Loading…", "zeroProgress": "No progress recorded", "hiddenValue": "Order value is hidden for your role. Ask an administrator for access."},
   "recordFrame": {
     "reports": "Daily reports for this work order.",
     "responsible": "The person responsible for this work order.",

@@ -60,6 +60,8 @@ export interface RecordHeaderProps {
   metaFullWidth?: boolean;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
+  /** Show all facts without a details toggle. */
+  showAllStats?: boolean;
   /** The ONE filled primary action of the record (right side, before the overflow menu). */
   primaryAction?: React.ReactNode;
   /** Every other action, as an overflow menu (Base UI Menu: focus, keyboard, dismissal, positioning). No items, no trigger. */
@@ -121,6 +123,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   metaId,
   metaFullWidth = false,
   stats,
+  showAllStats = false,
   primaryAction,
   menuItems,
   menuLabel,
@@ -148,7 +151,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const desktop = useIsDesktop(640);
   const hasSecondaryStats = Boolean(compactStatsOnMobile && stats?.some((s) => s.secondaryOnMobile));
-  const hasExtraStats = (stats?.length ?? 0) > 3;
+  const hasExtraStats = !showAllStats && (stats?.length ?? 0) > 3;
   const zone = actions || primaryAction || hasMenu ? (
     <span data-testid="record-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {desktop || isDrawer ? <>
@@ -228,7 +231,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
             {stats.map((s, i) => (
               // Each fact spans two rows of the header's grid: every label sits on the first (bottom-aligned, so labels
               // share one baseline even when one wraps), every value starts at the top of the second.
-              <div key={i} hidden={i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
+              <div key={i} hidden={hasExtraStats && i >= 3 && !extraStatsOpen} className={cn('row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0.5', hasExtraStats && i >= 3 && !extraStatsOpen && 'hidden', hasSecondaryStats && s.secondaryOnMobile && !mobileStatsOpen && 'max-sm:hidden')}>
                 <div className="self-end text-xs font-medium text-muted-foreground">{s.label}</div>
                 {/* A name reads whole and wraps. */}
                 {s.figure ? (

@@ -213,6 +213,48 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('shows the name and all four facts without a details toggle', async () => {
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('heading', { name: 'Pump install' })).toBeVisible();
+    expect(within(header).getByText('WO-0007')).toBeVisible();
+    for (const label of ['Project', 'Client', 'Order value', 'Complete']) expect(within(header).getByText(label)).toBeVisible();
+    expect(within(header).getByTestId('wo-complete')).toHaveTextContent('50%');
+    expect(within(header).queryByTestId('record-header-details-toggle')).toBeNull();
+  });
+
+  it('explains a hidden order value without revealing it', async () => {
+    priceVisibility.visible = false;
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).queryByTestId('wo-order-value')).toBeNull();
+    expect(within(header).getByText(/order value is hidden/i)).toBeVisible();
+  });
+
+  it('distinguishes loading, unknown and zero figures', async () => {
+    h.alloc = q(undefined, { isPending: true });
+    h.wo = q({ ...WO, order_value: null });
+    const view = await renderPage();
+    let header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Not yet known')).toBeVisible();
+    expect(within(header).getByText('Loading…')).toBeInTheDocument();
+    view.unmount();
+    h.wo = q({ ...WO, order_value: 0 });
+    h.alloc = q([]); h.boq = q([]); h.basts = q([]);
+    await renderPage();
+    header = screen.getByTestId('record-header');
+    expect(within(header).getByText('No order value recorded')).toBeVisible();
+    expect(within(header).getByText('Not yet known')).toBeVisible();
+  });
+
+  it('does not show stale progress when a source fails', async () => {
+    h.basts = q([], { isError: true });
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).queryByTestId('wo-complete')).toBeNull();
+    expect(within(header).getByText(/could not load progress/i)).toBeVisible();
+  });
+
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
     const callbacks: IntersectionObserverCallback[] = [];
     vi.stubGlobal('IntersectionObserver', class {
@@ -532,7 +574,7 @@ describe('WorkOrderDetail', () => {
     await renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Record trail' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'WO-0007' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pump install' })).toBeInTheDocument();
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
@@ -660,8 +702,8 @@ describe('WorkOrderDetail', () => {
   });
   it('AC-WORP-001 shows number, title, status, project and order value', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('WO-0007');
-    expect(screen.getByText('Pump install')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Pump install');
+    expect(within(screen.getByTestId('record-header')).getByText('WO-0007')).toBeVisible();
     // The project is reachable from the record: its trail crumb and the header's project stat both link it.
     expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
@@ -706,7 +748,7 @@ describe('WorkOrderDetail', () => {
   });
   it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
     await renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete').textContent).toBe('50%');
+    expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete')).toHaveTextContent('50%');
   });
   it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
     await renderPage('cost');

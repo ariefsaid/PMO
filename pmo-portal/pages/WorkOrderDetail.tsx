@@ -400,10 +400,10 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats name={row.title}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>{row.title}</span>
+              <span>{row.wo_number ?? t('notNumbered', 'Not yet numbered')}</span>
               <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
@@ -415,12 +415,11 @@ const WorkOrderDetail: React.FC = () => {
             // facts row 12px apart; on this page that read as a hole, so both take the standard 8px step.
             className="[&>[data-slot=separator]]:mt-2 [&>[data-slot=separator]+div]:mt-2"
             stats={[
-              { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
-              { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
-              { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
-              // How far it has got, value-weighted over its contract lines (the scope area lists each line).
-              ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
-            ]} /></div>
+              { label: t('project', 'Project'), title: project?.name, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+              { label: t('client', 'Client'), value: project?.client?.name ?? '—' },
+              { label: t('orderValue', 'Order value'), figure: true, value: maySeePrices ? (row.order_value == null ? <span>— <small>{t('headerFacts.unknown', 'Not yet known')}</small></span> : <span data-testid="wo-order-value">{formatTableMoney(row.order_value, row.currency ?? '') ?? '—'}{Number(row.order_value) === 0 && <small className="block">{t('headerFacts.zeroValue', 'No order value recorded')}</small>}</span>) : <span>—</span> },
+              { label: t('complete', 'Complete'), figure: true, value: allocations.isError || boq.isError || bastList.isError ? <span role="status">{t('headerFacts.progressFailed', 'Could not load progress')}</span> : allocations.isPending || boq.isPending || bastList.isPending || !checksReady ? <span role="status"><span className="sr-only">{t('headerFacts.loading', 'Loading…')}</span><span aria-hidden="true" className="block h-5 w-16 animate-pulse rounded bg-muted" /></span> : progress?.overallPercent == null ? <span>— <small>{t('headerFacts.unknown', 'Not yet known')}</small></span> : <span data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}<small className="block text-xs font-normal text-muted-foreground">{progress.overallPercent === 0 ? t('headerFacts.zeroProgress', 'No progress recorded') : t('headerFacts.progressBasis', 'By contract value')}</small></span> },
+            ]}>{!maySeePrices && <span>{t('headerFacts.hiddenValue', 'Order value is hidden for your role. Ask an administrator for access.')}</span>}</RecordHeader></div>
         }
         beforeTabs={
           <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
