@@ -65,7 +65,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
     return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? duplicate : (detail || headline);
   };
   const stage = (change: Change) => {
-    const normalized = change.type === 'add' ? { ...change, label: change.label.trim() } : change;
+    const normalized = change.type !== 'archive' ? { ...change, label: change.label.trim() } : change;
     setChanges((old) => [...old.filter((item) => item.key !== normalized.key), normalized]);
   };
   const update = (change: Extract<Change, { type: 'rename' | 'archive' }>) =>
@@ -84,7 +84,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
       const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
       const rename: Change = added?.type === 'add'
         ? { ...added, label: editing.label.trim(), error: undefined }
-        : { key: `rename-${editing.id}`, type: 'rename', id: editing.id, label: editing.label };
+        : { key: `rename-${editing.id}`, type: 'rename', id: editing.id, label: editing.label.trim() };
       pending = [...pending.filter((change) => change.key !== rename.key), rename];
     }
     if (newLabel) pending = [...pending, { key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel.trim() }];
@@ -122,7 +122,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   if (!count) confirmedCache.current = null;
   const cachedRows = query.data && confirmedCache.current?.data === query.data
     ? query.data.map((row) => confirmedCache.current?.rows.get(row.id) ?? row) : query.data;
-  const blocked = !canManage || (query.isError && !confirmedCache.current) || !cachedRows || !baseline.current || listConflict(baseline.current, cachedRows, applied);
+  const blocked = !canManage || query.isError || !cachedRows || !baseline.current || listConflict(baseline.current, cachedRows, applied);
   useEffect(() => { onDirtyChange?.(count > 0); }, [count, onDirtyChange]);
   useSettingsSaveEntry(shared ? { dirty: count > 0, count, invalid: blocked || Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
 

@@ -255,3 +255,39 @@ it('recognises a trimmed addition after a partial save', async () => {
   expect(await screen.findByText('Archive failed')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
 });
+
+it('retires a padded rename after confirmation so the next server label is visible', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  h.rename.mockImplementation(async () => { h.list.mockResolvedValue([{ ...many[0], label: 'Electrical works' }, ...many.slice(1)]); });
+  await user.click(await screen.findByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works  {Enter}');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled());
+  await act(async () => { await client.refetchQueries({ queryKey: ['incident-types', 'o'] }); });
+  await waitFor(() => expect(screen.getByText('Electrical works').textContent).toBe('Electrical works'));
+  act(() => client.setQueryData(['incident-types', 'o'], [{ ...many[0], label: 'New electrical' }, ...many.slice(1)]));
+  expect(await screen.findByText('New electrical')).toBeVisible();
+});
+
+it('requires a successful refresh after a partial save encounters a read error', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  h.setArchived.mockRejectedValueOnce(new Error('Archive failed'));
+  await user.click(await screen.findByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeVisible();
+  h.list.mockRejectedValue(new Error('Read failed'));
+  await act(async () => { await client.refetchQueries({ queryKey: ['incident-types', 'o'] }); });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  h.list.mockResolvedValue([{ ...many[0], label: 'Electrical works' }, ...many.slice(1)]);
+  await act(async () => { await client.refetchQueries({ queryKey: ['incident-types', 'o'] }); });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+  expect(h.rename).toHaveBeenCalledTimes(1);
+});

@@ -214,3 +214,19 @@ it('blocks a retry after a successful rename is remotely reversed', async () => 
   expect(h.archive).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/Fitness · Archived/)).toBeInTheDocument();
 });
+
+it('retires a padded safety name saved directly from the open field', async () => {
+  h.rename.mockImplementation(async () => { h.label = 'Medical'; });
+  const view = mount();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Rename Fitness' }));
+  const input = screen.getByLabelText('Name for Fitness');
+  await user.clear(input);
+  await user.type(input, '  Medical  ');
+  const sectionSave = screen.getAllByRole('button', { name: 'Save' }).find(button => !button.closest('form'));
+  await user.click(sectionSave!);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled());
+  h.label = 'Latest medical';
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByText('Latest medical')).toBeVisible();
+});
