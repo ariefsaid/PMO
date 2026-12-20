@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import i18next from 'i18next';
 import idFinanceHub from '../../public/locales/id/financeHub.json';
 import { MemoryRouter } from 'react-router';
@@ -220,4 +220,20 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
       expect(text.split(/\s+/).length).toBeLessThanOrEqual(6);
     }
   });
+
+  it('"Contract fully invoiced" shows only for a held contract with a value that is fully invoiced', () => {
+    h.pack = buildManagementPack({ ...facts, invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-03-01', net: 1_000_000, invoice_count: 1 }] });
+    renderPage();
+    expect(tileOf('leftToBill')).toHaveTextContent('Contract fully invoiced');
+    cleanup();
+    // A zero with no held contract value does not claim it.
+    h.pack = buildManagementPack({
+      ...facts,
+      projects: [{ ...facts.projects[0]!, on_hand: false }],
+    });
+    renderPage();
+    expect(tileOf('leftToBill')).not.toHaveTextContent('Contract fully invoiced');
+    expect(tileOf('leftToBill')).toHaveTextContent('Contract less invoiced');
+  });
 });
+

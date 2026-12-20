@@ -319,9 +319,9 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     const row = within(projectCell('Alpha').closest('tr')!);
 
     // O11: with no progress on any project, the invoiced basis is said once, not repeated in a column.
-    const hiddenLine = screen.getByTestId('figures-hidden');
-    // The line names the figure and the reason in place; no "Why" detour.
-    expect(hiddenLine).toHaveTextContent('1 figure hidden: Recognised revenue. Without progress assessments, earned revenue follows invoiced revenue.');
+    // The tile is shown and its caption carries the basis: the page line never reports a shown figure.
+    expect(screen.getByTestId('pack-figure-earnedToDate')).toHaveTextContent('Follows invoiced amount');
+    expect(screen.queryByTestId('figures-hidden')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Progress' })).not.toBeInTheDocument();
     expect(row.queryByText(/No entry for/)).not.toBeInTheDocument();
     expect(row.queryByRole('progressbar')).not.toBeInTheDocument();
@@ -412,7 +412,6 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     expect(tile).toHaveTextContent('Unknown');
     const hiddenLine = screen.getByTestId('figures-hidden');
     expect(hiddenLine).toHaveTextContent('1 figure unknown: Left to bill. A foreign-currency invoice needs reconciliation before this amount can be known.');
-    expect(hiddenLine).toHaveTextContent('1 figure hidden: Recognised revenue. Without progress assessments, earned revenue follows invoiced revenue.');
     expect(screen.getAllByRole('link', { name: 'Review invoices' })[0]).toHaveAttribute('href', '/finance/receivables');
   });
 

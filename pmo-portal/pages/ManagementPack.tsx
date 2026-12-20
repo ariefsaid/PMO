@@ -492,6 +492,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       : recognisedBases.has('earned')
         ? t('financeHub:managementPack.figures.basisEarned', 'By earned value, {{month}}', { month: monthLabel(pack.to) })
         : t('financeHub:managementPack.figures.basisInvoiced', 'Follows invoiced amount');
+  const heldContractValue = (pack?.rows ?? []).reduce((sum, row) => sum + (row.holdsContract && !row.contractValueMissing && row.currency === homeCurrency ? row.contractNet ?? 0 : 0), 0);
   // A real zero says why: the basis that produced it.
   const recognisedZeroCaption = !pack ? '' : recognisedBases.size > 1
     ? t('financeHub:managementPack.figures.zeroMixed', 'Nothing recognised yet')
@@ -564,7 +565,8 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       caption: (_month, _currency, zero) => {
         const count = latestTotals.reduce((sum, { month }) => sum + (month.leftToBill === null ? 0 : month.leftToBillNoValue), 0);
         if (count > 0) return noValueNote(count);
-        return zero
+        // "Fully invoiced" only when a held contract has a value; a zero with no contract value says nothing of the kind.
+        return zero && heldContractValue > 0
           ? t('financeHub:managementPack.figures.leftToBillZeroCaption', 'Contract fully invoiced')
           : t('financeHub:managementPack.figures.leftToBillCaption', 'Contract less invoiced');
       },
@@ -601,9 +603,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const leftToBillReason = t('financeHub:managementPack.leftToBillUnknownNote', 'Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.');
   const reviewInvoices = { to: '/finance/receivables', label: t('financeHub:managementPack.reviewInvoices', 'Review invoices') };
   const figureReasons: HiddenFigure[] = [
-    ...(!anyProgress && pack?.rows.some((row) => row.kind === 'contract')
-      ? [{ label: recognisedRevenueLabel, reason: t('financeHub:managementPack.noProgressNote', 'Without progress assessments, earned revenue follows invoiced revenue.') }]
-      : []),
     ...(leftToBillUnknownSomewhere && !leftToBillFigureHidden
       ? [{ label: t('financeHub:managementPack.figures.leftToBill', 'Left to bill'), reason: leftToBillReason, link: reviewInvoices }]
       : []),
