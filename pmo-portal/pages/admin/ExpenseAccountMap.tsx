@@ -38,7 +38,7 @@ import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadine
 const QUERY_KEY = ['expense-account-map'] as const;
 
 type AccountTarget = { key: ExpenseAccountKey; before: string | undefined };
-type AccountChange = { before: string | undefined; value: string | null; uncertain?: boolean; error?: string };
+type AccountChange = { before: string | undefined; value: string | null; uncertain?: boolean; unknown?: boolean; error?: string };
 
 const ExpenseAccountMap: React.FC = () => {
   const { t } = useTranslation();
@@ -100,11 +100,14 @@ const ExpenseAccountMap: React.FC = () => {
       const expectedAccount = before ?? null;
       const previous = unresolved.current.get(key);
       const retry = previous && previous.expectedAccount === expectedAccount && previous.erpAccount === value;
+      if (previous && !retry) throw new AppError('Unconfirmed expense mapping', 'expense-account-unknown');
       const request = retry ? previous : { accountKey: key, expectedAccount, erpAccount: value, operationId: crypto.randomUUID() };
       const committed = async () => {
         try {
           return (await repositories.integrations.resolveExpenseAccount(request)).status === 'committed';
-        } catch {
+        } catch (err) {
+          const code = (err as { code?: string } | null)?.code;
+          if (code && !['INTERNAL', 'INTERNAL_ERROR', 'external-unreachable'].includes(code)) throw err;
           return false;
         }
       };
@@ -129,17 +132,29 @@ const ExpenseAccountMap: React.FC = () => {
     onSettled: invalidate,
   });
 
-  const accountError = (err: unknown, removing = false): SubmitError => {
+  const accountError = (err: unknown, removing = false, unresolvedOperation = false): SubmitError => {
     // FR-EXP-112 refusal, stated once for the cause the code actually names. The endpoint uses
     // TWO distinct codes that differ only in case, and each has its own remedy:
     //   'CONFIG_REJECTED' — its ENTRY refuses binding-level problems (inactive binding, no site
     //                       URL, unreadable Vault secret): the ERPNext connection is the remedy.
     //   'config-rejected' — the account rule refuses THIS account: the account name/type is.
-    // Anything else (a Postgres code such as 23505, FORBIDDEN, a network failure) names no cause
+    // Other codes name no cause
     // this screen can know, so its copy must not send the admin to the connection setup — that is
     // a refusal telling them the wrong reason.
     const code = (err as { code?: unknown } | null)?.code;
-    if (code === 'BAD_REQUEST') {
+    if (code === 'FORBIDDEN' || code === '42501') {
+      return { headline: t('administration:expenseMappingForbidden', 'Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.') };
+    }
+    if (code === 'feature_off') {
+      return { headline: t('administration:expenseMappingFeatureOff', 'Expense posting is off. Check Integrations; the original request may still need confirmation.') };
+    }
+    if (code === 'CONFIG_REJECTED' && unresolvedOperation) {
+      return { headline: t('administration:expenseMappingConfigUnknown', "Expense posting isn't ready. Check the ERPNext connection in Integrations; the original request may still need confirmation.") };
+    }
+    if ((code === 'BAD_REQUEST' || code === '22023') && unresolvedOperation) {
+      return { headline: t('administration:expenseMappingRefreshUnknown', 'The request was refused and the original change is still unconfirmed. Check the saved account before refreshing; refreshing discards the pending request.') };
+    }
+    if (code === 'BAD_REQUEST' || code === '22023') {
       return { headline: t('administration:expenseMappingRefresh', 'Refresh the page and review the account before trying again.') };
     }
     if (code === 'expense-account-unknown') {
@@ -147,6 +162,9 @@ const ExpenseAccountMap: React.FC = () => {
     }
     if (code === 'expense-account-changed') {
       return { headline: t('administration:expenseMappingChanged', 'This account changed. Check the latest mapping before trying again.') };
+    }
+    if (unresolvedOperation) {
+      return { headline: t('administration:expenseMappingRefusedUnknown', 'The status check was refused, so the original request is still unconfirmed. Check your access and try again; your edit is kept.') };
     }
     if (removing) return classifyMutationError(err);
     return {
@@ -181,9 +199,10 @@ const ExpenseAccountMap: React.FC = () => {
           undo(key);
         } catch (err) {
           failed = true;
-          const reason = accountError(err, change.value === null);
-          const uncertain = err instanceof AppError && err.code === 'expense-account-unknown';
-          setChanges(previous => new Map(previous).set(key, { ...change, uncertain, error: reason.detail || reason.headline }));
+          const uncertain = unresolved.current.has(key);
+          const reason = accountError(err, change.value === null, uncertain);
+          const unknown = err instanceof AppError && err.code === 'expense-account-unknown';
+          setChanges(previous => new Map(previous).set(key, { ...change, uncertain, unknown, error: reason.detail || reason.headline }));
         }
       }
       if (failed) throw new Error('Expense account changes failed');
@@ -220,7 +239,7 @@ const ExpenseAccountMap: React.FC = () => {
       toast(t('admin.expenseMap.toast.saved', 'Expense account saved'), `${label(key)} → ${erpAccount}`, 'success');
       setEditing(null);
     } catch (err) {
-      setSaveError(accountError(err));
+      setSaveError(accountError(err, false, unresolved.current.has(key)));
     }
   };
 
@@ -235,7 +254,7 @@ const ExpenseAccountMap: React.FC = () => {
       await write.mutateAsync({ ...clearing, value: null });
       setClearing(null);
     } catch (err) {
-      const { headline, detail } = accountError(err, true);
+      const { headline, detail } = accountError(err, true, unresolved.current.has(clearing.key));
       toast(headline, detail, 'warning');
     }
   };
@@ -294,13 +313,13 @@ const ExpenseAccountMap: React.FC = () => {
                     : allIdle ? null : <span className="text-muted-foreground">{t('admin.expenseMap.unmappedIdle', 'Not mapped')}</span>}
                 {canManage && (
                   <>
-                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady || saving || conflict} onClick={() => { setSaveError(null); setEditing({ key, before: saved.get(key) }); }}>
+                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady || saving || conflict || change?.uncertain} onClick={() => { setSaveError(null); setEditing({ key, before: saved.get(key) }); }}>
                       {account
                         ? t('admin.expenseMap.change', { defaultValue: 'Change {{key}}', key: label(key) })
                         : t('admin.expenseMap.map', { defaultValue: 'Map {{key}}', key: label(key) })}
                     </Button>}
                     {account && (
-                      <Button variant="ghost" size="sm" disabled={saving || conflict} onClick={() => setClearing({ key, before: saved.get(key) })}>
+                      <Button variant="ghost" size="sm" disabled={saving || conflict || change?.uncertain} onClick={() => setClearing({ key, before: saved.get(key) })}>
                         {t('admin.expenseMap.clear', { defaultValue: 'Clear {{key}}', key: label(key) })}
                       </Button>
                     )}
@@ -309,6 +328,7 @@ const ExpenseAccountMap: React.FC = () => {
               </span>
               {change && <div className="flex w-full items-center gap-2">
                 {conflict && !change.uncertain ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
+                  : conflict && change.unknown ? <span role="alert">{t('administration:expenseMappingChangedUnknown', 'The saved account has changed and the original request is still unconfirmed. Retry to check it, or Undo your edit and review the latest value. Refreshing the page discards the pending request.')}</span>
                   : change.error && <span role="alert">{change.error}</span>}
                 <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(key)}>{t('administration:listChange.undo', 'Undo')}</Button>
               </div>}

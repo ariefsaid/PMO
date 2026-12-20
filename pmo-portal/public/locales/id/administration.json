@@ -1588,5 +1588,11 @@
     "quantityLimit": "Batas perubahan kuantitas",
     "leavePhone": "Cuti dan check-in telepon",
     "clearance": "Izin ke lokasi"
-  }
+  },
+  "expenseMappingForbidden": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingFeatureOff": "Posting pengeluaran tidak aktif. Periksa Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingConfigUnknown": "Posting pengeluaran belum siap. Periksa koneksi ERPNext di Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingChangedUnknown": "Akun tersimpan telah berubah dan permintaan awal masih belum terkonfirmasi. Coba lagi untuk memeriksanya, atau batalkan edit dan periksa nilai terbaru. Memuat ulang halaman akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefreshUnknown": "Permintaan ditolak dan perubahan awal masih belum terkonfirmasi. Periksa akun tersimpan sebelum memuat ulang; memuat ulang akan menghapus permintaan yang tertunda.",
+  "expenseMappingRefusedUnknown": "Pemeriksaan status ditolak, sehingga permintaan awal masih belum terkonfirmasi. Periksa akses Anda dan coba lagi; edit Anda tetap tersimpan."
 }

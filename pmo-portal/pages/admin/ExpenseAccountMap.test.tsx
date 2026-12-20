@@ -350,7 +350,7 @@ it('checks a late receipt without repeating the write when the map already chang
   await user.click(screen.getByRole('button', { name: 'Apply account' }));
   h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'TRV' }]);
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(await screen.findByText(/Could not confirm/)).toBeVisible();
+  expect(await screen.findByText(/The saved account has changed/)).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull());
   expect(h.save).toHaveBeenCalledTimes(1);
@@ -368,4 +368,66 @@ it('preserves a version refusal without retrying an older unguarded action', asy
   expect(await screen.findByText(/Refresh the page/)).toBeVisible();
   expect(h.resolve).not.toHaveBeenCalled();
   expect(h.save).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['FORBIDDEN', 'Your access to change expense accounts was refused.'],
+  ['42501', 'Your access to change expense accounts was refused.'],
+  ['BAD_REQUEST', 'The request was refused'],
+  ['22023', 'The request was refused'],
+  ['feature_off', 'Expense posting is off'],
+  ['CONFIG_REJECTED', "Expense posting isn't ready"],
+])('keeps the original uncertain operation after a %s receipt refusal', async (code, message) => {
+  h.save.mockRejectedValueOnce(new TypeError('offline'));
+  h.resolve.mockRejectedValueOnce({ code });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText((text, element) => element?.getAttribute('role') === 'alert' && text.includes(message))).toBeVisible();
+  expect(screen.getByText('TRV')).toBeVisible();
+  h.resolve.mockResolvedValueOnce({ status: 'committed' });
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull());
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.resolve.mock.calls[1]).toEqual(h.resolve.mock.calls[0]);
+});
+
+it('explains a changed mapping with an unknown receipt and only checks the original request', async () => {
+  h.save.mockRejectedValueOnce({ code: 'INTERNAL_ERROR' });
+  h.resolve.mockResolvedValue({ status: 'unknown' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The saved account has changed/)).toHaveAttribute('role', 'alert');
+  expect(screen.getByText(/The saved account has changed/)).toHaveTextContent('Undo');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.resolve).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(h.resolve.mock.calls[1]).toEqual(h.resolve.mock.calls[0]);
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.getByText('OTHER')).toBeVisible();
+});
+
+it('announces changed and unconfirmed recovery in Indonesian', async () => {
+  const { default: administration } = await import('@/public/locales/id/administration.json');
+  financeTestI18n.addResourceBundle('id', 'administration', administration, true, true);
+  await financeTestI18n.changeLanguage('id');
+  h.save.mockRejectedValueOnce(new TypeError('offline'));
+  h.resolve.mockResolvedValue({ status: 'unknown' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Travel|Perjalanan/ }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: /Terapkan akun/ }));
+  h.list.mockResolvedValue([{ accountKey: 'Travel', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: /Simpan perubahan/ }));
+  expect(await screen.findByText(/Akun tersimpan telah berubah/)).toHaveAttribute('role', 'alert');
+  expect(screen.getByText(/Akun tersimpan telah berubah/)).toHaveTextContent('batalkan edit');
 });
