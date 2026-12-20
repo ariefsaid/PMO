@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ const h = vi.hoisted(() => ({
   ownershipError: false,
   ownershipRefetch: vi.fn(async () => undefined),
   list: vi.fn(async (): Promise<Array<{ accountKey: string; erpAccount: string }>> => []),
+  clear: vi.fn(async () => undefined),
   save: vi.fn(async () => undefined),
   toast: vi.fn(),
 }));
@@ -31,7 +33,7 @@ vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwne
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   expensePostings: { listAccountMap: h.list },
-  integrations: { saveExpenseAccount: h.save, clearExpenseAccount: vi.fn() },
+  integrations: { saveExpenseAccount: h.save, clearExpenseAccount: h.clear },
 } }));
 vi.mock('@/src/components/blocks/Toast', async (original) => {
   const actual = await original<typeof import('@/src/components/blocks/Toast')>();
@@ -60,7 +62,8 @@ beforeEach(async () => {
   h.ownershipPending = false;
   h.ownershipError = false;
   h.list.mockResolvedValue([]);
-  h.save.mockResolvedValue(undefined);
+  h.save.mockClear().mockResolvedValue(undefined);
+  h.clear.mockClear().mockResolvedValue(undefined);
   h.toast.mockClear();
   h.canManage = true;
 });
@@ -221,4 +224,48 @@ describe('expense account readiness (AD-2, S-12)', () => {
     await vi.waitFor(() => expect(h.save).toHaveBeenCalledWith({ accountKey: 'project_direct_cost', erpAccount: 'Project Direct Cost - ABC' }));
     expect(screen.getAllByTestId('expense-account-row')).toHaveLength(8);
   });
+});
+
+function renderSection() {
+  h.binding = { status: 'active' };
+  h.ownership = [{ externalTier: 'erpnext', domain: 'expenses' }];
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<FinanceI18nTestProvider><MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><ExpenseAccountMap /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter></FinanceI18nTestProvider>);
+  return client;
+}
+
+it('stages mapping and removal and retries only the refused account', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'MEAL' }]);
+  h.clear.mockRejectedValueOnce(new Error('refused'));
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Clear Meals' }));
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.clear).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.clear).toHaveBeenCalledWith('Meals'));
+  expect(h.save).toHaveBeenCalledWith({ accountKey: 'Travel', erpAccount: 'TRV' });
+  await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.clear).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(1);
+});
+
+it('blocks a staged clear after the account changes and allows reset', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'MEAL' }]);
+  const client = renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear Meals' }));
+  await user.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(h.clear).not.toHaveBeenCalled();
+  client.setQueryData(['expense-account-map'], [{ accountKey: 'Meals', erpAccount: 'NEW' }]);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('NEW')).toBeVisible();
+  expect(h.clear).not.toHaveBeenCalled();
 });
