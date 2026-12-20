@@ -7,18 +7,18 @@ import userEvent from '@testing-library/user-event';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import NonWorkingDatesCard from './NonWorkingDatesCard';
 
-const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), list: [] as { date: string; label: string | null }[] }));
+const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), replace: vi.fn(), list: [] as { date: string; label: string | null; createdAt: string }[] }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.canManage }));
 vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useRevenuePlanSettings: () => ({ data: { enabled: s.enabled, workingWeekdays: [1, 2, 3, 4, 5] } }) }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
   useNonWorkingDates: () => ({ data: s.list, isPending: false, isError: false, refetch: vi.fn() }),
-  useNonWorkingDateMutations: () => ({ add: { mutateAsync: s.add, isPending: false }, remove: { mutateAsync: s.remove, isPending: false } }),
+  useNonWorkingDateMutations: () => ({ add: { mutateAsync: s.add, isPending: false }, remove: { mutateAsync: s.remove, isPending: false }, replace: { mutateAsync: s.replace, isPending: false } }),
 }));
 beforeEach(() => {
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
   s.canManage = true; s.enabled = true; s.list = [];
-  s.add.mockReset().mockResolvedValue(undefined); s.remove.mockReset().mockResolvedValue(undefined);
+  s.add.mockReset().mockResolvedValue(undefined); s.remove.mockReset().mockResolvedValue(undefined); s.replace.mockReset().mockResolvedValue(undefined);
 });
 
 describe('NonWorkingDatesCard (#2672)', () => {
@@ -35,7 +35,7 @@ describe('NonWorkingDatesCard (#2672)', () => {
     expect(screen.getByTestId('nwd-empty')).toBeTruthy();
   });
   it('lists existing dates with their labels', () => {
-    s.list = [{ date: '2026-12-25', label: 'Holiday' }];
+    s.list = [{ date: '2026-12-25', label: 'Holiday', createdAt: '2026-01-01T00:00:00Z' }];
     render(<NonWorkingDatesCard />);
     expect(screen.getByTestId('nwd-2026-12-25').textContent).toContain('Holiday');
   });
@@ -53,7 +53,7 @@ describe('NonWorkingDatesCard (#2672)', () => {
     await waitFor(() => expect(s.add).toHaveBeenCalledWith({ date: '2026-12-25', label: 'Holiday' }));
   });
   it('confirms before removing a date', async () => {
-    s.list = [{ date: '2026-12-25', label: null }];
+    s.list = [{ date: '2026-12-25', label: null, createdAt: '2026-01-01T00:00:00Z' }];
     render(<NonWorkingDatesCard />);
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(s.remove).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('Administration non-working date drafts', () => {
     expect(s.remove).not.toHaveBeenCalled();
   });
   it('preserves a duplicate draft for correction and blocks saving it', async () => {
-    s.list = [{ date: '2026-12-24', label: 'Closure' }];
+    s.list = [{ date: '2026-12-24', label: 'Closure', createdAt: '2026-01-01T00:00:00Z' }];
     mount();
     await stage('2026-12-24');
     expect(screen.getByRole('alert')).toHaveTextContent('This date is already on the list.');
@@ -92,7 +92,7 @@ describe('Administration non-working date drafts', () => {
     expect(s.add).not.toHaveBeenCalled();
   });
   it('keeps only failed writes for retry after a successful addition', async () => {
-    s.list = [{ date: '2026-12-25', label: null }];
+    s.list = [{ date: '2026-12-25', label: null, createdAt: '2026-01-01T00:00:00Z' }];
     s.remove.mockRejectedValueOnce(new Error('offline'));
     mount();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
@@ -128,8 +128,9 @@ it.each(['enabled', 'canManage'] as const)('retains a protected draft when %s be
   expect(s.add).not.toHaveBeenCalled();
 });
 
-it('retries a replacement label without deleting the same day twice', async () => {
-  s.list = [{ date: '2026-12-25', label: 'Old' }];
+it('keeps the original date when a replacement fails and Reset is used', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.replace.mockRejectedValueOnce(new Error('offline'));
   s.add.mockRejectedValueOnce(new Error('offline'));
   render(dateSection());
   await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
@@ -138,11 +139,29 @@ it('retries a replacement label without deleting the same day twice', async () =
   await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
   await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
   await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
-  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(s.remove.mock.invocationCallOrder[0]).toBeLessThan(s.add.mock.invocationCallOrder[0]);
+  await waitFor(() => expect(s.replace).toHaveBeenCalledWith({ date: '2026-12-25', oldLabel: 'Old', createdAt: '2026-01-01T00:00:00Z', label: 'New' }));
+  expect(s.remove).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('Old');
+});
+
+it('retries a failed relabel using the preimage captured when removal was staged', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.replace.mockRejectedValueOnce(new Error('offline'));
+  const { rerender } = render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  s.list = [{ date: '2026-12-25', label: 'Changed elsewhere', createdAt: '2026-01-01T00:00:00Z' }];
+  rerender(dateSection());
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(s.remove).toHaveBeenCalledTimes(1);
-  expect(s.add).toHaveBeenCalledTimes(2);
-  expect(s.add).toHaveBeenLastCalledWith({ date: '2026-12-25', label: 'New' });
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(s.replace).toHaveBeenCalledTimes(2);
+  expect(s.replace).toHaveBeenLastCalledWith({ date: '2026-12-25', oldLabel: 'Old', createdAt: '2026-01-01T00:00:00Z', label: 'New' });
+  expect(s.remove).not.toHaveBeenCalled();
+  expect(s.add).not.toHaveBeenCalled();
 });

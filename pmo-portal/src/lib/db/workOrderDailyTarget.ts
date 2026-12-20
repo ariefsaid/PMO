@@ -31,9 +31,9 @@ export async function getProjectDailyTarget(projectId: string, asOf?: string | n
 
 /** The caller's own organisation's non-working dates, earliest first (empty while the plan is off). One row per calendar date, so 1000 covers decades. */
 export async function listNonWorkingDates(): Promise<NonWorkingDate[]> {
-  const { data, error } = await supabase.from('org_non_working_dates').select('work_date, label').order('work_date', { ascending: true }).limit(1000);
+  const { data, error } = await supabase.from('org_non_working_dates').select('work_date, label, created_at').order('work_date', { ascending: true }).limit(1000);
   if (error) fail(error);
-  return (data ?? []).map((r) => ({ date: r.work_date, label: r.label ?? null }));
+  return (data ?? []).map((r) => ({ date: r.work_date, label: r.label ?? null, createdAt: r.created_at }));
 }
 export async function addNonWorkingDate(date: string, label: string): Promise<void> {
   const { error } = await supabase.rpc('non_working_date_add', { p_date: date, p_label: nullableArg(label.trim() === '' ? null : label.trim()) });
@@ -41,5 +41,10 @@ export async function addNonWorkingDate(date: string, label: string): Promise<vo
 }
 export async function removeNonWorkingDate(date: string): Promise<void> {
   const { error } = await supabase.rpc('non_working_date_remove', { p_date: date });
+  if (error) fail(error);
+}
+
+export async function replaceNonWorkingDate(date: string, oldLabel: string | null, createdAt: string, label: string): Promise<void> {
+  const { error } = await supabase.rpc('non_working_date_relabel', { p_date: date, p_old_label: nullableArg(oldLabel), p_created_at: createdAt, p_label: nullableArg(label.trim() || null) });
   if (error) fail(error);
 }
