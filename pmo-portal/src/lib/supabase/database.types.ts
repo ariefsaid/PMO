@@ -39798,6 +39798,12 @@ export type Database = {
       }
       save_labour_class_assignment: { Args: { p: Json }; Returns: string }
       save_labour_cost_rate: { Args: { p: Json }; Returns: string }
+      save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       rename_labour_class_if_current: {
         Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_name: string }
         Returns: undefined

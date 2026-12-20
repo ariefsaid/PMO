@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
   rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
     overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }],
-  repo: { applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
+  repo: { applyInterval: vi.fn(), applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
     saveAssignment: vi.fn(), endAssignment: vi.fn(), archiveAssignment: vi.fn() },
 }));
 vi.mock('@/src/hooks/useLabourCost', () => ({
@@ -27,6 +27,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
     return {
+      applyInterval: wrap(h.repo.applyInterval),
       applyIfCurrent: wrap(h.repo.applyIfCurrent),
       setEnabled: wrap(h.repo.setEnabled), addClass: wrap(h.repo.addClass), renameClass: wrap(h.repo.renameClass), archiveClass: wrap(h.repo.archiveClass),
       saveRate: wrap(h.repo.saveRate), endRate: wrap(h.repo.endRate), archiveRate: wrap(h.repo.archiveRate),
@@ -278,7 +279,7 @@ describe('Administration labour cost drafts', () => {
 
   it('saves classes and rates together and retries only a refused rate', async () => {
     h.enabled = true;
-    h.repo.archiveRate.mockRejectedValueOnce(Object.assign(new Error('locked'), { code: '23514' }));
+    h.repo.applyInterval.mockRejectedValueOnce(Object.assign(new Error('locked'), { code: '23514' }));
     const user = userEvent.setup();
     render(section());
     await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
@@ -289,7 +290,9 @@ describe('Administration labour cost drafts', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText(/would change hours already priced/i);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(h.repo.archiveRate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(2));
+    expect(h.repo.applyInterval).toHaveBeenCalledWith({ kind: 'rate', action: 'archive', row: h.rates[0], observed: h.rates });
+    expect(h.repo.archiveRate).not.toHaveBeenCalled();
     expect(h.repo.applyIfCurrent).toHaveBeenCalledTimes(1);
     expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'archive', before: h.classes[1], archived: true });
     expect(h.repo.archiveClass).not.toHaveBeenCalled();
@@ -305,7 +308,10 @@ describe('Administration labour cost drafts', () => {
     await user.click(within(dialog).getByRole('button', { name: 'End' }));
     expect(h.repo.endAssignment).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(h.repo.endAssignment).toHaveBeenCalledWith({ id: 'a1', endDate: '2026-11-30' }));
+    await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledWith({
+      kind: 'assignment', action: 'end', row: expect.objectContaining({ id: 'a1' }),
+      observed: [expect.objectContaining({ id: 'a1' })], endDate: '2026-11-30',
+    }));
   });
 
   it('retains staged class edits when access changes and blocks stale writes', async () => {

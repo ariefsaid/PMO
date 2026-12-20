@@ -44,6 +44,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
   const m = useLabourCostMutations();
   const [classForm, setClassForm] = useState<ClassForm | null>(null);
   const [rateForm, setRateForm] = useState<LabourRate[] | null>(null);
+  const [observed, setObserved] = useState<LabourRate[]>([]);
   const [endFor, setEndFor] = useState<LabourRate | null>(null);
   const [archiveFor, setArchiveFor] = useState<LabourRate | null>(null);
   const [endDate, setEndDate] = useState('');
@@ -163,8 +164,8 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
                   {Number(r.overtimeMultiplier) > 1 && <div className="text-muted-foreground">{t('labourCost.overtimeShort', 'Overtime ×{{n}}', { n: Number(r.overtimeMultiplier) })}</div>}</td>
                 <td className="py-2 pr-4 tabular-nums">{r.effectiveFrom} – {r.effectiveTo ?? t('labourCost.open', 'open')}</td>
                 {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
-                  <Button variant="ghost" size="sm" disabled={blocked('rate:' + r.id)} onClick={() => { setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
-                  <Button variant="ghost" size="sm" disabled={blocked('rate:' + r.id)} onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
+                  <Button variant="ghost" size="sm" disabled={blocked('rate:' + r.id)} onClick={() => { setObserved(rates); setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
+                  <Button variant="ghost" size="sm" disabled={blocked('rate:' + r.id)} onClick={() => { setObserved(rates); setArchiveFor(r); }}>{t('labourCost.archive', 'Archive')}</Button>
                 </span></td>}
               </tr>))}</tbody>
           </Table></div>}
@@ -212,7 +213,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
             sameIntervals(rateForm, state.rates, input, row => row.subjectKind === input.subjectKind &&
               (input.subjectKind === 'person' ? row.personId === input.personId :
                 input.subjectKind === 'role' ? row.roleKey === input.roleKey : row.classId === input.classId)),
-          write: () => m.saveRate.mutateAsync(input),
+          write: () => m.applyInterval.mutateAsync({ kind: 'rate', action: 'save', input, observed: rateForm }),
         });
         else {
           await m.saveRate.mutateAsync(input);
@@ -228,7 +229,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
           stage('rate:' + endFor.id, {
             label: [t('labourCost.end', 'End'), className(endFor.classId), endDate].join(' · '),
             current: state => state.enabled && state.rates.some(r => JSON.stringify(r) === JSON.stringify(endFor)),
-            write: () => m.endRate.mutateAsync({ id: endFor.id, endDate }),
+            write: () => m.applyInterval.mutateAsync({ kind: 'rate', action: 'end', row: endFor, endDate, observed }),
           });
           setEndFor(null);
           return;
@@ -245,7 +246,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         stage('rate:' + archiveFor.id, {
           label: [t('labourCost.archiveRate', 'Archive rate'), className(archiveFor.classId), archiveFor.effectiveFrom].join(' · '),
           current: state => state.enabled && state.rates.some(r => JSON.stringify(r) === JSON.stringify(archiveFor)),
-          write: () => m.archiveRate.mutateAsync(archiveFor.id),
+          write: () => m.applyInterval.mutateAsync({ kind: 'rate', action: 'archive', row: archiveFor, observed }),
         });
         setArchiveFor(null);
       }}

@@ -36,6 +36,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
   };
   const m = useLabourCostMutations();
   const [adding, setAdding] = useState<LabourClassAssignment[] | null>(null);
+  const [observed, setObserved] = useState<LabourClassAssignment[]>([]);
   const [endFor, setEndFor] = useState<LabourClassAssignment | null>(null);
   const [endDate, setEndDate] = useState('');
   const [archiveFor, setArchiveFor] = useState<LabourClassAssignment | null>(null);
@@ -68,8 +69,8 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
             <td className="py-2 pr-4">{className(r.classId)}</td>
             <td className="py-2 pr-4 tabular-nums">{formatDay(r.effectiveFrom)} – {r.effectiveTo ? formatDay(r.effectiveTo) : t('labourCost.open', 'open')}</td>
             {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
-              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.endLabel', 'End {{name}}', { name })} onClick={() => { setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
-              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.archiveLabel', 'Archive {{name}}', { name })} onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
+              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.endLabel', 'End {{name}}', { name })} onClick={() => { setObserved(rows); setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
+              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.archiveLabel', 'Archive {{name}}', { name })} onClick={() => { setObserved(rows); setArchiveFor(r); }}>{t('labourCost.archive', 'Archive')}</Button>
             </span></td>}
           </tr>;
         })}</tbody>
@@ -84,7 +85,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
           current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
             sameIntervals(adding, state.assignments, input, a => a.workerId === input.workerId) &&
             !state.assignments.some(a => a.workerId === input.workerId && a.effectiveFrom === input.effectiveFrom),
-          write: () => m.saveAssignment.mutateAsync(input), describeError,
+          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'save', input, observed: adding }), describeError,
         });
         else {
           await m.saveAssignment.mutateAsync(input);
@@ -100,7 +101,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
           draft.stage('assignment:' + endFor.id, {
             label: [t('labourCost.end', 'End'), endFor.workerName, endDate].join(' · '),
             current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(endFor)),
-            write: () => m.endAssignment.mutateAsync({ id: endFor.id, endDate }), describeError,
+            write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'end', row: endFor, endDate, observed }), describeError,
           });
           setEndFor(null);
           return;
@@ -117,7 +118,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
         draft.stage('assignment:' + archiveFor.id, {
           label: [t('labourCost.assignments.archiveConfirm', 'Archive class'), archiveFor.workerName, archiveFor.effectiveFrom].join(' · '),
           current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(archiveFor)),
-          write: () => m.archiveAssignment.mutateAsync(archiveFor.id), describeError,
+          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'archive', row: archiveFor, observed }), describeError,
         });
         setArchiveFor(null);
       }}
