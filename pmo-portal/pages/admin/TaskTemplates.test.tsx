@@ -5,11 +5,11 @@ import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
-const h = vi.hoisted(() => ({ detail: vi.fn(), save: vi.fn(), archive: vi.fn(), may: vi.fn(() => true), list: [] as unknown[] }));
+const h = vi.hoisted(() => ({ detail: vi.fn(), guardedSave: vi.fn(), guardedArchive: vi.fn(), save: vi.fn(), archive: vi.fn(), may: vi.fn(() => true), list: [] as unknown[] }));
 vi.mock('@/src/hooks/useTaskTemplates', () => ({
   useTaskTemplates: () => ({ data: h.list, isPending: false, isError: false }),
   useTaskTemplate: (id: string | null) => ({ data: id ? h.detail() : undefined, refetch: async () => ({ data: h.detail() }) }),
-  useSaveTaskTemplate: () => ({ save: { mutateAsync: h.save, isPending: false }, archive: { mutateAsync: h.archive, isPending: false } }),
+  useSaveTaskTemplate: () => ({ saveIfUnchanged: { mutateAsync: h.guardedSave }, archiveIfUnchanged: { mutateAsync: h.guardedArchive }, save: { mutateAsync: h.save, isPending: false }, archive: { mutateAsync: h.archive, isPending: false } }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may }));
 vi.mock('@/src/hooks/useJobRoleOptions', () => ({
@@ -21,7 +21,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const renderPage = () => render(<ToastProvider><TaskTemplates /></ToastProvider>);
 
-beforeEach(() => { h.detail.mockReset(); h.archive.mockReset(); h.save.mockReset(); h.save.mockResolvedValue('t1'); h.may.mockReturnValue(true); h.list = []; });
+beforeEach(() => { h.detail.mockReset(); h.guardedSave.mockReset(); h.guardedArchive.mockReset(); h.archive.mockReset(); h.save.mockReset(); h.save.mockResolvedValue('t1'); h.may.mockReturnValue(true); h.list = []; });
 
 const openNew = async () => {
   renderPage();
@@ -171,6 +171,23 @@ describe('Task templates in the Administration save bar', () => {
     expect(h.save).not.toHaveBeenCalled();
   });
 
+  it('retains the proposal when a competing write wins after the last refresh', async () => {
+    h.list = [{ ...existing, taskCount: 1 }];
+    h.detail.mockReturnValue(existing);
+    h.guardedSave.mockRejectedValueOnce(new Error('TTPL_CONFLICT'));
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Site start' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' edited');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply change' }));
+    await userEvent.click(save());
+    expect(h.guardedSave).toHaveBeenCalledWith({ before: existing, input: expect.objectContaining({ name: 'Site start edited' }) });
+    await screen.findByText(/This row changed/);
+    expect(screen.getByRole('button', { name: 'Site start edited' })).toBeDisabled();
+    expect(save()).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText(/This row changed/)).toBeNull();
+  });
+
   it('restores the staged edit when undoing a later archive', async () => {
     h.list = [{ ...existing, taskCount: 1 }];
     h.detail.mockReturnValue(existing);
@@ -184,7 +201,8 @@ describe('Task templates in the Administration save bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(save());
     expect(h.archive).not.toHaveBeenCalled();
-    expect(h.save).toHaveBeenCalledWith({ id: 't1', input: expect.objectContaining({ name: 'Site start edited' }) });
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.guardedSave).toHaveBeenCalledWith({ before: existing, input: expect.objectContaining({ name: 'Site start edited' }) });
   });
 
   it.each([true, false])('pauses the open editor across permission loss (already staged %s)', async staged => {
@@ -213,6 +231,7 @@ describe('Task templates in the Administration save bar', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1)!);
     expect(h.archive).not.toHaveBeenCalled();
     await userEvent.click(save());
-    expect(h.archive).toHaveBeenCalledWith('t1');
+    expect(h.archive).not.toHaveBeenCalled();
+    expect(h.guardedArchive).toHaveBeenCalledWith(existing);
   });
 });

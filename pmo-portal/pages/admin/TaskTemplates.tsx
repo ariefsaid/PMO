@@ -73,7 +73,7 @@ function PendingTemplate({ change, allowed, blocked, remove, undo, edit }: {
   const { before, input } = change;
   const id = before?.id ?? null;
   const current = useTaskTemplate(allowed ? id : null);
-  const { save, archive } = useSaveTaskTemplate();
+  const { save, saveIfUnchanged, archiveIfUnchanged } = useSaveTaskTemplate();
   const saving = useSettingsSaveBusy();
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -95,11 +95,14 @@ function PendingTemplate({ change, allowed, blocked, remove, undo, edit }: {
           }
         }
         if (!active.current) throw new Error('Template unavailable');
-        if (input) await save.mutateAsync({ id, input });
-        else if (id) await archive.mutateAsync(id);
+        if (before && input) await saveIfUnchanged.mutateAsync({ before, input });
+        else if (before) await archiveIfUnchanged.mutateAsync(before);
+        else if (input) await save.mutateAsync({ id: null, input });
+        else throw new Error('Template unavailable');
         remove();
       } catch (err) {
         const c = classifyMutationError(err);
+        if (c.rawDetail.startsWith('TTPL_CONFLICT')) setConflict(true);
         setError(c.rawDetail.startsWith('TTPL_') ? t('templates.saveRefused', 'The template was not saved') : c.headline);
         throw err;
       }
