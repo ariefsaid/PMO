@@ -1,10 +1,10 @@
--- 3015_stock_on_hand_page_index.sql — speed (#3014): get_stock_on_hand_page (2879) numbered every balance of the organisation with
+-- 3017_stock_on_hand_page_index.sql — speed (#3014): get_stock_on_hand_page (2879) numbered every balance of the organisation with
 -- row_number() over the whole set and then cut one page, so every open sorted all of it. This restates the function so the page rows come from
 -- order by + offset/limit over a non-materialized join the planner can walk in item-code order through stock_items_org_code_natural_idx.
 -- The summary figures keep their own aggregate over the same filtered set, which needs no sort.
 -- Guards, security definer, search_path, output keys and values, filters, search, tag, page clamp and the full sort key list are exactly as in 2879.
 -- Value on hand and average cost are computed as before. get_stock_on_hand is NOT edited.
--- Proven by supabase/tests/2879_stock_on_hand_page.test.sql. ── REVERSE: rollback/3015_stock_on_hand_page_index_down.sql.
+-- Proven by supabase/tests/2879_stock_on_hand_page.test.sql. ── REVERSE: rollback/3017_stock_on_hand_page_index_down.sql.
 -- drops: get_stock_on_hand_page(uuid,boolean,text,text,integer,integer) | "declare v_org uuid; v_cost boolean; v_q text; v_size integer; v_out jsonb;" | the page rows now come from order by + offset/limit instead of row_number over the whole set
 -- drops: get_stock_on_hand_page(uuid,boolean,text,text,integer,integer) | "with base as (" | the page rows now come from order by + offset/limit instead of row_number over the whole set
 -- drops: get_stock_on_hand_page(uuid,boolean,text,text,integer,integer) | "w.code as w_code, w.name as w_name, w.kind as w_kind, vc.name as vendor_name, t.name as tag_name" | the page rows now come from order by + offset/limit instead of row_number over the whole set

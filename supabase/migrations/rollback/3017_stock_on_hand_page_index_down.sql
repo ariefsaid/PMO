@@ -1,4 +1,4 @@
--- 3015_stock_on_hand_page_index_down.sql — reverse 3015: the 2879 function body returns and the index goes.
+-- 3017_stock_on_hand_page_index_down.sql — reverse 3015: the 2879 function body returns and the index goes.
 drop index if exists public.stock_items_org_code_natural_idx;
 
 create or replace function public.get_stock_on_hand_page(
