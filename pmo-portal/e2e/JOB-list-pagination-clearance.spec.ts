@@ -8,8 +8,9 @@ test.setTimeout(120_000);
 test('an HR officer pages clearance and opens a person', async ({ page }) => {
   const db = serviceClient('clearance-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Clearance pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true, module_people_crews: true, clearance_checklist_enabled: true }).select('id').single());
-  const officer = await createJobRoleUser(db, org.id, 'hr_officer');
+  let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    officer = await createJobRoleUser(db, org.id, 'hr_officer');
     const people = need('people', await db.from('people').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, code: `P-${String(i).padStart(2, '0')}`, name: `Journey person ${String(i).padStart(2, '0')}`,
     }))).select('id,code'));
@@ -24,7 +25,6 @@ test('an HR officer pages clearance and opens a person', async ({ page }) => {
     await page.getByRole('link', { name: /Journey person 00/ }).click();
     await expect(page).toHaveURL(new RegExp(`/clearance/${first.id}$`));
   } finally {
-    removeJobOrganization(org.id);
-    await officer.remove();
+    try { removeJobOrganization(org.id); } finally { if (officer) await officer.remove(); }
   }
 });

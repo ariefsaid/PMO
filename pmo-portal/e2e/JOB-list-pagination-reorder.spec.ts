@@ -8,8 +8,9 @@ test.setTimeout(120_000);
 test('a storekeeper filters, pages and requests a purchase from the reorder list', async ({ page }) => {
   const db = serviceClient('reorder-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Reorder pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true }).select('id').single());
-  const keeper = await createJobRoleUser(db, org.id, 'storekeeper');
+  let keeper: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    keeper = await createJobRoleUser(db, org.id, 'storekeeper');
     const unitId = crypto.randomUUID();
     const warehouseId = crypto.randomUUID();
     const ids = Array.from({ length: 51 }, () => crypto.randomUUID());
@@ -30,7 +31,6 @@ test('a storekeeper filters, pages and requests a purchase from the reorder list
     await page.getByRole('button', { name: 'Request purchase for J-00' }).click();
     await expect(page).toHaveURL(/\/procurement\/new\?/);
   } finally {
-    removeJobOrganization(org.id);
-    await keeper.remove();
+    try { removeJobOrganization(org.id); } finally { if (keeper) await keeper.remove(); }
   }
 });

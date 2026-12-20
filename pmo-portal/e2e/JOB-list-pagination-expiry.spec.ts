@@ -10,8 +10,9 @@ test.setTimeout(120_000);
 test('an HR officer filters, pages and opens an expiring document subject', async ({ page }) => {
   const db = serviceClient('expiry-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Expiry pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true }).select('id').single());
-  const officer = await createJobRoleUser(db, org.id, 'hr_officer');
+  let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    officer = await createJobRoleUser(db, org.id, 'hr_officer');
     const type = need('document type', await db.from('document_types').insert({ org_id: org.id, name: 'Journey permit', applies_to: 'person' }).select('id').single());
     const people = need('people', await db.from('people').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, code: `P-${String(i).padStart(2, '0')}`, name: `Journey person ${String(i).padStart(2, '0')}`,
@@ -32,7 +33,6 @@ test('an HR officer filters, pages and opens an expiring document subject', asyn
     await page.getByRole('link', { name: 'Open the record of Journey person 00' }).click();
     await expect(page).toHaveURL(new RegExp(`/equipment/people/${first}$`));
   } finally {
-    removeJobOrganization(org.id);
-    await officer.remove();
+    try { removeJobOrganization(org.id); } finally { if (officer) await officer.remove(); }
   }
 });

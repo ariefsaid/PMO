@@ -8,8 +8,9 @@ test.setTimeout(120_000);
 test('an equipment manager filters, pages and opens an asset', async ({ page }) => {
   const db = serviceClient('equipment-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Equipment pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true }).select('id').single());
-  const manager = await createJobRoleUser(db, org.id, 'equipment_manager');
+  let manager: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    manager = await createJobRoleUser(db, org.id, 'equipment_manager');
     const assets = need('assets', await db.from('equipment_assets').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, code: `EQU-${String(i).padStart(2, '0')}`, name: `Journey asset ${String(i).padStart(2, '0')}`, default_unit: 'hours',
     }))).select('id,code'));
@@ -25,7 +26,6 @@ test('an equipment manager filters, pages and opens an asset', async ({ page }) 
     await page.getByRole('link', { name: 'Open Journey asset 00' }).click();
     await expect(page).toHaveURL(new RegExp(`/equipment/assets/${first.id}$`));
   } finally {
-    removeJobOrganization(org.id);
-    await manager.remove();
+    try { removeJobOrganization(org.id); } finally { if (manager) await manager.remove(); }
   }
 });

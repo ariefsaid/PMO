@@ -9,8 +9,9 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test('a billing officer filters, pages and opens an invoice', async ({ page }) => {
   const db = serviceClient('receivables-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Receivables pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true, default_currency: 'USD' }).select('id').single());
-  const officer = await createJobRoleUser(db, org.id, 'billing_officer');
+  let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    officer = await createJobRoleUser(db, org.id, 'billing_officer');
     const invoices = need('invoices', await db.from('sales_invoices').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, si_number: `SI-JOURNEY-${String(i).padStart(2, '0')}`, invoice_date: '2026-01-01',
       created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
@@ -28,16 +29,16 @@ test('a billing officer filters, pages and opens an invoice', async ({ page }) =
     await page.getByRole('button', { name: 'Open SI-JOURNEY-00' }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]open=${first.id}(?:&|$)`));
   } finally {
-    removeJobOrganization(org.id);
-    await officer.remove();
+    try { removeJobOrganization(org.id); } finally { if (officer) await officer.remove(); }
   }
 });
 
 test('a finance officer filters, pages and opens a received-payment record', async ({ page }) => {
   const db = serviceClient('payments-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Payment pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true, default_currency: 'USD' }).select('id').single());
-  const officer = await createJobRoleUser(db, org.id, 'finance_officer');
+  let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
+    officer = await createJobRoleUser(db, org.id, 'finance_officer');
     const payments = need('payments', await db.from('incoming_payments').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, ip_number: `IP-JOURNEY-${String(i).padStart(2, '0')}`, date: '2026-01-01', status: 'Scheduled', currency: 'USD', pmo_native: false,
       created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
@@ -54,7 +55,6 @@ test('a finance officer filters, pages and opens a received-payment record', asy
     await page.getByRole('button', { name: 'Open IP-JOURNEY-00' }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]open=${first.id}(?:&|$)`));
   } finally {
-    removeJobOrganization(org.id);
-    await officer.remove();
+    try { removeJobOrganization(org.id); } finally { if (officer) await officer.remove(); }
   }
 });
