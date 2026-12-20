@@ -58,3 +58,17 @@ it('keeps only the refused rate after a successful class refresh', async () => {
   await waitFor(() => expect(repo.archiveRate).toHaveBeenCalledTimes(2));
   expect(repo.archiveClass).toHaveBeenCalledTimes(1);
 });
+
+it('identifies the unsaved changes when preflight fails and permits a fresh retry', async () => {
+  const save = await stageBoth();
+  repo.classes.mockRejectedValueOnce(new Error('Offline'));
+  await save();
+  expect(await screen.findAllByText('Could not verify this change. Retry loading the settings before saving.')).toHaveLength(2);
+  expect(repo.archiveClass).not.toHaveBeenCalled();
+  expect(repo.archiveRate).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+  await save();
+  await waitFor(() => expect(repo.archiveRate).toHaveBeenCalledTimes(1));
+  expect(repo.archiveClass).toHaveBeenCalledTimes(1);
+});

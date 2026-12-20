@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -21,6 +22,9 @@ interface Change {
 }
 
 export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean, refusals: Record<string, string>, refresh: () => Promise<Source>) {
+  const { t } = useTranslation('administration');
+  const verifyError = t('labourVerifyFailed', 'Could not verify this change. Retry loading the settings before saving.');
+  const staleError = t('listChange.stale', 'This row changed. Undo your edit and check the latest value.');
   const [drafts, setDrafts] = useState(new Map<string, Change>());
   const latest = useRef({ source, allowed });
   useLayoutEffect(() => { latest.current = { source, allowed }; });
@@ -40,11 +44,24 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
     reset: () => setDrafts(new Map()),
     save: async () => {
       if (conflict || !latest.current.allowed) throw new Error('Labour settings unavailable');
-      const fresh = await refresh();
-      if (pending.some(([, change]) => !change.current(fresh))) throw new Error('Labour settings changed');
+      let fresh: Source;
+      try {
+        fresh = await refresh();
+      } catch (error) {
+        for (const [key, change] of pending) stage(key, { ...change, error: verifyError });
+        throw error;
+      }
+      const outdated = pending.filter(([, change]) => !change.current(fresh));
+      if (outdated.length) {
+        for (const [key, change] of outdated) stage(key, { ...change, error: staleError });
+        throw new Error('Labour settings changed');
+      }
       let failed = false;
       for (const [key, change] of pending) {
-        if (!latest.current.allowed || !change.current(latest.current.source)) throw new Error('Labour settings changed');
+        if (!latest.current.allowed || !change.current(latest.current.source)) {
+          stage(key, { ...change, error: latest.current.allowed ? staleError : verifyError });
+          throw new Error('Labour settings changed');
+        }
         try {
           await change.write();
           remove(key);

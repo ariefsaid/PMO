@@ -1,4 +1,5 @@
 {
+  "labourVerifyFailed": "Could not verify this change. Retry loading the settings before saving.",
   "labourConflict": "Undo the archive or the new rate or assignment for that class.",
   "applyLabourChange": "Apply change",
   "allSettings": {
