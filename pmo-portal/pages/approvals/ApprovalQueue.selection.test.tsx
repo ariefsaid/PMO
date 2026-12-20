@@ -8,7 +8,7 @@ import type { BulkController } from '../timesheets/TimesheetBulkApprove';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, fallback: string, opts?: Record<string, unknown>) => fallback.replace(/{{(\w+)}}/g, (_, key) => String(opts?.[key] ?? '')) }) }));
 
-const item = (kind: 'procurement' | 'timesheets') => ({
+const item = (kind: DecisionQueueItem['kind']) => ({
   key: `${kind}:one`, kind, kindLabel: kind, title: 'Waiting item', requester: null,
   code: null, projectName: null, amount: null, currency: null, amountLabel: null,
   createdAt: '', createdAtMs: null, ageDays: null, urgency: 'later', href: null,
@@ -16,6 +16,23 @@ const item = (kind: 'procurement' | 'timesheets') => ({
 }) as DecisionQueueItem;
 
 describe('decision queue selection', () => {
+  it.each(['expense', 'invoice', 'material', 'leave', 'imprest', 'work_order_acceptance'] as const)(
+    'explains individual review for %s without disabling the item', (kind) => {
+      const open = vi.fn();
+      render(<DecisionQueueRow item={item(kind)} selected={false} onSelect={open} emphasizeWait={false} />);
+      const checkbox = screen.getByRole('checkbox', { name: 'Select Waiting item' });
+      expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+      expect(checkbox).not.toBeChecked();
+      const rule = kind === 'expense' ? 'Check each claim’s receipt separately.' : 'Review each item separately.';
+      expect(checkbox).toHaveAccessibleDescription(rule);
+      expect(screen.getByText(rule)).toBeVisible();
+      fireEvent.click(checkbox);
+      expect(open).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: /Waiting item/ }));
+      expect(open).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each(['procurement', 'timesheets'] as const)('shows an eligible %s checkbox without enabling selection mode', (kind) => {
     const toggleSelected = vi.fn();
     const controller = { selecting: false, approvableIds: new Set(['one']), selected: new Set(), toggleSelected, running: false };

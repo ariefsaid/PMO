@@ -17,6 +17,9 @@
     "moreAria": "More approval kinds"
   },
   "row": {
+    "selectItem": "Select {{title}}",
+    "reviewReceipt": "Check each claim’s receipt separately.",
+    "reviewIndividually": "Review each item separately.",
     "today": "Today",
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",

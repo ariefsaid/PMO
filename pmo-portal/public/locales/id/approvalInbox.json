@@ -17,6 +17,9 @@
     "moreAria": "Jenis persetujuan lainnya"
   },
   "row": {
+    "selectItem": "Pilih {{title}}",
+    "reviewReceipt": "Periksa bukti tiap klaim satu per satu.",
+    "reviewIndividually": "Tinjau setiap pengajuan satu per satu.",
     "today": "Hari ini",
     "waitingDays": "{{count}} hari",
     "waitingDays_one": "{{count}} hari",
