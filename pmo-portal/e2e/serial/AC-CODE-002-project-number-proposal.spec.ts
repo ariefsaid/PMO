@@ -17,7 +17,7 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
 
   await login(page, 'admin@acme.test');
   await installJobTap(page);
-  await page.goto('/administration/projects');
+  await page.goto('/administration/projects#org-project-number-pattern');
   await expect(page.getByTestId('administration-panel-projects')).toBeVisible();
   const patternInput = page.getByRole('textbox', { name: 'Project number pattern' });
   await expect(patternInput).toBeVisible({ timeout: 15_000 });
@@ -26,10 +26,10 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
   try {
     await patternInput.fill(customPattern);
     await expectJobEvents(page, 'ADM-5', ['user_job_started']);
-    const savePattern = page.getByRole('button', { name: 'Save pattern' });
+    const savePattern = page.getByRole('button', { name: 'Save changes' });
     await expect(savePattern).toBeEnabled();
     await savePattern.click();
-    await expect(visibleToast(page, 'Project number pattern updated')).toBeVisible({ timeout: 15_000 });
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 15_000 });
     await expectJobEvents(page, 'ADM-5', ['user_job_started', 'user_job_done']);
     await page.reload();
     await expect(page.getByRole('textbox', { name: 'Project number pattern' })).toHaveValue(customPattern, { timeout: 15_000 });
@@ -88,17 +88,17 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
     }
     // The org-wide setting is shared by every test; always restore its original effective value.
     await login(page, 'admin@acme.test');
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#org-project-number-pattern');
     await expect(page.getByTestId('administration-panel-projects')).toBeVisible();
     const restoreInput = page.getByRole('textbox', { name: 'Project number pattern' });
     await expect(restoreInput).toBeVisible({ timeout: 15_000 });
     const currentPattern = await restoreInput.inputValue();
     if (currentPattern !== originalPattern) {
       await restoreInput.fill(originalPattern);
-      const restoreButton = page.getByRole('button', { name: 'Save pattern' });
+      const restoreButton = page.getByRole('button', { name: 'Save changes' });
       await expect(restoreButton).toBeEnabled();
       await restoreButton.click();
-      await expect(visibleToast(page, 'Project number pattern updated')).toBeVisible({ timeout: 15_000 });
+      await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 15_000 });
       await page.reload();
     }
     await expect(page.getByRole('textbox', { name: 'Project number pattern' })).toHaveValue(originalPattern, { timeout: 15_000 });
