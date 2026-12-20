@@ -291,6 +291,9 @@
     "material": "Material and stock",
     "invoice": "Supplier invoices",
     "claims": "Expense claims",
-    "other": "Other cost"
+    "other": "Other cost",
+    "over": "Over plan",
+    "near": "Near limit",
+    "within": "Within plan"
   }
 }

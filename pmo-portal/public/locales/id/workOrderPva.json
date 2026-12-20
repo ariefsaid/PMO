@@ -291,6 +291,9 @@
     "material": "Material dan stok",
     "invoice": "Invoice supplier",
     "claims": "Klaim biaya",
-    "other": "Biaya lainnya"
+    "other": "Biaya lainnya",
+    "over": "Melebihi rencana",
+    "near": "Mendekati batas",
+    "within": "Sesuai rencana"
   }
 }

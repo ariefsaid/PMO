@@ -9,7 +9,7 @@ import enPva from '../../public/locales/en/workOrderPva.json';
 import { formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine } from '@/src/lib/workOrderPlanVsActual';
-import { PlanVsActualSection } from './PlanVsActualSection';
+import { PlanVsActualSection, CategoryBreakdown } from './PlanVsActualSection';
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 
@@ -114,5 +114,26 @@ describe('category breakdown', () => {
     expect(rows[1].textContent).toContain('Direct cost');
     expect(rows[2].textContent).toContain('No plan');
     expect(rows[2].textContent).toContain('Unknown');
+  });
+});
+
+
+describe('CategoryBreakdown renderer', () => {
+  it('renders planned and unknown categories in severity order with only the worst highlighted', () => {
+    render(<CategoryBreakdown currency="IDR" directPlan="100.00" directActual="250.00" rows={[
+      { id: 'labour', plan: '100.00', actual: '89.99' },
+      { id: 'material', plan: '100.00', actual: '90.00' },
+      { id: 'equipment', plan: null, actual: '20.00' },
+      { id: 'invoice', plan: '100.00', actual: '100.00' },
+    ]} />);
+    const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
+    expect(rows.slice(2).map((r) => r.getAttribute('data-testid'))).toEqual(['wo-category-invoice', 'wo-category-equipment', 'wo-category-material', 'wo-category-labour']);
+    expect(rows[2].textContent).toContain('Over plan');
+    expect(rows[2].querySelector('.text-destructive')).toBeTruthy();
+    expect(rows.slice(3).every((r) => !r.querySelector('.text-destructive'))).toBe(true);
+    expect(rows[3].textContent).toContain('Unknown');
+    expect(rows[3].textContent).toContain('No plan');
+    expect(rows[4].textContent).toContain('Near limit');
+    expect(rows[5].textContent).toContain('Within plan');
   });
 });
