@@ -35,7 +35,7 @@ import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
 import { clientPassLabel, clientPassVariant } from './clientPass';
 import { fromIso, monthStart } from './equipmentWeek';
 
-import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
 type T = ReturnType<typeof useTranslation>['t'];
 const rangeFor = (today: string) => ({ from: monthStart(today, -11), to: today });
@@ -228,6 +228,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
         {!q.isPending && !q.isError && q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] text-sm">{t('equipment:usage.partialTotals', 'Only some monthly totals are shown.')}</p>}
         {!q.isPending && !q.isError && q.data && rows.length > 0 && <ExpandableBreakdown
           title={t('equipment:usage.byMonth', 'Usage by month')} itemLabel={t('equipment:allocations.project', 'Project')}
+          categoryQuantity={<BreakdownQuantity complete={!q.data.truncated} rows={rows.map((r) => ({ unit: r.unit ? unitLabel(t, r.unit) : '', value: r.work_units }))} />}
           quantityLabel={t('equipment:usage.kindWork', 'Work')} showAllLabel={t('equipment:usage.showAllRecords', 'Show all visible records')}
           items={rows.map((r) => ({
             key: `${r.project_id}|${r.month}|${r.unit}`,

@@ -70,6 +70,7 @@ test('JOB-PC7 engineer generates a work order consumable plan from usage standar
     await expect(itemRow).toContainText('From standards');
 
     const breakdown = plan.getByTestId('consumable-breakdown');
+    await expect(breakdown.getByRole('row', { name: /Consumable request activity/ })).toContainText('0');
     await breakdown.getByRole('button', { name: 'Consumable request activity' }).click();
     await breakdown.getByRole('button', { name: new RegExp(item.name) }).click();
     await expect(breakdown.getByText(/Visible requests are partial/)).toBeVisible();

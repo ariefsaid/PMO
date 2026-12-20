@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { BreakdownQuantity, breakdownTotals, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { useProjectConsumption, useStockLedger } from '@/src/hooks/useStock';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
@@ -83,6 +83,7 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
     });
   })();
   const showValue = maySeePrices && (r?.months ?? []).some((m: ConsumptionMonthRow) => m.netValue !== undefined);
+  const categoryValue = showValue ? breakdownTotals((r?.months ?? []).map((month) => ({ unit: currency, value: month.netValue }))) : null;
   const empty = !reversed && r && r.months.length === 0 && r.allowances.length === 0 && r.unplanned.length === 0;
 
   const allowanceColumns: Column<ConsumptionAllowanceRow>[] = [
@@ -150,7 +151,9 @@ const ConsumptionReport: React.FC<{ projectId: string }> = ({ projectId }) => {
           )}
 
           {r.months.length > 0 && <ExpandableBreakdown title={t('consumption.activity', 'Material activity')}
+            categoryQuantity={<BreakdownQuantity rows={r.months.map((month) => ({ unit: month.unitCode, value: month.netConsumed }))} />}
             itemLabel={t('consumption.columns.item')} quantityLabel={t('consumption.columns.net')}
+            categoryActual={showValue ? categoryValue?.[0] ? formatStockValue(categoryValue[0].value, currency, loc) : '—' : undefined}
             actualLabel={showValue ? t('consumption.columns.value') : undefined} showAllLabel={t('consumption.activityMore', 'Show more movements')}
             testId="project-material-breakdown" items={r.months.map((month) => ({
               key: `${month.month}:${month.boqItemId}:${month.itemId}`, label: `${monthLabel(month.month)} · ${month.itemCode} · ${month.itemName} · ${month.boqItemCode} · ${month.boqDescription}`,

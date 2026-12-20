@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { usePriorRequests } from '@/src/hooks/useMaterialRequests';
 import { formatDay } from '@/src/lib/format';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -189,6 +189,7 @@ export const ConsumablePlanSection: React.FC<Props> = ({ workOrderId, workOrderS
       </ul>
       {(p.lines.length > 0 || p.unplanned.length > 0) && <ExpandableBreakdown
         title={t('plan.activity', 'Consumable request activity')} itemLabel={t('plan.col.item', 'Item')}
+        categoryQuantity={<BreakdownQuantity rows={[...p.lines, ...p.unplanned].map((line) => ({ unit: line.unitCode, value: line.priorQty }))} />}
         quantityLabel={t('plan.col.requested', 'Requested')} showAllLabel={t('plan.activityShowAll', 'Show all requests')}
         testId="consumable-breakdown" items={[...p.lines, ...p.unplanned].map((line) => ({
           key: line.itemId, label: `${line.itemCode} · ${line.itemName} (${line.unitCode})`, quantity: `${qty(line.priorQty)} ${line.unitCode}`,

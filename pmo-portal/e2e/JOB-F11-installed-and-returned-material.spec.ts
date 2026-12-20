@@ -49,6 +49,7 @@ test('JOB-F11 50 issued and 10 returned leaves 10 in the warehouse and 40 used',
   await expect(byMonth.getByRole('cell').nth(4)).toHaveText(/^10$/);
   await expect(byMonth.getByRole('cell').nth(5)).toHaveText(/^40\s+\S+$/);
   const activity = page.getByTestId('project-material-breakdown');
+  await expect(activity.getByRole('row', { name: /Material activity/ })).toContainText(/\d/);
   await activity.getByRole('button', { name: 'Material activity' }).click();
   await activity.getByRole('button', { name: new RegExp(`${item.code}.*${work.item_code}`) }).click();
   await expect(activity.getByText(/visible stock movements/)).toBeVisible();

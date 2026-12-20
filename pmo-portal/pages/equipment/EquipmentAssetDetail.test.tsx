@@ -78,12 +78,43 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     h.end = vi.fn().mockResolvedValue(undefined);
   });
 
+  it('keeps monthly work in hours and days separate in the collapsed category', () => {
+    h.totals = ok({ rows: [
+      { project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' },
+      { project_id: 'pj2', month: '2026-10-01', work_units: 2, unit: 'days' },
+    ], truncated: false });
+    renderPage();
+    const category = within(screen.getByRole('region', { name: 'Usage' })).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('6 hours');
+    expect(category).toHaveTextContent('2 days');
+  });
+
+  it('does not turn an unknown monthly figure into zero or a partial sum', () => {
+    h.totals = ok({ rows: [
+      { project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' },
+      { project_id: 'pj2', month: '2026-10-01', work_units: null, unit: 'hours' },
+    ], truncated: false });
+    renderPage();
+    const category = within(screen.getByRole('region', { name: 'Usage' })).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('6 hours');
+  });
+
+  it('does not present a partial monthly list as a total', () => {
+    h.totals = ok({ rows: [{ project_id: 'pj1', month: '2026-10-01', work_units: 6, unit: 'hours' }], truncated: true });
+    renderPage();
+    const usage = screen.getByRole('region', { name: 'Usage' });
+    const category = within(usage).getByRole('row', { name: /Usage by month/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('6 hours');
+  });
+
   it('expands authoritative monthly usage and labels partial source records', async () => {
     renderPage();
     const usage = screen.getByRole('region', { name: 'Usage' });
     const user = userEvent.setup();
     await user.click(within(usage).getByRole('button', { name: 'Usage by month' }));
-    expect(within(usage).getByText(/6 hours/)).toBeInTheDocument();
+    expect(within(usage).getByRole('row', { name: /EQU P1/ })).toHaveTextContent('6 hours');
     await user.click(within(usage).getByRole('button', { name: /EQU P1/ }));
     expect(within(usage).getByText(/2 hours/)).toBeInTheDocument();
     expect(within(usage).getByText(/Only some visible records are shown/)).toBeInTheDocument();

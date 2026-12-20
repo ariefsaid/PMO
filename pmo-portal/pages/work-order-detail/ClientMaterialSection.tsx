@@ -6,7 +6,7 @@ import { ImportButton } from '@/src/components/import';
 import { makeClientTakeoffImportDescriptor } from '@/src/lib/import';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -198,6 +198,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
           {rollup.items.length > 0 && <ExpandableBreakdown
             title={t('clientMaterial.activity', 'Client material activity')}
             itemLabel={t('clientMaterial.activityItem', 'Item')}
+            categoryQuantity={<BreakdownQuantity rows={rollup.items.map((item) => ({ unit: item.unit, value: item.collected }))} />}
             quantityLabel={t('clientMaterial.collected', 'Collected')}
             showAllLabel={t('clientMaterial.showAllActivity', 'Show all activity')}
             testId="client-material-breakdown"

@@ -202,6 +202,9 @@ describe('ClientMaterialSection', () => {
   it('keeps item units separate and exposes activity beyond the first four lines', async () => {
     h.query = ok({ ...HAND, lines: [LINE, { ...LINE, id: 'l2', unit: 'KG', requestedQuantity: '40', takeoffQuantity: '40' }], events: [...HAND.events, ev('reserved', '1'), ev('reserved', '2')] });
     renderIt();
+    const category = within(screen.getByTestId('client-material-breakdown')).getByRole('row', { name: /Client material activity/ });
+    expect(category).toHaveTextContent('50 BAG');
+    expect(category).toHaveTextContent('0 KG');
     await userEvent.click(screen.getByRole('button', { name: 'Client material activity' }));
     const breakdown = within(screen.getByTestId('client-material-breakdown'));
     expect(breakdown.getByRole('button', { name: /Cement.*KG/ })).toBeVisible();

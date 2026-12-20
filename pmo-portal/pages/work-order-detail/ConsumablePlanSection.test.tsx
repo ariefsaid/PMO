@@ -44,6 +44,14 @@ beforeEach(async () => {
 });
 
 describe('consumable plan section (#2577)', () => {
+  it('shows requested quantities by unit before opening the category', () => {
+    h.plan = q(plan({ lines: [line(), line({ itemId: 'gas', itemCode: 'GAS', unitCode: 'L', priorQty: '2.000' })] }));
+    renderSection();
+    const category = within(screen.getByTestId('consumable-breakdown')).getByRole('row', { name: /Consumable request activity/ });
+    expect(category).toHaveTextContent('3 KG');
+    expect(category).toHaveTextContent('2 L');
+  });
+
   it('opens the dated requests and labels their partial coverage', async () => {
     renderSection();
     await userEvent.click(screen.getByRole('button', { name: 'Consumable request activity' }));

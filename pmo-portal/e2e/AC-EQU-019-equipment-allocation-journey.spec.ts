@@ -120,6 +120,7 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   await signIn(page, 'finance@acme.test');
   await page.goto(`/equipment/assets/${assetId}`);
   const usage = page.getByRole('region', { name: 'Usage', exact: true });
+  await expect(usage.getByRole('row', { name: /Usage by month/ })).toContainText('8 hours');
   await usage.getByRole('button', { name: 'Usage by month' }).click();
   const projectUsage = usage.getByRole('row', { name: new RegExp(`${run} A`) });
   await expect(projectUsage).toContainText('6 hours');

@@ -40,6 +40,18 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe('WorkOrderStockBalance', () => {
+  it('shows balances by unit while movement detail is restricted', async () => {
+    h.data = [row(), row({ itemId: 'j', unitCode: 'kg', onSiteQty: '3' })]; h.mayCreate = false;
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    const category = within(screen.getByTestId('wo-stock-breakdown')).getByRole('row', { name: /siteWork.balance.activity/ });
+    expect(category).toHaveTextContent('2 pc');
+    expect(category).toHaveTextContent('3 kg');
+    await userEvent.click(within(category).getByRole('button'));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*pc/ }));
+    expect(screen.getByText('siteWork.balance.activityUnavailable')).toBeVisible();
+    h.mayCreate = true;
+  });
+
   it('opens dated mixed movements without hiding the authoritative balance', async () => {
     h.data = [row()];
     h.movements = { data: [{ id: 'a', occurredOn: '2026-11-20', kind: 'transfer', quantity: '6', documentNumber: 'ST-1' }, { id: 'b', occurredOn: '2026-11-21', kind: 'issue', quantity: '-2', documentNumber: 'SI-2' }], isPending: false, isError: false };

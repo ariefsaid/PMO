@@ -11,7 +11,7 @@ import { FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
-import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { formatDay } from '@/src/lib/format';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
@@ -238,6 +238,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
       )}
       {ownership === 'pmo' && !q.isLoading && !hold.failed && ledgerRows.length > 0 && <ExpandableBreakdown
         title={t('siteWork.balance.activity')} itemLabel={t('siteWork.balance.item')} quantityLabel={t('siteWork.balance.onSite')}
+        categoryQuantity={<BreakdownQuantity rows={ledgerRows.map((row) => ({ unit: row.unitCode, value: row.onSiteQty }))} />}
         showAllLabel={t('siteWork.balance.showAllActivity')} testId="wo-stock-breakdown"
         items={ledgerRows.map((row) => ({ key: `${row.itemId}:${row.unitCode}:${row.warehouseId}`, label: `${row.itemName} · ${row.warehouseCode} (${row.unitCode})`,
           quantity: qty(row.onSiteQty, row.unitCode), detail: may('view', 'stockDocument') ? <MovementDetails workOrderId={workOrderId} row={row} /> : t('siteWork.balance.activityUnavailable') }))} />}

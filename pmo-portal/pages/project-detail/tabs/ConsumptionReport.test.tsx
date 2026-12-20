@@ -42,6 +42,35 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => { vi.clearAllMocks(); visibility.maySee = true; ledger.mockReturnValue({ data: { pages: [{ rows: [{ id: 'l1', documentId: 'doc1', kind: 'issue', documentNumber: 'ST-1', occurredOn: '2026-11-20', qtyDelta: '-22', unitCode: 'bag', actorName: 'Kai Keeper' }], nextBeforeSeq: null }] }, isPending: false, isError: false, hasNextPage: false }); });
 
 describe('Project consumption report', () => {
+  it('shows unit-separated authoritative figures while collapsed without exposing restricted prices', async () => {
+    visibility.maySee = false;
+    consumption.report.mockResolvedValue(report({ months: [
+      { ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [], netValue: '12345' },
+      { ...key('w2', 'reb'), unitCode: 'kg', month: '2026-11-01', issued: '3', returned: '0', netConsumed: '3', issuedBy: [], netValue: '400' },
+    ] }));
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    const category = within(breakdown).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent('2 bag');
+    expect(category).toHaveTextContent('3 kg');
+    expect(category).not.toHaveTextContent(/12[.,]?345/);
+    expect(ledger).not.toHaveBeenCalled();
+  });
+
+  it('shows a complete value total but marks a partially withheld total unknown', async () => {
+    const base = { ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [] };
+    consumption.report.mockResolvedValue(report({ months: [{ ...base, netValue: '100.25' }, { ...base, itemId: 'other', netValue: '20.75' }] }));
+    const view = renderIt();
+    let category = within(await screen.findByTestId('project-material-breakdown')).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent(/121/);
+    view.unmount();
+    consumption.report.mockResolvedValue(report({ months: [{ ...base, netValue: '100.25' }, { ...base, itemId: 'other' }] }));
+    renderIt();
+    category = within(await screen.findByTestId('project-material-breakdown')).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('100');
+  });
+
   it('opens a month and item to its dated movement without changing the report', async () => {
     consumption.report.mockResolvedValue(report());
     renderIt();
@@ -179,7 +208,7 @@ describe('Project consumption report', () => {
     a.unmount();
     consumption.report.mockResolvedValue(report({ months: [{ ...key('w1', 'cem'), month: '2026-10-01', issued: '1', returned: '0', netConsumed: '1', issuedBy: [], netValue: '8.50' }] }));
     renderIt();
-    expect(await screen.findByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
+    expect(within(await screen.findByRole('table', { name: 'By month' })).getByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
   });
 
   it('FR-STK-044 an RPC failure shows an error with retry and never a zero', async () => {
