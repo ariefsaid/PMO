@@ -136,17 +136,17 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   ) : null;
   const profit = statement?.currency && net !== null && !statementUnavailable ? moneyTileProps({ [statement.currency]: Math.round(net * 100) }, statement.currency) : null;
   const shownTiles = [
-    hasRevenue && (receivablesPending || receivablesError || !owed.unknown),
-    hasProcurement && (payablesRegionPending || payablesRegionError || !toPay.unknown),
-    hasRevenue && (figuresHold.pending || figuresHold.failed || Boolean(toInvoice && !toInvoice.unknown)),
-    may('view', 'financialStatements') && ((figuresHold.pending && !statementUnavailable) || figuresHold.failed || Boolean(profit && !profit.unknown)),
+    hasRevenue,
+    hasProcurement,
+    hasRevenue,
+    may('view', 'financialStatements'),
   ].filter(Boolean).length;
   const tiles = (
     <KPIRow
       aria-label={t('financeHub:hub.areas', 'Finance areas')}
       dashboardCount={shownTiles}
     >
-      {hasRevenue && <KPITile
+      {hasRevenue && <KPITile keepWhenUnknown
         icon="invoices" tone="violet" to="/finance/receivables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.receivables', 'Receivables') })}
         label={t('financeHub:hub.owed', 'Receivables')}
         value={owed.primaryValue} exactValue={owed.primaryExact} facts={owed.footerFacts}
@@ -158,7 +158,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         help={t('financeHub:hub.receivablesHint', 'Sum of known outstanding balances on open invoices, including tax. Draft and cancelled invoices are excluded.')}
         loading={receivablesPending} error={receivablesError} retrying={receivablesHold.retrying} onRetry={finance.retry}
       />}
-      {hasProcurement && <KPITile
+      {hasProcurement && <KPITile keepWhenUnknown
         icon="payments" tone="green" to="/finance/payables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.payables', 'Payables') })}
         label={t('financeHub:hub.toPay', 'Owed to suppliers')} caption={t('financeHub:hub.waitingToPay', 'unpaid')}
         value={toPay.primaryValue} exactValue={toPay.primaryExact} facts={toPay.footerFacts}
@@ -167,7 +167,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
         loading={payablesRegionPending} error={payablesRegionError} retrying={payablesHold.retrying} onRetry={finance.retry}
       />}
-      {hasRevenue && <KPITile
+      {hasRevenue && <KPITile keepWhenUnknown
         icon="clock" tone="amber" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
         label={t('financeHub:hub.doneNotYetBilled', 'Done, not yet billed')} caption={pack?.asAt ? t('financeHub:hub.through', 'through {{month}}', { month: formatMonthYearShort(pack.asAt) }) : undefined}
         value={toInvoice?.primaryValue ?? null} exactValue={toInvoice?.primaryExact} facts={toInvoice?.footerFacts}
@@ -176,7 +176,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         help={t('financeHub:hub.reportsHint', 'Earned revenue minus invoiced revenue through the latest selected month, before tax.')}
         loading={figuresHold.pending} error={figuresHold.failed} retrying={figuresHold.retrying} onRetry={retryFigures}
       />}
-      {may('view', 'financialStatements') && <KPITile
+      {may('view', 'financialStatements') && <KPITile keepWhenUnknown
         icon="grid" tone="blue" to={noAccounting && statementUnavailable && hasManagementPack ? '/finance/reports' : '/finance/statements'} linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.statements', 'Statements') })}
         label={t('financeHub:hub.netProfit', 'Net profit')} caption={statementPeriod ? formatMonthYearShort(statementPeriod) : undefined}
         value={profit?.primaryValue ?? null} exactValue={profit?.primaryExact} facts={profit?.footerFacts}
@@ -257,7 +257,6 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     <DashboardPage
       figuresLabel={t('financeHub:hub.areas', 'Finance areas')}
       tiles={[]}
-      figureBand={<div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>}
       header={<><PageHeader
         title={t('financeHub:hub.title', 'Finance')}
         subtitleLine={<FigureHiddenLine compact />}
@@ -277,19 +276,20 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       {firstContentPainted && deferredAccounting}
 </>}
     >
-        {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
-        <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div data-testid="finance-hub-first-row">
           <div className="min-w-0 space-y-[var(--space-panel-gap)]">
             {waitingForYou}
             {attention}
           </div>
-          <div className="min-w-0 space-y-[var(--space-panel-gap)]">
-            {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} />}>
-              <FinanceRevenueTrend today={finance.today} enabled actions={billingLinks} />
-            </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} actions={billingLinks} /> : billingLinks && <Card><CardHead actions={billingLinks}>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead></Card>}
-            {ageings}
-          </div>
         </div>
+        <div data-first-content={figures.isPending ? 'pending' : 'ready'}>{tiles}</div>
+        <div className="min-w-0 space-y-[var(--space-panel-gap)]">
+            {hasRevenue && firstContentPainted ? <React.Suspense fallback={<FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} />}>
+              <FinanceRevenueTrend today={finance.today} enabled />
+            </React.Suspense> : hasRevenue ? <FinanceRevenueTrendFallback title={t('dashboard:home.financeRevenueTrend', 'Invoiced and collected · 6 months')} /> : null}
+            {ageings}
+        </div>
+        {billingLinks && <Card><CardHead>{t('financeHub:hub.billingAndWork', 'Billing and work')}</CardHead><CardPad>{billingLinks}</CardPad></Card>}
         {firstContentPainted && <SetupWorkflowSetting />}
     </DashboardPage>
     </FigureScope>
