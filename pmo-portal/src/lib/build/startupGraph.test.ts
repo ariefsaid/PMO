@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStartupModule, startupGraph, startupModules } from './startupGraph';
+import { isRouteTableModule, isStartupModule, routeTableModules, startupGraph, startupModules } from './startupGraph';
 import { codeSplittingGroups } from './vendorChunk';
 
 type Info = { importedIds: string[] };
@@ -32,5 +32,20 @@ describe('#3428 startup graph', () => {
     expect(startup.name).toBe('app-startup');
     run({ '/app/startupApp.tsx': { importedIds: [] } });
     expect(startup.test?.('/app/startupApp.tsx')).toBe(true);
+  });
+
+  it('#3617 groups the route table graph apart from the startup graph and the packages', () => {
+    run({
+      '/app/startupApp.tsx': { importedIds: ['/app/App.tsx'] },
+      '/app/App.tsx': { importedIds: [] }, // reaches appRoutes only by import()
+      '/app/appRoutes.tsx': { importedIds: ['/app/App.tsx', '/app/routePreload.ts', '/x/node_modules/react/index.js'] },
+      '/app/routePreload.ts': { importedIds: [] },
+      '/x/node_modules/react/index.js': { importedIds: [] },
+    });
+    expect([...routeTableModules].sort()).toEqual(['/app/appRoutes.tsx', '/app/routePreload.ts']);
+    expect(isRouteTableModule('/app/App.tsx')).toBe(false);
+    const routes = codeSplittingGroups()[3];
+    expect(routes.name).toBe('app-routes');
+    expect(routes.test?.('/app/routePreload.ts')).toBe(true);
   });
 });

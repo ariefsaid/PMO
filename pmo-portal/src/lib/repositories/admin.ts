@@ -2,7 +2,6 @@
 import { listProjectManagers, listOrgProfiles } from '@/src/lib/db/profiles';
 import { listSpendApprovers, addSpendApprover, removeSpendApprover } from '@/src/lib/db/spendApprovers';
 import { listUsers, listUsersPage, countActiveAdminsByOrg, findUserPage, listManagerChoices, updateUserRole, assignUserManager, inviteUser, setUserStatus } from '@/src/lib/db/adminUsers';
-import { isOperator } from '@/src/lib/db/operators';
 import {
   getOrgUsageSummary,
   getOperatorUsageSummary,
@@ -61,7 +60,7 @@ import {
   setOrgSetupWorkflowsEnabled,
 } from '@/src/lib/db/orgs';
 import { wrap } from './repositoryErrors';
-import type { CreditsRepository, OperatorRepository, OrgFeatureRepository, OrgSettingsRepository, ProfileRepository, UsageRepository, UserViewRepository } from './contracts/admin';
+import type { CreditsRepository, OrgFeatureRepository, OrgSettingsRepository, ProfileRepository, UsageRepository, UserViewRepository } from './contracts/admin';
 
 export const profileRepository: ProfileRepository = {
   listProjectManagers: () => wrap(() => listProjectManagers()),
@@ -77,9 +76,7 @@ export const profileRepository: ProfileRepository = {
   setUserStatus: (input) => wrap(() => setUserStatus(input)),
 };
 
-export const operatorRepository: OperatorRepository = {
-  isOperator: () => wrap(() => isOperator()),
-};
+export { operatorRepository } from './operator';
 
 export const usageRepository: UsageRepository = {
   getOrgUsageSummary: () => wrap(() => getOrgUsageSummary()),

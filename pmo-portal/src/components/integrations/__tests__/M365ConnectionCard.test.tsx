@@ -67,7 +67,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
 }));
 
 import { M365ConnectionCard } from '../M365ConnectionCard';
-import { appRouteConfig } from '@/App';
+import { appRouteConfig } from '@/appRoutes';
 import { RequireAuth } from '@/src/auth/RequireAuth';
 import { RequireInviteAccepted } from '@/src/auth/RequireInviteAccepted';
 import { describeM365Error } from '@/src/lib/m365/connectClient';
