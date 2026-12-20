@@ -258,6 +258,16 @@ describe('WorkOrderDetail', () => {
     expect(link).toHaveAttribute('href', '/projects/p1/orders?wo=w1');
   });
 
+  it('opens and closes the work order history in one drawer', async () => {
+    await renderPage();
+    expect(historyCalls).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'History' }));
+    expect(await screen.findByRole('dialog', { name: 'History' })).toBeVisible();
+    await waitFor(() => expect(historyCalls).toHaveBeenCalledWith(expect.objectContaining({ entityType: 'work_order', entityId: 'w1' })));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'History' })).not.toBeInTheDocument());
+  });
+
   it('does not read cancellation history for a non-cancelled order', async () => {
     await renderPage();
     expect(historyCalls).not.toHaveBeenCalled();

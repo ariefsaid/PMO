@@ -7,6 +7,7 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
+import { Drawer } from '@/src/components/templates/Drawer';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -46,6 +47,8 @@ import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
 import { WorkOrderCancellation } from './work-order-detail/WorkOrderCancellation';
+
+const WorkOrderHistory = React.lazy(() => import('@/src/components/history/RecordHistory').then((module) => ({ default: module.RecordHistory })));
 
 // Each section waits for its own code. One shared boundary swapped the whole area for a skeleton every time a
 // late section started loading, which shrank the page and threw the reader back to the top.
@@ -116,6 +119,7 @@ const resolveArea = (raw: string | undefined): Area | null => {
  */
 const WorkOrderDetail: React.FC = () => {
   const { t } = useTranslation(['workOrders', 'waitingList']);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const { id, area: areaParam } = useParams<{ id: string; area?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -384,6 +388,9 @@ const WorkOrderDetail: React.FC = () => {
   );
   return (
     <>
+      {historyOpen && <Drawer open title={t('history.title', 'History')} onClose={() => setHistoryOpen(false)}>
+        <React.Suspense fallback={<ListState variant="loading" />}><WorkOrderHistory entityType="work_order" entityId={row.id} activity hideAmounts={typeof window === 'undefined' || !maySeePrices} /></React.Suspense>
+      </Drawer>}
       <AreaHelpProvider>{(help, notes) => (<>
       <RecordShell<Area>
         parentInBreadcrumb
@@ -402,6 +409,7 @@ const WorkOrderDetail: React.FC = () => {
               <span>{row.wo_number ?? t('notNumbered', 'Not yet numbered')}</span>
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
+            holderEnd={<button type="button" className="touch-target font-medium text-primary-text hover:underline" onClick={() => setHistoryOpen(true)}>{t('history.title', 'History')}</button>}
             holder={row.status === 'Issued' ? <p data-testid="wo-issued-holder">{issuedHolder}</p> : issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
             primaryAction={decision.primaryAction}
             menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}

@@ -30,6 +30,12 @@ test('an engineer reads the work order header without a hidden price', async ({ 
     await expect(header.getByTestId('wo-order-value')).toHaveCount(0);
     await expect(header).not.toContainText('150,000');
     await expect(header.getByTestId('record-header-details-toggle')).toHaveCount(0);
+    await header.getByRole('button', { name: 'History' }).click();
+    const history = page.getByRole('dialog', { name: 'History' });
+    await expect(history.getByTestId('history-event').first()).toBeVisible();
+    for (const button of await history.getByRole('button', { name: 'View details' }).all()) await button.click();
+    await expect(history).not.toContainText('150,000');
+    await expect(history).not.toContainText('150000');
   } finally {
     removeJobOrganization(orgId);
     await engineer?.remove();

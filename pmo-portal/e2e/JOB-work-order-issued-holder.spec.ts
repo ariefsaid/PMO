@@ -20,6 +20,11 @@ test('a project manager reads the issued work order holder and next step', async
     const line = page.getByTestId('record-header').getByTestId('wo-issued-holder');
     await expect(line).toContainText(`${run}-engineer`);
     await expect(line).toContainText('Next: complete close-out checks.');
+    await page.getByTestId('record-header').getByRole('button', { name: 'History' }).click();
+    const history = page.getByRole('dialog', { name: 'History' });
+    await expect(history.getByTestId('history-event').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(history).toBeHidden();
     await page.goto(`/work-orders/${orderIds[1]}`);
     await expect(line).toContainText(`${run}-manager`);
     await expect(line).toContainText('Next: complete close-out checks.');
