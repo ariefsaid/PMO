@@ -37,28 +37,37 @@ const NonWorkingDatesCard: React.FC = () => {
   const editing = Boolean(date || label);
   const count = additions.length + removals.length + Number(editing);
   const clearInput = () => { setDate(''); setLabel(''); setTried(false); setError(undefined); };
-  const shared = useSettingsSaveEntry(on ? {
-    dirty: count > 0, count, invalid: editing || q.isError || q.isPending,
+  const shared = useSettingsSaveEntry(on || count > 0 ? {
+    dirty: count > 0, count, invalid: !on || editing || q.isError || q.isPending,
     busy: m.add.isPending || m.remove.isPending,
     reset: () => { clearInput(); setAdditions([]); setRemovals([]); setRemoving(null); },
     save: async () => {
+      if (!on) return;
       setError(undefined);
       try {
         for (const item of additions) {
+          // Adding an existing day is a no-op. Only delete first for an explicit replacement.
+          if (removals.includes(item.date)) {
+            await m.remove.mutateAsync({ date: item.date });
+            setRemovals(days => days.filter(day => day !== item.date));
+          }
           await m.add.mutateAsync(item);
           setAdditions(rows => rows.filter(row => row.date !== item.date));
         }
         for (const day of removals) {
+          if (additions.some(item => item.date === day)) continue;
           await m.remove.mutateAsync({ date: day });
           setRemovals(days => days.filter(value => value !== day));
         }
       } catch (err) { fail(err); throw err; }
     },
   } : null);
-  if (!on) return null;
+  if (!on) return shared && count > 0
+    ? <p role="alert">{t('nonWorking.unavailable', 'Non-working dates are unavailable. Reset to discard your changes or wait for access to return.')}</p>
+    : null;
   const rows = new Map((q.data ?? []).map(row => [row.date, row]));
-  for (const item of additions) rows.set(item.date, item);
   for (const day of removals) rows.delete(day);
+  for (const item of additions) rows.set(item.date, item);
   const visible = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 
   const dateMissing = !/^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -72,7 +81,7 @@ const NonWorkingDatesCard: React.FC = () => {
         setError(t('nonWorking.duplicate', 'This date is already on the list.'));
         return;
       }
-      if (removals.includes(date)) setRemovals(days => days.filter(day => day !== date));
+      if (removals.includes(date) && (q.data?.find(row => row.date === date)?.label ?? '') === label) setRemovals(days => days.filter(day => day !== date));
       else setAdditions(items => [...items, { date, label }]);
       clearInput();
       return;

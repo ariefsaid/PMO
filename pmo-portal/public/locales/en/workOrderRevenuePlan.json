@@ -107,6 +107,7 @@
     "total": "Total ({{currency}}, work orders with a target)"
   },
   "nonWorking": {
+    "unavailable": "Non-working dates are unavailable. Reset to discard your changes or wait for access to return.",
     "duplicate": "This date is already on the list.",
     "stage": "Add the date to the list or clear both fields before saving.",
     "title": "Non-working dates",
