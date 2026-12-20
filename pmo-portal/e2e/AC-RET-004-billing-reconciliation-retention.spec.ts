@@ -172,10 +172,14 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   // A Draft bills no work yet.
   expect(await billedWork(page)).toBe('0');
 
-  // The claim's author cannot approve; a second person — an Admin — reads it on the Approvals queue and does.
+  // The claim's author cannot approve; a second person — an Admin — selects it from the unified Approvals queue and approves it.
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(`${tag} Client`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} Client` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const preview = page.getByTestId('approvals-preview-region');
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   await item.getByRole('button', { name: new RegExp(`(?:Show invoice details for|Tampilkan detail faktur untuk|Tampilkan detail invoice untuk) ${tag} Client`, 'i') }).click();
@@ -183,7 +187,7 @@ test('AC-RET-004 reconciliation follows a claim and Finance manages retention re
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?222[.,]000/i);
   await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click();
-  await expect(item).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
   // Billed work moves once, to the claim's 200,000.
   await signIn(page, 'finance@acme.test');

@@ -429,10 +429,16 @@ test('AC-IMP-090 the project approver cannot decide an out-of-plan claim', async
   const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
   // The project approver is not in the senior route: no Approve. The senior approver (Admin) decides it.
   await signIn(page, 'exec@acme.test');
-  await page.goto('/approvals');
+  await page.goto(`/approvals?q=${encodeURIComponent(`${tag} out of plan`)}`);
   await expect(page).toHaveURL(/\/approvals/);
-  await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(`${tag} out of plan`)).toHaveCount(0); // the project approver's inbox does not list it
+  await expect(
+    page.getByTestId('approvals-caught-up').or(page.getByTestId('approvals-queue-region')),
+  ).toBeVisible({ timeout: 15_000 });
+  const waitingCount = page.getByTestId('approvals-waiting-count');
+  if (await waitingCount.isVisible()) {
+    await expect(waitingCount).not.toHaveText('—', { timeout: 15_000 });
+  }
+  await expect(page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` })).toHaveCount(0); // the project approver's inbox does not list it
   await page.goto(claimUrl);
   await expect(page.getByTestId('imprest-exception-note')).toContainText('Out of plan', {
     timeout: 15_000,
@@ -445,8 +451,11 @@ test('AC-IMP-090 the senior approver discovers and decides the out-of-plan claim
 }) => {
   const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const inboxRow = page.locator('li', { hasText: `${tag} out of plan` });
+  await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(`${tag} out of plan`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const inboxRow = page.getByTestId('approvals-preview-region').locator('li', { hasText: `${tag} out of plan` });
   await expect(inboxRow).toContainText('Out of plan', { timeout: 15_000 }); // the deciding inbox lists it, tagged
   await page.goto(claimUrl);
   await page.getByRole('button', { name: /^(Approve|Setujui)$/ }).click();

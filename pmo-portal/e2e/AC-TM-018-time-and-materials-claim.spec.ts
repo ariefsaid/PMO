@@ -340,7 +340,7 @@ test('AC-TM-018 the line manager reads and approves the submitted week', async (
   expect(submitted.data.status).toBe('Submitted');
 
   await login(page, MANAGER_EMAIL);
-  await page.goto('/approvals?scope=timesheets');
+  await page.goto(`/approvals?scope=timesheets&q=${encodeURIComponent(projectName)}`);
   await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
   const approvalQueue = page.getByRole('region', { name: 'Approvals queue' });
   const approvalItem = approvalQueue
@@ -530,11 +530,14 @@ test('AC-TM-018 Finance drafts the signed-off claim invoice in PMO', async ({ pa
 test('AC-TM-018 a second person approves the claim invoice after reading its lines', async ({ page }) => {
   const billingUrl = `/projects/${projectId}/billing`;
   await prepareTmJourney('invoiced', { projectId, engineerId, weekStart, documentId, itemCode });
-  // A second person approves it from the Approvals queue, after reading the lines; the claim row then shows the invoice number.
+  // A second person selects it from the unified Approvals queue and approves it in preview, after reading the lines; the claim row then shows the invoice number.
   const clientName = `${projectName.replace('Time materials ', '')} Client`;
   await login(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const invoiceQueue = page.getByRole('region', { name: 'Customer invoices awaiting you' });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(clientName)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: clientName });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const invoiceQueue = page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Customer invoices awaiting you' });
   const invoiceItem = invoiceQueue.getByRole('listitem').filter({ hasText: clientName });
   await expect(invoiceItem).toBeVisible({ timeout: 15_000 });
   await invoiceItem.getByRole('button', { name: new RegExp(`Show invoice details for ${clientName}`, 'i') }).click();
@@ -543,7 +546,7 @@ test('AC-TM-018 a second person approves the claim invoice after reading its lin
   await expect(invoiceLines).toContainText(new RegExp(`${HOURS}.*50[,.]000`));
   await invoiceItem.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('button', { name: 'Approve invoice' }).click();
-  await expect(invoiceItem).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
   await page.goto(billingUrl);
   await expect(page.locator('section[aria-labelledby="tm-claims-heading"]')).toContainText(/Invoiced · INV-\d{10}/, { timeout: 20_000 });

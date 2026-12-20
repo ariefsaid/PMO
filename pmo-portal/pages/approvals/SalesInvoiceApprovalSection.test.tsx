@@ -348,4 +348,26 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     expect(await findToastAnnouncement('alert', /approver must differ from author/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Customer invoices awaiting you' })).toHaveTextContent('Site survey');
   });
+
+  it('selectedInvoiceId isolates a single draft when multiple drafts are awaiting approval', () => {
+    h.data = [
+      draft({ id: 'si-n1', customer_name: 'Acme Energy' }),
+      draft({ id: 'si-n2', customer_name: 'Borealis Marine' }),
+    ];
+    render(
+      <FinanceI18nTestProvider>
+        <ImpersonationProvider realRole="Finance">
+          <MemoryRouter>
+            <ToastProvider>
+              <SalesInvoiceApprovalSection selectedInvoiceId="si-n2" />
+            </ToastProvider>
+          </MemoryRouter>
+        </ImpersonationProvider>
+      </FinanceI18nTestProvider>,
+    );
+    const section = screen.getByRole('region', { name: 'Customer invoices awaiting you' });
+    expect(section).toHaveTextContent('Customer invoices awaiting you (1)');
+    expect(section).toHaveTextContent('Borealis Marine');
+    expect(section).not.toHaveTextContent('Acme Energy');
+  });
 });
