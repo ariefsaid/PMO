@@ -23,3 +23,22 @@ export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string =>
     case 'projects-issues': return t('administration:adminShell.settingsGroups.projectsIssues', 'Issues');
   }
 };
+
+/** Historic setting anchors keep their original URLs and select the section that owns them. */
+const LEGACY_ANCHORS: Partial<Record<SettingsGroupId, readonly string[]>> = {
+  'accounting-tax': ['org-tax-default', 'org-tax-default-select', 'org-fiscal-year', 'org-fiscal-year-heading', 'org-fiscal-year-select', 'withholding-account-heading', 'vendor-tax-accounts-heading', 'down-payment-item-heading'],
+  'accounting-approvals': ['spend-approvers', 'procurement-gates-heading', 'org-three-way-match', 'three-way-match-heading', 'org-claim-over-cap', 'org-claim-over-cap-heading', 'work-order-checklist'],
+  'accounting-orders': ['org-hide-prices', 'org-hide-prices-heading', 'order-roles-heading', 'po-print-settings-heading', 'payment-channels-heading', 'line-planning-heading', 'order-needed-by-heading'],
+  'accounting-posting': ['stock-issue-cost-heading', 'budget-account-map', 'expense-account-map'],
+  'projects-numbering': ['org-project-number-pattern', 'org-project-number-pattern-input', 'org-project-classification-heading', 'org-service-lines', 'org-sectors', 'stage-names', 'stage-names-heading'],
+  'projects-site': ['site-report-lists', 'site-report-lists-heading', 'daily-report-validate-roles', 'daily-report-validate-roles-heading', 'site-checkpoints', 'site-checkpoints-heading', 'safety-records', 'safety-records-heading', 'non-working-dates', 'non-working-dates-heading', 'attendance-target', 'attendance-target-heading', 'org-performance-indices'],
+  'projects-work-orders': ['revenue-plan-settings', 'revenue-plan-settings-heading', 'work-in-hand-capacity', 'work-in-hand-capacity-heading'],
+  'projects-issues': ['issue-types', 'issue-types-heading', 'issue-closing-report-settings', 'issue-closing-report-heading'],
+};
+
+export function settingsGroupForHash(section: 'accounting' | 'projects', hash: string): SettingsGroupId {
+  let anchor = hash.startsWith('#') ? hash.slice(1) : hash;
+  try { anchor = decodeURIComponent(anchor); } catch { /* A malformed legacy fragment uses the default section. */ }
+  const groups = SETTINGS_GROUPS[section]!;
+  return groups.find((group) => group === anchor || LEGACY_ANCHORS[group]?.includes(anchor)) ?? groups[0];
+}
