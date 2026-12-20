@@ -15,6 +15,7 @@ import { asOfForMonth, shiftMonth, visibleDays } from '@/src/lib/dailyTarget';
 import { buildDailyCost, DAY_CATEGORIES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import { useAreaHelp } from './useAreaHelp';
 import { RevenuePlanModal } from './RevenuePlanModal';
+import { usePlanFigureReport, type PlanFigureEntry } from './PlanFiguresContext';
 
 interface Props {
   workOrderId: string;
@@ -63,6 +64,17 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   const unreadable = shown.filter((d) => !rows.includes(d) && daily?.days[d.date] !== undefined).length;
   const quiet = shown.length - rows.length - unreadable;
   const monthLabel = formatUtcMonthYearFull(new Date(`${month}T00:00:00Z`));
+  const targetToDateLabel = t('figures.dailyTargetToDate', 'Daily target to date');
+  const targetToDateBasis = month === currentMonth ? t('figures.dailyTargetBasis', 'This month, daily targets summed') : t('figures.dailyTargetSelectedBasis', '{{month}}, daily targets summed', { month: monthLabel });
+  const monthTargetLabel = month === currentMonth ? t('figures.dailyTargetMonth', 'Daily target this month') : t('figures.dailyTargetSelected', 'Daily target in {{month}}', { month: monthLabel });
+  const monthTargetBasis = t('figures.dailyMonthBasis', 'Daily targets in {{month}}', { month: monthLabel });
+  const figureState = q.isPending ? 'loading' : q.isError ? 'error' : 'value';
+  const allowed = (q.error as { code?: string } | null)?.code !== '42501';
+  const summaryEntries: PlanFigureEntry[] = monthOnly && allowed && (q.isPending || q.isError || data) ? [
+    { key: 'targetToDate', label: targetToDateLabel, value: data?.hasTarget ? (formatTableMoney(data.mtdTarget, data.currency) ?? data.mtdTarget) : null, caption: targetToDateBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
+    { key: 'targetMonth', label: monthTargetLabel, value: data?.hasTarget ? (formatTableMoney(data.monthTarget, data.currency) ?? data.monthTarget) : null, caption: monthTargetBasis, reason: data && !data.hasTarget ? t('daily.noTarget', 'No target entered') : undefined, state: figureState },
+  ] : [];
+  const inStrip = usePlanFigureReport('daily', summaryEntries, () => void q.refetch());
 
   const nav = (
     <div className="flex items-center gap-1.5">
@@ -89,13 +101,15 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       : g.state === 'ahead' ? t('daily.ahead', '{{amount}} ahead of target', { amount: money(g.by) })
       : t('daily.onTarget', 'On target');
   };
-  const figure = (testId: string, label: string, value: React.ReactNode, caption?: React.ReactNode) => (
-    <div key={testId} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1">
+  const figure = (testId: string, label: string, value: React.ReactNode, caption?: React.ReactNode, hide = false) => (
+    <div key={testId} hidden={hide} className={hide ? 'hidden' : 'row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1'}>
       <dt className="self-end text-muted-foreground">{label}</dt>
       <dd className="self-start [overflow-wrap:anywhere]" data-testid={testId}><Figure>{value}</Figure></dd>
       {caption}
     </div>
   );
+  const targetToDateCaption = <dd className="text-muted-foreground">{targetToDateBasis}</dd>;
+  const monthTargetCaption = <dd className="text-muted-foreground">{monthTargetBasis}</dd>;
   const waiting = (d: { actual: string; pendingReports: number }) => d.pendingReports > 0 && Number(d.actual) === 0;
   const costFigure = (v: number | null | undefined) => (typeof v === 'number' ? money(toMoney(v)) : '—');
   const none = t('daily.noTarget', 'No target entered');
@@ -106,6 +120,10 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
   if (!data.hasTarget && rows.length === 0 && undated === null) {
     return (
       <RecordSection title={title} data-testid="wo-page-daily-target" actions={<>{nav}{plan && <Button variant="outline" size="sm" onClick={() => setEntering(true)}>{t('enter', 'Enter plan')}</Button>}</>}>
+        {monthOnly && <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-4 text-control">
+          {figure('wo-daily-mtd-target', targetToDateLabel, none, targetToDateCaption, inStrip)}
+          {figure('wo-daily-month-target', monthTargetLabel, none, monthTargetCaption, inStrip)}
+        </dl>}
         <div className="flex flex-wrap items-center justify-between gap-3" data-testid="wo-daily-empty">
           <p className="text-control text-muted-foreground">{t('daily.nothing', 'No target and no actual in {{month}}.', { month: monthLabel })}</p>
         </div>
@@ -135,15 +153,16 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       <RecordSection title={title} actions={nav}>
         {monthOnly ? (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-2">
-            {figure('wo-daily-mtd-target', t('daily.mtdTarget', 'Target to date'), data.hasTarget ? money(data.mtdTarget) : none)}
-            {figure('wo-daily-month-target', t('daily.monthTarget', 'Month target'), data.hasTarget ? money(data.monthTarget) : none)}
+            {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption, inStrip && monthOnly)}
+            {figure('wo-daily-month-target', monthTargetLabel, data.hasTarget ? money(data.monthTarget) : none, monthTargetCaption, inStrip && monthOnly)}
             {figure('wo-daily-projection', t('daily.projection', 'Projection to month end'),
               data.projection === null ? t('daily.projectionNone', 'Not enough working days yet') : money(data.projection),
               data.hasTarget && data.projection !== null && data.projectedGap !== null ? <p className="text-control font-normal text-muted-foreground" data-testid="wo-daily-projected-gap">{gapWords(data.projectedGap)}</p> : undefined)}
           </dl>
         ) : (
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-control sm:grid-cols-4">
-            {figure('wo-daily-mtd-target', t('daily.mtdTarget', 'Target to date'), data.hasTarget ? money(data.mtdTarget) : none)}
+            {figure('wo-daily-mtd-target', targetToDateLabel, data.hasTarget ? money(data.mtdTarget) : none, targetToDateCaption, inStrip && monthOnly)}
+            {figure('wo-daily-month-target', monthTargetLabel, data.hasTarget ? money(data.monthTarget) : none, monthTargetCaption, inStrip && monthOnly)}
             {figure('wo-daily-mtd-actual', t('daily.mtdActual', 'Actual to date'), money(data.mtdActual))}
             {figure('wo-daily-mtd-gap', t('daily.mtdGap', 'Gap to date'), data.hasTarget ? gapWords(data.mtdGap) : none)}
             {figure('wo-daily-projection', t('daily.projection', 'Projection to month end'),

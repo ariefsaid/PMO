@@ -122,5 +122,19 @@
     "loadError": "Couldn't load the non-working dates"
   },
   "asOfDate": "As of {{date}}",
-  "actualBasis": "Actual is validated daily revenue."
+  "actualBasis": "Actual is validated daily revenue.",
+  "figures": {
+    "plannedRevenueToDate": "Planned revenue to date",
+    "planScheduleAsOf": "Schedule as of {{date}}",
+    "totalPlannedRevenue": "Total planned revenue",
+    "wholeSchedule": "Entire schedule to completion",
+    "dailyTargetToDate": "Daily target to date",
+    "dailyTargetBasis": "This month, daily targets summed",
+    "dailyTargetMonth": "Daily target this month",
+    "dailyMonthBasis": "Daily targets in {{month}}",
+    "dailyTargetSelectedBasis": "{{month}}, daily targets summed",
+    "dailyTargetSelected": "Daily target in {{month}}",
+    "stripTitle": "Plan and targets",
+    "scheduleBasis": "Revenue plan to date"
+  }
 }

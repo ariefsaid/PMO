@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -120,7 +120,22 @@ vi.mock('./work-order-detail/WorkOrderDocumentActions', () => ({
   }),
 }));
 
+const providerMounts = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./work-order-detail/PlanFiguresProvider', async (original) => {
+  const { PlanFiguresProvider } = await original<typeof import('./work-order-detail/PlanFiguresProvider')>();
+  const React = await import('react');
+  return { PlanFiguresProvider: ({ children }: { children: React.ReactNode }) => {
+    const [instance] = React.useState(() => ++providerMounts.count);
+    return <PlanFiguresProvider><div data-testid="figure-provider-instance" data-instance={instance}>{children}</div></PlanFiguresProvider>;
+  } };
+});
+
 import WorkOrderDetail from './WorkOrderDetail';
+
+const RouteSwitch: React.FC = () => {
+  const navigate = useNavigate();
+  return <button onClick={() => { h.wo = q({ ...WO, id: 'w2', wo_number: 'WO-2' }); navigate('/work-orders/w2/cost'); }}>Switch work order</button>;
+};
 
 const CurrentLocation: React.FC = () => {
   const { pathname, search, hash } = useLocation();
@@ -148,8 +163,8 @@ const renderEntry = async (entry: string) => {
     <ToastProvider>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /></>} />
-          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /><RouteSwitch /></>} />
+          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /><RouteSwitch /></>} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>
@@ -953,4 +968,25 @@ it('hides the cost region while keeping its records at a linked destination', as
   expect(await screen.findByTestId('cost-group-equipment_usage')).toBeVisible();
   expect(screen.getByTestId('cost-line-own-equipment')).toBeVisible();
   expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
+});
+
+it('clears the machine filter when navigating to another work order', async () => {
+  const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+  const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
+  const entry = { ...ln('equipment_usage', 'eq1', null), reference: 'EQ-1', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null };
+  h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [entry], plans: [], split: null, restricted: false } as never) });
+  h.lines = q({ equipment_usage: [entry] });
+  h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a' });
+  await renderPage('cost');
+  await userEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+  await userEvent.click(within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button'));
+  await userEvent.click(screen.getByRole('button', { name: /View 1 lines in cost ledger/i }));
+  expect(screen.getByTestId('cost-machine-filter')).toBeVisible();
+  const instance = screen.getByTestId('figure-provider-instance').getAttribute('data-instance');
+  await userEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+  expect(screen.getByTestId('cost-machine-filter')).toBeVisible();
+  expect(screen.getByTestId('figure-provider-instance')).toHaveAttribute('data-instance', instance);
+  await userEvent.click(screen.getByRole('button', { name: 'Switch work order' }));
+  expect(screen.queryByTestId('cost-machine-filter')).toBeNull();
+  expect(screen.getByTestId('figure-provider-instance')).not.toHaveAttribute('data-instance', instance);
 });

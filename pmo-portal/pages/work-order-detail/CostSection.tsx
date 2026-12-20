@@ -5,7 +5,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { ListState } from '@/src/components/blocks/ListState';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
-import { NO_DISCIPLINE, type CostMoney, type SourceGroup } from '@/src/lib/workOrderCostView';
+import { NO_DISCIPLINE, filterCostGroupsByMachine, type CostMoney, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
   onRetry: () => void;
   /** The money read is still running: totals are not decided yet. */
   moneyPending: boolean;
+  machineFilter?: string | null;
+  onClearMachineFilter?: () => void;
 }
 
 const COMMITMENT_DEFAULTS: Record<string, string> = {
@@ -64,7 +66,7 @@ interface CostRow {
 }
 
 /** Costs (FR-WORP-021/022): lines grouped by source then discipline; a total only where the money is readable. */
-export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, groups, disciplines, isPending, isError, onRetry, moneyPending }) => {
+export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, groups, disciplines, isPending, isError, onRetry, moneyPending, machineFilter, onClearMachineFilter }) => {
   const { t } = useTranslation(['workOrders', 'workOrderPva']);
   // A stock document is not costed on the work order by design (its bill carries the cost): say which state it is in.
   const stockState = (recordId: string) => {
@@ -93,7 +95,8 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
     if (!HOURS_ONLY.includes(g.source)) return <span>{t('costs.unavailable', 'Amount unavailable')}</span>;
     return null;
   };
-  const rows: CostRow[] = groups.flatMap((g) => {
+  const visibleGroups = filterCostGroupsByMachine(groups, machineFilter, links);
+  const rows: CostRow[] = visibleGroups.flatMap((g) => {
     const groupRows: CostRow[] = [{
       key: `group-${g.source}`,
       testId: `cost-group-${g.source}`,
@@ -159,6 +162,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
   ];
   return (
     <RecordSection title={title} flush>
+      {machineFilter && <p data-testid="cost-machine-filter" className="px-4 py-2">{oneName(visibleGroups[0]?.lines[0]?.reference ?? null) ?? machineFilter} · <button type="button" className="min-h-11 text-primary-text underline" onClick={onClearMachineFilter}>{t('workOrderPva:categories.showAllCosts', 'Show all costs')}</button></p>}
       <DataTable<CostRow>
         embedded
         sortable={false}

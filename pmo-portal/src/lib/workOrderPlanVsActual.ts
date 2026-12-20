@@ -172,7 +172,7 @@ export interface DisciplineFigures {
 }
 
 export type DirectCategory = 'labour' | 'equipment' | 'material' | 'invoice' | 'claims' | 'other';
-const categoryOf = (source: FinanceCostSource): DirectCategory => {
+export const categoryOfSource = (source: FinanceCostSource): DirectCategory => {
   if (source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') return 'labour';
   if (source === 'equipment_usage') return 'equipment';
   if (source === 'vendor_bill') return 'invoice';
@@ -180,6 +180,7 @@ const categoryOf = (source: FinanceCostSource): DirectCategory => {
   if (source === 'expense_claim') return 'claims';
   return 'other';
 };
+const categoryOf = categoryOfSource;
 
 export interface WorkOrderFigures {
   workOrderId: string;
