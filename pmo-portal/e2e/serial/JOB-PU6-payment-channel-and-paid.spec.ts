@@ -1,3 +1,4 @@
+import { pinEnglishLocale, signIn } from '../helpers';
 // @e2e-isolation: serial — turns the org-wide payment-channel switch on and off (Admin) and adds/removes its own channel; each purchase is this run's own.
 /**
  * JOB-PU6 — payment channel and paid status: on a request that already holds its order, receipt and bill, the Finance Officer sets
@@ -137,4 +138,29 @@ test('JOB-PU6 the officer sets the channel, records the payment, and the stages 
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
   await expect(stage(page, 'Receive')).toContainText('1 receipt');
   await expect(stage(page, 'Receive').locator('span').first()).toHaveClass(/text-success-text/);
+});
+
+test('JOB-PU6 an Admin stages a payment channel rename and saves the section', async ({ page }) => {
+  const admin = await userClient('admin@acme.test');
+  const readName = async () => need('channel name', await admin.from('org_payment_channels')
+    .select('name').eq('id', channelId).single()).name;
+  await pinEnglishLocale(page);
+  await signIn(page, 'admin@acme.test', { goto: '/administration/accounting#accounting-orders' });
+  const channels = page.getByRole('list', { name: 'Channels', exact: true });
+  const renamed = CHANNEL + ' revised';
+  await channels.getByRole('button', { name: 'Rename ' + CHANNEL, exact: true }).click();
+  await channels.getByLabel('Channel name').fill(renamed);
+  await channels.getByRole('button', { name: 'Apply name' }).click();
+  const save = page.getByRole('button', { name: 'Save changes', exact: true });
+  await expect(save).toBeEnabled();
+  expect(await readName()).toBe(CHANNEL);
+  try {
+    await save.click();
+    await expect(save).toBeHidden({ timeout: 15_000 });
+    expect(await readName()).toBe(renamed);
+    await page.reload();
+    await expect(channels.getByRole('button', { name: 'Rename ' + renamed, exact: true })).toBeVisible();
+  } finally {
+    ok('restore channel name', await admin.rpc('save_payment_channel', { p_id: channelId, p_name: CHANNEL }));
+  }
 });

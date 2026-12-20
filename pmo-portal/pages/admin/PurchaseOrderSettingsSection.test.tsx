@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -166,4 +168,46 @@ it('preserves disabled printing when an Admin saves a signature block', async ()
   await userEvent.click(screen.getByRole('button', { name: /add block/i }));
   await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
   expect(h.setSettings).toHaveBeenCalledWith(false, expect.any(Array), expect.any(Array));
+});
+
+it('protects unfinished and stale print edits and retries the shared save with printing off', async () => {
+  h.canManage = true;
+  h.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, enabled: false });
+  h.setSettings.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  const input = await screen.findByLabelText(/new signature block/i);
+  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  await userEvent.type(input, 'Checked');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.type(input, '{Enter}');
+  expect(h.setSettings).not.toHaveBeenCalled();
+  client.setQueryData(['purchase-order-settings', 'org-test'], { ...DEFAULT_SETTINGS, enabled: false, authorisedCollectors: ['New'] });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(await screen.findByText('New')).toBeVisible();
+  await userEvent.type(input, 'Checked{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.setSettings).toHaveBeenCalledWith(false, [...DEFAULT_SETTINGS.signatureBlocks, 'Checked'], ['New']));
+  expect(screen.getByText('Checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.setSettings).toHaveBeenCalledTimes(2));
+});
+
+it('blocks standalone printing changes after a conflicting refresh and offers reset', async () => {
+  h.canManage = true;
+  h.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  h.setSettings.mockClear();
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ToastProvider><PurchaseOrderSettingsSection /></ToastProvider></QueryClientProvider>);
+  await userEvent.type(await screen.findByLabelText(/new signature block/i), 'Checked{Enter}');
+  client.setQueryData(['purchase-order-settings', 'org-test'], { ...DEFAULT_SETTINGS, authorisedCollectors: ['Latest'] });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  expect(screen.getByText('Checked')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(await screen.findByText('Latest')).toBeVisible();
+  expect(screen.queryByText('Checked')).toBeNull();
+  expect(h.setSettings).not.toHaveBeenCalled();
 });
