@@ -4,13 +4,13 @@ import { fireEvent, render, screen, within, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
-const h = vi.hoisted(() => ({ add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), workedMinutes: 1200, allow: true, readError: false, label: 'Fitness', org: 'org-a' }));
+const h = vi.hoisted(() => ({ update: vi.fn(), add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), workedMinutes: 1200, allow: true, readError: false, label: 'Fitness', org: 'org-a' }));
 vi.mock('@/src/hooks/useOrgId', () => ({ useOptionalOrgId: () => h.org }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allow }));
 vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyList: (kind: string) => ({ data: h.readError ? undefined : kind === 'check_type' ? [{ id: 'one', label: h.label, archived_at: null }, { id: 'two', label: 'Old', archived_at: '2026-01-01' }] : [], isError: h.readError, refetch: async () => ({ data: h.readError ? undefined : kind === 'check_type' ? [{ id: 'one', label: h.label, archived_at: null }, { id: 'two', label: 'Old', archived_at: '2026-01-01' }] : [], isError: h.readError }) }),
-  useSafetyMutations: () => ({ addItem: { mutateAsync: h.add }, renameItem: { mutateAsync: h.rename }, archiveItem: { mutateAsync: h.archive } }),
+  useSafetyMutations: () => ({ addItem: { mutateAsync: h.add }, updateItem: { mutateAsync: h.update } }),
 }));
 vi.mock('@/src/hooks/useSafetyTargets', () => ({
   useSafetyTargets: () => ({ data: h.readError ? undefined : { workedMinutes: h.workedMinutes }, isError: h.readError, isPending: false, refetch: vi.fn() }),
@@ -20,6 +20,11 @@ import SafetyLists from './SafetyLists';
 
 beforeEach(() => {
   vi.clearAllMocks(); h.workedMinutes = 1200; h.allow = true; h.readError = false; h.label = 'Fitness'; h.org = 'org-a';
+  h.update.mockImplementation(async ({ expected, patch }) => {
+    if ('label' in patch) await h.rename({ id: expected.id, label: patch.label });
+    else await h.archive({ id: expected.id, archived: Boolean(patch.archived_at) });
+    return { ...expected, ...patch };
+  });
   h.add.mockResolvedValue(undefined); h.rename.mockResolvedValue(undefined); h.archive.mockResolvedValue(undefined); h.targets.mockResolvedValue(undefined);
 });
 function mount() { return render(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>); }

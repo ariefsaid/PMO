@@ -6,9 +6,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ canManage: true, list: vi.fn(), add: vi.fn(), rename: vi.fn(), setArchived: vi.fn() }));
+const h = vi.hoisted(() => ({ canManage: true, update: vi.fn(), list: vi.fn(), add: vi.fn(), rename: vi.fn(), setArchived: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({
-  repositories: { incidentType: { list: h.list, add: h.add, rename: h.rename, setArchived: h.setArchived } },
+  repositories: { incidentType: { conditionalUpdate: h.update, list: h.list, add: h.add, rename: h.rename, setArchived: h.setArchived } },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -22,6 +22,11 @@ const many = [
 beforeEach(() => {
   vi.clearAllMocks();
   h.canManage = true;
+  h.update.mockReset().mockImplementation(async (expected, patch) => {
+    if ('label' in patch) await h.rename(expected.id, patch.label);
+    else await h.setArchived(expected.id, Boolean(patch.archived_at));
+    return { ...expected, ...patch };
+  });
   h.list.mockResolvedValue(many);
   h.add.mockResolvedValue(undefined); h.rename.mockResolvedValue(undefined); h.setArchived.mockResolvedValue(undefined);
 });
@@ -179,4 +184,35 @@ it('blocks a retry when a confirmed archive is remotely restored', async () => {
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
   expect(h.add).toHaveBeenCalledTimes(1);
+});
+
+it('holds subsequent edits when another admin changes the item after the pre-save read', async () => {
+  const user = await renderShared();
+  h.update.mockImplementationOnce(async () => {
+    h.list.mockResolvedValue([{ ...many[0], label: 'Changed remotely' }, ...many.slice(1)]);
+    throw new Error('List changed');
+  });
+  await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(h.update).toHaveBeenCalledWith(many[0], { label: 'Electrical works' }));
+  expect(await screen.findByText('List changed')).toBeInTheDocument();
+  expect(h.setArchived).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+it('reconciles a lost rename response before applying the archive to the same row', async () => {
+  const user = await renderShared();
+  const updated = { ...many[0], label: 'Electrical works' };
+  h.update.mockImplementationOnce(async () => {
+    h.list.mockResolvedValue([updated, ...many.slice(1)]);
+    throw new Error('Response lost');
+  });
+  await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Electrical works' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(h.update).toHaveBeenCalledWith(updated, { archived_at: expect.any(String) }));
+  expect(h.update).toHaveBeenCalledTimes(2);
 });

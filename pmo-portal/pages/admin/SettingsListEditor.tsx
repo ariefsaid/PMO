@@ -1,3 +1,4 @@
+import type { ListUpdate } from './settingsListConflict';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
@@ -7,7 +8,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { listConflict, rebaseListWrite } from './settingsListConflict';
+import { listConflict, saveListItem } from './settingsListConflict';
 import { useAuth } from '@/src/auth/useAuth';
 
 type Change =
@@ -19,7 +20,7 @@ type Row = { id: string; label: string; archived_at: string | null };
 type Write<T> = { isPending: boolean; mutateAsync: (value: T) => Promise<unknown> };
 interface Props {
   query: { data: readonly Row[] | undefined; isError: boolean; refetch: () => Promise<{ data?: readonly Row[]; isError: boolean }> };
-  mutations: { add: Write<string>; rename: Write<{ id: string; label: string }>; archive: Write<{ id: string; archived: boolean }> };
+  mutations: { add: Write<string>; updateItem: { isPending: boolean; mutateAsync: (value: ListUpdate) => Promise<Row> } };
   kind: string;
   title?: string;
   addLabel: string;
@@ -64,6 +65,8 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
     return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? duplicate : (detail || headline);
   };
   const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
+  const update = (change: Extract<Change, { type: 'rename' | 'archive' }>) =>
+    saveListItem(baseline.current ?? query.data, change, m.updateItem.mutateAsync, query.refetch);
   const saveDraft = async () => {
     if (blocked) throw new Error('List is unavailable or changed');
     const fresh = await query.refetch();
@@ -89,14 +92,16 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
       if (!permission.current) throw new Error('Permission changed');
       try {
         if (change.type === 'add') await m.add.mutateAsync(change.label);
-        else if (change.type === 'rename') await m.rename.mutateAsync({ id: change.id, label: change.label });
-        else await m.archive.mutateAsync({ id: change.id, archived: change.archived });
-        if (baseline.current) baseline.current = rebaseListWrite(baseline.current, change);
+        else {
+          const saved = await update(change);
+          baseline.current = baseline.current?.map((row) => row.id === saved.id ? { ...row, ...saved } : row);
+        }
         setChanges((old) => old.filter((item) => item.key !== change.key));
         setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
       } catch (err) {
         failed = true;
         setChanges((old) => old.map((item) => item.key === change.key ? { ...item, error: message(err) } : item));
+        break;
       }
     }
     if (failed) throw new Error('List save failed');
@@ -170,11 +175,11 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
                     stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label });
                     setEditing(null);
                   } else {
-                    void run(() => m.rename.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null));
+                    void run(() => update({ key: item.id, type: 'rename', id: item.id, label: editing.label }), () => setEditing(null));
                   }
                 }}>
                   <TextField label={labels.renameFor(item.label)} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
-                  <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.rename.isPending}>{labels.save}</Button>
+                  <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.updateItem.isPending}>{labels.save}</Button>
                   <Button type="button" variant="outline" onClick={() => setEditing(null)}>{labels.cancel}</Button>
                 </form>
               ) : (
@@ -184,9 +189,9 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
                   </span>
                   <span className="flex gap-2">
                     <Button variant="outline" size="sm" aria-label={`${labels.rename} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label })}>{labels.rename}</Button>
-                    <Button variant="outline" size="sm" disabled={m.archive.isPending}
+                    <Button variant="outline" size="sm" disabled={m.updateItem.isPending}
                       aria-label={`${item.archived_at ? labels.restore : labels.archive} ${item.label}`}
-                      onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => m.archive.mutateAsync({ id: item.id, archived: !item.archived_at }))}>
+                      onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => update({ key: item.id, type: 'archive', id: item.id, archived: !item.archived_at }))}>
                       {item.archived_at ? labels.restore : labels.archive}
                     </Button>
                   </span>

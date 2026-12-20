@@ -12,7 +12,7 @@ import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { listConflict, rebaseListWrite } from './settingsListConflict';
+import { listConflict, saveListItem } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
 type Change =
@@ -40,6 +40,8 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
     return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline);
   };
   const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
+  const update = (change: Extract<Change, { type: 'rename' | 'archive' }>) =>
+    saveListItem(baseline.current ?? query.data, change, m.updateItem.mutateAsync, query.refetch);
   const saveDraft = async () => {
     if (blocked) throw new Error('List is unavailable or changed');
     const fresh = await query.refetch();
@@ -65,14 +67,16 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
       if (!permission.current) throw new Error('Permission changed');
       try {
         if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
-        else if (change.type === 'rename') await m.renameItem.mutateAsync({ id: change.id, label: change.label });
-        else await m.archiveItem.mutateAsync({ id: change.id, archived: change.archived });
-        if (baseline.current) baseline.current = rebaseListWrite(baseline.current, change);
+        else {
+          const saved = await update(change);
+          baseline.current = baseline.current?.map((row) => row.id === saved.id ? { ...row, ...saved } : row);
+        }
         setChanges((old) => old.filter((item) => item.key !== change.key));
         setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
       } catch (err) {
         failed = true;
         setChanges((old) => old.map((item) => item.key === change.key ? { ...item, error: message(err) } : item));
+        break;
       }
     }
     if (failed) throw new Error('List save failed');
@@ -140,9 +144,9 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
           {rows.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               {editing?.id === item.id ? (
-                <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (shared) { stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label }); setEditing(null); } else void run(() => m.renameItem.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null)); }}>
+                <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (shared) { stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label }); setEditing(null); } else void run(() => update({ key: item.id, type: 'rename', id: item.id, label: editing.label }), () => setEditing(null)); }}>
                   <TextField label={t('admin.renameFor', 'Name for {{name}}', { name: item.label })} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
-                  <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.renameItem.isPending}>{t('admin.save', 'Save')}</Button>
+                  <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.updateItem.isPending}>{t('admin.save', 'Save')}</Button>
                   <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.cancel', 'Cancel')}</Button>
                 </form>
               ) : (
@@ -152,9 +156,9 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
                   </span>
                   <span className="flex gap-2">
                     <Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label })}>{t('admin.rename', 'Rename')}</Button>
-                    <Button variant="outline" size="sm" disabled={m.archiveItem.isPending}
+                    <Button variant="outline" size="sm" disabled={m.updateItem.isPending}
                       aria-label={`${item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')} ${item.label}`}
-                      onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => m.archiveItem.mutateAsync({ id: item.id, archived: !item.archived_at }))}>
+                      onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => update({ key: item.id, type: 'archive', id: item.id, archived: !item.archived_at }))}>
                       {item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')}
                     </Button>
                   </span>

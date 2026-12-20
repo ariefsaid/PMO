@@ -6,9 +6,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ canManage: true, list: vi.fn(), add: vi.fn(), rename: vi.fn(), archive: vi.fn() }));
+const h = vi.hoisted(() => ({ canManage: true, update: vi.fn(), list: vi.fn(), add: vi.fn(), rename: vi.fn(), archive: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({
-  repositories: { dailySiteReport: { listListItems: h.list, addListItem: h.add, renameListItem: h.rename, setListItemArchived: h.archive } },
+  repositories: { dailySiteReport: { conditionalUpdateListItem: h.update, listListItems: h.list, addListItem: h.add, renameListItem: h.rename, setListItemArchived: h.archive } },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -17,6 +17,11 @@ import SiteReportLists from './SiteReportLists';
 beforeEach(() => {
   vi.clearAllMocks();
   h.canManage = true;
+  h.update.mockImplementation(async (kind, expected, patch) => {
+    if ('label' in patch) await h.rename(kind, expected.id, patch.label);
+    else await h.archive(kind, expected.id, Boolean(patch.archived_at));
+    return { ...expected, ...patch };
+  });
   h.list.mockImplementation(async (kind: string) => kind === 'idle'
     ? [{ id: 'i1', label: 'Other', archived_at: null }, { id: 'i2', label: 'Rain', archived_at: '2026-11-01T00:00:00Z' }]
     : [{ id: 'w1', label: 'Clear', archived_at: null }]);
