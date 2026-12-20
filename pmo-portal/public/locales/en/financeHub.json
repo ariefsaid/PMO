@@ -275,6 +275,8 @@
       "zeroMixed": "Nothing recognised yet",
       "zeroProgress": "Recorded progress 0%",
       "zeroEarned": "Earned value 0",
+      "leftToBillCaveat": "unreconciled foreign-currency invoices are not included",
+      "unpricedCaveat": "an invoice with no amount yet is not included",
       "thisMonthDelta": "This month {{amount}}",
       "leftToBill": "Left to bill",
       "leftToBillHelp": "Signed contract value minus invoiced to date; unavailable if a foreign-currency invoice needs reconciliation.",

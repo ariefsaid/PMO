@@ -140,3 +140,45 @@ describe('FigureHiddenLine named: the line names the hidden figure, the reason a
   });
 });
 
+describe('FigureHiddenLine caveats: a shown figure that leaves something out', () => {
+  const Caveat: React.FC<{ entries: Parameters<typeof useFigureReport>[0] }> = ({ entries }) => { useFigureReport(entries); return null; };
+
+  it('a caveat never says hidden and carries no count', async () => {
+    wrap(<><FigureHiddenLine named /><Caveat entries={[{ label: 'Invoiced in period', reason: '1 EUR invoice has no amount, not included', link: { to: '/finance/receivables', label: 'Review invoices' }, caveat: true }]} /></>);
+    const line = await screen.findByTestId('figures-hidden');
+    expect(line).toHaveTextContent('Invoiced in period: 1 EUR invoice has no amount, not included · Review invoices');
+    expect(line.textContent).not.toMatch(/hidden|unknown|disembunyikan/i);
+    expect(line.querySelector('a')).toHaveAttribute('href', '/finance/receivables');
+  });
+
+  it('names the shown tiles that share one caveat, and a caveat without a name reads as its reason alone', async () => {
+    wrap(<><FigureHiddenLine named />
+      <Caveat entries={[{ label: 'A', reason: 'one invoice not included', caveat: true }, { label: 'B', reason: 'one invoice not included', caveat: true }, { label: '', reason: '2 undated invoices are not included', caveat: true }]} /></>);
+    const line = await screen.findByTestId('figures-hidden');
+    expect(line).toHaveTextContent('A, B: one invoice not included');
+    expect(line).toHaveTextContent('2 undated invoices are not included');
+    expect(line.textContent).not.toContain(': 2 undated');
+  });
+
+  it('renders hidden, then unknown, then caveat', async () => {
+    wrap(<><FigureHiddenLine named />
+      <Caveat entries={[
+        { label: 'C', reason: 'caveat reason', caveat: true },
+        { label: 'U', reason: 'unknown reason', unknown: true },
+        { label: 'H', reason: 'hidden reason' },
+      ]} /></>);
+    const text = (await screen.findByTestId('figures-hidden')).textContent ?? '';
+    expect(text.indexOf('1 figure hidden: H')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('1 figure hidden: H')).toBeLessThan(text.indexOf('1 figure unknown: U'));
+    expect(text.indexOf('1 figure unknown: U')).toBeLessThan(text.indexOf('C: caveat reason'));
+  });
+
+  it('entries with neither flag render exactly as before (default and compact)', async () => {
+    const { unmount } = wrap(<><FigureHiddenLine /><Caveat entries={[{ label: 'H', reason: 'no ledger', link: { to: '/x', label: 'Set up' } }]} /></>);
+    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden: no ledger · Set up$/);
+    unmount();
+    wrap(<><FigureHiddenLine compact /><Caveat entries={[{ label: 'H', reason: 'no ledger' }]} /></>);
+    expect(await screen.findByTestId('figures-hidden')).toHaveTextContent(/^1 figure hidden · Why$/);
+  });
+});
+

@@ -9,6 +9,8 @@ export interface HiddenFigure {
   link?: { to: string; label: string };
   /** The tile stays in place as "—" (unknown), so the line says "unknown", not "hidden". */
   unknown?: boolean;
+  /** The figure is shown, but its value leaves something out: the line says what, without a count or "hidden". */
+  caveat?: boolean;
 }
 
 export interface FigureHelpEntry {

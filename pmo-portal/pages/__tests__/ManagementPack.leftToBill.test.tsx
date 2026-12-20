@@ -235,5 +235,27 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
     expect(tileOf('leftToBill')).not.toHaveTextContent('Contract fully invoiced');
     expect(tileOf('leftToBill')).toHaveTextContent('Contract less invoiced');
   });
+
+  it('a shown tile with an invoice that has no amount is a caveat on the page line, not a hidden figure', () => {
+    h.pack = buildManagementPack({
+      ...facts,
+      unpriced: [{ project_id: 'p1', currency: 'EUR', month: '2026-03-01', invoice_count: 1 }],
+    } as ManagementPackFacts);
+    renderPage();
+    expect(tileOf('billedWorkInPeriod')).not.toHaveTextContent('—');
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('Invoiced in period');
+    expect(line).toHaveTextContent('an invoice with no amount yet is not included');
+    expect(line.textContent).not.toMatch(/hidden|disembunyikan/i);
+    expect(within(line).getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
+  });
+
+  it('undated invoices read as a caveat without a count of hidden figures', () => {
+    h.pack = buildManagementPack({ ...facts, undated_invoice_count: 2 });
+    renderPage();
+    const line = screen.getByTestId('figures-hidden');
+    expect(line).toHaveTextContent('2 undated invoices are not included');
+    expect(line.textContent).not.toMatch(/hidden/i);
+  });
 });
 

@@ -275,6 +275,8 @@
       "zeroMixed": "Belum ada yang diakui",
       "zeroProgress": "Progres tercatat 0%",
       "zeroEarned": "Nilai capaian 0",
+      "leftToBillCaveat": "invoice mata uang asing yang belum direkonsiliasi tidak termasuk",
+      "unpricedCaveat": "invoice yang belum memiliki nilai tidak termasuk",
       "thisMonthDelta": "Bulan ini {{amount}}",
       "leftToBill": "Sisa yang harus ditagih",
       "leftToBillHelp": "Nilai kontrak yang ditandatangani dikurangi nilai invoice sampai saat ini.",

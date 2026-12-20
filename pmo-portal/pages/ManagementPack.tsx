@@ -604,13 +604,13 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const reviewInvoices = { to: '/finance/receivables', label: t('financeHub:managementPack.reviewInvoices', 'Review invoices') };
   const figureReasons: HiddenFigure[] = [
     ...(leftToBillUnknownSomewhere && !leftToBillFigureHidden
-      ? [{ label: t('financeHub:managementPack.figures.leftToBill', 'Left to bill'), reason: leftToBillReason, link: reviewInvoices }]
+      ? [{ label: t('financeHub:managementPack.figures.leftToBill', 'Left to bill'), reason: t('financeHub:managementPack.figures.leftToBillCaveat', 'unreconciled foreign-currency invoices are not included'), link: reviewInvoices, caveat: true }]
       : []),
     // A shown billed figure that leaves out a currency whose invoice has no amount yet; a hidden one reports itself.
     ...figureSpecs.filter((spec) => unpricedSpec(spec) && tileFor(spec) !== null)
-      .map((spec) => ({ label: spec.label, reason: unpricedReason, link: reviewInvoices })),
+      .map((spec) => ({ label: spec.label, reason: t('financeHub:managementPack.figures.unpricedCaveat', 'an invoice with no amount yet is not included'), link: reviewInvoices, caveat: true })),
     ...(pack && pack.undatedInvoiceCount > 0
-      ? [{ label: t('finance:receivables.invoiceDate', 'Invoice date'), reason: t('managementPack.undated', '{{count}} undated invoices are excluded', { count: pack.undatedInvoiceCount }) }]
+      ? [{ label: '', reason: t('managementPack.undated', '{{count}} undated invoices are not included', { count: pack.undatedInvoiceCount }), caveat: true }]
       : []),
   ];
 

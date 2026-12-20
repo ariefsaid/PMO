@@ -35,7 +35,7 @@ export const FigureScope: React.FC<{ children: React.ReactNode }> = ({ children 
 };
 
 /** "3 figures hidden: accounting is not connected · Set up". Renders nothing when every figure has a value. */
-export const FigureHiddenLine: React.FC<{
+const FigureHiddenLineCore: React.FC<{
   className?: string;
   /** "N figures hidden · Why": the reasons and the fix link open from "Why". */
   compact?: boolean;
@@ -45,11 +45,12 @@ export const FigureHiddenLine: React.FC<{
   countFigures?: boolean;
   /** Name each hidden figure with its reason and fix link in the line itself: "1 figure hidden: Name. Reason · Fix". */
   named?: boolean;
-}> = ({ className, compact = false, figures, countFigures = false, named = false }) => {
+  entries: HiddenFigure[];
+  /** Caveat lines, appended inside the one line. */
+  extra?: React.ReactNode;
+}> = ({ className, compact = false, figures, countFigures = false, named = false, entries: all, extra }) => {
   const { t } = useTranslation('status');
-  const scope = useFigureScope();
-  const all = figures ?? scope?.hidden ?? [];
-  if (all.length === 0) return null;
+  if (all.length === 0) return extra ? <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{extra}</p> : null;
   // A figure that stays on its tile as "—" is unknown, not hidden. The line names it, its reason and its fix once.
   const unknown = all.filter((h) => h.unknown);
   const hidden = all.filter((h) => !h.unknown);
@@ -71,15 +72,14 @@ export const FigureHiddenLine: React.FC<{
     </>
   );
   if (hidden.length === 0) {
-    return <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{unknownPart}</p>;
+    return <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{unknownPart}{extra && <span className="block">{extra}</span>}</p>;
   }
   const reasons = [...new Set(hidden.map((h) => h.reason))];
   const links = [...new Map(hidden.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()];
   if (named) {
     return (
       <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
-        {unknownPart}
-        <span className={unknownPart ? 'block' : undefined}>{t('figures.hiddenNamed', {
+        <span>{t('figures.hiddenNamed', {
           count: hidden.length,
           figures: [...new Set(hidden.map((h) => h.label))].join(', '),
           reason: reasons.join(' '),
@@ -92,6 +92,8 @@ export const FigureHiddenLine: React.FC<{
             <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
           </React.Fragment>
         ))}</span>
+        {unknownPart && <span className="block">{unknownPart}</span>}
+        {extra && <span className="block">{extra}</span>}
       </p>
     );
   }
@@ -110,6 +112,7 @@ export const FigureHiddenLine: React.FC<{
             {links.map((link) => <Link key={link.to} to={link.to} className="mt-2 block font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>)}
           </PopoverContent>
         </Popover>
+        {extra && <span className="block">{extra}</span>}
       </p>
     );
   }
@@ -123,8 +126,42 @@ export const FigureHiddenLine: React.FC<{
           <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
         </React.Fragment>
       ))}
+      {extra && <span className="block">{extra}</span>}
     </p>
   );
+};
+
+/**
+ * The page's one figures line. Entries come in three kinds, rendered in this order:
+ * hidden (not drawn), unknown (a "—" tile) and caveat (a shown figure whose value leaves something out).
+ */
+export const FigureHiddenLine: React.FC<{
+  className?: string;
+  /** "N figures hidden · Why": the reasons and the fix link open from "Why". */
+  compact?: boolean;
+  /** One panel's own hidden figures (no scope): the line names them — "Not shown yet: Ordered, Delivered · Why" — inside that panel. */
+  figures?: HiddenFigure[];
+  /** Count explicitly supplied figures the same way as a page scope. */
+  countFigures?: boolean;
+  /** Name each hidden figure with its reason and fix link in the line itself: "1 figure hidden: Name. Reason · Fix". */
+  named?: boolean;
+}> = (props) => {
+  const { t } = useTranslation('status');
+  const scope = useFigureScope();
+  const all = props.figures ?? scope?.hidden ?? [];
+  const caveats = all.filter((h) => h.caveat);
+  const groups = [...new Map(caveats.map((c) => [`${c.reason}|${c.link?.to ?? ''}`, c] as const)).entries()].map(([key, first]) => ({
+    key,
+    first,
+    names: [...new Set(caveats.filter((c) => `${c.reason}|${c.link?.to ?? ''}` === key).map((c) => c.label).filter(Boolean))],
+  }));
+  const extra = groups.length > 0 ? groups.map(({ key, first, names }, i) => (
+    <span key={key} className={i > 0 ? 'block' : undefined}>
+      {names.length > 0 ? t('figures.caveat', { figures: names.join(', '), reason: first.reason, defaultValue: '{{figures}}: {{reason}}' }) : first.reason}
+      {first.link && <>{' · '}<Link to={first.link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{first.link.label}</Link></>}
+    </span>
+  )) : undefined;
+  return <FigureHiddenLineCore {...props} entries={all.filter((h) => !h.caveat)} extra={extra} />;
 };
 
 /** The figure tiles' help texts as one list, for the page's single help control (`PageHeader help`). Null when there is none. */
