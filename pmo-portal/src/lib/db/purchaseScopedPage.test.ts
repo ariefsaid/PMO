@@ -92,3 +92,16 @@ it('accepts more than fifty rows only on an explicit whole-set continuation', as
     p_after_created_at: cursor.createdAt, p_after_id: cursor.id, p_filters: { project: 'p', remainder: true },
   });
 });
+
+it('limits each continuation to 1000 rows and follows the next cursor', async () => {
+  const start = page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 1051);
+  const rest = Array.from({ length: 1001 }, (_, i) => row(i + 51));
+  h.rpc.mockResolvedValueOnce({ data: start, error: null })
+    .mockResolvedValueOnce({ data: page(rest, 1051), error: null })
+    .mockResolvedValueOnce({ data: page(rest.slice(0, 1000), 1051), error: null })
+    .mockResolvedValueOnce({ data: page(rest.slice(1000), 1051), error: null });
+  const initial = await getPurchaseScopedPage();
+  await expect(readRemainingPurchasePages(initial, {})).rejects.toThrow('Purchase page unavailable');
+  await expect(readRemainingPurchasePages(initial, {})).resolves.toHaveLength(1001);
+  expect(h.rpc).toHaveBeenLastCalledWith('purchase_list_page', expect.objectContaining({ p_after_id: row(1050).id }));
+});

@@ -1,3 +1,4 @@
+import { PURCHASE_BATCH_SIZE, PURCHASE_PAGE_SIZE as PAGE_SIZE } from '../purchasePageSizes';
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import { attachRawApprovalRoutes } from './approvalRoutes';
@@ -19,7 +20,6 @@ export interface PurchaseScopedPage {
   mayOrder: boolean; mayReadAllCases: boolean; totals: PurchasePageTotal[];
   filteredTotals: PurchasePageTotal[]; needsYouTotals: PurchasePageTotal[];
 }
-const PAGE_SIZE = 50;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const amount = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value));
@@ -59,7 +59,7 @@ export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor
   if (error) throw toAppError(error);
   const data: unknown = payload;
   if (!isRecord(data) || typeof data.set_revision !== 'string' || !data.set_revision.trim()
-      || !Array.isArray(data.rows) || (!remainder && data.rows.length > PAGE_SIZE) || !count(data.total) || !count(data.filtered_total)
+      || !Array.isArray(data.rows) || data.rows.length > (remainder ? PURCHASE_BATCH_SIZE : PAGE_SIZE) || !count(data.total) || !count(data.filtered_total)
       || !count(data.needs_you_total) || typeof data.may_order !== 'boolean' || typeof data.may_read_all_cases !== 'boolean'
       || data.filtered_total > data.total || data.needs_you_total > data.total || data.rows.length > data.filtered_total
       || !validTotals(data.totals, data.total) || !validTotals(data.filtered_totals, data.filtered_total) || !validTotals(data.needs_you_totals, data.needs_you_total)
@@ -89,7 +89,7 @@ export async function readRemainingPurchasePages(first: PurchaseScopedPage, filt
   const seen = new Set(first.rows.map((r) => r.id));
   if (seen.size !== first.rows.length) throw new Error('Purchase list contains duplicate rows');
   let previous = first.rows;
-  while (previous.length === PAGE_SIZE && seen.size < first.filteredTotal) {
+  while ((previous.length === PAGE_SIZE || previous.length === PURCHASE_BATCH_SIZE) && seen.size < first.filteredTotal) {
     const last = previous[previous.length - 1];
     const page = await getPurchaseScopedPage({ cursor: { createdAt: last.created_at, id: last.id }, filters, remainder: first.filteredTotal - seen.size > PAGE_SIZE }, client);
     if (page.setRevision !== first.setRevision || page.filteredTotal !== first.filteredTotal || page.mayOrder !== first.mayOrder || page.mayReadAllCases !== first.mayReadAllCases) {

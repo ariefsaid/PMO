@@ -196,7 +196,7 @@ begin
        or (created_at = p_after_created_at and id > p_after_id)
     order by created_at desc, id asc
     -- The default cursor advances one page. Whole-set views reuse the visible prefix.
-    limit case when p_after_id is not null and p_filters->'remainder' = 'true'::jsonb then null else 50 end
+    limit case when p_after_id is not null and p_filters->'remainder' = 'true'::jsonb then 1000 else 50 end
   )
   select jsonb_build_object(
     'may_order', v_order, 'may_read_all_cases', v_case,
@@ -236,7 +236,7 @@ create function public.assert_purchase_list_page_3023() returns void
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare v_ok boolean;
 begin
-  select md5(p.prosrc) = 'd4e019ab2e58b6919883c8e83db60006' and not p.prosecdef and p.provolatile = 's'
+  select md5(p.prosrc) = 'b4272aba1488c96b4b5979522131a819' and not p.prosecdef and p.provolatile = 's'
          and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
          and p.proconfig = array['search_path=public, pg_temp']::text[]
          and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype

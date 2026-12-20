@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(60);
+select plan(61);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -190,6 +190,15 @@ update purchase_order_settings set order_job_roles = '{}' where org_id = '302300
 set local role authenticated;
 select isnt(public.purchase_list_page()->>'may_order', (select first_page->>'may_order' from revision_3023), 'ordering permission changes');
 select isnt(public.purchase_list_page()->>'set_revision', (select first_page->>'set_revision' from revision_3023), 'permission change changes revision');
+reset role;
+insert into procurements (org_id, title, requested_by_id, status, total_value, currency)
+select '30230000-0000-0000-0000-000000000001', 'Batch ' || n, '30230000-0000-0000-0000-0000000000a1', 'Draft', n, 'IDR'
+from generate_series(1, 1051) n;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select is(jsonb_array_length(public.purchase_list_page('2099-01-01'::timestamptz,
+  '30230000-0000-0000-0000-0000000000a1', '{"remainder":true}')->'rows'), 1000,
+  'whole-set responses are bounded even when more rows remain');
 reset role;
 create temporary table original_purchase_page_3023 as
   select pg_get_functiondef('public.purchase_list_page(timestamp with time zone,uuid,jsonb)'::regprocedure) as definition;

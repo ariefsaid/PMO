@@ -92,3 +92,35 @@ it('requests the whole tail once after first paint for a large board', async () 
     cursor: { id: 'id-49', createdAt: '2026-01-01T00:00:00Z' }, remainder: true,
   });
 });
+
+it('continues from the last row of a bounded whole-set batch', async () => {
+  const start = { ...first, total: 1051, filteredTotal: 1051 };
+  h.scopedPage.mockResolvedValueOnce(start)
+    .mockResolvedValueOnce({ ...start, rows: rows(50, 1050) })
+    .mockResolvedValueOnce({ ...start, rows: rows(1050, 1051) });
+  const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
+  await waitFor(() => expect(result.current.data).toHaveLength(1051));
+  expect(h.scopedPage).toHaveBeenLastCalledWith({
+    cursor: { id: 'id-1049', createdAt: '2026-01-01T00:00:00Z' }, remainder: true,
+  });
+});
+
+it('reuses every visible page in a batch when leaving the board mid-request', async () => {
+  const start = { ...first, total: 1051, filteredTotal: 1051 };
+  let finish!: () => void;
+  h.scopedPage.mockResolvedValueOnce(start).mockReturnValueOnce(new Promise(resolve => {
+    finish = () => resolve({ ...start, rows: rows(50, 1050) });
+  })).mockResolvedValueOnce({ ...start, rows: rows(1050, 1051) });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, rerender } = renderHook(({ number, whole }) => useScopedPurchaseList(true, number, whole), {
+    initialProps: { number: 1, whole: true },
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(h.scopedPage).toHaveBeenCalledTimes(2));
+  rerender({ number: 21, whole: false });
+  finish();
+  await waitFor(() => expect(result.current.loaded).toHaveLength(1050));
+  expect(h.scopedPage).toHaveBeenCalledTimes(2);
+  rerender({ number: 22, whole: false });
+  await waitFor(() => expect(result.current.data).toHaveLength(1051));
+});

@@ -1,3 +1,4 @@
+import { PURCHASE_BATCH_SIZE, PURCHASE_PAGE_SIZE } from '@/src/lib/purchasePageSizes';
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -34,8 +35,8 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
     initialPageParam: cursor(first.data),
     queryFn: async ({ pageParam }) => {
       if (!pageParam || !first.data) throw new Error('Purchase cursor unavailable');
-      // One continuation for whole-set consumers avoids recomputing scope and routes per 50 rows.
-      const remainder = wholeSet && startedAt === first.dataUpdatedAt && first.data.filteredTotal > 100;
+      // Batch whole-set continuations to avoid recomputing scope and routes for every visible page.
+      const remainder = wholeSet && startedAt === first.dataUpdatedAt && first.data.filteredTotal > 2 * PURCHASE_PAGE_SIZE;
       const page = await repositories.procurement.scopedPage({ cursor: pageParam, ...(remainder ? { remainder: true } : {}) });
       if (!page.rows.length || !first.data.setRevision || page.setRevision !== first.data.setRevision ||
           page.filteredTotal !== first.data.filteredTotal || page.total !== first.data.total ||
@@ -53,14 +54,15 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
     if (!first.data) return undefined;
     const pages = [first.data, ...(more.data?.pages ?? [])];
     const rows = pages.flatMap(page => page.rows);
+    const lastSize = pages.at(-1)?.rows.length;
     if (rows.length > first.data.filteredTotal || new Set(rows.map(row => row.id)).size !== rows.length ||
-        (rows.length < first.data.filteredTotal && pages.at(-1)?.rows.length !== 50)) return null;
+        (rows.length < first.data.filteredTotal && lastSize !== PURCHASE_PAGE_SIZE && lastSize !== PURCHASE_BATCH_SIZE)) return null;
     return rows;
   }, [first.data, more.data]);
   const isError = first.isError || more.isError || prefix === null;
   const loaded = enabled && !isError ? prefix ?? undefined : undefined;
   const complete = Boolean(loaded && loaded.length === first.data?.filteredTotal);
-  const demand = requestedPage > 1 + (more.data?.pages.length ?? 0) || (wholeSet && startedAt === first.dataUpdatedAt);
+  const demand = requestedPage > Math.ceil((loaded?.length ?? 0) / PURCHASE_PAGE_SIZE) || (wholeSet && startedAt === first.dataUpdatedAt);
   const { fetchNextPage, isFetching } = more;
   useEffect(() => {
     if (enabled && demand && needsMore && !complete && !isError && !isFetching && !first.isFetching) {
