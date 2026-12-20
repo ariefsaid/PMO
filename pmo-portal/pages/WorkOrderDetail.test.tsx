@@ -39,7 +39,7 @@ vi.mock('./work-order-detail/SurveySection', () => ({ SurveySection: () => {
   return null;
 } }));
 vi.mock('@/src/components/documents/viewerContext', () => ({ useViewerOnDemand: () => ({ open: viewerOpen }) }));
-const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
+const h = vi.hoisted(() => ({ liveCost: false, viewerId: 'u-finance', role: 'Finance', orgId: undefined as string | undefined, wo: null as unknown, alloc: null as unknown, boq: null as unknown, basts: null as unknown, billing: null as unknown,
   docs: null as unknown, issues: null as unknown, tasks: null as unknown, issuesOn: true, claimDocs: null as unknown, lines: null as unknown, money: null as unknown, links: null as unknown, discs: null as unknown, labels: null as unknown, project: null as unknown, canBilling: true, stock: false, pva: { data: undefined, isPending: true, isError: false, refetch: () => undefined } as unknown,
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[], acceptances: [] as unknown[] } }));
@@ -47,13 +47,16 @@ vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: (project: string, id: string | undefined) => { h.reads.acceptances.push([project, id]); return h.basts; }, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.viewerId, role: h.role, org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string, _w: string | undefined, _l: string[], enabled = true) => { h.on.docs = enabled; return h.docs; } }));
-vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>(),
-  useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: () => h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
-}));
+vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>();
+  const actualCostHook = actual.useWorkOrderCostMoney;
+  return {
+  ...actual,
+  useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: (...args: Parameters<typeof import('@/src/hooks/useWorkOrderCosts').useWorkOrderCostMoney>) => h.liveCost ? actualCostHook(...args) : h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
+}; });
 vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>(),
   useModuleOn: (_module: string, enabled = true) => { siteDaySettings.modules.push(enabled); return true; },
@@ -62,7 +65,10 @@ vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
   useDsrStockSettings: (enabled = true) => { siteDaySettings.dsr.push(enabled); return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; },
 }));
-vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({ useProjectPlanVsActual: (_p: string, enabled = true) => { h.on.pva = enabled; return h.pva; } }));
+vi.mock('@/src/hooks/useWorkOrderPlanVsActual', async (original) => {
+  const actual = await original<typeof import('@/src/hooks/useWorkOrderPlanVsActual')>();
+  return { ...actual, useProjectPlanVsActual: (...args: Parameters<typeof actual.useProjectPlanVsActual>) => { h.on.pva = args[1] ?? true; return h.liveCost ? actual.useProjectPlanVsActual(...args) : h.pva; } };
+});
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canBilling }));
 // #2578: the quantity-changes section has its own test (QuantityChangesSection.test.tsx); this file pins the existing sections.
 vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSection: () => null }));
@@ -168,6 +174,7 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  h.liveCost = false; h.viewerId = 'u-finance'; h.role = 'Finance'; h.orgId = undefined;
   delayedSurvey.pending = false;
   delayedCheckpoint.pending = false;
   await i18n.changeLanguage('en');
@@ -953,4 +960,104 @@ it('hides the cost region while keeping its records at a linked destination', as
   expect(await screen.findByTestId('cost-group-equipment_usage')).toBeVisible();
   expect(screen.getByTestId('cost-line-own-equipment')).toBeVisible();
   expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
+});
+
+it('shares the direct project cost request across prefetch and the opened cost tab, then refreshes on reopen', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: [row], error: null }) }) }) })) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_project, _billing, readCost) => {
+    const lines = await readCost!();
+    return { workOrders: [], plans: [], split: null, costLines: lines, rollup: { restricted: true } } as never;
+  });
+  try {
+    await renderPage();
+    await userEvent.hover(screen.getByRole('tab', { name: /^Cost and plan/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await openArea(/^Cost and plan/);
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await openArea(/^Site and scope/);
+    await openArea(/^Cost and plan/);
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('keeps a hidden-price role on one refused cost read and shows no amount', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  h.liveCost = true; h.orgId = 'o1'; h.canBilling = false; priceVisibility.visible = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: null, error: { code: '42501', message: 'not authorized' } }) }) }) })) as never);
+  try {
+    await renderEntry('/work-orders/w1/cost?costRecords=1');
+    await waitFor(() => expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible());
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/12,345/)).toBeNull();
+  } finally { rpc.mockRestore(); }
+});
+
+it('starts a fresh scoped read when the viewer, role or organisation changes', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: [row], error: null }) }) }) })) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>;
+  try {
+    const view = render(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    h.viewerId = 'different'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    h.role = 'Executive'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
+    h.orgId = 'o2'; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(4));
+    priceVisibility.visible = false; h.canBilling = false; view.rerender(tree());
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(5));
+    expect(screen.queryByTestId('cost-group-equipment_usage')).toBeNull();
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+it('retries a failed shared cost request from the cost section', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  h.liveCost = true; h.orgId = 'o1'; h.canBilling = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  let calls = 0;
+  const row = { source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null,
+    occurred_on: null, reference: null, currency: 'IDR', amount: '12345.00', reason: 'counted', quantity: null, quantity_unit: null, person_id: null };
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => ({ order: () => ({ order: () => ({ range: () => Promise.resolve(++calls === 1 ? { data: null, error: { code: 'NETWORK_DOWN', message: 'offline' } } : { data: [row], error: null }) }) }) })) as never);
+  try {
+    await renderPage('cost');
+    await screen.findByText("Couldn't load the costs");
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
+    expect(rpc).toHaveBeenCalledTimes(2);
+  } finally { rpc.mockRestore(); }
+});
+
+it('refreshes the displayed record amount after the project plan query is invalidated', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const { workOrderFinanceRepository } = await import('@/src/lib/repositories/workOrderFinance');
+  h.liveCost = true; h.orgId = 'o1';
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'e1', null)] });
+  let amount = '12345.00';
+  const rpc = vi.spyOn(supabase, 'rpc').mockImplementation((() => ({ order: () => ({ order: () => ({ range: () => Promise.resolve({ data: [{ source: 'equipment_usage', record_id: 'e1', project_id: 'p1', work_order_id: 'w1', discipline_id: null, occurred_on: null, reference: null, currency: 'IDR', amount, reason: 'counted', quantity: null, quantity_unit: null, person_id: null }], error: null }) }) }) })) as never);
+  const plan = vi.spyOn(workOrderFinanceRepository, 'projectPlanVsActual').mockImplementation(async (_p, _b, read) => ({ workOrders: [], plans: [], split: null, costLines: await read!(), rollup: { restricted: true } }) as never);
+  const client = makeTestQueryClient();
+  try {
+    render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1/cost']}><Routes><Route path="/work-orders/:id/:area" element={<WorkOrderDetail />} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('12,345'));
+    amount = '54321.00';
+    await act(async () => { await client.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', 'o1'] }); });
+    await waitFor(() => expect(screen.getByTestId('cost-group-equipment_usage')).toHaveTextContent('54,321'));
+    expect(rpc).toHaveBeenCalledTimes(2);
+  } finally { plan.mockRestore(); rpc.mockRestore(); }
 });

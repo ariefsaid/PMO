@@ -17,13 +17,13 @@ export function useWorkOrderCostLines(workOrderId: string | null, enabled = true
 }
 
 /** Per-source money behind a work order's cost lines (#2518); runs after the lines are read. */
-export function useWorkOrderCostMoney(workOrderId: string | null, lines: import('@/src/lib/repositories/workOrderCosts').WorkOrderCostLine[] | undefined) {
+export function useWorkOrderCostMoney(workOrderId: string | null, lines: import('@/src/lib/repositories/workOrderCosts').WorkOrderCostLine[] | undefined, scope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/workOrderFinance').CostAmountRow[]>; enabled: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
-    queryKey: ['work-order-cost-money', orgId, workOrderId, lines?.map((line) => [line.source, line.recordId]) ?? []],
-    queryFn: () => workOrderCostRepository.costMoney(lines as import('@/src/lib/repositories/workOrderCosts').WorkOrderCostLine[]),
-    enabled: Boolean(orgId) && Boolean(workOrderId) && Boolean(lines && lines.length > 0),
+    queryKey: ['work-order-cost-money', orgId, workOrderId, lines?.map((line) => [line.source, line.recordId]) ?? [], ...(scope?.key ?? [])],
+    queryFn: () => workOrderCostRepository.costMoney(lines as import('@/src/lib/repositories/workOrderCosts').WorkOrderCostLine[], scope?.read),
+    enabled: (scope?.enabled ?? true) && Boolean(orgId) && Boolean(workOrderId) && Boolean(lines && lines.length > 0),
   });
 }
 

@@ -8,6 +8,7 @@ export function projectCostRead(client: QueryClient, orgId: string | undefined, 
     queryKey: ['work-order-plan-vs-actual', orgId, projectId, 'cost-input', viewerId, role, session],
     queryFn: () => listProjectCostAmountRows(projectId),
     staleTime: Infinity,
+    gcTime: 5 * 60 * 1000,
     retry: false,
   });
 }
