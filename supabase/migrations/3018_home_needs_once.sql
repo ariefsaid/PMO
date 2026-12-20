@@ -1,14 +1,17 @@
+-- drops: my_home_needs(user_role,boolean) | "select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'status', s.status, 'currency', s.currency," | the invoice source now includes aggregated figures and bounded rows
+-- drops: my_home_needs(user_role,boolean) | "'invoice_date', s.invoice_date, 'erp_due_date', s.erp_due_date, 'received_date', s.received_date," | the same row fields are assembled from the shared aggregate input
+-- drops: my_home_needs(user_role,boolean) | "'erp_outstanding_amount', s.erp_outstanding_amount, 'erp_payment_terms_days', c.erp_payment_terms_days," | the same row fields are assembled from the shared aggregate input
 -- drops: my_home_needs(user_role,boolean) | "v_sources := v_sources || jsonb_build_object('dashboard', public.get_executive_dashboard());" | the company home already reads the executive dashboard; the needs facts reuse that read
 -- drops: my_home_needs(user_role,boolean) | "exception when others then v_failed := v_failed || '\"dashboard\"'::jsonb; end;" | the dashboard source is no longer part of the snapshot
--- drops: my_home_needs(user_role,boolean) | "where s.org_id = v_org and s.status in ('Submitted', 'Unpaid') and s.paired_erp_invoice_id is null;" | the open invoice read moves into a capped, indexed subquery
--- drops: my_home_needs(user_role,boolean) | "'retention_held', coalesce(greatest(cr.held, 0), 0)) order by s.id), '[]') into v_part" | the open invoice read also counts its rows for the cap
--- drops: my_home_needs(user_role,boolean) | "from public.sales_invoices s" | the open invoice read moves into a capped, indexed subquery
+-- drops: my_home_needs(user_role,boolean) | "where s.org_id = v_org and s.status in ('Submitted', 'Unpaid') and s.paired_erp_invoice_id is null;" | the invoice read uses the shared aggregate input
+-- drops: my_home_needs(user_role,boolean) | "'retention_held', coalesce(greatest(cr.held, 0), 0)) order by s.id), '[]') into v_part" | the invoice source now aggregates all open rows
+-- drops: my_home_needs(user_role,boolean) | "from public.sales_invoices s" | the invoice read uses the shared aggregate input
 -- drops: my_home_needs(user_role,boolean) | "left join public.claim_retention cr on cr.claim_id = coalesce(pmo.id, s.id) and cr.org_id = s.org_id" | the same join now ends the statement
 -- drops: my_home_needs(user_role,boolean) | "begin" | the dashboard source block is removed
--- Home needs computes its items once: no second executive dashboard, a capped open invoice read,
+-- Home needs computes its items once: no second executive dashboard, aggregated open invoices,
 -- and the three indexes its direct reads lacked. Security mode, search_path, grants and policies are unchanged.
 -- Rollback: rollback/3018_home_needs_once_down.sql.
--- Ordered by id, so the capped open invoice read stops after 2001 rows.
+-- The index supports the open invoice read for the aggregate and bounded row payload.
 create index if not exists sales_invoices_open_unpaired_idx on public.sales_invoices (org_id, id)
   where status in ('Submitted', 'Unpaid') and paired_erp_invoice_id is null;
 create index if not exists imprest_plans_org_status_submitted_idx on public.imprest_plans (org_id, status, submitted_at);
@@ -31,7 +34,6 @@ declare
   v_projects uuid[];
   v_routes jsonb;
   v_ids uuid[];
-  v_n bigint;
 begin
   if not public.is_active_member() or public.actor_is_light() or v_org is null or v_uid is null then
     raise exception 'Home queues require an active full member' using errcode = '42501';
@@ -264,25 +266,59 @@ begin
   if v_home_role in ('Admin', 'Executive', 'Finance') then
     -- The company home reads the executive dashboard itself; the at-risk facts use that read.
     begin
-      -- The 1116 pairing rule as set joins, avoiding one retention lookup per invoice.
-      select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'status', s.status, 'currency', s.currency,
-        'invoice_date', s.invoice_date, 'erp_due_date', s.erp_due_date, 'received_date', s.received_date,
-        'erp_outstanding_amount', s.erp_outstanding_amount, 'erp_payment_terms_days', c.erp_payment_terms_days,
-        'retention_held', coalesce(greatest(cr.held, 0), 0)) order by s.id), '[]'), count(*) into v_part, v_n
-      from (
-        select s.* from public.sales_invoices s
+      -- Aggregate every visible open invoice. Only the optional row payload is bounded.
+      with base as materialized (
+        select s.id, s.status, s.currency, s.invoice_date, s.erp_due_date, s.received_date,
+          s.erp_outstanding_amount as outstanding, c.erp_payment_terms_days as terms,
+          coalesce(greatest(cr.held, 0), 0) as held,
+          row_number() over (order by s.id) as rn
+        from public.sales_invoices s
+        left join public.companies c on c.id = s.customer_id
+        left join public.sales_invoices pmo on pmo.paired_erp_invoice_id = s.id and pmo.org_id = s.org_id
+        left join public.claim_retention cr on cr.claim_id = coalesce(pmo.id, s.id) and cr.org_id = s.org_id
         where s.org_id = v_org and s.status in ('Submitted', 'Unpaid') and s.paired_erp_invoice_id is null
-        order by s.id limit 2001
-      ) s
-      left join public.companies c on c.id = s.customer_id
-      left join public.sales_invoices pmo on pmo.paired_erp_invoice_id = s.id and pmo.org_id = s.org_id
-      left join public.claim_retention cr on cr.claim_id = coalesce(pmo.id, s.id) and cr.org_id = s.org_id;
-      -- A capped list would understate the overdue total, so past the cap the source is unknown, never partial.
-      if v_n > 2000 then
-        v_failed := v_failed || '"salesInvoices"'::jsonb;
-      else
-        v_sources := v_sources || jsonb_build_object('salesInvoices', v_part);
-      end if;
+      ), amounts as (
+        select *, case when outstanding is null or outstanding::text in ('NaN', 'Infinity', '-Infinity') then null
+          else floor(outstanding * 100 + 0.5) end as cents,
+          case when held::text in ('NaN', 'Infinity', '-Infinity') then 0 else floor(held * 100 + 0.5) end as held_cents,
+          case when received_date is not null then received_date + coalesce(terms, 30)
+            when erp_due_date is not null then erp_due_date
+            when invoice_date is not null then invoice_date + coalesce(terms, 30) end as due_date
+        from base
+      ), facts as materialized (
+        select *, case when cents is null then null else greatest(0, least(held_cents, cents)) end as held_capped,
+          case when due_date < v_day and not (held_cents > 0 and cents is not null and cents - greatest(0, least(held_cents, cents)) = 0)
+            then v_day - due_date end as days
+        from amounts
+      ), currencies as (
+        select currency, sum(outstanding) filter (where cents is not null) as owed,
+          count(*) filter (where cents is not null) as known,
+          sum((cents - held_capped) / 100) filter (where days is not null and cents is not null) as overdue,
+          count(*) filter (where days is not null and cents is not null) as overdue_known,
+          sum(case when days is null then outstanding else held_capped / 100 end)
+            filter (where cents is not null and (days is null or held_capped > 0)) as not_due,
+          count(*) filter (where cents is not null and (days is null or held_capped > 0)) as not_due_known
+        from facts group by currency
+      )
+      select jsonb_build_object(
+        'rows', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'status', status, 'currency', currency,
+          'invoice_date', invoice_date, 'erp_due_date', erp_due_date, 'received_date', received_date,
+          'erp_outstanding_amount', outstanding, 'erp_payment_terms_days', terms, 'retention_held', held) order by id)
+          from facts where rn <= 2000), '[]'::jsonb),
+        'overdue', jsonb_build_object('count', count(*) filter (where days is not null),
+          'unknownBalances', count(*) filter (where days is not null and cents is null), 'oldestDays', max(days),
+          'knownTotals', coalesce((select jsonb_agg(jsonb_build_object('currency', currency, 'amount', overdue) order by currency)
+            from currencies where overdue_known > 0), '[]'::jsonb)),
+        'owed', jsonb_build_object('unknown', count(*) filter (where cents is null),
+          'totals', coalesce((select jsonb_agg(jsonb_build_object('currency', currency, 'amount', owed) order by currency)
+            from currencies where known > 0), '[]'::jsonb)),
+        'receivables', jsonb_build_object('count', count(*), 'overdueCount', count(*) filter (where days is not null),
+          'unknownBalances', count(*) filter (where cents is null), 'oldestDays', max(days),
+          'overdue', coalesce((select jsonb_agg(jsonb_build_object('currency', currency, 'amount', overdue) order by currency)
+            from currencies where overdue_known > 0), '[]'::jsonb),
+          'notDue', coalesce((select jsonb_agg(jsonb_build_object('currency', currency, 'amount', not_due) order by currency)
+            from currencies where not_due_known > 0), '[]'::jsonb))) into v_part from facts;
+      v_sources := v_sources || jsonb_build_object('salesInvoices', v_part);
     exception when others then v_failed := v_failed || '"salesInvoices"'::jsonb; end;
     begin
       select coalesce(jsonb_agg(jsonb_build_object('currency', r.currency, 'invoiceCount', r.invoice_count,

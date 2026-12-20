@@ -130,3 +130,13 @@ it('still loads the independent figures if the dashboard read fails', async () =
     expect(h.workOrders).toHaveBeenCalledTimes(1);
   });
 });
+
+ it('uses aggregate invoice figures beyond the row cap', async () => {
+  h.executive.mockResolvedValue({ active_projects: 1, projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [] });
+  const aggregate = { rows: [], overdue: { count: 2001, knownTotals: [{ currency: 'USD', amount: 2001 }], unknownBalances: 0, oldestDays: 30 }, receivables: { count: 2001, overdueCount: 2001, overdue: [{ currency: 'USD', amount: 2001 }], notDue: [], unknownBalances: 0, oldestDays: 30 }, owed: { totals: [{ currency: 'USD', amount: 2001 }], unknown: 0 } };
+  const { read } = homeNeedsHookFixture(homeNeedsSnapshot({ salesInvoices: aggregate }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result } = renderHook(() => useCompanyFigures({ key: 'month', label: 'October', from: '2026-10', to: '2026-10' }, { figures: false, trend: false, sales: false }, read), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(result.current.receivables?.count).toBe(2001));
+  expect(result.current.receivables?.overdueCount).toBe(2001);
+});

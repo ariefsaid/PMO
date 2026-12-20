@@ -1,4 +1,4 @@
--- Restores the 2992 definition of my_home_needs and drops the 3018 indexes.
+-- Restores the 2992 definition and its full invoice row source, and drops the 3018 indexes.
 drop index if exists public.sales_invoices_open_unpaired_idx;
 drop index if exists public.imprest_plans_org_status_submitted_idx;
 drop index if exists public.imprest_replenishments_org_status_requested_idx;

@@ -1,6 +1,6 @@
 -- 3018_home_needs_once.test.sql
 -- Home needs computes its items once (E02-REQ-09, E02-REQ-10): no executive dashboard call, a capped
--- open invoice read and three indexes. Every active member of the seed and of a second organisation
+-- open invoice row payload, complete aggregates and three indexes. Every active member of the seed and of a second organisation
 -- gets the same items as the previous (2992) body, which this test rebuilds from the current body.
 begin;
 select no_plan();
@@ -30,29 +30,20 @@ $a$, $b$    begin
     exception when others then v_failed := v_failed || '"dashboard"'::jsonb; end;
 $b$);
   if length(d) = n then raise exception 'previous body: dashboard block not restored'; end if;
-  n := length(d);
-  d := replace(d, $a$'[]'), count(*) into v_part, v_n
-      from (
-        select s.* from public.sales_invoices s
-        where s.org_id = v_org and s.status in ('Submitted', 'Unpaid') and s.paired_erp_invoice_id is null
-        order by s.id limit 2001
-      ) s
-      left join public.companies c on c.id = s.customer_id
-      left join public.sales_invoices pmo on pmo.paired_erp_invoice_id = s.id and pmo.org_id = s.org_id
-      left join public.claim_retention cr on cr.claim_id = coalesce(pmo.id, s.id) and cr.org_id = s.org_id;
-      -- A capped list would understate the overdue total, so past the cap the source is unknown, never partial.
-      if v_n > 2000 then
-        v_failed := v_failed || '"salesInvoices"'::jsonb;
-      else
-        v_sources := v_sources || jsonb_build_object('salesInvoices', v_part);
-      end if;$a$, $b$'[]') into v_part
+  n := position('      -- Aggregate every visible open invoice.' in d);
+  if n = 0 then raise exception 'previous body: invoice read not found'; end if;
+  d := substring(d from 1 for n - 1) || $old$      -- The 1116 pairing rule as set joins, avoiding one retention lookup per invoice.
+      select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'status', s.status, 'currency', s.currency,
+        'invoice_date', s.invoice_date, 'erp_due_date', s.erp_due_date, 'received_date', s.received_date,
+        'erp_outstanding_amount', s.erp_outstanding_amount, 'erp_payment_terms_days', c.erp_payment_terms_days,
+        'retention_held', coalesce(greatest(cr.held, 0), 0)) order by s.id), '[]') into v_part
       from public.sales_invoices s
       left join public.companies c on c.id = s.customer_id
       left join public.sales_invoices pmo on pmo.paired_erp_invoice_id = s.id and pmo.org_id = s.org_id
       left join public.claim_retention cr on cr.claim_id = coalesce(pmo.id, s.id) and cr.org_id = s.org_id
       where s.org_id = v_org and s.status in ('Submitted', 'Unpaid') and s.paired_erp_invoice_id is null;
-      v_sources := v_sources || jsonb_build_object('salesInvoices', v_part);$b$);
-  if length(d) = n then raise exception 'previous body: invoice read not restored'; end if;
+      v_sources := v_sources || jsonb_build_object('salesInvoices', v_part);
+$old$ || substring(d from position('    exception when others then v_failed := v_failed || ' || quote_literal('"salesInvoices"') in substring(d from n)) + n - 1);
   execute d;
 end $do$;
 
@@ -71,12 +62,12 @@ insert into profiles (id, org_id, full_name, email, role, status, manager_id) va
   ('30150000-0000-0000-0000-0000000000b4', '30150000-0000-0000-0000-00000000000b', 'B Fin', 'once-b-fin@example.test', 'Finance', 'active', null),
   ('30150000-0000-0000-0000-0000000000b5', '30150000-0000-0000-0000-00000000000b', 'B Eng', 'once-b-eng@example.test', 'Engineer', 'active', '30150000-0000-0000-0000-0000000000b3');
 insert into sales_invoices (id, org_id, status, pmo_native, tax_treatment, tax_amount, amount, currency, native_lines, invoice_date) values
-  ('30150000-0000-0000-0000-0000000000c1', '30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 100, 'USD', '[]'::jsonb, '2026-01-01'),
-  ('30150000-0000-0000-0000-0000000000c2', '30150000-0000-0000-0000-00000000000b', 'Submitted', true, 'exclusive', 0, 200, 'USD', '[]'::jsonb, '2026-02-01');
+  ('30150000-0000-0000-0000-0000000000c1', '30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 100, 'USD', '[]'::jsonb, '2000-01-01'),
+  ('30150000-0000-0000-0000-0000000000c2', '30150000-0000-0000-0000-00000000000b', 'Submitted', true, 'exclusive', 0, 200, 'USD', '[]'::jsonb, '2000-01-01');
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('30150000-0000-0000-0000-0000000000d1', '30150000-0000-0000-0000-00000000000b', '30150000-0000-0000-0000-0000000000b5', '2026-10-12', 'Submitted');
 
--- Every active member of every organisation: the same answer as before, or the same refusal.
+-- Every active member of every organisation: the same rows and other sources, or the same refusal.
 create function pg_temp.home_needs_mismatches(p_users uuid[]) returns setof text
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -90,7 +81,11 @@ begin
       begin a := public.my_home_needs(null, w); ea := null; exception when others then a := null; ea := sqlstate; end;
       begin b := pg_temp.previous_home_needs(null, w); eb := null; exception when others then b := null; eb := sqlstate; end;
       if b is not null then
-        b := jsonb_set(b, '{sources}', (b->'sources') - 'dashboard');
+        if b->'sources' ? 'salesInvoices' and a->'sources'->'salesInvoices'->'rows' is distinct from b->'sources'->'salesInvoices' then
+          return next u::text || ' invoice rows waits_only=' || w;
+        end if;
+        b := jsonb_set(b, '{sources}', (b->'sources') - 'dashboard' - 'salesInvoices');
+        a := jsonb_set(a, '{sources}', (a->'sources') - 'salesInvoices');
         b := jsonb_set(b, '{failed}', coalesce((select jsonb_agg(f) from jsonb_array_elements(b->'failed') f
           where f <> '"dashboard"'::jsonb), '[]'::jsonb));
       end if;
@@ -110,7 +105,7 @@ select is_empty($$select * from pg_temp.home_needs_mismatches(array(select id fr
 
 -- The comparison is not vacuous, and an organisation sees only its own items.
 set local request.jwt.claims = '{"sub":"30150000-0000-0000-0000-0000000000b4","role":"authenticated"}';
-select results_eq($$select e->>'id' from jsonb_array_elements(public.my_home_needs()->'sources'->'salesInvoices') e order by 1$$,
+select results_eq($$select e->>'id' from jsonb_array_elements(public.my_home_needs()->'sources'->'salesInvoices'->'rows') e order by 1$$,
   $$values ('30150000-0000-0000-0000-0000000000c1'), ('30150000-0000-0000-0000-0000000000c2')$$,
   'Finance of organisation B gets its two open invoices');
 select is((public.my_home_needs()->'sources') ? 'dashboard', false, 'the snapshot carries no dashboard');
@@ -136,23 +131,28 @@ set local role authenticated;
 select is_empty($$select * from pg_temp.leaked_items(array(select id from other_org_callers))$$,
   'no member of another organisation gets an item of organisation B');
 
--- The cap: past 2000 open invoices the source is unknown, never a partial list.
+-- The capped row list does not cap the aggregate.
 reset role;
 select set_config('request.jwt.claims', '{}', true);
 insert into sales_invoices (org_id, status, pmo_native, tax_treatment, tax_amount, amount, currency, native_lines, invoice_date)
-select '30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 1, 'USD', '[]'::jsonb, '2026-03-01'
+select '30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 1, 'USD', '[]'::jsonb, '2000-01-01'
   from generate_series(1, 1998);
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30150000-0000-0000-0000-0000000000b4","role":"authenticated"}';
-select is(jsonb_array_length(public.my_home_needs()->'sources'->'salesInvoices'), 2000, 'exactly 2000 open invoices are all returned');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'salesInvoices'->'rows'), 2000, 'exactly 2000 open invoices are all returned');
 select is((public.my_home_needs()->'failed') ? 'salesInvoices', false, 'exactly 2000 open invoices is not a failure');
 reset role;
 insert into sales_invoices (org_id, status, pmo_native, tax_treatment, tax_amount, amount, currency, native_lines, invoice_date)
-values ('30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 1, 'USD', '[]'::jsonb, '2026-03-01');
+values ('30150000-0000-0000-0000-00000000000b', 'Unpaid', true, 'exclusive', 0, 1, 'USD', '[]'::jsonb, '2000-01-01');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30150000-0000-0000-0000-0000000000b4","role":"authenticated"}';
-select is((public.my_home_needs()->'failed') ? 'salesInvoices', true, 'more than 2000 open invoices make the source unknown');
-select is((public.my_home_needs()->'sources') ? 'salesInvoices', false, 'more than 2000 open invoices return no partial list');
+select is((public.my_home_needs()->'failed') ? 'salesInvoices', false, 'more than 2000 open invoices do not fail the source');
+select is((public.my_home_needs()->'sources'->'salesInvoices'->'overdue'->>'count')::int, 2001,
+  'the overdue figure includes every invoice beyond the cap');
+select is((public.my_home_needs()->'sources'->'salesInvoices'->'overdue'->>'unknownBalances')::int, 2001,
+  'unknown balances beyond the cap are included in the overdue figure');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'salesInvoices'->'rows'), 2000,
+  'the invoice row payload stays capped');
 
 select * from finish();
 rollback;

@@ -94,3 +94,10 @@ describe('useNeedsYou takes the at-risk facts from the one dashboard read', () =
     expect(h.executive).not.toHaveBeenCalled();
   });
 });
+
+it('uses the complete overdue aggregate from the snapshot', async () => {
+  const overdue = { count: 2001, knownTotals: [{ currency: 'USD', amount: 2001 }], unknownBalances: 0, oldestDays: 30 };
+  h.readHomeNeeds.mockResolvedValue(homeNeedsSnapshot({ salesInvoices: { rows: [], overdue, receivables: { count: 2001 }, owed: { totals: [], unknown: 0 } } }));
+  const { result } = render('Executive');
+  await waitFor(() => expect(result.current.overdueInvoices).toEqual(overdue));
+});
