@@ -79,6 +79,8 @@
     "projectDirectCost": "Project direct cost"
   },
   "detail": {
+    "routeError": "The approval route could not be loaded.",
+    "routeRetry": "Retry approval route",
     "statusLine": {
       "draft_one": "Not sent yet · {{count}} line",
       "draft_other": "Not sent yet · {{count}} lines",
