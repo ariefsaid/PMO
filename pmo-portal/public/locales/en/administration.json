@@ -1,6 +1,8 @@
 {
   "accountSettingChanged": "The setting or your access changed. Check the latest value before saving again.",
   "accountSettingChangedRecovery": "The setting or your access changed. Your edits are kept; reload the saved values to discard them.",
+  "expenseMappingRefresh": "Refresh the page and review the account before trying again.",
+  "expenseMappingUnknown": "Could not confirm the change. Retry to check the original request.",
   "listChange": {
     "undo": "Undo",
     "stale": "This row changed. Undo your edit and check the latest value."

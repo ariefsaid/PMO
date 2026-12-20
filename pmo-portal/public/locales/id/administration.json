@@ -1,6 +1,8 @@
 {
   "accountSettingChanged": "Pengaturan atau akses Anda berubah. Periksa nilai terbaru sebelum menyimpan lagi.",
   "accountSettingChangedRecovery": "Pengaturan atau akses Anda berubah. Perubahan Anda tetap disimpan; muat ulang nilai tersimpan untuk membuangnya.",
+  "expenseMappingRefresh": "Muat ulang halaman dan tinjau akun sebelum mencoba lagi.",
+  "expenseMappingUnknown": "Perubahan belum dapat dikonfirmasi. Coba lagi untuk memeriksa permintaan awal.",
   "listChange": {
     "undo": "Urungkan",
     "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."
