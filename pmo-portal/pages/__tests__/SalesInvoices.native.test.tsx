@@ -769,7 +769,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getAllByRole('button', { name: /Invoice Baru|New Invoice/i })[0]);
-    await pick(user, 'Pelanggan', 'Acme Energy');
+    await pick(user, 'Klien', 'Acme Energy');
     await pick(user, 'Proyek', 'Alpha Platform');
     await user.type(screen.getByLabelText('Kode item'), 'SVC-7');
     await user.type(screen.getByLabelText('Deskripsi'), 'Inspeksi panel');

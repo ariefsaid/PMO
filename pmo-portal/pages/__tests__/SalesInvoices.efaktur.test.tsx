@@ -157,7 +157,7 @@ describe('SalesInvoices e-Faktur details', () => {
       : {
           issued: 'Nomor invoice penjualan terbit: SI-issued', draft: 'Draf invoice', project: 'Proyek: Project North',
           pending: 'Proyek: Detail proyek sedang dimuat', unavailable: 'Proyek: Detail proyek tidak tersedia',
-          notRecorded: 'Proyek: Proyek belum dicatat', customer: 'Pelanggan: Acme customer', customerResolved: 'Pelanggan: Customer', customerMissing: 'Pelanggan: Pelanggan belum dicatat',
+          notRecorded: 'Proyek: Proyek belum dicatat', customer: 'Klien: Acme customer', customerResolved: 'Klien: Customer', customerMissing: 'Klien: Klien belum dicatat',
           instruction: 'Salin nomor dari dokumen e-Faktur yang diterbitkan.',
         };
     const scenarios = [

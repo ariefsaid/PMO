@@ -299,8 +299,8 @@
       "explain": "Jelaskan {{label}}",
       "noHoursWeek": "Belum ada jam minggu ini",
       "logHoursShort": "Catat jam",
-      "daysLate_one": "terlambat {{count}} hari",
-      "daysLate_other": "terlambat {{count}} hari",
+      "daysLate_one": "Terlambat {{count}} hari",
+      "daysLate_other": "Terlambat {{count}} hari",
       "noHoursByProject": "Belum ada jam untuk ditampilkan per proyek minggu ini."
     },
     "pm": {
@@ -790,8 +790,8 @@
     "collected": "Diterima",
     "days_one": "{{count}} hari",
     "days_other": "{{count}} hari",
-    "daysOverdue_one": "Lewat tenggat {{count}} hari",
-    "daysOverdue_other": "Lewat tenggat {{count}} hari",
+    "daysOverdue_one": "Terlambat {{count}} hari",
+    "daysOverdue_other": "Terlambat {{count}} hari",
     "eng": {
       "allReturned": "Semua yang dikembalikan",
       "allTasks": "Semua tugas",

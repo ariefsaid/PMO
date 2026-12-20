@@ -88,7 +88,7 @@ async function invoiceRow(page: Page) {
 /** Records a receipt against this run's invoice; `startsAt` is the balance the form must start at (DD-NAR-17). */
 async function recordReceipt(page: Page, amount: string, startsAt?: RegExp) {
   await page.goto('/finance/receivables?view=payments');
-  await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
   await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`), `${tag} Client`);
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Invoice Penjualan)/, /INV-\d{10}/);
@@ -105,7 +105,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.goto('/sales-invoices');
   await page.getByRole('button', { name: localized('New Invoice', 'Invoice Baru') }).first().click();
   const form = page.getByRole('dialog');
-  await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
+  await pickComboboxOption(form, page, /^(?:Customer|Klien)/, new RegExp(`${tag} Client`));
   await pickComboboxOption(form, page, /^(?:Project|Proyek)/, new RegExp(tag));
   await form.getByLabel(localized('Item code', 'Kode item')).fill('SVC-NAR');
   await form.getByLabel(localized('Description', 'Deskripsi')).fill('Site survey');
@@ -168,7 +168,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
 
   // The receipt is a readable record: follow the latest receipt to its invoice allocation, then open that invoice.
   await page.goto('/incoming-payments');
-  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran masuk')).fill(`${tag} Client`);
+  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran')).fill(`${tag} Client`);
   const receiptRow = page.getByRole('row').filter({ hasText: `${tag} Client` }).filter({ hasText: /700[.,]000/ });
   await expect(receiptRow).toBeVisible({ timeout: 15_000 });
   const openReceipt = receiptRow.getByRole('button', { name: /^Open RCV-\d{10}$/ });

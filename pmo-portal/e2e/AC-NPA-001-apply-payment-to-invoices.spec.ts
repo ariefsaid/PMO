@@ -72,7 +72,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
 
   // The customer pays 1,000 with no invoice named.
   await page.goto('/finance/receivables?view=payments');
-  await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
   await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill('1000');
@@ -82,7 +82,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
 
   // Open that payment and apply it: 600 to the first invoice, 400 to the second.
   await page.goto('/incoming-payments');
-  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran masuk')).fill(`${tag} Client`);
+  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran')).fill(`${tag} Client`);
   const receiptRow = page.getByRole('row').filter({ hasText: `${tag} Client` });
   await expect(receiptRow).toBeVisible({ timeout: 15_000 });
   await receiptRow.getByRole('button', { name: /^(?:Open|Buka) RCV-\d{10}$/ }).click();
@@ -105,7 +105,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
 
   // Take the 400 back off the second invoice: it owes it again, the first is untouched.
   await page.goto('/incoming-payments');
-  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran masuk')).fill(`${tag} Client`);
+  await page.getByLabel(localized('Search incoming payments', 'Cari pembayaran')).fill(`${tag} Client`);
   await page.getByRole('row').filter({ hasText: `${tag} Client` }).getByRole('button', { name: /^(?:Open|Buka) RCV-\d{10}$/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`(?:Unapply|Batalkan penerapan) ${numbers[1]}`) }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: localized('Unapply', 'Batalkan penerapan'), exact: true }).click();
