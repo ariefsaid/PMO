@@ -6,7 +6,7 @@
 // unthrottled and at 4x CPU + Fast 4G. Measurement only; it changes no app code.
 //
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs probe   [--roles a,b] [--routes frag]
-//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag] [--runs 3]
+//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag | --route exact] [--runs 3]
 //   node scripts/perf/route-sweep.mjs report [--runs 3] (writes the markdown tables from the recorded results)
 //
 // A probe or measure exception is appended to errors.jsonl (first message line, no query strings, tokens or headers).
@@ -48,6 +48,7 @@ commands:
 options:
   --roles a,b     subset of admin, executive, finance, pm, engineer, field
   --routes frag   only routes whose path or label contains frag
+  --route a,b     only routes whose path or label is exactly a or b (e.g. /approvals, /work-orders/:id/material)
   --runs N        repetitions for measure
   --top N         rows for analyze
 
@@ -295,7 +296,11 @@ async function loadOnce(role, route, throttled) {
 }
 
 const selectRoles = () => (flag('roles', Object.keys(ROLES).join(',')).split(',').filter((r) => ROLES[r]));
-const selectRoutes = (all) => { const f = flag('routes'); return f ? all.filter((r) => r.path.includes(f) || r.label.includes(f)) : all; };
+const selectRoutes = (all) => {
+  const exact = flag('route');
+  if (exact) { const want = new Set(exact.split(',')); return all.filter((r) => want.has(r.path) || want.has(r.label)); }
+  const f = flag('routes'); return f ? all.filter((r) => r.path.includes(f) || r.label.includes(f)) : all;
+};
 const jl = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 const DENIED = /don'?t have access|may not have access|not found|limited to roles|can'?t be (edited|opened)|not authori[sz]ed|forbidden|access denied|tidak (memiliki|berwenang|ditemukan)/iu;

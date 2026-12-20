@@ -78,10 +78,11 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   }, [canView, figures.isPending, firstContentPainted]);
   const currencyState = useOrgCurrencyState();
   const orgCurrency = currencyState.isResolved ? currencyState.currency : null;
-  const financePosition = useFinancePosition(canView && firstContentPainted);
-  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement && firstContentPainted });
+  // E02-REQ-02: the position, purchase and payables sections start their reads at once; a slow or failed figures read never holds them.
+  const financePosition = useFinancePosition(canView);
+  const erpPurchases = useErpPurchases(undefined, { enabled: canView && hasProcurement });
   // L12: supplier invoices kept in the accounting system count here exactly as on the procurement record.
-  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement && firstContentPainted);
+  const { isPending: payablesPending, payablesUnknownAgeing, ...payables } = usePayablesPosition(financePosition.position, canView && hasProcurement);
   const retryFinance = () => {
     financePosition.retry();
     void erpPurchases.refetch();

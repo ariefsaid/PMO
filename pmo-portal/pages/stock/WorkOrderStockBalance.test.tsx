@@ -8,7 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
-  sources: [] as unknown[], keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
+  sources: [] as unknown[], clientPending: false, keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
 }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayCreate }));
@@ -23,7 +23,7 @@ vi.mock('@/src/hooks/useStock', async (importOriginal) => {
 });
 
 const render = (ui: ReactElement) => rtlRender(ui, { wrapper: QueryClientTestProvider });
-vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => ({ data: h.client, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useClientRequisitions', () => ({ useWorkOrderClientMaterial: () => (h.clientPending ? { data: undefined, isPending: true, isError: false } : { data: h.client, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({
   useWorkOrderStockBalance: () => ({ data: h.data, isLoading: h.isLoading, isError: h.isError, refetch: vi.fn() }),
   useWorkOrderReturnSources: () => ({ data: h.sources, isLoading: false, isError: false, refetch: vi.fn() }),
@@ -92,6 +92,19 @@ describe('WorkOrderStockBalance', () => {
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
     expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('12')).toBeTruthy();
     h.client = { lines: [], events: [], pickups: [] };
+  });
+
+  it('E02-REQ-03 shows the stock rows while the client requisitions read is held, and never claims no stock meanwhile', () => {
+    h.clientPending = true;
+    h.data = [row()];
+    const { unmount } = render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(within(screen.getByRole('row', { name: /Valve/ })).getByText('2')).toBeTruthy();
+    unmount();
+    h.data = [];
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    expect(screen.getByText('siteWork.balance.loading')).toBeTruthy();
+    expect(screen.queryByText('siteWork.balance.empty')).toBeNull();
+    h.clientPending = false;
   });
 
   it('AC-SSW-011 shows the org\'s own tag name from data', () => {
