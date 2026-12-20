@@ -1878,3 +1878,140 @@ Deno.test("expense operation identity and active Admin are required", async () =
     });
   }
 });
+
+Deno.test("expense RPC refusals map 42501 to 403 FORBIDDEN and 22023 to 400 BAD_REQUEST with refresh guidance", async () => {
+  const actions = [
+    {
+      setupAction: "save-expense-account-if-current",
+      rpc: "write_expense_account_map",
+      extra: { accountKey: "employee_payable", expectedAccount: null, erpAccount: "Employee Payable - EX" },
+      erpMocks: [companyRoute, erp("erp.example.test", "/api/resource/Account/Employee%20Payable%20-%20EX", () => ACCOUNT("Employee Payable - EX"))],
+    },
+    {
+      setupAction: "clear-expense-account-if-current",
+      rpc: "write_expense_account_map",
+      extra: { accountKey: "Meals", expectedAccount: "Old - EX" },
+      erpMocks: [],
+    },
+    {
+      setupAction: "resolve-expense-account-operation",
+      rpc: "resolve_expense_account_map_operation",
+      extra: { accountKey: "Meals", expectedAccount: "Old - EX", erpAccount: null },
+      erpMocks: [],
+    },
+  ] as const;
+
+  for (const action of actions) {
+    await withFetchMock([
+      supabaseRpc(action.rpc, () => jsonResponse({ code: "42501", message: "active organisation Admin required" }, { status: 403 })),
+      ...base(),
+      ...action.erpMocks,
+    ], async ({ calls }) => {
+      const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: action.setupAction, operationId: expenseOperationId, ...action.extra }));
+      const body = await res.json();
+      assertEquals(res.status, 403, `${action.setupAction} 42501: ${JSON.stringify(body)}`);
+      assertEquals(body.error, "FORBIDDEN");
+      assertEquals(rpcCall(calls, action.rpc).length, 1);
+      assertEquals(restCall(calls, "expense_account_map").length, 0);
+      assertEquals(rpcCall(calls, "log_audit").length, 0);
+    });
+
+    await withFetchMock([
+      supabaseRpc(action.rpc, () => jsonResponse({ code: "22023", message: "operation ID already used for another request" }, { status: 400 })),
+      ...base(),
+      ...action.erpMocks,
+    ], async ({ calls }) => {
+      const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: action.setupAction, operationId: expenseOperationId, ...action.extra }));
+      const body = await res.json();
+      assertEquals(res.status, 400, `${action.setupAction} 22023: ${JSON.stringify(body)}`);
+      assertEquals(body.error, "BAD_REQUEST");
+      assertEquals(String(body.message).toLowerCase().includes("refresh"), true, body.message);
+      assertEquals(rpcCall(calls, action.rpc).length, 1);
+      assertEquals(restCall(calls, "expense_account_map").length, 0);
+      assertEquals(rpcCall(calls, "log_audit").length, 0);
+    });
+  }
+});
+
+Deno.test("expense RPC conflict on resolve and unexpected failures fail closed without direct writes", async () => {
+  await withFetchMock([
+    supabaseRpc("resolve_expense_account_map_operation", () => jsonResponse({ code: "40001", message: "stale" }, { status: 409 })),
+    ...base(),
+  ], async ({ calls }) => {
+    const res = await handleSetCompanyRequest(await request({
+      tier: "erpnext",
+      setupAction: "resolve-expense-account-operation",
+      accountKey: "Meals",
+      expectedAccount: "Old - EX",
+      erpAccount: null,
+      operationId: expenseOperationId,
+    }));
+    const body = await res.json();
+    assertEquals(res.status, 409);
+    assertEquals(body.error, "expense-account-changed");
+    assertEquals(restCall(calls, "expense_account_map").length, 0);
+    assertEquals(rpcCall(calls, "log_audit").length, 0);
+  });
+
+  await withFetchMock([
+    supabaseRpc("write_expense_account_map", () => jsonResponse({ code: "23505", message: "unexpected unique violation" }, { status: 500 })),
+    ...base(),
+    companyRoute,
+    erp("erp.example.test", "/api/resource/Account/Employee%20Payable%20-%20EX", () => ACCOUNT("Employee Payable - EX")),
+  ], async ({ calls }) => {
+    const res = await handleSetCompanyRequest(await request({
+      tier: "erpnext",
+      setupAction: "save-expense-account-if-current",
+      accountKey: "employee_payable",
+      expectedAccount: null,
+      erpAccount: "Employee Payable - EX",
+      operationId: expenseOperationId,
+    }));
+    const body = await res.json();
+    assertEquals(res.status, 500);
+    assertEquals(body.error, "23505");
+    assertEquals(restCall(calls, "expense_account_map").length, 0);
+    assertEquals(rpcCall(calls, "log_audit").length, 0);
+  });
+
+  await withFetchMock([
+    supabaseRpc("resolve_expense_account_map_operation", () => jsonResponse("unexpected")),
+    ...base(),
+  ], async ({ calls }) => {
+    const res = await handleSetCompanyRequest(await request({
+      tier: "erpnext",
+      setupAction: "resolve-expense-account-operation",
+      accountKey: "Meals",
+      expectedAccount: "Old - EX",
+      erpAccount: null,
+      operationId: expenseOperationId,
+    }));
+    const body = await res.json();
+    assertEquals(res.status, 500);
+    assertEquals(body.error, "INTERNAL_ERROR");
+    assertEquals(restCall(calls, "expense_account_map").length, 0);
+    assertEquals(rpcCall(calls, "log_audit").length, 0);
+  });
+});
+
+Deno.test("legacy expense actions fail closed with HTTP 400 BAD_REQUEST and refresh guidance", async () => {
+  for (const setupAction of ["save-expense-account", "clear-expense-account"]) {
+    await withFetchMock(base(), async ({ calls }) => {
+      const res = await handleSetCompanyRequest(await request({
+        tier: "erpnext",
+        setupAction,
+        accountKey: "Meals",
+        erpAccount: "Meals - EX",
+      }));
+      const body = await res.json();
+      assertEquals(res.status, 400, setupAction);
+      assertEquals(body.error, "BAD_REQUEST", setupAction);
+      assertEquals(String(body.message).toLowerCase().includes("refresh"), true, body.message);
+      assertEquals(rpcCall(calls, "write_expense_account_map").length, 0);
+      assertEquals(rpcCall(calls, "resolve_expense_account_map_operation").length, 0);
+      assertEquals(restCall(calls, "expense_account_map").length, 0);
+      assertEquals(rpcCall(calls, "log_audit").length, 0);
+      assertEquals(calls.filter((c) => c.url.host === "erp.example.test").length, 0);
+    });
+  }
+});
