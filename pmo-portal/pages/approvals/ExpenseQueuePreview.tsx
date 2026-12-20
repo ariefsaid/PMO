@@ -1,3 +1,4 @@
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ExpenseClaimEvidencePreview } from './ExpenseClaimApprovalSection';
 
 export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecided?: () => string | void }> = ({ row, onDecided }) => {
-  const { t } = useTranslation(['procurement', 'expenseClaims']);
+  const { t } = useTranslation(['procurement', 'expenseClaims', 'imprest']);
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
   const builtInRoleKey = useBuiltInRoleKey();
@@ -27,6 +28,7 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
   const actions = availableExpenseActions({ claim, userId: currentUser?.id, realRole, route, floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null, builtInRoleKey }).filter((action) => action === 'approve' || action === 'reject');
   return <div className="space-y-4">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">{claim.title}</h2><p>{claim.claimant?.full_name ?? '—'} · {formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</p></div><Link data-return-open="record" to={`/expenses/${claim.id}`}>{claim.claim_number ?? claim.title}</Link></div>
+    {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
     {own && <p role="status">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
     <Link data-return-open="decision" to={`/expenses/${claim.id}`} className="text-primary-text underline">{t('expenseClaims:approvals.reviewDecision', 'Review and decide')}</Link>
     <ExpenseClaimEvidencePreview claim={claim} />
