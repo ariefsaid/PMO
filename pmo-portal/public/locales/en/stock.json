@@ -951,6 +951,8 @@
     "detailTitle": "Stock transfer",
     "back": "Back to stock transfers",
     "summary": "Summary",
+    "sentFact": "Sent by and time",
+    "addressedFact": "Addressed to",
     "sentBy": "Sent by {{name}} on {{at}}",
     "addressedTo": "Addressed to {{name}}",
     "receivedBy": "Received by {{name}} on {{at}}",

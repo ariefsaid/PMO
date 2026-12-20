@@ -16,6 +16,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
@@ -205,9 +206,6 @@ const StockTransferDetail: React.FC = () => {
   const recallItems = transfer.status === 'Sent' && !viewOnly && (mine || isAdmin) ? [{ key: 'recall', label: t('transfers.recallAction'), danger: true, onSelect: () => { setError(''); setRecalling(true); } }] : [];
   const facts = (
     <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <span className="text-foreground">{wh(transfer.fromWarehouseId)} → {wh(transfer.toWarehouseId)}</span>
-      <span>{t('transfers.sentBy', { name: person(transfer.sentBy), at: formatDecisionDateTime(new Date(transfer.sentAt)) })}</span>
-      {transfer.toUserId && <span>{t('transfers.addressedTo', { name: person(transfer.toUserId) })}</span>}
       {transfer.status === 'Sent' && waitingFailed && (
         <span data-testid="transfer-waiting">
           <button type="button" onClick={() => void waitingRoute.refetch()} className="font-medium text-primary-text hover:underline">{t('actions.retry')}</button>
@@ -215,7 +213,6 @@ const StockTransferDetail: React.FC = () => {
       )}
       {transfer.status === 'Sent' && waitingText && <span data-testid="transfer-waiting">{waitingText}</span>}
       {transfer.receivedAt && <span>{t('transfers.receivedBy', { name: person(transfer.receivedBy), at: formatDecisionDateTime(new Date(transfer.receivedAt)) })}</span>}
-      {transfer.cancelReason && <span className="text-foreground">{t('transfers.recalled', { reason: transfer.cancelReason })}</span>}
       {proofRow && <span className="font-medium text-foreground">{proofRow.proofStatus === 'complete' ? t('proof.complete') : t('proof.outstandingMissing', { missing: proofRow.missing?.split(',').map((m) => t(`proof.rule.${m}`)).join(', ') })}</span>}
       {transfer.note && <span>{t('form.note')}: {transfer.note}</span>}
     </span>
@@ -230,11 +227,24 @@ const StockTransferDetail: React.FC = () => {
         <RecordHeader
           panelInset
           clampNameOnMobile
-          name={`${t('transfers.detailTitle')} ${transfer.number}`}
+          name={t('transfers.detailTitle')}
           status={<StatusPill variant={TRANSFER_VARIANT[transfer.status]}>{t(`transfers.status.${transfer.status}`)}</StatusPill>}
-          meta={facts}
-          actions={deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('outline')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
-          menuItems={recallItems}
+          meta={transfer.number}
+          leading={transfer.cancelReason ? <StatusNotice tone="warning" role="status">{t('transfers.recalled', { reason: transfer.cancelReason })}</StatusNotice> : undefined}
+          holder={facts}
+          stats={[
+            { label: t('form.fromWarehouse'), value: wh(transfer.fromWarehouseId) },
+            { label: t('form.toWarehouse'), value: wh(transfer.toWarehouseId) },
+            { label: t('transfers.sentFact'), value: t('transfers.sentBy', { name: person(transfer.sentBy), at: formatDecisionDateTime(new Date(transfer.sentAt)) }) },
+            ...(transfer.toUserId ? [{ label: t('transfers.addressedFact'), value: t('transfers.addressedTo', { name: person(transfer.toUserId) }) }] : []),
+          ]}
+          showAllStats
+          dockPrimaryOnMobile mobilePrimaryHidden={recalling}
+          primaryAction={!receiving && deliveryNotes.data?.enabled ? <Link to={`/stock/transfers/${transfer.id}/print`} className={buttonClasses('primary')}><Icon name="doc" />{t('transfers.print.action')}</Link> : undefined}
+          menuItems={[
+            ...(receiving && deliveryNotes.data?.enabled ? [{ key: 'print', label: t('transfers.print.action'), onSelect: () => navigate(`/stock/transfers/${transfer.id}/print`) }] : []),
+            ...recallItems,
+          ]}
         />
       </section>}
       items={[{ value: 'transfer', label: t('transfers.summary') }]}

@@ -951,6 +951,8 @@
     "detailTitle": "Transfer stok",
     "back": "Kembali ke transfer stok",
     "summary": "Ringkasan",
+    "sentFact": "Pengirim dan waktu",
+    "addressedFact": "Ditujukan kepada",
     "sentBy": "Dikirim oleh {{name}} pada {{at}}",
     "addressedTo": "Ditujukan kepada {{name}}",
     "receivedBy": "Diterima oleh {{name}} pada {{at}}",
