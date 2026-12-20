@@ -133,6 +133,15 @@ describe('a Project Manager runs the sales pipeline list', () => {
     await waitFor(() => expect(url()).toContain('scope=Needs+attention'));
   });
 
+  it('groups deals and opens the chosen record', async () => {
+    mount('/sales?view=table&scope=Open');
+    await (await inTable()).findByText('Northwind ERP Rollout');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /group by/i }), 'stage');
+    expect((await inTable()).getByRole('button', { name: /Tender Submitted/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open Northwind ERP Rollout' }));
+    await waitFor(() => expect(url()).toContain('open=p1'));
+  });
+
   it('exports the deals on screen from the list’s own export control', async () => {
     mount('/sales?view=table&scope=Open');
     await (await inTable()).findByText('Northwind ERP Rollout');
