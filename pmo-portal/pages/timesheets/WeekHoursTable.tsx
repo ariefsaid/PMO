@@ -15,6 +15,7 @@ const ProjectCell: React.FC<{ row: TimesheetGridRow }> = ({ row }) => (
     <ProjectNameLink projectId={row.projectId} name={row.project} legalName={row.projectLegalName} className="break-words text-control font-medium" />
     {row.code && <div className="min-w-0"><span className="record-id">{row.code}</span></div>}
     {row.workOrderLabel && <div className="break-words text-control text-muted-foreground">{row.workOrderLabel}</div>}
+    {row.disciplineLabel && <div className="break-words text-control text-muted-foreground">{row.disciplineLabel}</div>}
   </div>
 );
 

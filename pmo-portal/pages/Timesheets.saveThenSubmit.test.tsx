@@ -176,12 +176,14 @@ describe('AC-TM-018: save a new week before submitting it', () => {
     await user.click(within(footer).getByRole('button', { name: /^Save draft$/i }));
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '.5');
     await waitFor(() => expect(within(footer).getByRole('button', { name: /^Save draft$/i })).toBeEnabled());
 
     await confirmSubmit(user);
 
     await waitFor(() => expect(repositoryMocks.submit).toHaveBeenCalledWith('ts-created'));
     expect(repositoryMocks.saveWeek.mock.calls.map(([id]) => id)).toEqual([null, 'ts-created']);
+    expect(repositoryMocks.saveWeek.mock.calls[1][2][0]).toMatchObject({ id: repositoryMocks.saveWeek.mock.calls[0][2][0].id, original_hours: 8, hours: 8.5 });
     expect(repositoryMocks.saveWeek.mock.calls.filter(([id]) => id === null)).toHaveLength(1);
     expect(repositoryMocks.saveWeek.mock.invocationCallOrder[1]).toBeLessThan(
       repositoryMocks.submit.mock.invocationCallOrder[0],
@@ -200,11 +202,13 @@ describe('AC-TM-018: save a new week before submitting it', () => {
     await user.click(saveButton);
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '.5');
     await waitFor(() => expect(saveButton).toBeEnabled());
     await user.click(saveButton);
 
     await waitFor(() => expect(repositoryMocks.saveWeek).toHaveBeenCalledTimes(2));
     expect(repositoryMocks.saveWeek.mock.calls.map(([id]) => id)).toEqual([null, 'ts-created']);
+    expect(repositoryMocks.saveWeek.mock.calls[1][2][0]).toMatchObject({ id: repositoryMocks.saveWeek.mock.calls[0][2][0].id, original_hours: 8, hours: 8.5 });
     expect(repositoryMocks.saveWeek.mock.calls.filter(([id]) => id === null)).toHaveLength(1);
 
     server.releaseReads();

@@ -3,7 +3,23 @@
 // Unit-proven without rendering; re-used by memoized selectors (no inline .reduce in JSX).
 
 /** One editable project-row: 7 raw input strings (blank allowed) + a row-level note. */
+export type RowAttribution = { workOrderId: string | null; disciplineId: string | null };
+export interface PersistedCell {
+  id: string; entry_date: string; hours: number; notes: string | null;
+  work_order_id: string | null; discipline_id: string | null;
+}
+export const timesheetRowKey = (project: string, workOrder: string | null | undefined, discipline: string | null | undefined) =>
+  JSON.stringify([project, workOrder ?? null, discipline ?? null]);
+export const editRowId = (row: EditRow) => row.id ?? timesheetRowKey(row.project_id, row.attribution?.workOrderId, row.attribution?.disciplineId);
+export const hasDuplicateRowKeys = (rows: EditRow[]) => {
+  const keys = rows.map(r => timesheetRowKey(r.project_id, r.attribution?.workOrderId, r.attribution?.disciplineId));
+  return new Set(keys).size !== keys.length;
+};
+
 export interface EditRow {
+  id?: string;
+  originalEntries?: PersistedCell[];
+  newCellIds?: Record<string, string>;
   project_id: string;
   project: string;
   code: string | null;
@@ -16,6 +32,12 @@ export interface EditRow {
 
 /** An entry-write payload for the (timesheet_id, project_id, entry_date) upsert key. org_id NOT sent. */
 export interface EntryUpsert {
+  id?: string;
+  is_new?: boolean;
+  original_hours?: number;
+  original_notes?: string | null;
+  original_work_order_id?: string | null;
+  original_discipline_id?: string | null;
   timesheet_id: string;
   project_id: string;
   entry_date: string;
@@ -33,10 +55,17 @@ export interface GridTotals {
   weekly: number;
 }
 
+export interface DeletePrecondition {
+  id: string; project_id: string; entry_date: string;
+  original_work_order_id: string | null; original_discipline_id: string | null;
+  original_hours: number; original_notes: string | null;
+}
+
 /** The save-diff: entries to upsert + server entry ids to delete. */
 export interface EntryDiff {
   upserts: EntryUpsert[];
   deletes: string[]; // server entry ids of zeroed/cleared cells
+  deletePreconditions?: DeletePrecondition[];
 }
 
 /**
@@ -118,53 +147,66 @@ export function diffEntries(
   }[],
   timesheetId: string,
 ): EntryDiff {
-  // Index server entries by "project_id|entry_date" for O(1) lookup. Carry the persisted note so a
-  // note-only edit (hours unchanged) is detected and re-upserted instead of silently dropped.
-  const serverByCell = new Map<string, { id: string; hours: number; notes: string | null; workOrderId: string | null; disciplineId: string | null }>();
-  for (const e of serverEntries) {
-    serverByCell.set(`${e.project_id}|${e.entry_date}`, {
-      id: e.id,
-      hours: e.hours,
-      notes: e.notes ?? null,
-      workOrderId: e.work_order_id ?? null,
-      disciplineId: e.discipline_id ?? null,
-    });
-  }
-
+  const serverByCell = new Map(serverEntries.map(e => [
+    JSON.stringify([e.project_id, e.work_order_id ?? null, e.discipline_id ?? null, e.entry_date]), e,
+  ]));
   const upserts: EntryUpsert[] = [];
   const deletes: string[] = [];
-
+  const deletePreconditions: DeletePrecondition[] = [];
   for (const r of rows) {
     const notes = r.note.trim() === '' ? null : r.note;
+    const attribution = r.attribution ?? { workOrderId: null, disciplineId: null };
+    const original = r.originalAttribution ?? attribution;
     for (let day = 0; day < 7; day++) {
       const entryDate = weekDates[day];
-      const key = `${r.project_id}|${entryDate}`;
+      const existing = r.originalEntries
+        ? r.originalEntries.find(e => e.entry_date === entryDate)
+        : serverByCell.get(JSON.stringify([r.project_id, original.workOrderId, original.disciplineId, entryDate]));
       const { value } = parseHourCell(r.hours[day] ?? '');
-      const existing = serverByCell.get(key);
       if (value > 0) {
-        // Upsert when no entry exists, hours changed, OR the row note differs from what's
-        // persisted on this cell (a note-only edit on an existing entry — previously dropped).
-        const noteChanged = existing ? (existing.notes ?? null) !== notes : false;
-        // #2517: a row whose work order / discipline differs from the line's re-saves that line too.
-        const a = r.attribution;
-        const original = r.originalAttribution;
-        const rowAttributionChanged = Boolean(a && (!original
-          || original.workOrderId !== a.workOrderId || original.disciplineId !== a.disciplineId));
-        const attributionChanged = Boolean(rowAttributionChanged && a && existing
-          && (existing.workOrderId !== a.workOrderId || existing.disciplineId !== a.disciplineId));
-        if (!existing || existing.hours !== value || noteChanged || attributionChanged) {
+        if (!existing || existing.hours !== value || (existing.notes ?? null) !== notes ||
+            (existing.work_order_id ?? null) !== attribution.workOrderId ||
+            (existing.discipline_id ?? null) !== attribution.disciplineId) {
           upserts.push({
             timesheet_id: timesheetId, project_id: r.project_id, entry_date: entryDate, hours: value, notes,
-            ...(a && (!existing || rowAttributionChanged) ? { work_order_id: a.workOrderId, discipline_id: a.disciplineId } : {}),
+            work_order_id: attribution.workOrderId, discipline_id: attribution.disciplineId,
+            ...(existing ? { id: existing.id, original_work_order_id: existing.work_order_id ?? null,
+              original_discipline_id: existing.discipline_id ?? null, original_hours: existing.hours,
+              original_notes: existing.notes ?? null } : r.newCellIds?.[entryDate] ? { id: r.newCellIds[entryDate], is_new: true } : {}),
           });
         }
       } else if (existing) {
-        // Cell zeroed/cleared and a server entry exists → delete it. (A note on a now-zero row
-        // is not persisted — absence==zero; the note had no non-zero entry to attach to.)
         deletes.push(existing.id);
+        deletePreconditions.push({ id: existing.id, project_id: r.project_id, entry_date: entryDate,
+          original_work_order_id: existing.work_order_id ?? null, original_discipline_id: existing.discipline_id ?? null,
+          original_hours: existing.hours, original_notes: existing.notes ?? null });
       }
     }
   }
+  return { upserts, deletes, deletePreconditions };
+}
 
-  return { upserts, deletes };
+/** Advance only the saved baseline; keep any edits made while the request was in flight. */
+export function rebaseSavedRows(current: EditRow[], saved: EditRow[], diff: EntryDiff): EditRow[] {
+  return current.map((row) => {
+    const prior = saved.find((item) => editRowId(item) === editRowId(row));
+    if (!prior) return row;
+    const attribution = prior.attribution ?? { workOrderId: null, disciplineId: null };
+    const matchingWrites = diff.upserts.filter((entry) => entry.project_id === prior.project_id &&
+      (entry.work_order_id ?? null) === attribution.workOrderId && (entry.discipline_id ?? null) === attribution.disciplineId);
+    const cells = (prior.originalEntries ?? []).filter((cell) => !diff.deletes.includes(cell.id)).map((cell) => {
+      const write = matchingWrites.find((entry) => entry.id === cell.id);
+      return write ? { id: cell.id, entry_date: write.entry_date, hours: write.hours, notes: write.notes,
+        work_order_id: write.work_order_id ?? null, discipline_id: write.discipline_id ?? null } : cell;
+    });
+    for (const write of matchingWrites) {
+      if (write.id && !cells.some((cell) => cell.id === write.id)) cells.push({ id: write.id, entry_date: write.entry_date,
+        hours: write.hours, notes: write.notes, work_order_id: write.work_order_id ?? null, discipline_id: write.discipline_id ?? null });
+    }
+    const newCellIds = { ...row.newCellIds };
+    for (const cell of prior.originalEntries ?? []) {
+      if (diff.deletes.includes(cell.id)) newCellIds[cell.entry_date] = crypto.randomUUID();
+    }
+    return { ...row, originalEntries: cells, originalAttribution: attribution, newCellIds };
+  });
 }

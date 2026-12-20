@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // the builder for upsert/delete) resolves to the configured { data, error }.
 // ---------------------------------------------------------------------------
 
-const { mockFrom, mockSelect, mockEq, mockGte, mockLte, mockOrder, mockRange, mockInsert, mockSingle, mockUpsert, mockDelete } =
+const { mockFrom, mockSelect, mockEq, mockGte, mockLte, mockOrder, mockRange, mockInsert, mockSingle, mockUpsert, mockDelete, mockRpc } =
   vi.hoisted(() => ({
     mockFrom: vi.fn(),
     mockSelect: vi.fn(),
@@ -19,15 +19,17 @@ const { mockFrom, mockSelect, mockEq, mockGte, mockLte, mockOrder, mockRange, mo
     mockSingle: vi.fn(),
     mockUpsert: vi.fn(),
     mockDelete: vi.fn(),
+    mockRpc: vi.fn(),
   }));
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: mockFrom } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: mockFrom, rpc: mockRpc } }));
 
 import {
   listTimesheets,
   createDraftTimesheet,
   upsertTimesheetEntries,
   deleteTimesheetEntry,
+  saveTimesheetWeek,
   TimesheetWriteError,
 } from './timesheets';
 import { AppError } from '@/src/lib/appError';
@@ -68,6 +70,7 @@ function builderResolving(resolved: { data: unknown; error: unknown }) {
 }
 
 beforeEach(() => {
+  mockRpc.mockReset();
   mockFrom.mockReset();
   mockSelect.mockReset();
   mockEq.mockReset();
@@ -104,7 +107,7 @@ describe('listTimesheets', () => {
     builderResolving({ data: rows, error: null });
     const result = await listTimesheets('00000000-0000-0000-0000-0000000000a2');
     expect(mockFrom).toHaveBeenCalledWith('timesheets');
-    expect(mockSelect).toHaveBeenCalledWith('*, entries:timesheet_entries(*, project:projects(name,short_name,code)), rejecter:profiles!timesheets_rejected_by_fkey(full_name)');
+    expect(mockSelect).toHaveBeenCalledWith('*, entries:timesheet_entries(*, project:projects(name,short_name,code), work_order:work_orders(wo_number,title), discipline:cost_disciplines(name)), rejecter:profiles!timesheets_rejected_by_fkey(full_name)');
     expect(mockEq).toHaveBeenCalledWith('user_id', '00000000-0000-0000-0000-0000000000a2');
     expect(mockOrder).toHaveBeenCalledWith('id', { ascending: true });
     expect(result[0].entries[0].project?.name).toBe('Innovate Corp HQ Fit-Out');
@@ -214,9 +217,17 @@ describe('upsertTimesheetEntries', () => {
     await upsertTimesheetEntries(entries);
 
     expect(mockFrom).toHaveBeenCalledWith('timesheet_entries');
-    expect(mockUpsert).toHaveBeenCalledWith(entries, { onConflict: 'timesheet_id,project_id,entry_date' });
+    expect(mockUpsert).toHaveBeenCalledWith(entries, { onConflict: 'timesheet_id,project_id,entry_date,work_order_id,discipline_id' });
     // No org_id smuggled into any row of the payload.
     expect(JSON.stringify(mockUpsert.mock.calls)).not.toContain('org_id');
+  });
+
+  it('does not send RPC preconditions as table columns', async () => {
+    builderResolving({ data: [{ id: 'e1' }], error: null });
+    await upsertTimesheetEntries([{ ...entries[0], id: 'e1', work_order_id: 'w1', discipline_id: null,
+      original_work_order_id: null, original_discipline_id: null, original_hours: 2, original_notes: null }]);
+    expect(mockUpsert).toHaveBeenCalledWith([{ ...entries[0], work_order_id: 'w1', discipline_id: null }],
+      { onConflict: 'timesheet_id,project_id,entry_date,work_order_id,discipline_id' });
   });
 
   it('AC-TSE-019: upsertTimesheetEntries is a no-op (no DB call) for an empty list', async () => {
@@ -307,4 +318,19 @@ it('AC-RSN-004 timesheet reads include the visible rejecting profile', async () 
 it('AC-RSN-004 maps missing legacy timesheet decision fields to null', async () => {
   builderResolving({ data: [{ id: 'legacy', week_start_date: '2026-01-01', entries: [] }], error: null });
   expect((await listTimesheets('u1'))[0]).toMatchObject({ rejection_reason: null, rejected_by: null, rejected_at: null });
+});
+
+
+it('week save forwards persisted identity and both original nullable keys', async () => {
+  mockRpc.mockResolvedValue({ data: 'sheet', error: null });
+  await saveTimesheetWeek('sheet', '2026-06-08', [{ id: 'entry', timesheet_id: 'sheet', project_id: 'p', entry_date: '2026-06-08', hours: 7, notes: null, work_order_id: 'w', discipline_id: null, original_work_order_id: null, original_discipline_id: 'd', original_hours: 5, original_notes: null }], []);
+  expect(mockRpc).toHaveBeenCalledWith('save_timesheet_week', expect.objectContaining({ p_upserts: [{ id: 'entry', project_id: 'p', entry_date: '2026-06-08', hours: 7, notes: null, work_order_id: 'w', discipline_id: null, original_work_order_id: null, original_discipline_id: 'd', original_hours: 5, original_notes: null }] }));
+});
+
+
+it('week save marks inserts and carries guarded delete preimages', async () => {
+  mockRpc.mockResolvedValue({ data: 'sheet', error: null });
+  const deletion = { id: 'old', project_id: 'p', entry_date: '2026-06-08', original_work_order_id: null, original_discipline_id: 'd', original_hours: 3, original_notes: 'old' };
+  await saveTimesheetWeek('sheet', '2026-06-08', [{ id: 'new-id', is_new: true, timesheet_id: 'sheet', project_id: 'p', entry_date: '2026-06-08', hours: 4, notes: null, work_order_id: 'w', discipline_id: null }], ['old'], [deletion]);
+  expect(mockRpc).toHaveBeenCalledWith('save_timesheet_week', expect.objectContaining({ p_upserts: [expect.objectContaining({ id: 'new-id', is_new: true, work_order_id: 'w', discipline_id: null }), { ...deletion, delete: true }], p_delete_ids: ['old'] }));
 });

@@ -1,7 +1,7 @@
 import { startOfWeek } from 'date-fns/startOfWeek';
 import type { TimesheetDay, TimesheetGridRow } from '@/src/components/blocks/TimesheetGrid';
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
-import type { EditRow } from '@/src/lib/timesheet-edit';
+import { timesheetRowKey, type EditRow } from '@/src/lib/timesheet-edit';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { formatNumberExact, formatWeekday } from '@/src/lib/format';
 
@@ -23,28 +23,31 @@ export function datesInWeek(start: Date): Date[] {
 }
 
 export function entriesToGridRows(
-  entries: Pick<TimesheetEntryWithProject, 'project_id' | 'work_order_id' | 'project' | 'work_order' | 'entry_date' | 'hours'>[],
+  entries: (Pick<TimesheetEntryWithProject, 'project_id' | 'work_order_id' | 'project' | 'work_order' | 'entry_date' | 'hours'> & { discipline_id?: string | null; discipline?: { name: string } | null })[],
   weekDates: Date[],
   unknownProject: string,
-  options?: { groupByWorkOrder?: boolean },
+  options?: { groupByWorkOrder?: boolean; groupByAttribution?: boolean },
 ): TimesheetGridRow[] {
   const byWorkOrder = options?.groupByWorkOrder === true;
   const map = new Map<string, TimesheetGridRow>();
   const dateStrings = weekDates.map((date) => dayKey(date));
   for (const e of entries) {
-    const key = byWorkOrder ? `${e.project_id}:${e.work_order_id ?? ''}` : `${e.project_id}`;
+    const key = options?.groupByAttribution ? timesheetRowKey(e.project_id, e.work_order_id, e.discipline_id)
+      : byWorkOrder ? `${e.project_id}:${e.work_order_id ?? ''}` : `${e.project_id}`;
     let row = map.get(key);
     if (!row) {
-      const workOrderLabel = byWorkOrder && e.work_order
+      const workOrderLabel = (byWorkOrder || options?.groupByAttribution) && e.work_order
         ? [e.work_order.wo_number, e.work_order.title].filter(Boolean).join(' · ') || null
         : null;
       row = {
         id: key,
         projectId: `${e.project_id}`,
+        ...(options?.groupByAttribution ? { workOrderId: e.work_order_id ?? null, disciplineId: e.discipline_id ?? null } : {}),
         project: e.project ? projectDisplayName(e.project) : unknownProject,
         projectLegalName: e.project?.name,
         code: e.project?.code ?? null,
         ...(workOrderLabel ? { workOrderLabel } : {}),
+        ...(options?.groupByAttribution && e.discipline?.name ? { disciplineLabel: e.discipline.name } : {}),
         hours: [0, 0, 0, 0, 0, 0, 0],
       };
       map.set(key, row);
@@ -116,6 +119,7 @@ export function planCopyLastWeekRows(
     .sort(([, a], [, b]) => a.project.localeCompare(b.project))
     .map(([, g]) => ({
       project_id: g.projectId,
+      originalEntries: [],
       project: g.project,
       code: g.code,
       // Zero days stay blank; non-zero values render as clean input text (2dp rounds away any

@@ -185,3 +185,13 @@ describe('entriesToGridRows — work-order grouping for review (AC-TRW-001, AC-T
     ]);
   });
 });
+
+
+it('groups an editable week by project, work order and discipline', () => {
+  const entries = [entry({ id: 'a', work_order_id: 'wo-1', discipline_id: 'd1', hours: 2 }),
+    entry({ id: 'b', work_order_id: 'wo-2', discipline_id: 'd1', hours: 3 }),
+    entry({ id: 'c', work_order_id: 'wo-1', discipline_id: 'd2', hours: 4 })];
+  const rows = entriesToGridRows(entries, datesInWeek(new Date(2026, 9, 19)), 'Unknown', { groupByAttribution: true });
+  expect(rows).toHaveLength(3);
+  expect(rows.map(r => r.hours[0]).sort()).toEqual([2, 3, 4]);
+});
