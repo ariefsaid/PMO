@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FramedListItem } from '@/src/components/blocks/FramedList';
@@ -32,7 +33,7 @@ const SiteCheckpointTemplate: React.FC = () => {
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => { if (query.data && !dirty) setDrafts(query.data.map(toDraft)); }, [query.data, dirty]);
-  if (!allowed) return null;
+  const busy = useSettingsSaveBusy();
 
   const edit = (index: number, patch: Partial<Draft>) => {
     setDirty(true);
@@ -57,12 +58,23 @@ const SiteCheckpointTemplate: React.FC = () => {
     try {
       await save.mutateAsync(result.items);
       setDirty(false);
-      toast(t('admin.siteCheckpoints.saved', 'Checkpoints saved'), undefined, 'success');
+      if (!shared) toast(t('admin.siteCheckpoints.saved', 'Checkpoints saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
+      if (shared) throw err;
     }
   };
+
+  const validation = draftsToItems(drafts);
+  const shared: boolean = useSettingsSaveEntry(allowed ? {
+    dirty,
+    invalid: query.isError || !query.data || 'error' in validation,
+    busy: save.isPending,
+    reset: () => { setDirty(false); setError(undefined); setDrafts((query.data ?? []).map(toDraft)); },
+    save: onSave,
+  } : null);
+  if (!allowed) return null;
 
   return (
     <section id="site-checkpoints" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="site-checkpoints-heading">
@@ -71,9 +83,10 @@ const SiteCheckpointTemplate: React.FC = () => {
       <p className="mt-1 max-w-prose text-control text-muted-foreground">
         {t('admin.siteCheckpoints.helper', 'The checkpoints of a working day, with the time each is due. The field controller records each with a photo; a late one reminds the reporter and flags the work order. With no checkpoints, nothing is created or reminded.')}
       </p>
-      </div><div className="min-w-0 space-y-3">
+      </div><fieldset disabled={busy} className="min-w-0 space-y-3">
+        {shared && dirty && 'error' in validation && <FieldError>{t(`admin.siteCheckpoints.invalid.${validation.error}`, 'Check the checkpoints')}</FieldError>}
         {error && <FieldError id="site-checkpoints-error">{error}</FieldError>}
-        {query.isError && !query.data ? (
+        {query.isError ? (
           <ListState variant="error" title={t('admin.siteCheckpoints.loadError', "Couldn't load the checkpoints")} onRetry={() => void query.refetch()} />
         ) : !query.data ? (
           <ListState variant="loading" rows={3} />
@@ -109,11 +122,11 @@ const SiteCheckpointTemplate: React.FC = () => {
                 onClick={() => { setDirty(true); setDrafts((rows) => [...rows, { name: '', time: '', grace: '0', photo: true, start: false }]); }}>
                 {t('admin.siteCheckpoints.add', 'Add checkpoint')}
               </Button>
-              <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>
+              {!shared && <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>}
             </div>
           </>
         )}
-      </div>
+      </fieldset>
     </section>
   );
 };
