@@ -1,6 +1,8 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -289,4 +291,37 @@ it.each([
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /save accounts|simpan akun/i })).not.toBeInTheDocument();
   expect(h.listAccounts).not.toHaveBeenCalled();
+});
+
+it('stages tax choices, blocks Enter and prevents stale section writes', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  const input = await screen.findByRole('combobox', { name: 'Input VAT account' });
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  fireEvent.submit(input.closest('form')!);
+  expect(screen.queryByRole('button', { name: 'Save accounts' })).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  client.setQueryData(['org-vendor-tax-accounts', 'fixture-org'], { inputVatAccount: 'Remote VAT', pph23PayableAccount: null, pph42PayableAccount: null });
+  await screen.findByText(/The saved accounts changed/);
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(input).toHaveTextContent('Remote VAT');
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  const expected = { ...NONE, inputVatAccount: '1160 - Input VAT' };
+  h.get.mockResolvedValue(expected);
+  h.set.mockRejectedValueOnce(new Error('offline'));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Some changes were not saved. Try again.');
+  expect(input).toHaveTextContent('1160 - Input VAT');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
+  expect(h.set).toHaveBeenCalledTimes(2);
+  expect(h.set).toHaveBeenLastCalledWith(expected);
 });
