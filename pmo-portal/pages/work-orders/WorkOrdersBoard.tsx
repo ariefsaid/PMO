@@ -7,6 +7,7 @@ import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -35,7 +36,8 @@ import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoic
 import { dropBlankColumns } from '@/src/components/templates/table/dataTableColumns';
 import {
   WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
-  EMPTY_WORK_ORDER_LIST_VIEW, workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
+  DEFAULT_WORK_ORDER_PAGE_SIZE, EMPTY_WORK_ORDER_LIST_VIEW, parseWorkOrderPageSize, WORK_ORDER_PAGE_SIZES,
+  workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
@@ -54,7 +56,8 @@ const WorkOrderProjectPanels = React.lazy(() => import('./WorkOrderProjectPanels
 const ListFilterChips = React.lazy(() => import('../lists/ListFilterChips').then((m) => ({ default: m.ListFilterChips })));
 const WorkOrderImport = React.lazy(() => import('../project-detail/WorkOrderImport').then((m) => ({ default: m.WorkOrderImport })));
 const NewWorkOrderModal = React.lazy(() => import('./NewWorkOrderModal').then((m) => ({ default: m.NewWorkOrderModal })));
-const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
+/** The URL parameters this list owns (`q` is the search; `page` and `pageSize` persist the pager). */
+const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy', 'page', 'pageSize'] as const;
 
 export interface WorkOrdersBoardProps {
   projectId?: string;
@@ -390,6 +393,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     return currencies.size === 1 ? [...currencies][0] : null;
   }, [importProject, projectCurrency, projectId, scoped]);
 
+  const retryFigures = all.retryFigures;
   const summary = useMemo(() => workOrderSummaryConfig(scoped, t, {
     canBilling,
     costShown: costState === 'shown',
@@ -397,9 +401,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     costPending: all.costPending,
     exceptionError: all.exceptionError,
     costError: all.costError,
+    billingError: all.billingError,
+    onRetryFigures: () => { void retryFigures(); },
     activeView: values.status,
-    onView: (view) => setFilters({ status: view }),
-  }), [scoped, canBilling, costState, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError]);
+    onView: (view) => setFilters({ status: view, page: '' }),
+  }), [scoped, canBilling, costState, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, retryFigures]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -428,19 +434,53 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id);
   const sorted = useMemo(() => (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns]);
-  const [page, setPage] = useState(1);
-  const pageSize = 25;
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / pageSize)));
-  const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const pagination: PaginationState = { page: currentPage, pageSize, onPageChange: setPage };
-
+  // The module list keeps its page and page size in the address (E09-REQ-05); the project tab keeps
+  // its local state, exactly as it was.
+  const isModuleList = !projectId;
   const filterPending = (values.status === 'late' && all.exceptionPending) || (values.status === 'over' && all.costPending) || (Boolean(values.discipline) && all.disciplinePending);
   const filterError = (values.status === 'late' && all.exceptionError) || (values.status === 'over' && all.costError) || (Boolean(values.discipline) && all.disciplineError);
-  const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   // A pending or failed list reports no total. An unanswered or failed filter keeps the known total but
   // withholds the filtered figure, so a count never reads as a settled zero.
   const totalKnown = !all.isPending && !all.isError;
   const filteredKnown = totalKnown && !filterPending && !filterError;
+  const [projectTabPage, setProjectTabPage] = useState(1);
+  const pageSize = isModuleList ? parseWorkOrderPageSize(values.pageSize) : DEFAULT_WORK_ORDER_PAGE_SIZE;
+  const modulePage = parsePageParam(values.page);
+  const setUrlPage = useCallback((next: number, options?: { replace?: boolean }) => {
+    setFilters({ page: next > 1 ? String(next) : '' }, options);
+  }, [setFilters]);
+  const onPageSizeChange = useCallback((size: number) => {
+    // A new page size moves the rows: the page that was in force no longer names them.
+    setFilters({ pageSize: size === DEFAULT_WORK_ORDER_PAGE_SIZE ? '' : String(size), page: '' });
+  }, [setFilters]);
+  // Clamp only once the filtered length is known, so a reload on a deep page never resets it while
+  // the first read is still in flight.
+  useClampPage(modulePage, isModuleList && filteredKnown ? sorted.length : undefined, pageSize, setUrlPage);
+  const page = isModuleList ? modulePage : projectTabPage;
+  const setCurrentPage = isModuleList ? setUrlPage : setProjectTabPage;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / pageSize)));
+  const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pagination: PaginationState = {
+    page: currentPage, pageSize, onPageChange: setCurrentPage,
+    ...(isModuleList ? { onPageSizeChange, pageSizes: [...WORK_ORDER_PAGE_SIZES] } : {}),
+  };
+
+  // The toolbar's count (E09-REQ-01/02): the total when nothing is filtered, matching of total when
+  // a filter or search is active and its figure has settled, the total alone while it has not.
+  const listCountLine = totalKnown
+    ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' })
+    : undefined;
+  const anyFilterActive = Boolean(values.q.trim() || values.status || values.project || values.discipline || values.wo);
+  const toolbarCount = isModuleList && totalKnown
+    ? (anyFilterActive && filteredKnown
+      // The plural follows the total: "1 of 2 work orders".
+      ? t('listCountFiltered', {
+        matching: filtered.length, count: rows.length, total: rows.length,
+        defaultValue_one: '{{matching}} of {{total}} work order', defaultValue_other: '{{matching}} of {{total}} work orders',
+      })
+      : listCountLine)
+    : undefined;
+  const state = all.isPending || filterPending ? 'loading' : all.isError || filterError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
       sectionNavigation={sectionNavigation}
@@ -450,6 +490,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       count={totalKnown ? rows.length : undefined}
       countLine={totalKnown ? t('listCount', { count: rows.length, defaultValue_one: '{{count}} work order', defaultValue_other: '{{count}} work orders' }) : undefined}
       primaryAction={newButton}
+      toolbarCount={toolbarCount}
       banner={choiceFeedback}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
@@ -462,13 +503,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       viewsConfig={{
         options: viewMenuOptions,
         value: values.status,
-        onChange: (view) => setFilters({ status: view }),
+        onChange: (view) => setFilters({ status: view, page: '' }),
         ariaLabel: t('all.filter.status', 'Filter by status'),
         semantics: wideViews ? 'tabs' : 'menu',
       }}
       searchConfig={{
         value: values.q,
-        onChange: (value) => setFilters({ q: value }),
+        onChange: (value) => setFilters({ q: value, page: '' }),
         placeholder: t('all.searchShort', 'Search'),
         ariaLabel: t('all.search', 'Search by number, title or project'),
         searchSurface: 'work-orders-list',
@@ -480,7 +521,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         <ListFilterChips
           defs={filterDefs}
           values={filterValues}
-          onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '' })}
+          onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })}
           testId="work-orders-filter-chips"
         />
         </React.Suspense>
@@ -554,9 +595,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches your search') : t('all.empty', 'You have no work orders yet')}
         cardValuesEnd
-        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: ts('ui.filterBar.clear', 'Clear all'), onClearFilters: clear } : undefined}
+        filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
-      {all.figuresError && (
+      {/* A figure with no strip cell of its own keeps the single line of recovery; a failed cell carries its own Retry. */}
+      {all.figuresError && (projectId || !(all.exceptionError || all.costError || all.billingError)) && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
           {t('all.figuresError', "Some figures couldn't load.")}{' '}
           <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => { void all.retryFigures(); }}>{ts('ui.listState.retry', 'Retry')}</button>
