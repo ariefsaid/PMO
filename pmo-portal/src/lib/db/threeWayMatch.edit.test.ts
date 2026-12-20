@@ -10,7 +10,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import {
-  getRecordedMatchLines, getThreeWayMatchHeldCount, listOrderedItems, recordBillMatchLines, recordReceiptMatchLines, setThreeWayMatchSettings,
+  getRecordedMatchLines, getThreeWayMatchHeldCount, listOrderedItems, recordBillMatchLines, recordReceiptMatchLines, setThreeWayMatchSettings, setThreeWayMatchSettingsGuarded,
 } from './threeWayMatch';
 
 beforeEach(() => { h.rpc.mockClear(); h.from.mockClear(); h.result.value = { data: null, error: null }; });
@@ -21,6 +21,23 @@ describe('three-way match DAL — setting and line editors (#2634)', () => {
     await expect(setThreeWayMatchSettings({ enabled: true, quantityTolerancePct: 5, amountTolerancePct: 2 }))
       .resolves.toEqual({ enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
     expect(h.rpc).toHaveBeenCalledWith('set_three_way_match_settings', { p_enabled: true, p_quantity_tolerance_pct: 5, p_amount_tolerance_pct: 2 });
+  });
+
+  it('sends an explicit expected snapshot, including null for a first save', async () => {
+    h.result.value = { data: { enabled: true, quantity_tolerance_pct: '5.00', amount_tolerance_pct: '2.00' }, error: null };
+    const values = { enabled: true, quantityTolerancePct: 5, amountTolerancePct: 2 };
+    await setThreeWayMatchSettingsGuarded({ ...values, expected: null });
+    expect(h.rpc).toHaveBeenLastCalledWith('set_three_way_match_settings_guarded', {
+      p_enabled: true, p_quantity_tolerance_pct: 5, p_amount_tolerance_pct: 2, p_expected: null,
+    });
+    const expected = { enabled: false, quantityTolerancePct: '0.00', amountTolerancePct: '0.00' };
+    await setThreeWayMatchSettingsGuarded({ ...values, expected });
+    expect(h.rpc).toHaveBeenLastCalledWith('set_three_way_match_settings_guarded', {
+      p_enabled: true, p_quantity_tolerance_pct: 5, p_amount_tolerance_pct: 2,
+      p_expected: { enabled: false, quantity_tolerance_pct: '0.00', amount_tolerance_pct: '0.00' },
+    });
+    h.result.value = { data: null, error: { message: 'stale', code: '40001', details: 'three-way-match-stale' } };
+    await expect(setThreeWayMatchSettingsGuarded({ ...values, expected })).rejects.toMatchObject({ code: 'three-way-match-stale' });
   });
 
   it('AC-TWM-022 a non-Admin refusal keeps its SQLSTATE for the screen to explain', async () => {
