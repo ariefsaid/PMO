@@ -143,9 +143,11 @@ const ExpenseAccountMap: React.FC = () => {
     // a refusal telling them the wrong reason.
     const code = (err as { code?: unknown } | null)?.code;
     if (code === 'FORBIDDEN' || code === '42501') {
+      if (!unresolvedOperation) return { headline: t('administration:expenseMappingForbiddenDirect', 'Your access to change expense accounts was refused. Check your access with an Admin.') };
       return { headline: t('administration:expenseMappingForbidden', 'Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.') };
     }
     if (code === 'feature_off') {
+      if (!unresolvedOperation) return { headline: t('administration:expenseMappingFeatureOffDirect', 'Expense posting is off. Check Integrations.') };
       return { headline: t('administration:expenseMappingFeatureOff', 'Expense posting is off. Check Integrations; the original request may still need confirmation.') };
     }
     if (code === 'CONFIG_REJECTED' && unresolvedOperation) {

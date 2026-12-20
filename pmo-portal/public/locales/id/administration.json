@@ -1589,7 +1589,9 @@
     "leavePhone": "Cuti dan check-in telepon",
     "clearance": "Izin ke lokasi"
   },
+  "expenseMappingForbiddenDirect": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin.",
   "expenseMappingForbidden": "Akses Anda untuk mengubah akun pengeluaran ditolak. Periksa akses Anda dengan Admin; permintaan awal mungkin masih perlu dikonfirmasi.",
+  "expenseMappingFeatureOffDirect": "Posting pengeluaran tidak aktif. Periksa Integrasi.",
   "expenseMappingFeatureOff": "Posting pengeluaran tidak aktif. Periksa Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
   "expenseMappingConfigUnknown": "Posting pengeluaran belum siap. Periksa koneksi ERPNext di Integrasi; permintaan awal mungkin masih perlu dikonfirmasi.",
   "expenseMappingChangedUnknown": "Akun tersimpan telah berubah dan permintaan awal masih belum terkonfirmasi. Coba lagi untuk memeriksanya, atau batalkan edit dan periksa nilai terbaru. Memuat ulang halaman akan menghapus permintaan yang tertunda.",

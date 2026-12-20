@@ -1589,7 +1589,9 @@
     "leavePhone": "Leave and phone check-in",
     "clearance": "Site clearance"
   },
+  "expenseMappingForbiddenDirect": "Your access to change expense accounts was refused. Check your access with an Admin.",
   "expenseMappingForbidden": "Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.",
+  "expenseMappingFeatureOffDirect": "Expense posting is off. Check Integrations.",
   "expenseMappingFeatureOff": "Expense posting is off. Check Integrations; the original request may still need confirmation.",
   "expenseMappingConfigUnknown": "Expense posting isn't ready. Check the ERPNext connection in Integrations; the original request may still need confirmation.",
   "expenseMappingChangedUnknown": "The saved account has changed and the original request is still unconfirmed. Retry to check it, or Undo your edit and review the latest value. Refreshing the page discards the pending request.",

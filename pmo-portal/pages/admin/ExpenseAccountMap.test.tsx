@@ -373,6 +373,24 @@ it('preserves a version refusal without retrying an older unguarded action', asy
 it.each([
   ['FORBIDDEN', 'Your access to change expense accounts was refused.'],
   ['42501', 'Your access to change expense accounts was refused.'],
+  ['feature_off', 'Expense posting is off.'],
+])('reports a direct %s refusal without implying that a save is unconfirmed', async (code, message) => {
+  h.save.mockRejectedValueOnce({ code });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Map Travel' }));
+  await user.type(await screen.findByRole('textbox'), 'TRV');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  const refusal = await screen.findByText((text, element) => element?.getAttribute('role') === 'alert' && text.includes(message));
+  expect(refusal).not.toHaveTextContent(/original request|confirmation/i);
+  expect(screen.getByText('TRV')).toBeVisible();
+  expect(h.resolve).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['FORBIDDEN', 'Your access to change expense accounts was refused.'],
+  ['42501', 'Your access to change expense accounts was refused.'],
   ['BAD_REQUEST', 'The request was refused'],
   ['22023', 'The request was refused'],
   ['feature_off', 'Expense posting is off'],
