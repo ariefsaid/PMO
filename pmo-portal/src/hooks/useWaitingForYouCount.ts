@@ -1,8 +1,9 @@
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
+import { BADGE_COUNT_STALE_TIME } from '@/src/lib/queryPolicies';
 
 /**
  * The Approvals badge's ONE read (#3043, migration 2846). The badge used to mount `useWaitingForYou` —
@@ -55,10 +56,13 @@ export function useLiveWaitingForYouCount(enabled: boolean) {
   const orgId = useOrgId();
   const userId = currentUser?.id;
   const client = useContext(QueryClientContext);
-  useRefreshCountOnWaitingFacts(waitingForYouCountKey(orgId, userId));
+  // One key per viewer, so the listener below subscribes once per session, not once per render (#3617).
+  const key = useMemo(() => waitingForYouCountKey(orgId, userId), [orgId, userId]);
+  useRefreshCountOnWaitingFacts(key);
   return useQuery({
-    queryKey: waitingForYouCountKey(orgId, userId),
-    queryFn: readWaitingForYouCount,
+    queryKey: key,
+    queryFn: ({ signal }) => readWaitingForYouCount({ signal }),
+    staleTime: BADGE_COUNT_STALE_TIME,
     enabled: Boolean(client) && Boolean(orgId && userId) && enabled,
   });
 }
