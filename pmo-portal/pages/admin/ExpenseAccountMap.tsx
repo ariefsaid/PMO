@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { Link } from 'react-router';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -34,6 +35,9 @@ import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadine
  */
 const QUERY_KEY = ['expense-account-map'] as const;
 
+type AccountTarget = { key: ExpenseAccountKey; before: string | undefined };
+type AccountChange = { before: string | undefined; value: string | null; error?: string };
+
 const ExpenseAccountMap: React.FC = () => {
   const { t } = useTranslation();
   const canManage = usePermission()('manage', 'integration');
@@ -41,15 +45,33 @@ const ExpenseAccountMap: React.FC = () => {
   const isReady = readiness.state === 'ready';
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [editing, setEditing] = useState<ExpenseAccountKey | null>(null);
-  const [clearing, setClearing] = useState<ExpenseAccountKey | null>(null);
+  const [editing, setEditing] = useState<AccountTarget | null>(null);
+  const [clearing, setClearing] = useState<AccountTarget | null>(null);
   // #559 / AC-ERR-001: the form fires and forgets — this component owns the mutation and its rejection.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
-  const { data, isPending, isError, refetch } = useQuery<ExpenseAccountMapRow[]>({
+  const { data, isPending, isError, isFetching, refetch } = useQuery<ExpenseAccountMapRow[]>({
     queryKey: QUERY_KEY,
     queryFn: () => repositories.expensePostings.listAccountMap(),
   });
-  const byKey = useMemo(() => new Map((data ?? []).map((r) => [r.accountKey, r.erpAccount])), [data]);
+  const saved = useMemo(() => new Map((data ?? []).map((r) => [r.accountKey, r.erpAccount])), [data]);
+  const [changes, setChanges] = useState(new Map<ExpenseAccountKey, AccountChange>());
+  const byKey = useMemo(() => {
+    const preview = new Map(saved);
+    for (const [key, change] of changes) {
+      if (change.value === null) preview.delete(key);
+      else preview.set(key, change.value);
+    }
+    return preview;
+  }, [saved, changes]);
+  const undo = (key: ExpenseAccountKey) => setChanges(previous => {
+    const next = new Map(previous);
+    next.delete(key);
+    return next;
+  });
+  const stage = ({ key, before }: AccountTarget, value: string | null) => {
+    if ((before ?? null) === value) undo(key);
+    else setChanges(previous => new Map(previous).set(key, { before, value }));
+  };
   // Posting off and nothing mapped: "Not mapped" is said once above the list, not on every row.
   const allIdle = !isReady && byKey.size === 0;
   const unmappedCount = useMemo(
@@ -68,12 +90,69 @@ const ExpenseAccountMap: React.FC = () => {
   })[key];
   const invalidate = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
   const save = useMutation({
-    mutationFn: (v: { accountKey: ExpenseAccountKey; erpAccount: string }) => repositories.integrations.saveExpenseAccount(v),
-    onSuccess: invalidate,
+    mutationFn: (v: { accountKey: ExpenseAccountKey; erpAccount: string; expectedAccount: string | null }) => repositories.integrations.saveExpenseAccount(v),
+    onSettled: invalidate,
   });
   const clear = useMutation({
-    mutationFn: (key: ExpenseAccountKey) => repositories.integrations.clearExpenseAccount(key),
-    onSuccess: invalidate,
+    mutationFn: ({ key, before }: AccountTarget) => {
+      if (before === undefined) throw new Error('Missing original expense account');
+      return repositories.integrations.clearExpenseAccount(key, before);
+    },
+    onSettled: invalidate,
+  });
+
+  const accountError = (err: unknown, removing = false): SubmitError => {
+    // FR-EXP-112 refusal, stated once for the cause the code actually names. The endpoint uses
+    // TWO distinct codes that differ only in case, and each has its own remedy:
+    //   'CONFIG_REJECTED' — its ENTRY refuses binding-level problems (inactive binding, no site
+    //                       URL, unreadable Vault secret): the ERPNext connection is the remedy.
+    //   'config-rejected' — the account rule refuses THIS account: the account name/type is.
+    // Anything else (a Postgres code such as 23505, FORBIDDEN, a network failure) names no cause
+    // this screen can know, so its copy must not send the admin to the connection setup — that is
+    // a refusal telling them the wrong reason.
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code === 'expense-account-changed') {
+      return { headline: t('administration:expenseMappingChanged', 'This account changed. Check the latest mapping before trying again.') };
+    }
+    if (removing) return classifyMutationError(err);
+    return {
+      headline: t('admin.expenseMap.error.saveHeadline', 'Couldn’t save the expense account'),
+      detail: code === 'CONFIG_REJECTED'
+        ? t('uxs12.expensePosting.saveRefused', 'Expense posting isn\'t ready right now, so the account was not saved. Check the ERPNext connection setup in Integrations.')
+        : code === 'config-rejected'
+          ? t('admin.expenseMap.error.accountRemedy', 'Check the account name and type in ERPNext, then try again. Your entry is kept.')
+          : t('admin.expenseMap.error.noCauseRemedy', 'The account was not saved. Your entry is kept; try again.'),
+    };
+  };
+
+  const saving = useSettingsSaveBusy();
+  const pending = [...changes];
+  const shared = useSettingsSaveEntry({
+    dirty: changes.size > 0,
+    count: changes.size,
+    busy: isFetching || save.isPending || clear.isPending,
+    invalid: !canManage || isError || isPending || pending.some(([key, change]) =>
+      saved.get(key) !== change.before || (change.value !== null && !isReady)),
+    reset: () => setChanges(new Map()),
+    save: async () => {
+      let failed = false;
+      for (const [key, change] of pending) {
+        const current = qc.getQueryState<ExpenseAccountMapRow[]>(QUERY_KEY);
+        if (current?.status !== 'success' || current.data?.find(row => row.accountKey === key)?.erpAccount !== change.before) {
+          throw new Error('Expense account map changed');
+        }
+        try {
+          if (change.value === null) await clear.mutateAsync({ key, before: change.before });
+          else await save.mutateAsync({ accountKey: key, erpAccount: change.value, expectedAccount: change.before ?? null });
+          undo(key);
+        } catch (err) {
+          failed = true;
+          const reason = accountError(err, change.value === null);
+          setChanges(previous => new Map(previous).set(key, { ...change, error: reason.detail || reason.headline }));
+        }
+      }
+      if (failed) throw new Error('Expense account changes failed');
+    },
   });
 
   if (isPending) {
@@ -93,39 +172,35 @@ const ExpenseAccountMap: React.FC = () => {
     );
   }
 
-  const onSubmit = async (key: ExpenseAccountKey, erpAccount: string) => {
+  const onSubmit = async (target: AccountTarget, erpAccount: string) => {
+    const { key } = target;
+    if (!canManage || !isReady || saving) return;
+    if (shared) {
+      stage(target, erpAccount);
+      setEditing(null);
+      return;
+    }
     try {
-      await save.mutateAsync({ accountKey: key, erpAccount });
+      await save.mutateAsync({ accountKey: key, erpAccount, expectedAccount: target.before ?? null });
       toast(t('admin.expenseMap.toast.saved', 'Expense account saved'), `${label(key)} → ${erpAccount}`, 'success');
       setEditing(null);
     } catch (err) {
-      // FR-EXP-112 refusal, stated once for the cause the code actually names. The endpoint uses
-      // TWO distinct codes that differ only in case, and each has its own remedy:
-      //   'CONFIG_REJECTED' — its ENTRY refuses binding-level problems (inactive binding, no site
-      //                       URL, unreadable Vault secret): the ERPNext connection is the remedy.
-      //   'config-rejected' — the account rule refuses THIS account: the account name/type is.
-      // Anything else (a Postgres code such as 23505, FORBIDDEN, a network failure) names no cause
-      // this screen can know, so its copy must not send the admin to the connection setup — that is
-      // a refusal telling them the wrong reason.
-      const code = (err as { code?: unknown } | null)?.code;
-      setSaveError({
-        headline: t('admin.expenseMap.error.saveHeadline', 'Couldn’t save the expense account'),
-        detail: code === 'CONFIG_REJECTED'
-          ? t('uxs12.expensePosting.saveRefused', 'Expense posting isn\'t ready right now, so the account was not saved. Check the ERPNext connection setup in Integrations.')
-          : code === 'config-rejected'
-            ? t('admin.expenseMap.error.accountRemedy', 'Check the account name and type in ERPNext, then try again. Your entry is kept.')
-            : t('admin.expenseMap.error.noCauseRemedy', 'The account was not saved. Your entry is kept; try again.'),
-      });
+      setSaveError(accountError(err));
     }
   };
 
   const onClearConfirm = async () => {
-    if (!clearing) return;
+    if (!clearing || !canManage || saving) return;
+    if (shared) {
+      stage(clearing, null);
+      setClearing(null);
+      return;
+    }
     try {
       await clear.mutateAsync(clearing);
       setClearing(null);
     } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
+      const { headline, detail } = accountError(err, true);
       toast(headline, detail, 'warning');
     }
   };
@@ -165,6 +240,8 @@ const ExpenseAccountMap: React.FC = () => {
       <ul className="mt-3.5 flex flex-col">
         {EXPENSE_ACCOUNT_KEYS.map((key) => {
           const account = byKey.get(key);
+          const change = changes.get(key);
+          const conflict = change && change.before !== saved.get(key);
           return (
             <li
               key={key}
@@ -182,19 +259,24 @@ const ExpenseAccountMap: React.FC = () => {
                     : allIdle ? null : <span className="text-muted-foreground">{t('admin.expenseMap.unmappedIdle', 'Not mapped')}</span>}
                 {canManage && (
                   <>
-                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady} onClick={() => { setSaveError(null); setEditing(key); }}>
+                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady || saving || conflict} onClick={() => { setSaveError(null); setEditing({ key, before: saved.get(key) }); }}>
                       {account
                         ? t('admin.expenseMap.change', { defaultValue: 'Change {{key}}', key: label(key) })
                         : t('admin.expenseMap.map', { defaultValue: 'Map {{key}}', key: label(key) })}
                     </Button>}
                     {account && (
-                      <Button variant="ghost" size="sm" onClick={() => setClearing(key)}>
+                      <Button variant="ghost" size="sm" disabled={saving || conflict} onClick={() => setClearing({ key, before: saved.get(key) })}>
                         {t('admin.expenseMap.clear', { defaultValue: 'Clear {{key}}', key: label(key) })}
                       </Button>
                     )}
                   </>
                 )}
               </span>
+              {change && <div className="flex w-full items-center gap-2">
+                {conflict ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
+                  : change.error && <span role="alert">{change.error}</span>}
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(key)}>{t('administration:listChange.undo', 'Undo')}</Button>
+              </div>}
             </li>
           );
         })}
@@ -202,8 +284,9 @@ const ExpenseAccountMap: React.FC = () => {
 
       {editing && (
         <AccountForm
-          title={label(editing)}
-          initial={byKey.get(editing) ?? ''}
+          title={label(editing.key)}
+          shared={shared}
+          initial={byKey.get(editing.key) ?? ''}
           submitError={saveError}
           onClose={() => setEditing(null)}
           onSubmit={(erpAccount) => onSubmit(editing, erpAccount)}
@@ -213,7 +296,7 @@ const ExpenseAccountMap: React.FC = () => {
       <ConfirmDialog
         open={!!clearing}
         tone="destructive"
-        title={clearing ? t('admin.expenseMap.confirmClear.title', { defaultValue: 'Clear {{key}}?', key: label(clearing) }) : ''}
+        title={clearing ? t('admin.expenseMap.confirmClear.title', { defaultValue: 'Clear {{key}}?', key: label(clearing.key) }) : ''}
         description={t('admin.expenseMap.confirmClear.description', 'Postings that need this account will stop until it is mapped again.')}
         confirmLabel={t('admin.expenseMap.confirmClear.confirm', 'Clear')}
         loading={clear.isPending}
@@ -225,6 +308,7 @@ const ExpenseAccountMap: React.FC = () => {
 };
 
 interface AccountFormProps {
+  shared: boolean;
   title: string;
   initial: string;
   /** #559: owned by the parent (which owns the mutation), rendered here. */
@@ -233,7 +317,7 @@ interface AccountFormProps {
   onSubmit: (erpAccount: string) => Promise<void>;
 }
 
-const AccountForm: React.FC<AccountFormProps> = ({ title, initial, submitError, onClose, onSubmit }) => {
+const AccountForm: React.FC<AccountFormProps> = ({ shared, title, initial, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const form = useEntityForm<{ erpAccount: string }>({
     initialValues: { erpAccount: initial },
@@ -247,7 +331,7 @@ const AccountForm: React.FC<AccountFormProps> = ({ title, initial, submitError, 
     <EntityFormModal
       open
       title={title}
-      submitLabel={t('admin.expenseMap.form.save', 'Save account')}
+      submitLabel={shared ? t('administration:applyExpenseAccount', 'Apply account') : t('admin.expenseMap.form.save', 'Save account')}
       onSubmit={(e: React.FormEvent) => {
         e.preventDefault();
         void form.handleSubmit(async (v) => onSubmit(v.erpAccount.trim()));

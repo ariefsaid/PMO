@@ -1,6 +1,8 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -250,4 +252,23 @@ it('AC-WHA-001: the three Clear buttons carry distinct names, one per account fi
   renderSetting();
   const names = (await screen.findAllByRole('button', { name: /^Clear / })).map((b) => b.getAttribute('aria-label'));
   expect(names).toEqual(['Clear default account', 'Clear PPh 23 account', 'Clear PPh 4(2) account']);
+});
+
+it('stages withholding until section save and keeps refreshed untouched accounts', async () => {
+  h.get.mockResolvedValue(only('LEGACY'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+    <SettingsSaveProvider administration><OrgWithholdingAccount /><SettingsSaveAction /></SettingsSaveProvider>
+  </MemoryRouter></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  const clear = await screen.findByRole('button', { name: 'Clear default account' });
+  const form = clear.closest('form')!;
+  await user.click(clear);
+  fireEvent.submit(form);
+  expect(h.set).not.toHaveBeenCalled();
+  client.setQueryData(['org-withholding-account', 'fixture-org'], { ...only('LEGACY'), pph23Account: 'Updated' });
+  expect(await screen.findByText('Updated')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save account' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.set).toHaveBeenCalledWith({ ...NONE, pph23Account: 'Updated' }));
 });

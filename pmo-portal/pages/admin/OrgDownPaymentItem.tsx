@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -75,6 +76,23 @@ export default function OrgDownPaymentItem() {
   const canSaveDraft = !draft || !dirty || Boolean(loadedItems?.some((item) => item.value === draft));
   const savedValue = query.data ?? t('uxs11.notConfigured', 'Not configured');
 
+  const saving = useSettingsSaveBusy() || mutation.isPending;
+  const invalid = !canManage || !query.isSuccess || query.isFetching || remoteChanged || !canSaveDraft;
+  const reset = () => {
+    reload();
+    setError(undefined);
+  };
+  const shared = useSettingsSaveEntry({
+    dirty,
+    busy: mutation.isPending,
+    invalid,
+    reset,
+    save: async () => {
+      setError(undefined);
+      await mutation.mutateAsync(draft || null);
+    },
+  });
+
   return (
     <section aria-labelledby="down-payment-item-heading">
       <h2 id="down-payment-item-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">
@@ -83,14 +101,11 @@ export default function OrgDownPaymentItem() {
       <div className="mt-3 max-w-md">
         {query.isError ? <ListState variant="error" title={t('uxs11.downPaymentLoadError', "Couldn't load the down payment item")} onRetry={() => void query.refetch()} />
           : query.isPending ? <ListState variant="loading" rows={1} />
-          : canManage ? <form onSubmit={(event) => { event.preventDefault(); setError(undefined); mutation.mutate(draft || null); }} className="space-y-3">
+          : canManage ? <form onSubmit={(event) => { event.preventDefault(); if (shared || invalid || saving || !dirty) return; setError(undefined); mutation.mutate(draft || null); }} className="space-y-3">
             {remoteChanged && (
               <div role="status" className="rounded-md bg-secondary px-3 py-2 text-control text-secondary-foreground">
                 <p>{t('uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p>
-                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => {
-                  reload();
-                  setError(undefined);
-                }}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
+                <Button type="button" variant="outline" size="sm" className="mt-2" disabled={saving} onClick={reset}>{t('uxs11.reloadSaved', 'Reload saved values')}</Button>
               </div>
             )}
             <Combobox searchSurface="erp-item-picker" module="administration"
@@ -99,12 +114,12 @@ export default function OrgDownPaymentItem() {
               selectedOption={selected}
               onChange={(value) => { setDraft(value); setError(undefined); }}
               onClear={() => { setDraft(''); setError(undefined); }}
-              clearable={Boolean(draft && !mutation.isPending)}
+              clearable={Boolean(draft && !saving)}
               loadOptions={loadOptions}
               noun={t('uxs11.itemNoun', 'item')}
               placeholder={t('uxs11.downPaymentItemPlaceholder', 'Choose an ERPNext item')}
               searchPlaceholder={t('uxs11.itemSearch', 'Search ERPNext items')}
-              disabled={mutation.isPending || !canBrowse}
+              disabled={saving || !canBrowse}
               clearWhileDisabled
             />
             <p className="text-control text-muted-foreground">{t('uxs11.downPaymentUnverified', 'Its account must post customer advances to a liability.')}</p>
@@ -115,7 +130,7 @@ export default function OrgDownPaymentItem() {
             {loadedItems?.length === 0 && <p role="status" className="text-control text-muted-foreground">{t('uxs11.downPaymentNoItems', 'No ERPNext sales items were returned.')}</p>}
             {loadedItems && draft && !loadedItems.some((item) => item.value === draft) && <p role="status" className="text-control text-muted-foreground">{t('uxs11.downPaymentItemUnavailable', 'Saved item is not in the current item list; it remains saved until replaced.')}</p>}
             {error && <FieldError>{error}</FieldError>}
-            <Button type="submit" variant="primary" disabled={mutation.isPending || !dirty || !canSaveDraft}>{t('uxs11.saveDownPaymentItem', 'Save item')}</Button>
+            {!shared && <Button type="submit" variant="primary" disabled={saving || !dirty || invalid}>{t('uxs11.saveDownPaymentItem', 'Save item')}</Button>}
           </form> : <p className="text-control">{savedValue}</p>}
       </div>
     </section>

@@ -48,8 +48,8 @@ describe('ERP setup edge actions', () => {
     ['ensureErpProject', () => repo.ensureErpProject('p1'), 'ensure-project', { projectId: 'p1' }],
     ['linkErpProject', () => repo.linkErpProject('p1', 'PRJ-1', 'PRJ-0'), 'link-project', { projectId: 'p1', erpProject: 'PRJ-1', expectedErpProject: 'PRJ-0' }],
     ['employErpDomain', () => repo.employErpDomain('companies' as never), 'employ-domain', { domain: 'companies' }],
-    ['saveExpenseAccount', () => repo.saveExpenseAccount({ accountKey: 'k', erpAccount: 'a' } as never), 'save-expense-account', { accountKey: 'k', erpAccount: 'a' }],
-    ['clearExpenseAccount', () => repo.clearExpenseAccount('k' as never), 'clear-expense-account', { accountKey: 'k' }],
+    ['saveExpenseAccount', () => repo.saveExpenseAccount({ accountKey: 'k', erpAccount: 'a', expectedAccount: null } as never), 'save-expense-account-if-current', { accountKey: 'k', erpAccount: 'a', expectedAccount: null }],
+    ['clearExpenseAccount', () => repo.clearExpenseAccount('k' as never, 'old'), 'clear-expense-account-if-current', { accountKey: 'k', expectedAccount: 'old' }],
     ['onboardErpParties', () => repo.onboardErpParties(), 'onboard-parties', {}],
   ];
   it.each(cases)('%s posts the %s action to external-set-company and returns its data', async (_n, run, action, extra) => {

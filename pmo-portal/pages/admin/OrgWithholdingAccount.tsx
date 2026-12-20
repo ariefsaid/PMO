@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -76,6 +77,23 @@ export default function OrgWithholdingAccount() {
   });
   const readOnlyValues = [query.data?.defaultAccount, query.data?.pph23Account, query.data?.pph42Account];
 
+  const saving = useSettingsSaveBusy() || mutation.isPending;
+  const invalid = !canManage || !query.isSuccess || query.isFetching || remoteChanged || !canSaveDraft;
+  const reset = () => {
+    fields.forEach((f) => f.draft.reload());
+    setError(undefined);
+  };
+  const shared = useSettingsSaveEntry({
+    dirty,
+    busy: mutation.isPending,
+    invalid,
+    reset,
+    save: async () => {
+      setError(undefined);
+      await mutation.mutateAsync(draftValues());
+    },
+  });
+
   return <section aria-labelledby="withholding-account-heading">
     <h2 id="withholding-account-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">
       {t('uxs11.withholdingHeading', 'Receipt withholding')}
@@ -83,14 +101,11 @@ export default function OrgWithholdingAccount() {
     <div className="mt-3 max-w-md">
       {query.isError ? <ListState variant="error" title={t('uxs11.withholdingLoadError', "Couldn't load the tax-prepaid account")} onRetry={() => void query.refetch()} />
         : query.isPending ? <ListState variant="loading" rows={3} />
-        : canManage ? <form onSubmit={(event) => { event.preventDefault(); setError(undefined); mutation.mutate(draftValues()); }} className="space-y-3">
+        : canManage ? <form onSubmit={(event) => { event.preventDefault(); if (shared || invalid || saving || !dirty) return; setError(undefined); mutation.mutate(draftValues()); }} className="space-y-3">
           {remoteChanged && (
             <div role="status" className="rounded-md bg-secondary px-3 py-2 text-control text-secondary-foreground">
               <p>{t('uxs11.withholdingRemoteChanged', 'The saved account changed. Your edit is kept; reload the saved value to discard it.')}</p>
-              <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => {
-                fields.forEach((f) => f.draft.reload());
-                setError(undefined);
-              }}>{t('uxs11.reloadSaved', 'Reload saved value')}</Button>
+              <Button type="button" variant="outline" size="sm" className="mt-2" disabled={saving} onClick={reset}>{t('uxs11.reloadSaved', 'Reload saved value')}</Button>
             </div>
           )}
           {fields.map(({ key, draft: d, label, noun }) => {
@@ -115,13 +130,13 @@ export default function OrgWithholdingAccount() {
                 selectedOption={selectedOption}
                 onChange={(value) => { d.setDraft(value); setError(undefined); }}
                 onClear={() => { d.setDraft(''); setError(undefined); }}
-                clearable={Boolean(d.draft && !mutation.isPending)}
+                clearable={Boolean(d.draft && !saving)}
                 error={isUnavailableDraftChoice ? t('v024Polish.accountDraftUnavailable', 'This unsaved choice is no longer available in the current chart. Choose another account or clear this field.') : undefined}
                 loadOptions={loadOptions}
                 noun={noun}
                 placeholder={t('uxs11.withholdingPlaceholder', 'Choose…')}
                 searchPlaceholder={t('uxs11.accountSearch', 'Search account name or number')}
-                disabled={mutation.isPending || !canBrowse}
+                disabled={saving || !canBrowse}
                 clearWhileDisabled
               />
               {isStaleSavedChoice && <p className="text-control text-muted-foreground">{t('uxs11.savedChoiceUnavailable', 'Saved value is not in the current chart')}</p>}
@@ -133,7 +148,7 @@ export default function OrgWithholdingAccount() {
           {hasActiveBinding && catalogue.isPending && <p role="status" className="text-control text-muted-foreground">{t('uxs11.loadingAccounts', 'Loading chart accounts…')}</p>}
           {canBrowse && candidates.length === 0 && <p role="status" className="text-control text-muted-foreground">{t('uxs11.noAssetAccounts', 'No enabled Asset accounts in the ERP chart.')}</p>}
           {error && <FieldError>{error}</FieldError>}
-          <Button type="submit" variant="primary" disabled={mutation.isPending || !dirty || !canSaveDraft}> {t('uxs11.saveWithholding', 'Save account')}</Button>
+          {!shared && <Button type="submit" variant="primary" disabled={saving || !dirty || invalid}> {t('uxs11.saveWithholding', 'Save account')}</Button>}
         </form> : <>
           <dl className="space-y-1 text-control">
             {fields.map(({ key, label }, index) => <div key={key}><dt className="inline text-muted-foreground">{label}: </dt><dd className="inline">{readOnlyValues[index] ?? notConfigured}</dd></div>)}
