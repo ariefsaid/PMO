@@ -1,6 +1,6 @@
 -- The composite cell key, legacy callers, stale editors, and authorization of week saves.
 begin;
-select plan(36);
+select plan(53);
 insert into organizations (id, name) values
  ('30220000-0000-0000-0000-000000000001','Row Key A'),
  ('30220000-0000-0000-0000-000000000002','Row Key B');
@@ -34,21 +34,36 @@ insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date,
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30220000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":2,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000501"},
- {"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":3,"work_order_id":"30220000-0000-0000-0000-000000000402","discipline_id":"30220000-0000-0000-0000-000000000501"},
- {"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":4,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000502"},
- {"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":1,"work_order_id":null,"discipline_id":null}]'::jsonb) $$, 'Distinct keys on one day save together');
+ '[{"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":2,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000501"},
+ {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":3,"work_order_id":"30220000-0000-0000-0000-000000000402","discipline_id":"30220000-0000-0000-0000-000000000501"},
+ {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":4,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000502"},
+ {"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":1,"work_order_id":null,"discipline_id":null}]'::jsonb) $$, 'Distinct keys on one day save together');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),4,'All four keys are retained');
-select is((select sum(hours) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),10::numeric,'Hours remain separate');
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":6,"work_order_id":null,"discipline_id":null}]') $$,'Explicit null key updates the null row');
+ '[{"id":"30220000-0000-0000-0000-000000000788","is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-05","hours":1,"work_order_id":null,"discipline_id":null}]') $$,
+ 'A new cell can use its client-generated id');
+select is((select count(*)::int from timesheet_entries where id='30220000-0000-0000-0000-000000000788'),1,'The generated id is persisted');
+-- Remove the extra day before the copy assertions below.
+select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ '[{"delete":true,"id":"30220000-0000-0000-0000-000000000788","project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-05","original_work_order_id":null,"original_discipline_id":null,"original_hours":1,"original_notes":null}]');
+select is((select sum(hours) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),10::numeric,'Hours remain separate');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ '[{"is_new":true,"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":9,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":"30220000-0000-0000-0000-000000000501"}]') $$,
+ '23505',null,'Retrying an already committed insert refuses to overwrite the cell');
+select is((select hours from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'
+ and work_order_id='30220000-0000-0000-0000-000000000401' and discipline_id='30220000-0000-0000-0000-000000000501'),2::numeric,'Retry leaves saved hours unchanged');
+select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',6,'notes',null,
+ 'work_order_id',null,'discipline_id',null,'original_work_order_id',null,'original_discipline_id',null,
+ 'original_hours',hours,'original_notes',notes)) from timesheet_entries
+ where timesheet_id='30220000-0000-0000-0000-000000000701' and work_order_id is null and discipline_id is null)) $$,'Explicit null key updates the null row');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),4,'Null keys do not duplicate');
 select is((select hours from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and work_order_id is null and discipline_id is null),6::numeric,'Null row hours updated');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":9}]') $$,'40001',null,'Ambiguous legacy save refuses to overwrite an arbitrary row');
 select is((select sum(hours) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701'),15::numeric,'Ambiguous save changes nothing');
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000703','2026-06-08',
- (select jsonb_agg(jsonb_build_object('project_id',project_id,'entry_date','2026-06-08','hours',hours,'work_order_id',work_order_id,'discipline_id',discipline_id)) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701')) $$,'Copied rows preserve all keys');
+ (select jsonb_agg(jsonb_build_object('is_new',true,'project_id',project_id,'entry_date','2026-06-08','hours',hours,'work_order_id',work_order_id,'discipline_id',discipline_id)) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701')) $$,'Copied rows preserve all keys');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000703'),4,'Copied week has all rows');
 select is((select sum(hours) from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000703'),15::numeric,'Copied week retains hours');
 select is((select count(*)::int from (
@@ -58,11 +73,11 @@ select is((select count(*)::int from (
  ) missing),0,'Copied week retains each exact key and its hours');
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":4,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":null}]') $$,'Create a singly attributed cell');
-select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5}]') $$,'Legacy save updates the sole matching cell');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5}]') $$,'40001',null,'Legacy save refuses to overwrite the sole matching cell');
 select is((select work_order_id from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),'30220000-0000-0000-0000-000000000401'::uuid,'Legacy save retains attribution');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
- '[{"id":"30220000-0000-0000-0000-000000000999","project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5,"work_order_id":null,"discipline_id":null,"original_work_order_id":null,"original_discipline_id":null}]') $$,'40001',null,'A stale entry id cannot create a row');
+ '[{"id":"30220000-0000-0000-0000-000000000999","project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5,"work_order_id":null,"discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":5,"original_notes":null}]') $$,'40001',null,'A stale entry id cannot create a row');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-03","hours":5,"work_order_id":"30220000-0000-0000-0000-000000000409","discipline_id":null}]') $$,'23514','COST_WO_PROJECT: the work order belongs to another project','Foreign work order rejected');
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000702','2026-06-01','[]') $$,'42501','not authorized','Another user sheet is protected');
@@ -86,13 +101,13 @@ select is((select count(*)::int from timesheet_entries where timesheet_id='30220
 -- An edit sends the persisted id and original key; changing attribution preserves the id.
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',hours,
- 'work_order_id',null,'discipline_id',null,'original_work_order_id',null,'original_discipline_id',null))
+ 'work_order_id',null,'discipline_id',null,'original_work_order_id',null,'original_discipline_id',null,'original_hours',hours,'original_notes',notes))
  from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
  '40001',null,'A stale original key cannot overwrite the entry');
 select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',hours,
  'work_order_id','30220000-0000-0000-0000-000000000402','discipline_id',null,
- 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id))
+ 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id,'original_hours',hours,'original_notes',notes))
  from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
  'An entry can move to a different attribution');
 select is((select work_order_id from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),
@@ -100,13 +115,15 @@ select is((select work_order_id from timesheet_entries where timesheet_id='30220
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
  (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',hours,
  'work_order_id','30220000-0000-0000-0000-000000000402','discipline_id','30220000-0000-0000-0000-000000000501',
- 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id))
+ 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id,'original_hours',hours,'original_notes',notes))
  from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'
  and work_order_id='30220000-0000-0000-0000-000000000401' and discipline_id='30220000-0000-0000-0000-000000000501')) $$,
  '23505',null,'Moving onto another key refuses to merge the two cells');
-select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01','[]',
- array[(select id from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'
- and work_order_id='30220000-0000-0000-0000-000000000402' and discipline_id='30220000-0000-0000-0000-000000000501')]) $$,
+select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('delete',true,'id',id,'project_id',project_id,'entry_date',entry_date,
+ 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id,'original_hours',hours,'original_notes',notes))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'
+ and work_order_id='30220000-0000-0000-0000-000000000402' and discipline_id='30220000-0000-0000-0000-000000000501')) $$,
  'Deleting one cell succeeds');
 select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'),3,
  'Deleting one key leaves its siblings');
@@ -121,6 +138,52 @@ select ok(exists (select 1 from public.audit_events a join public.timesheet_entr
  where e.timesheet_id='30220000-0000-0000-0000-000000000701' and e.entry_date='2026-06-02'
  and a.action='cost_attribution.set'), 'Attribution changes remain audited');
 set local role authenticated;
+-- Two editors read the same cell. The second must not overwrite the first editor's hours.
+select lives_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',8,'notes',null,
+ 'work_order_id',work_order_id,'discipline_id',discipline_id,'original_work_order_id',work_order_id,
+ 'original_discipline_id',discipline_id,'original_hours',hours,'original_notes',notes))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
+ 'The first editor updates a cell with its complete preimage');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',9,'notes',null,
+ 'work_order_id',work_order_id,'discipline_id',discipline_id,'original_work_order_id',work_order_id,
+ 'original_discipline_id',discipline_id,'original_hours',4,'original_notes',null))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
+ '40001',null,'The second editor cannot overwrite newer hours');
+select is((select hours from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-01'
+ and work_order_id='30220000-0000-0000-0000-000000000401' and discipline_id='30220000-0000-0000-0000-000000000501'),2::numeric,
+ 'A sibling remains unchanged after the stale write');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('id',id,'project_id',project_id,'entry_date',entry_date,'hours',9,'notes',null,
+ 'work_order_id',work_order_id,'discipline_id',discipline_id,'original_work_order_id',work_order_id,
+ 'original_discipline_id',discipline_id,'original_hours',hours,'original_notes','outdated note'))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
+ '40001',null,'A stale note also prevents an update');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01','[]',
+ array[(select id from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')]) $$,
+ '40001',null,'A bare legacy deletion fails closed for an owned cell');
+select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),1,
+ 'The unguarded deletion leaves the cell in place');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('delete',true,'id',id,'project_id',project_id,'entry_date',entry_date,
+ 'original_work_order_id',work_order_id,'original_discipline_id',discipline_id,'original_hours',4,'original_notes',null))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
+ '40001',null,'A stale delete cannot remove the newer value');
+select is((select hours from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),8::numeric,
+ 'The newer value survives the stale update and delete');
+select set_config('test.row_key_original_id', (select id::text from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'), true);
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ '[{"project_id":"30220000-0000-0000-0000-0000000000d1","entry_date":"2026-06-02","hours":5,"work_order_id":"30220000-0000-0000-0000-000000000401","discipline_id":null}]') $$,
+ '40001',null,'An older id-less attribution change cannot create a second cell');
+select is((select count(*)::int from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),1,'Older caller leaves exactly one cell');
+select is((select id::text from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),current_setting('test.row_key_original_id'),'Older caller leaves the original id');
+select is((select hours from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02'),8::numeric,'Older caller leaves the original hours');
+select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01',
+ (select jsonb_build_array(jsonb_build_object('delete',true,'id',id,'project_id',project_id,'entry_date',entry_date,
+ 'original_work_order_id','30220000-0000-0000-0000-000000000401','original_discipline_id',null,'original_hours',8,'original_notes',null))
+ from timesheet_entries where timesheet_id='30220000-0000-0000-0000-000000000701' and entry_date='2026-06-02')) $$,
+ '40001',null,'A stale delete cannot remove a cell moved to another work order');
 set local request.jwt.claims = '{"sub":"30220000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select throws_ok($$ select public.save_timesheet_week('30220000-0000-0000-0000-000000000701','2026-06-01','[]') $$,'42501','not authorized','Finance cannot write a timesheet');
 set local request.jwt.claims = '{"sub":"30220000-0000-0000-0000-0000000000b1","role":"authenticated"}';

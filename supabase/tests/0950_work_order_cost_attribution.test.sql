@@ -11,7 +11,7 @@
 -- Every denial asserts the errcode AND the message, so a different gate moving in front cannot pass it.
 begin;
 create extension if not exists pgtap;
-select plan(52);
+select plan(53);
 
 -- ── Fixtures: org A (several roles), org B (another tenant). Written as the table owner. ─────────────────
 insert into organizations (id, name, default_currency) values
@@ -190,20 +190,21 @@ select is(public.set_cost_attribution('stock_document', array['25170000-0000-000
 select is(public.set_cost_attribution('equipment_usage', array['25170000-0000-0000-0000-000000000911']::uuid[], null, null), 1,
   'AC-WCA-008 an Engineer clears the attribution of their own draft equipment entry');
 
--- AC-WCA-015 (0952): the week save carries a line's work order and discipline; a line that names neither keeps them.
+-- The week save carries attribution, and older edits now fail closed on an occupied cell.
 select lives_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
   '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":2,"notes":null,
      "work_order_id":"25170000-0000-0000-0000-000000000401","discipline_id":"25170000-0000-0000-0000-000000000501"}]'::jsonb) $$,
   'AC-WCA-015 an Engineer saves a timesheet line with a work order and discipline');
 select is((select work_order_id from public.timesheet_entries where timesheet_id = '25170000-0000-0000-0000-000000000701' and entry_date = '2026-11-17'),
   '25170000-0000-0000-0000-000000000401'::uuid, 'AC-WCA-015 the saved line names the work order');
-select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
-  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null}]'::jsonb);
+select throws_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
+  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null}]'::jsonb) $$,
+  '40001', null, 'An older unkeyed edit cannot overwrite an existing cell');
 select is((select work_order_id::text || '/' || hours::text from public.timesheet_entries
             where timesheet_id = '25170000-0000-0000-0000-000000000701' and entry_date = '2026-11-17'),
-  '25170000-0000-0000-0000-000000000401/3.00', 'AC-WCA-015 a re-save that names no work order keeps it and changes the hours');
+  '25170000-0000-0000-0000-000000000401/2.00', 'The older unkeyed edit leaves the original attribution and hours');
 select throws_ok($$ select public.save_timesheet_week('25170000-0000-0000-0000-000000000701', '2026-11-16',
-  '[{"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null,
+  '[{"is_new":true,"project_id":"25170000-0000-0000-0000-0000000000d1","entry_date":"2026-11-17","hours":3,"notes":null,
      "work_order_id":"25170000-0000-0000-0000-000000000402","discipline_id":null}]'::jsonb) $$,
   '23514', 'COST_WO_PROJECT: the work order belongs to another project', 'AC-WCA-015 the week save refuses a work order of another project');
 
