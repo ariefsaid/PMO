@@ -10,7 +10,7 @@ describe('work order status filter', () => {
   it('offers the existing views as one filter and restores a shortcut from the URL', () => {
     const views = workOrderViewOptions(t, ts, { costShown: true });
     const defs = workOrderFilterDefs(t, { projects: [], disciplines: [], showProject: true, statusOptions: views });
-    expect(defs[0]).toMatchObject({ key: 'status', options: views.filter((view) => view.value) });
+    expect(defs[0]).toMatchObject({ key: 'status', options: [{ value: 'all', label: 'All' }, ...views.slice(1)] });
     expect(workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, status: 'late' })).toEqual({ status: 'late' });
     expect(workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, status: 'over' })).toEqual({ status: 'over' });
   });

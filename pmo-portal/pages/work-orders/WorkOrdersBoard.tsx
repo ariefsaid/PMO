@@ -37,7 +37,7 @@ import { dropBlankColumns } from '@/src/components/templates/table/dataTableColu
 import {
   WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
   DEFAULT_WORK_ORDER_PAGE_SIZE, EMPTY_WORK_ORDER_LIST_VIEW, parseWorkOrderPageSize, WORK_ORDER_PAGE_SIZES,
-  workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
+  ALL_STATUS_OPTION, workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
@@ -177,7 +177,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     projects,
     disciplines: usedDisciplines,
     showProject: !projectId,
-    statusOptions: projectId ? undefined : viewOptions,
+    statusOptions: projectId ? undefined : viewMenuOptions,
     orders: rows.map((row) => [row.id, row.wo_number ?? row.title] as [string, string]),
     showOrder: Boolean(projectId),
   });
@@ -550,7 +550,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         <ListFilterChips
           defs={filterDefs}
           values={filterValues}
-          onChange={(next) => setFilters({ ...(projectId ? {} : { status: next.status ?? '' }), project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })}
+          onChange={(next) => setFilters({ ...(projectId ? {} : { status: next.status === ALL_STATUS_OPTION ? '' : next.status ?? '' }), project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })}
           testId="work-orders-filter-chips"
         />
         </React.Suspense>

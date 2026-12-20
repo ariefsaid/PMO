@@ -41,6 +41,8 @@ export const LATE_VIEW = 'late';
 export const OVER_VIEW = 'over';
 /** No view chosen: every row the reader may see. */
 export const ALL_VIEW = '';
+// The chip builder reserves an empty value for an unfinished rule.
+export const ALL_STATUS_OPTION = 'all';
 
 /** The URL parameters this list owns (`q` is the search). */
 export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo'] as const;
@@ -110,13 +112,15 @@ export function workOrderFilterDefs(
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
-    statusOptions?: readonly { value: string; label: string }[];
+    statusOptions?: readonly { value: string; label: string; count?: number }[];
     orders?: readonly [string, string][];
     showOrder?: boolean;
   },
 ): ListFilterDef[] {
   return [
-    ...(options.statusOptions ? [{ key: 'status', label: t('workOrders:all.filter.statusLabel', 'Status'), kind: 'select' as const, options: options.statusOptions.filter((option) => option.value) }] : []),
+    ...(options.statusOptions ? [{ key: 'status', label: t('workOrders:all.filter.statusLabel', 'Status'), kind: 'select' as const, options: options.statusOptions.map(({ value, label, count }) => ({
+      value: value || ALL_STATUS_OPTION, label: count == null ? label : `${label} ${count}`,
+    })) }] : []),
     ...(options.showProject && options.projects.length > 1
       ? [{
         key: 'project',
