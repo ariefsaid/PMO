@@ -76,7 +76,7 @@ test('JOB-PC16 idle time recorded on a validated report becomes cost at the work
     const reads: string[] = [];
     page.on('request', (request) => {
       const name = new URL(request.url()).pathname.split('/').at(-1);
-      if (name && ['work_order_cost_amounts', 'work_order_idle_cost', 'get_work_order_performance'].includes(name)) reads.push(name);
+      if (name && ['work_order_cost_tab_bundle', 'work_order_cost_amounts', 'work_order_idle_cost', 'get_work_order_performance'].includes(name)) reads.push(name);
     });
     await page.goto(`/work-orders/${wo.id}`);
     await openWorkOrderArea(page, 'cost');
@@ -85,9 +85,11 @@ test('JOB-PC16 idle time recorded on a validated report becomes cost at the work
     await expect(row).toContainText('Weather');
     await expect(row.locator('td').first()).toHaveText('4');
     await expect(row).toContainText(formatTableMoney('400000', 'USD') ?? 'unformattable');
-    await expect.poll(() => reads.filter((name) => name === 'get_work_order_performance').length, { timeout: 30_000 }).toBe(1);
-    expect(reads.filter((name) => name === 'work_order_idle_cost')).toHaveLength(1);
-    expect(reads.filter((name) => name === 'work_order_cost_amounts')).toHaveLength(1);
+    await expect(page.getByTestId('wo-page-performance')).toBeVisible({ timeout: 30_000 });
+    expect(reads.filter((name) => name === 'work_order_cost_tab_bundle')).toHaveLength(1);
+    expect(reads.filter((name) => name === 'work_order_idle_cost')).toHaveLength(0);
+    expect(reads.filter((name) => name === 'get_work_order_performance')).toHaveLength(0);
+    expect(reads.filter((name) => name === 'work_order_cost_amounts')).toHaveLength(0);
   } finally {
     if (photoPath) await db.storage.from('site-report-photos').remove([photoPath]);
     removeJobOrganization(org.id);

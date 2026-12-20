@@ -20,12 +20,13 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
-import { useModuleOn } from '@/src/hooks/useOrgSwitch';
+import { useModuleOn, useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
+import { PERFORMANCE_SETTINGS_KEY } from '@/src/hooks/useWorkOrderPerformance';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
@@ -162,8 +163,10 @@ const WorkOrderDetail: React.FC = () => {
   }, [area, id, wo.data, paintedChecksId]);
   // The site-day switch starts with the record; Checks waits until the header paints. The location's settings load with its section.
   // The panels themselves still mount on demand.
-  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents' && checksReady;
-  useModuleOn('moduleSiteDay', siteDayModuleNeeded);
+  const [costPrefetchPending, setCostPrefetchPending] = useState(false);
+  const siteDayModuleNeeded = Boolean(id && wo.data) && (area !== 'documents' || costPrefetchPending) && checksReady;
+  const siteDayOn = useModuleOn('moduleSiteDay', siteDayModuleNeeded);
+  const siteDaySwitch = useStoredOrgSwitch('moduleSiteDay', siteDayModuleNeeded);
   // Other areas keep their route-ID reads with the record; Checks starts its secondary reads after paint.
   // Project-scoped reads also need the record's `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks' && checksReady);
@@ -192,35 +195,68 @@ const WorkOrderDetail: React.FC = () => {
   const billing = useWorkOrderBilling(projectId, canBilling && Boolean(wo.data) && area === 'billing');
   const billedMonths = useWorkOrderBilledMonths(id, canBilling && area === 'billing');
   const maySeePrices = useMaySeePrices();
+  const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
+  const performanceRight = may('view', 'workOrderPerformance');
+  // The optimistic module value cannot decide which sections a one-shot bundle must include.
+  const costGatePending = performanceRight && siteDaySwitch.isPending;
+  const canPerformanceView = siteDayOn && performanceRight;
+  const costFlags = useMemo(() => ({ idle: canPlanView, performance: canPerformanceView }), [canPlanView, canPerformanceView]);
   const costInstance = useId();
   const [costVisit, setCostVisit] = useState({ area, number: 0 });
   const nextVisit = costVisit.area === area ? costVisit : { area, number: costVisit.number + (costVisit.area === 'cost' ? 1 : 0) };
   if (nextVisit !== costVisit) setCostVisit(nextVisit);
   const costSession = `${costInstance}:${id ?? ''}:${nextVisit.number}`;
   const costScope = useMemo(() => ({
-    key: ['cost-tab', projectId, currentUser?.id, currentUser?.role, maySeePrices, costSession],
-    read: projectCostRead(qc, currentUser?.org_id, currentUser?.id, `${currentUser?.role ?? ''}:${maySeePrices}`, costSession),
-  }), [qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession]);
+    key: ['cost-tab', projectId, costFlags.idle, costFlags.performance, currentUser?.id, currentUser?.role, maySeePrices, costSession],
+    read: projectCostRead(qc, currentUser?.org_id, currentUser?.id, `${currentUser?.role ?? ''}:${maySeePrices}`, costSession, costFlags),
+  }), [qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession, costFlags]);
   const costLines = useWorkOrderCostLines(id ?? null, area === 'cost');
   const flatLines = useMemo(() => Object.values(costLines.data ?? {}).flat(), [costLines.data]);
   const labels = useWorkOrderTimesheetLabels(id ?? null, flatLines);
   const links = useWorkOrderCostLinks(id ?? null, flatLines);
-  const money = useWorkOrderCostMoney(id ?? null, flatLines, { ...costScope, enabled: area === 'cost' });
-  // A plan invalidation also refreshes its shared input; refresh any already-shown record amounts from it.
-  useEffect(() => qc.getQueryCache().subscribe((event) => {
-    if (area !== 'cost' || event.type !== 'updated' || event.action.type !== 'success') return;
-    const key = event.query.queryKey;
-    if (key[0] !== 'work-order-plan-vs-actual' || key[1] !== currentUser?.org_id || key[2] !== projectId || key[3] !== 'cost-input' || key[4] !== currentUser?.id || key[5] !== `${currentUser?.role ?? ''}:${maySeePrices}` || key[6] !== costSession) return;
-    for (const query of qc.getQueryCache().findAll({ queryKey: ['work-order-cost-money', currentUser?.org_id, id] })) {
-      if (query.queryKey.at(-1) === costSession && query.queryKey.at(-4) === currentUser?.id && query.queryKey.at(-3) === currentUser?.role && query.queryKey.at(-2) === maySeePrices && query.state.status === 'success' && query.state.fetchStatus === 'idle') {
-        void qc.invalidateQueries({ queryKey: query.queryKey, exact: true });
+  const money = useWorkOrderCostMoney(id ?? null, flatLines, { ...costScope, enabled: area === 'cost' && Boolean(wo.data) && !costGatePending });
+  // Invalidation of either independent panel also invalidates its shared input before that panel refetches.
+  useEffect(() => {
+    let refreshingFromInput = false;
+    return qc.getQueryCache().subscribe((event) => {
+      if (area !== 'cost' || event.type !== 'updated') return;
+      const key = event.query.queryKey;
+      const sameScope = (queryKey: readonly unknown[]) => JSON.stringify(queryKey.slice(-costScope.key.length)) === JSON.stringify(costScope.key);
+      if (event.action.type === 'invalidate' && key[0] === PERFORMANCE_SETTINGS_KEY && key[1] === currentUser?.org_id) {
+        void costScope.read.invalidate(projectId);
+        for (const query of qc.getQueryCache().findAll({ queryKey: ['work-order-performance', currentUser?.org_id, projectId] })) {
+          if (sameScope(query.queryKey)) void qc.invalidateQueries({ queryKey: query.queryKey, exact: true });
+        }
+        return;
       }
-    }
-  }), [area, qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession, id]);
+      if (event.action.type === 'invalidate' && !refreshingFromInput && (key[0] === 'idle-cost' || key[0] === 'work-order-performance') && key[1] === currentUser?.org_id && sameScope(key)) {
+        void costScope.read.invalidate(projectId);
+        return;
+      }
+      if (event.action.type !== 'success' || key[0] !== 'work-order-plan-vs-actual' || key[1] !== currentUser?.org_id || key[2] !== projectId || key[3] !== 'cost-input' || key[4] !== currentUser?.id || key[5] !== `${currentUser?.role ?? ''}:${maySeePrices}` || key[6] !== costSession || JSON.stringify(key[7]) !== JSON.stringify(costFlags)) return;
+      refreshingFromInput = true;
+      try {
+        for (const prefix of [['work-order-plan-vs-actual', currentUser?.org_id, projectId, 'cost-tab'], ['work-order-cost-money', currentUser?.org_id, id], ['idle-cost', currentUser?.org_id, 'project', projectId], ['work-order-performance', currentUser?.org_id, projectId]]) {
+          for (const query of qc.getQueryCache().findAll({ queryKey: prefix })) {
+            if (sameScope(query.queryKey) && query.state.status === 'success' && query.state.fetchStatus === 'idle') {
+              void qc.invalidateQueries({ queryKey: query.queryKey, exact: true });
+            }
+          }
+        }
+      } finally { refreshingFromInput = false; }
+    });
+  }, [area, qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession, id, costScope, costFlags]);
   const disciplines = useCostDisciplines(area === 'cost');
   const costRecords = new URLSearchParams(location.search).get('costRecords') === '1';
-  const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
-  const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost', costScope);
+  const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost' && !costGatePending, costScope);
+  // A hover before the module setting resolves starts the same scoped prefetch once it settles.
+  useEffect(() => {
+    if (!costPrefetchPending) return;
+    if (area === 'cost') { setCostPrefetchPending(false); return; }
+    if (costGatePending || !wo.data) return;
+    if (canPlanView) void qc.prefetchQuery(projectPlanVsActualQuery(currentUser?.org_id, projectId, true, costScope));
+    setCostPrefetchPending(false);
+  }, [costPrefetchPending, area, costGatePending, wo.data, canPlanView, qc, currentUser?.org_id, projectId, costScope]);
   const decision = useWorkOrderDecision(wo.data ?? null);
 
   const surveyLines = useMemo(
@@ -281,7 +317,7 @@ const WorkOrderDetail: React.FC = () => {
   }
   const refreshCostInput = () => qc.invalidateQueries({
     queryKey: ['work-order-plan-vs-actual', currentUser?.org_id, projectId, 'cost-input', currentUser?.id, `${currentUser?.role ?? ''}:${maySeePrices}`, costSession],
-    exact: true, refetchType: 'none',
+    exact: false, refetchType: 'none',
   });
   const billingRow = (billing.data ?? []).find((b) => b.workOrderId === row.id) ?? null;
   const issueWaitingText = operationalWaitingForText(issueWaiting.data, t, { roleLabel, empty: 'none' });
@@ -297,7 +333,10 @@ const WorkOrderDetail: React.FC = () => {
     if (next === 'cost') {
       void qc.prefetchQuery(workOrderCostLinesQuery(orgId, row.id));
       void qc.prefetchQuery(costDisciplinesQuery(orgId));
-      if (canPlanView) void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, costScope));
+      if (canPlanView) {
+        if (costGatePending) setCostPrefetchPending(true);
+        else void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, costScope));
+      }
     } else if (next === 'billing' && canBilling) {
       void qc.prefetchQuery(workOrderBillingQuery(orgId, projectId));
       void qc.prefetchQuery(workOrderBilledMonthsQuery(orgId, row.id));
@@ -434,13 +473,13 @@ const WorkOrderDetail: React.FC = () => {
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {!maySeePrices && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={{ ...pva, refetch: () => refreshCostInput().then(() => pva.refetch()) }} disciplines={disciplines.data ?? []} idleScope={{ key: costScope.key, read: costScope.read.idle, invalidate: costScope.read.invalidate }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
             {(maySeePrices || costRecords) && <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void refreshCostInput().then(() => money.refetch()); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />}
             <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
-            <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} />
+            {!costGatePending && <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} scope={{ key: costScope.key, read: costScope.read.performance, invalidate: costScope.read.invalidate }} />}
             {/* #2672: the daily target view; same switch and role gate as the plan above. */}
             <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
           </>}

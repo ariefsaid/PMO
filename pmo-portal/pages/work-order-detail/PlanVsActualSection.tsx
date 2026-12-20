@@ -27,6 +27,7 @@ interface Props {
   projectId?: string;
   /** The reader may enter the plan (`manage workOrderPlan`); the Plan action then opens the project tab's dialog. */
   canPlan?: boolean;
+  idleScope?: { key: readonly unknown[]; read: (projectId: string) => Promise<import('@/src/lib/db/idleCost').IdleCostRow[]>; invalidate: (projectId: string) => Promise<unknown> };
 }
 
 export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }> }> = ({ currency, directPlan, directActual, rows, hasRecords }) => {
@@ -62,7 +63,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, idleScope }) => {
   const { t } = useTranslation('workOrderPva');
   useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
@@ -147,7 +148,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       </dl>
       {(w.revenue === null || !w.revenueComplete || f.directMargin.amount === null || f.result.amount === null) && <p className="mt-3 text-control text-muted-foreground">{[...new Set([w.revenue === null || !w.revenueComplete ? t('revenueUnknown', 'Revenue unknown') : null, f.directMargin.amount === null ? marginText(f.directMargin) : null, f.result.amount === null ? marginText(f.result) : null].filter(Boolean))].join(' · ')}</p>}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
-      <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" />
+      <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" scope={idleScope} />
       {f.disciplines.length > 0 && (
         <section className="mt-4 border-t border-border pt-4" data-testid="wo-page-pva-disciplines">
           <h3 className="mb-1 text-control font-semibold">{t('byDiscipline', 'By discipline')}</h3>
