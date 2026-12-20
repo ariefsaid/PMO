@@ -29,6 +29,20 @@ describe('AC-003 procurement read path', () => {
   });
 });
 
+describe('#3635 E03-REQ-06 supplier history commitments', () => {
+  it('reads the open commitment through the masked twin while the setting is on, the original while it is off', async () => {
+    const rpc = (await import('@/src/lib/supabase/client')).supabase.rpc as unknown as ReturnType<typeof vi.fn>;
+    const rows = () => { const c = chain(); c.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [{ id: 'p1' }], error: null }).then(res); return c; };
+    m.from.mockReturnValue(rows());
+    await listProcurementsByVendor('v1');
+    expect(rpc).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ['p1'] });
+    setHidePricesActive(true);
+    m.from.mockReturnValue(rows());
+    await listProcurementsByVendor('v1');
+    expect(rpc).toHaveBeenCalledWith('procurement_open_commitments_masked', { p_ids: ['p1'] });
+  });
+});
+
 describe('AC-004 derived-amount calls', () => {
   it('calls the originals while the setting is off and the masked twin while it is on', async () => {
     const { getProjectCommittedSpend } = await import('./procurements');

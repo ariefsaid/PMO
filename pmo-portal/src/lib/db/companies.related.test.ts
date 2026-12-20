@@ -16,7 +16,8 @@ const { mockEq, mockSelect, mockFrom } = vi.hoisted(() => {
   return { mockEq, mockSelect, mockFrom };
 });
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: mockFrom } }));
+// #3635: the supplier history reads its open commitments from the set function.
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: mockFrom, rpc: () => Promise.resolve({ data: [], error: null }) } }));
 
 import { listProjectsByClient } from './projects';
 import { listProcurementsByVendor } from './procurements';

@@ -54,7 +54,8 @@ const h = vi.hoisted(() => {
 
   return { tables, ranges, orders, failAt, from };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
+// #3635: the supplier history reads its open commitments from the set function.
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: () => Promise.resolve({ data: [], error: null }) } }));
 
 import { listProjectIdentity, listProjects } from './projects';
 import { listProcurementsByVendor } from './procurements';
