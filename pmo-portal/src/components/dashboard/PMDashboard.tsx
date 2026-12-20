@@ -24,7 +24,8 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
-import { KPIRow, KPITile, KPITileError } from '@/src/components/blocks/figures';
+import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Icon } from '@/src/components/blocks/Icon';
 import { moneyTileValue } from './dashMoney';
@@ -37,6 +38,8 @@ import {
   sumAwaitingTimesheetHours,
 } from './hub/pm/metrics';
 
+/** The plan-vs-actual panel's loaded height: its eight-bar skeleton (8 rows of 44px). */
+const PLAN_HEIGHT = 352;
 const PlanVsActualChart = React.lazy(() => import('./hub/company/PlanVsActualChart').then((m) => ({ default: m.PlanVsActualChart })));
 const DELIVERY_PROJECT_STATUSES = new Set([...ON_HAND_STATUSES, ...INTERNAL_STATUSES]);
 /** #1461: the drill lands on exactly the figure's set — my delivery projects (the figure's
@@ -167,12 +170,22 @@ export const PMDashboard: React.FC = () => {
       href: item.href,
       tone: item.tone === 'lost' ? 'lost' as const : item.tone === 'neutral' ? 'neutral' as const : 'warn' as const,
     }));
-  // A failed approvals read keeps its cell, with its label, so a partial count never reads as the whole queue.
-  if (needs.isError && !waitRows.some((row) => row.id === 'approvals')) {
-    waitRows.unshift({ id: 'approvals', count: '', label: t('home.approvalsFailedLabel', 'Approvals waiting for you'), href: '/approvals', tone: 'warn', failed: true });
+  // A failed read keeps its cell, with its label and link, so a partial count never reads as the whole queue.
+  // The hold keeps the failure on screen while Retry re-reads (the read is pending again with nothing loaded).
+  const approvalsCell = useHeldFailure(needs.isError && !waitRows.some((row) => row.id === 'approvals'), needs.isPending);
+  const timesheetsCell = useHeldFailure(
+    (needs.approvalsFailedKinds ?? []).includes('timesheets') && !waitRows.some((row) => row.id === 'team-timesheets'),
+    (needs.approvalsPendingKinds ?? []).includes('timesheets'),
+  );
+  if (timesheetsCell.failed) {
+    waitRows.splice(0, 0, { id: 'team-timesheets', count: '', label: t('needs.pmTimesheetsFailedLabel', 'Team timesheets to approve'), href: '/approvals?scope=timesheets', tone: 'warn', failed: true, retrying: timesheetsCell.retrying });
   }
-  const projectsError = projectsQuery.isError;
-  const projectsPending = projectsQuery.isPending;
+  if (approvalsCell.failed) {
+    waitRows.unshift({ id: 'approvals', count: '', label: t('home.approvalsFailedLabel', 'Approvals waiting for you'), href: '/approvals', tone: 'warn', failed: true, retrying: approvalsCell.retrying });
+  }
+  const projectsHold = useHeldFailure(projectsQuery.isError, projectsQuery.isPending);
+  const projectsError = projectsHold.failed;
+  const projectsPending = projectsHold.pending;
 
   const header = (
     <div>
@@ -192,6 +205,7 @@ export const PMDashboard: React.FC = () => {
       rows={rows}
       pending={projectsPending}
       error={projectsError}
+      retrying={projectsHold.retrying}
       onRetry={refresh}
       footer={budgetUseStatus}
       allLink={{ to: projectsHref(userId), label: projectsPending || projectsError ? t('home.allProjectsBare', 'All projects') : t('home.allMine', 'All {{count}} projects', { count: projects.length }) }}
@@ -201,19 +215,22 @@ export const PMDashboard: React.FC = () => {
     />
   );
   // A failed read keeps the tile in its place: its label and one line, never a hole in the figure strip.
-  const contractTile = projectsError ? (
-    <KPITileError testId="kpi-my-contract-value-error" icon="dollar" tone="green" label={t('hub.pm.myContractValue', 'My contract value')} caption="" retrying={projectsQuery.fetchStatus === 'fetching'} onRetry={() => void projectsQuery.refetch()} />
-  ) : (
+  // A failed read keeps the tile in its place, with its icon, label and caption line: the value slot says it could
+  // not load and offers Retry (the tile keeps its place while Retry re-reads).
+  const contractTile = (
     <KPITile
-      testId="kpi-my-contract-value"
+      testId={projectsError ? 'kpi-my-contract-value-error' : 'kpi-my-contract-value'}
       tone="green"
       icon="dollar"
       label={t('hub.pm.myContractValue', 'My contract value')}
       value={contract?.value ?? null}
       exactValue={contract?.exact}
-      unavailableReason={contract ? undefined : projectsError || projectsQuery.isError ? t('hub.pm.projectsFigureUnavailable', 'Project data could not be loaded. Retry to refresh this figure.') : t('home.reasonMyContract', 'a project contract value is missing')}
-      caption={contract ? t('home.projectCount', { count: projects.length, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' }) : projectsQuery.isPending ? '\u00a0' : undefined}
-      loading={projectsQuery.isPending}
+      unavailableReason={contract ? undefined : t('home.reasonMyContract', 'a project contract value is missing')}
+      caption={contract ? t('home.projectCount', { count: projects.length, defaultValue_one: '{{count}} project', defaultValue_other: '{{count}} projects' }) : projectsPending ? '\u00a0' : projectsError ? '' : undefined}
+      loading={projectsPending}
+      error={projectsError}
+      retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'}
+      onRetry={() => void projectsQuery.refetch()}
       to={projectsHref(userId)}
       linkLabel={t('hub.pm.openMyProjects', 'Open my projects')}
       help={t('hub.pm.contractHelp', 'Contract value for your delivery projects, in each project currency; currencies are not converted or added together.')}
@@ -222,7 +239,7 @@ export const PMDashboard: React.FC = () => {
 
   // A tile with nothing to show draws nothing (it still reports why to the hidden-figures line): no empty box, no
   // stray rule, and its neighbour closes the gap.
-  const contractShown = projectsQuery.isPending || projectsError || contract != null;
+  const contractShown = projectsPending || projectsError || contract != null;
   const contractRow = (className: string) => (contractShown
     ? <KPIRow panelInset dashboardCount={1} aria-label={t('hub.pm.kpiBand', 'My project figures')} className={className}>{contractTile}</KPIRow>
     : contractTile);
@@ -250,8 +267,8 @@ export const PMDashboard: React.FC = () => {
           <Card>
             <CardHead level={2}>{planTitle}</CardHead>
             <CardPad className="min-w-0">
-              {projectsQuery.isPending ? <ListState variant="loading" shape="bars" rows={8} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
-                : projectsQuery.isError ? <ListState variant="error" section={planTitle} retrying={projectsQuery.fetchStatus === 'fetching'} onRetry={() => { void projectsQuery.refetch(); }} quiet />
+              {projectsPending ? <ListState variant="loading" shape="bars" rows={8} section={planTitle} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
+                : projectsError ? <ListState variant="error" section={planTitle} retrying={projectsHold.retrying || projectsQuery.fetchStatus === 'fetching'} minHeight={PLAN_HEIGHT} onRetry={() => { void projectsQuery.refetch(); }} quiet />
                   : <React.Suspense fallback={<ListState variant="loading" shape="bars" rows={8} />}><PlanVsActualChart dense projects={projects} currency={orgCurrency} /></React.Suspense>}
             </CardPad>
           </Card>

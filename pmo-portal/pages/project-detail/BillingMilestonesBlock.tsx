@@ -5,11 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Block } from './ProjectBlocks';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
+
+/** The block's one-line loaded height, held while it loads and when it fails. */
+const BLOCK_HEIGHT = 48;
 
 /** The overview count links to the SPKs that can carry billing milestones. */
 export const BillingMilestonesBlock: React.FC<{ projectId: string; empty?: 'panel' | 'none' | 'line' }> = ({ projectId, empty = 'panel' }) => {
   const { t } = useTranslation('project');
   const orders = useProjectWorkOrders(projectId);
+  const hold = useHeldFailure(orders.isError, orders.isPending);
   const mayViewMoney = useMayViewProjectMoney();
   if (!mayViewMoney || empty === 'none') return null;
 
@@ -22,14 +27,14 @@ export const BillingMilestonesBlock: React.FC<{ projectId: string; empty?: 'pane
   );
 
   if (empty === 'line') {
-    if (orders.isPending || orders.isError) return null;
+    if (hold.pending || hold.failed) return null;
     return <p className="text-sm text-muted-foreground">{countLink(rows.length)}</p>;
   }
 
   const title = t('projectDetail.billingMilestones.title', 'Billing milestones');
-  if (orders.isPending) return <Block id="pd-billing-milestones" title={title}><ListState variant="loading" rows={1} /></Block>;
-  if (orders.isError) {
-    return <Block id="pd-billing-milestones" title={title}><ListState variant="error" section={title} onRetry={() => void orders.refetch()} /></Block>;
+  if (hold.pending) return <Block id="pd-billing-milestones" title={title}><ListState variant="loading" rows={1} section={title} minHeight={BLOCK_HEIGHT} /></Block>;
+  if (hold.failed) {
+    return <Block id="pd-billing-milestones" title={title}><ListState variant="error" section={title} minHeight={BLOCK_HEIGHT} retrying={hold.retrying} onRetry={() => void orders.refetch()} /></Block>;
   }
   if (rows.length === 0) {
     return <Block id="pd-billing-milestones" title={title}>

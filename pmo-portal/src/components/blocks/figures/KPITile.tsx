@@ -8,6 +8,8 @@ import { Figure } from './Figure';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
+import { useSlowAfter } from '@/src/lib/ui/useSlowAfter';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { HelpPopover } from '@/src/components/blocks/HelpPopover';
 import { useFigureReport, type HiddenFigure } from './useFigureScope';
 import type { KPITone } from './KPITile.types';
@@ -94,8 +96,12 @@ export interface KPITileProps {
   progress?: { value: number; caption: string };
   /** Skeleton while the metric query loads. */
   loading?: boolean;
-  /** When true, omits the value (fetch error state); the surrounding block carries the error. */
+  /** When true, omits the value (fetch error state). With `onRetry` the tile shows the failed value slot ("Could not be loaded" and Retry) in its own frame. */
   error?: boolean;
+  /** Retry for the failed value slot (`error`). The tile keeps its icon, label and caption line. */
+  onRetry?: () => void;
+  /** The failed read is running again: the message stays and the button shows the spinner. */
+  retrying?: boolean;
   /**
    * When set, the tile has a full-surface router `<Link>` doorway (Wave-5 N15).
    * Help remains an independent button above the link, never nested in the anchor.
@@ -203,18 +209,27 @@ export function KPITile({
   facts,
   tint = false,
   progress,
-  loading = false,
-  error = false,
+  loading: loadingProp = false,
+  error: errorProp = false,
+  onRetry,
+  retrying: retryingProp = false,
   to,
   linkLabel,
   testId,
   className,
 }: KPITileProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // A tile that failed before it loaded keeps its failed value slot, marked as retrying, while Retry re-reads.
+  const held = useHeldFailure(errorProp && Boolean(onRetry), loadingProp);
+  const loading = held.pending;
+  const error = errorProp || held.failed;
+  const retrying = retryingProp || held.retrying;
+  const slowLoading = useSlowAfter(loading && !error);
   const row = React.useContext(KPIRowContext);
   const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
-  const caption = captionProp ?? vs;
+  // A tile still loading after five seconds names itself in its caption line.
+  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label.toLowerCase() }) : captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
   const unknown = unknownRaw && !kept;
@@ -225,6 +240,9 @@ export function KPITile({
     : [];
   const inScope = useFigureReport(hiddenEntry, help && !unknown ? [{ label: helpLabel ?? label, text: help }] : []);
   if (unknown && inScope) return null;
+  if (error && onRetry) {
+    return <KPITileError testId={testId} icon={icon} tone={tone} label={label} sublabel={sublabel} caption={caption} onRetry={onRetry} retrying={retrying} to={to} linkLabel={linkLabel} />;
+  }
   const isLink = to != null;
   const rootClass = cn(
     row === 'band' ? cn(LIST_BAND_CELL_CLASS, icon && 'pl-12') : cn(
@@ -324,7 +342,7 @@ export function KPITile({
  * A tile whose figure failed to load. It keeps its icon, label and caption line, so the strip keeps its shape. The
  * value slot holds the failure ("Could not be loaded") and Retry, never a number.
  */
-export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, onRetry, retrying = false, cause = 'error', timeoutSeconds, testId }: {
+export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, onRetry, retrying = false, cause = 'error', timeoutSeconds, testId, to, linkLabel }: {
   icon?: IconName;
   tone?: KPITone;
   label: string;
@@ -335,6 +353,9 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
   cause?: 'error' | 'timeout';
   timeoutSeconds?: number;
   testId?: string;
+  /** The destination the healthy tile opens; a failed tile keeps it on its label. */
+  to?: string;
+  linkLabel?: string;
 }) {
   const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
   const copy = loadingCopy(ready ? i18n.language : undefined);
@@ -354,7 +375,7 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
             <Icon name={icon} />
           </span>
         )}
-        <span className="min-w-0"><span className="block break-words text-control font-semibold text-foreground">{label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
+        <span className="min-w-0"><span className="block break-words text-control font-semibold text-foreground">{to ? <Link to={to} aria-label={linkLabel ?? label} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{label}</Link> : label}</span>{sublabel && <span className="block text-label text-muted-foreground">{sublabel}</span>}</span>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="flex items-center gap-2 text-control text-foreground"><Icon name="alert" aria-hidden className="size-5 shrink-0 text-destructive" />{failure}</span>
@@ -363,7 +384,8 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
           {retrying ? copy.retrying : retryLabel}
         </Button>
       </div>
-      {caption !== undefined && <span aria-hidden className="mt-auto border-t border-border pt-2 text-label text-muted-foreground">{caption || '\u00a0'}</span>}
+      {/* The caption line keeps its place and stays blank: a caption could carry a stale fact about a read that failed. */}
+      {caption !== undefined && <span aria-hidden className="mt-auto border-t border-border pt-2 text-label text-muted-foreground">{'\u00a0'}</span>}
     </div>
   );
 }

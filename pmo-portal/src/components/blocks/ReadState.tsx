@@ -2,6 +2,7 @@ import React from 'react';
 import { ListState, type SkeletonSpec } from '@/src/components/blocks/ListState';
 import { resolveReadState, type ReadQueryLike } from '@/src/lib/ui/readStateModel';
 import { loadingCopy } from '@/src/lib/i18n/loading';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 
 export interface ReadStateLoadingOptions extends Partial<SkeletonSpec> {
   label?: string;
@@ -67,11 +68,13 @@ export function ReadState<T>({
   children,
 }: ReadStateProps<T>): React.ReactNode {
   const phase = resolveReadState(query, { isEmpty });
+  // A first-load failure keeps its message while Retry re-reads (the query is pending again, with no data).
+  const held = useHeldFailure(query.isError, query.isPending && query.data === undefined);
   const updatingStatus = query.isFetching
     ? <p role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</p>
     : null;
 
-  if (phase.status === 'loading') {
+  if (phase.status === 'loading' && !held.retrying) {
     if (renderLoading) return renderLoading();
     return (
       <ListState
@@ -104,11 +107,15 @@ export function ReadState<T>({
         quiet={quiet}
         titleAsPageHeading={!isRefresh && titleAsPageHeading}
         onRetry={onRetry}
-        retrying={query.isFetching}
+        retrying={query.isFetching || held.retrying}
       />
     );
     return wrapError ? wrapError(node) : node;
   };
+
+  if (phase.status === 'loading') {
+    return renderError(() => { void query.refetch(); }, false);
+  }
 
   if (phase.status === 'error') {
     return renderError(phase.onRetry, false);

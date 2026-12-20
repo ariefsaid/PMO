@@ -121,9 +121,19 @@ describe('a failed cell in "Waits on you" keeps its label', () => {
     const cell = screen.getByText('Approvals waiting for you').closest('li') as HTMLElement;
     expect(cell).toHaveTextContent('Could not be loaded');
     expect(cell.textContent).not.toMatch(/\d/);
-    expect(cell.querySelector('a')).toBeNull();
+    expect(cell.querySelector('a')).toHaveAttribute('href', '/approvals');
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retryQueue).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a failed cell keeps its place while Retry re-reads', () => {
+  it('holds the failure of a first-load error and shows "Trying again…" while the queue is pending again', () => {
+    const rows = [{ id: 'team-timesheets', count: '', label: 'Team timesheets to approve', href: '/approvals?scope=timesheets', tone: 'warn' as const, failed: true, retrying: true }];
+    render(<MemoryRouter><DashboardWaitsOnYou band error pending onRetry={retryQueue} rows={rows} /></MemoryRouter>);
+    const cell = screen.getByText('Team timesheets to approve').closest('li') as HTMLElement;
+    expect(cell.querySelector('a')).toHaveAttribute('href', '/approvals?scope=timesheets');
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

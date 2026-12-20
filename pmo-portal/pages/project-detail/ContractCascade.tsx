@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
 import { ListFigureBandFrame, LIST_BAND_CELL_CLASS } from '@/src/components/templates/ListFigureBand';
@@ -52,6 +53,9 @@ const BILLABILITY_STATE_ICONS = {
 
 /** Contract value summary and the customer's ordered → delivered → invoiced reading layer. */
 /** `contractTools` = the contract card's own actions (they sit in its header); `timeAndMaterials` = the T&M panel, last on the tab. */
+/** The contract section's skeleton height (six lines), held when it fails. */
+const CASCADE_HEIGHT = 176;
+
 export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: React.ReactNode; contractTools?: React.ReactNode; timeAndMaterials?: React.ReactNode }> = ({ project, children, contractTools, timeAndMaterials }) => {
   const tableMoney = (value: number) => formatTableMoney(value, project.currency) ?? String(value);
   const { t } = useTranslation('project');
@@ -78,8 +82,11 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const orderBilling = useWorkOrderBilling(project.id, canViewMoney);
   // #1457: the org's business day (not the viewer's device day) bounds every overdue figure.
   const orgDay = useFxOrgDay(canViewMoney, true).day;
-  const isCascadePending = boq.isPending || billing.isPending || orders.isPending;
-  const isCascadeError = !isCascadePending && (boq.isError || billing.isError || orders.isError || !billing.data);
+  const cascadeLoading = boq.isPending || billing.isPending || orders.isPending;
+  // A cascade that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const cascadeHold = useHeldFailure(!cascadeLoading && (boq.isError || billing.isError || orders.isError || !billing.data), cascadeLoading);
+  const isCascadePending = cascadeHold.pending;
+  const isCascadeError = cascadeHold.failed;
 
   const items = boq.data ?? [];
   const facts = new Map((billing.data?.contractLines ?? []).map((line) => [line.boqItemId, line]));
@@ -240,7 +247,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
     <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
       {isCascadePending && (
         <section aria-label={t('projectDetail.cascade.title', 'Contract')} className="min-w-0">
-          <ListState variant="loading" rows={6} />
+          <ListState variant="loading" rows={6} section={t('projectDetail.cascade.title', 'Contract')} minHeight={CASCADE_HEIGHT} />
         </section>
       )}
       {/* Preserve the tools subtree while the summary siblings are inserted as cascade reads settle. */}
@@ -256,7 +263,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
               </HelpPopover>}
             </>}>
           {contractTools && <div className="mb-4 min-w-0">{contractTools}</div>}
-          {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
+          {isCascadeError && <ListState variant="error" section={t('projectDetail.cascade.title', 'Contract')} minHeight={CASCADE_HEIGHT} retrying={cascadeHold.retrying} onRetry={() => { void boq.refetch(); void billing.refetch(); void orders.refetch(); }} />}
           {showSummary && <React.Fragment key="contract-summary-content">
           <ListFigureBandFrame as="ol" framed aria-label={t('projectDetail.cascade.title', 'Contract')}>
             <MoneyStep lead label={t('projectDetail.cascade.contract', 'Contract value')} value={tableMoney(contractValue)} caption={contractBasis} detail={hasReadingLayer ? t('projectDetail.cascade.source.contract', 'Source: priced contract lines (quantity × rate), excluding tax.') : t('projectDetail.cascade.source.contractFallback', 'Source: the project billing summary, excluding tax.')} />

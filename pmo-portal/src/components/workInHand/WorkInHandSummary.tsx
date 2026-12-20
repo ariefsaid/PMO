@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Figure } from '@/src/components/blocks/figures';
 import { Link } from 'react-router';
@@ -35,6 +36,9 @@ export interface WorkInHandSummaryProps {
  * - Other currencies are shown beside it, labelled, and stated as not included in months (no conversion).
  * - When no capacity is set, the months line states so (with a settings link for Admin).
  */
+/** The figure skeleton's height, held while the summary loads and when it fails. */
+const FIGURE_HEIGHT = 132;
+
 export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   showLink = true,
   showHeader = true,
@@ -50,6 +54,8 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   const isProjectManager = may('viewAssigned', 'workInHand');
   const canManageCapacity = may('manage', 'workInHandCapacity');
   const query = useWorkInHand(canView && enabled);
+  // A first-load failure keeps its message, marked as retrying, while Retry re-reads.
+  const hold = useHeldFailure(query.isError, query.isLoading);
 
   if (!canView) return null;
 
@@ -70,16 +76,16 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
     </Link>
   ) : undefined;
 
-  if (query.isLoading || !enabled) {
+  if (hold.pending || !enabled) {
     return (
       <Card role="region" aria-label={title} data-testid={testId} className={className}>
         {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}
-        <CardPad><ListState variant="loading" shape="figure" /></CardPad>
+        <CardPad><ListState variant="loading" shape="figure" section={title} minHeight={FIGURE_HEIGHT} /></CardPad>
       </Card>
     );
   }
 
-  if (query.isError) {
+  if (hold.failed) {
     return (
       <Card role="region" aria-label={title} data-testid={testId} className={className}>
         {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}
@@ -88,6 +94,8 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
             variant="error"
             quiet
             section={title}
+            minHeight={FIGURE_HEIGHT}
+            retrying={hold.retrying}
             onRetry={() => void query.refetch()}
           />
         </CardPad>

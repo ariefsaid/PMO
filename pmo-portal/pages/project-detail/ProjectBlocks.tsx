@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
 import { useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
@@ -94,11 +95,14 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
     </>
   );
   const title = t('projectDetail.money.positionTitle', 'Money position');
+  // A block that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const moneyLoading = q.isPending || boq.isPending || billing.isPending;
+  const money = useHeldFailure(!moneyLoading && (q.isError || !q.data || boq.isError || billing.isError || !billing.data), moneyLoading);
   // Statements have their own authorized read; keep their keyed host mounted while
   // the independent money projections load or fail, so their catalogue starts immediately.
-  if (q.isPending || boq.isPending || billing.isPending) return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="loading" rows={4} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
-  if (q.isError || !q.data || boq.isError || billing.isError || !billing.data) {
-    return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="error" section={title} onRetry={() => { void q.refetch(); void boq.refetch(); void billing.refetch(); }} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
+  if (money.pending) return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="loading" rows={4} section={title} minHeight={OVERVIEW_BLOCK_HEIGHT} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
+  if (money.failed || !q.data || !billing.data) {
+    return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="error" section={title} minHeight={OVERVIEW_BLOCK_HEIGHT} retrying={money.retrying} onRetry={() => { void q.refetch(); void boq.refetch(); void billing.refetch(); }} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
   }
 
   const data = q.data;
@@ -307,6 +311,7 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
   const procurements = useProjectProcurements(canReadProcurements ? project.id : null);
   const label = (c: string) => budgetCategoryLabel(c, t);
   const title = t('projectDetail.cost.title', 'Budget');
+  const cost = useHeldFailure(pos.isError, pos.isPending || pos.budgetPositionPending);
   // No spending to compare: the page's one hidden-figures line says so; the card does not repeat it.
   const spendingUnlinked = pos.hasBudget && pos.canSeeActual && pos.spent === null && !pos.currencyDiffers && !pos.actualsPending && !pos.actualsError;
   const inFigureScope = useFigureReport(spendingUnlinked
@@ -318,9 +323,9 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
     : []);
   const action = onOpenBudget && <BlockAction onClick={onOpenBudget}>{t('projectDetail.cost.openBudgetArea', 'Open budget')}</BlockAction>;
 
-  if (pos.isPending || pos.budgetPositionPending) return <Block id="pd-cost" title={title}><ListState variant="loading" rows={4} /></Block>;
-  if (pos.isError) {
-    return <Block id="pd-cost" title={title}><ListState variant="error" section={title} onRetry={() => void pos.refetch()} /></Block>;
+  if (cost.pending) return <Block id="pd-cost" title={title}><ListState variant="loading" rows={4} section={title} minHeight={OVERVIEW_BLOCK_HEIGHT} /></Block>;
+  if (cost.failed) {
+    return <Block id="pd-cost" title={title}><ListState variant="error" section={title} minHeight={OVERVIEW_BLOCK_HEIGHT} retrying={cost.retrying} onRetry={() => void pos.refetch()} /></Block>;
   }
   if (!pos.hasBudget) {
     return (
@@ -457,6 +462,11 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
 
 /* ── Delivery: phase progress, dated task work, and phase planning ────────────────────────── */
 
+/** The loaded height of an overview block, held while it loads and when it fails (its four-line skeleton). */
+const OVERVIEW_BLOCK_HEIGHT = 128;
+/** The phase timeline's three-line skeleton height. */
+const DELIVERY_HEIGHT = 104;
+
 const DeliveryBlockView: React.FC<{ projectId: string; isPipeline?: boolean; children?: React.ReactNode }> = ({ projectId, isPipeline = false, children }) => {
   const { t } = useTranslation('project');
   const title = t('projectDetail.delivery.timelineTitle', 'Phase timeline');
@@ -478,6 +488,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
   const today = useOrgToday();
   const [managing, setManaging] = useState(false);
   const q = useMilestones(projectId);
+  const phases = useHeldFailure(q.isError, q.isPending);
   const tasks = useTasks(projectId);
   // #2807: a phase's task count reads each piece of work once (a parent is a roll-up of its subtasks).
   const countedProjectTasks = useMemo(() => countedTasks(tasks.data ?? []), [tasks.data]);
@@ -496,14 +507,14 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
     </span>
   );
   if (managing) return <Block id="pd-delivery" title={title} action={manage}><MilestoneStrip projectId={projectId} /></Block>;
-  if (q.isPending) return <Block id="pd-delivery" title={title}><ListState variant="loading" rows={3} /></Block>;
+  if (phases.pending) return <Block id="pd-delivery" title={title}><ListState variant="loading" rows={3} section={title} minHeight={DELIVERY_HEIGHT} /></Block>;
   // Retry asks again only for a failed read that is not already running, so a second press adds no request.
   const retryFailed = () => {
     if (q.isError && !q.isFetching) void q.refetch();
     if (tasks.isError && !tasks.isFetching) void tasks.refetch();
   };
   // Without phases there is nothing to show; a task failure alone keeps the phases (below).
-  if (q.isError || !q.data) return <Block id="pd-delivery" title={title}><ListState variant="error" section={title} onRetry={retryFailed} /></Block>;
+  if (phases.failed || !q.data) return <Block id="pd-delivery" title={title}><ListState variant="error" section={title} minHeight={DELIVERY_HEIGHT} retrying={phases.retrying} onRetry={retryFailed} /></Block>;
   const all = q.data ?? [];
   if (all.length === 0) {
     return (

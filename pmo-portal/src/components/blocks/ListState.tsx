@@ -447,7 +447,6 @@ export const ListState: React.FC<ListStateProps> = ({
         style={minHeight ? { minHeight } : undefined}
         className={cn(
           'flex flex-col items-start gap-3 text-control',
-          minHeight && 'justify-center',
           quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
           !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
           className,

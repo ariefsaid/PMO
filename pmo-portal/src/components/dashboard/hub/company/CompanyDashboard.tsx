@@ -1,3 +1,4 @@
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Figure, FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/blocks/figures';
+import { KPIRow, KPITile, type KPITone } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
 import { PageHeader } from '@/src/components/templates/PageHeader';
@@ -92,6 +93,10 @@ const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
   Finance: ['approvals', 'supplier-invoices', 'overdue-invoices', 'ready-to-bill', 'billing-steps-waiting'],
 };
 
+
+/** The plan-vs-actual panel and the project health list hold their skeleton heights when they fail. */
+const PLAN_CHART_HEIGHT = 224;
+const HEALTH_HEIGHT = 5 * 96;
 
 export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | 'Admin' | 'Finance'> }) {
   const { t } = useTranslation('dashboard');
@@ -210,8 +215,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     budgetUsed: row.budget_used_ratio === null ? null : row.budget_used_ratio * 100,
   }; });
   // A7: project rows and the plan chart are drawn from the dashboard read alone; the project list only names the link.
-  const projectsPending = figures.dashboardPending;
-  const projectsError = figures.dashboardError;
+  // A dashboard read that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const dashboardHold = useHeldFailure(figures.dashboardError, figures.dashboardPending);
+  const projectsPending = dashboardHold.pending;
+  const projectsError = dashboardHold.failed;
   const unchecked = data?.risk_unchecked_projects ?? 0;
 
   const refresh = () => {
@@ -274,13 +281,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const status = figure.id === 'supplier-payables' && erpPurchases.isError
       ? { ...figureStatus, error: true, retry: () => { figureStatus.retry?.(); refetchPurchaseRows(); } }
       : figureStatus;
-    if (status.error) {
-      // A failed tile keeps the filled tile's three lines (label, value, caption), so the band never changes shape.
-      return <KPITileError key={figure.id} testId={`figure-error-${figure.id}`} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} caption={caption} onRetry={() => status.retry?.()} />;
-    }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
+    return <KPITile key={figure.id} testId={status.error ? `figure-error-${figure.id}` : undefined} error={status.error} onRetry={() => status.retry?.()} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} value={money?.primaryValue ?? null} exactValue={money?.primaryExact} facts={money?.footerFacts} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={opts.linkLabel ?? label} loading={status.pending} help={helpText[figure.id]} trend={opts.trend} trendLabel={opts.trendLabel} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -360,7 +363,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const planCard = (
     <Card>
       <CardHead level={2} actions={cardLink('/projects', t('dashboard:hub.company.openProjects', 'Open projects'))}>{t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')}</CardHead>
-      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
+      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} minHeight={PLAN_CHART_HEIGHT} waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} minHeight={PLAN_CHART_HEIGHT} retrying={dashboardHold.retrying} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
     </Card>
   );
   const purchasingCard = (
@@ -446,6 +449,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       rows={projectRows}
       pending={projectsPending}
       error={projectsError}
+      retrying={dashboardHold.retrying}
       onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }}
       allLink={{ to: '/projects', label: projects.isPending || projects.isError ? t('home.allProjectsBare', 'All projects') : t('home.allProjects', 'All {{count}} projects', { count: projects.data?.length ?? 0 }) }}
       emptyLabel={unchecked > 0 ? t('home.noneCheckedOffTrack', 'No checked project is off track.') : t('home.noneOffTrack', 'No project is off track.')}
@@ -501,13 +505,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         retry={retryOwed} />
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
-    const healthState = !afterFirstData || figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} waiting={dashboardWaiting} readKey={dashboardReadKey} />
-      : figures.dashboardError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={figures.dashboardRetry} quiet /> : undefined;
+    const healthState = !afterFirstData || projectsPending ? <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />
+      : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} minHeight={HEALTH_HEIGHT} retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
     const healthCard = wide
       ? <React.Suspense fallback={<div className="min-w-0 min-[900px]:col-span-12">{tableHold}</div>}><ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} /></React.Suspense>
       : (
         <ProjectHealthCard className="min-w-0" rows={healthRows} delivery={healthDelivery.data}
-          pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
+          pending={projectsPending} error={projectsError} retry={figures.dashboardRetry}
           budgetLinkOnOverBudget={finance} />
       );
     const availableApprovals = needs.availableApprovals ?? needs.approvals;
