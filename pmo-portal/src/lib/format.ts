@@ -96,7 +96,7 @@ export function formatExactMoney(
   value: string | null,
   currency: string,
   locale: string,
-  opts: { trimZeroFraction?: boolean; wholeUnits?: boolean; omitCurrency?: boolean } = {},
+  opts: { trimZeroFraction?: boolean; wholeUnits?: boolean; omitCurrency?: boolean; currencyDisplay?: 'code' } = {},
 ): string | null {
   if (value === null || !/^[A-Z]{3}$/.test(currency) || !/^-?[0-9]+(?:[.][0-9]{1,2})?$/.test(value)) return null;
   const negative = value.startsWith('-');
@@ -107,19 +107,20 @@ export function formatExactMoney(
     if (opts.wholeUnits === true) {
       const rounded = cents >= 50n ? whole + 1n : whole;
       const parts = numberFormatterFor(
-        opts.omitCurrency === true ? 'exact-number-whole' : 'exact-currency-whole',
+        opts.omitCurrency === true ? 'exact-number-whole' : opts.currencyDisplay === 'code' ? 'exact-currency-whole-code' : 'exact-currency-whole',
         locale,
         opts.omitCurrency === true ? undefined : currency,
         opts.omitCurrency === true
           ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
-          : { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 },
+          : { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0, ...(opts.currencyDisplay ? { currencyDisplay: opts.currencyDisplay } : {}) },
       ).formatToParts(rounded);
       const body = parts.map((part) => part.value).join('');
       return negative && rounded !== 0n ? `−${body}` : body;
     }
     const trim = opts.trimZeroFraction === true && cents === 0n;
-    const parts = numberFormatterFor(trim ? 'exact-currency-whole' : 'exact-currency', locale, currency, {
-      style: 'currency', currency,
+    const shape = trim ? 'exact-currency-whole' : 'exact-currency';
+    const parts = numberFormatterFor(opts.currencyDisplay === 'code' ? `${shape}-code` : shape, locale, currency, {
+      style: 'currency', currency, ...(opts.currencyDisplay ? { currencyDisplay: opts.currencyDisplay } : {}),
       minimumFractionDigits: trim ? 0 : 2, maximumFractionDigits: trim ? 0 : 2,
     }).formatToParts(whole);
     const body = parts.map((part) => part.type === 'fraction' ? String(cents).padStart(2, '0') : part.value).join('');

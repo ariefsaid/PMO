@@ -145,7 +145,7 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     await entry.click();
     const preview = page.getByTestId('approvals-preview-region');
     await expect(preview.getByText('Grace TSApprove', { exact: true })).toBeVisible();
-    await preview.getByRole('button', { name: /^approve$/i }).click();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
 
     // Confirm inside the dialog (confirmLabel="Approve" per ApprovalsQueue.tsx).
     const approveDialog = page.getByRole('dialog');
@@ -158,5 +158,10 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     await expect(approveDialog).not.toBeVisible({ timeout: 15_000 });
 
     await expect(entry).not.toBeVisible({ timeout: 15_000 });
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    const { data, error } = await admin.from('timesheets').select('status, approved_by').eq('id', FIXTURE_ID).single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe('Approved');
+    expect(data?.approved_by).toBe('00000000-0000-0000-0000-0000000000b2');
   });
 });

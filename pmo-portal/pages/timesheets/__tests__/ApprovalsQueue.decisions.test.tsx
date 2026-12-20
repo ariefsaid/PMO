@@ -48,6 +48,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   }),
 }));
 
+import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { ApprovalsQueue, TimesheetApprovalPreview } from '../ApprovalsQueue';
 
 const sheet = queue.data[0] as unknown as Parameters<typeof TimesheetApprovalPreview>[0]['sheet'];
@@ -71,7 +72,7 @@ const renderPreview = (
     <MemoryRouter>
       <ImpersonationProvider realRole={role}>
         <ToastProvider>
-          <TimesheetApprovalPreview sheet={sheet} surface={surface} />
+          <TimesheetApprovalPreview sheet={sheet} surface={surface} onRetryEvidence={() => undefined} />
         </ToastProvider>
       </ImpersonationProvider>
     </MemoryRouter>,
@@ -84,6 +85,120 @@ beforeEach(() => {
   rejectMutate.mockReset();
   approveMutate.mockResolvedValue(undefined);
   rejectMutate.mockResolvedValue(undefined);
+});
+
+it('blocks queue decisions and retries when inline hours evidence is missing', async () => {
+  const original = queue.data;
+  queue.data = [{ ...original[0], entries: undefined }];
+  queue.refetch.mockReset();
+  try {
+    renderQueue();
+    expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^return$/i })).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: /select all approvable/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /show hours for Dana Report/i }));
+    const preview = within(document.querySelector('#ts-breakdown-s1') as HTMLElement);
+    expect(preview.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+    expect(preview.getByRole('button', { name: /^return$/i })).toBeDisabled();
+    await userEvent.click(preview.getByRole('button', { name: /retry/i }));
+    expect(queue.refetch).toHaveBeenCalledOnce();
+    expect(approveMutate).not.toHaveBeenCalled();
+    expect(rejectMutate).not.toHaveBeenCalled();
+  } finally {
+    queue.data = original;
+  }
+});
+
+it('selects only weeks with loaded evidence for bulk approval', async () => {
+  const original = queue.data;
+  queue.data = [original[0], { ...original[0], id: 's2', owner: { full_name: 'Alex Missing' }, entries: undefined }];
+  try {
+    renderQueue();
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all approvable weeks/i }));
+    await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Dana Report/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Alex Missing/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
+    await waitFor(() => expect(approveMutate).toHaveBeenCalledWith({ id: 's1', batch: true }));
+    expect(approveMutate).toHaveBeenCalledTimes(1);
+  } finally {
+    queue.data = original;
+  }
+});
+
+it('closes a pending row decision when its evidence disappears and offers retry', async () => {
+  const original = queue.data;
+  queue.refetch.mockReset();
+  try {
+    const view = renderQueue();
+    await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    queue.data = [{ ...original[0], entries: undefined }];
+    view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(approveMutate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /show hours for Dana Report/i }));
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(queue.refetch).toHaveBeenCalledOnce();
+  } finally {
+    queue.data = original;
+  }
+});
+
+it('discards a pending decision after a failed refresh retains cached evidence', async () => {
+  const view = renderQueue();
+  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  queue.isError = true;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(approveMutate).not.toHaveBeenCalled();
+  expect(rejectMutate).not.toHaveBeenCalled();
+  queue.refetch.mockReset();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(queue.refetch).toHaveBeenCalledOnce();
+  queue.isError = false;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(approveMutate).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('clears bulk selection after a failed refresh retains cached evidence', async () => {
+  const view = renderQueue();
+  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('checkbox', { name: /select all approvable weeks/i }));
+  await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  queue.isError = true;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  queue.isError = false;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /select all approvable weeks/i })).not.toBeChecked();
+  expect(approveMutate).not.toHaveBeenCalled();
+});
+
+it('discards a pending decision when the queue source becomes unavailable', async () => {
+  const original = queue.data;
+  try {
+    const view = renderQueue();
+    const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+    queue.data = undefined as unknown as typeof queue.data;
+    rerender();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    queue.data = original;
+    rerender();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(approveMutate).not.toHaveBeenCalled();
+  } finally {
+    queue.data = original;
+  }
 });
 
 describe('OE-04 — approve/return from the queue rows', () => {
@@ -228,4 +343,64 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
     expect(screen.queryByRole('heading', { name: /permission denied for table timesheets/i })).not.toBeInTheDocument();
     expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent("You don't have permission to do that.");
   });
+});
+
+it('blocks approval and explains when a submitted week belongs to the viewer', () => {
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={{ ...sheet, user_id: 'me' }} viewerId="me" onRetryEvidence={() => undefined} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(screen.getByText(/another user must approve/i)).toBeInTheDocument();
+});
+
+it('places the timesheet decision bar after its hours evidence', () => {
+  renderPreview('panel');
+  const bar = screen.getByRole('group', { name: /decision for dana report/i });
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+});
+
+it('names the next item in the success message', async () => {
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={sheet} onDecided={() => 'Next purchase'} onRetryEvidence={() => undefined} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^approve$/i }));
+  expect(await findToastAnnouncement('status', /next: next purchase/i)).toBeInTheDocument();
+});
+
+it('disables both timesheet decisions and offers retry when the hours evidence is missing', async () => {
+  const retry = vi.fn();
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={{ ...sheet, entries: undefined as never }} onRetryEvidence={retry} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+it('places timesheet actions in the shared queue bar', () => {
+  const Harness = () => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target}><section aria-label="Evidence"><TimesheetApprovalPreview sheet={sheet} onRetryEvidence={() => undefined} /></section><div ref={setTarget} role="region" aria-label="Decision bar" /></DecisionBarProvider>;
+  };
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><Harness /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+  expect(within(screen.getByRole('region', { name: 'Evidence' })).queryByRole('button', { name: /^approve$/i })).toBeNull();
+});
+
+it('keeps both decisions disabled for the submitter in the shared decision bar', async () => {
+  const ownSheet = { ...sheet, user_id: 'viewer' };
+  const Harness = () => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target}><TimesheetApprovalPreview sheet={ownSheet} viewerId="viewer" eligibleFromQueue onRetryEvidence={() => undefined} /><div ref={setTarget} role="region" aria-label="Decision bar" /></DecisionBarProvider>;
+  };
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><Harness /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  const bar = within(screen.getByRole('region', { name: 'Decision bar' }));
+  expect(bar.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(bar.getByRole('button', { name: /^return$/i })).toBeDisabled();
+  expect(screen.getByText(/another user must approve it/i)).toBeVisible();
+  expect(approveMutate).not.toHaveBeenCalled();
+  expect(rejectMutate).not.toHaveBeenCalled();
 });

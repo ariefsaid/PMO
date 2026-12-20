@@ -467,3 +467,24 @@ test('AC-IMP-090 the senior approver discovers and decides the out-of-plan claim
     timeout: 15_000,
   });
 });
+
+
+test('AC-IMP-090 the senior approver rejects a claim from the decision queue with a reason', async ({ page }) => {
+  const claimUrl = await prepareOutOfPlanClaim({ projectId, floatId, tag });
+  const claimId = claimUrl.split('/').pop()!;
+  await signIn(page, 'admin@acme.test');
+  await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(`${tag} out of plan`)}`);
+  const row = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
+  const reject = page.getByTestId('decision-bar').getByRole('button', { name: /^(Reject|Tolak)$/ });
+  await expect(reject).toBeEnabled({ timeout: 15_000 });
+  await reject.click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByRole('textbox').fill('Please clarify the receipt');
+  await dialog.getByRole('button', { name: /^(Reject|Tolak)$/ }).click();
+  await expect(row).not.toBeVisible({ timeout: 15_000 });
+  const result = need('rejected claim', await admin!.from('expense_claims').select('status, rejection_notes').eq('id', claimId).single());
+  expect(result.status).toBe('Rejected');
+  expect(result.rejection_notes).toBe('Please clarify the receipt');
+});

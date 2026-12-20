@@ -17,7 +17,7 @@ import type { Role } from '@/src/auth/AuthContext';
 
 // ── vi.hoisted mocks (must be hoisted before module imports) ─────────────────
 
-const { transitionMutate, navigateMock, detailData, detailState } = vi.hoisted(() => {
+const { transitionMutate, navigateMock, detailData, detailState, budgetState } = vi.hoisted(() => {
   const transitionMutate = vi.fn();
   const navigateMock = vi.fn();
   const detailData = {
@@ -40,7 +40,8 @@ const { transitionMutate, navigateMock, detailData, detailState } = vi.hoisted((
     isError: false,
     refetch: vi.fn(),
   };
-  return { transitionMutate, navigateMock, detailData, detailState };
+  const budgetState = { value: 'ready' as 'ready' | 'loading' | 'error' };
+  return { transitionMutate, navigateMock, detailData, detailState, budgetState };
 });
 
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
@@ -65,9 +66,14 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 
 // Mock DecisionSupportPanel — just renders a labelled div so tests don't hit budget hooks
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
-  DecisionSupportPanel: ({ projectName }: { projectName: string | null | undefined }) => (
-    <div data-testid="decision-support">Budget impact · {projectName}</div>
-  ),
+  DecisionSupportPanel: ({ projectName, onEvidenceStateChange }: { projectName: string | null | undefined; onEvidenceStateChange?: (state: 'ready' | 'loading' | 'error') => void }) => {
+    React.useEffect(() => { onEvidenceStateChange?.(budgetState.value); }, [onEvidenceStateChange]);
+    return <div data-testid="decision-support">Budget impact · {projectName}</div>;
+  },
+}));
+
+vi.mock('@/pages/procurement/ProcurementFilesSubsection', () => ({
+  ProcurementFilesSubsection: ({ files }: { files: Array<{ title: string }> }) => <div>{files.map((file) => <span key={file.title}>{file.title}</span>)}</div>,
 }));
 
 // Mock useNavigate — the regression invariant asserts it is NEVER called
@@ -112,6 +118,8 @@ const renderAs = (realRole: Role = 'Project Manager') =>
   );
 
 beforeEach(() => {
+  Object.assign(detailData, { purchase_requests: [], rfqs: [], quotations: [], purchase_orders: [], receipts: [], invoices: [], payments: [] });
+  budgetState.value = 'ready';
   transitionMutate.mockReset();
   navigateMock.mockReset();
   detailState.isPending = false;
@@ -272,4 +280,103 @@ describe('AC-JR-W2-02: "Open procurement" link in expanded panel footer (T07)', 
     // Link renders without ever calling useNavigate()
     expect(navigateMock).not.toHaveBeenCalled();
   });
+});
+
+it('disables both decisions when purchase evidence fails or is missing', () => {
+  detailState.isError = true;
+  detailState.data = undefined as never;
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+});
+
+it('explains and disables approval for a request submitted by the viewer', () => {
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <ProcurementApprovalPreview row={{ ...ROW, requested_by_id: 'u-pm' } as never} surface="inline" />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByText(/another user must approve/i)).toBeInTheDocument();
+});
+
+it('disables decisions when evidence is absent without a reported error', () => {
+  detailState.data = undefined as never;
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+});
+
+it('places the decision bar after the purchase evidence', () => {
+  renderAs();
+  const evidence = screen.getByText('Inverter 5kW');
+  const bar = screen.getByRole('group', { name: /decision for inverter units/i });
+  expect(evidence.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(bar).getByRole('button', { name: /^Approve$/i })).toBeEnabled();
+});
+
+it('advances only after a successful purchase decision', async () => {
+  const onDecided = vi.fn();
+  transitionMutate.mockRejectedValueOnce(new Error('Refused'));
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <ProcurementApprovalPreview row={ROW as never} onDecided={onDecided} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Approve$/i }));
+  expect(onDecided).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+
+it('blocks purchase decisions when budget evidence fails', async () => {
+  budgetState.value = 'error';
+  renderAs();
+  expect(await screen.findByText(/evidence has not loaded/i)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+});
+
+
+it('shows the available purchase attachments in the evidence pane', () => {
+  Object.assign(detailData, { purchase_requests: [{ id: 'request-1', files: [{ id: 'file-1', title: 'Request drawing.pdf', file_path: 'drawing.pdf', archived_at: null }] }] });
+  renderAs();
+  expect(screen.getByText('Request drawing.pdf')).toBeInTheDocument();
+});
+
+it('names the decided purchase and the next item on success', async () => {
+  transitionMutate.mockResolvedValueOnce(undefined);
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <ProcurementApprovalPreview row={ROW as never} onDecided={() => 'Next purchase'} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Approve$/i }));
+  expect((await screen.findAllByText(/inverter units has been approved.*next: next purchase/i)).length).toBeGreaterThan(0);
+});
+
+it('blocks decisions and offers retry when purchase lines are missing', async () => {
+  detailState.data = { ...detailData, items: undefined } as never;
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(detailState.refetch).toHaveBeenCalled();
+});
+
+it('closes an open purchase confirmation if its evidence fails', async () => {
+  const view = renderAs();
+  await userEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  detailState.isError = true;
+  view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ProcurementApprovalPreview row={ROW as never} surface="inline" /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(transitionMutate).not.toHaveBeenCalled();
+});
+
+it('blocks decisions when the attachment evidence for a purchase record is missing', () => {
+  Object.assign(detailData, { purchase_requests: [{ id: 'request-1' }] });
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
 });

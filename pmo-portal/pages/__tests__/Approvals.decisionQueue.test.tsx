@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => state.pro
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementBulkTransition: () => ({ mutateAsync: vi.fn() }),
   useProcurementDetail: (id?: string) => ({
-    data: { id: id ?? 'p1', title: 'Detail', project: { name: 'Apollo', code: 'AP' }, vendor: null, items: [] },
+    data: { id: id ?? 'p1', title: 'Detail', project: { name: 'Apollo', code: 'AP' }, vendor: null, items: [], purchase_requests: [], rfqs: [], quotations: [], purchase_orders: [], receipts: [], invoices: [], payments: [] },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
-  DecisionSupportPanel: () => <div data-testid="decision-support">Budget</div>,
+  DecisionSupportPanel: ({ onEvidenceStateChange }: { onEvidenceStateChange?: (value: 'ready') => void }) => { React.useEffect(() => { onEvidenceStateChange?.('ready'); }, [onEvidenceStateChange]); return <div data-testid="decision-support">Budget</div>; },
 }));
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   useTimesheetsAwaitingApproval: () => state.ts,
@@ -69,7 +69,11 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
     confirm: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimsAwaitingDecision: () => state.expense }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({
+  useExpenseClaimsAwaitingDecision: () => state.expense,
+  useExpenseClaimLines: () => ({ data: [], isPending: false, isError: false }),
+  useExpenseClaimMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false }, recordReturn: { mutateAsync: vi.fn(), isPending: false } }),
+}));
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
   useExpenseReceipts: () => ({ list: { data: [], isPending: false, isError: false }, download: vi.fn() }),
 }));
@@ -438,7 +442,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const queue = screen.getByTestId('approvals-queue-region');
     const row = within(queue).getByRole('button', { name: /Settled Generator/i });
     await userEvent.click(row);
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
 
     // Clicking Retry on KPITileError refetches the failed read
     await userEvent.click(within(errorTile).getByRole('button', { name: /Retry/i }));
@@ -737,8 +741,9 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // BAST isolation
     const v3 = renderApprovals('/approvals?scope=work_order_acceptance', 1440);
     await userEvent.click(screen.getByRole('button', { name: /final/i }));
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link')).toHaveAttribute('href', '/work-orders/wo-222');
-    expect(within(screen.getByTestId('approvals-preview-region')).getAllByRole('link')).toHaveLength(1);
+    const acceptanceLinks = within(screen.getByTestId('approvals-preview-region')).getAllByRole('link');
+    expect(acceptanceLinks).toHaveLength(1);
+    expect(acceptanceLinks.every((link) => link.getAttribute('href') === '/work-orders/wo-222')).toBe(true);
     v3.unmount();
 
     // Database-listed kind isolation
@@ -806,5 +811,113 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     state.database.data = [];
     renderApprovals('/approvals?scope=daily_report&page=2', 1440);
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
+  });
+});
+
+it('opens the evidence immediately after the selected row on a phone', async () => {
+  state.proc.data = [makeProc('first', 'First purchase', '2026-11-10T08:00:00Z', 100), makeProc('second', 'Second purchase', '2026-11-11T08:00:00Z', 200)];
+  renderApprovals('/approvals?scope=procurement', 390);
+  const queue = screen.getByTestId('approvals-queue-list');
+  await userEvent.click(within(queue).getByRole('button', { name: /First purchase/i }));
+  const preview = screen.getByTestId('approvals-preview-region');
+  const first = within(queue).getByRole('button', { name: /First purchase/i });
+  const second = within(queue).getByRole('button', { name: /Second purchase/i });
+  expect(first.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(preview.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('shows waiting age inside the selected evidence pane', () => {
+  state.proc.data = [makeProc('age', 'Age purchase', '2026-01-01T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement');
+  expect(within(screen.getByTestId('approvals-preview-region')).getByTestId('decision-evidence-age')).toHaveTextContent(/days?/i);
+});
+
+it('places record-only decisions in an open-record bar', async () => {
+  state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
+  renderApprovals('/approvals');
+  await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
+  expect(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i })).toHaveAttribute('href', '/site-reports/d1');
+});
+
+it('disables the material record action when its evidence fails to load', async () => {
+  state.material.data = [{ requestId: 'm1', stepPosition: 1, role: 'Project Manager', label: 'Check', actingFor: null, submittedAt: '2026-11-11T08:00:00Z' }];
+  state.materialHeadersError = true;
+  renderApprovals('/approvals?scope=material');
+  const queue = screen.getByTestId('approvals-queue-region');
+  const rows = within(queue).getAllByRole('button');
+  const row = rows.find((candidate) => candidate.getAttribute('aria-pressed') !== null);
+  expect(row).toBeDefined();
+  await userEvent.click(row!);
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
+});
+
+it('closes an expense decision dialog when selection changes to another claim', async () => {
+  state.expense.data = ['1', '2'].map((id) => ({ claim: { id: `ex${id}`, claim_number: `EXP-${id}`, title: `Claim ${id}`, kind: 'claim', amount: 10, currency: 'USD', status: 'Submitted', claimant_id: 'other', created_at: `2026-11-1${id}T08:00:00Z`, claimant: { full_name: 'Requester' } }, route: null }));
+  renderApprovals('/approvals?scope=expense');
+  await userEvent.click(screen.getByRole('button', { name: /Claim 1/ }));
+  const nextRow = screen.getByRole('button', { name: /Claim 2/ });
+  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^reject$/i }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(nextRow);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('places the selected purchase actions in the shared bar outside the evidence pane', async () => {
+  state.proc.data = [makeProc('p1', 'Shared bar purchase', '2026-11-10T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement');
+  const bar = screen.getByTestId('decision-bar');
+  expect(await within(bar).findByRole('button', { name: /^approve$/i })).toBeEnabled();
+  expect(within(screen.getByTestId('approvals-preview-region')).queryByRole('button', { name: /^approve$/i })).toBeNull();
+});
+
+it('blocks the record action when a selected record kind fails to refresh', async () => {
+  state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
+  state.database.isError = true;
+  renderApprovals('/approvals');
+  await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(bar).getByText(/evidence has not loaded/i)).toBeInTheDocument();
+  expect(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /retry/i })).toBeInTheDocument();
+});
+
+it('docks the shared decision bar above phone navigation for the selected row', async () => {
+  state.proc.data = [makeProc('p1', 'Phone purchase', '2026-11-10T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement', 390);
+  await userEvent.click(screen.getByRole('button', { name: /Phone purchase/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(bar).toHaveAttribute('data-mobile-action-bar');
+  expect(bar).toHaveClass('max-lg:fixed');
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+});
+
+it('shows the leave source failure once in the shared bar', async () => {
+  state.leave.data = [{ id: 'l1', person_name: 'Dewi', type_name: 'Annual Leave', start_date: '2026-11-12', end_date: '2026-11-13', days: 2, reason: 'Rest', status: 'Pending', can_decide: true, is_mine: false, waiting_for_names: [] }];
+  state.leave.isError = true;
+  renderApprovals('/approvals?scope=leave');
+  await userEvent.click(within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Dewi/i }));
+  const bar = screen.getByTestId('decision-bar');
+  expect(within(bar).getAllByText(/evidence has not loaded/i)).toHaveLength(1);
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeDisabled();
+});
+
+it('restores the selected record after opening it from the shared bar', async () => {
+  state.database.data = Array.from({ length: 6 }, (_, i) => ({ kind: 'daily_report', recordId: `d${i + 1}`, projectId: null, title: `Site report ${i + 1}`, createdAt: `2026-11-${String(10 + i).padStart(2, '0')}T08:00:00Z` }));
+  const RecordStub = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>Return to queue</button>; };
+  stubViewport(1440);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/approvals?scope=daily_report']}><ImpersonationProvider realRole={state.role}><ToastProvider><Routes>
+    <Route path="/approvals" element={<><ApprovalsPage /><LocationProbe /></>} />
+    <Route path="/site-reports/:id" element={<RecordStub />} />
+  </Routes></ToastProvider></ImpersonationProvider></MemoryRouter></QueryClientProvider>);
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await userEvent.click(screen.getByRole('button', { name: /Site report 6/i }));
+  await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('link', { name: /open record/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to queue' }));
+  await waitFor(() => {
+    expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
+    expect(screen.getByRole('button', { name: /Site report 6/i })).toHaveAttribute('aria-pressed', 'true');
   });
 });

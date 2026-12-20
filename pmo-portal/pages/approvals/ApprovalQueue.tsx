@@ -29,6 +29,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   procurementBulk,
 }) => {
   const { t } = useTranslation();
+  const ruleId = React.useId();
   const overdue = emphasizeWait && item.urgency === 'overdue';
   const ageText = item.ageDays === null
     ? '—'
@@ -89,7 +90,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     </SelectableTile>
   );
 
-  if (item.payload.kind === 'procurement' && procurementBulk?.selecting && procurementBulk.approvableIds.has(item.payload.row.id)) {
+  if (item.payload.kind === 'procurement' && procurementBulk && procurementBulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
       <div className="flex items-center gap-2">
@@ -104,13 +105,14 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  if (item.payload.kind === 'timesheets' && bulk?.selecting && bulk.approvableIds.has(item.payload.row.id)) {
+  if (item.payload.kind === 'timesheets' && bulk && bulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
       <div className="flex items-center gap-2">
         <Checkbox
           checked={bulk.selected.has(row.id)}
           onChange={() => bulk.toggleSelected(row.id)}
+          disabled={bulk.running}
           label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", {
             owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
             week: weekLabel(row.week_start_date, t),
@@ -121,7 +123,27 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  return rowButton;
+  if (item.kind === 'procurement' || item.kind === 'timesheets') return rowButton;
+
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        disabled
+        checked={false}
+        onChange={() => undefined}
+        label={t('approvalInbox:row.selectItem', 'Select {{title}}', { title: item.title })}
+        describedBy={ruleId}
+      />
+      <div className="min-w-0 flex-1">
+        {rowButton}
+        <p id={ruleId} className="mt-1 px-3 text-control text-muted-foreground">
+          {item.kind === 'expense'
+            ? t('approvalInbox:row.reviewReceipt', 'Check each claim’s receipt separately.')
+            : t('approvalInbox:row.reviewIndividually', 'Review each item separately.')}
+        </p>
+      </div>
+    </div>
+  );
 };
 
 export interface QueuePaginationProps {

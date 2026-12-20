@@ -186,3 +186,8 @@ describe('site reports list', () => {
     expect(screen.getAllByRole('button', { name: /Send this report every/ }).length).toBeGreaterThan(0);
   });
 });
+
+it('explains that bulk decisions are unavailable', () => {
+  renderAt();
+  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});

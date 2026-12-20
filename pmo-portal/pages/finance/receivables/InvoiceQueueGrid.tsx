@@ -7,7 +7,7 @@ import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import type { Tone } from '@/src/components/blocks/tone';
-import { Checkbox } from '@/src/components/shadcn/checkbox';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { cn } from '@/src/components/shadcn/cn';
 import { headerMinWidth, useUnwrappedColumnWidths } from '@/src/components/templates/table/useUnwrappedColumnWidths';
 
@@ -158,11 +158,10 @@ export function InvoiceQueueGrid<Row>({
       meta: { headerTitle: t('table.selectAllRows', 'Select all rows') },
       header: () => (
         <Checkbox
-          checked={allTicked}
-          indeterminate={!allTicked && allIds.some((id) => selected.has(id))}
+          checked={allTicked ? true : allIds.some((id) => selected.has(id)) ? 'mixed' : false}
           disabled={allIds.length === 0}
-          onCheckedChange={(value) => toggle(allIds, Boolean(value))}
-          aria-label={t('table.selectAllRows', 'Select all rows')}
+          onChange={(value) => toggle(allIds, value)}
+          label={t('table.selectAllRows', 'Select all rows')}
         />
       ),
       cell: ({ row }) => {
@@ -170,7 +169,7 @@ export function InvoiceQueueGrid<Row>({
         if (datum.kind === 'group') return null;
         return (
           <span onClick={stop} className="flex">
-            <Checkbox checked={selected.has(datum.id)} onCheckedChange={(value) => toggle([datum.id], Boolean(value))} aria-label={selectLabel(datum.row)} />
+            <Checkbox checked={selected.has(datum.id)} onChange={(value) => toggle([datum.id], value)} label={selectLabel(datum.row)} />
           </span>
         );
       },

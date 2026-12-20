@@ -75,6 +75,7 @@ describe('ProcurementBlock floor controls', () => {
     procState.data = [makeRow(), makeRow({ id: 'p-2', code: 'PR-2', title: 'Batteries' })];
     renderBlock();
     await select('Inverters');
+    expect(within(screen.getByRole('group', { name: '1 selected' })).getByRole('button', { name: 'Export' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Select visible' }));
     expect(screen.getByRole('checkbox', { name: 'Select Inverters' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Select Batteries' })).toBeChecked();
@@ -118,6 +119,20 @@ describe('ProcurementBlock floor controls', () => {
     expect(transitionSpy).toHaveBeenCalledWith('p-1', 'Approved');
   });
 
+  it('approves both eligible selections and excludes an ineligible own request', async () => {
+    procState.data = [makeRow({ status: 'Requested', approved_by_id: null }), makeRow({ id: 'p-2', title: 'Batteries', status: 'Requested', approved_by_id: null }), makeRow({ id: 'p-3', title: 'Own request', status: 'Requested', requested_by_id: 'u-finance', approved_by_id: null })];
+    renderBlock();
+    await select('Inverters');
+    await select('Batteries');
+    await select('Own request');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve', exact: true }));
+    const confirm = await screen.findByRole('dialog', { name: 'Approve 2 procurements?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(transitionSpy).toHaveBeenCalledTimes(2));
+    expect(transitionSpy).toHaveBeenCalledWith('p-1', 'Approved');
+    expect(transitionSpy).toHaveBeenCalledWith('p-2', 'Approved');
+  });
+
   it('floor: Bulk Return sends the entered reason with only selected procurement ids', async () => {
     procState.data = [makeRow({ status: 'Requested', approved_by_id: null }), makeRow({ id: 'p-2', title: 'Batteries', status: 'Requested', approved_by_id: null })];
     renderBlock();
@@ -145,6 +160,15 @@ describe('ProcurementBlock floor controls', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(screen.getByRole('checkbox', { name: 'Select Inverters' })).not.toBeChecked();
     expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+  });
+
+  it('keeps selection and export in the project tab', async () => {
+    renderBlock('/procurement', 'proj-1');
+    await select('Inverters');
+    const bar = screen.getByRole('group', { name: '1 selected' });
+    await userEvent.click(within(bar).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalled());
+    expect((exportSpy.mock.calls[0]![0] as Array<{ id: string }>).map((row) => row.id)).toEqual(['p-1']);
   });
 
   it('floor: phone next-step button opens the matching procurement record', async () => {

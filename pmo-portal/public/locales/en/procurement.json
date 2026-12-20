@@ -364,6 +364,12 @@
     "selectionDescription": "The selected quote sets the procurement value and supplier. If it is above the approved amount, the procurement goes back for approval."
   },
   "approvalRow": {
+    "evidenceFailureTitle": "Couldn't load decision evidence",
+    "nextItem": "Next: {{title}}",
+    "attachments": "Attachments",
+    "decisionFor": "Decision for {{title}}",
+    "ownRequest": "You submitted this request. Another user must approve it.",
+    "evidenceNotLoaded": "Evidence has not loaded.",
     "approve": "Approve",
     "unknownRequester": "Unknown requester",
     "loadErrorSub": "Something went wrong fetching the budget impact and line items.",

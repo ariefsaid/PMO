@@ -1,3 +1,5 @@
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**
@@ -12,7 +14,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
  * No navigation away from the inbox. `transition_procurement` RPC is the SoD
  * authority; `can('transition','procurement')` is the UX-only gate (ADR-0016).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,6 +36,8 @@ import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { useAuth } from '@/src/auth/useAuth';
+import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '@/pages/procurement/ProcurementFilesSubsection';
+import type { ProcPhase } from '@/src/lib/db/procurementFiles';
 
 type PendingAction = 'Approved' | 'Rejected';
 
@@ -42,12 +46,14 @@ export interface ProcurementApprovalPreviewProps {
   surface?: 'panel' | 'inline';
   /** Called on a plain click of "Open procurement", so the queue can restore its selection on return. */
   onOpenRecord?: (event: React.MouseEvent) => void;
+  onDecided?: () => string | void;
 }
 
 export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProps> = ({
   row,
   surface = 'panel',
   onOpenRecord,
+  onDecided,
 }) => {
   const returnState = useRowReturnState();
   const { t } = useTranslation('procurement');
@@ -59,14 +65,37 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   const { transition } = useProcurementMutations(row.id);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [budgetEvidence, setBudgetEvidence] = useState<'ready' | 'loading' | 'error'>('loading');
 
   const canTransition = may('transition', 'procurement');
   const isInline = surface === 'inline';
+  const ownRequest = Boolean(currentUser?.id && row.requested_by_id === currentUser.id);
+  const sourceBlocked = useDecisionEvidenceBlocked();
+  const attachmentSets: unknown[] = detail.data ? [detail.data.purchase_requests, detail.data.rfqs, detail.data.quotations,
+    detail.data.purchase_orders, detail.data.receipts, detail.data.invoices, detail.data.payments] : [];
+  const attachmentDataMissing = attachmentSets.some((records) => !Array.isArray(records)
+    || records.some((record: { files?: unknown }) => !Array.isArray(record.files)));
+  const detailMissing = !detail.data || !Array.isArray(detail.data.items) || attachmentDataMissing;
+  const evidenceUnavailable = sourceBlocked || detail.isPending || detail.isError || detailMissing || budgetEvidence !== 'ready';
+  useEffect(() => { if (evidenceUnavailable) { setPending(null); setDecisionError(null); } }, [evidenceUnavailable]);
 
   const money = (amount: number) => formatTableMoney(amount, row.currency) ?? '—';
+  const groups: Array<{ phase: ProcPhase; rows: Array<{ id: string; files?: EmbeddedProcurementFile[] }> }> = [
+    { phase: 'purchase_request', rows: detail.data?.purchase_requests ?? [] },
+    { phase: 'rfq', rows: detail.data?.rfqs ?? [] },
+    { phase: 'quotation', rows: detail.data?.quotations ?? [] },
+    { phase: 'purchase_order', rows: detail.data?.purchase_orders ?? [] },
+    { phase: 'receipt', rows: detail.data?.receipts ?? [] },
+    { phase: 'invoice', rows: detail.data?.invoices ?? [] },
+    { phase: 'payment', rows: detail.data?.payments ?? [] },
+  ];
+  const attachments = groups.flatMap(({ phase, rows }) => rows.flatMap((parent) => {
+    const files = (parent.files ?? []).filter((file) => !file.archived_at);
+    return files.length ? [{ phase, parentId: parent.id, files }] : [];
+  }));
 
   const handleConfirm = async (reason?: string) => {
-    if (!pending) return;
+    if (!pending || evidenceUnavailable || (pending === 'Approved' && ownRequest)) return;
     const action = pending;
     setDecisionError(null);
     try {
@@ -75,13 +104,15 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       );
       setPending(null);
       queryClient.invalidateQueries({ queryKey: ['procurements', currentUser?.org_id] });
+      const nextTitle = onDecided?.();
+      const decisionDetail = action === 'Approved'
+        ? t('approvalRow.approvedDetail', '{{title}} has been approved', { title: row.title })
+        : t('approvalRow.returnedDetail', '{{title}} has been returned', { title: row.title });
       toast(
         action === 'Approved'
           ? t('approvalRow.approved', 'Procurement approved')
           : t('approvalRow.returned', 'Procurement returned'),
-        action === 'Approved'
-          ? t('approvalRow.approvedDetail', '{{title}} has been approved', { title: row.title })
-          : t('approvalRow.returnedDetail', '{{title}} has been returned', { title: row.title }),
+        nextTitle ? `${decisionDetail}. ${t('approvalRow.nextItem', 'Next: {{title}}', { title: nextTitle })}` : decisionDetail,
         'success',
       );
     } catch (err) {
@@ -98,6 +129,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         className="max-sm:min-h-11"
         onClick={() => { setDecisionError(null); setPending('Rejected'); }}
         loading={transition.isPending}
+        disabled={evidenceUnavailable}
       >
         {t('approvalRow.returnShort', 'Return')}
       </Button>
@@ -106,6 +138,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         className="max-sm:min-h-11"
         onClick={() => { setDecisionError(null); setPending('Approved'); }}
         loading={transition.isPending}
+        disabled={evidenceUnavailable || ownRequest}
       >
         <Icon name="check" />
         {t('approvalRow.approve', 'Approve')}
@@ -117,6 +150,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
     <>
       <div className={isInline ? 'space-y-3' : 'flex h-full flex-col'}>
         {/* Phone: the title and the decision stay in view while the evidence scrolls. */}
+        {ownRequest && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
         <div className={isInline ? 'space-y-3' : 'border-b border-border bg-background pb-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:pt-2'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -152,7 +186,6 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 >
                   {t('approvalRow.open', 'Open procurement')}
                 </Link>
-                {actionCluster}
               </div>
             )}
           </div>
@@ -161,7 +194,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         <div className={isInline ? 'space-y-3' : 'min-h-0 flex-1 space-y-4 overflow-y-auto pt-4'}>
           {detail.isPending ? (
             <ListState variant="loading" rows={3} />
-          ) : detail.isError ? (
+          ) : detail.isError || detailMissing ? (
             <ListState
               variant="error"
               title={t('approvalRow.loadError', "Couldn't load procurement details")}
@@ -176,11 +209,21 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
                 projectName={detail.data.project ? projectDisplayName(detail.data.project) : undefined}
                 projectLegalName={detail.data.project?.name}
                 projectStatus={detail.data.project?.status}
+                onEvidenceStateChange={setBudgetEvidence}
+                onEvidenceRetry={() => {
+                  void queryClient.invalidateQueries({ queryKey: ['external-domain-ownership', currentUser?.org_id] });
+                  void queryClient.invalidateQueries({ queryKey: ['org-reads-erp-ledger', currentUser?.org_id] });
+                }}
                 captionInTooltip
                 flush
                 status={detail.data.status}
                 currency={detail.data.currency}
               />
+
+              {attachments.length > 0 && <section>
+                <h3 className="mb-2 text-control font-semibold text-muted-foreground">{t('approvalRow.attachments', 'Attachments')}</h3>
+                {attachments.map(({ phase, parentId, files }) => <ProcurementFilesSubsection key={`${phase}:${parentId}`} phase={phase} parentId={parentId} procurementId={row.id} uploadedById={currentUser?.id ?? null} canWrite={false} files={files} hideHeading />)}
+              </section>}
 
               {detail.data.items.length > 0 && (
                 <section>
@@ -214,9 +257,9 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
           ) : null}
         </div>
 
-        {isInline && (
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-            <Link
+        {(canTransition || isInline) && (
+          <DecisionBar><div role="group" aria-label={t('approvalRow.decisionFor', 'Decision for {{title}}', { title: row.title })} className="flex w-full flex-wrap items-center justify-end gap-2">
+            {isInline && <Link
               to={`/procurement/${row.id}`}
               state={returnState}
               data-return-open="open"
@@ -225,9 +268,10 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-control font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
             >
               {t('approvalRow.open', 'Open procurement')}
-            </Link>
+            </Link>}
+            {evidenceUnavailable && !detail.isPending && (detail.isError || detailMissing || budgetEvidence === 'error') && <span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
             {actionCluster}
-          </div>
+          </div></DecisionBar>
         )}
       </div>
 
