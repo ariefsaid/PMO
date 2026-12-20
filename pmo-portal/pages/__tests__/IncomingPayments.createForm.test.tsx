@@ -135,7 +135,7 @@ const renderPage = () =>
   );
 
 async function openForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getAllByRole('button', { name: /Receive payment|Terima Pembayaran/i })[0]);
+  await user.click(screen.getAllByRole('button', { name: /Receive payment|Catat pembayaran/i })[0]);
 }
 
 async function pick(user: ReturnType<typeof userEvent.setup>, picker: string | RegExp, label: string) {
@@ -566,7 +566,7 @@ describe('IncomingPayments — a Finance user can actually record a receipt (BLO
   it('AC-L10N-B01 renders the Finance page title in Bahasa from the shipped catalogue', async () => {
     await financeTestI18n.changeLanguage('id');
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Pembayaran Masuk' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pembayaran' })).toBeInTheDocument();
   });
 
   it('AC-L10N-B01 renders the payment form section label from the shipped Bahasa catalogue', async () => {

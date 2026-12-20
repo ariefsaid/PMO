@@ -639,7 +639,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       headerNote: column.key === 'amount' && sharedTaxBasis ? <TaxBasisLabel treatment={sharedTaxBasis} showDetails={false} className="text-xs normal-case tracking-normal" /> : undefined,
       align: column.align,
       kind: column.kind,
-      size: ({ client: 200, si_number: 148, status: 156, due_date: 120, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
+      size: ({ client: 200, si_number: 168, status: 156, due_date: 120, delivery: 125, amount: 100, erp_outstanding_amount: 110 } as Record<string, number>)[column.key],
       strong: column.key === 'erp_outstanding_amount',
       cell: column.key === 'client'
         ? (invoice: SalesInvoiceRow) => <QueueClientCell name={invoice.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded')} project={projectLabelOf(invoice) ?? null} manager={projectManagerNameOf(invoice)} />

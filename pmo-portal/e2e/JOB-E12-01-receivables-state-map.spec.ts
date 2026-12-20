@@ -66,7 +66,7 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   const receivedTab = page.getByRole('tab', { name: 'Diterima', exact: true });
   await expect(receivedTab).toBeVisible();
   await receivedTab.click();
-  await page.getByRole('searchbox', { name: 'Cari pembayaran masuk' }).fill(SEEDED_RECEIVED_PAYMENT_NUMBER);
+  await page.getByRole('searchbox', { name: 'Cari pembayaran' }).fill(SEEDED_RECEIVED_PAYMENT_NUMBER);
 
   const paymentRow = page.locator('tbody tr', { hasText: SEEDED_RECEIVED_PAYMENT_NUMBER }).first();
   await expect(paymentRow).toBeVisible();

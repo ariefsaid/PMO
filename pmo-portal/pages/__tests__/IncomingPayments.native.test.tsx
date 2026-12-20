@@ -729,7 +729,7 @@ describe('Incoming Payments list — what cash settled (S-06)', () => {
     h.payments.data = [erpReceipt({ allocation_details: twoInvoices })];
     const user = userEvent.setup();
     renderAt('/incoming-payments');
-    await user.click(within(rowFor('ACC-PAY-0001')).getByRole('link', { name: 'ACC-PAY-0001' }));
+    await user.click(within(rowFor('ACC-PAY-0001')).getByRole('link', { name: /ACC-PAY-0001/ }));
     expect(await screen.findByRole('heading', { name: /ACC-PAY-0001/ })).toBeInTheDocument();
   });
 });
