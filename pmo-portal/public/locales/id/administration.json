@@ -1558,6 +1558,7 @@
     "off": "Nonaktif"
   },
   "peopleSite": {
-    "quantityLimit": "Batas perubahan kuantitas"
+    "quantityLimit": "Batas perubahan kuantitas",
+    "leavePhone": "Cuti dan check-in telepon"
   }
 }

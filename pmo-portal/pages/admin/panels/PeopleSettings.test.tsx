@@ -1,0 +1,24 @@
+import React from 'react';
+import { it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+const h = vi.hoisted(() => ({ create: vi.fn(), archive: vi.fn(), role: vi.fn() }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/hooks/useLeave', () => ({ useLeaveTypes: () => ({ data: [{ id: 'a', name: 'Annual', archived_at: null }], isPending: false, isError: false }), useLeaveSettingsMutations: () => ({ createType: { mutateAsync: h.create }, archiveType: { mutateAsync: h.archive } }) }));
+vi.mock('@/src/hooks/usePhoneCheckIn', () => ({ useSupervisorRole: () => ({ data: null, isPending: false, isError: false }), useSetSupervisorRole: () => ({ mutateAsync: h.role, isPending: false }) }));
+import PeopleSettings from './PeopleSettings';
+it('stages leave types and the phone supervisor until save and retries a refusal', async () => {
+ h.create.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce(undefined); h.role.mockResolvedValue(undefined);
+ render(<MemoryRouter><SettingsSaveProvider administration><PeopleSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+ await userEvent.type(screen.getByLabelText('New type'), 'Medical');
+ await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Who decides outside-area check-ins' }), 'administrator');
+ expect(h.create).not.toHaveBeenCalled(); expect(h.role).not.toHaveBeenCalled();
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+ expect(h.role).toHaveBeenCalledTimes(1);
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ expect(h.create).toHaveBeenCalledTimes(2); expect(h.role).toHaveBeenCalledTimes(1);
+});

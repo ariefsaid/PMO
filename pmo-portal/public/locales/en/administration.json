@@ -1558,6 +1558,7 @@
     "off": "Off"
   },
   "peopleSite": {
-    "quantityLimit": "Quantity change limit"
+    "quantityLimit": "Quantity change limit",
+    "leavePhone": "Leave and phone check-in"
   }
 }

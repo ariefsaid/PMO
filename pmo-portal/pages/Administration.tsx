@@ -34,7 +34,7 @@ export type { AdministrationSection } from './admin/sectionLabels';
 type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'equipment' | 'general' | 'connections' | 'plan';
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
-  users: 'access', people: 'access', 'document-types': 'access',
+  'leave-phone': 'access', users: 'access', people: 'access', 'document-types': 'access',
   'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
   'purchase-types': 'purchasing', 'material-requests': 'purchasing',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',

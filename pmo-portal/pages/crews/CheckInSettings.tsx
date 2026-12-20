@@ -1,13 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FieldError } from '@/src/components/blocks/form';
-import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
-import { BUILT_IN_ROLES, builtInRoleName } from '@/src/auth/builtInRoles';
-import { useSetSupervisorRole, useSetWorkOrderArea, useSupervisorRole, useWorkOrderArea } from '@/src/hooks/usePhoneCheckIn';
+import { useSetWorkOrderArea, useWorkOrderArea } from '@/src/hooks/usePhoneCheckIn';
 import { useRefusalText } from '@/src/lib/refusals';
 import { clearResumeGuard, documentAllowsGeolocation, hardNavigateForGeolocation, PositionError, readPositionOnce, type Fix } from '@/src/lib/position';
 import { WorkOrderPicker } from './CrewPickers';
@@ -21,17 +20,14 @@ const inRange = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >
  * authority for both writes.
  */
 export const CheckInSettings: React.FC = () => {
-  const { t, i18n } = useTranslation('crews');
+  const { t } = useTranslation('crews');
   const refusal = useRefusalText();
   const { toast } = useToast();
   const may = usePermission();
   const canArea = may('create', 'workOrder');
-  const canManageSupervisor = may('manage', 'checkInSettings');
   const [workOrderId, setWorkOrderId] = useState<string | null>(null);
   const area = useWorkOrderArea(workOrderId);
   const setArea = useSetWorkOrderArea();
-  const role = useSupervisorRole(canManageSupervisor);
-  const setRole = useSetSupervisorRole();
   const [lat, setLat] = useState(''); const [lng, setLng] = useState(''); const [radius, setRadius] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
@@ -67,11 +63,6 @@ export const CheckInSettings: React.FC = () => {
     void locate(wanted);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const roleOptions = useMemo(() => [
-    { value: '', label: t('crews:checkIn.supervisorRoleDefault', "The crew's field controller or a crew manager") },
-    ...BUILT_IN_ROLES.map((r) => ({ value: r.key, label: builtInRoleName(r.key, i18n.language) })),
-  ], [t, i18n.language]);
-
   const areaLine = area.data
     ? t('crews:checkIn.areaCurrent', 'Centre {{latitude}}, {{longitude}}, radius {{radius}} m', { latitude: area.data.lat, longitude: area.data.lng, radius: area.data.radius_m })
     : t('crews:checkIn.areaNone', 'No check-in area is set on this work order. Ask a project manager to set it.');
@@ -128,12 +119,6 @@ export const CheckInSettings: React.FC = () => {
             <WorkOrderPicker id="checkin-area-wo" value={workOrderId} onChange={setWorkOrderId} />
             {workOrderId && !area.isPending && <p role="status" className="text-control">{areaLine}</p>}
           </>
-        )}
-        {canManageSupervisor && (
-          <SelectField label={t('crews:checkIn.supervisorRole', 'Who decides outside-area check-ins')} value={role.data ?? ''}
-            helper={t('crews:checkIn.supervisorRoleHelper', 'Anyone holding this role decides. The person who checked in never decides their own.')}
-            options={roleOptions} disabled={role.isPending || setRole.isPending}
-            onChange={(v) => { setError(null); setRole.mutate(v === '' ? null : v, { onError: fail }); }} />
         )}
         {error && <FieldError>{error}</FieldError>}
       </CardPad>
