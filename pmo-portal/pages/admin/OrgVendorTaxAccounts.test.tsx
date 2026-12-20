@@ -1,6 +1,9 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -17,9 +20,15 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canMan
 import OrgVendorTaxAccounts from './OrgVendorTaxAccounts';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
+import enAdministration from '@/public/locales/en/administration.json';
+import idAdministration from '@/public/locales/id/administration.json';
 
 const NONE = { inputVatAccount: null, pph23PayableAccount: null, pph42PayableAccount: null };
-beforeAll(async () => { await financeTestI18nReady; });
+beforeAll(async () => {
+  await financeTestI18nReady;
+  financeTestI18n.addResourceBundle('en', 'administration', enAdministration, true, true);
+  financeTestI18n.addResourceBundle('id', 'administration', idAdministration, true, true);
+});
 beforeEach(async () => {
   vi.clearAllMocks();
   h.canManage = true;
@@ -58,7 +67,7 @@ it('AC-S11-003 an Admin reviews the three purpose-filtered accounts and saves ex
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: '1160 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: '2160 - PPh 4(2) Payable' });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: '1160 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: '2160 - PPh 4(2) Payable' }, NONE);
 });
 
 it('AC-S11-003 clearing a saved vendor account explicitly sends null and keeps the existing setter shape', async () => {
@@ -69,7 +78,7 @@ it('AC-S11-003 clearing a saved vendor account explicitly sends null and keeps t
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
 
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: null, pph42PayableAccount: null });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: null, pph42PayableAccount: null }, { ...NONE, inputVatAccount: '1160 - Input VAT' });
 });
 
 it('AC-S11-003 a refused write keeps the reviewed selection available to retry', async () => {
@@ -181,7 +190,7 @@ it('AC-V24P-002: a removed vendor-tax draft stays intact and can be replaced or 
   await user.click(await screen.findByRole('option', { name: /1170 - Input VAT/ }));
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenLastCalledWith({ inputVatAccount: '1170 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
+  expect(h.set).toHaveBeenLastCalledWith({ inputVatAccount: '1170 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null }, NONE);
 
   cleanup();
   h.set.mockClear();
@@ -205,7 +214,7 @@ it('AC-V24P-002: a removed vendor-tax draft stays intact and can be replaced or 
   h.get.mockResolvedValue({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
   await clearUser.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null }, { ...NONE, inputVatAccount: '1100 - Legacy Input VAT' });
 });
 
 it.each([
@@ -289,4 +298,136 @@ it.each([
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /save accounts|simpan akun/i })).not.toBeInTheDocument();
   expect(h.listAccounts).not.toHaveBeenCalled();
+});
+
+it('stages tax choices, blocks Enter and prevents stale section writes', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  const input = await screen.findByRole('combobox', { name: 'Input VAT account' });
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  fireEvent.submit(input.closest('form')!);
+  expect(screen.queryByRole('button', { name: 'Save accounts' })).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  client.setQueryData(['org-vendor-tax-accounts', 'fixture-org'], { inputVatAccount: 'Remote VAT', pph23PayableAccount: null, pph42PayableAccount: null });
+  await screen.findByText(/The saved accounts changed/);
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(input).toHaveTextContent('Remote VAT');
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  const expected = { ...NONE, inputVatAccount: '1160 - Input VAT' };
+  h.get.mockResolvedValue(expected);
+  h.set.mockRejectedValueOnce(new Error('offline'));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Some changes were not saved. Try again.');
+  expect(input).toHaveTextContent('1160 - Input VAT');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
+  expect(h.set).toHaveBeenCalledTimes(2);
+  expect(h.set).toHaveBeenLastCalledWith(expected, { ...NONE, inputVatAccount: 'Remote VAT' });
+});
+
+it('retains a restricted tax draft and guards navigation after permission loss', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const leave = vi.fn();
+  function Navigation() {
+    const context = React.useContext(SettingsSaveContext)!;
+    return <button onClick={() => context.guard(leave)}>Navigate away</button>;
+  }
+  const view = render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /><Navigation /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('combobox', { name: 'Input VAT account' }));
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  h.canManage = false;
+  view.rerender(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /><Navigation /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Your draft is kept/)).toBeInTheDocument();
+  expect(screen.queryByText('1160 - Input VAT')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Navigate away' }));
+  expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+  expect(leave).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+});
+
+it('allows a restricted standalone tax draft to be reset', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const element = <QueryClientProvider client={client}><ToastProvider><OrgVendorTaxAccounts /></ToastProvider></QueryClientProvider>;
+  const view = render(element);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('combobox', { name: 'Input VAT account' }));
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  h.canManage = false;
+  view.rerender(<QueryClientProvider client={client}><ToastProvider><OrgVendorTaxAccounts /></ToastProvider></QueryClientProvider>);
+  expect(await screen.findByText(/Your draft is kept/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText(/Your draft is kept/)).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+});
+
+it('blocks repeated save after ACCOUNT_SETTING_CHANGED even when refresh returns the same values', async () => {
+  h.get.mockResolvedValue(NONE);
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<FinanceI18nTestProvider><QueryClientProvider client={client}><ToastProvider><MemoryRouter>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /></SettingsSaveProvider>
+  </MemoryRouter></ToastProvider></QueryClientProvider></FinanceI18nTestProvider>);
+  const user = userEvent.setup();
+  const input = await screen.findByRole('combobox', { name: 'Input VAT account' });
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.queryByText(/The saved accounts changed/)).not.toBeInTheDocument();
+  expect(input).toHaveTextContent('1160 - Input VAT');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(h.set).toHaveBeenCalledTimes(1);
+  // Changing another field must not clear the conflict block without Reset/reload.
+  await user.click(screen.getByRole('combobox', { name: 'PPh 23 payable account' }));
+  await user.click(await screen.findByRole('option', { name: /2150 - PPh 23 Payable/ }));
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText(/The setting or your access changed/)).not.toBeInTheDocument();
+});
+
+it('shows Indonesian recovery after ACCOUNT_SETTING_CHANGED when refresh returns the same values', async () => {
+  await financeTestI18n.changeLanguage('id');
+  h.get.mockResolvedValue(NONE);
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const input = await screen.findByRole('combobox', { name: 'Akun PPN Masukan' });
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  await user.click(screen.getByRole('button', { name: 'Simpan akun' }));
+  expect(await screen.findByText(/Pengaturan atau akses Anda berubah/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Simpan akun' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Muat ulang nilai tersimpan' })).toBeEnabled();
+});
+
+it('keeps edits and Reset reachable when refresh fails after ACCOUNT_SETTING_CHANGED', async () => {
+  h.get.mockResolvedValueOnce(NONE).mockRejectedValueOnce(new Error('Network error'));
+  h.set.mockRejectedValueOnce({ code: 'ACCOUNT_SETTING_CHANGED' });
+  renderSetting();
+  const user = userEvent.setup();
+  const input = await screen.findByRole('combobox', { name: 'Input VAT account' });
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  await user.click(screen.getByRole('button', { name: 'Save accounts' }));
+  expect(await screen.findByText(/The setting or your access changed/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Input VAT account' })).toHaveTextContent('1160 - Input VAT');
+  expect(screen.getByRole('button', { name: 'Save accounts' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reload saved values' })).toBeEnabled();
 });
