@@ -639,7 +639,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
       '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/equipment-plans/settings', '/equipment/availability', '/administration/modules', '/administration/terminology',
-      '/administration/document-categories', '/administration/integrations', '/administration/scheduled-reports',
+      '/administration/document-categories', '/administration/email-notifications', '/administration/integrations', '/administration/scheduled-reports',
       '/administration/plan', '/administration/credits', '/administration/all-settings',
     ]);
 
@@ -723,6 +723,7 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'users', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'people', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
   { id: 'document-types', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
+  { id: 'email-notifications', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'accounting', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },

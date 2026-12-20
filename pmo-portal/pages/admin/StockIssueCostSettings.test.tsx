@@ -43,3 +43,23 @@ describe('Stock issue costing', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });
+
+it('requires a date before section save and preserves the stock draft on failure', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  h.save.mockRejectedValueOnce(new Error('stock-cost migration first'));
+  render(<MemoryRouter><SettingsSaveProvider administration><StockIssueCostSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('checkbox'));
+  const save = screen.getByRole('button', { name: 'Save changes' });
+  expect(save).toBeDisabled();
+  const date = screen.getByRole('textbox', { name: 'Effective date' });
+  await userEvent.type(date, '2026-11-16');
+  await userEvent.tab();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(save);
+  expect(await screen.findByText(/Migrate existing stock costs/)).toBeVisible();
+  expect(await screen.findByText(/Some changes were not saved/)).toBeVisible();
+  await userEvent.click(save);
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenLastCalledWith('2026-11-16');
+});

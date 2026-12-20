@@ -1,3 +1,4 @@
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
@@ -66,14 +67,32 @@ const SpendApprovers: React.FC = () => {
     enabled: Boolean(orgId),
   });
   const tiersOn = tiersQuery.isError ? undefined : tiersQuery.data;
+  const section = React.useContext(SettingsSaveContext);
+  const [tiersDraft, setTiersDraft] = useState<boolean | null>(null);
+  const [tiersError, setTiersError] = useState<string>();
+  const tiersChanged = tiersDraft !== null && tiersDraft !== tiersOn;
   const tiersMutation = useMutation({
     mutationFn: (enabled: boolean) => spendApprovalSettingsRepository.setTiersEnabled(enabled),
-    onSuccess: () => qc.invalidateQueries({ queryKey: tiersKey }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: tiersKey });
+      setTiersDraft(null);
+    },
     onError: (err) => {
       const { headline, detail } = classifyMutationError(err);
-      toast(headline, detail, 'warning');
+      if (section) setTiersError(detail || headline);
+      else toast(headline, detail, 'warning');
     },
   });
+  useSettingsSaveEntry(canManage ? {
+    dirty: tiersChanged,
+    invalid: tiersOn === undefined,
+    busy: tiersMutation.isPending,
+    reset: () => { setTiersDraft(null); setTiersError(undefined); },
+    save: async () => {
+      setTiersError(undefined);
+      if (tiersDraft !== null) await tiersMutation.mutateAsync(tiersDraft);
+    },
+  } : null);
   const addMutation = useMutation({
     mutationFn: (v: { profileId: string; projectId: string | null; minAmount: number | null }) =>
       v.minAmount === null
@@ -262,11 +281,17 @@ const SpendApprovers: React.FC = () => {
           {tiersQuery.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void tiersQuery.refetch()} /> : tiersQuery.isPending ? <ListState variant="loading" rows={1} /> : null}
           {(canManage || tiersOn === true) && (
             <div data-testid="spend-tiers-setting">
+              {canManage && tiersChanged && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
+              {canManage && tiersError && <p role="alert" className="text-control text-destructive-text">{tiersError}</p>}
               {canManage ? (
                 <Checkbox
-                  checked={tiersOn === true}
-                  onChange={(next) => tiersMutation.mutate(next)}
-                  disabled={tiersOn === undefined || tiersMutation.isPending}
+                  checked={tiersDraft ?? (tiersOn === true)}
+                  onChange={(next) => {
+                    setTiersError(undefined);
+                    if (section) setTiersDraft(next);
+                    else tiersMutation.mutate(next);
+                  }}
+                  disabled={tiersOn === undefined || tiersMutation.isPending || section?.saving}
                   label={t('administration:admin.spendApprovers.tiers.switch', 'Choose the approver by amount')}
                 >
                   {t('administration:admin.spendApprovers.tiers.switch', 'Choose the approver by amount')}
