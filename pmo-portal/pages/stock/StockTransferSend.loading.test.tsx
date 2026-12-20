@@ -90,7 +90,10 @@ it('keeps the draft but blocks sending, with a retry, when a settings refresh fa
   h.settings.mockResolvedValue({ mode: 'two_step' });
   await userEvent.click(screen.getByRole('button', { name: stockEn.actions.retry }));
   await waitFor(() => expect(screen.queryByText(stockEn.transfers.settingsStale.title)).not.toBeInTheDocument());
-  expect(screen.getByRole('button', { name: stockEn.transfers.send })).toBeEnabled();
+  // The retry restores the settings, but this fixture has no source warehouses.
+  const send = screen.getByRole('button', { name: stockEn.transfers.send });
+  expect(send).toBeDisabled();
+  await waitFor(() => expect(send).toHaveAccessibleDescription(stockEn.form.noWarehouse.sub));
   expect(screen.getByLabelText(stockEn.form.note)).toHaveValue('Fragile');
   expect(h.send).not.toHaveBeenCalled();
 });
