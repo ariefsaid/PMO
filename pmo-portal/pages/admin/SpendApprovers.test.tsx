@@ -444,3 +444,36 @@ it('resets a confirmed removal without changing the live route', async () => {
   expect(screen.getByRole('button', { name: 'Remove Fiona Finance' })).toBeEnabled();
   expect(removeSpendApprover).not.toHaveBeenCalled();
 });
+
+it.each([true, false])('preserves the live approver when a replacement fails (remove first %s)', async (removeFirst) => {
+  const live = new Set(['u-fin']);
+  addSpendApprover.mockRejectedValueOnce(new Error('unavailable')).mockImplementation(async (id) => { live.add(id); });
+  removeSpendApprover.mockImplementation(async () => { live.delete('u-fin'); });
+  renderPanel('Admin', true);
+  const remove = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Fiona Finance' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  };
+  if (removeFirst) await remove();
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Eve Exec');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  if (!removeFirst) await remove();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/Some changes were not saved/);
+  expect([...live]).toEqual(['u-fin']);
+  expect(removeSpendApprover).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect([...live]).toEqual(['u-exec']));
+});
+
+it('refuses a second tier for the same person and scope before writing', async () => {
+  listOrgProfiles.mockResolvedValue([{ id: 'u-fin', full_name: 'Fiona Finance', role: 'Finance', status: 'active' }]);
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Fiona Finance');
+  await userEvent.type(screen.getByLabelText(/From amount/), '500');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect(await screen.findByText('This person is already listed for this scope.')).toBeVisible();
+  expect(addSpendApprover).not.toHaveBeenCalled();
+});

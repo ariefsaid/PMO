@@ -42,38 +42,22 @@ const approverRoles = Constants.public.Enums.user_role.filter((role) => can('tra
 
 type ApproverChange = {
   key: string;
+  error?: string;
   name: string;
   project: string | null;
   minAmount: number | null;
 } & ({ action: 'add'; profileId: string; projectId: string | null } | { action: 'remove'; id: string });
 
-function PendingApprover({ change, disabled, clear, write }: {
-  change: ApproverChange;
-  disabled: boolean;
-  clear: () => void;
-  write: () => Promise<unknown>;
-}) {
+function PendingApprover({ change, clear }: { change: ApproverChange; clear: () => void }) {
   const { t } = useTranslation('administration');
-  const [error, setError] = useState('');
   const section = React.useContext(SettingsSaveContext);
-  useSettingsSaveEntry({
-    dirty: true, invalid: disabled, reset: clear,
-    save: async () => {
-      try { await write(); clear(); }
-      catch (cause) {
-        const { headline, detail } = classifyMutationError(cause);
-        setError(detail || headline);
-        throw cause;
-      }
-    },
-  });
   return <li className="flex flex-wrap items-center gap-2 text-control">
     <span>{change.action === 'add' ? t('admin.spendApprovers.pendingAdd', 'Add on save') : t('admin.spendApprovers.pendingRemove', 'Remove on save')}</span>
     <span className="font-medium">{change.name}</span>
     <span>{change.project ?? t('admin.spendApprovers.overhead', 'Overhead')}</span>
     {change.minAmount !== null && <span>{t('admin.spendApprovers.tiers.from', { amount: formatMoneyInputValue(change.minAmount) })}</span>}
     <Button variant="ghost" size="sm" disabled={section?.saving} onClick={clear}>{t('admin.spendApprovers.undo', 'Undo')}</Button>
-    {error && <span role="alert" className="text-destructive-text">{error}</span>}
+    {change.error && <span role="alert" className="text-destructive-text">{change.error}</span>}
   </li>;
 }
 
@@ -144,6 +128,33 @@ const SpendApprovers: React.FC = () => {
     mutationFn: (id: string) => repositories.orgSettings.removeSpendApprover(id),
     onSuccess: invalidate,
   });
+
+  const clearChange = (key: string) => setPending((rows) => rows.filter((row) => row.key !== key));
+  useSettingsSaveEntry(canManage && pending.length ? {
+    dirty: true,
+    invalid: isError || isPending,
+    reset: () => setPending([]),
+    save: async () => {
+      // A replacement must be live before the previous approver is removed, in either staging order.
+      for (const action of ['add', 'remove'] as const) {
+        for (const row of pending) {
+          if (row.action !== action) continue;
+          try {
+            if (row.action === 'add') {
+              await addMutation.mutateAsync({ profileId: row.profileId, projectId: row.projectId, minAmount: row.minAmount });
+            } else {
+              await removeMutation.mutateAsync(row.id);
+            }
+            clearChange(row.key);
+          } catch (cause) {
+            const { headline, detail } = classifyMutationError(cause);
+            setPending((rows) => rows.map((item) => item.key === row.key ? { ...item, error: detail || headline } : item));
+            throw cause;
+          }
+        }
+      }
+    },
+  } : null);
 
   // Who the standard role rules reach: same predicate the add picker applies on the server (ADR-0070).
   const { data: people, isError: peopleError, refetch: peopleRefetch } = useQuery({
@@ -400,11 +411,7 @@ const SpendApprovers: React.FC = () => {
       )}
 
       {canManage && section && pending.length > 0 && <ul className="space-y-2">
-        {pending.map((change) => <PendingApprover key={change.key} change={change}
-          disabled={isError || isPending}
-          clear={() => setPending((rows) => rows.filter((row) => row.key !== change.key))}
-          write={() => change.action === 'remove' ? removeMutation.mutateAsync(change.id)
-            : addMutation.mutateAsync({ profileId: change.profileId, projectId: change.projectId, minAmount: change.minAmount })} />)}
+        {pending.map((change) => <PendingApprover key={change.key} change={change} clear={() => clearChange(change.key)} />)}
       </ul>}
       {adding && canManage && (
         <AddApproverModal
@@ -413,7 +420,13 @@ const SpendApprovers: React.FC = () => {
           onClose={() => setAdding(null)}
           onSubmit={async (profileId, projectId, minAmount, name, project) => {
             if (section) {
-              stage({ action: 'add', key: JSON.stringify([profileId, projectId, minAmount ?? 0]),
+              const key = JSON.stringify([profileId, projectId]);
+              if (data?.some((row) => row.profileId === profileId && row.projectId === projectId)
+                || pending.some((row) => row.key === key)) {
+                setSaveError({ headline: t('administration:admin.spendApprovers.duplicate', 'This person is already listed for this scope.') });
+                return;
+              }
+              stage({ action: 'add', key,
                 profileId, projectId, minAmount, name, project });
               setAdding(null);
               return;

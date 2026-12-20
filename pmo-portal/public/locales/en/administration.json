@@ -783,6 +783,7 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "This person is already listed for this scope.",
       "pendingAdd": "Add on save",
       "pendingRemove": "Remove on save",
       "overhead": "Overhead",

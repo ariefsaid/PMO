@@ -783,6 +783,7 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "Orang ini sudah terdaftar untuk lingkup ini.",
       "pendingAdd": "Tambahkan saat disimpan",
       "pendingRemove": "Hapus saat disimpan",
       "overhead": "Biaya umum",
