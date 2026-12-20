@@ -22,9 +22,8 @@ export function oneCostName(reference: string | null): string | null {
 
 function matchesMachineName(reference: string | null, machineFilter: string): boolean {
   if (!reference) return false;
-  const target = oneCostName(machineFilter)?.trim() ?? machineFilter.trim();
-  const normalized = oneCostName(reference)?.trim() ?? reference.trim();
-  return reference.trim() === machineFilter.trim() || normalized === target;
+  const code = (value: string) => value.split(' · ')[0].trim().toLocaleLowerCase();
+  return code(reference) === code(machineFilter);
 }
 
 export interface CostMoney { amount: number; currency: string }
@@ -196,7 +195,10 @@ export function buildCategoryItems(
   lines: readonly CostAmountLine[],
   currency: string,
   labels: Record<string, { person: string; weekStart: string }> = {},
+  ledgerGroups: readonly SourceGroup[] = [],
 ): CategoryBreakdownItem[] {
+  // Ledger rows are caller-visible under their source RLS. Money rows can omit a reference.
+  const ledgerById = new Map(ledgerGroups.flatMap((group) => group.lines.map((line) => [`${line.source}:${line.recordId}`, line] as const)));
   const relevant = lines.filter(
     (line) =>
       categoryOfSource(line.source) === category
@@ -222,9 +224,12 @@ export function buildCategoryItems(
     let machineFilterValue: string | null = null;
 
     if (line.source === 'equipment_usage') {
-      label = cleanRef;
-      machineFilterValue = cleanRef;
-      key = `equipment|${cleanRef ?? ''}|${unit ?? ''}`;
+      const ledger = line.recordId ? ledgerById.get(`${line.source}:${line.recordId}`) : undefined;
+      label = oneCostName(ledger?.reference ?? null);
+      machineFilterValue = label;
+      // Asset codes are unique within the organisation. Unmatched rows must not merge.
+      const identity = label ? label.split(' · ')[0].trim().toLocaleLowerCase() : `unknown:${line.recordId ?? buckets.size}`;
+      key = `equipment|${identity}|${unit ?? ''}`;
     } else if (line.source === 'timesheet_entry' && sheet?.person) {
       label = sheet.person;
       key = `timesheet_entry|${sheet.person}|${unit ?? ''}`;

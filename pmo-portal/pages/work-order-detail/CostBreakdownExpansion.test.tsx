@@ -11,7 +11,7 @@ import enWo from '../../public/locales/en/workOrders.json';
 import { formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder } from '@/src/lib/workOrderPlanVsActual';
-import { buildCostView, filterCostGroupsByMachine } from '@/src/lib/workOrderCostView';
+import { buildCostView, buildCategoryItems, filterCostGroupsByMachine } from '@/src/lib/workOrderCostView';
 import type { WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import { PlanVsActualSection } from './PlanVsActualSection';
 import { CostSection } from './CostSection';
@@ -37,7 +37,7 @@ const amountLine = (extra: Partial<CostAmountLine>): CostAmountLine => ({
   workOrderId: 'wo-1',
   disciplineId: null,
   occurredOn: '2026-11-10',
-  reference: 'EQ-1 · Welding machine 4',
+  reference: null,
   currency: 'IDR',
   amount: '100.00',
   reason: 'counted',
@@ -94,7 +94,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
   ];
   const gensetHours = amountLine({
     recordId: 'eq-7',
-    reference: 'EQ-2 · Genset 100 kVA',
+    reference: null,
     occurredOn: '2026-11-25',
     amount: '250.00',
     quantity: 5,
@@ -102,7 +102,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
   });
   const unpostedEquipment = amountLine({
     recordId: 'eq-8',
-    reference: 'EQ-1 · Welding machine 4',
+    reference: null,
     occurredOn: '2026-11-20',
     amount: null,
     currency: null,
@@ -160,7 +160,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
       rollup: rollupProject({ workOrders, lines: allAmountLines, plans: [], split: null, restricted: false }),
     };
     const rawCostLines: WorkOrderCostLine[] = [
-      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: l.reference, quantity: l.quantity, quantityUnit: l.quantityUnit })),
+      ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'EQ-1 · Welding machine 4', quantity: l.quantity, quantityUnit: l.quantityUnit })),
       costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'EQ-2 · Genset 100 kVA', quantity: 5, quantityUnit: 'hours' }),
       costLine({ source: 'expense_claim', recordId: 'cl-1', occurredOn: '2026-11-22', reference: 'EXP-1 · Site transport', quantity: null, quantityUnit: null }),
     ];
@@ -306,6 +306,13 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     const lineCard = await screen.findByTestId('wo-category-line-eq-6');
     expect(within(lineCard).getByRole('link', { name: 'Buka catatan' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
     expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toBeInTheDocument();
+  });
+
+  it('does not infer or combine machines when the authorized ledger rows are unavailable', () => {
+    const items = buildCategoryItems('equipment', [amountLine({ recordId: 'one', reference: null, amount: null, reason: 'unresolved-direct' }), amountLine({ recordId: 'two', reference: null })], 'IDR');
+    expect(items).toHaveLength(2);
+    expect(items.every((item) => item.label === null && item.machineFilterValue === null)).toBe(true);
+    expect(items.find((item) => item.lines[0].recordId === 'one')?.actual).toBeNull();
   });
 
   it('filterCostGroupsByMachine pure helper keeps only matching equipment_usage lines and preserves exact money totals', () => {

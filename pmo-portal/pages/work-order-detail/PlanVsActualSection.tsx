@@ -55,7 +55,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
         const variance = planVariance(row.plan, row.actual);
         const danger = index === 0 && status === 'over';
         const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
-        const items = buildCategoryItems(row.id, lines, currency, labels);
+        const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? []);
         const category: PvaRow = { key: row.id, testId: `wo-category-${row.id}`, head: items.length ? <button type="button" className="min-h-11 text-left" aria-expanded={openCategories.includes(row.id)} onClick={() => toggle(row.id, setOpenCategories)}>{openCategories.includes(row.id) ? '▾' : '▸'} {t(`categories.${row.id}`, row.id)}</button> : t(`categories.${row.id}`, row.id), cells: [
           { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
           { text: money(row.actual) },
