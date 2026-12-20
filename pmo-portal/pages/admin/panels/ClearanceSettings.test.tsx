@@ -1,15 +1,37 @@
 import React from 'react';
-import { it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, it, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
-const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), allowed: true }));
+const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), allowed: true, itemsPending: false, itemsError: false, refetch: vi.fn() }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: true, isPending: false, isError: false }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allowed }));
-vi.mock('@/src/hooks/useClearance', () => ({ useClearanceItems: () => ({ data: [], isPending: false, isError: false }), useClearanceItemMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update } }) }));
+vi.mock('@/src/hooks/useClearance', () => ({
+  useClearanceItems: () => ({ data: [], isPending: h.itemsPending, isError: h.itemsError, refetch: h.refetch }),
+  useClearanceItemMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update } }),
+}));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useDocumentTypes: () => ({ data: [] }) }));
 import ClearanceSettings from './ClearanceSettings';
+
+beforeEach(() => {
+  h.create.mockReset();
+  h.update.mockReset();
+  h.refetch.mockReset();
+  h.allowed = true;
+  h.itemsPending = false;
+  h.itemsError = false;
+});
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => { resolve = res; });
+  return { promise, resolve };
+}
+
+function Harness({ tick = 0 }: { tick?: number }) {
+  return <MemoryRouter><SettingsSaveProvider administration><ClearanceSettings data-tick={tick} /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>;
+}
 it('stages an item and retains it on failure for retry', async () => {
  h.create.mockReset().mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce(undefined);
  render(<MemoryRouter><SettingsSaveProvider administration><ClearanceSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
@@ -43,4 +65,67 @@ it('hides item editing for a restricted role', () => {
  expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument();
  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
  h.allowed = true;
+});
+
+it('stops queued checklist writes when permission is lost mid-save and preserves remaining drafts', async () => {
+ const first = deferred();
+ h.create.mockImplementationOnce(() => first.promise).mockResolvedValue(undefined);
+ const view = render(<Harness />);
+ const add = async (name: string) => {
+  await userEvent.type(screen.getAllByLabelText('Item name').at(-1)!, name);
+  await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+ };
+ await add('First');
+ await add('Second');
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+
+ h.allowed = false;
+ view.rerender(<Harness tick={1} />);
+ first.resolve();
+
+ expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+ expect(h.create).toHaveBeenCalledTimes(1);
+ expect(h.create.mock.calls[0][0].name).toBe('First');
+ expect(screen.getByRole('status')).toBeVisible();
+ expect(screen.getByDisplayValue('Second')).toBeInTheDocument();
+ expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+ expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+});
+
+it('stops queued checklist writes when list readiness is lost mid-save', async () => {
+ const first = deferred();
+ h.create.mockImplementationOnce(() => first.promise).mockResolvedValue(undefined);
+ const view = render(<Harness />);
+ const add = async (name: string) => {
+  await userEvent.type(screen.getAllByLabelText('Item name').at(-1)!, name);
+  await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+ };
+ await add('First');
+ await add('Second');
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+
+ h.itemsError = true;
+ view.rerender(<Harness tick={1} />);
+ first.resolve();
+
+ expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+ expect(h.create).toHaveBeenCalledTimes(1);
+ expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+ expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+});
+
+it('preserves a held checklist draft when permission is lost before save and allows reset', async () => {
+ const view = render(<Harness />);
+ await userEvent.type(screen.getByLabelText('Item name'), 'Induction');
+ h.allowed = false;
+ view.rerender(<Harness tick={1} />);
+
+ expect(screen.getByRole('status')).toBeVisible();
+ expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+ expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+ await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+ expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+ expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });

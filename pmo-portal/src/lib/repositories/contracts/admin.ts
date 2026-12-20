@@ -110,14 +110,14 @@ export interface OrgSettingsRepository {
   /** Admin-only: set the PMO project-number pattern; the system default normalizes to null. */
   setProjectNumberPattern(value: string | null): Promise<void>;
   getWithholdingAccounts(): Promise<OrgWithholdingAccounts>;
-  setWithholdingAccounts(input: OrgWithholdingAccounts): Promise<void>;
+  setWithholdingAccounts(input: OrgWithholdingAccounts, expected: OrgWithholdingAccounts): Promise<void>;
   /** #876 slice 2: the ERPNext accounts a vendor bill's entered VAT / PPh post to (Admin writes). */
   getVendorTaxAccounts(): Promise<OrgVendorTaxAccounts>;
-  setVendorTaxAccounts(input: OrgVendorTaxAccounts): Promise<void>;
+  setVendorTaxAccounts(input: OrgVendorTaxAccounts, expected: OrgVendorTaxAccounts): Promise<void>;
   getDownPaymentItem(): Promise<string | null>;
   getProcurementGates(): Promise<ProcurementGates>;
   setProcurementGates(patch: Partial<ProcurementGates>): Promise<ProcurementGates>;
-  setDownPaymentItem(item: string | null): Promise<void>;
+  setDownPaymentItem(item: string | null, expected: string | null): Promise<void>;
   getProjectClassificationOptions(): Promise<ProjectClassificationOptions>;
   setProjectClassificationOptions(options: ProjectClassificationOptions): Promise<void>;
   /** The org's pre-selection for a NEW row's tax treatment; null when it cannot be read. */

@@ -54,6 +54,9 @@ export interface ThreeWayMatchSettings {
   amountTolerancePct: string;
 }
 
+export type ThreeWayMatchSettingsWrite = { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number };
+export type GuardedThreeWayMatchSettingsWrite = ThreeWayMatchSettingsWrite & { expected: ThreeWayMatchSettings | null };
+
 const STATUSES: readonly BillMatchStatus[] = ['not_applicable', 'matched', 'held', 'exception_approved'];
 const text = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
@@ -120,6 +123,20 @@ export async function getThreeWayMatchSettings(): Promise<ThreeWayMatchSettings 
 export async function setThreeWayMatchSettings(input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }): Promise<ThreeWayMatchSettings> {
   const { data, error } = await rpc('set_three_way_match_settings', {
     p_enabled: input.enabled, p_quantity_tolerance_pct: input.quantityTolerancePct, p_amount_tolerance_pct: input.amountTolerancePct,
+  });
+  if (error) fail(error);
+  const r = data as Record<string, unknown>;
+  return { enabled: r.enabled === true, quantityTolerancePct: String(r.quantity_tolerance_pct), amountTolerancePct: String(r.amount_tolerance_pct) };
+}
+
+/** Save only if the persisted settings still match the snapshot read by the editor. */
+export async function setThreeWayMatchSettingsGuarded(input: GuardedThreeWayMatchSettingsWrite): Promise<ThreeWayMatchSettings> {
+  const expected = input.expected;
+  const { data, error } = await rpc('set_three_way_match_settings_guarded', {
+    p_enabled: input.enabled, p_quantity_tolerance_pct: input.quantityTolerancePct, p_amount_tolerance_pct: input.amountTolerancePct,
+    p_expected: expected === null ? null : {
+      enabled: expected.enabled, quantity_tolerance_pct: expected.quantityTolerancePct, amount_tolerance_pct: expected.amountTolerancePct,
+    },
   });
   if (error) fail(error);
   const r = data as Record<string, unknown>;

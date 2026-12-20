@@ -1,3 +1,4 @@
+import { sameIntervals, type LabourDrafts } from './useLabourDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,15 +20,23 @@ import { formatDay } from '@/src/lib/format';
  * The 1720 actions and RLS are the authority (ADR-0016); `canManage` only hides what would be refused. A change that
  * would re-cost a day already costed is refused by the database and explained from the refusals catalogue.
  */
-interface Props { classes: LabourClass[]; canManage: boolean }
+interface Props { classes: LabourClass[]; canManage: boolean; draft?: LabourDrafts; query?: ReturnType<typeof useLabourClassAssignments> }
 
-export default function LabourClassAssignments({ classes, canManage }: Props) {
+export default function LabourClassAssignments({ classes, canManage, draft, query }: Props) {
   const { t } = useTranslation('administration');
   const { toast } = useToast();
   const refusal = useRefusalText();
-  const listQ = useLabourClassAssignments();
+  const ownQuery = useLabourClassAssignments(!query);
+  const listQ = query ?? ownQuery;
+  const shared = draft?.shared;
+  const blocked = (key: string) => draft?.saving || draft?.drafts.has('enabled') || draft?.drafts.has(key);
+  const describeError = (error: unknown) => {
+    const r = refusal(error);
+    return r.detail || r.headline;
+  };
   const m = useLabourCostMutations();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<LabourClassAssignment[] | null>(null);
+  const [observed, setObserved] = useState<LabourClassAssignment[]>([]);
   const [endFor, setEndFor] = useState<LabourClassAssignment | null>(null);
   const [endDate, setEndDate] = useState('');
   const [archiveFor, setArchiveFor] = useState<LabourClassAssignment | null>(null);
@@ -40,7 +49,7 @@ export default function LabourClassAssignments({ classes, canManage }: Props) {
   return <div className="space-y-2 pt-2">
     <div className="flex items-center justify-between gap-3">
       <h4 className="text-sm font-semibold">{title}</h4>
-      {canManage && live.length > 0 && <Button variant="outline" size="sm" onClick={() => setAdding(true)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
+      {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding(rows)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
     </div>
     <p className="text-sm text-muted-foreground">{t('labourCost.assignments.intro', 'People with no login are costed by their class: a class rate prices their approved attendance.')}</p>
     {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
@@ -60,31 +69,67 @@ export default function LabourClassAssignments({ classes, canManage }: Props) {
             <td className="py-2 pr-4">{className(r.classId)}</td>
             <td className="py-2 pr-4 tabular-nums">{formatDay(r.effectiveFrom)} – {r.effectiveTo ? formatDay(r.effectiveTo) : t('labourCost.open', 'open')}</td>
             {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
-              <Button variant="ghost" size="sm" aria-label={t('labourCost.assignments.endLabel', 'End {{name}}', { name })} onClick={() => { setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
-              <Button variant="ghost" size="sm" aria-label={t('labourCost.assignments.archiveLabel', 'Archive {{name}}', { name })} onClick={() => setArchiveFor(r)}>{t('labourCost.archive', 'Archive')}</Button>
+              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.endLabel', 'End {{name}}', { name })} onClick={() => { setObserved(rows); setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
+              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.archiveLabel', 'Archive {{name}}', { name })} onClick={() => { setObserved(rows); setArchiveFor(r); }}>{t('labourCost.archive', 'Archive')}</Button>
             </span></td>}
           </tr>;
         })}</tbody>
       </Table></div>}
 
-    {adding && <AssignmentFormModal classes={live} onClose={() => setAdding(false)}
-      onSave={async (input) => { await m.saveAssignment.mutateAsync(input); toast(t('labourCost.assignments.saved', 'Class assigned'), undefined, 'success'); setAdding(false); }} />}
+    {adding && <AssignmentFormModal shared={Boolean(shared)} classes={live} onClose={() => setAdding(null)}
+      onSave={async (input, name) => {
+        if (!canManage || draft?.saving) return;
+        if (shared) draft.stage('new-assignment', {
+          interval: { kind: 'assignment', subject: input.workerId, from: input.effectiveFrom, to: input.effectiveTo },
+          requiresClass: input.classId,
+          label: [t('labourCost.assignments.add', 'Assign a class'), name, className(input.classId), input.effectiveFrom].join(' · '),
+          current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
+            sameIntervals(adding, state.assignments, input, a => a.workerId === input.workerId) &&
+            !state.assignments.some(a => a.workerId === input.workerId && a.effectiveFrom === input.effectiveFrom),
+          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'save', input, observed: adding }), describeError,
+        });
+        else {
+          await m.saveAssignment.mutateAsync(input);
+          toast(t('labourCost.assignments.saved', 'Class assigned'), undefined, 'success');
+        }
+        setAdding(null);
+      }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.assignments.endTitle', 'End this class')} submitLabel={t('labourCost.end', 'End')}
       submitDisabled={!endDate || m.endAssignment.isPending} loading={m.endAssignment.isPending} dirty={false} submitError={null}
       onClose={() => setEndFor(null)}
-      onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate) return;
+      onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || draft?.saving) return;
+        if (shared) {
+          draft.stage('assignment:' + endFor.id, {
+            interval: { kind: 'assignment', subject: endFor.workerId, from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
+            label: [t('labourCost.end', 'End'), endFor.workerName, endDate].join(' · '),
+            current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(endFor)),
+            write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'end', row: endFor, endDate, observed }), describeError,
+          });
+          setEndFor(null);
+          return;
+        }
         m.endAssignment.mutate({ id: endFor.id, endDate }, { onSuccess: () => setEndFor(null), onError: fail }); }}>
       <DateField label={t('labourCost.assignments.lastDay', 'Last day in this class')} required value={endDate} min={endFor?.effectiveFrom} onChange={setEndDate} fullWidth />
     </EntityFormModal>
     <ConfirmDialog open={Boolean(archiveFor)} tone="default" title={t('labourCost.assignments.archiveTitle', 'Archive this class?')}
       description={t('labourCost.assignments.archiveDescription', 'It stops applying. A class that already costs approved days cannot be archived: end it instead.')}
       confirmLabel={t('labourCost.assignments.archiveConfirm', 'Archive class')} loading={m.archiveAssignment.isPending}
-      onConfirm={() => archiveFor && m.archiveAssignment.mutate(archiveFor.id, { onSuccess: () => setArchiveFor(null), onError: (e) => { setArchiveFor(null); fail(e); } })}
+      onConfirm={() => {
+        if (!archiveFor || !canManage || draft?.saving) return;
+        if (!shared) return m.archiveAssignment.mutate(archiveFor.id, { onSuccess: () => setArchiveFor(null), onError: (e) => { setArchiveFor(null); fail(e); } });
+        draft.stage('assignment:' + archiveFor.id, {
+          interval: { kind: 'assignment', subject: archiveFor.workerId, from: archiveFor.effectiveFrom, to: archiveFor.effectiveTo },
+          label: [t('labourCost.assignments.archiveConfirm', 'Archive class'), archiveFor.workerName, archiveFor.effectiveFrom].join(' · '),
+          current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(archiveFor)),
+          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'archive', row: archiveFor, observed }), describeError,
+        });
+        setArchiveFor(null);
+      }}
       onCancel={() => setArchiveFor(null)} />
   </div>;
 }
 
-const AssignmentFormModal: React.FC<{ classes: LabourClass[]; onClose: () => void; onSave: (i: { workerId: string; classId: string; effectiveFrom: string; effectiveTo: string | null }) => Promise<void> }> = ({ classes, onClose, onSave }) => {
+const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; onClose: () => void; onSave: (i: { workerId: string; classId: string; effectiveFrom: string; effectiveTo: string | null }, name: string) => Promise<void> }> = ({ shared, classes, onClose, onSave }) => {
   const { t } = useTranslation('administration');
   const refusal = useRefusalText();
   const peopleQ = usePeopleWithoutLogin();
@@ -96,10 +141,10 @@ const AssignmentFormModal: React.FC<{ classes: LabourClass[]; onClose: () => voi
   const options = useMemo(() => (peopleQ.data ?? []).map((p) => ({ value: p.id, label: p.name, sub: p.code })), [peopleQ.data]);
   const input = { workerId: workerId ?? '', classId, effectiveFrom: from, effectiveTo: to || null };
   const problem = validateAssignmentInput(input);
-  return <EntityFormModal open title={t('labourCost.assignments.add', 'Assign a class')} submitLabel={t('labourCost.save', 'Save')}
+  return <EntityFormModal open title={t('labourCost.assignments.add', 'Assign a class')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')}
     submitDisabled={problem !== null} dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
     onSubmit={(e) => { e.preventDefault(); if (problem) return; setErr(null);
-      onSave(input).catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
+      onSave(input, options.find(o => o.value === workerId)?.label ?? '').catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
     <FormGrid>
       <Combobox searchSurface="person-picker" module="administration" label={t('labourCost.assignments.person', 'Person')} value={workerId} required
         selectedOption={options.find((o) => o.value === workerId) ?? null}

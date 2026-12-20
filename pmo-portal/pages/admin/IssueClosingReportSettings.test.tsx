@@ -83,6 +83,58 @@ describe('IssueClosingReportSettings (AC-CTR-006, AC-CTR-007)', () => {
     ];
   });
 
+  async function shared() {
+    const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+    render(<ToastProvider><SettingsSaveProvider><IssueClosingReportSettingsComp /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+    return userEvent.setup();
+  }
+
+  it('resets the grouping, an addition and a deletion without writes', async () => {
+    const user = await shared();
+    await user.selectOptions(screen.getByLabelText('Default grouping'), 'department_groups');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.type(screen.getByLabelText('Department name'), 'Site{Enter}');
+    expect(updateSettingsMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(removeGroupMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(saveGroupMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Site')).toBeInTheDocument();
+    expect(screen.queryByText('HSE & Safety')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByLabelText('Default grouping')).toHaveValue('type');
+    expect(screen.getByText('HSE & Safety')).toBeInTheDocument();
+    expect(screen.queryByText('Site')).toBeNull();
+  });
+
+  it('keeps a failed department draft and never deletes before its replacement succeeds', async () => {
+    const user = await shared();
+    saveGroupMutation.mutateAsync.mockRejectedValueOnce(new Error('Group failed'));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.type(screen.getByLabelText('Department name'), 'Operations');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Group failed')).toBeInTheDocument();
+    expect(removeGroupMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Operations')).toBeInTheDocument();
+    removeGroupMutation.mutateAsync.mockRejectedValueOnce(new Error('Delete failed'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Delete failed')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saveGroupMutation.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(removeGroupMutation.mutateAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves an unfinished edit and preserves the group identity and type list', async () => {
+    const user = await shared();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(screen.getAllByLabelText(/Issue types/)[0], ', Weather');
+    await user.selectOptions(screen.getByLabelText('Default grouping'), 'department_groups');
+    expect(saveGroupMutation.mutateAsync).not.toHaveBeenCalled();
+    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
+    expect(saveGroupMutation.mutateAsync).toHaveBeenCalledWith({
+      id: 'g1', name: 'HSE & Safety', issue_types: ['Near Miss', 'Injury', 'Weather'],
+    });
+    expect(updateSettingsMutation.mutateAsync).toHaveBeenCalledWith({ grouping_mode: 'department_groups' });
+  });
+
   it('renders nothing when user has no permission', () => {
     mockCanManage = false;
     renderSettings();

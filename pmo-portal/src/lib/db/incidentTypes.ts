@@ -1,3 +1,4 @@
+import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
@@ -34,3 +35,6 @@ export async function setIncidentTypeArchived(id: string, archived: boolean): Pr
   const { error } = await supabase.from('incident_types').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id);
   if (error) fail(error);
 }
+
+export const conditionalUpdateIncidentType = (expected: ListPreimage, patch: ListPatch) =>
+  conditionalListWrite('incident_types', expected, patch);

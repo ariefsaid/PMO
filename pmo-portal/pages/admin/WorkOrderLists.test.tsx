@@ -7,13 +7,13 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** #2668 AC-WAG-009: an Admin adds, renames and archives the organisation's work-order areas and groups. */
 const h = vi.hoisted(() => ({
-  role: 'Admin' as string,
+  role: 'Admin' as string, fetching: false,
   rows: { area: [{ id: 'a1', code: 'N1', name: 'North', archived_at: null }, { id: 'a2', code: 'OLD', name: 'Retired', archived_at: '2026-01-01' }], group: [] } as Record<string, Array<{ id: string; code: string; name: string; archived_at: string | null }>>,
   create: vi.fn(), update: vi.fn(), archive: vi.fn(),
 }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({
   WORK_ORDER_LISTS_KEY: 'work-order-lists',
-  useWorkOrderListEntries: (kind: string) => ({ data: h.rows[kind], isError: false, refetch: vi.fn() }),
+  useWorkOrderListEntries: (kind: string) => ({ data: h.rows[kind], isFetching: h.fetching, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/lib/repositories/workOrderLists', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/lib/repositories/workOrderLists')>()),
@@ -113,4 +113,40 @@ it('holds list changes until the shared save and retains refused rows for retry'
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
   expect(h.update).toHaveBeenCalledTimes(2);
+});
+
+it('continues a queued group edit during the area refresh while retaining both cached lists', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient();
+  const view = () => <MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><WorkOrderLists /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>;
+  const { rerender } = render(view());
+  const user = userEvent.setup();
+  for (const kind of ['areas', 'groups']) {
+    await user.click(within(screen.getByRole('region', { name: 'Work order ' + kind })).getByRole('button', { name: 'Add' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/Code/), 'S1');
+    await user.type(dialog.getByLabelText(/Name/), 'South');
+    await user.click(dialog.getByRole('button', { name: 'Add' }));
+  }
+  let finish!: () => void;
+  h.create.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  try {
+    h.fetching = true;
+    rerender(view());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    h.fetching = false;
+    rerender(view());
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.create).toHaveBeenCalledTimes(1);
+    h.fetching = true;
+    rerender(view());
+    finish();
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(2));
+    expect(h.create.mock.calls.map(call => call[0])).toEqual(['area', 'group']);
+  } finally {
+    h.fetching = false;
+  }
 });

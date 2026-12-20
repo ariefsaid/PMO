@@ -1,3 +1,4 @@
+import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import type {
   RosterWorker, SafetyChecklistAnswer, SafetyDay, SafetyDayDetail, SafetyDetailKind, SafetyDetailRow, SafetyFitnessCheck,
   SafetyListItem, SafetyListKind, SafetyWorkOrderDay,
@@ -6,6 +7,7 @@ import type { SafetySummary, SafetyTargets } from '@/src/lib/safetyDay';
 
 /** #2596 daily safety records seam (ADR-0017). org_id never leaves the server; the database refuses what the UI hides. */
 export interface SafetyDayRepository {
+  conditionalUpdateListItem(expected: ListPreimage, patch: ListPatch): Promise<ListPreimage>;
   isEnabled(): Promise<boolean>;
   setEnabled(enabled: boolean): Promise<void>;
   listItems(kind: SafetyListKind, includeArchived?: boolean): Promise<SafetyListItem[]>;

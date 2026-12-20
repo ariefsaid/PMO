@@ -46,7 +46,8 @@ test('JOB-F14 HR manager configures expiry recipients and warning days and the d
     await dialog.getByRole('checkbox', { name: 'Project Manager' }).check();
     await dialog.getByRole('button', { name: 'Save document type' }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
-    await expect(visibleToast(page, 'Document type saved')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 15_000 });
 
     const typeRow = section.getByRole('row', { name: new RegExp(typeName) }).or(section.getByRole('listitem').filter({ hasText: typeName }));
     await expect(typeRow).toBeVisible({ timeout: 15_000 });
@@ -56,8 +57,9 @@ test('JOB-F14 HR manager configures expiry recipients and warning days and the d
     // 2. HR manager updates the warning days to include targetDay and saves.
     const daysInput = section.locator('#document-warning-days');
     await daysInput.fill(nextDaysText);
-    await section.getByRole('button', { name: 'Save warning days' }).click();
-    await expect(visibleToast(page, 'Warning days saved')).toBeVisible({ timeout: 15_000 });
+    daysTouched = true;
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 15_000 });
     daysTouched = true;
 
     // 3. Seed a worker managed by the Construction Manager with that document expiring in targetDay days, then run warnings.

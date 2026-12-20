@@ -1,3 +1,4 @@
+import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
@@ -26,7 +27,9 @@ export function useIncidentTypeMutations() {
   ]);
   return {
     add: useMutation({ mutationFn: (label: string) => repositories.incidentType.add(label), onSuccess }),
-    rename: useMutation({ mutationFn: (v: { id: string; label: string }) => repositories.incidentType.rename(v.id, v.label), onSuccess }),
-    archive: useMutation({ mutationFn: (v: { id: string; archived: boolean }) => repositories.incidentType.setArchived(v.id, v.archived), onSuccess }),
+    updateItem: useMutation({
+      mutationFn: ({ expected, patch }: { expected: ListPreimage; patch: ListPatch }) => repositories.incidentType.conditionalUpdate(expected, patch),
+      onSettled: onSuccess,
+    }),
   };
 }
