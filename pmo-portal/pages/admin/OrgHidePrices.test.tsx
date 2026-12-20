@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 /** AC-010 (#2699) — Administration › Hide prices from requesters: one setting, off by default, Admin-only, English and Bahasa labels. */
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -55,4 +57,15 @@ it('AC-010 every label exists in English and Bahasa Indonesia', () => {
   const keys = Object.keys((en as { admin: { hidePrices: object } }).admin.hidePrices).sort();
   expect(keys.length).toBeGreaterThan(5);
   expect(Object.keys((id as { admin: { hidePrices: object } }).admin.hidePrices).sort()).toEqual(keys);
+});
+
+it('stages price visibility until the Admin saves', async () => {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><OrgHidePrices /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Hide prices from requesters' }));
+  expect(h.set).not.toHaveBeenCalled();
+  expect(screen.getByText('On')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.set).toHaveBeenCalledWith(true);
 });

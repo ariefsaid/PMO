@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 /** AC-SCS-011 (survey-cap-stop) — Administration › Claims over the claimable quantity: warn by default, Admin-only, English and Bahasa labels. */
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -59,4 +61,26 @@ it('AC-SCS-011 every label exists in English and Bahasa Indonesia', () => {
   const keys = Object.keys((en as { admin: { claimOverCap: object } }).admin.claimOverCap).sort();
   expect(keys.length).toBeGreaterThan(5);
   expect(Object.keys((id as { admin: { claimOverCap: object } }).admin.claimOverCap).sort()).toEqual(keys);
+});
+
+it('stages the switch, supports reset and keeps the draft for retry', async () => {
+  const user = userEvent.setup();
+  h.set.mockRejectedValueOnce(new Error('offline'));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+    <SettingsSaveProvider administration><OrgClaimOverCap /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const control = await screen.findByRole('switch');
+  await user.click(control);
+  expect(control).toBeChecked();
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(control).not.toBeChecked();
+  await user.click(control);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Some changes were not saved. Try again.');
+  expect(control).toBeChecked();
+  expect(h.set).toHaveBeenCalledWith('block');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
+  expect(h.set).toHaveBeenCalledTimes(2);
 });

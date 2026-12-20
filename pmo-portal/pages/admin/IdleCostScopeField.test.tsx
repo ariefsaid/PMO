@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -5,11 +7,11 @@ import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /** AC-IWR-012: the "Idle cost covers" choice lives in Administration › Modules › Billing extras (#2746 moved it there). */
-const h = vi.hoisted(() => ({ role: 'Admin' as string, on: true, scope: 'labour_average' as string, setScope: vi.fn() }));
+const h = vi.hoisted(() => ({ failed: false, retry: vi.fn(), role: 'Admin' as string, on: true, scope: 'labour_average' as string, setScope: vi.fn() }));
 vi.mock('@/src/hooks/useIdleCost', () => ({
   useIdleCostEnabled: () => ({ data: h.on, isError: false, refetch: vi.fn() }),
-  useIdleCostScope: () => ({ data: h.scope, isError: false, refetch: vi.fn() }),
-  useSetIdleCostScope: () => ({ isPending: false, mutate: h.setScope }),
+  useIdleCostScope: () => ({ data: h.scope, isError: h.failed, refetch: h.retry }),
+  useSetIdleCostScope: () => ({ isPending: false, mutate: h.setScope, mutateAsync: h.setScope, reset: vi.fn() }),
 }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
@@ -18,7 +20,7 @@ vi.mock('@/src/auth/usePermission', async () => {
 import IdleCostScopeField from './IdleCostScopeField';
 
 const setup = () => { render(<ToastProvider><IdleCostScopeField /></ToastProvider>); return userEvent.setup(); };
-beforeEach(() => { h.role = 'Admin'; h.on = true; h.setScope.mockReset(); h.scope = 'labour_average'; });
+beforeEach(() => { h.failed = false; h.role = 'Admin'; h.on = true; h.setScope.mockReset(); h.scope = 'labour_average'; });
 
 describe('idle cost covers field (AC-IWR-012)', () => {
   it('AC-IWR-012 Admin widens idle cost to people and equipment', async () => {
@@ -49,4 +51,29 @@ describe('idle cost covers field (AC-IWR-012)', () => {
     const { container } = render(<ToastProvider><IdleCostScopeField /></ToastProvider>);
     expect(container.querySelector('#idle-cost-scope')).toBeNull();
   });
+});
+
+it('stages the scope for Finance and preserves a failed draft', async () => {
+  h.role = 'Finance';
+  h.setScope.mockRejectedValueOnce(new Error('failed'));
+  render(<MemoryRouter><ToastProvider>
+    <SettingsSaveProvider administration><IdleCostScopeField /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></MemoryRouter>);
+  const field = screen.getByRole('combobox');
+  await userEvent.selectOptions(field, 'people_and_equipment');
+  expect(h.setScope).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('Some changes were not saved. Try again.');
+  expect(field).toHaveValue('people_and_equipment');
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(field).toHaveValue('labour_average');
+});
+
+it('blocks stale changes and offers retry when scope refresh fails', async () => {
+  h.failed = true;
+  const user = setup();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: /retry/i }));
+  expect(h.retry).toHaveBeenCalledTimes(1);
+  expect(h.setScope).not.toHaveBeenCalled();
 });

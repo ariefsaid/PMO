@@ -1,3 +1,6 @@
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
+import { fireEvent } from "@testing-library/react";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -99,4 +102,26 @@ it.each(['pending', 'failed'])('keeps switching off unsavable while the held cou
   await userEvent.click(await screen.findByRole('switch', { name: SWITCH }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
   expect(h.save).not.toHaveBeenCalled();
+});
+
+it('stages the match rule, protects Enter and keeps the held-bill check on the section save', async () => {
+  h.canManage = true;
+  h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  h.held.mockResolvedValue(3);
+  h.save.mockReset().mockResolvedValue({ enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = await screen.findByRole('switch', { name: SWITCH });
+  await userEvent.click(toggle);
+  expect(await screen.findByTestId('three-way-match-held-notice')).toHaveTextContent('3 bills');
+  fireEvent.submit(toggle.closest('form')!);
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(toggle).toBeChecked();
+  await userEvent.click(toggle);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+  expect(h.save).toHaveBeenCalledWith({ enabled: false, quantityTolerancePct: 5, amountTolerancePct: 2 });
 });

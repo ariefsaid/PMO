@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useState } from 'react';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import React, { useId, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -30,15 +31,13 @@ export default function OrgThreeWayMatch() {
   const query = useThreeWayMatchSettings();
   const save = useSaveThreeWayMatchSettings();
   const saved = query.data ?? null;
-  const [enabled, setEnabled] = useState(false);
-  const [quantity, setQuantity] = useState('0');
-  const [amount, setAmount] = useState('0');
+  const [draft, setDraft] = useState<{ enabled?: boolean; quantity?: string; amount?: string }>({});
   const [tried, setTried] = useState(false);
-  useEffect(() => {
-    setEnabled(saved?.enabled === true);
-    setQuantity(String(Number(saved?.quantityTolerancePct ?? 0)));
-    setAmount(String(Number(saved?.amountTolerancePct ?? 0)));
-  }, [saved?.enabled, saved?.quantityTolerancePct, saved?.amountTolerancePct]);
+  const enabled = draft.enabled ?? (saved?.enabled === true);
+  const quantity = draft.quantity ?? String(Number(saved?.quantityTolerancePct ?? 0));
+  const amount = draft.amount ?? String(Number(saved?.amountTolerancePct ?? 0));
+  const busy = useSettingsSaveBusy() || save.isPending;
+  const clearDraft = () => { setDraft({}); setTried(false); };
 
   const heldCount = useThreeWayMatchHeldCount(canManage && saved?.enabled === true);
   const switchingOff = saved?.enabled === true && !enabled;
@@ -52,12 +51,24 @@ export default function OrgThreeWayMatch() {
     '42501': t('procurement:threeWayMatchSettings.refusedRole', 'Only an Admin can change the three-way match.'),
   }) : null;
 
+  const shared = useSettingsSaveEntry(canManage ? {
+    dirty, busy: save.isPending,
+    invalid: query.isPending || query.isError || countUnavailable || qtyValue === null || amtValue === null,
+    reset: () => { clearDraft(); save.reset(); },
+    save: async () => {
+      if (qtyValue === null || amtValue === null || countUnavailable || query.isError || query.isPending) return;
+      await save.mutateAsync({ enabled, quantityTolerancePct: qtyValue, amountTolerancePct: amtValue });
+      clearDraft();
+    },
+  } : null);
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (shared || !canManage || busy) return;
     setTried(true);
     if (qtyValue === null || amtValue === null || countUnavailable) return;
     save.reset();
-    save.mutate({ enabled, quantityTolerancePct: qtyValue, amountTolerancePct: amtValue }, { onSuccess: () => setTried(false) });
+    save.mutate({ enabled, quantityTolerancePct: qtyValue, amountTolerancePct: amtValue }, { onSuccess: clearDraft });
   };
 
   return (
@@ -71,7 +82,7 @@ export default function OrgThreeWayMatch() {
           : (
             <form onSubmit={onSubmit} noValidate className="space-y-3">
               <label className={cn('flex min-h-11 items-start gap-3 py-1.5 text-control', canManage ? 'cursor-pointer' : 'cursor-default')}>
-                <Switch checked={enabled} onChange={setEnabled} labelledBy={labelId} disabled={!canManage || save.isPending} className="mt-0.5" />
+                <Switch checked={enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} labelledBy={labelId} disabled={!canManage || busy} className="mt-0.5" />
                 <span className="min-w-0">
                   <span id={labelId} className="block font-medium">{t('procurement:threeWayMatchSettings.switch', 'Check vendor bills against the order and receipts before payment')}</span>
                   <span className="block text-muted-foreground">{t('procurement:threeWayMatchSettings.switchHelp', 'Bills recorded before you switch this on are not matched.')}</span>
@@ -79,12 +90,12 @@ export default function OrgThreeWayMatch() {
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <NumberField id="twm-quantity-tolerance" label={t('procurement:threeWayMatchSettings.quantityTolerance', 'Quantity tolerance (%)')}
-                  value={quantity} onChange={setQuantity} disabled={!canManage || save.isPending}
-                  error={tried && qtyValue === null ? toleranceError : undefined}
+                  value={quantity} onChange={(quantity) => setDraft({ ...draft, quantity })} disabled={!canManage || busy}
+                  error={(tried || shared) && qtyValue === null ? toleranceError : undefined}
                   helper={t('procurement:threeWayMatchSettings.quantityHelp', 'How far billed quantity may exceed received or ordered quantity.')} />
                 <NumberField id="twm-amount-tolerance" label={t('procurement:threeWayMatchSettings.amountTolerance', 'Amount tolerance (%)')}
-                  value={amount} onChange={setAmount} disabled={!canManage || save.isPending}
-                  error={tried && amtValue === null ? toleranceError : undefined}
+                  value={amount} onChange={(amount) => setDraft({ ...draft, amount })} disabled={!canManage || busy}
+                  error={(tried || shared) && amtValue === null ? toleranceError : undefined}
                   helper={t('procurement:threeWayMatchSettings.amountHelp', 'How far a rate or the bill total may exceed the order.')} />
               </div>
               {switchingOff && (heldCount.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void heldCount.refetch()} /> : heldCount.isPending ? <ListState variant="loading" rows={1} /> : null)}
@@ -94,10 +105,10 @@ export default function OrgThreeWayMatch() {
                 </p>
               )}
               {canManage
-                ? <Button type="submit" variant="primary" disabled={!dirty || save.isPending || countUnavailable} loading={save.isPending}>{t('procurement:threeWayMatchSettings.save', 'Save')}</Button>
+                ? !shared && <Button type="submit" variant="primary" disabled={!dirty || save.isPending || countUnavailable} loading={save.isPending}>{t('procurement:threeWayMatchSettings.save', 'Save')}</Button>
                 : <AdminOnlyNotice className="text-control text-muted-foreground">{t('procurement:gates.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
               <p role="status" className="min-h-5 text-control text-muted-foreground">
-                {save.isSuccess && !dirty ? t('procurement:threeWayMatchSettings.saved', 'Saved') : ''}
+                {!shared && save.isSuccess && !dirty ? t('procurement:threeWayMatchSettings.saved', 'Saved') : ''}
               </p>
               {saveError && <FieldError>{saveError.detail || saveError.headline}</FieldError>}
             </form>

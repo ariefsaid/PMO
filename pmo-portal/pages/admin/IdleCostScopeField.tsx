@@ -1,3 +1,5 @@
+import { ListState } from '@/src/components/blocks/ListState';
+import { useSettingDraft } from '@/src/components/admin/useSettingDraft';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
@@ -23,13 +25,30 @@ export default function IdleCostScopeField() {
   const enabledQ = useIdleCostEnabled(canView);
   const scopeQ = useIdleCostScope(canView);
   const setScope = useSetIdleCostScope();
+  const setting = useSettingDraft<IdleCostScope>({
+    value: scopeQ.data, editable: canView && canManage && enabledQ.data === true,
+    readFailed: enabledQ.isError || scopeQ.isError, busy: setScope.isPending,
+    clearError: setScope.reset,
+    save: async (value) => {
+      try { await setScope.mutateAsync(value); }
+      catch (error) { reportError(error); throw error; }
+    },
+  });
   if (!canView) return null;
+  if (enabledQ.isError || (enabledQ.data === true && scopeQ.isError)) {
+    return <ListState variant="error" title={t('orgSwitch.loadError', "Couldn't load this setting")}
+      onRetry={() => { if (enabledQ.isError) void enabledQ.refetch(); else void scopeQ.refetch(); }} />;
+  }
   if (enabledQ.data !== true || scopeQ.data === undefined) return null;
   const refusals = { '42501': t('idleCost.adminOnly', 'Only an Admin or Finance can change this setting.') };
-  return <SelectField id="idle-cost-scope" label={t('idleCost.scope', 'Idle cost covers')} value={scopeQ.data}
-    disabled={!canManage || setScope.isPending}
+  const reportError = (error: unknown) => {
+    const c = classifyMutationError(error, refusals);
+    toast(c.headline, c.detail, 'warning');
+  };
+  return <SelectField id="idle-cost-scope" label={t('idleCost.scope', 'Idle cost covers')} value={setting.value ?? scopeQ.data}
+    disabled={setting.disabled}
     helper={t('idleCost.scopeHelper', 'People: idle hours times the crew present each day. Equipment: standby cost of rented equipment on days with idle time. Neither is added to direct cost.')}
-    onChange={(v) => setScope.mutate(v as IdleCostScope, { onError: (e) => { const c = classifyMutationError(e, refusals); toast(c.headline, c.detail, 'warning'); } })}
+    onChange={(v) => setting.shared ? setting.stage(v as IdleCostScope) : setScope.mutate(v as IdleCostScope, { onError: reportError })}
     options={[
       { value: 'labour_average', label: t('idleCost.scopeLabour', 'Idle hours at the average hourly cost') },
       { value: 'people_and_equipment', label: t('idleCost.scopePeopleEquipment', 'People present and rented equipment on standby') },
