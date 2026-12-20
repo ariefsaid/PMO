@@ -46,6 +46,16 @@ describe('SafetySummary', () => {
     expect(screen.getByTestId('safety-figures').firstElementChild).toHaveClass('min-[900px]:grid-cols-6', 'min-[900px]:[&>*:nth-child(n+7)]:col-span-3');
   });
 
+  it('places nonzero incident figures before the remaining figures in both views', () => {
+    const { unmount } = renderAt();
+    const order = () => Array.from(screen.getByTestId('safety-figures').querySelectorAll('[data-testid^="safety-figure-"]')).map((el) => el.getAttribute('data-testid'));
+    const expected = ['lostTimeIncidents', 'nearMisses', 'workedMinutes', 'safeMinutes', 'recordableIncidents', 'toolboxTalks', 'completeDays', 'daysWithoutRecord'].map((key) => `safety-figure-${key}`);
+    expect(order()).toEqual(expected);
+    unmount();
+    renderAt('/safety?view=client');
+    expect(order()).toEqual(expected);
+  });
+
   it('keeps a long hour figure on one line and its rows action below the figure', () => {
     h.summary = { ...base, safeMinutes: 105738720, daysWithoutRecord: 3001 };
     renderAt();
