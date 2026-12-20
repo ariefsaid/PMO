@@ -253,7 +253,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/sales-invoices/:invoiceId', chunks: [SalesInvoicesPage], namespaces: ['finance', 'status', 'commonPages'] },
     { path: '/sales-invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
     { path: '/incoming-payments/:receiptId', chunks: [IncomingPaymentsPage], namespaces: ['finance', 'status'] },
-    { path: '/incoming-payments', chunks: [PayablesPage], namespaces: ['finance', 'financeHub', 'status'] },
+    { path: '/incoming-payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages'] },
     { path: '/revenue-by-project', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
     { path: '/erp-purchases', chunks: [ErpPurchasesPage], namespaces: ['finance'] },
     { path: '/financial-statements', chunks: [FinancialStatementsPage], namespaces: ['finance'] },

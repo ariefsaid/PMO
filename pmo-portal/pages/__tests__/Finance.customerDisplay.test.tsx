@@ -121,14 +121,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The value of the 'Customer' export cell for the row whose first column equals `n`. */
-async function customerExportFor(firstCol: string, firstHeader: string) {
+/** Read the company name from the exported invoice or payment row. */
+async function customerExportFor(firstCol: string, firstHeader: string, companyHeader: 'Customer' | 'Client') {
   await waitFor(() => expect(hoisted.captured).toHaveLength(1));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(hoisted.captured[0]);
   const ws = wb.worksheets[0];
   const headers = (ws.getRow(1).values as unknown[]).slice(1) as string[];
-  const custCol = headers.indexOf('Customer') + 1;
+  const custCol = headers.indexOf(companyHeader) + 1;
+  expect(custCol).toBeGreaterThan(0);
   const idCol = headers.indexOf(firstHeader) + 1;
   expect(idCol).toBeGreaterThan(0);
   let rowNum = 0;
@@ -170,8 +171,8 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /export & import/i }));
     await user.click(await screen.findByRole('button', { name: /^export$/i }));
-    expect(await customerExportFor('SI-0001', 'Invoice #')).toBe('Acme Energy');
-    expect(await customerExportFor('SI-0002', 'Invoice #')).toBe('Borealis Marine');
+    expect(await customerExportFor('SI-0001', 'Invoice #', 'Customer')).toBe('Acme Energy');
+    expect(await customerExportFor('SI-0002', 'Invoice #', 'Customer')).toBe('Borealis Marine');
   });
 
   it('AC-FIN-001: Incoming Payments shows the company name, searches it, and exports it — never the UUID', async () => {
@@ -199,8 +200,8 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /export & import/i }));
     await user.click(await screen.findByRole('button', { name: /^export$/i }));
-    expect(await customerExportFor('PAY-0001', 'Payment #')).toBe('Acme Energy');
-    expect(await customerExportFor('PAY-0002', 'Payment #')).toBe('Borealis Marine');
+    expect(await customerExportFor('PAY-0001', 'Payment #', 'Client')).toBe('Acme Energy');
+    expect(await customerExportFor('PAY-0002', 'Payment #', 'Client')).toBe('Borealis Marine');
   });
 
   it('AC-FIN-001: a row with no resolved customer shows a dash, not the UUID, in both lists', () => {
