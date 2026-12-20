@@ -169,7 +169,7 @@ it('retries a failed relabel using the preimage captured when removal was staged
 
 it('reconciles a relabel committed before its response was lost', async () => {
   s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
-  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'New' }]; throw new Error('offline'); });
+  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'New' }]; throw new TypeError('Failed to fetch'); });
   render(dateSection());
   await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
   const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
@@ -197,7 +197,7 @@ it('sends the staged preimage when removing a date changed elsewhere', async () 
 
 it('keeps a conflicting relabel draft until reset reveals the refreshed row', async () => {
   s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
-  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'Other' }]; throw new Error('offline'); });
+  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'Other' }]; throw new TypeError('Failed to fetch'); });
   render(dateSection());
   await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
   const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
@@ -211,4 +211,60 @@ it('keeps a conflicting relabel draft until reset reveals the refreshed row', as
   expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
   expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('Other');
+});
+
+
+it.each(['WDT_ROLE', 'WDT_OFF', 'WDT_LABEL', 'WDT_DATE', 'WDT_STALE'])('keeps a refused replacement draft for %s even when the target exists', async code => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'New' }]; throw Object.assign(new Error(code), { code: 'P0001' }); });
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await userEvent.click((await screen.findByRole('dialog')).querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.getByText('Some changes were not saved. Try again.')).toBeVisible());
+  expect(s.refetch).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeVisible();
+});
+
+it('reconciles a standalone removal whose response was lost', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.remove.mockImplementationOnce(async () => { s.list = []; throw new TypeError('Failed to fetch'); });
+  render(<NonWorkingDatesCard />);
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await userEvent.click((await screen.findByRole('dialog')).querySelector('button:last-of-type') as HTMLElement);
+  await waitFor(() => expect(s.refetch).toHaveBeenCalled());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('reports when a date disappears before shared removal is confirmed', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  const { rerender } = render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  s.list = [];
+  rerender(dateSection());
+  await userEvent.click((await screen.findByRole('dialog')).querySelector('button:last-of-type') as HTMLElement);
+  expect(screen.getByRole('alert')).toHaveTextContent('changed');
+});
+
+it('reports a changed row after an ambiguous standalone removal', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.remove.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'Other' }]; throw new TypeError('Failed to fetch'); });
+  render(<NonWorkingDatesCard />);
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await userEvent.click((await screen.findByRole('dialog')).querySelector('button:last-of-type') as HTMLElement);
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('changed'));
+});
+
+it('reconciles a staged removal whose response was lost', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.remove.mockImplementationOnce(async () => { s.list = []; throw new TypeError('Failed to fetch'); });
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await userEvent.click((await screen.findByRole('dialog')).querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(s.refetch).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
 });

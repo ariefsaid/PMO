@@ -107,6 +107,7 @@
     "total": "Total ({{currency}}, $t(common:terms.clientWorkOrder) yang punya target)"
   },
   "nonWorking": {
+    "changed": "Tanggal tidak bekerja telah berubah; muat ulang dan coba lagi.",
     "unavailable": "Tanggal libur tidak tersedia. Atur ulang untuk membuang perubahan atau tunggu hingga akses kembali.",
     "duplicate": "Tanggal ini sudah ada dalam daftar.",
     "stage": "Tambahkan tanggal ke daftar atau kosongkan kedua kolom sebelum menyimpan.",

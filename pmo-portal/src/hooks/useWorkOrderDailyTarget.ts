@@ -29,7 +29,7 @@ export function useNonWorkingDateMutations() {
   ]);
   return {
     add: useMutation({ mutationFn: (v: { date: string; label: string }) => repo.addNonWorkingDate(v.date, v.label), onSuccess: invalidate }),
-    replace: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string; label: string }) => repo.replaceNonWorkingDate(v.date, v.oldLabel, v.createdAt, v.label), onSuccess: invalidate }),
+    replace: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string; label: string }) => repo.replaceNonWorkingDate(v.date, v.oldLabel, v.createdAt, v.label), onSettled: invalidate }),
     remove: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string }) => repo.removeNonWorkingDate(v.date, v.oldLabel, v.createdAt), onSettled: invalidate }),
   };
 }
