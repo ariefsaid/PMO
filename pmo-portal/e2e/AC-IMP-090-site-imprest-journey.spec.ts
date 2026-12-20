@@ -484,6 +484,8 @@ test('AC-IMP-090 the senior approver rejects a claim from the decision queue wit
   const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('textbox').fill('Please clarify the receipt');
   await dialog.getByRole('button', { name: /^(Reject|Tolak)$/ }).click();
+  // The modal hides the queue from role queries while the mutation is pending.
+  await expect(dialog).not.toBeVisible({ timeout: 15_000 });
   await expect(row).not.toBeVisible({ timeout: 15_000 });
   const result = need('rejected claim', await admin!.from('expense_claims').select('status, rejection_notes').eq('id', claimId).single());
   expect(result.status).toBe('Rejected');

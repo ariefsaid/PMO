@@ -430,13 +430,9 @@ it('C9 the site-cash approval link opens its float record', async () => {
 // ---------------------------------------------------------------------------
 
 describe('Approvals desktop bulk actions (AC-912)', () => {
-  // S-18/UX-061 (journey step updated, deliberate UX change): the bulk trigger no longer reads the
-  // ambiguous "Select" — it names what it selects, and the toolbar that opens states the eligible
-  // count/scope (asserted in the UX-061 describe below). The selection goal-oracle is unchanged.
-  it('AC-912: Select items reveals labelled desktop checkboxes while preserving the selected preview', async () => {
+  it('AC-912: the queue shows labelled desktop checkboxes while preserving the selected preview', async () => {
     queryState.data = desktopSheets;
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
     expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Erin Analyst.*Week of 8 Jun/i })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: /Approval preview/i })).getByText('Dave Engineer')).toBeInTheDocument();
@@ -446,7 +442,6 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
     queryState.data = desktopSheets;
     approveMutation.mutateAsync = vi.fn(() => Promise.resolve());
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Erin Analyst.*Week of 8 Jun/i }));
     await userEvent.click(screen.getByRole('button', { name: /Approve 2/i }));
@@ -457,36 +452,33 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
     expect(await findToastAnnouncement('status', /2 approved/i)).toBeInTheDocument();
   });
 
-  it('AC-912: scope=all select-all selects only timesheets, never the procurement row', async () => {
+  it('AC-912: scope=all selects both eligible kinds', async () => {
     queryState.data = desktopSheets;
     procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
     renderPage('all');
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     expect(screen.getByRole('button', { name: /Structural steel/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all approvable weeks' }));
-    expect(screen.getByRole('button', { name: /Approve 3/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible items' }));
+    expect(screen.getByRole('checkbox', { name: /select structural steel/i })).toBeChecked();
+    expect(screen.getByRole('button', { name: /Approve 4 items/i })).toBeEnabled();
   });
 
-  it('AC-912: empty and procurement-only desktop queues hide Select items', () => {
+  it('AC-912: empty and procurement-only scopes have no timesheet selection', () => {
     queryState.data = [];
     renderPage();
-    expect(screen.queryByRole('button', { name: /^select timesheets$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /select Dave Engineer/i })).not.toBeInTheDocument();
 
     queryState.data = desktopSheets;
     procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
     renderPage('procurement');
-    expect(screen.queryByRole('button', { name: /^select timesheets$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /select Dave Engineer/i })).not.toBeInTheDocument();
   });
 
-  // ── S-18 / UX-061 — the bulk trigger names what it selects, and selection mode opens with the
-  // eligible count/scope stated, so the owner never clicks to find out what "Select" would do. ──
-  describe('S-18 UX-061: Select names its scope and selection mode states the eligible count', () => {
-    it('entering selection mode announces how many of the queued sheets can be bulk-approved', async () => {
+  describe('S-18 UX-061: the header shows eligibility before selection', () => {
+    it('the header shows how many of the queued sheets can be bulk-approved', async () => {
       queryState.data = desktopSheets; // 3 Submitted sheets, all approvable
       renderPage();
-      await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-      expect(screen.getByText(/all 3 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+      expect(screen.getByText(/^3 eligible$/i)).toBeInTheDocument();
     });
 
     it('a sheet that is no longer approvable narrows the announced eligible count, and its checkbox never appears', async () => {
@@ -496,8 +488,7 @@ describe('Approvals desktop bulk actions (AC-912)', () => {
         { ...desktopSheets[1], status: 'Approved' },
       ];
       renderPage();
-      await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-      expect(screen.getByText(/1 of 2 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+      expect(screen.getByText(/^1 eligible$/i)).toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
       expect(screen.queryByRole('checkbox', { name: /Erin Analyst/i })).not.toBeInTheDocument();
     });
@@ -513,10 +504,9 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ];
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
     const roof = screen.getByRole('checkbox', { name: /select roof package/i });
     const hvac = screen.getByRole('checkbox', { name: /select hvac package/i });
-    const selectAll = screen.getByRole('checkbox', { name: /select all purchase requests/i });
+    const selectAll = screen.getByRole('checkbox', { name: /select all eligible items/i });
     await userEvent.click(roof);
     expect(roof).toBeChecked();
     expect(hvac).not.toBeChecked();
@@ -528,7 +518,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     await userEvent.click(selectAll);
     expect(roof).not.toBeChecked();
     expect(hvac).not.toBeChecked();
-    expect(screen.getByRole('button', { name: /approve 0/i })).toBeDisabled();
+    expect(screen.queryByRole('group', { name: 'Bulk approve' })).not.toBeInTheDocument();
   });
 
   it('AC-1578: approves every selected purchase and reports the all-success result', async () => {
@@ -538,8 +528,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ];
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
@@ -559,8 +548,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     ));
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 2/i }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Roof package');
@@ -582,8 +570,7 @@ describe('Approvals procurement bulk approval (AC-1578)', () => {
     procurementTransition.mutateAsync = vi.fn(() => Promise.reject(new Error('not authorized for this approval route')));
     renderPage('procurement');
 
-    await userEvent.click(screen.getByRole('button', { name: /select purchases/i }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all purchase requests/i }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all eligible items/i }));
     await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
@@ -614,12 +601,10 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     expect(screen.queryByText(/team approvals queue/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/procurement awaiting you/i)).not.toBeInTheDocument();
 
-    // The same preview region as desktop. FN4: below the list on a phone it previews only what the person picked, so its
-    // decision buttons never belong to an item they did not choose.
-    const preview = screen.getByTestId('approvals-preview-region');
-    expect(within(preview).queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
-    expect(within(preview).getByText('Pick an item above to see it and decide.')).toBeInTheDocument();
+    expect(screen.queryByTestId('approvals-preview-region')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
     await userEvent.click(within(queue).getByRole('button', { name: /Structural steel/i }));
+    const preview = screen.getByTestId('approvals-preview-region');
     expect(within(preview).getByRole('heading', { name: /Structural steel/i })).toBeInTheDocument();
   });
 
@@ -631,16 +616,21 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     await userEvent.click(screen.getByRole('button', { name: /Dave Engineer/i }));
     const preview = screen.getByTestId('approvals-preview-region');
     expect(within(preview).getByText('Dave Engineer')).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /approve/i })).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /return/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^approve$/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i })).toBeInTheDocument();
   });
 
-  it('the shared bulk Select grammar works at phone width too', async () => {
+  it('shows the eligible count and supports selecting and clearing on a phone', async () => {
     queryState.data = desktopSheets;
     renderPage('timesheets', false);
-    await userEvent.click(screen.getByRole('button', { name: /^select timesheets$/i }));
-    expect(screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i })).toBeInTheDocument();
-    expect(screen.getByText(/all 3 timesheets in this queue can be approved together/i)).toBeInTheDocument();
+    const week = screen.getByRole('checkbox', { name: /Dave Engineer.*Week of 1 Jun/i });
+    expect(screen.getByText(/^3 eligible$/i)).toBeInTheDocument();
+    await userEvent.click(week);
+    expect(week).toBeChecked();
+    const bar = screen.getByRole('group', { name: 'Bulk approve' });
+    expect(within(bar).getByText(/1 selected/)).toBeVisible();
+    await userEvent.click(within(bar).getByRole('button', { name: 'Clear' }));
+    expect(week).not.toBeChecked();
   });
 });
 
@@ -695,10 +685,10 @@ describe('Approvals page actions', () => {
     queryState.data = submittedSheets;
     renderPage();
 
-    const preview = screen.getByRole('region', { name: /Approval preview/i });
-    const approveBtn = within(preview).getByRole('button', { name: /approve/i });
+    expect(screen.getByRole('region', { name: /Approval preview/i })).toHaveTextContent('Dave Engineer');
+    const approveBtn = within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^approve$/i });
     // "Return" is the IA-3 label for the reject transition (sends the week back).
-    const returnBtn = within(preview).getByRole('button', { name: /return/i });
+    const returnBtn = within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i });
     expect(approveBtn).toBeInTheDocument();
     expect(returnBtn).toBeInTheDocument();
 
@@ -722,8 +712,8 @@ describe('Approvals page actions', () => {
     queryState.data = submittedSheets;
     renderPage();
 
-    const preview = screen.getByRole('region', { name: /Approval preview/i });
-    await userEvent.click(within(preview).getByRole('button', { name: /return/i }));
+    expect(screen.getByRole('region', { name: /Approval preview/i })).toHaveTextContent('Dave Engineer');
+    await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: /^return$/i }));
     expect(rejectMutation.mutateAsync).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: /^Return$/i });
