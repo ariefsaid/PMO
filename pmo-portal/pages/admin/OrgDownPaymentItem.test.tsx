@@ -1,6 +1,8 @@
+import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -134,4 +136,43 @@ it('AC-S11-004 retains an item draft when the saved setting changes remotely', a
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Reload saved values' }));
   expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REMOTE-ADVANCE');
+});
+
+function renderAccounting() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider>
+    <MemoryRouter><SettingsSaveProvider administration><OrgDownPaymentItem /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>
+  </ToastProvider></QueryClientProvider>);
+  return client;
+}
+
+it('stages clearing the item, prevents implicit submit and keeps the failed change for retry', async () => {
+  h.get.mockResolvedValue('LEGACY');
+  h.set.mockRejectedValueOnce(new Error('Could not change item'));
+  renderAccounting();
+  const user = userEvent.setup();
+  const field = await screen.findByRole('combobox', { name: 'Down payment item' });
+  await user.click(screen.getByRole('button', { name: 'Clear item' }));
+  expect(screen.queryByRole('button', { name: 'Save item' })).not.toBeInTheDocument();
+  fireEvent.submit(field.closest('form')!);
+  expect(h.set).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByText('Could not change item')).toBeVisible();
+  h.get.mockResolvedValue(null);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  expect(h.set.mock.calls).toEqual([[null], [null]]);
+});
+
+it('prevents overwriting a refreshed item and resets to the latest value', async () => {
+  h.get.mockResolvedValue('LEGACY');
+  const client = renderAccounting();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Clear item' }));
+  client.setQueryData(['org-down-payment-item', 'fixture-org'], 'REPLACEMENT');
+  expect(await screen.findByText(/The saved item changed/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByRole('combobox', { name: 'Down payment item' })).toHaveTextContent('REPLACEMENT');
+  expect(h.set).not.toHaveBeenCalled();
 });
