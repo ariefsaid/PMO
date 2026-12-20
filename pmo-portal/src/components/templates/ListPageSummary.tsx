@@ -7,7 +7,14 @@ import type { Tone } from '@/src/components/blocks/tone';
 import { ListFigureBand, type ListBandItem } from './ListFigureBand';
 import { type FigureCardProps } from '@/src/components/blocks/FigureCard';
 
-export interface ListSummaryFigure {
+/** The failed-read state a figure can carry: label kept, no number, one Retry (E09-REQ-27). */
+export interface ListSummaryError {
+  error?: boolean;
+  onRetry?: () => void;
+  retrying?: boolean;
+}
+
+export interface ListSummaryFigure extends ListSummaryError {
   key: string;
   label: string;
   value: React.ReactNode;
@@ -35,7 +42,7 @@ export interface ListSummaryConfig {
   tilesLabel?: string;
   tilesTestId?: string;
   /** Position / KPI figures rendered alongside or below exceptions. */
-  figures?: StatTile[];
+  figures?: (StatTile & ListSummaryError)[];
   /** Retained for callers; the band wraps into two columns on narrow screens. */
   collapsibleOnPhone?: boolean;
   summaryLabel?: string;
