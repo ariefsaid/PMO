@@ -1,6 +1,6 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -79,6 +79,14 @@ const CategoryHeader: React.FC = () => {
   );
 };
 
+type CategoryStatusAction = 'archive' | 'restore';
+
+interface PendingStatusChange {
+  id: string;
+  action: CategoryStatusAction;
+  error?: { headline: string; detail?: string };
+}
+
 const CategoryCard: React.FC<{
   category: DocumentCategory;
   canManage: boolean;
@@ -86,12 +94,15 @@ const CategoryCard: React.FC<{
   isLast: boolean;
   busy: boolean;
   entryBusy: boolean;
+  unavailable: boolean;
+  pendingStatus?: PendingStatusChange;
+  onUndoStatus?: () => void;
   onSaveRoles: (roles: CategoryRole[], hiddenJobRoles: string[]) => Promise<boolean>;
   onRename: (name: string) => Promise<boolean>;
   onArchive: () => void;
   onRestore: () => void;
   onMove: (delta: -1 | 1) => void;
-}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
+}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, unavailable, pendingStatus, onUndoStatus, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
   const { t } = useTranslation();
   const display = categoryDisplay((key, fallback) => t(key, fallback), category);
   const saved = useMemo(() => new Set(category.roles), [category.roles]);
@@ -109,14 +120,18 @@ const CategoryCard: React.FC<{
 
   const hiddenDirty = hidden.join() !== (category.hidden_job_roles ?? []).join();
   const dirty = ROLE_ORDER.some((r) => roles.has(r) !== saved.has(r)) || hiddenDirty;
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty, busy: entryBusy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
-  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: name.trim() === '', busy: entryBusy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: unavailable, busy: entryBusy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
+  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: unavailable || name.trim() === '', busy: entryBusy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
   const archived = category.archived_at !== null;
   const menuItems = canManage ? [
     ...(!category.is_system && !renaming ? [{ label: t('administration:documentCategories.rename', 'Rename'), onClick: () => setRenaming(true), disabled: busy }] : []),
     ...(!category.is_system ? [archived
-      ? { label: t('administration:documentCategories.restore', 'Restore'), onClick: onRestore, disabled: busy }
-      : { label: t('administration:documentCategories.archive', 'Archive'), onClick: onArchive, disabled: busy }] : []),
+      ? pendingStatus?.action === 'restore'
+        ? { label: t('administration:documentCategories.undoRestore', 'Undo restore'), onClick: () => onUndoStatus?.(), disabled: busy }
+        : { label: t('administration:documentCategories.restore', 'Restore'), onClick: onRestore, disabled: busy }
+      : pendingStatus?.action === 'archive'
+        ? { label: t('administration:documentCategories.undoArchive', 'Undo archive'), onClick: () => onUndoStatus?.(), disabled: busy }
+        : { label: t('administration:documentCategories.archive', 'Archive'), onClick: onArchive, disabled: busy }] : []),
     ...(!archived ? [
       { label: t('administration:documentCategories.moveUp', 'Move up'), onClick: () => onMove(-1), disabled: busy || isFirst },
       { label: t('administration:documentCategories.moveDown', 'Move down'), onClick: () => onMove(1), disabled: busy || isLast },
@@ -152,11 +167,18 @@ const CategoryCard: React.FC<{
         ) : (
           <h3 className="min-w-0 break-words text-control font-semibold">{display}</h3>
         )}
-        {(category.is_system || archived) && (
+        {(category.is_system || archived || pendingStatus) && (
           <div className="mt-1 flex flex-wrap gap-1">
             {category.is_system && <Badge>{t('administration:documentCategories.system', 'System')}</Badge>}
             {archived && <Badge>{t('administration:documentCategories.archived', 'Archived')}</Badge>}
+            {pendingStatus?.action === 'archive' && <Badge>{t('administration:documentCategories.pendingArchiveBadge', 'Pending archive')}</Badge>}
+            {pendingStatus?.action === 'restore' && <Badge>{t('administration:documentCategories.pendingRestoreBadge', 'Pending restore')}</Badge>}
           </div>
+        )}
+        {pendingStatus?.error && (
+          <p role="alert" className="mt-1 text-control text-destructive-text">
+            {pendingStatus.error.headline}{pendingStatus.error.detail ? ` — ${pendingStatus.error.detail}` : ''}
+          </p>
         )}
       </div>
 
@@ -312,33 +334,56 @@ const AdministrationDocumentCategories: React.FC = () => {
   const { toast } = useToast();
   const canManage = usePermission()('manage', 'documentCategory');
   const administrationSave = useContext(SettingsSaveContext)?.administration === true;
-  const { data, isPending, isError, refetch } = useDocumentCategories();
+  const { data: cached, error, isPending, isError, refetch } = useDocumentCategories();
+  const refused = error && 'code' in error && ['42501', 'PGRST301', 'PGRST302', 'PGRST303'].includes(String(error.code));
+  const data = refused ? undefined : cached;
   const m = useDocumentCategoryMutations();
   const [newOpen, setNewOpen] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<DocumentCategory | null>(null);
   const [pendingCreates, setPendingCreates] = useState<PendingCategoryCreate[]>([]);
+  const [pendingStatusChanges, setPendingStatusChanges] = useState<PendingStatusChange[]>([]);
   const draftSequence = useRef(0);
   const canManageRef = useRef(canManage);
-  canManageRef.current = canManage;
+  const unavailable = isError || isPending || !data;
+  useLayoutEffect(() => { canManageRef.current = canManage && !unavailable; }, [canManage, unavailable]);
   const saving = useSettingsSaveBusy();
-  // Access, rename, and Administration creates run serially inside Save. Their
-  // pending flags can outlive the resolved promise by a render. Other mutations
-  // must still block the queue.
-  const independentBusy = (!administrationSave && m.create.isPending) || m.archive.isPending || m.restore.isPending || m.reorder.isPending;
-  const busy = saving || independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending;
-  const entryBusy = saving ? independentBusy : busy;
+  // Access, rename, and Administration creates, archives, and restores run
+  // serially inside Save. Their pending flags can outlive the resolved promise
+  // by a render. Other mutations must still block the queue.
+  const independentBusy = (!administrationSave && (m.create.isPending || m.archive.isPending || m.restore.isPending)) || m.reorder.isPending;
+  const writing = independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending || m.archive.isPending || m.restore.isPending;
+  const busy = unavailable || saving || writing;
+  const entryBusy = saving ? independentBusy : writing;
+
+  const pendingStatusById = useMemo(
+    () => new Map(pendingStatusChanges.map((item) => [item.id, item])),
+    [pendingStatusChanges],
+  );
+
+  const stageStatus = (id: string, action: CategoryStatusAction) => {
+    if (!canManageRef.current) return;
+    setPendingStatusChanges((prev) => [
+      ...prev.filter((item) => item.id !== id),
+      { id, action },
+    ]);
+  };
+
+  const clearStatus = (id: string) => {
+    if (!canManageRef.current) return;
+    setPendingStatusChanges((prev) => prev.filter((item) => item.id !== id));
+  };
 
   useSettingsSaveEntry(administrationSave && pendingCreates.length > 0 ? {
     dirty: true,
     count: pendingCreates.length,
-    invalid: !canManage || pendingCreates.some((d) => d.name.trim() === ''),
+    invalid: !canManage || unavailable || pendingCreates.some((d) => d.name.trim() === ''),
     busy: entryBusy,
-    reset: canManage ? () => setPendingCreates([]) : undefined,
+    reset: () => setPendingCreates([]),
     save: async () => {
       const snapshot = pendingCreates;
       let failed = false;
       for (const draft of snapshot) {
-        if (!canManageRef.current || draft.name.trim() === '') {
+        if (!canManageRef.current || !m.currentCategories() || draft.name.trim() === '') {
           failed = true;
           continue;
         }
@@ -357,7 +402,51 @@ const AdministrationDocumentCategories: React.FC = () => {
     },
   } : null);
 
+  useSettingsSaveEntry(administrationSave && pendingStatusChanges.length > 0 ? {
+    dirty: true,
+    count: pendingStatusChanges.length,
+    invalid: !canManage || unavailable,
+    busy: entryBusy,
+    reset: () => setPendingStatusChanges([]),
+    save: async () => {
+      const snapshot = pendingStatusChanges;
+      let failed = false;
+      for (const change of snapshot) {
+        if (!canManageRef.current) {
+          failed = true;
+          continue;
+        }
+        const target = m.currentCategories()?.find((item) => item.id === change.id);
+        if (!target || target.is_system) {
+          failed = true;
+          continue;
+        }
+        const alreadyApplied = change.action === 'archive' ? target.archived_at !== null : target.archived_at === null;
+        if (alreadyApplied) {
+          setPendingStatusChanges((prev) => prev.filter((item) => item.id !== change.id));
+          continue;
+        }
+        try {
+          if (change.action === 'archive') {
+            await m.archive.mutateAsync(change.id);
+          } else {
+            await m.restore.mutateAsync(change.id);
+          }
+          setPendingStatusChanges((prev) => prev.filter((item) => item.id !== change.id));
+        } catch (err) {
+          failed = true;
+          const classified = classifyMutationError(err);
+          setPendingStatusChanges((prev) => prev.map((item) => (
+            item.id === change.id ? { ...item, error: classified } : item
+          )));
+        }
+      }
+      if (failed) throw new Error('Category status was not saved');
+    },
+  } : null);
+
   const run = async (action: () => Promise<unknown>, done: string) => {
+    if (!canManageRef.current || !m.currentCategories()) return false;
     try {
       await action();
       toast(done, 'success');
@@ -394,7 +483,7 @@ const AdministrationDocumentCategories: React.FC = () => {
           {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
         </>}
       >
-        {!isPending && !isError ? (
+        {data || pendingCreates.length > 0 ? (
           <div role="list" aria-label={t('administration:documentCategories.listLabel', 'Document categories')} className="min-w-0">
             <CategoryHeader />
             {live.map((c, i) => (
@@ -404,11 +493,19 @@ const AdministrationDocumentCategories: React.FC = () => {
                 canManage={canManage}
                 isFirst={i === 0}
                 isLast={i === live.length - 1}
-                busy={busy} entryBusy={entryBusy}
+                busy={busy} entryBusy={entryBusy} unavailable={unavailable}
+                pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
+                onUndoStatus={() => clearStatus(c.id)}
                 onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
                 onRename={(name) => run(() => m.rename.mutateAsync({ id: c.id, name }), t('administration:documentCategories.renamed', 'Category renamed'))}
                 onArchive={() => setArchiveTarget(c)}
-                onRestore={() => void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'))}
+                onRestore={() => {
+                  if (administrationSave) {
+                    stageStatus(c.id, 'restore');
+                    return;
+                  }
+                  void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'));
+                }}
                 onMove={(delta) => move(c.id, delta)}
               />
             ))}
@@ -427,7 +524,7 @@ const AdministrationDocumentCategories: React.FC = () => {
           </div>
         ) : null}
       </SettingsSection>
-      {!isPending && !isError ? (
+      {data ? (
         <>
           {canManage && (
             <AdministrationActions><Button variant="outline" disabled={busy} onClick={() => setNewOpen(true)}>
@@ -460,11 +557,19 @@ const AdministrationDocumentCategories: React.FC = () => {
                   canManage={canManage}
                   isFirst
                   isLast
-                  busy={busy} entryBusy={entryBusy}
+                  busy={busy} entryBusy={entryBusy} unavailable={unavailable}
+                  pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
+                  onUndoStatus={() => clearStatus(c.id)}
                   onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
                   onRename={async () => false}
                   onArchive={() => undefined}
-                  onRestore={() => void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'))}
+                  onRestore={() => {
+                    if (administrationSave) {
+                      stageStatus(c.id, 'restore');
+                      return;
+                    }
+                    void run(() => m.restore.mutateAsync(c.id), t('administration:documentCategories.restored', 'Category restored'));
+                  }}
                   onMove={() => undefined}
                 />
               ))}
@@ -478,12 +583,17 @@ const AdministrationDocumentCategories: React.FC = () => {
         title={t('administration:documentCategories.archiveTitle', 'Archive this category?')}
         description={t('administration:documentCategories.archiveBody', 'No new document can be filed in it. Documents already in it stay visible to the same roles.')}
         confirmLabel={t('administration:documentCategories.archive', 'Archive')}
-        loading={m.archive.isPending}
+        loading={!administrationSave && m.archive.isPending}
         onCancel={() => setArchiveTarget(null)}
         onConfirm={() => {
           const target = archiveTarget;
           setArchiveTarget(null);
-          if (target) void run(() => m.archive.mutateAsync(target.id), t('administration:documentCategories.archivedDone', 'Category archived'));
+          if (!target || !canManageRef.current) return;
+          if (administrationSave) {
+            stageStatus(target.id, 'archive');
+            return;
+          }
+          void run(() => m.archive.mutateAsync(target.id), t('administration:documentCategories.archivedDone', 'Category archived'));
         }}
       />
     </div>

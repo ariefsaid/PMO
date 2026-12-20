@@ -1209,7 +1209,11 @@
     "nameRequired": "Enter a category name",
     "pendingBadge": "New",
     "removeDraft": "Remove",
-    "removeDraftLabel": "Remove new category {{name}}"
+    "removeDraftLabel": "Remove new category {{name}}",
+    "pendingArchiveBadge": "Pending archive",
+    "pendingRestoreBadge": "Pending restore",
+    "undoArchive": "Undo archive",
+    "undoRestore": "Undo restore"
   },
   "documentTypes": {
     "countLine": "{{count}} document types",
