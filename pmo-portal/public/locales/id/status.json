@@ -237,6 +237,8 @@
     "reasonRequired": "Isi alasan."
   },
   "figures": {
+    "hiddenNamed_one": "{{count}} angka disembunyikan: {{figures}}. {{reason}}",
+    "hiddenNamed_other": "{{count}} angka disembunyikan: {{figures}}. {{reason}}",
     "unknownCaption": "Belum diketahui",
     "unknown_one": "{{count}} angka belum diketahui: {{figures}}. {{reason}}",
     "unknown_other": "{{count}} angka belum diketahui: {{figures}}. {{reason}}",

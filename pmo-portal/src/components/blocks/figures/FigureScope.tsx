@@ -43,7 +43,9 @@ export const FigureHiddenLine: React.FC<{
   figures?: HiddenFigure[];
   /** Count explicitly supplied figures the same way as a page scope. */
   countFigures?: boolean;
-}> = ({ className, compact = false, figures, countFigures = false }) => {
+  /** Name each hidden figure with its reason and fix link in the line itself: "1 figure hidden: Name. Reason · Fix". */
+  named?: boolean;
+}> = ({ className, compact = false, figures, countFigures = false, named = false }) => {
   const { t } = useTranslation('status');
   const scope = useFigureScope();
   const all = figures ?? scope?.hidden ?? [];
@@ -73,6 +75,26 @@ export const FigureHiddenLine: React.FC<{
   }
   const reasons = [...new Set(hidden.map((h) => h.reason))];
   const links = [...new Map(hidden.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()];
+  if (named) {
+    return (
+      <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
+        {unknownPart}
+        <span className={unknownPart ? 'block' : undefined}>{t('figures.hiddenNamed', {
+          count: hidden.length,
+          figures: [...new Set(hidden.map((h) => h.label))].join(', '),
+          reason: reasons.join(' '),
+          defaultValue_one: '{{count}} figure hidden: {{figures}}. {{reason}}',
+          defaultValue_other: '{{count}} figures hidden: {{figures}}. {{reason}}',
+        })}
+        {links.map((link) => (
+          <React.Fragment key={link.to}>
+            {' · '}
+            <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
+          </React.Fragment>
+        ))}</span>
+      </p>
+    );
+  }
   if (compact) {
     return (
       <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>

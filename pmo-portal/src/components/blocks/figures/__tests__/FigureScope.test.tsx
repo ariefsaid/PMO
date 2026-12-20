@@ -123,3 +123,20 @@ describe('figure tiles: unknown value hides the tile and reports to ONE page lin
     expect(screen.getByText('7 dengan kontrak ditandatangani')).toBeInTheDocument();
   });
 });
+
+describe('FigureHiddenLine named: the line names the hidden figure, the reason and the fix', () => {
+  it('says "1 figure hidden: Name. Reason · Fix" and leaves the default line unchanged', () => {
+    const { rerender } = wrap(<><FigureHiddenLine named /><ReportedReason /></>);
+    return Promise.resolve().then(async () => {
+      expect(await screen.findByTestId('figures-hidden')).toHaveTextContent('1 figure hidden: Receivables. Invoice balance is unknown · See invoices');
+      rerender(<MemoryRouter><FigureScope><FigureHiddenLine /><ReportedReason /></FigureScope></MemoryRouter>);
+      expect(await screen.findByTestId('figures-hidden')).toHaveTextContent('1 figure hidden: Invoice balance is unknown · See invoices');
+    });
+  });
+
+  it('PageHeader keeps the action beside the title when asked', () => {
+    render(<PageHeader title="Reports" keepActionBeside action={<button>Export</button>} subtitleLine={<span>long</span>} />);
+    expect(screen.getByTestId('page-header')).toHaveClass('sm:items-start');
+  });
+});
+

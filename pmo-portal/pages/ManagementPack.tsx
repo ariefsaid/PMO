@@ -492,6 +492,14 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       : recognisedBases.has('earned')
         ? t('financeHub:managementPack.figures.basisEarned', 'By earned value, {{month}}', { month: monthLabel(pack.to) })
         : t('financeHub:managementPack.figures.basisInvoiced', 'Follows invoiced amount');
+  // A real zero says why: the basis that produced it.
+  const recognisedZeroCaption = !pack ? '' : recognisedBases.size > 1
+    ? t('financeHub:managementPack.figures.zeroMixed', 'Nothing recognised yet')
+    : recognisedBases.has('progress')
+      ? t('financeHub:managementPack.figures.zeroProgress', 'Recorded progress 0%')
+      : recognisedBases.has('earned')
+        ? t('financeHub:managementPack.figures.zeroEarned', 'Earned value 0')
+        : t('financeHub:managementPack.figures.invoicedToDateZeroCaption', 'No invoices yet');
   const figureSpecs: Array<{
     key: string;
     label: string;
@@ -506,21 +514,25 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       label: t('financeHub:managementPack.figures.doneNotYetBilled', 'Done, not yet billed'),
       help: t('financeHub:managementPack.figures.doneNotYetBilledHelp', 'Earned to date minus invoiced to date, using the report’s revenue recognition basis.'),
       amount: (month) => month.unbilled,
-      caption: () => t('financeHub:managementPack.figures.doneNotYetBilledCaption', 'Recognised less invoiced'),
+      caption: (_month, _currency, zero) => zero
+        ? t('financeHub:managementPack.figures.doneNotYetBilledZeroCaption', 'Recognised equals invoiced')
+        : t('financeHub:managementPack.figures.doneNotYetBilledCaption', 'Recognised less invoiced'),
     },
     {
       key: 'earnedToDate',
       label: recognisedRevenueLabel,
       help: t('financeHub:managementPack.figures.earnedToDateHelp', 'Cumulative recognised revenue through the as-at month. The caption names the basis.'),
       amount: (month) => month.recognisedToDate,
-      caption: () => recognisedBasisCaption,
+      caption: (_month, _currency, zero) => zero ? recognisedZeroCaption : recognisedBasisCaption,
     },
     {
       key: 'billedWorkInPeriod',
       label: t('financeHub:managementPack.figures.billedWorkInPeriod', 'Invoiced in period'),
       help: t('financeHub:managementPack.figures.billedWorkInPeriodHelp', 'Invoice value dated inside the selected months, before tax.'),
       reading: selectedPeriod,
-      caption: () => pack ? t('financeHub:managementPack.figures.billedWorkInPeriodCaption', 'Invoices {{from}} – {{to}}', { from: monthLabel(pack.from), to: monthLabel(pack.to) }) : '',
+      caption: (_month, _currency, zero) => !pack ? '' : zero
+        ? t('financeHub:managementPack.figures.billedWorkInPeriodZeroCaption', 'No invoices in period')
+        : t('financeHub:managementPack.figures.billedWorkInPeriodCaption', 'Invoices {{from}} – {{to}}', { from: monthLabel(pack.from), to: monthLabel(pack.to) }),
     },
     {
       key: 'invoicedToDate',
@@ -528,7 +540,9 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       help: t('financeHub:managementPack.figures.invoicedToDateHelp', 'Cumulative invoice value from all history through the as-at month, before tax. The table lists the invoice count per project.'),
       amount: (month) => month.invoicedToDate,
       reading: cumulativeBilledWork,
-      caption: () => pack ? t('financeHub:managementPack.figures.invoicedToDateCaption', 'All history to {{month}}', { month: monthLabel(pack.to) }) : '',
+      caption: (_month, _currency, zero) => !pack ? '' : zero
+        ? t('financeHub:managementPack.figures.invoicedToDateZeroCaption', 'No invoices yet')
+        : t('financeHub:managementPack.figures.invoicedToDateCaption', 'All history to {{month}}', { month: monthLabel(pack.to) }),
     },
     {
       key: 'openingBilledWork',
@@ -547,9 +561,12 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       help: t('financeHub:managementPack.figures.leftToBillHelp', 'Signed contract value minus invoiced to date; unavailable if a foreign-currency invoice needs reconciliation.'),
       amount: (month) => month.leftToBill,
       // Counted over the currencies the tile shows (an unknown currency is not on it).
-      caption: () => {
+      caption: (_month, _currency, zero) => {
         const count = latestTotals.reduce((sum, { month }) => sum + (month.leftToBill === null ? 0 : month.leftToBillNoValue), 0);
-        return count > 0 ? noValueNote(count) : t('financeHub:managementPack.figures.leftToBillCaption', 'Contract less invoiced');
+        if (count > 0) return noValueNote(count);
+        return zero
+          ? t('financeHub:managementPack.figures.leftToBillZeroCaption', 'Contract fully invoiced')
+          : t('financeHub:managementPack.figures.leftToBillCaption', 'Contract less invoiced');
       },
     },
   ];
@@ -645,7 +662,8 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         : t('finance:area.reports', 'Reports')}
       help={<p>{t('managementPack.description', 'Planned, recognised and invoiced revenue per project and month. All figures exclude tax.')}</p>}
       count={pack ? filteredRows.length : undefined}
-      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine compact /></>}
+      headerSubtitle={<>{pack && <span>{monthLabel(pack.from)} – {monthLabel(pack.to)}</span>}<FigureHiddenLine named /></>}
+      headerKeepsAction
       total={pack ? pack.rows.length : undefined}
       headingLevel={embedded ? 2 : 1}
       primaryAction={!embedded ? <BoardPackAction onExport={onExport} disabled={!pack || busy} /> : undefined}
