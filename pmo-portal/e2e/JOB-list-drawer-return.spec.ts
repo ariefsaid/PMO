@@ -28,12 +28,16 @@ test('a project manager previews a filtered paged work order and returns to the 
     const title = (await matchingRow.getByRole('rowheader').innerText()).split('\n')[0].trim();
     const record = fixture.workOrders.find((order) => order.title === title);
     expect(record).toBeDefined();
-    await expect(matchingRow.getByTestId(`wo-progress-${record!.id}`)).toHaveText('0%');
+    const matchingRowProgress = matchingRow.getByTestId(`wo-progress-${record!.id}`);
+    await expect(matchingRowProgress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(matchingRowProgress.getByText('0%', { exact: true })).toBeVisible();
     await matchingRow.getByRole('button', { name: /open/i }).click();
     const drawer = page.getByRole('dialog', { name: title });
     await expect(drawer).toContainText(record!.number);
     await expect(drawer).toContainText('Progress');
-    await expect(drawer.getByTestId(`wo-progress-${record!.id}`)).toHaveText('0%');
+    const drawerProgress = drawer.getByTestId(`wo-progress-${record!.id}`);
+    await expect(drawerProgress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(drawerProgress.getByText('0%', { exact: true })).toBeVisible();
     await expect(drawer).toContainText('Still missing');
     const link = drawer.getByRole('link', { name: 'Open full page' });
     await expect(link).toHaveAttribute('href', `/work-orders/${record!.id}`);
