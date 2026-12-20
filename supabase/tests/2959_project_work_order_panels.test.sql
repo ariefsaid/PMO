@@ -212,5 +212,38 @@ set local role anon;
 select throws_ok($$select public.project_work_order_panels('29570000-0000-0000-0000-0000000000c1', true, true, true)$$,
   '42501', null, 'AC-PERF-3249-D Anonymous is refused at the function, not only inside a table read');
 reset role;
+
+-- ── #3643: one panels read computes each money figure once ─────────────────────────────────────────────────────
+-- The project finances and the cost amounts are functions, so the transaction's call counts show how often each ran.
+-- The billing view is no function. The billing section reads it with the caller's rights, and earned versus billed reads
+-- it again inside its own definer function, with every billing line. Merging the two would change how earned versus
+-- billed is defined, so that second read stays. The last two tests pin it at two reads: each body names the view once,
+-- and earned versus billed runs once.
+set local track_functions = 'all';
+create function pg_temp.calls(p text) returns bigint language sql as $$
+  select coalesce(sum(calls), 0)::bigint from pg_stat_xact_user_functions where schemaname = 'public' and funcname = p $$;
+create function pg_temp.runs_during_panels(p_sub uuid) returns jsonb language plpgsql as $$
+declare
+  names constant text[] := array['get_project_finances', 'work_order_cost_amounts', 'project_work_order_earned_billed'];
+  before jsonb := (select jsonb_object_agg(n, pg_temp.calls(n)) from unnest(names) n);
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_sub, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.project_work_order_panels('29570000-0000-0000-0000-0000000000c1', true, true, true);
+  execute 'reset role';
+  return (select jsonb_object_agg(n, pg_temp.calls(n) - (before->>n)::bigint) from unnest(names) n);
+end $$;
+select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a3'),
+  '{"get_project_finances": 1, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 Finance: one panels read runs the project finances, the cost amounts and earned versus billed once each');
+select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a2'),
+  '{"get_project_finances": 1, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 PM own project: one panels read runs the project finances, the cost amounts and earned versus billed once each');
+select is((select regexp_count(prosrc, 'public\.work_order_billing\M') from pg_proc
+  where oid = 'public.project_work_order_panels(uuid,boolean,boolean,boolean)'::regprocedure), 1,
+  '#3643: the panels read names the billing view once, in its billing section');
+select is((select regexp_count(prosrc, 'public\.work_order_billing\M') from pg_proc
+  where oid = 'public.project_work_order_earned_billed(uuid)'::regprocedure), 1,
+  '#3643: earned versus billed names the billing view once');
 select * from finish();
 rollback;
