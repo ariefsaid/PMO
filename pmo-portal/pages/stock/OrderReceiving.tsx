@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
@@ -177,6 +177,17 @@ export default function OrderReceiving() {
       ? <span className="tabular-nums whitespace-nowrap">{formatQuantity(String(r.line.rejected), getNumberLocale())}<span className="block text-control text-muted-foreground">{r.line.reject_note ?? ''}</span></span> : null },
   ];
   const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
+  const barReason = viewOnly ? t('form.viewOnly')
+    : pending ? t('form.bar.loadDetails')
+    : failure ? t('form.bar.retryDetails')
+      : !orderId ? t('form.bar.pickOrder')
+        : !warehouse ? t('form.receiveBar.pickWarehouse')
+          : !canReceive ? t('form.receiveBar.notKeeper')
+            : order.isPending ? t('form.bar.loadDetails')
+              : order.isError || !data ? t('form.bar.retryDetails')
+                : !(date || day.day) ? t('form.bar.enterDate')
+                  : !Object.values(quantities).some((q) => q.trim()) ? t('form.receiveBar.enterQuantity')
+                    : !canRecord ? t('form.bar.enterValidQuantity') : undefined;
   return <div className="space-y-6 pb-24 md:pb-0">
     <PageHeader title={t('receiving.title')} action={<OrderReceivingSetting />} />
     {pending ? <ListState variant="loading" rows={3} /> : failure ? <div role="alert" className="space-y-2"><p>{t('receiving.loadError')}</p><Button variant="outline" disabled={orders.isFetching} onClick={() => { retryOrders(); void warehouses.refetch(); void mine.refetch(); }}>{t('receiving.retry')}</Button></div> : <>
@@ -211,10 +222,11 @@ export default function OrderReceiving() {
             : line.stock_name && <span className="text-control text-muted-foreground">{line.stock_name}</span>}
           rowMenu={editable ? (line) => line.stock_item_id && !data.requests.some((r) => r.lines.some((l) => l.item_id === line.id))
             ? [{ label: t('receiving.clearMapping'), onClick: () => void run(() => repository.map(line.id, null)), disabled: busy }] : undefined : undefined} />
-        {canReceive && <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex justify-end border-t border-border bg-background p-3 md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
-          <Button variant="primary" className="w-full md:w-auto" loading={busy} disabled={!canRecord} onClick={askToRecord}>{t('receiving.record')}</Button>
-        </MobileActionBar>}
-        {data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
+
+      </>)}
+    </>}
+    <FormBar submitLabel={t('receiving.record')} hideCancel onCancel={() => {}} onSubmit={askToRecord} loading={busy} disabled={Boolean(barReason) || !canReceive || !canRecord} reason={barReason} />
+    {!pending && !failure && orderId && !order.isPending && !order.isError && data && data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
             groupBy={(r) => r.count.id} groupHeaderSpan
@@ -224,8 +236,6 @@ export default function OrderReceiving() {
               {receiptActions(count)}
             </div>; }} />
         </section>}
-      </>)}
-    </>}
     <FieldError>{error}</FieldError><p role="status" className="text-control">{message}</p>
     <ConfirmDialog open={confirm} title={t('receiving.confirm')} description={t('receiving.confirmBody')} confirmLabel={t('receiving.record')} cancelLabel={t('receiving.cancel')} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void post(); }} />
     <ConfirmDialog open={!!decision} title={t(decision?.reverse ? 'receiving.reverse' : 'receiving.approve')} description={<TextField id="receipt-decision-reason" label={t('receiving.reason')} value={reason} onChange={setReason} />} confirmLabel={t('receiving.confirmAction')} cancelLabel={t('receiving.cancel')} confirmDisabled={!reason.trim() || busy} onCancel={() => setDecision(null)} onConfirm={() => { if (!decision) return; const d = decision; setDecision(null); void run(() => d.reverse ? repository.reverse(d.count.id, reason) : repository.approve(d.count.id, reason)); }} />

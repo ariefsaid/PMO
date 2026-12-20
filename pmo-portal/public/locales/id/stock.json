@@ -439,6 +439,24 @@
       "issue": "Posting pengeluaran",
       "return": "Posting pengembalian stok"
     },
+    "bar": {
+      "pickOrder": "Pilih pesanan dulu",
+      "pickSourceWarehouse": "Pilih gudang asal dulu",
+      "pickDestinationWarehouse": "Pilih gudang tujuan dulu",
+      "pickProject": "Pilih proyek dulu",
+      "pickSourceWorkOrder": "Pilih SPK asal dulu",
+      "pickDestinationWorkOrder": "Pilih SPK tujuan dulu",
+      "pickLocation": "Pilih lokasi dulu",
+      "pickIssueLine": "Pilih baris pengeluaran dulu",
+      "pickWorkItem": "Pilih item pekerjaan dulu",
+      "enterCount": "Isi kuantitas terhitung dulu",
+      "enterReason": "Isi alasan dulu",
+      "addPaper": "Lampirkan dokumen bertanda tangan dulu",
+      "enterDate": "Pilih tanggal dulu",
+      "enterValidQuantity": "Isi kuantitas yang valid",
+      "loadDetails": "Tunggu data selesai dimuat",
+      "retryDetails": "Coba lagi memuat data"
+    },
     "receiveBar": {
       "inputKept": "Data yang Anda isi tetap tersimpan.",
       "disabled": "Terima barang",
