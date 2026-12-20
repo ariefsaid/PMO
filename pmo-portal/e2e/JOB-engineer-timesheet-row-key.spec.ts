@@ -62,8 +62,8 @@ test('engineer saves and reloads separate work orders for one project and day', 
     }
     const firstCopied = page.getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[0].number}.*Mon`) }).locator('xpath=ancestor::*[starts-with(@data-testid, "tsgrid-row-")]');
     await firstCopied.getByRole('button', { name: new RegExp(`Delete ${run} project row`) }).click();
-    await expect(page.getByRole('dialog')).toContainText(fx.workOrders[0].number);
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('alertdialog')).toContainText(fx.workOrders[0].number);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
     const sheet = need('saved sheet', await admin.from('timesheets').select('id').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());
     const saved = need('saved entries', await admin.from('timesheet_entries').select('work_order_id,hours').eq('timesheet_id', sheet.id).order('hours'));
     expect(saved).toEqual([{ work_order_id: orderIds[0], hours: 2 }, { work_order_id: orderIds[1], hours: 3 }]);
