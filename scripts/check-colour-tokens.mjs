@@ -78,7 +78,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   return /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : [];
 });
 const found = {};
-for (const file of ['pages', 'src'].flatMap((d) => walk(join(root, d))).concat(join(root, 'App.tsx'))) {
+for (const file of ['pages', 'src'].flatMap((d) => walk(join(root, d))).concat(join(root, 'App.tsx'), join(root, 'appRoutes.tsx'))) {
   const n = count(readFileSync(file, 'utf8'));
   if (n) found[relative(root, file)] = n;
 }

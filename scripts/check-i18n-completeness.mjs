@@ -67,7 +67,7 @@ function readCommon(commonPath) {
 }
 /** Roots scanned for key REFERENCES (the orphan half). Deliberately the whole app, not just
  *  launch scope: a key pointing at text that no longer exists is dead wherever it lives. */
-const REFERENCE_ROOTS = ['pages', 'components', 'src', 'App.tsx'];
+const REFERENCE_ROOTS = ['pages', 'components', 'src', 'App.tsx', 'appRoutes.tsx'];
 const MAX_IMPORTED_FILES = 64;
 const MAX_SOURCE_BYTES = 1_048_576;
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
@@ -499,7 +499,7 @@ function getParsedSourceFile(file, source, parsedModules) {
 }
 
 function isApprovedSourceMapPath(file) {
-  return file === 'App.tsx' || ['pages/', 'components/', 'src/'].some((root) => file.startsWith(root));
+  return file === 'App.tsx' || file === 'appRoutes.tsx' || ['pages/', 'components/', 'src/'].some((root) => file.startsWith(root));
 }
 
 function assertSourceSize(file, source) {
