@@ -1,3 +1,4 @@
+import { expenseKindLabel } from '../expenses/expenseLabels';
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,7 @@ import { matchesApprovalSearch } from './approvalSearch';
 const receiptName = (path: string) => path.split('/').pop() || path;
 
 const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting['claim'] }> = ({ claim }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims']);
   const { list, download } = useExpenseReceipts(claim.id);
   const files: ExpenseReceiptRow[] = list.data ?? [];
 
@@ -57,7 +58,7 @@ const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting['claim
 /** "Expense claims awaiting you" on /approvals (FR-EXP-066). Decisions happen on the record page. Hidden when none;
  *  a failed read shows an error rather than a false "nothing waiting" (the AwaitingApprovalTile lesson). */
 export const ExpenseClaimApprovalSection: React.FC<{ selectedClaimId?: string }> = ({ selectedClaimId }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims']);
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
   const { data, isPending, isError, refetch } = useExpenseClaimsAwaitingDecision();
@@ -97,6 +98,7 @@ export const ExpenseClaimApprovalSection: React.FC<{ selectedClaimId?: string }>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Link to={`/expenses/${claim.id}`} state={returnState} data-return-open="record" onClick={(e) => remember(e, claim.id, 'record', evidenceClaimId === claim.id ? `preview:${claim.id}` : undefined)} className="font-medium text-primary-text hover:underline">{claim.claim_number ?? claim.title}</Link>
                 <span className="order-first w-full break-words font-medium sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">{claim.title}</span>
+                {claim.kind === 'advance' && <span className="text-muted-foreground">{expenseKindLabel(claim.kind, t)}</span>}
                 {route?.isException && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
                 <span className="text-muted-foreground">{claim.claimant?.full_name ?? '—'}</span>
                 <span className="tabular-nums">{formatCurrency(Number(claim.amount), claim.float?.currency ?? claim.currency)}</span>

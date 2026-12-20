@@ -964,7 +964,6 @@
       "recordReturn": "Catat pengembalian kas",
       "reject": "Tolak",
       "reopen": "Ubah dan ajukan ulang",
-      "requestAdvance": "Ajukan uang muka",
       "submit": "Ajukan persetujuan"
     },
     "aging": {
@@ -1047,7 +1046,6 @@
         "label": "Selesaikan dengan uang muka",
         "none": "Tanpa uang muka"
       },
-      "advanceTitle": "Ajukan uang muka",
       "amount": {
         "label": "Jumlah"
       },
@@ -1081,7 +1079,6 @@
       }
     },
     "kind": {
-      "advance": "Uang muka",
       "claim": "Klaim biaya"
     },
     "lines": {

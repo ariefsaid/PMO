@@ -8,7 +8,8 @@
   "actions": {
     "cancelClaim": "Batalkan klaim",
     "clearFilters": "Hapus filter",
-    "submitNeedsLine": "Tambahkan rincian dulu"
+    "submitNeedsLine": "Tambahkan rincian dulu",
+    "requestAdvance": "Ajukan uang muka karyawan"
   },
   "list": {
     "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini",
@@ -18,7 +19,7 @@
     },
     "views": {
       "all": "Semua biaya",
-      "advances": "Uang muka",
+      "advances": "Uang muka karyawan",
       "claims": "Klaim",
       "label": "Tampilan biaya"
     }
@@ -45,7 +46,8 @@
     "submit": "Ajukan klaim",
     "submitting": "Mengajukan…",
     "submitFailed": "Tersimpan sebagai draf, belum diajukan",
-    "removeLine": "Hapus rincian {{number}}"
+    "removeLine": "Hapus rincian {{number}}",
+    "advanceTitle": "Ajukan uang muka karyawan"
   },
   "postings": {
     "recordedBeforeConnection": "Dicatat sebelum terhubung ke ERP"
@@ -93,5 +95,8 @@
   },
   "approvals": {
     "reviewDecision": "Tinjau dan putuskan"
+  },
+  "kind": {
+    "advance": "Uang muka karyawan"
   }
 }
