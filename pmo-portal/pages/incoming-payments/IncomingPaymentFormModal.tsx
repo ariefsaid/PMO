@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -175,6 +176,7 @@ export const IncomingPaymentFormModal: React.FC<IncomingPaymentFormModalProps> =
   unreachable = false,
 }) => {
   const { t } = useTranslation();
+  useEffect(() => { safeTrack(() => trackJobStarted('AR-4')); }, []);
   const orgTimezone = useOrgBusinessTimezone();
   const today = useOrgToday(orgTimezone);
   // A PMO receipt uses its invoice's currency; otherwise use the organization's currency.

@@ -11,7 +11,7 @@ export const FINANCE_JOBS = {
   'AR-1': { status: 'pending' },
   'AR-2': { status: 'pending' },
   'AR-3': { status: 'pending' },
-  'AR-4': { status: 'pending' },
+  'AR-4': { status: 'wired', start: 'the receive payment form opens', done: 'the customer payment saves' },
   'AR-5': { status: 'pending' },
   'AR-6': { status: 'pending' },
   'AR-7': { status: 'pending' },

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { safeTrack, trackInvoiceIssued, trackPaymentRecorded } from '@/src/lib/analytics';
+import { safeTrack, trackInvoiceIssued, trackPaymentRecorded, trackJobDone } from '@/src/lib/analytics';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   IDLE_PENDING_PUSH,
@@ -282,7 +282,7 @@ export function useRevenueMutations() {
     },
     onSuccess: () => {
       invalidate();
-      safeTrack(() => trackPaymentRecorded(realRole ?? 'unknown'));
+      safeTrack(() => { trackPaymentRecorded(realRole ?? 'unknown'); trackJobDone('AR-4'); });
       if (isExternal) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },
     onError: (err) => {
