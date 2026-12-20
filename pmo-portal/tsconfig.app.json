@@ -362,6 +362,7 @@
     "src/lib/invite/inviteHandler.ts",
     "src/lib/m365/graphPkce.ts",
     "src/lib/m365/graphTokenCrypto.ts",
+    "src/lib/routeQueries/projectCostRead.ts",
     "unit-sequencer.mjs",
     "unit-shard-balance.mjs"
   ]
