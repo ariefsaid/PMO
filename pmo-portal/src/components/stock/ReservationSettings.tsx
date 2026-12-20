@@ -1,3 +1,5 @@
+import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { ListState } from '@/src/components/blocks/ListState';
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -9,33 +11,36 @@ import { useStockErrorText } from './useStockErrorText';
 const ROLES = ['Engineer', 'Project Manager', 'Finance', 'Executive', 'Admin'] as const;
 
 /** How borrowing from a reservation is handled and who approves it (#2693). Reservations themselves are on for everyone (#2746). Renders nothing until the setting has been read, so a screen without it shows no new control. */
-export const ReservationSettings: React.FC = () => {
+export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: boolean }> = ({ deferred = false, readOnly = false }) => {
   const { t } = useTranslation('stock');
   const q = useReservationSettings();
   const refresh = useReservationRefresh();
   const errorText = useStockErrorText();
   const [error, setError] = useState('');
+  const [draft, setDraft] = useState<Settings | null>(null);
   const [label, setLabel] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: (s: Settings) => repo.setSettings(s),
     onSuccess: async () => { setError(''); await refresh(); },
     onError: (err) => setError(errorText(err)),
   });
+  useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && JSON.stringify(draft) !== JSON.stringify(q.data), busy: change.isPending, reset: () => { setDraft(null); setLabel(null); setError(''); }, save: async () => { if (draft && !readOnly) { await change.mutateAsync(draft); setDraft(null); setLabel(null); } } } : null);
+  if (q.isError) return <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void q.refetch()} />;
   if (!q.data) return null;
-  const s = q.data;
+  const s = draft ?? q.data;
   const shownLabel = label ?? s.borrowLabel ?? '';
-  const apply = (patch: Partial<Settings>) => change.mutate({ ...s, ...patch });
+  const apply = (patch: Partial<Settings>) => { if (deferred) setDraft({ ...s, ...patch }); else change.mutate({ ...s, ...patch }); };
   return (
     <div className="space-y-2">
       <div className="space-y-3">
-          <SelectField label={t('reservations.settings.mode')} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
+          <SelectField label={t('reservations.settings.mode')} disabled={readOnly} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
             options={[{ value: 'approve', label: t('reservations.settings.modeApprove') }, { value: 'warn', label: t('reservations.settings.modeWarn') }]} helper={t('reservations.settings.modeHelp')} />
-          <SelectField label={t('reservations.settings.role')} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
+          <SelectField label={t('reservations.settings.role')} disabled={readOnly} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
             onChange={(v) => apply({ borrowRole: v || null, borrowLabel: v ? (s.borrowLabel ?? t('reservations.settings.labelDefault')) : null })}
             options={ROLES.map((r) => ({ value: r, label: r }))} helper={t('reservations.settings.roleHelp')} />
           {s.borrowRole && (
-            <TextField label={t('reservations.settings.label')} value={shownLabel} onChange={setLabel}
-              onBlur={() => { if (label !== null && label.trim() && label.trim() !== s.borrowLabel) apply({ borrowLabel: label.trim() }); }} />
+            <TextField label={t('reservations.settings.label')} disabled={readOnly} value={shownLabel} onChange={(v) => { setLabel(v); if (deferred) apply({ borrowLabel: v }); }}
+              onBlur={() => { if (!deferred && label !== null && label.trim() && label.trim() !== s.borrowLabel) apply({ borrowLabel: label.trim() }); }} />
           )}
       </div>
       {error && <p role="alert">{error}</p>}
