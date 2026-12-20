@@ -93,6 +93,11 @@ beforeEach(() => {
 });
 
 describe('a Finance Officer runs the payments-received list', () => {
+  it('shows matching and total payments in the toolbar', async () => {
+    mount();
+    await userEvent.type(screen.getByLabelText('Search incoming payments'), 'acme');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
+  });
   it('finds a receipt and shows only the paid ones', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);

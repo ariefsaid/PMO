@@ -110,6 +110,11 @@ beforeEach(() => {
 });
 
 describe('a Billing Officer runs the invoices list', () => {
+  it('shows matching and total invoices in the toolbar', async () => {
+    mount('/sales-invoices', true);
+    await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
+  });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
