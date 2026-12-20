@@ -208,7 +208,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.connectedUnavailable')}</p>
       ) : q.isError || client.isError ? (
         <p role="alert" className="text-sm text-destructive">{t('siteWork.balance.error')}</p>
-      ) : q.isLoading || client.isPending ? (
+      ) : q.isLoading || (client.isPending && rows.length === 0) ? ( // E02-REQ-03: shown rows never wait on the requisitions read; their figures fill in when it ends
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('siteWork.balance.empty')}</p>

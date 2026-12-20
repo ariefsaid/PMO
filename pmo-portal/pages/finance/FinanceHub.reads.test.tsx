@@ -29,7 +29,7 @@ beforeEach(resetReads);
 afterEach(cleanup);
 
 describe('Finance page reads', () => {
-  it('holds secondary finance and accounting reads until the first figures resolve', async () => {
+  it('E02-REQ-02 position, purchase and payables reads start while the figures read is held; accounting and waiting reads still wait for it', async () => {
     let release!: (result: { data: null; error: { message: string } }) => void;
     const original = countingSupabase.rpc;
     const rpc = vi.spyOn(countingSupabase, 'rpc').mockImplementation((name) => {
@@ -40,12 +40,12 @@ describe('Finance page reads', () => {
     try {
       open('Finance', true);
       await waitFor(() => expect(readLog).toContain('rpc:get_finance_hub_figures'));
-      expect(readLog).not.toContain('sales_invoices');
+      await waitFor(() => expect(readLog).toContain('sales_invoices'));
+      await waitFor(() => expect(readLog).toContain('procurements'));
       expect(readLog).not.toContain('budget_versions');
       expect(readLog).not.toContain('rpc:my_home_needs');
       release({ data: null, error: { message: 'offline' } });
       await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
-      await waitFor(() => expect(readLog).toContain('sales_invoices'));
     } finally { rpc.mockRestore(); }
   });
 
