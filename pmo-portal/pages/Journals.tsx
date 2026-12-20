@@ -154,6 +154,9 @@ const JournalsPage: React.FC = () => {
     <ListPage
       title={t('journals:list.title', 'Journals')}
       count={data ? sortedRows.length : undefined} total={data ? all.length : undefined}
+      toolbarCount={data ? (sortedRows.length === all.length
+        ? t('journals:list.listCount', { count: all.length, defaultValue_one: '{{count}} journal', defaultValue_other: '{{count}} journals' })
+        : t('journals:list.listCountFiltered', { matching: sortedRows.length, total: all.length, count: all.length, defaultValue_one: '{{matching}} of {{total}} journal', defaultValue_other: '{{matching}} of {{total}} journals' })) : undefined}
       primaryAction={canCreate ? <CanWrite entity="journal" action="create">
         <Button variant="primary" onClick={() => setForm({})}>
           <Icon name="plus" />

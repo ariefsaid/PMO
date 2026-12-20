@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -91,6 +91,8 @@ describe('a Finance Officer runs the journals list', () => {
     mount();
     expect(await screen.findByText('Bank fee November')).toBeInTheDocument();
     expect(screen.getByText('Payroll run November')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-toolbar')).getByTestId('list-page-count')).toHaveTextContent('2 journals');
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Search journals'), 'payroll');
     expect(screen.queryByText('Bank fee November')).not.toBeInTheDocument();
