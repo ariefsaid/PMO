@@ -78,11 +78,8 @@ export interface TimesheetGridProps {
  * (NFR-TSE-A11Y-001), a per-row note field and a delete control appear, and totals
  * track the edited values live via `computeTotals` (FR-TSE-012/013).
  *
- * S7 — mobile single-render seam: below 768px (`useIsDesktop()` = false) the
- * component renders a day-stacked, per-project card layout so all 7 days are
- * reachable and editable with no horizontal clipping at 390px. Desktop (≥768px)
- * keeps the existing table branch exactly. Only ONE branch is in the DOM at
- * a time — same OD-W4-4 pattern as DataTable.
+ * Below 768px, a day strip selects the one visible cell per row. Desktop keeps
+ * the weekly table. Only one responsive branch is in the DOM at a time.
  */
 export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   days,
@@ -123,7 +120,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
     ? editTotals.weekly
     : dailyTotals.reduce((a, b) => a + b, 0);
 
-  // S7: single-render seam — mobile day-stacked layout below 768px.
+  // Render only the phone or desktop layout.
   if (!isDesktop) {
     return (
       <MobileTimesheetStack
@@ -136,6 +133,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
         invalidCells={invalidCells}
         editTotals={editTotals}
         grandTotal={grandTotal}
+        dailyTotals={dailyTotals}
         hideWeekTotal={hideMobileWeekTotal}
         onCellChange={onCellChange}
         onNoteChange={onNoteChange}
@@ -341,13 +339,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   );
 };
 
-// ─── Mobile day-stacked layout (S7) ──────────────────────────────────────────
-//
-// Below 768px: one card per project row, stacked vertically. Within each card,
-// the 7 day rows are listed vertically with a day-label column + hour input
-// (or static cell) so all days are always visible with no horizontal scroll.
-// The delete button sits in the card header, always reachable.
-// This is the only branch in the DOM at mobile — no aria-hidden needed.
+// Phone layout: one selected day across all rows, with the week totals retained.
 
 interface MobileTimesheetStackProps {
   days: TimesheetDay[];
@@ -359,6 +351,7 @@ interface MobileTimesheetStackProps {
   invalidCells?: Set<string>;
   editTotals: ReturnType<typeof computeTotals> | null;
   grandTotal: number;
+  dailyTotals: number[];
   hideWeekTotal?: boolean;
   onCellChange?: (rowId: string, dayIndex: number, raw: string) => void;
   onNoteChange?: (rowId: string, note: string) => void;
@@ -375,14 +368,27 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
   invalidCells,
   editTotals,
   grandTotal,
+  dailyTotals,
   hideWeekTotal = false,
   onCellChange,
   onNoteChange,
   onDeleteRow,
 }) => {
   const { t } = useTranslation();
+  const [selectedDay, setSelectedDay] = React.useState(0);
   return (
     <div data-testid="tsgrid-mobile" className={cn('divide-y divide-border', className)}>
+      <div className="grid grid-cols-7 gap-0.5 px-1 py-2" role="group" aria-label={t('timesheets:dayStrip', 'Select a day')}>
+        {days.map((day, i) => (
+          <button key={i} type="button" data-testid={`tsgrid-day-${i}`} aria-pressed={selectedDay === i}
+            onClick={() => setSelectedDay(i)}
+            className={cn('min-h-11 min-w-0 rounded-md px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'bg-primary text-primary-foreground' : 'text-muted-foreground', day.weekend && selectedDay !== i && 'bg-secondary/60')}>
+            <span className="block truncate">{day.label}</span>
+            <span className="block tabular">{day.dateNum}</span>
+            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{formatNumberExact(dailyTotals[i] ?? 0)}</span>
+          </button>
+        ))}
+      </div>
       {rows.map((r, rowIdx) => {
         const rowTotal = editTotals
           ? editTotals.perRow[rowIdx]
@@ -433,9 +439,10 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
               )}
             </div>
 
-            {/* Day rows: label + date + input/cell stacked vertically */}
+            {/* The selected day retains the same row and day identity as the weekly grid. */}
             <div className="space-y-1">
               {days.map((day, i) => {
+                if (i !== selectedDay) return null;
                 const h = r.hours[i] ?? 0;
                 const weekend = day.weekend;
                 const invalid = editable && (invalidCells?.has(`${r.id}:${i}`) ?? false);
@@ -477,10 +484,11 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                           inputMode="decimal"
                           autoComplete="off"
                           className={cn(
-                            'touch-target block w-full tabular',
+                            'touch-target min-h-11 block w-full tabular text-base',
                             invalid ? 'border-destructive' : 'border-border',
                           )}
                         />
+                        <span className="text-control text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span>
                         {invalid && (
                           <span
                             role="alert"
@@ -553,7 +561,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
             >
               <span className="text-control">{t('timesheets.rowTotal', 'Row total')}</span>
               <span className="text-sm text-foreground">
-                {rowTotal > 0 ? formatNumberExact(rowTotal) : '·'}
+                {formatNumberExact(rowTotal)} {t('timesheets:hoursUnit', 'hours')}
               </span>
             </div>
           </div>

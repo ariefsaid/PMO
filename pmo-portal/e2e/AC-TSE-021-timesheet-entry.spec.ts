@@ -84,6 +84,8 @@ async function expectSaveToast(page: Page): Promise<void> {
  * avoid stale-reference issues across React re-renders triggered by query refetches.
  */
 async function fillHourCell(page: Page, projectName: string, dayLabel: string, value: string): Promise<void> {
+  const dayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(dayLabel);
+  await page.getByTestId(`tsgrid-day-${dayIndex}`).click();
   const input = page.getByRole('textbox', { name: new RegExp(`${projectName}, ${dayLabel} hours`, 'i') });
   await expect(input).toBeVisible({ timeout: 10_000 });
   await expect(input).toBeEnabled();
@@ -122,6 +124,16 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   // ── Step 4: Enter hours across two projects ──────────────────────────────────
   await fillHourCell(page, PROJECT_NAME, 'Mon', '8');
   await fillHourCell(page, PROJECT_NAME, 'Tue', '6');
+  await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('8');
+  await expect(page.getByTestId('tsgrid-daily-total-1')).toHaveText('6');
+  await page.getByTestId('tsgrid-day-0').click();
+  await expect(page.getByRole('textbox', { name: /Acme Internal Platform, Mon hours/i })).toHaveValue('8');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const input = page.getByRole('textbox', { name: /Acme Internal Platform, Mon hours/i });
+    expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
   await addProjectFromPicker(page, 'Innovate Corp HQ Fit-Out');
   await expect(page.getByTestId('tsgrid-mobile').getByText('Innovate Corp HQ Fit-Out', { exact: true })).toBeVisible({ timeout: 5_000 });
   await fillHourCell(page, 'Innovate Corp HQ Fit-Out', 'Wed', '4');
@@ -195,6 +207,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(liveWeekTotal).toContainText('12 hours this week');
 
   // An invalid draft carries its field error and stays gated from submission.
+  await page.getByTestId('tsgrid-day-6').click();
   const lastInput = page.getByRole('textbox', { name: /Innovate Corp HQ Fit-Out, Sun hours/i });
   await lastInput.fill('25');
   await expect(lastInput).toHaveAttribute('aria-invalid', 'true');
@@ -238,6 +251,8 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByTestId('timesheets-mobile-action-strip')).toHaveCount(0);
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('12');
   const mobileGrid = page.getByTestId('tsgrid-mobile');
+  await page.getByTestId('tsgrid-day-0').click();
   await expect(mobileGrid.locator('[aria-label="Acme Internal Platform, Mon hours"]')).toHaveText('8');
+  await page.getByTestId('tsgrid-day-2').click();
   await expect(mobileGrid.locator('[aria-label="Innovate Corp HQ Fit-Out, Wed hours"]')).toHaveText('4');
 });

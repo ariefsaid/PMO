@@ -1,4 +1,6 @@
 {
+  "dayStrip": "Pilih hari",
+  "hoursUnit": "jam",
   "spkRequired": "Pilih SPK. Proyek ini memakai SPK.",
   "chooseWorkOrder": "Pilih SPK",
   "spkUnavailable": "Muat SPK sebelum menyimpan minggu ini.",

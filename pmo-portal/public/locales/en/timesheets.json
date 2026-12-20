@@ -1,4 +1,6 @@
 {
+  "dayStrip": "Select a day",
+  "hoursUnit": "hours",
   "spkRequired": "Choose a work order. This project uses work orders.",
   "chooseWorkOrder": "Choose a work order",
   "spkUnavailable": "Load work orders before saving this week.",
