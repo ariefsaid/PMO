@@ -40,6 +40,11 @@ beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.de
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
+  it('shows the shared action bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('AC-TST-023 a one-step organisation sees that two-step transfers are off, not a form', () => {
     h.twoStep = false;
     renderPage();

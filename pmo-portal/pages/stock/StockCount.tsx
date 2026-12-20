@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
@@ -435,20 +435,15 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           <StockError error={submitError} />
 
-          {canAuthor ? (
-            <MobileActionBar dock="medium">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {!selfPostable && <p className="mr-auto text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
-                <Button type="button" variant="ghost" onClick={() => guardLeave(() => navigate('/stock/documents'))}>{t('actions.cancel')}</Button>
-                <Button type={selfPostable ? 'button' : 'submit'} variant={selfPostable ? 'outline' : 'primary'} disabled={!linesSettled} loading={busy && !selfPostable} onClick={selfPostable ? () => void submit(false) : undefined}>
-                  {t('count.saveDraft')}
-                </Button>
-                {selfPostable && <Button type="submit" variant="primary" disabled={!linesSettled} loading={busy}>{t('count.post')}</Button>}
-              </div>
-            </MobileActionBar>
-          ) : (
-            <p className="text-sm text-muted-foreground">{warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')}</p>
-          )}
+          {!viewOnly && <FormBar
+            submitLabel={t(selfPostable ? 'count.post' : 'count.saveDraft')}
+            cancelLabel={t('actions.cancel')}
+            onCancel={() => guardLeave(() => navigate('/stock/documents'))}
+            disabled={!canAuthor || !linesSettled}
+            loading={busy}
+            reason={!canAuthor ? (warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')) : !selfPostable ? t('count.anotherPerson') : undefined}
+            extraActions={canAuthor && selfPostable ? <Button type="button" variant="outline" disabled={!linesSettled || busy} onClick={() => void submit(false)}>{t('count.saveDraft')}</Button> : undefined}
+          />}
         </form>
       )}
       <UnsavedChangesDialog

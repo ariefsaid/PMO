@@ -3,9 +3,8 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
@@ -208,9 +207,7 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.details')}>
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
-        <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} submitDescribedBy="transfer-settings-stale" />
-        </MobileActionBar>
+        <FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} reason={settingsStale ? t('transfers.settingsStale.sub') : undefined} />
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog

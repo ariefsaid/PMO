@@ -56,6 +56,12 @@ beforeEach(() => {
   h.setEnabled.mockResolvedValue(undefined);
 });
 describe('receive against order workflow', () => {
+  it('shows the shared action bar', async () => {
+    await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('shows the title of a saved order outside the first page and keeps it named while searching', async () => {
     h.orderById.mockResolvedValue({ id: 'saved', number: 'PO-90', title: 'Roof materials' });
     const user = await mount('saved');

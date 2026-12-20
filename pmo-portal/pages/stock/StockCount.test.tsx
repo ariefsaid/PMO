@@ -98,6 +98,16 @@ beforeEach(() => {
 });
 
 describe('StockCount', () => {
+  it('keeps draft and post actions in the shared bar', async () => {
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    const bar = await screen.findByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: /save draft/i })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: /^post/i })).toBeInTheDocument();
+  });
+
   it('C1: tells a keeper who owns a colleague draft before they try to save it', async () => {
     documents.get.mockResolvedValue(draft({ created_by: 'author-2', author: { full_name: 'Alex' } }));
     renderAt('/stock/documents/d1/edit', 'Project Manager');

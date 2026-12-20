@@ -91,6 +91,15 @@ async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Ceme
 }
 
 describe('StockMovementForm', () => {
+  it.each(['issue', 'return', 'transfer'])('shows the shared action bar for %s', async (kind) => {
+    renderForm(kind);
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+    if (kind === 'transfer') {
+      await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+      expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: /save draft/i })).toBeInTheDocument();
+    }
+  });
+
   it('FR-WCA-050 offers attribution when returning stock from a project', async () => {
     renderForm('return');
     expect(await screen.findByLabelText(/^Project/)).toBeInTheDocument();

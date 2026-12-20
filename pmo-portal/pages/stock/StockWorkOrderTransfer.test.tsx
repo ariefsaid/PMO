@@ -57,6 +57,11 @@ const fill = async (qty: string) => {
 };
 
 describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
+  it('shows the shared action bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('keeps the move form with its title and stock navigation in one page card', () => {
     renderPage();
     const header = screen.getByRole('heading', { level: 1, name: 'Move leftover between work orders' });

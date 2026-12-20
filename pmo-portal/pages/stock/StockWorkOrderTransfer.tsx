@@ -2,8 +2,7 @@ import { FramedListItem } from '@/src/components/blocks/FramedList';
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -164,9 +163,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
           </div>
         )}
-        <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={settings.isPending} />
-        </MobileActionBar>
+        <FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={settings.isPending} />
       </form>
       <ConfirmDialog
         open={confirm}

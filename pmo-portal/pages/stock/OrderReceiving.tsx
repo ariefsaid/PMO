@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
@@ -211,9 +211,7 @@ export default function OrderReceiving() {
             : line.stock_name && <span className="text-control text-muted-foreground">{line.stock_name}</span>}
           rowMenu={editable ? (line) => line.stock_item_id && !data.requests.some((r) => r.lines.some((l) => l.item_id === line.id))
             ? [{ label: t('receiving.clearMapping'), onClick: () => void run(() => repository.map(line.id, null)), disabled: busy }] : undefined : undefined} />
-        {canReceive && <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 flex justify-end border-t border-border bg-background p-3 md:static md:z-auto md:border-0 md:bg-transparent md:p-0">
-          <Button variant="primary" className="w-full md:w-auto" loading={busy} disabled={!canRecord} onClick={askToRecord}>{t('receiving.record')}</Button>
-        </MobileActionBar>}
+        {canReceive && <FormBar submitLabel={t('receiving.record')} hideCancel onCancel={() => {}} onSubmit={askToRecord} loading={busy} disabled={!canRecord} />}
         {data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
