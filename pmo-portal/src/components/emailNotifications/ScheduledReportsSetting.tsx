@@ -20,8 +20,8 @@ import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { ScheduledReportFields } from './ScheduledReportFields';
 
 // Register rows independently so a successful write is never repeated on retry.
-function PendingSchedule({ reset, write }: { reset: () => void; write: () => Promise<void> }) {
-  useSettingsSaveEntry({ dirty: true, reset, save: write });
+function PendingSchedule({ reset, write, invalid }: { invalid: boolean; reset: () => void; write: () => Promise<void> }) {
+  useSettingsSaveEntry({ dirty: true, invalid, reset, save: write });
   return null;
 }
 
@@ -122,6 +122,23 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
   if (standalone) {
     return (
       <>
+        {shared && Object.entries(changes).map(([id, pending]) => {
+          const report = reports.find((row) => row.id === id);
+          const editable = report && canEditRow(report);
+          return <React.Fragment key={id}>
+            <PendingSchedule invalid={query.isError || !editable} reset={() => stage(id)} write={async () => {
+              try {
+                if (pending === 'archive') await archive.mutateAsync(id);
+                else await toggle.mutateAsync({ id, enabled: pending });
+                stage(id);
+              } catch (cause) {
+                setFailed((prev) => ({ ...prev, [id]: true }));
+                throw cause;
+              }
+            }} />
+            {!query.isError && !editable && <p role="alert">{t('scheduled.unavailableDraft', 'This report can no longer be changed. Reset the draft to continue.')}</p>}
+          </React.Fragment>;
+        })}
         <SettingsSection
           title={t('scheduled.title', 'Scheduled reports')}
           description={t('scheduled.intro', 'Email a report to people or roles on a schedule. Times are in the organisation timezone. Each person sees only the figures their role allows.')}
@@ -134,12 +151,12 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
             <p className="text-control text-muted-foreground">{t('scheduled.empty', 'No scheduled reports yet.')}</p>
           ) : null}
         >
-          {!query.isError && reports.length > 0 && <ul className="divide-y divide-border">{reports.map((r) => {
+          {(!query.isError || shared) && reports.length > 0 && <ul className="divide-y divide-border">{reports.map((r) => {
             const titleId = `scheduled-report-${r.id}`;
             const editable = canEditRow(r);
             const pending = changes[r.id];
             const enabled = typeof pending === 'boolean' ? pending : r.enabled;
-            const locked = busy || draft?.id === r.id || pending === 'archive';
+            const locked = busy || query.isError || draft?.id === r.id || pending === 'archive';
             return (
               <li key={r.id}><SettingRow label={<span id={titleId}>{r.name}</span>} help={<>{kindLabel[r.kind]}{' · '}{scheduleLine(r)}</>}>
                 <div className="flex items-center gap-2">
@@ -147,23 +164,13 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
                   {editable ? (
                     <>
                       <Switch checked={enabled} labelledBy={titleId} disabled={locked || toggle.isPending} onChange={(next) => shared ? stage(r.id, next === r.enabled ? undefined : next) : toggle.mutate({ id: r.id, enabled: next })} />
-                      <Button variant="outline" disabled={busy || (shared && (draft !== null || pending !== undefined))} onClick={() => { setError(null); setDraft({ ...r }); }}>{t('scheduled.edit', 'Edit')}</Button>
+                      <Button variant="outline" disabled={busy || query.isError || (shared && (draft !== null || pending !== undefined))} onClick={() => { setError(null); setDraft({ ...r }); }}>{t('scheduled.edit', 'Edit')}</Button>
                       <Button variant="outline" disabled={locked} onClick={() => setArchiving(r)}>{t('scheduled.archive', 'Archive')}</Button>
                     </>
                   ) : null}
                 </div>
               </SettingRow>
               {shared && editable && pending !== undefined && <>
-                <PendingSchedule reset={() => stage(r.id)} write={async () => {
-                  try {
-                    if (pending === 'archive') await archive.mutateAsync(r.id);
-                    else await toggle.mutateAsync({ id: r.id, enabled: pending });
-                    stage(r.id);
-                  } catch (cause) {
-                    setFailed((prev) => ({ ...prev, [r.id]: true }));
-                    throw cause;
-                  }
-                }} />
                 {pending === 'archive' && <p>{t('scheduled.archivePending', 'Will be archived when you save.')}</p>}
                 {failed[r.id] && <p role="alert" className="text-control text-destructive-text">{t('saveError', 'The change was not saved')}</p>}
               </>}
@@ -172,7 +179,7 @@ export const ScheduledReportsSetting: React.FC<{ standalone?: boolean }> = ({ st
           })}</ul>}
           {draft === null ? (
             <SettingRow label={t('scheduled.add', 'Add a scheduled report')}>
-              <Button variant="outline" disabled={busy} onClick={() => { setError(null); setDraft(BLANK); }}>{t('scheduled.add', 'Add a scheduled report')}</Button>
+              <Button variant="outline" disabled={busy || query.isError} onClick={() => { setError(null); setDraft(BLANK); }}>{t('scheduled.add', 'Add a scheduled report')}</Button>
             </SettingRow>
           ) : (
             <div className="px-4 py-4">

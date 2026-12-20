@@ -38,6 +38,7 @@
     "off": "Notifikasi email nonaktif"
   },
   "scheduled": {
+    "unavailableDraft": "Laporan ini tidak dapat diubah lagi. Atur ulang draf untuk melanjutkan.",
     "archivePending": "Akan diarsipkan saat Anda menyimpan perubahan.",
     "title": "Laporan terjadwal",
     "intro": "Kirim laporan lewat email ke orang atau peran sesuai jadwal. Waktu mengikuti zona waktu organisasi. Setiap orang hanya melihat angka yang diizinkan perannya.",
