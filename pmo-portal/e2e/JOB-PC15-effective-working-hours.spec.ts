@@ -160,7 +160,8 @@ test('JOB-PC15 safety officer records timed checkpoints and idle time on a site 
     await page.getByLabel('Idle minutes').fill('10');
     await page.getByLabel('Reason', { exact: true }).selectOption(idleReason.id);
 
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.getByRole('button', { name: 'Report actions' }).click();
+    await page.getByRole('menuitem', { name: 'Save draft' }).click();
     await page.getByTestId('dsr-photo-input').setInputFiles({ name: 'form.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByTestId('dsr-author-needs-photo')).toHaveCount(0, { timeout: 20_000 });
     await page.getByRole('button', { name: 'Submit' }).click();
