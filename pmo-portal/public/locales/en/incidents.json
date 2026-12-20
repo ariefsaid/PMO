@@ -13,6 +13,9 @@
     "severity": "Group by: Severity",
     "assignee": "Group by: Person in charge"
   },
+  "views": {
+    "all": "All incidents"
+  },
   "title": "Incidents",
   "file": "File incident",
   "edit": "Edit incident",

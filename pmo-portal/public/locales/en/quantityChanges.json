@@ -147,7 +147,13 @@
     "previous": "Previous",
     "project": "Project",
     "status": "Status",
-    "title": "Requests"
+    "title": "Requests",
+    "allRequests": "All requests",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupStatus": "Group: Status",
+    "groupWorkOrder": "Group: Work order",
+    "groupAuthor": "Group: Author"
   },
   "newRequest": "New request",
   "over": {
@@ -232,9 +238,11 @@
     "col.raised": "Raised",
     "col.author": "Author",
     "col.status": "Status",
-    "group.label": "Group by",
-    "group.none": "Group: None",
-    "group.status": "Group: Status",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "status": "Group: Status"
+    },
     "search.placeholder": "Search requests…",
     "search.ariaLabel": "Search quantity change requests",
     "openRow": "Open the request of {{day}}",

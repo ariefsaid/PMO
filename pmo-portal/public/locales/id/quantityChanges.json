@@ -147,7 +147,13 @@
     "previous": "Sebelumnya",
     "project": "Proyek",
     "status": "Status",
-    "title": "Permintaan"
+    "title": "Permintaan",
+    "allRequests": "Semua permintaan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Kelompokkan menurut: Tidak ada",
+    "groupStatus": "Kelompokkan menurut: Status",
+    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja",
+    "groupAuthor": "Kelompokkan menurut: Pembuat"
   },
   "newRequest": "Permintaan baru",
   "over": {
@@ -232,9 +238,11 @@
     "col.raised": "Diajukan",
     "col.author": "Penulis",
     "col.status": "Status",
-    "group.label": "Kelompokkan menurut",
-    "group.none": "Kelompok: Tidak ada",
-    "group.status": "Kelompok: Status",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "status": "Kelompokkan menurut: Status"
+    },
     "search.placeholder": "Cari permintaan…",
     "search.ariaLabel": "Cari permintaan perubahan kuantitas",
     "openRow": "Buka permintaan tanggal {{day}}",

@@ -248,7 +248,7 @@
     "receiptUnknown_other": "{{count}} jumlah penerimaan tidak diketahui",
     "allocation": "Alokasi",
     "unappliedOnly": "Ada kas belum teralokasi",
-    "groupStatus": "Kelompok: Status",
+    "groupStatus": "Kelompokkan menurut: Status",
     "overdueContext": "melewati tanggal jatuh tempo",
     "dueSoonContext": "jatuh tempo dalam 30 hari",
     "receivedContext": "pembayaran bulan ini"
@@ -1204,6 +1204,10 @@
     "empty": "Belum ada snapshot"
   },
   "billingBoard": {
+    "groupBy": "Kelompokkan menurut",
+    "groupStep": "Kelompokkan menurut: Langkah",
+    "groupProject": "Kelompokkan menurut: Proyek",
+    "groupOwner": "Kelompokkan menurut: Menunggu",
     "filterOwner": "Menunggu",
     "filterOverdue": "Lewat target",
     "claimCount": "Klaim",

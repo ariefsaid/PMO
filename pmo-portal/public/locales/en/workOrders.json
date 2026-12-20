@@ -136,10 +136,12 @@
     "col.revision": "Revision",
     "col.date": "Date",
     "col.status": "Status",
-    "group.label": "Group by",
-    "group.none": "Group: None",
-    "group.category": "Group: Category",
-    "group.status": "Group: Status",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "category": "Group: Category",
+      "status": "Group: Status"
+    },
     "search.placeholder": "Search documents…",
     "search.ariaLabel": "Search documents",
     "noMatchTitle": "No documents match these filters",

@@ -3330,7 +3330,7 @@
     "removeFilter": "Hapus filter",
     "currentTeamWarning": "Filter tim perlu tim terpilih, atau pratinjau gagal.",
     "addFilter": "+ Tambah filter",
-    "groupBy": "Kelompokkan berdasarkan",
+    "groupBy": "Kelompokkan menurut",
     "aggregate": "Agregasi",
     "aggregateFunction": "Fungsi agregasi",
     "aggregateColumn": "Kolom agregasi",

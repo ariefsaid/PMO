@@ -1201,6 +1201,10 @@
     "empty": "No snapshot available yet"
   },
   "billingBoard": {
+    "groupBy": "Group by",
+    "groupStep": "Group: Step",
+    "groupProject": "Group: Project",
+    "groupOwner": "Group: Waiting on",
     "filterOwner": "Waiting on",
     "filterOverdue": "Past target",
     "claimCount": "Claims",

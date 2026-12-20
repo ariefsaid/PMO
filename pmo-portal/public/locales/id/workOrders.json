@@ -136,10 +136,12 @@
     "col.revision": "Revisi",
     "col.date": "Tanggal",
     "col.status": "Status dokumen",
-    "group.label": "Kelompokkan menurut",
-    "group.none": "Kelompok: Tidak ada",
-    "group.category": "Kelompok: Kategori",
-    "group.status": "Kelompok: Status",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "category": "Kelompokkan menurut: Kategori",
+      "status": "Kelompokkan menurut: Status"
+    },
     "search.placeholder": "Cari dokumen…",
     "search.ariaLabel": "Cari dokumen",
     "noMatchTitle": "Tidak ada dokumen yang cocok dengan filter ini",
@@ -490,7 +492,7 @@
       "performance": "Kinerja"
     },
     "groupBy": {
-      "label": "Kelompokkan berdasarkan",
+      "label": "Kelompokkan menurut",
       "none": "Tidak ada",
       "area": "Wilayah",
       "group": "Grup",
