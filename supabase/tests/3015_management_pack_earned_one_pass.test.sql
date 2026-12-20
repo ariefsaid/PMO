@@ -1,4 +1,4 @@
--- 3015_management_pack_earned_one_pass.test.sql. Migration under test: 3015_management_pack_earned_one_pass.sql.
+-- 3019_management_pack_earned_one_pass.test.sql. Migration under test: 3019_management_pack_earned_one_pass.sql.
 -- The pack computes earned value for every project and month in one pass. It must equal the per-project function
 -- project_line_earned for every (project, month), count submitted invoices as the page did, and name each manager.
 -- Cast, org A: PM a1 (manages P1) · FIN a2 · EXEC a3 · ENG a4 · OPM a5 (refused) · org B: PM b1.

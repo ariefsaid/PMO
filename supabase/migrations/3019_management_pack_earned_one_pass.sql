@@ -12,7 +12,7 @@
 -- drops: get_management_pack(date,date) | "where exists (select 1 from public.boq_items b where b.project_id = p.id)" | the contract-line project set is the ev_proj CTE
 -- drops: get_management_pack(date,date) | "'earned', coalesce((select jsonb_agg(to_jsonb(g) order by g.project_id, g.month) from earned g), '[]'::jsonb)" | the earned key now ends with a comma before the invoice_counts key
 -- No begin/commit: the rollback round trip wraps this file in its own transaction.
--- Rollback: supabase/migrations/rollback/3015_management_pack_earned_one_pass_down.sql
+-- Rollback: supabase/migrations/rollback/3019_management_pack_earned_one_pass_down.sql
 create or replace function public.get_management_pack(p_from date default null, p_to date default null)
   returns jsonb language plpgsql stable set search_path = public as $$
 declare
