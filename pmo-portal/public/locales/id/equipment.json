@@ -599,6 +599,12 @@
     "loadedScope": "{{count}} mesin sewaan dari halaman peralatan yang dimuat; mesin lain tidak termasuk."
   },
   "home": {
+    "statusUnknown": "Status peralatan: — Belum diketahui",
+    "showReady": "Tampilkan mesin siap ({{count}})",
+    "hideReady": "Sembunyikan mesin siap",
+    "availabilityHeading": "Ketersediaan bulan ini",
+    "availabilityUnknown": "Ketersediaan: — Belum diketahui",
+
     "countLine": "{{count}} mesin",
     "countLine_one": "{{count}} mesin",
     "newEquipment": "Alat baru",

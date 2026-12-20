@@ -93,6 +93,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [draft, setDraft] = useState<Record<string, EquipmentStatus>>({});
   const [uploadedProofs, setUploadedProofs] = useState<Set<string>>(() => new Set());
+  const [showReady, setShowReady] = useState(false);
   const [justBroken, setJustBroken] = useState<string[]>([]);
   const ids = rows.map((a) => a.id);
   // One read: each machine's latest status on or before the day. A status set ON the day is that latest row (one per machine
@@ -158,8 +159,16 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
     } catch (err) { onProblem(classifyMutationError(err).headline); }
   };
 
-  const priority = (a: EquipmentAssetRow) => flagged.has(a.id) ? 2 : isDownStatus(todays.get(a.id) ?? lastStatus.get(a.id) ?? 'ready') ? 1 : 0;
-  const orderedRows = [...rows].sort((a, b) => priority(b) - priority(a));
+  const priority = (a: EquipmentAssetRow) => {
+    const status = lastStatus.get(a.id);
+    if (flagged.has(a.id) || (status && isDownStatus(status))) return 0;
+    if (!status) return 1;
+    if (status === 'standby') return 2;
+    return 3;
+  };
+  const readyRows = rows.filter((a) => lastStatus.get(a.id) === 'ready' && !flagged.has(a.id));
+  const orderedRows = [...rows].filter((a) => !embedded || showReady || !readyRows.includes(a) || Boolean(draft[a.id]))
+    .sort((a, b) => priority(a) - priority(b));
   const canSet = may('create', 'equipmentAvailability', writeCtx);
   const proven = (a: EquipmentAssetRow) => uploadedProofs.has(`${a.id}:${statusDate}`) || (!proofStates.isFetching && provenAssets.has(a.id));
   const columns: Column<EquipmentAssetRow>[] = [
@@ -221,7 +230,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       <p>{t('equipment:home.missingProofCount', 'Machines without proof: {{count}}', { count: latest.data && !latest.isError && proofStates.data && !proofStates.isFetching && !proofStates.isError ? `${missingProof}${partial ? '+' : ''}` : '—' })} {proofStates.isError && <Button onClick={() => void proofStates.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
       {may('view', 'expiryDocument') && <ExpiringAttention />}
     </section>}
-    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
+    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
@@ -236,6 +245,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}
         </p>}
       </div>}
+      {embedded && readyRows.length > 0 && <div className="px-[var(--space-content-inset)] pb-3"><Button variant="outline" aria-expanded={showReady} onClick={() => setShowReady((v) => !v)}>{showReady ? t('equipment:home.hideReady', 'Hide ready machines') : t('equipment:home.showReady', 'Show ready machines ({{count}})', { count: readyRows.length })}</Button></div>}
       {externallyPaged
         ? <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
           accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />

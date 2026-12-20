@@ -18,6 +18,9 @@ import EquipmentUsagePage from './EquipmentUsage';
 import { EquipmentNavigation } from './EquipmentNavigation';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
+import { useEquipmentMetrics } from '@/src/hooks/useEquipmentAvailability';
+import { useEquipmentTargetValues } from '@/src/hooks/useEquipmentTargets';
+import { monthStart } from './equipmentWeek';
 import { formatDay } from '@/src/lib/format';
 
 /** The hours log's own deep links (week, tab, asset) and `?view=hours` open the log; the bare address opens the machines. */
@@ -34,6 +37,9 @@ const MachinesView: React.FC = () => {
   const [problem, setProblem] = useState<string | null>(null);
   const firstPage = assets.data?.pages[0];
   const rows = firstPage?.rows ?? [];
+  const canMetrics = may('view', 'equipmentMetrics');
+  const metrics = useEquipmentMetrics(rows.map((a) => a.id), monthStart(today), today, 'month', canMetrics && rows.length > 0);
+  const { availability_target_pct: target } = useEquipmentTargetValues();
 
   return (
     <ListPage
@@ -61,6 +67,14 @@ const MachinesView: React.FC = () => {
       )}
       {!assets.isError && rows.length > 0 && <MachineStatusSection embedded partial={Boolean(firstPage?.truncated || rows.length >= LIST_LIMIT)} rows={rows} onProblem={setProblem} />}
       {!assets.isError && <KPIRow dashboardCount={1} aria-label={t('equipment:home.machineCount', 'Machines')}><KPITile icon="equipment" tone="blue" label={t('equipment:home.machineCount', 'Machines')} value={assets.isPending ? t('common:ui.listState.loading', 'Loading…') : assets.total ?? null} testId="equipment-machine-total" /></KPIRow>}
+      {canMetrics && <section className="space-y-2 p-3" aria-label={t('equipment:home.availabilityHeading', 'Availability this month')}>
+        <h2 className="font-semibold">{t('equipment:home.availabilityHeading', 'Availability this month')}</h2>
+        {target != null && <p>{t('equipment:availability.targetShort', 'target {{target}}%', { target })}</p>}
+        {metrics.isError ? <p role="alert">{t('equipment:availability.metricsError', 'Could not load metrics for this period.')} <Button onClick={() => void metrics.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>
+          : assets.isError || assets.isPending || (!metrics.data && rows.length > 0) ? <p>{t('equipment:home.availabilityUnknown', 'Availability: — Unknown')}</p>
+          : !metrics.data || metrics.data.length === 0 ? <p>{t('equipment:availability.metricsEmpty', 'No figures for this period')}</p>
+          : <ul>{metrics.data.map((m) => <li key={`${m.asset_id}-${m.bucket_start}`}>{rows.find((a) => a.id === m.asset_id)?.code}: {m.availability_pct == null ? t('equipment:home.availabilityUnknown', 'Availability: — Unknown') : `${m.availability_pct}%`}{target != null && m.availability_pct != null && Number(m.availability_pct) < Number(target) && ` · ${t('equipment:availability.belowTarget', 'Below target')}`}</li>)}</ul>}
+      </section>}
       {(firstPage?.truncated || rows.length >= LIST_LIMIT) && <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
         {t('equipment:home.firstPage', 'Showing the first {{count}} machines. The rest are under Availability.', { count: LIST_LIMIT })}</p>}
       {creating && <AssetFormModal onClose={() => setCreating(false)} />}

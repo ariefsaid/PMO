@@ -35,6 +35,8 @@ test('equipment manager reads the down machine first and saves its status', asyn
   const down = grid.getByRole('row').filter({ has: page.getByRole('link', { name: downCode, exact: true }) });
   const ready = grid.getByRole('row').filter({ has: page.getByRole('link', { name: readyCode, exact: true }) });
   await expect(down).toBeVisible({ timeout: 20_000 });
+  await expect(ready).toHaveCount(0);
+  await page.getByRole('button', { name: /Show ready machines|Tampilkan mesin siap/ }).click();
   await expect(ready).toBeVisible();
   expect(await down.evaluate((row, code) => Boolean(row.compareDocumentPosition(Array.from(row.parentElement!.querySelectorAll('tr')).find((r) => r.textContent?.includes(code))!) & Node.DOCUMENT_POSITION_FOLLOWING), readyCode)).toBe(true);
   await down.getByRole('combobox', { name: `Status of ${downCode}` }).selectOption('ready');
