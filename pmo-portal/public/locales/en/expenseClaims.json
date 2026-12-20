@@ -94,6 +94,7 @@
     "removeShort": "Remove"
   },
   "approvals": {
+    "nextItem": "Next: {{title}}",
     "reviewDecision": "Review and decide"
   },
   "kind": {

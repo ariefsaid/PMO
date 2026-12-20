@@ -97,7 +97,7 @@ async function approveInTheApp(page: Page, weekLabel: string) {
 
   const preview = page.getByRole('region', { name: 'Approval preview' });
   await expect(preview).toContainText('Grace TSApprove');
-  await preview.getByRole('button', { name: /^approve$/i }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });

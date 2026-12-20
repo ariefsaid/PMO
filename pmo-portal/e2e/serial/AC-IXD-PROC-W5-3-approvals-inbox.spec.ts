@@ -89,18 +89,19 @@ test(
     await expect(page).toHaveURL(/\/approvals(?:\?|$)/, { timeout: 5_000 });
     await expect(page).not.toHaveURL(/\/procurement\//);
 
-    // Goal oracle 2: preview + actions render in the right pane for the selected item.
+    // Goal oracle 2: the evidence and shared decision bar identify the same selected item.
     const previewTitle = preview.getByRole('heading', { level: 2, name: approvedName, exact: true });
     await expect(previewTitle).toBeVisible({ timeout: 15_000 });
     const title = (await previewTitle.textContent())?.trim() ?? 'request';
-    await expect(preview.getByRole('button', { name: /^approve$/i })).toBeVisible();
+    const decisions = page.getByTestId('decision-bar').getByRole('group', { name: `Decision for ${approvedName}`, exact: true });
+    await expect(decisions.getByRole('button', { name: /^approve$/i })).toBeVisible();
     // VOCABULARY (ux/1110): the inverse action reads "Return" (a refused purchase is revised and
     // resubmitted; only the stored state stays "Rejected"). Oracle unchanged: the inbox offers the
     // approve action AND its inverse side by side, in place.
-    await expect(preview.getByRole('button', { name: /^return$/i })).toBeVisible();
+    await expect(decisions.getByRole('button', { name: /^return$/i })).toBeVisible();
 
     // Goal oracle 3: the approval confirms and succeeds from the inbox without route-away.
-    await preview.getByRole('button', { name: /^approve$/i }).click();
+    await decisions.getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(new RegExp(`Approve ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?`, 'i'), { timeout: 10_000 });
     await dialog.getByRole('button', { name: /^approve$/i }).click();
@@ -324,6 +325,7 @@ async function removeOwnedProcurement(client: SupabaseClient, owned: OwnedProcur
 let admin: SupabaseClient | null = null;
 let owned: OwnedWeek | null = null;
 let ownedProcurement: OwnedProcurement | null = null;
+let secondOwnedProcurement: OwnedProcurement | null = null;
 
 // The shared local stack is left EXACTLY as found — the next spec in the lane inherits the seed,
 // not this journey's authors or procurements. (The absence of that discipline is what broke this file.)
@@ -337,13 +339,47 @@ test.afterEach(async () => {
     await removeOwnedProcurement(admin, ownedProcurement);
     ownedProcurement = null;
   }
+  if (secondOwnedProcurement) {
+    await removeOwnedProcurement(admin, secondOwnedProcurement);
+    secondOwnedProcurement = null;
+  }
+});
+
+test('PM approves two owned purchases from the checkbox column and the queue count drops', async ({ page }) => {
+  test.skip(!READY, 'Requires service-role access to create isolated purchase fixtures');
+  admin = createClient(SERVICE_URL, SERVICE_KEY);
+  ownedProcurement = await seedOwnedRequestedProcurement(admin);
+  secondOwnedProcurement = await seedOwnedRequestedProcurement(admin);
+  const first = ownedProcurement;
+  const second = secondOwnedProcurement;
+  await login(page, 'pm@acme.test');
+  await page.goto('/approvals?scope=procurement');
+  await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill('AC-IXD-PROC-W5-3');
+  const queue = page.getByTestId('approvals-queue-region');
+  const firstBox = queue.getByRole('checkbox', { name: `Select ${first.title}` });
+  const secondBox = queue.getByRole('checkbox', { name: `Select ${second.title}` });
+  await expect(firstBox).toBeVisible({ timeout: 15_000 });
+  await expect(secondBox).toBeVisible({ timeout: 15_000 });
+  const count = page.getByTestId('approvals-waiting-count');
+  await expect(count).toHaveText(/^[0-9]+$/);
+  const before = Number(await count.textContent());
+  await firstBox.click();
+  await secondBox.click();
+  await page.getByRole('group', { name: /bulk approve|setujui massal/i }).getByRole('button', { name: /^(approve|setujui) 2 items?$/i }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(first.title);
+  await expect(dialog).toContainText(second.title);
+  await dialog.getByRole('button', { name: /^(approve|setujui) 2$/i }).click();
+  await expect(firstBox).toHaveCount(0, { timeout: 20_000 });
+  await expect(secondBox).toHaveCount(0, { timeout: 20_000 });
+  await expect(count).toHaveText(String(before - 2));
 });
 
 // ── AC-IXD-TS-W5-3 ──────────────────────────────────────────────────────────
 // Given: a PM whose approval queue holds ≥2 Submitted weeks he is authorised to approve
 //        (the fixture above: two run-scoped authors line-managed by pm@, on the week this
 //        spec owns — no seeded sheet, and no other spec's leftovers, are involved).
-// When:  pm@ enters Select mode, selects every row of that owned week, clicks "Approve N",
+// When:  pm@ selects every row of that owned week, clicks "Approve N",
 //        and confirms the dialog.
 // Then:  (a) the confirm dialog CLOSES, (b) the toolbar label and the dialog name the same N,
 //        (c) those weeks are gone from the queue after a fresh server re-fetch (reload-safe), and
@@ -388,19 +424,6 @@ test(
     await expect(tsSection).toBeVisible({ timeout: 15_000 });
     await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill('W5-3 Bulk Author');
 
-    // The Select button is only shown when there are approvable rows — its presence confirms at
-    // least one Submitted sheet is in the queue. The exact owned count is asserted structurally
-    // below (and again via the "Approve N" label).
-    const selectBtn = tsSection.getByRole('button', { name: /^Select timesheets$/i });
-    await expect(selectBtn).toBeVisible({ timeout: 15_000 });
-
-    // Enter Select mode.
-    await selectBtn.click();
-
-    // The bulk-action toolbar appears.
-    const bulkGroup = page.getByRole('group', { name: /bulk approve|setujui massal/i });
-    await expect(bulkGroup).toBeVisible({ timeout: 5_000 });
-
     // Select the rows owned by this test via their unique fixture author labels.
     const ownCheckboxes = tsSection.getByRole('checkbox', { name: /W5-3 Bulk Author/ });
     await expect(ownCheckboxes).toHaveCount(OWN_SHEETS, { timeout: 15_000 });
@@ -411,8 +434,10 @@ test(
       await ownCheckboxes.nth(i).click();
     }
 
-    // "Approve N" (N = ownCount ≥ 2) button becomes enabled.
-    const approveNBtn = bulkGroup.getByRole('button', { name: /^(approve|setujui) \d+$/i });
+    // The bulk action appears after selecting the owned rows.
+    const bulkGroup = page.getByRole('group', { name: /bulk approve|setujui massal/i });
+    await expect(bulkGroup).toBeVisible({ timeout: 5_000 });
+    const approveNBtn = bulkGroup.getByRole('button', { name: /^(approve|setujui) \d+(?: items?)?$/i });
     await expect(approveNBtn).toBeVisible({ timeout: 5_000 });
     await expect(approveNBtn).toBeEnabled();
 

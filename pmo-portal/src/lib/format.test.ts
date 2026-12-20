@@ -28,6 +28,14 @@ describe('formatExactMoney', () => {
     expect(formatExactMoney('1.49', 'USD', 'en-US', { wholeUnits: true })).toBe('$1');
   });
 
+  it('keeps ISO currency codes, locale and symbol formatter caches separate for exact amounts', () => {
+    expect(formatExactMoney('1.50', 'USD', 'en-US', { wholeUnits: true, currencyDisplay: 'code' })).toBe('USD 2');
+    expect(formatExactMoney('1.50', 'USD', 'en-US', { wholeUnits: true })).toBe('$2');
+    expect(formatExactMoney('0.50', 'USD', 'id-ID', { currencyDisplay: 'code' })).toBe('USD 0,50');
+    expect(formatExactMoney('0.50', 'USD', 'id-ID')).toBe('US$0,50');
+    expect(formatExactMoney('9007199254740993.49', 'USD', 'en-US', { wholeUnits: true, currencyDisplay: 'code' })).toBe('USD 9,007,199,254,740,993');
+  });
+
   it('omits a repeated currency when the containing block already names it', () => {
     expect(formatExactMoney('1467628320.47', 'IDR', 'en-US', { wholeUnits: true, omitCurrency: true })).toBe('1,467,628,320');
   });

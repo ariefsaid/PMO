@@ -1,4 +1,9 @@
 {
+  "ownInvoice": "You helped prepare this invoice. Another user must approve it.",
+  "evidenceFailureTitle": "Couldn't load decision evidence",
+  "decisionBar": "Decision bar",
+  "openRecord": "Open record",
+  "nextItem": "Next: {{title}}",
   "countLine": "{{count}} approvals waiting",
   "countLine_one": "{{count}} approval waiting",
   "waitingCountLabel": "Waiting on your decision",
@@ -12,6 +17,9 @@
     "moreAria": "More approval kinds"
   },
   "row": {
+    "selectItem": "Select {{title}}",
+    "reviewReceipt": "Check each claim’s receipt separately.",
+    "reviewIndividually": "Review each item separately.",
     "today": "Today",
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",
@@ -28,5 +36,13 @@
   "queue": {
     "emptyFiltered": "No approvals match your current filter.",
     "emptyScope": "No items waiting in this kind."
+  },
+  "bulk": {
+    "selectAll": "Select all eligible items",
+    "eligible": "{{count}} eligible",
+    "label": "Bulk approve",
+    "selected": "{{count}} selected",
+    "clear": "Clear",
+    "approve": "Approve {{count}} items"
   }
 }

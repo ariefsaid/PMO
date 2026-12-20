@@ -64,7 +64,7 @@ test('JOB-H7 approving a day for a person on a daily rate raises the work order 
     await expect(item).not.toContainText(dayRateText);
     await item.click();
     await expect(page.getByRole('region', { name: 'Approval preview' })).not.toContainText(dayRateText);
-    await page.getByRole('region', { name: 'Approval preview' }).getByRole('button', { name: /^approve$/i }).click();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: /^approve$/i }).click();
     await expect(dialog).not.toBeVisible({ timeout: 20_000 });

@@ -194,6 +194,10 @@
     "whoLends": "Hanya pengelola regu (administrator, eksekutif, manajer proyek) yang bisa meminjamkan pekerja. Hubungi salah satunya."
   },
   "leave": {
+    "ownRequest": "Anda yang mengajukan cuti ini. Pengguna lain yang menyetujuinya.",
+    "evidenceFailure": "Bukti keputusan tidak dapat dimuat",
+    "evidenceNotLoaded": "Bukti belum dimuat.",
+    "nextItem": "Berikutnya: {{title}}",
     "countLine": "{{count}} permintaan cuti",
     "noTypesToChoose": "Belum ada jenis cuti. Admin menambahkannya di Pengaturan cuti.",
     "addType": "Tambah jenis",
