@@ -306,7 +306,10 @@
     "openRecord": "Open record",
     "viewLedger_one": "View {{count}} line in cost ledger",
     "viewLedger_other": "View {{count}} lines in cost ledger",
-    "showAllCosts": "Show all costs"
+    "showAllCosts": "Show all costs",
+    "moreLines_one": "Show {{count}} more line",
+    "moreLines_other": "Show {{count}} more lines",
+    "moreLinesBatch": "Show {{shown}} more ({{remaining}} left)"
   },
   "figures": {
     "plan": "Cost plan",

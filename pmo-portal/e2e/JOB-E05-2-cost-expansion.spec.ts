@@ -39,6 +39,11 @@ test('a project manager opens equipment days, its source and the filtered ledger
   await item.getByRole('button').click();
   const breakdown = page.getByTestId('wo-page-pva-categories');
   await expect(breakdown.getByTestId(/^wo-category-line-/)).toHaveCount(4);
+  const more = page.getByTestId('wo-category-more-equipment-0').getByRole('button', { name: /show 1 more line|tampilkan 1 baris lagi/i });
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(breakdown.getByTestId(/^wo-category-line-/)).toHaveCount(5);
+  await expect(page.getByTestId('wo-category-ledger-equipment-0').getByRole('button')).toBeVisible();
   const record = breakdown.getByRole('link', { name: /open record|buka catatan/i }).first();
   const href = await record.getAttribute('href');
   expect(href).toBeTruthy();
