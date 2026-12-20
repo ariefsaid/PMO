@@ -38,7 +38,8 @@ export interface ErpSetupBody {
   domain?: string;
   /** #775 phase B — `save-expense-account-if-current` / `clear-expense-account-if-current` (FR-EXP-112). */
   accountKey?: string;
-  erpAccount?: string;
+  erpAccount?: string | null;
+  operationId?: string;
   expectedAccount?: string | null;
 }
 export interface ErpSetupContext {
@@ -80,6 +81,8 @@ export async function applyErpSetup(
   if (body.setupAction === "link-project") {
     return await linkErpProject(body, ctx);
   }
+  if (body.setupAction === "save-expense-account" || body.setupAction === "clear-expense-account") throw refreshExpenseAccount();
+  if (body.setupAction === "resolve-expense-account-operation") return await resolveExpenseAccount(body, ctx);
   if (body.setupAction === "save-expense-account-if-current") {
     return await saveExpenseAccount(body, ctx);
   }
@@ -697,6 +700,7 @@ async function saveExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
   if (!name || name.length > 140) {
     throw new AppError("An ERP account is required", "BAD_REQUEST");
   }
+  expenseArguments(body, ctx, name);
   let account: Record<string, unknown> | null = null;
   try {
     account = await getDoc(ctx.client, "Account", name) as Record<string, unknown>;
@@ -718,57 +722,45 @@ async function saveExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
     },
   );
   if (problem) throw new AppError(problem, "config-rejected");
-  const values = { erp_account: name, updated_by: ctx.actorId, updated_at: new Date().toISOString() };
-  const table = ctx.serviceClient.from("expense_account_map");
-  if (body.expectedAccount === null) {
-    // An unmapped key must remain absent until the unique insert.
-    const { error } = await table.insert({ org_id: ctx.orgId, account_key: body.accountKey, ...values });
-    if (error?.code === "23505") throw expenseAccountChanged();
-    if (error) throw new AppError(error.message, error.code);
-  } else {
-    const expected = observedAccount(body.expectedAccount);
-    const { data, error } = await table.update(values)
-      .eq("org_id", ctx.orgId).eq("account_key", body.accountKey).eq("erp_account", expected)
-      .select("account_key");
-    if (error) throw new AppError(error.message, error.code);
-    if (data?.length !== 1) throw expenseAccountChanged();
-  }
-  await auditExpenseAccount(ctx, { key: body.accountKey, account: name });
+  await expenseRpc("write_expense_account_map", body, ctx, name);
   return { ok: true };
 }
 
 async function clearExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
-  if (!isExpenseAccountKey(body.accountKey)) {
-    throw new AppError("Choose an expense account key", "BAD_REQUEST");
-  }
-  const expected = observedAccount(body.expectedAccount);
-  const { data, error } = await ctx.serviceClient.from("expense_account_map").delete()
-    .eq("org_id", ctx.orgId).eq("account_key", body.accountKey).eq("erp_account", expected)
-    .select("account_key");
-  if (error) throw new AppError(error.message, error.code);
-  if (data?.length !== 1) throw expenseAccountChanged();
-  await auditExpenseAccount(ctx, { key: body.accountKey, account: null });
+  await expenseRpc("write_expense_account_map", body, ctx, null);
   return { ok: true };
 }
 
-function observedAccount(value: unknown): string {
-  if (typeof value !== "string" || !value.trim() || value.length > 140) {
-    throw new AppError("An observed account is required", "BAD_REQUEST");
+function refreshExpenseAccount() {
+  return new AppError("Refresh the page before changing expense accounts", "BAD_REQUEST");
+}
+
+function expenseArguments(body: ErpSetupBody, ctx: ErpSetupContext, newAccount: string | null) {
+  if (!isExpenseAccountKey(body.accountKey)) throw new AppError("Choose an expense account key", "BAD_REQUEST");
+  if (body.expectedAccount === undefined || !body.operationId) throw refreshExpenseAccount();
+  if (typeof body.operationId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.operationId)) {
+    throw new AppError("A valid operation ID is required", "BAD_REQUEST");
   }
-  return value;
+  if (body.expectedAccount !== null && (typeof body.expectedAccount !== "string" || !body.expectedAccount.trim() || body.expectedAccount.length > 140)) {
+    throw new AppError("An observed account is required; refresh the page", "BAD_REQUEST");
+  }
+  if (body.expectedAccount === null && newAccount === null) throw new AppError("An observed account is required; refresh the page", "BAD_REQUEST");
+  return { p_org_id: ctx.orgId, p_actor_id: ctx.actorId, p_operation_id: body.operationId, p_account_key: body.accountKey, p_expected_account: body.expectedAccount, p_new_account: newAccount };
 }
 
-function expenseAccountChanged() {
-  return new AppError("The expense account changed", "expense-account-changed");
-}
-
-async function auditExpenseAccount(ctx: ErpSetupContext, detail: Record<string, unknown>) {
-  const { error } = await ctx.serviceClient.rpc("log_audit", {
-    p_action: "integration.expense_account_map",
-    p_org_id: ctx.orgId,
-    p_actor_id: ctx.actorId,
-    p_entity_id: null,
-    p_detail: detail,
-  });
+async function expenseRpc(rpc: string, body: ErpSetupBody, ctx: ErpSetupContext, newAccount: string | null) {
+  const { data, error } = await ctx.serviceClient.rpc(rpc, expenseArguments(body, ctx, newAccount));
+  if (error?.code === "40001") throw new AppError("The expense account changed", "expense-account-changed");
   if (error) throw new AppError(error.message, error.code);
+  if (data !== "committed" && !(rpc === "resolve_expense_account_map_operation" && data === "unknown")) {
+    throw new AppError("Unexpected expense account operation result", "INTERNAL_ERROR");
+  }
+  return data;
+}
+
+async function resolveExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
+  if (body.erpAccount !== null && (typeof body.erpAccount !== "string" || !body.erpAccount.trim() || body.erpAccount.length > 140 || body.erpAccount !== body.erpAccount.trim())) {
+    throw new AppError("The original ERP account is required", "BAD_REQUEST");
+  }
+  return { status: await expenseRpc("resolve_expense_account_map_operation", body, ctx, body.erpAccount) };
 }
