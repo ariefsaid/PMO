@@ -77,7 +77,8 @@
       "quantity": "Quantity",
       "amount": "Amount"
     },
-    "open": "Open expenses"
+    "open": "Open expenses",
+    "pricesHidden": "Cost and plan are hidden for your role. Ask an administrator for access."
   },
   "billing": {
     "noFigures": "No billing figures for this work order yet.",

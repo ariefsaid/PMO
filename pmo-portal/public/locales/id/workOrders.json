@@ -77,7 +77,8 @@
       "quantity": "Jumlah",
       "amount": "Nilai"
     },
-    "open": "Buka biaya"
+    "open": "Buka biaya",
+    "pricesHidden": "Rencana dan biaya disembunyikan untuk peran Anda. Minta akses ke admin."
   },
   "billing": {
     "noFigures": "Belum ada angka penagihan untuk $t(common:terms.clientWorkOrder) ini.",

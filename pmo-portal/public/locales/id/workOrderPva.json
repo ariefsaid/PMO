@@ -280,5 +280,17 @@
       "unapproved_equipment": "Pemakaian alat belum disetujui",
       "unrated_equipment": "Alat tanpa tarif sewa"
     }
+  },
+  "categories": {
+    "title": "Biaya per kategori",
+    "category": "Kategori",
+    "status": "Status",
+    "noPlan": "Tanpa rencana",
+    "labour": "Tenaga kerja",
+    "equipment": "Pemakaian alat",
+    "material": "Material dan stok",
+    "invoice": "Invoice supplier",
+    "claims": "Klaim biaya",
+    "other": "Biaya lainnya"
   }
 }

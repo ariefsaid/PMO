@@ -490,3 +490,43 @@ describe('planVariance (FR-WPVA-041)', () => {
     expect(planVariance('100.00', null)).toEqual({ state: 'unknown', by: null });
   });
 });
+
+describe('category breakdown', () => {
+  it('partitions the direct basis without mixing currencies or excluded rows', () => {
+    const r = rollupProject({ workOrders: [wo('A', '1')], plans: [], split: null, restricted: false, lines: [
+      line({ workOrderId: 'A', source: 'timesheet_entry', amount: '1.11' }),
+      line({ workOrderId: 'A', source: 'attendance_day', amount: '2.22' }),
+      line({ workOrderId: 'A', source: 'equipment_usage', amount: '3.33' }),
+      line({ workOrderId: 'A', source: 'vendor_bill', amount: '4.44' }),
+      line({ workOrderId: 'A', source: 'expense_claim', amount: '5.55' }),
+      line({ workOrderId: 'A', source: 'expense_claim', amount: '12.00', currency: 'USD' }),
+      line({ workOrderId: 'A', source: 'purchase_order', amount: '99.00', reason: 'commitment' }),
+    ] });
+    expect(r.workOrders[0].direct).toBe('16.65');
+    expect(r.workOrders[0].directByCategory).toEqual({ labour: '3.33', equipment: '3.33', invoice: '4.44', claims: '5.55' });
+    expect(r.workOrders[0].otherCurrency).toEqual([{ currency: 'USD', amount: '12.00' }]);
+  });
+  it('keeps unresolved values unknown and suppresses categories for restricted readers', () => {
+    const input = { workOrders: [wo('A', '1')], plans: [], split: null, lines: [line({ workOrderId: 'A', source: 'equipment_usage', amount: null, reason: 'unresolved-direct' })] };
+    const a = rollupProject({ ...input, restricted: false }).workOrders[0];
+    expect(a.direct).toBeNull();
+    expect(a.directByCategory).toEqual({ equipment: null });
+    expect(rollupProject({ ...input, restricted: true }).workOrders[0].directByCategory).toEqual({});
+  });
+});
+
+describe('category plan status', () => {
+  it('orders over, no plan, near, within and unknown with exact thresholds', async () => {
+    const { categoryStatus, categoryDifference, sortCategoryRows } = await import('./workOrderPlanVsActual');
+    expect(categoryStatus('100.00', '89.99')).toBe('within');
+    expect(categoryStatus('100.00', '90.00')).toBe('near');
+    expect(categoryStatus('100.00', '100.00')).toBe('over');
+    expect(categoryStatus(null, '1.00')).toBe('no-plan');
+    expect(categoryStatus('100.00', null)).toBe('unknown');
+    expect(categoryDifference(null, '2.00')).toBeNull();
+    expect(categoryDifference('100.00', null)).toBeNull();
+    expect(categoryDifference('100.00', '101.01')).toBe('1.01');
+    expect(categoryDifference('100.00', '90.00')).toBe('-10.00');
+    expect(sortCategoryRows([{ id: 'within', plan: '100.00', actual: '1.00' }, { id: 'near', plan: '100.00', actual: '90.00' }, { id: 'none', plan: null, actual: '2.00' }, { id: 'over', plan: '100.00', actual: '100.00' }]).map(x => x.id)).toEqual(['over', 'none', 'near', 'within']);
+  });
+});

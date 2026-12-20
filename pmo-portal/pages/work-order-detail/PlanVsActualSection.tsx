@@ -8,7 +8,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
-import { planVariance } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 import type { Margin } from '@/src/lib/projectFinances';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
@@ -49,11 +49,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   }
   const { rollup, workOrders } = query.data;
   if (rollup.restricted) {
-    return (
-      <RecordSection title={title} data-testid="wo-page-pva">
-        <p role="status" className="text-control text-muted-foreground">{t('restrictedNote', 'Work-order cost and margin are restricted for your role.')}</p>
-      </RecordSection>
-    );
+    return <p role="status" className="text-control text-muted-foreground">{t('restrictedNote', 'Work-order cost and margin are restricted for your role.')}</p>;
   }
   const f = rollup.workOrders.find((x) => x.workOrderId === workOrderId);
   const w = workOrders.find((x) => x.id === workOrderId);
@@ -112,6 +108,16 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
         legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
+      <PvaTable dense testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')}
+        firstColumn={t('categories.category', 'Category')}
+        columns={[...columns, { key: 'status', label: t('categories.status', 'Status') }]}
+        rows={[
+          { key: 'total', head: t('col.direct', 'Direct cost'), total: true, cells: [planCell(f.plan.direct_budget), { text: money(f.direct) }, { text: '—' }, { text: '—' }] },
+          ...sortCategoryRows(Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))).map((row) => ({
+            key: row.id, testId: `wo-category-${row.id}`, head: t(`categories.${row.id}`, row.id),
+            cells: [{ text: <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> }, { text: money(row.actual) }, { text: '—' }, { text: t('categories.noPlan', 'No plan') }],
+          })),
+        ]} />
       <CostLeftOutBlock workOrderId={workOrderId} />
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 text-control sm:grid-cols-3">
         {figure('wo-page-pva-revenue', t('col.revenue', 'Billed revenue'), w.revenue === null || !w.revenueComplete ? '—' : revenue, w.revenue === null || !w.revenueComplete ? 'font-normal text-muted-foreground' : '')}

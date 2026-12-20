@@ -280,5 +280,17 @@
       "unapproved_equipment": "Unapproved equipment usage",
       "unrated_equipment": "Equipment without hire rate"
     }
+  },
+  "categories": {
+    "title": "Cost by category",
+    "category": "Category",
+    "status": "Status",
+    "noPlan": "No plan",
+    "labour": "Labour",
+    "equipment": "Equipment usage",
+    "material": "Material and stock",
+    "invoice": "Supplier invoices",
+    "claims": "Expense claims",
+    "other": "Other cost"
   }
 }

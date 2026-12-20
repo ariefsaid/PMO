@@ -104,3 +104,15 @@ describe('PlanVsActualSection', () => {
     expect(screen.getByRole('dialog', { name: /Plan for WO-1/ })).toBeInTheDocument();
   });
 });
+
+describe('category breakdown', () => {
+  it('shows direct total before one row per category with unknown plans', () => {
+    const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', amount: '10.00' }), line({ workOrderId: 'A', source: 'vendor_bill', amount: '20.00' })]);
+    render(<PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} />);
+    const rows = within(screen.getByTestId('wo-page-pva-categories')).getAllByRole('row');
+    expect(rows).toHaveLength(4);
+    expect(rows[1].textContent).toContain('Direct cost');
+    expect(rows[2].textContent).toContain('No plan');
+    expect(rows[2].textContent).toContain('Unknown');
+  });
+});
