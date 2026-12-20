@@ -136,8 +136,11 @@ const BudgetAccountMap: React.FC = () => {
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [removeTarget, setRemoveTarget] = useState<CategoryAccountMapRow | null>(null);
   const [pushTarget, setPushTarget] = useState<CategoryAccountMapRow | null>(null);
+  const [proposalRows, setProposalRows] = useState<CategoryAccountMapRow[]>([]);
   const [reviewed, setReviewed] = useState<typeof proposals | null>(null);
-  const confirmProposals = reviewed !== null;
+  const [retryChoices, setRetryChoices] = useState<typeof proposals>([]);
+  const [confirming, setConfirming] = useState(false);
+  const confirmProposals = reviewed !== null && canManage;
   const [proposalError, setProposalError] = useState<string | null>(null);
   // #559 / AC-ERR-001: the form fires and forgets — this component owns the mutation and its rejection.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
@@ -260,33 +263,51 @@ const BudgetAccountMap: React.FC = () => {
   };
 
   const onProposalConfirm = async () => {
-    if (!canManage || saving) return;
+    if (!canManage || saving || confirming) return;
     if (shared) {
       if (!reviewed) return;
       for (const proposal of reviewed) {
         const category = proposal.category as BudgetCategory;
-        stage({ kind: 'create', push: true, category, account: proposal.account, before: categorySnapshot(openedRows, category) });
+        stage({ kind: 'create', push: true, category, account: proposal.account, before: categorySnapshot(proposalRows, category) });
       }
       setReviewed(null);
       return;
     }
+    const choices = reviewed ?? retryChoices;
+    if (!choices.length) return;
+    setConfirming(true);
     setProposalError(null);
-    const failures: string[] = [];
-    let saved = 0;
-    for (const proposal of proposals) {
+    const refused: typeof proposals = [];
+    for (const proposal of choices) {
+      const category = proposal.category as BudgetCategory;
       try {
-        await createMutation.mutateAsync({ category: proposal.category as BudgetCategory, erpAccount: proposal.account, isPushTarget: true });
-        saved += 1;
+        const [map, chart, basis] = await Promise.all([refetch(), catalogueQuery.refetch(), basisQuery.refetch()]);
+        const connected = basis.isSuccess && basis.data.some(binding =>
+          binding.status === 'active' && accountingSetupCapabilities(binding.external_tier).accounting);
+        const stillSuggested = map.isSuccess && chart.isSuccess && connected &&
+          categorySnapshot(map.data, category) === categorySnapshot(proposalRows, category) &&
+          proposeBudgetAccountMap(chart.data.accounts,
+            BUDGET_CATEGORIES.filter(key => !map.data.some(row => row.category === key && row.isPushTarget)),
+            map.data.map(row => row.erpAccount))
+            .some(item => item.category === category && item.account === proposal.account);
+        if (!stillSuggested) {
+          refused.push(proposal);
+          continue;
+        }
+        await createMutation.mutateAsync({ category, erpAccount: proposal.account, isPushTarget: true });
       } catch {
-        failures.push(proposal.category);
+        refused.push(proposal);
       }
     }
-    await invalidate();
-    if (failures.length) {
+    setConfirming(false);
+    setRetryChoices(refused);
+    if (refused.length) {
+      if (reviewed) setReviewed(refused);
+      const failures = refused.map(item => item.category);
       setProposalError(t('uxs10.proposalPartial', { defaultValue: 'Some proposals were not saved ({{categories}}). Existing choices remain unchanged; review those categories and try again.', categories: failures.join(', ') }));
     } else {
       setReviewed(null);
-      toast(t('uxs10.proposalSaved', 'Posting map confirmed'), t('uxs10.proposalSavedDetail', { defaultValue_one: '{{count}} category choice was saved.', defaultValue_other: '{{count}} category choices were saved.', count: saved }), 'success');
+      toast(t('uxs10.proposalSaved', 'Posting map confirmed'), t('uxs10.proposalSavedDetail', { defaultValue_one: '{{count}} category choice was saved.', defaultValue_other: '{{count}} category choices were saved.', count: choices.length }), 'success');
     }
   };
 
@@ -462,7 +483,7 @@ const BudgetAccountMap: React.FC = () => {
             <h3 className="text-sm font-semibold">{t('uxs10.proposalsTitle', 'Review suggested posting accounts')}</h3>
           </div>
           {proposals.length > 0 && canManage && (
-            <Button variant="primary" disabled={saving} onClick={() => { setOpenedRows(rows); setReviewed(proposals); }}>
+            <Button variant="primary" disabled={saving} onClick={() => { setProposalRows(rows); setProposalError(null); setRetryChoices([]); setReviewed(proposals); }}>
               {t('uxs10.reviewProposals', { defaultValue_one: 'Review {{count}} proposal', defaultValue_other: 'Review {{count}} proposals', count: proposals.length })}
             </Button>
           )}
@@ -470,12 +491,12 @@ const BudgetAccountMap: React.FC = () => {
         {catalogueQuery.isLoading && <p className="mt-2 text-control text-muted-foreground" role="status">{t('uxs10.catalogueLoading', 'Loading the account chart…')}</p>}
         {catalogue?.source === 'erp-fallback' && <p className="mt-2 text-control text-muted-foreground">{t('uxs10.catalogueFallback', 'The saved account chart is empty; choices come from the current ERP chart.')}</p>}
         {catalogue && proposals.length === 0 && <p className="mt-2 text-control text-muted-foreground">{t('uxs10.noProposal', 'No clear direct-cost match. Resolve it with your operator.')}</p>}
-        {proposalError && !confirmProposals && (
+        {canManage && proposalError && !confirmProposals && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <p className="text-control text-destructive-text" role="alert">{proposalError}</p>
             {/* C1: the sentence naming the failed categories is not a dead end — it retries the same
                 loop in place, instead of leaving the Review control as the only way back. */}
-            <Button variant="outline" size="sm" loading={createMutation.isPending} onClick={() => void onProposalConfirm()}>
+            <Button variant="outline" size="sm" loading={confirming || createMutation.isPending} onClick={() => void onProposalConfirm()}>
               {t('uxs10.proposalRetry', 'Try again')}
             </Button>
           </div>
@@ -510,6 +531,7 @@ const BudgetAccountMap: React.FC = () => {
       {formTarget && (
         <MapFormModal
           submitError={saveError}
+          canManage={canManage}
           target={formTarget}
           hasAccounts={(accountsByCategory.get(formTarget.mode === 'edit' ? formTarget.row.category : formTarget.category)?.length ?? 0) > 0}
           shared={shared}
@@ -569,7 +591,7 @@ const BudgetAccountMap: React.FC = () => {
         title={t('uxs10.confirmTitle', 'Confirm proposed posting accounts?')}
         description={t('uxs10.confirmDescription', { defaultValue: 'This will set the proposed direct-cost account for: {{choices}}. Your existing mappings will not change.', choices: (reviewed ?? proposals).map((item) => `${categoryLabel(item.category)} → ${item.account}`).join('; ') })}
         confirmLabel={t('uxs10.confirmAction', 'Confirm proposals')}
-        loading={createMutation.isPending}
+        loading={confirming || createMutation.isPending}
         error={proposalError}
         onConfirm={() => void onProposalConfirm()}
         onCancel={() => setReviewed(null)}
@@ -605,6 +627,7 @@ interface MapFormModalProps {
   /** #559: owned by the parent (which owns the mutation), rendered here. */
   submitError: SubmitError | null;
   shared: boolean;
+  canManage: boolean;
   target: FormTarget;
   /** Does the category already list at least one account? (title: "Map X" vs "Add account to X") */
   hasAccounts: boolean;
@@ -615,7 +638,7 @@ interface MapFormModalProps {
   onSubmit: (erpAccount: string) => Promise<void>;
 }
 
-const MapFormModal: React.FC<MapFormModalProps> = ({ shared, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
+const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const categoryLabel = (value: string) => accountMapCategoryLabel(value, t);
   const isEdit = target.mode === 'edit';
@@ -650,6 +673,8 @@ const MapFormModal: React.FC<MapFormModalProps> = ({ shared, target, hasAccounts
     requiredFields: ['erpAccount'],
     module: 'budget-account-map',
   });
+
+  if (!canManage) return <p role="alert">{t('administration:budgetMapAccessChanged', 'Your draft is kept. You need Admin access to continue.')}</p>;
 
   const field = form.fieldProps('erpAccount');
   const availableAccounts = catalogueAccounts.filter((account) =>

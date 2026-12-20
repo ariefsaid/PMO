@@ -1,4 +1,5 @@
 {
+  "budgetMapAccessChanged": "Your draft is kept. You need Admin access to continue.",
   "ruleAccessChanged": "Your draft is kept. You need Finance or Admin access to continue.",
   "applyCostRule": "Apply rule",
   "applyExpenseAccount": "Apply account",
