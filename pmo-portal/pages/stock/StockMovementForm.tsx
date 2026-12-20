@@ -3,9 +3,7 @@ import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
 import { FormBar } from '@/src/components/blocks/form/FormBar';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
@@ -187,6 +185,17 @@ const StockMovementForm: React.FC = () => {
           : linesPending ? t('form.receiveBar.linesLoading')
             : linesError ? t('form.receiveBar.linesFailed')
               : receiveMissingStep();
+  const movementReason = viewOnly ? t('form.viewOnly')
+    : !warehouseId ? t('form.receiveBar.pickWarehouse')
+      : !canSubmit ? t('form.receiveBar.notKeeper')
+        : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
+          : needsProject && !projectId ? t('form.bar.pickProject')
+            : linesPending ? t('form.receiveBar.linesLoading')
+              : linesError ? t('form.receiveBar.linesFailed')
+                : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
+                  : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
+                    : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')
+                      : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const receiveSubmitLabel = kind !== 'receive'
     ? undefined
     : receiveReason ? t('form.receiveBar.disabled') : t('form.receiveBar.submit', { count: lines.length });
@@ -305,13 +314,18 @@ const StockMovementForm: React.FC = () => {
       {!headerPending && !headerError && usable.length === 0 && (
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
+      {(headerPending || headerError || usable.length === 0) && <FormBar
+        submitLabel={kind === 'receive' ? t('form.receiveBar.disabled') : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      />}
       {!headerPending && !headerError && usable.length > 0 && (
         <form
           data-testid="stock-movement-form"
           onSubmit={(e) => {
             e.preventDefault();
             if (kind === 'receive') { if (canSubmit && linesSettled && !create.isPending && !receiveReason) askToPost(); }
-            else if (linesSettled) askToPost();
+            else if (canSubmit && linesSettled && !create.isPending && !movementReason) askToPost();
           }}
           noValidate
           className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
@@ -469,12 +483,8 @@ const StockMovementForm: React.FC = () => {
               loading={create.isPending}
               onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             />
-          ) : canSubmit ? (
-            <MobileActionBar dock="medium">
-              <FormActions submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!linesSettled} extraActions={kind === 'transfer' ? <Button variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
-            </MobileActionBar>
           ) : (
-            <p className="text-sm text-muted-foreground">{warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')}</p>
+            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
         </form>
       )}

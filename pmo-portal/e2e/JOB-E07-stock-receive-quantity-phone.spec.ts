@@ -4,7 +4,7 @@ import { exactly, pickComboboxOption, waitForFonts } from './helpers';
 import { runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
-import { chooseItem, expectOnHand } from './support/stockUi';
+import { chooseItem } from './support/stockUi';
 
 test.setTimeout(180_000);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -38,7 +38,13 @@ test('a warehouse keeper sees the item unit and receives stock on a phone', asyn
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     documentId = page.url().match(/\/stock\/documents\/([0-9a-f-]{36})$/)?.[1] ?? '';
-    await expectOnHand(page, site, item.code, '4');
+    // The phone balance list renders labelled cards, not the desktop filter builder and table.
+    await page.goto('/stock');
+    await page.getByRole('searchbox', { name: 'Search items' }).fill(item.code);
+    const card = page.getByTestId('dt-card-branch').getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: item.code, exact: true }) });
+    await expect(card.getByText('Warehouse', { exact: true }).locator('+ dd')).toHaveText(site.name);
+    await expect(card.getByText('On hand', { exact: true }).locator('+ dd')).toHaveText(`4 E2E-U${suffix}`);
   } finally {
     if (documentId) sqlAsOwner(`delete from stock_ledger where document_id = '${documentId}'; delete from stock_document_lines where document_id = '${documentId}'; delete from stock_documents where id = '${documentId}';`);
     sqlAsOwner(`delete from stock_balances where warehouse_id = '${site.id}'; delete from stock_warehouse_keepers where warehouse_id = '${site.id}';`);

@@ -630,11 +630,12 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/administration/users', '/administration/people', '/administration/document-types',
+      '/administration/users', '/administration/people', '/administration/document-types', '/crews?view=tools',
       '/administration/accounting', '/administration/accounting#accounting-tax',
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
-      '/administration/cost-attribution', '/purchase-types/settings', '/material-requests/settings', '/stock/setup',
+      '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
+      '/purchase-types/settings', '/material-requests/settings', '/stock/setup',
       '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/equipment-plans/settings', '/equipment/availability', '/administration/modules', '/administration/terminology',
@@ -650,6 +651,8 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[2]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[3]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveFocus();
     // Enter on the focused Accounting setup link navigates (a real route change).
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByTestId('administration-panel-accounting')).toBeInTheDocument());

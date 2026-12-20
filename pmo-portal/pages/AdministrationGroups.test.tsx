@@ -9,11 +9,34 @@ const viewport = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
 const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isOperator: false, canViewPeople: true, canFx: true, canManageCostAttribution: true, canManageDocumentCategories: true, canManageTaskTemplates: true, canManageScheduledReports: true };
 const finance: AdministrationAccess = { ...admin, isAdminViewer: false, isFinance: true, canManageDocumentCategories: false, canManageTaskTemplates: false, canManageScheduledReports: false };
-function Location() { return <span data-testid="location">{useLocation().pathname}</span>; }
+function Location() { return <span data-testid="location">{useLocation().pathname}{useLocation().search}</span>; }
 function mount(access: AdministrationAccess) {
   return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
 }
 describe('Administration groups and entry gates', () => {
+  it.each([
+    ['Billing target and currency', '/finance/billing-plan'],
+    ['Billing steps', '/finance/billing-board'],
+    ['Crew tool reports', '/crews?view=tools'],
+  ])('links to %s on its work page without expanding Administration access', (name, path) => {
+    viewport.desktop = true;
+    const desktop = mount(admin);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', path);
+    desktop.unmount();
+    viewport.desktop = false;
+    const phone = mount(admin);
+    const picker = screen.getByRole('combobox', { name: 'Administration sections' });
+    expect(within(picker).getByRole('option', { name })).toHaveValue(path);
+    fireEvent.change(picker, { target: { value: path } });
+    expect(screen.getByTestId('location')).toHaveTextContent(path);
+    phone.unmount();
+    const restricted = mount(finance);
+    expect(screen.queryByRole('option', { name })).not.toBeInTheDocument();
+    restricted.unmount();
+    viewport.desktop = true;
+    mount(finance);
+    expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+  });
   it('lists nine groups and working temporary work-page links for an admin', () => {
     viewport.desktop = true; mount(admin);
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });

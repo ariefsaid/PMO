@@ -118,7 +118,7 @@ export function workOrderFilterDefs(
   },
 ): ListFilterDef[] {
   return [
-    ...(options.statusOptions ? [{ key: 'status', label: t('workOrders:all.filter.statusLabel', 'Status'), kind: 'select' as const, options: options.statusOptions.map(({ value, label, count }) => ({
+    ...(options.statusOptions ? [{ key: 'status', label: t('common:projects.columns.status', 'Status'), kind: 'select' as const, options: options.statusOptions.map(({ value, label, count }) => ({
       value: value || ALL_STATUS_OPTION, label: count == null ? label : `${label} ${count}`,
     })) }] : []),
     ...(options.showProject && options.projects.length > 1

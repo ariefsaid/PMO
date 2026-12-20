@@ -439,6 +439,24 @@
       "issue": "Post issue",
       "return": "Post stock return"
     },
+    "bar": {
+      "pickOrder": "Choose an order first",
+      "pickSourceWarehouse": "Choose a source warehouse first",
+      "pickDestinationWarehouse": "Choose a destination warehouse first",
+      "pickProject": "Choose a project first",
+      "pickSourceWorkOrder": "Choose a source work order first",
+      "pickDestinationWorkOrder": "Choose a destination work order first",
+      "pickLocation": "Choose a location first",
+      "pickIssueLine": "Choose an issue line first",
+      "pickWorkItem": "Choose a work item first",
+      "enterCount": "Enter the counted quantity first",
+      "enterReason": "Enter a reason first",
+      "addPaper": "Attach the signed paper first",
+      "enterDate": "Choose a date first",
+      "enterValidQuantity": "Enter a valid quantity",
+      "loadDetails": "Wait for the details to load",
+      "retryDetails": "Retry loading the details"
+    },
     "receiveBar": {
       "inputKept": "Your input is kept.",
       "disabled": "Receive items",

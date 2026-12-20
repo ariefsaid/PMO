@@ -18,7 +18,7 @@ import { SelectField } from '@/src/components/blocks/fields';
 import type { TFunction } from 'i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { SETTINGS_GROUPS, settingsGroupForHash, settingsGroupLabel } from './admin/settingsGroups';
-import { ORG_SETTING_GROUPS } from '@/src/lib/orgSettingsCatalogue';
+import { ORG_SETTING_GROUPS, ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { orgSettingGroupLabels } from '@/src/lib/orgSettingsText';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { AccountingHelp } from './admin/AccountingHelp';
@@ -54,8 +54,12 @@ const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   }
 };
 
-/** Temporary work-page links: replace when stories 10.4–10.6 move these settings. */
+/** Billing and crew tools stay on their work pages so their existing editors keep access. */
 const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string }[] => [
+  { group: 'access', path: ORG_SETTINGS.crewTools.route, label: t('administration:adminShell.workLinks.crewTools', 'Crew tool reports') },
+  { group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
+  { group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
+  // Temporary destinations until the purchasing, stock and equipment settings move.
   { group: 'purchasing', path: '/purchase-types/settings', label: t('administration:adminShell.workLinks.purchaseTypes', 'Purchase types') },
   { group: 'purchasing', path: '/material-requests/settings', label: t('administration:adminShell.workLinks.materialRequests', 'Material requests') },
   { group: 'stock', path: '/stock/setup', label: t('administration:adminShell.workLinks.stockTransfers', 'Stock transfers and reservations') },

@@ -331,6 +331,22 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
   });
 
+  it('opens a filtered paged row in a drawer with its figures and full page link', async () => {
+    h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
+    renderBoard('/work-orders?status=Issued&page=2');
+    await userEvent.click(screen.getByRole('button', { name: /open WO-26.*Work 26/i }));
+    const drawer = await screen.findByRole('dialog', { name: 'Work 26' });
+    expect(drawer).toHaveTextContent('WO-26');
+    expect(drawer).toHaveTextContent('Direct cost');
+    expect(drawer).toHaveTextContent('100');
+    expect(drawer).toHaveTextContent('Budget');
+    expect(drawer).toHaveTextContent('Order value');
+    expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/wo-26');
+    await userEvent.click(within(drawer).getByRole('button', { name: /close/i }));
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/work-orders?status=Issued&page=2');
+    expect(screen.getByText('Work 26')).toBeInTheDocument();
+  });
+
   it('pages the list at the bottom once it outgrows one page', async () => {
     h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
     renderBoard();
@@ -536,5 +552,28 @@ describe('asking for the form while the project choices are not ready', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
     await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('phone work order cards', () => {
+  it('shows four figures, phone controls, and the other figures in the drawer', async () => {
+    const old = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    try {
+      render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
+      const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
+      expect(within(card).getAllByRole('term').map((term) => term.textContent)).toEqual(['Still missing', 'End', 'Progress', 'Direct cost']);
+      expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Filter');
+      expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Options');
+      expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Late first');
+      expect(screen.getByTestId('dt-card-branch').compareDocumentPosition(screen.getByTestId('work-orders-tile-late')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await userEvent.click(within(screen.getByTestId('work-orders-phone-controls')).getByRole('button', { name: 'Filters' }));
+      expect(await screen.findByRole('button', { name: 'Add filter' }, { timeout: 5000 })).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort work orders' }), 'number:asc');
+      expect(within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0]).toHaveTextContent('Bridge work');
+      await userEvent.click(within(card).getByRole('button', { name: /Open WO-1/ }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Budget variance');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Billed');
+    } finally { window.matchMedia = old; }
   });
 });

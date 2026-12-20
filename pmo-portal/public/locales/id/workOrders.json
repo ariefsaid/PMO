@@ -510,7 +510,6 @@
     "tileEmpty": "Tidak ada $t(common:terms.clientWorkOrder) yang terbuka",
     "until": "sampai {{date}}",
     "filter": {
-      "statusLabel": "Status",
       "all": "Semua",
       "late": "Terlambat",
       "project": "Proyek",
@@ -548,11 +547,15 @@
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",
+    "phoneSort": "Urutkan SPK",
+    "phoneWorstFirst": "Terlambat dulu",
+    "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
       "label": "Kelompokkan menurut"
-    }
+    },
+    "openFullPage": "Buka halaman penuh"
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",

@@ -3,9 +3,8 @@ import { personOption } from '@/src/lib/personLabel';
 import { useUnsavedChangesGuard } from "@/src/hooks/useUnsavedChangesGuard";
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { UnsavedChangesDialog, ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, TextField } from '@/src/components/blocks/fields';
@@ -99,6 +98,18 @@ const StockTransferSend: React.FC = () => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
   });
+  const sourceErrors = [warehouses, mine, supervised, kept].filter((query) => query.isError);
+  const barReason = settingsStale ? t('transfers.settingsStale.sub')
+    : !from && (warehouses.isPending || mine.isPending || supervised.isPending || kept.isPending) ? t('form.bar.loadDetails')
+      : !from && sourceErrors.length > 0 ? t('form.bar.retryDetails')
+        : !from && warehouses.data && sources.length === 0 ? t('form.noWarehouse.sub')
+          : !from ? t('form.bar.pickSourceWarehouse')
+      : !to ? t('form.bar.pickDestinationWarehouse')
+        : detailsPending ? t('form.bar.loadDetails')
+          : detailsFailed.length ? t('form.bar.retryDetails')
+            : detailsMissing ? t('transfers.lineDetails.missing')
+            : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+              : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -116,7 +127,7 @@ const StockTransferSend: React.FC = () => {
     return <div className="p-4"><ListState variant="loading" rows={4} loadingRole="status" /></div>;
   }
   if (!twoStep) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;
-  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /></div>;
+  if (realRole !== effectiveRole) return <div className="p-4"><ListState variant="empty" titleAsPageHeading icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/transfers')} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></div>;
 
   /** The form's own validation, unchanged: it runs before the guard opens and again before the post. */
   const validate = (): Record<string, string> => {
@@ -168,7 +179,7 @@ const StockTransferSend: React.FC = () => {
   return (
     <div>
       <PageHeader title={t('transfers.sendTitle')} />
-      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); askToSend(); }} noValidate>
+      <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (!barReason) askToSend(); }} noValidate>
         {settingsStale && (
           <div id="transfer-settings-stale">
             <ListState variant="error" quiet title={t('transfers.settingsStale.title')} sub={t('transfers.settingsStale.sub')}
@@ -176,6 +187,7 @@ const StockTransferSend: React.FC = () => {
           </div>
         )}
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
+        {sourceErrors.length > 0 && <Button type="button" variant="outline" onClick={() => { for (const query of sourceErrors) void query.refetch(); }}>{t('actions.retry')}</Button>}
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
@@ -208,9 +220,7 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.details')}>
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
-        <MobileActionBar dock="medium">
-          <FormActions submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} submitDescribedBy="transfer-settings-stale" />
-        </MobileActionBar>
+        <FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={Boolean(barReason)} reason={barReason} />
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog
