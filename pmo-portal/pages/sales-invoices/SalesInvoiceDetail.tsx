@@ -21,10 +21,9 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import { useInvoicePdfDownload } from '@/src/hooks/useInvoicePdfDownload';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
-import { statusLabel } from '@/src/lib/status/statusMap';
+import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { clientInvoiceOverdueDays, deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
-import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
 import { invoiceGross, invoiceNumber, isPartlyPaid } from '@/src/lib/revenue/nativeInvoice';
 import { SalesInvoiceApprovalPreview } from '@/pages/approvals/SalesInvoiceApprovalRow';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
@@ -172,8 +171,12 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 {receiptAwaitingOdoo && !isPaid
                   ? <StatusPill variant="progress">{t('finance:receivables.statusReceiptAwaitingOdoo', 'Receipt sent, awaiting Odoo')}</StatusPill>
                   : isPartlyPaid(viewTarget)
-                  ? <StatusPill variant={salesInvoiceStatusVariant('Unpaid')}>{statusLabel('salesInvoice', 'PartlyPaid', t)}</StatusPill>
-                  : <StatusPill variant={salesInvoiceStatusVariant(viewTarget.status)}>{statusLabel('salesInvoice', viewTarget.status, t)}</StatusPill>}
+                  ? overdueDays !== null && overdueDays > 0
+                    ? <StatusPill variant={statusVariantOf('salesInvoice', 'Overdue')}>{`${statusLabel('salesInvoice', 'PartlyPaid', t)} · ${t('status:age.overdue', { count: overdueDays, n: String(overdueDays), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}`}</StatusPill>
+                    : <StatusPill variant={statusVariantOf('salesInvoice', 'PartlyPaid')}>{statusLabel('salesInvoice', 'PartlyPaid', t)}</StatusPill>
+                  : overdueDays !== null && overdueDays > 0
+                  ? <StatusPill variant={statusVariantOf('salesInvoice', 'Overdue')}>{t('status:age.overdue', { count: overdueDays, n: String(overdueDays), defaultValue_one: '{{n}} day overdue', defaultValue_other: '{{n}} days overdue' })}</StatusPill>
+                  : <StatusPill variant={statusVariantOf('salesInvoice', viewTarget.status)}>{statusLabel('salesInvoice', viewTarget.status, t)}</StatusPill>}
               </span>}
               meta={<>
                 {viewTarget.customer_name ?? '—'}

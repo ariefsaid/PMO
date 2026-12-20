@@ -239,8 +239,8 @@
     "overduePercent": "{{percent}}% dari piutang",
     "nextDue": "jatuh tempo berikutnya {{date}}",
     "vsLastMonth": "{{delta}} dibanding bulan lalu",
-    "statusPartlyPaidLate_one": "Dibayar sebagian · terlambat {{n}} hari",
-    "statusPartlyPaidLate_other": "Dibayar sebagian · terlambat {{n}} hari",
+    "statusPartlyPaidLate_one": "Dibayar sebagian · Terlambat {{n}} hari",
+    "statusPartlyPaidLate_other": "Dibayar sebagian · Terlambat {{n}} hari",
     "filters": "Filter",
     "moreActions": "Tindakan lainnya",
     "exportList": "Ekspor",
@@ -263,7 +263,7 @@
     "confirmOdooTitle": "Catat kuitansi ini di Odoo?",
     "confirmOdooBody": "PMO akan mengirim kuitansi ini ke Odoo. Periksa jumlah yang dilunasi dan pajak yang dipotong sebelum melanjutkan.",
     "statusAwaitingOdoo": "Kuitansi terkirim, menunggu Odoo",
-    "statusPaidOdoo": "Lunas",
+    "statusPaidOdoo": "Diterima",
     "journalLabel": "Diterima di",
     "figuresNotReported": "Tidak dilaporkan: {{figures}}.",
     "invoicesThisPaymentSettled": "Invoice yang dilunasi pembayaran ini",
@@ -1173,7 +1173,7 @@
     "draft": "Draf",
     "submitted": "Diajukan",
     "received": "Terkirim ke klien",
-    "paid": "Dibayar"
+    "paid": "Lunas"
   },
   "managementPack": {
     "exclTax": "tanpa pajak",

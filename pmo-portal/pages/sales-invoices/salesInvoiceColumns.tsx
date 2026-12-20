@@ -3,7 +3,7 @@ import React from 'react';
 import { Link, type Location } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { TaxBasisLabel } from '@/src/components/blocks/figures';
-import { Badge, StatusPill } from '@/src/components/blocks/StatusPill';
+import { Badge, StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { EfakturCell } from '@/src/components/EfakturCell';
 import { withCurrencyColumn } from '@/src/components/export';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
@@ -11,9 +11,8 @@ import { formatCurrencyCents, formatDay, formatInstantDate, formatTableMoney } f
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
-import { salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf, type StatusState } from '@/src/lib/status/statusMap';
 import { invoiceGross, invoiceNumber, isPartlyPaid, overpaidBy, paidToDate } from '@/src/lib/revenue/nativeInvoice';
-import { salesInvoiceStatusLabel } from './salesInvoiceListModel';
 import { OdooOutcome } from '@/src/components/revenue/OdooOutcome';
 import type { OdooOutcome as OdooOutcomeValue } from '@/src/lib/procurement/odooOutcome';
 
@@ -32,8 +31,9 @@ interface Props {
   projectsById: Map<string, { pm?: { full_name: string | null } | null }>;
   profilesById: Map<string, { full_name: string | null }>;
   invoiceStatus: (invoice: SalesInvoiceRow) => {
+    state?: StatusState<'salesInvoice'>;
     label: string;
-    variant: ReturnType<typeof salesInvoiceStatusVariant>;
+    variant: StatusVariant;
     partlySettled: boolean;
     receiptAwaitingOdoo?: boolean;
     odooOutcome?: OdooOutcomeValue | null;
@@ -132,18 +132,20 @@ export function salesInvoiceColumns({ t, all, embedded, native, actionsPending =
     cell: (inv) => {
       const status = invoiceStatus(inv);
       const receiptAwaitingOdoo = status.receiptAwaitingOdoo === true;
-      const legacyLabel = status.partlySettled
-        ? t('financeCopy.statusPartlyPaid', 'Partly paid')
-        : salesInvoiceStatusLabel(inv.status, t);
+      const mappedState: StatusState<'salesInvoice'> = status.partlySettled ? 'PartlyPaid' : inv.status;
+      const legacyLabel = statusLabel('salesInvoice', mappedState, t);
       // Embedded (the receivables list): the desktop table's coloured pill needs its own 8px vertical
       // inset, or the label sits flush against the tint (impeccable cramped-padding). The shared pill
       // keeps DESIGN.md's 20px spec elsewhere; the desktop row has room for the taller chip.
-      const pill = <StatusPill className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : status.partlySettled ? salesInvoiceStatusVariant('Unpaid') : salesInvoiceStatusVariant(inv.status)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
+      const pill = <StatusPill className={embedded ? 'max-w-full py-2' : undefined} variant={embedded || receiptAwaitingOdoo ? status.variant : statusVariantOf('salesInvoice', mappedState)}>{embedded || receiptAwaitingOdoo ? status.label : legacyLabel}</StatusPill>;
       // The invoice keeps its own status; Odoo's word is added only while something is unsettled (a settled invoice is the normal case).
       if (!status.odooOutcome || status.odooOutcome.cls === 'confirmed') return pill;
       return <span className="flex min-w-0 flex-col items-start gap-1">{pill}<OdooOutcome outcome={status.odooOutcome} unreachable={status.odooOffline} compact /></span>;
     },
-    exportValue: (inv) => inv.status,
+    exportValue: (inv) => {
+      const status = invoiceStatus(inv);
+      return statusLabel('salesInvoice', status.state ?? (status.partlySettled ? 'PartlyPaid' : inv.status), t);
+    },
   };
   const amountColumn: Column<SalesInvoiceRow> = {
     key: 'amount',
