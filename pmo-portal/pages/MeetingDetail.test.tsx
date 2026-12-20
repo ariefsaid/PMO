@@ -1210,16 +1210,23 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
     try {
       renderPage('Engineer');
       const header = within(screen.getByTestId('record-header'));
-      await userEvent.click(header.getByRole('button', { name: 'Edit details' }));
+      await userEvent.click(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit details' }));
       const title = header.getByLabelText(/Title/);
       expect(title).toHaveFocus();
       await userEvent.type(title, ' revised');
-      expect(header.getByTestId('meeting-header-save')).toBeEnabled();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByTestId('meeting-header-save')).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       await userEvent.click(header.getByTestId('meeting-header-cancel'));
-      expect(header.getByRole('button', { name: 'Edit details' })).toHaveFocus();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit details' })).toHaveFocus();
       expect(mutations.update.mutateAsync).not.toHaveBeenCalled();
     } finally {
       window.matchMedia = previous;
     }
   });
+
+it('shows meeting date and project as labelled facts', () => {
+  renderPage('Engineer');
+  const header = within(screen.getByTestId('record-header'));
+  expect(header.getByText('When')).toBeVisible();
+  expect(header.getByText('Project')).toBeVisible();
+});

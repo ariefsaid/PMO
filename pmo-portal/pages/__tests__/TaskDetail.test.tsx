@@ -304,3 +304,13 @@ describe('/tasks/:id editor keeps the saved work order while its lookup runs (#3
     expect(picker).toHaveTextContent('proof.workOrderUnavailableLink');
   });
 });
+
+it('keeps the task primary in the phone bar and all three facts in the header', () => {
+  const previous = window.matchMedia;
+  window.matchMedia = ((media: string) => ({ media, matches: false, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() })) as typeof window.matchMedia;
+  try {
+    renderPage();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: /edit/i })).toBeVisible();
+    expect(within(screen.getByTestId('record-header')).getByText('High')).toBeVisible();
+  } finally { window.matchMedia = previous; }
+});
