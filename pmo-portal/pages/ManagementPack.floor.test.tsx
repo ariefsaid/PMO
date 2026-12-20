@@ -181,8 +181,7 @@ describe('Finance reports floor controls', () => {
     });
     renderPage();
     const hiddenLine = screen.getByTestId('figures-hidden');
-    await userEvent.setup().click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'Review invoices' }));
+    await userEvent.setup().click(within(hiddenLine).getByRole('link', { name: 'Review invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
 
@@ -192,8 +191,7 @@ describe('Finance reports floor controls', () => {
     h.query.data = data;
     renderPage();
     const hiddenLine = screen.getByTestId('figures-hidden');
-    await userEvent.setup().click(within(hiddenLine).getByRole('button', { name: 'Why' }));
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'Open invoices' }));
+    await userEvent.setup().click(within(hiddenLine).getByRole('link', { name: 'Open invoices' }));
     expect(route()).toBe('/finance/receivables');
   });
 });
