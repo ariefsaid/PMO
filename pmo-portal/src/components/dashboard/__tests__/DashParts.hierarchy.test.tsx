@@ -33,6 +33,7 @@ describe('WaitsOnYou rows', () => {
           actions={<a href="/approvals">All 3 approvals</a>} onRetry={() => {}} />
       </MemoryRouter>,
     );
+    expect(screen.getByRole('heading', { name: 'Waits on you' })).toBeVisible();
     const badge = screen.getByTestId('waits-count');
     expect(badge).toHaveTextContent('10 items in all');
     expect(screen.getByRole('link', { name: 'All 3 approvals' })).toBeInTheDocument();

@@ -115,13 +115,10 @@ export const WaitsOnYou: React.FC<{
   }
   return (
     <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
-        {/* Title and badge never break inside; on a narrow card the badge drops whole under the title. */}
-        <span className="inline-flex flex-col items-start gap-y-1">
-          <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
-          {/* Every item waiting (each approval, each invoice in a row), so it says "in all"; the header link and the summary count approvals alone. */}
-          {badge !== undefined ? <WaitsCountBadge count={badge} atLeast={badgeAtLeast} label={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
-        </span>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={badge !== undefined ? <WaitsCountBadge count={badge} atLeast={badgeAtLeast} label={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
+      >
+        <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
       </CardHead>
       <div className={cn('flex flex-1 flex-col px-[var(--panel-inset)] pb-1', (pending || error) && holdClass)}>
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} section={sectionName} />
@@ -186,11 +183,10 @@ const WaitGroups: React.FC<{
   const total = count !== undefined && followUp !== undefined ? count : undefined;
   return (
     <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
-        <span className="inline-flex flex-col items-start gap-y-1">
-          <span className="whitespace-nowrap">{name}</span>
-          {total !== undefined ? <WaitsCountBadge count={total} atLeast={atLeast} label={t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })} /> : null}
-        </span>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={total !== undefined ? <WaitsCountBadge count={total} atLeast={atLeast} label={t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })} /> : null}
+      >
+        <span className="whitespace-nowrap">{name}</span>
       </CardHead>
       <div className="flex flex-col px-[var(--panel-inset)] pb-2">
         <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
