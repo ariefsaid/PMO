@@ -1,0 +1,60 @@
+-- Conditional settings and existing class writes. Rates and assignments are separate work.
+-- The switch placeholder serializes the previously absent row against the existing upsert.
+-- Reversal: rollback/3030_labour_conditional_writes_down.sql.
+create function public.set_labour_cost_enabled_if_current(p_expected boolean, p_enabled boolean)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.labour_cost_gate();
+  v_current boolean;
+begin
+  perform public.assert_is_active_member();
+  if p_enabled is null then raise exception 'enabled is required' using errcode = '22023'; end if;
+  if p_expected is null then raise exception 'expected enabled is required' using errcode = '22023'; end if;
+  insert into public.labour_cost_settings (org_id, enabled, updated_by)
+    values (v_org, false, auth.uid()) on conflict (org_id) do nothing;
+  select enabled into v_current from public.labour_cost_settings where org_id = v_org for update;
+  if v_current is distinct from p_expected then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  perform public.save_labour_cost_settings(p_enabled);
+end $$;
+revoke all on function public.set_labour_cost_enabled_if_current(boolean, boolean) from public, anon;
+grant execute on function public.set_labour_cost_enabled_if_current(boolean, boolean) to authenticated;
+
+create function public.rename_labour_class_if_current(p_id uuid, p_expected_name text,
+  p_expected_archived_at timestamptz, p_name text)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.labour_cost_gate();
+  v_row public.labour_cost_classes%rowtype;
+begin
+  perform public.assert_is_active_member();
+  select * into v_row from public.labour_cost_classes where id = p_id and org_id = v_org for update;
+  if not found or v_row.name is distinct from p_expected_name
+    or v_row.archived_at is distinct from p_expected_archived_at then
+    raise exception 'labour class changed' using errcode = '40001';
+  end if;
+  update public.labour_cost_classes set name = btrim(p_name) where id = p_id and org_id = v_org;
+end $$;
+revoke all on function public.rename_labour_class_if_current(uuid, text, timestamptz, text) from public, anon;
+grant execute on function public.rename_labour_class_if_current(uuid, text, timestamptz, text) to authenticated;
+
+create function public.set_labour_class_archived_if_current(p_id uuid, p_expected_name text,
+  p_expected_archived_at timestamptz, p_archived boolean)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_org uuid := public.labour_cost_gate();
+  v_row public.labour_cost_classes%rowtype;
+begin
+  perform public.assert_is_active_member();
+  if p_archived is null then raise exception 'archived is required' using errcode = '22023'; end if;
+  select * into v_row from public.labour_cost_classes where id = p_id and org_id = v_org for update;
+  if not found or v_row.name is distinct from p_expected_name
+    or v_row.archived_at is distinct from p_expected_archived_at then
+    raise exception 'labour class changed' using errcode = '40001';
+  end if;
+  update public.labour_cost_classes set archived_at = case when p_archived then now() else null end
+    where id = p_id and org_id = v_org;
+end $$;
+revoke all on function public.set_labour_class_archived_if_current(uuid, text, timestamptz, boolean) from public, anon;
+grant execute on function public.set_labour_class_archived_if_current(uuid, text, timestamptz, boolean) to authenticated;
