@@ -1,5 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -22,13 +22,12 @@ export const UsageInstalledSourceEditor: React.FC = () => {
   const [edited, setEdited] = useState<UsageInstalledSource | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setEdited(null); }, [q.data]);
   const value = edited ?? q.data ?? 'site_reports';
   const unavailable = q.isError || q.isPending;
   const save = async () => {
     if (edited === null || unavailable) return;
     setError(null); setSaving(true);
-    try { await repo.setUsageInstalledSource(edited); await q.refetch(); toast(t('usage.installedSaved', 'Source saved'), undefined, 'success'); }
+    try { await repo.setUsageInstalledSource(edited); await q.refetch(); setEdited(null); toast(t('usage.installedSaved', 'Source saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); throw err; }
     finally { setSaving(false); }
   };

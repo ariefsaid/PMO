@@ -7,7 +7,7 @@ import { Combobox, DateField, SelectField, TextField, personOption } from '@/src
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { FormErrorStrip } from '@/src/components/blocks/form';
@@ -299,9 +299,9 @@ const StandInEditor: React.FC = () => {
     try { await m.setStandIn.mutateAsync({ delegatorId: delegator, standInId: standIn, startsOn: from, endsOn: to }); setStandIn(''); setFrom(''); setTo(''); toast(t('settings.standInSaved', 'Stand-in saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); throw err; }
   };
-  const adding = Boolean(standIn || from || to);
+  const adding = Boolean(standIn || from || to || delegator !== (currentUser?.id ?? ''));
   useSettingsSaveEntry(adding ? { dirty: true, invalid: !may_ || !standIn || !from || !to, busy: m.setStandIn.isPending,
-    save: add, reset: () => { setStandIn(''); setFrom(''); setTo(''); setError(null); } } : null);
+    save: add, reset: () => { setDelegator(currentUser?.id ?? ''); setStandIn(''); setFrom(''); setTo(''); setError(null); } } : null);
   useSettingsSaveEntry(pendingRevokes.length ? { dirty: true, busy: m.revokeStandIn.isPending,
     save: async () => {
       setError(null);
@@ -349,6 +349,19 @@ const StandInEditor: React.FC = () => {
   );
 };
 
+export const MaterialRequestSettingsContent: React.FC<{ showReadOnlyNotice?: boolean }> = ({ showReadOnlyNotice = false }) => {
+  const { t } = useTranslation('materialRequests');
+  const canManage = usePermission()('manage', 'approvalChain');
+  return <>
+  {showReadOnlyNotice && !canManage && <SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+  <ChainEditor />
+  <CanWrite entity="approvalChain" action="manage"><CutoffEditor /><MinLeadEditor /></CanWrite>
+  <CanWrite entity="approvalChain" action="manage"><ModuleGate module="modulePurchasingExtras"><DeliveryNoteEditor /></ModuleGate></CanWrite>
+  <CanWrite entity="approvalChain" action="manage"><UsageThresholdsEditor /><UsageInstalledSourceEditor /></CanWrite>
+  <StandInEditor />
+</>;
+};
+
 /** Approval settings for material requests: the org chain and cut-off (the cut-off is shown to Admins only) and stand-ins (own, or Admin's). */
 const MaterialRequestSettingsPage: React.FC = () => {
   const { t } = useTranslation('materialRequests');
@@ -361,11 +374,7 @@ const MaterialRequestSettingsPage: React.FC = () => {
       readOnlyNotice={!canManage && t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}
       action={<SettingsSaveAction />}
     >
-      <ChainEditor />
-      <CanWrite entity="approvalChain" action="manage"><CutoffEditor /><MinLeadEditor /></CanWrite>
-      <CanWrite entity="approvalChain" action="manage"><ModuleGate module="modulePurchasingExtras"><DeliveryNoteEditor /></ModuleGate></CanWrite>
-      <CanWrite entity="approvalChain" action="manage"><UsageThresholdsEditor /><UsageInstalledSourceEditor /></CanWrite>
-      <StandInEditor />
+      <MaterialRequestSettingsContent />
     </SettingsPage>
   );
 };

@@ -52,12 +52,16 @@ const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRo
 
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
 
+const MATERIAL_REQUEST_SECTION_LABEL = 'Material requests';
+
 /** Administration sections keep their mobile order here; group controls the desktop order. */
 const ADMINISTRATION_ENTRIES = [
   { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
   { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
+  { id: 'purchase-types', label: 'Purchase types', labelKey: 'administration:adminShell.workLinks.purchaseTypes', group: 'setup', audience: 'organization' },
+  { id: 'material-requests', label: MATERIAL_REQUEST_SECTION_LABEL, labelKey: 'administration:adminShell.workLinks.materialRequests', group: 'setup', audience: 'organization' },
   { id: 'modules', label: 'Modules', labelKey: 'administration:admin.modulesNav', group: 'setup', audience: 'organization' },
   { id: 'accounting', label: 'Accounting setup', labelKey: 'admin.nav.accounting', group: 'setup', audience: 'organization' },
   { id: 'projects', label: 'Project setup', labelKey: 'admin.nav.projects', group: 'setup', audience: 'organization' },

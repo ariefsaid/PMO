@@ -1,5 +1,5 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -25,7 +25,6 @@ export const UsageThresholdsEditor: React.FC = () => {
   const [second, setSecond] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setFirst(null); setSecond(null); }, [thresholds]);
   const a = first ?? text(thresholds?.pct1);
   const b = second ?? text(thresholds?.pct2);
   const parsed = parseUsageThresholds(a, b);
@@ -33,7 +32,7 @@ export const UsageThresholdsEditor: React.FC = () => {
   const save = async () => {
     if (!parsed.ok || unavailable) return;
     setError(null); setSaving(true);
-    try { await repo.setUsageThresholds(parsed.value); reload(); toast(t('usage.saved', 'Usage warnings saved'), undefined, 'success'); }
+    try { await repo.setUsageThresholds(parsed.value); reload(); setFirst(null); setSecond(null); toast(t('usage.saved', 'Usage warnings saved'), undefined, 'success'); }
     catch (err) { setError(refusal(err)); throw err; }
     finally { setSaving(false); }
   };

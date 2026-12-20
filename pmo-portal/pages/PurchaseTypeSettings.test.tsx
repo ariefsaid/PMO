@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({ role: 'Engineer', enabled: true, upsert: vi.fn(), setActive: vi.fn(), setEnabled: vi.fn() }));
@@ -20,7 +21,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 
-import PurchaseTypeSettingsPage from './PurchaseTypeSettings';
+import PurchaseTypeSettingsPage, { PurchaseTypeSettingsContent } from './PurchaseTypeSettings';
 
 const renderPage = () => render(<MemoryRouter><ToastProvider><PurchaseTypeSettingsPage /></ToastProvider></MemoryRouter>);
 
@@ -66,6 +67,21 @@ describe('purchase type settings (#2697)', () => {
     expect(h.setActive).toHaveBeenCalledTimes(2);
   });
 
+  it('does not repeat a successful rename when activation fails', async () => {
+    h.upsert.mockResolvedValue(undefined);
+    h.setActive.mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    renderPage();
+    const row = screen.getAllByTestId('purchase-type-row')[0];
+    await userEvent.clear(within(row).getByLabelText('Name (English)'));
+    await userEvent.type(within(row).getByLabelText('Name (English)'), 'Revised goods');
+    await userEvent.click(within(row).getByRole('button', { name: 'Retire' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.upsert).toHaveBeenCalledTimes(1);
+    expect(h.setActive).toHaveBeenCalledTimes(2);
+  });
+
   it('AC-PTR-016 a refusal from the server is shown in words, not swallowed', async () => {
     h.upsert.mockRejectedValue(new Error('PTYPE_IN_USE: purchases use this type; retire it and add a new one instead'));
     renderPage();
@@ -85,6 +101,18 @@ describe('purchase type settings (#2697)', () => {
     expect(section).toContainElement(screen.getByTestId('purchase-type-new'));
     expect(container.querySelectorAll('[data-slot="setting-row"]')).toHaveLength(3);
     expect(screen.getByRole('region', { name: 'Types' })).toBeVisible();
+  });
+
+  it('guards an Administration draft when switching sections', async () => {
+    render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><PurchaseTypeSettingsContent /><SettingsSaveAction /><Link to="/administration/users">Users</Link></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+    const field = within(screen.getAllByTestId('purchase-type-row')[0]).getByLabelText('Name (English)');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Changed');
+    await userEvent.click(screen.getByRole('link', { name: 'Users' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+    expect(field).toHaveValue('Changed');
+    expect(h.upsert).not.toHaveBeenCalled();
   });
 
   it('AC-PTR-013 the type list is not offered while purchase types are off', () => {

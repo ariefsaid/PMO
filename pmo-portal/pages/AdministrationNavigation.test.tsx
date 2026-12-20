@@ -26,6 +26,14 @@ describe('Administration navigation', () => {
     expect(within(nav).getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
   });
 
+  it('shows both purchasing settings as Administration sections', () => {
+    viewport.desktop = true;
+    render(<MemoryRouter><AdministrationNavigation section="purchase-types" sections={['purchase-types', 'material-requests']} isOperator={false} label={(id) => id} showWorkLinks /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'purchase-types' })).toHaveAttribute('href', '/administration/purchase-types');
+    expect(screen.getByRole('link', { name: 'material-requests' })).toHaveAttribute('href', '/administration/material-requests');
+    expect(screen.queryByRole('link', { name: 'Purchase types' })).not.toBeInTheDocument();
+  });
+
   it('uses one picker to navigate on a phone', () => {
     viewport.desktop = false;
     mount();

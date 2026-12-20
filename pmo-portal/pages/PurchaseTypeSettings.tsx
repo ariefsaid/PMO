@@ -7,7 +7,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsPage } from '@/src/components/templates/SettingsPage';
 import { useRefusalLine } from '@/src/lib/refusals';
@@ -97,13 +97,19 @@ const TypeList: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {types.data && (
         <>
           <ul className="divide-y divide-border">
-            {list.map((x) => <TypeRow key={`${x.id}:${x.name}:${x.nameId ?? ''}:${x.isRental}`} type={x} canManage={canManage} nextPosition={0} />)}
+            {list.map((x) => <TypeRow key={x.id} type={x} canManage={canManage} nextPosition={0} />)}
           </ul>
           {canManage && <TypeRow key={`new-${list.length}`} type={null} canManage nextPosition={list.length + 1} />}
         </>
       )}
     </SettingsSection>
   );
+};
+
+export const PurchaseTypeSettingsContent: React.FC = () => {
+  const { t } = useTranslation('purchaseTypes');
+  const canManage = usePermission()('manage', 'purchaseType');
+  return <>{!canManage && <SettingsReadOnlyNotice>{t('settings.adminOnly', 'Only an Admin can change purchase types.')}</SettingsReadOnlyNotice>}<TypeList canManage={canManage} /></>;
 };
 
 /** Admin screen for the organisation's purchase types (#2697): the list. Purchase types are on for everyone (#2746) and hidden with the Purchasing extras module. Other roles see it read-only. */

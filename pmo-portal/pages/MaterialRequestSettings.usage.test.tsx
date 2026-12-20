@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
@@ -30,6 +31,13 @@ describe('AC-MUT-010 usage warning settings are Admin-only', () => {
     expect(screen.queryByRole('heading', { name: 'Usage warnings' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('First warning (% of plan)')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Installed material comes from')).not.toBeInTheDocument();
+  });
+  it('keeps edited thresholds when settings reload', async () => {
+    h.role = 'Admin';
+    const { rerender } = render(<MemoryRouter initialEntries={['/?section=usage-warnings']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('First warning (% of plan)'), '80');
+    rerender(<MemoryRouter initialEntries={['/?section=usage-warnings']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    expect(screen.getByLabelText('First warning (% of plan)')).toHaveValue('80');
   });
   it('an Admin sees both fields and the save button', () => {
     h.role = 'Admin';

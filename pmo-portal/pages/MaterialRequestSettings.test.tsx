@@ -3,6 +3,7 @@ import { optionNames } from '@/src/test/pickCombobox';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
@@ -40,7 +41,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }), useModuleOn: () => true }));
 
-import MaterialRequestSettingsPage from './MaterialRequestSettings';
+import MaterialRequestSettingsPage, { MaterialRequestSettingsContent } from './MaterialRequestSettings';
 
 describe('material request approval settings', () => {
   it('a refused stand-in revoke is shown, not swallowed', async () => {
@@ -80,6 +81,17 @@ describe('material request approval settings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(h.cutoff).toHaveBeenCalledTimes(2);
     expect(h.cutoff).toHaveBeenLastCalledWith('15:30');
+  });
+
+  it('saves the Administration cut-off through the shared bar', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockResolvedValue(undefined);
+    render(<MemoryRouter><ToastProvider><SettingsSaveProvider administration><MaterialRequestSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '16:30');
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.cutoff).toHaveBeenCalledWith('16:30');
+    expect((await screen.findAllByText('Changes saved')).length).toBeGreaterThan(0);
   });
 
   it('#3098 an Admin sees the earliest request day; a non-Admin does not', () => {
