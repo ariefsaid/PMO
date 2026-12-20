@@ -5,7 +5,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
-import { trackFormOutcome, trackFormRetried, trackFormValidationFailed } from '@/src/lib/analytics';
+import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanFigures } from './materialRequests/PlanFigures';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -199,6 +199,9 @@ const MaterialRequestNewPage: React.FC = () => {
     : extraErrors.some(Boolean) || Object.keys(errors).length > 0 ? t('form.blocked.lines', 'Fix the items marked above.')
     : !planReady || sectionPlanMissing ? t('form.blocked.plan', 'Waiting for the planned quantities to load.')
     : t('form.blocked.generic', 'Complete the required fields.');
+
+  // CF-FC-4 starts when the form opens; the bound form surface finishes it at `completed`.
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-FC-4')); }, []);
 
   const patch = (key: string, p: Partial<FormLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 

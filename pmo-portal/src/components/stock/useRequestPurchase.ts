@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate, useLocation } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -15,6 +16,7 @@ export function useRequestPurchase() {
   // Raising a request is open to every member; view-as is view-only (UX only, RLS decides).
   const canRequest = may('create', 'procurement') && realRole === effectiveRole;
   const request = (r: BelowReorderRow, unitValue?: string | null) => {
+    safeTrack(() => trackJobStarted('ENG-6', 'STO-5', 'CF-SK-5'));
     const projectId = (warehouses.data ?? []).find((w) => w.id === r.warehouseId)?.project_id ?? null;
     navigate(buildRestockUrl({
       itemCode: r.itemCode, itemName: r.itemName, unitCode: r.unitCode,

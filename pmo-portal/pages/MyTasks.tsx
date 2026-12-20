@@ -1,6 +1,7 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import React from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
@@ -197,6 +198,8 @@ const MyTasks: React.FC = () => {
   const { data: tasks, isPending, isError } = taskRead;
   const retry = lookupRecovery(taskRead);
   const loaded = Boolean(tasks) && !isPending && !isError;
+  const hasTasks = loaded && (tasks?.length ?? 0) > 0;
+  React.useEffect(() => { if (hasTasks) safeTrack(() => trackJobStarted('ENG-11')); }, [hasTasks]);
   const { updateStatus } = useMyTaskMutations();
   const { toast } = useToast();
 

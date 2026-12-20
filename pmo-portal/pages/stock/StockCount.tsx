@@ -1,5 +1,6 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
@@ -170,6 +171,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
   useEffect(() => { if (draft) nextKey.current = draft.lines.length + 1; }, [draft]);
+  useEffect(() => { if (kind === 'count') safeTrack(() => trackJobStarted('STO-4', 'CF-SK-6')); }, [kind]);
 
   const selectedWarehouse = useMemo(() => (warehouses.data ?? []).find((w) => w.id === warehouseId), [warehouses.data, warehouseId]);
   const countProjectId = kind === 'count' && selectedWarehouse && ['site', 'yard', 'staging'].includes(selectedWarehouse.kind) ? selectedWarehouse.project_id : null;
@@ -297,6 +299,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
         try { await stockSiteWorkRepository.files.upload(currentOrgId, id, signedCopy, null); } catch { toast(t('count.signedCopyFailed'), '', 'error'); }
       }
       toast(t(post ? 'form.posted' : 'count.saved'), t(`kinds.${kind}`), 'success');
+      // A count is done when posted or when its difference waits for the approver.
+      if (kind === 'count' && (post || hasDifference)) safeTrack(() => trackJobDone('STO-4', 'CF-SK-6'));
       setSaved(true);
       navigate(`/stock/documents/${id}`);
     } catch (err) {

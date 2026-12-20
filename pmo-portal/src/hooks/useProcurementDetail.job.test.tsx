@@ -44,3 +44,23 @@ describe('E13 PM-2 done on the purchase decision hooks', () => {
     expect(h.done).not.toHaveBeenCalled();
   });
 });
+
+describe('E13 ENG-3 done when a request moves to Requested', () => {
+  beforeEach(() => { h.transition.mockReset(); h.done.mockReset(); });
+
+  it('E13-REQ-02 a saved move to Requested sends ENG-3 done (detail and bulk hooks)', async () => {
+    h.transition.mockResolvedValue(undefined);
+    const detail = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await detail.result.current.transition.mutateAsync({ to: 'Requested' }); });
+    const bulk = renderHook(() => useProcurementBulkTransition(), { wrapper });
+    await act(async () => { await bulk.result.current.mutateAsync({ id: 'p', to: 'Requested' }); });
+    expect(h.done.mock.calls).toEqual([['ENG-3'], ['ENG-3']]);
+  });
+
+  it('E13-REQ-03 a refused move to Requested sends no done', async () => {
+    h.transition.mockRejectedValueOnce(new Error('refused'));
+    const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Requested' }).catch(() => {}); });
+    expect(h.done).not.toHaveBeenCalled();
+  });
+});

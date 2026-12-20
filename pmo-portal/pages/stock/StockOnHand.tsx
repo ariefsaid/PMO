@@ -2,7 +2,8 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -64,6 +65,8 @@ const StockOnHand: React.FC = () => {
   // The search text is local and reaches the URL (and the server read) after a typing pause.
   const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'kind', 'page'], { page: '' });
   const [group, setGroup] = useState<'none' | 'warehouse'>('none');
+  // CF-SK-3 (partly): the screen opening starts the job; the first use of the tag filter finishes it.
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-SK-3')); }, []);
   const warehouseId = values.warehouse;
   const includeZero = values.zero === '1';
   const committedSearch = values.q.trim();
@@ -265,7 +268,7 @@ const StockOnHand: React.FC = () => {
           ...(tagNames.length > 0 ? [{ key: 'tag', label: t('onHand.filters.tag', 'Tag'), kind: 'select' as const, options: tagNames.map((n) => ({ value: n, label: n })) }] : []),
         ]}
         values={{ warehouse: warehouseId, kind, tag }}
-        onChange={(next) => setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' })}
+        onChange={(next) => { if (next.tag && next.tag !== tag) safeTrack(() => trackJobDone('CF-SK-3')); setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' }); }}
         testId="stock-on-hand-filters"
       />}
       groupConfig={{

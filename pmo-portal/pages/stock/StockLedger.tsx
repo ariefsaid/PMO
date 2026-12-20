@@ -2,6 +2,7 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -132,6 +133,8 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const currency = useStockCurrency();
   const loc = getNumberLocale();
   const [params, setParams] = useSearchParams();
+  // STO-6 and CF-SK-4 (partly): the screen opening starts the job; the first item filter set finishes it.
+  useEffect(() => { safeTrack(() => trackJobStarted('STO-6', 'CF-SK-4')); }, []);
   const itemId = params.get('item') ?? '';
   const warehouseId = params.get('warehouse') ?? '';
   const from = params.get('from') ?? '';
@@ -272,14 +275,14 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         ariaLabel: t('ledger.columns.document'),
         module: 'stock', searchSurface: 'stock-ledger', resultCount: total,
       }}
-      filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setParams((p) => {
+      filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => { if (next.item && next.item !== filterValues.item) safeTrack(() => trackJobDone('STO-6', 'CF-SK-4')); setParams((p) => {
         const n = new URLSearchParams(p);
         for (const key of ['item', 'warehouse', 'from', 'to', 'document'] as const) {
           const value = next[key] ?? '';
           if (value) n.set(key, value); else n.delete(key);
         }
         return n;
-      }, { replace: true })} testId="stock-ledger-filters" />}
+      }, { replace: true }); }} testId="stock-ledger-filters" />}
       groupConfig={{
         label: t('stock:block.groupBy', 'Group by'),
         options: [

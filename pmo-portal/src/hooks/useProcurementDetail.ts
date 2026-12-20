@@ -102,6 +102,7 @@ export function useProcurementMutations(id: string) {
       if (to === 'Requested') startRecordFolder({ kind: 'procurement', id });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
       if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
+      if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
 
@@ -262,6 +263,7 @@ export function useProcurementBulkTransition() {
       queryClient.invalidateQueries({ queryKey: ['procurement-item-eligibility', orgId, id] });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
       if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
+      if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
 }

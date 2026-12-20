@@ -12,6 +12,7 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -150,6 +151,9 @@ const RunOnMount: React.FC<{ run: () => void }> = ({ run }) => {
 
 
 type TimelineWithOrdersProps = React.ComponentProps<typeof ProcurementTimeline>;
+/** ENG-5 (partly): a requester sees their request past Draft. Start and done in one step. */
+const trackRequestSeen = () => safeTrack(() => { trackJobStarted('ENG-5'); trackJobDone('ENG-5'); });
+
 const TimelineWithOrders: React.FC<TimelineWithOrdersProps> = (props) => {
   const p = props.procurement;
   const records = [...(p.purchase_requests ?? []), ...(p.purchase_orders ?? []), ...(p.receipts ?? []), ...(p.invoices ?? [])];
@@ -996,6 +1000,7 @@ const ProcurementDetails: React.FC = () => {
         <>
           {procurementBand}
           {handoffTarget && <RunOnMount run={runHandoff} />}
+          {isRequester && p.status !== 'Draft' && <RunOnMount key={p.id} run={trackRequestSeen} />}
       {/* The header edit form opens as a panel under the header, before the tabs. */}
       <div className="mb-3 flex flex-col gap-3 empty:hidden [&>*]:mb-0!">
       {/* Draft-header edit (requester while Draft/Rejected) — opened from the header Edit action */}

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthContext';
@@ -195,5 +196,45 @@ describe('ExpiryDocumentsCard (#2542)', () => {
     h.docs = { data: [], isPending: false, isError: true, refetch: vi.fn() };
     renderCard();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  async function fillAndSave(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    await user.selectOptions(screen.getByLabelText(/Document type/), 't1');
+    await user.type(within(screen.getByRole('dialog')).getByLabelText(/^Number/), 'EC-9');
+    await typeDate(user, /Expiry date/, '2027-03-01');
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
+  }
+
+  it('E13 CF-EQ-5 starts at the Add click and finishes when the save resolves', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderCard();
+    expect(jobTap()).toEqual([]);
+    await fillAndSave(user);
+    await vi.waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(jobTap()).toEqual(['started:CF-EQ-5', 'done:CF-EQ-5']));
+  });
+
+  it('E13 CF-EQ-5 starts at the Edit click too, and a rejected save sends no done', async () => {
+    resetJobTap();
+    h.update.mockRejectedValueOnce(new Error('refused'));
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: /Edit EC-1/ }));
+    expect(jobTap()).toEqual(['started:CF-EQ-5']);
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
+    await vi.waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:CF-EQ-5']);
+  });
+
+  it('E13 CF-EQ-5 an archive sends neither start nor done', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderCard();
+    await user.click(screen.getByRole('button', { name: /Archive EC-1/ }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archive' }));
+    expect(h.archive).toHaveBeenCalledWith('d1');
+    expect(jobTap()).toEqual([]);
   });
 });

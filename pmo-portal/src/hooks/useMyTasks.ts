@@ -1,3 +1,4 @@
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -43,7 +44,10 @@ export function useMyTaskMutations() {
         throw toAppError(err);
       }
     },
-    onSuccess: invalidate,
+    onSuccess: (data, vars) => {
+      invalidate(data, vars);
+      safeTrack(() => trackJobDone('ENG-11'));
+    },
   });
 
   return { updateStatus };

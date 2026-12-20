@@ -1,6 +1,7 @@
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -78,6 +79,8 @@ const StockTransferDetail: React.FC = () => {
   const supervisedSites = useMySupervisedSites();
   const may = usePermission();
   const [counts, setCounts] = useState<Record<string, Count>>({});
+  // STO-3 and CF-SK-2 in a two-step transfer: the receiver's first count starts the job, the receipt finishes it.
+  const jobStarted = useRef(false);
   const [handover, setHandover] = useState<HandoverValue>(emptyHandover());
   const [withHandover, setWithHandover] = useState(false);
   const [late, setLate] = useState<HandoverValue>(emptyHandover());
@@ -112,7 +115,10 @@ const StockTransferDetail: React.FC = () => {
   const siteLine = (l: StockTransferLine) => siteCounts.at(-1)?.lines.find((x) => x.lineId === l.id);
   const countOf = (l: StockTransferLine): Count => counts[l.id]
     ?? { counted: siteLine(l)?.counted ?? l.qtySent, accepted: siteLine(l)?.accepted ?? l.qtySent, reason: '', quality: '' };
-  const setCount = (l: StockTransferLine, patch: Partial<Count>) => setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
+  const setCount = (l: StockTransferLine, patch: Partial<Count>) => {
+    if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
+    setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
+  };
   const rules = new Set<ProofRule>(transfer.lines.map((l) => { const tag = tagById.get(itemById.get(l.itemId)?.tag_id ?? ''); return l.proofRule ?? (tag ? ruleOf(tag as never) : 'none'); }).filter((r) => r !== 'none'));
   const needsProof = rules.size > 0;
   const blocking = needsProof && settings.data?.proofTiming !== 'may_follow';
@@ -142,7 +148,15 @@ const StockTransferDetail: React.FC = () => {
     try { await fn(); await refresh(); toast(done, '', 'success'); setReason(''); setReasonCode(''); setWithHandover(false); setHandover(emptyHandover()); setLate(emptyHandover()); return true; }
     catch (err) { setError(errorText(err)); return false; } finally { setBusy(false); }
   };
-  const receive = () => run(async () => {
+  const receive = async () => {
+    // A receiver who confirms the default counts never called setCount, so the start is sent here.
+    if (!countOnly && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('STO-3', 'CF-SK-2')); }
+    const ok = await receiveRun();
+    // A site supervisor's count-only record is not the receipt, so it sends no done.
+    if (ok && !countOnly) safeTrack(() => trackJobDone('STO-3', 'CF-SK-2'));
+    return ok;
+  };
+  const receiveRun = () => run(async () => {
     const confirmation = withHandover ? await buildConfirmation(me!.org_id, transfer.id, handover, 'receive') : null;
     await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: normalizeDecimal(c.counted), accepted: normalizeDecimal(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
   }, countOnly ? t('transfers.countRecordedToast') : t('transfers.receivedToast'));

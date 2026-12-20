@@ -8,6 +8,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
+import { trackJobStarted } from '@/src/lib/analytics/jobs';
 import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
@@ -94,6 +96,7 @@ const renderAt = async (url: string) => {
     { path: '/projects/:projectId/procurement', element: <ProjectProcurementTab /> },
     { path: '/stock/reorder', element: <StockPage /> },
     { path: '/procurement/new', element: <ProcurementCreate /> },
+    { path: '/procurement/:procurementId', element: <div>created</div> },
   ]);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -173,5 +176,33 @@ describe.each(cases)('AC-STK-035 pre-filled form, $name', ({ url }) => {
     fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     await waitFor(() => expect(dialog()).toBeInTheDocument());
     expect(window.location.pathname).toBe('/procurement/new');
+  });
+});
+
+describe('E13 ENG-6, STO-5 and CF-SK-5 done at the stock-origin create', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.planningOn = false;
+    mocks.realRole = 'Engineer';
+    resetJobTap();
+    trackJobStarted('ENG-6', 'STO-5', 'CF-SK-5');
+  });
+  afterEach(cleanup);
+
+  it('finishes all three ids once the create resolves', async () => {
+    mocks.createAtomic.mockResolvedValue({ id: 'new-id' });
+    await renderAt(`/procurement/new?${FROM}&lineRate=25`);
+    expect(jobTap()).toEqual(['started:ENG-6', 'started:STO-5', 'started:CF-SK-5']);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(mocks.createAtomic).toHaveBeenCalledOnce());
+    await waitFor(() => expect(jobTap().slice(3)).toEqual(['done:ENG-6', 'done:STO-5', 'done:CF-SK-5']));
+  });
+
+  it('sends no done when the create rejects', async () => {
+    mocks.createAtomic.mockRejectedValue(new Error('network'));
+    await renderAt(`/procurement/new?${FROM}&lineRate=25`);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(mocks.createAtomic).toHaveBeenCalledOnce());
+    expect(jobTap().filter((e) => e.startsWith('done'))).toEqual([]);
   });
 });

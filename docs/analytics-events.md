@@ -295,7 +295,9 @@ Two events mark when a person starts and finishes a job of `docs/jtbd.md` §6. T
 - A row is `wired` (it sends, and its `start` and `done` text names the boundaries), `pending` (a lane story wires it later) or `waiting` (the guide marks it waiting). A `waiting` or `pending` job sends nothing, and an id outside the registry sends nothing.
 - A done sends only after an open start, and it closes that start. Two starts and two dones send two starts and one done. A bulk approval sends one done.
 - A row with `form: '<surface>'` starts and finishes in the same call as `trackFormOutcome` for that surface (`started`, `completed`).
-- Wired today: `ENG-1` (week submit), `PM-2` (first timesheet or purchase decision that saves) and `STO-1` (receipt posts).
+- A wired row may carry `partly: true`. Its done is the first use of a control, or the guide marks the job partly.
+- One boundary can send several ids: `trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4')`. Each id keeps its own row and its own events.
+- Wired today: the whole field lane (`field.ts`) except the waiting jobs, plus `PM-2` (first timesheet or purchase decision that saves).
 
 ## Adding Events
 
