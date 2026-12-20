@@ -30,7 +30,7 @@ beforeEach(() => {
   h.canManage = true;
   h.capacity = 2500000;
   h.currency = 'IDR';
-  h.mutateAsync.mockResolvedValue(undefined);
+  h.mutateAsync.mockImplementation(async (value: number | null) => { h.capacity = value; });
 });
 
 describe('monthly work capacity setting (M8)', () => {
@@ -174,4 +174,36 @@ it('stages clearing and typed amounts, and preserves a failed change for retry',
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(h.mutateAsync).toHaveBeenCalledTimes(2);
   expect(h.mutateAsync).toHaveBeenLastCalledWith(3000000);
+});
+
+it('keeps a dirty entry protected when management permission is lost', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const Panel = ({ tick = 0 }: { tick?: number }) => <ToastProvider><SettingsSaveProvider><OrgWorkInHandCapacity /><SettingsSaveAction /><span>{tick}</span></SettingsSaveProvider></ToastProvider>;
+  const view = render(<Panel />);
+  const input = screen.getByLabelText('Monthly capacity (IDR)');
+  await userEvent.clear(input); await userEvent.type(input, '3000000');
+  h.canManage = false;
+  view.rerender(<Panel tick={1} />);
+  expect(screen.queryByLabelText('Monthly capacity (IDR)')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  h.canManage = true; view.rerender(<Panel tick={2} />);
+  expect(screen.getByLabelText('Monthly capacity (IDR)')).toHaveValue('3000000');
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByLabelText('Monthly capacity (IDR)')).toHaveValue('2500000');
+});
+
+it('blocks a stale capacity draft after an observed refresh', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const Panel = ({ tick = 0 }: { tick?: number }) => <ToastProvider><SettingsSaveProvider><OrgWorkInHandCapacity /><SettingsSaveAction /><span>{tick}</span></SettingsSaveProvider></ToastProvider>;
+  const view = render(<Panel />);
+  const input = screen.getByLabelText('Monthly capacity (IDR)');
+  await userEvent.clear(input); await userEvent.type(input, '3000000');
+  h.capacity = 4000000;
+  view.rerender(<Panel tick={1} />);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(input).toHaveValue('3000000');
+  await userEvent.click(screen.getByRole('button', { name: /Reload saved/ }));
+  expect(input).toHaveValue('4000000');
+  expect(h.mutateAsync).not.toHaveBeenCalled();
 });

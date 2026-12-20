@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
+import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useSetWorkInHandCapacity, useWorkInHandCapacity } from '@/src/hooks/useWorkInHand';
 import { parseMoneyInput } from '@/src/lib/format';
@@ -28,9 +29,10 @@ const OrgWorkInHandCapacity: React.FC = () => {
   const query = useWorkInHandCapacity();
   const mutation = useSetWorkInHandCapacity();
   const saved = query.data ?? null;
-  const [draft, setDraft] = useState<string | null>(null);
+  const remoteDraft = useRemoteStringDraft({ remote: saved === null ? null : String(saved), isSuccess: query.isSuccess });
+  const setDraft = remoteDraft.setDraft;
   const [error, setError] = useState<string | null>(null);
-  const shown = draft ?? (saved === null ? '' : String(saved));
+  const shown = remoteDraft.draft;
 
   const busy = useSettingsSaveBusy() || mutation.isPending;
   const trimmed = shown.trim();
@@ -38,6 +40,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
 
   // Only the typed text is parsed here. The server refusal is the one copy of the capacity rule (positive, two decimals).
   const submit = async (raw: string | null) => {
+    if (!canManage || !query.isSuccess || remoteDraft.remoteChanged) return;
     setError(null);
     const clean = raw?.trim() ?? '';
     const nextValue = clean === '' ? null : parseMoneyInput(clean);
@@ -47,7 +50,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
     }
     try {
       await mutation.mutateAsync(nextValue);
-      setDraft(null);
+      remoteDraft.acceptSaved(nextValue === null ? null : String(nextValue));
       if (!shared) toast(t('capacitySetting.saved', 'Monthly work capacity saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
@@ -56,13 +59,13 @@ const OrgWorkInHandCapacity: React.FC = () => {
     }
   };
 
-  const shared: boolean = useSettingsSaveEntry(canManage ? {
-    dirty: draft !== null && (!query.isSuccess || parsedValue !== saved),
-    invalid: !query.isSuccess || parsedValue === 'invalid',
+  const shared: boolean = useSettingsSaveEntry({
+    dirty: remoteDraft.dirty,
+    invalid: !canManage || !query.isSuccess || parsedValue === 'invalid' || remoteDraft.remoteChanged,
     busy: mutation.isPending,
     save: () => submit(trimmed),
-    reset: () => { setDraft(null); setError(null); },
-  } : null);
+    reset: () => { remoteDraft.reload(); setError(null); },
+  });
 
   if (!canManage) return null;
 
@@ -89,6 +92,8 @@ const OrgWorkInHandCapacity: React.FC = () => {
           />
         </div>
       ) : (
+        <>
+        {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" disabled={busy} onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
           onSubmit={(event) => { event.preventDefault(); if (!shared && query.isSuccess && !busy) void submit(trimmed); }}
@@ -100,7 +105,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
             onChange={(value) => { setDraft(value); setError(null); }}
             disabled={busy || !query.isSuccess}
           />
-          {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || parsedValue === saved}>
+          {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || parsedValue === saved || remoteDraft.remoteChanged || !query.isSuccess}>
             {t('capacitySetting.save', 'Save capacity')}
           </Button>}
           {saved !== null && (
@@ -114,6 +119,7 @@ const OrgWorkInHandCapacity: React.FC = () => {
             </Button>
           )}
         </form>
+        </>
       )}
       {shared && parsedValue === 'invalid' && <FieldError>{t('capacitySetting.invalid', 'Enter a valid amount.')}</FieldError>}
       {error && <FieldError id="work-in-hand-capacity-error">{error}</FieldError>}

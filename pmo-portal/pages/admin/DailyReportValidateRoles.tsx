@@ -45,12 +45,13 @@ const DailyReportValidateRoles: React.FC = () => {
 
 
   const saved = useMemo(() => [...(query.data ?? [])].sort(), [query.data]);
-  const selected = useMemo(() => draft ?? saved, [draft, saved]);
+  const selected = useMemo(() => isAdmin && builtInOn ? (draft ?? saved) : saved, [draft, saved, isAdmin, builtInOn]);
   const dirty = draft !== null && [...selected].sort().join(',') !== saved.join(',');
   const busy = useSettingsSaveBusy();
   const disabled = busy || !isAdmin || !builtInOn || save.isPending;
 
   const onSave = async () => {
+    if (!isAdmin || !builtInOn || !query.isSuccess || remoteDraft.remoteChanged) return;
     setError(null);
     try {
       await save.mutateAsync(selected);
@@ -62,13 +63,13 @@ const DailyReportValidateRoles: React.FC = () => {
     }
   };
 
-  const shared: boolean = useSettingsSaveEntry(isAdmin && builtInOn ? {
-    dirty: remoteDraft.dirty && (!query.isSuccess || dirty),
-    invalid: !query.isSuccess,
+  const shared: boolean = useSettingsSaveEntry({
+    dirty: remoteDraft.dirty,
+    invalid: !isAdmin || !builtInOn || !query.isSuccess || remoteDraft.remoteChanged,
     busy: save.isPending,
     reset: () => { remoteDraft.reload(); setError(null); },
     save: onSave,
-  } : null);
+  });
 
   return (
     <section
@@ -129,7 +130,7 @@ const DailyReportValidateRoles: React.FC = () => {
                   variant="primary"
                   onClick={() => void onSave()}
                   loading={save.isPending}
-                  disabled={!dirty || save.isPending}
+                  disabled={!dirty || save.isPending || remoteDraft.remoteChanged || !query.isSuccess}
                 >
                   {t('admin.dsrValidateRoles.save', 'Save')}
                 </Button>
