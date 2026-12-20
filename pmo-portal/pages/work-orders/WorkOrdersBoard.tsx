@@ -345,7 +345,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
     ...column,
     // Keep the outer insets aligned with the toolbar and give the eight default columns room inside.
-    colClassName: projectId ? column.colClassName : `px-3 ${column.colClassName ?? ''}`,
+    colClassName: projectId ? column.colClassName : `[--table-cell-inset:0.75rem] [--table-edge-inset:var(--space-content-inset)] ${column.colClassName ?? ''}`,
     // A filter can leave every cell blank. Keep the list layout set by the chooser.
     keepWhenBlank: !projectId || column.keepWhenBlank,
     label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
