@@ -299,7 +299,7 @@ describe('the SPK list on the block', () => {
   });
 
   it('keeps chosen figures visible after reload even when every amount is unavailable', async () => {
-    h.rows = h.rows.map(row => ({ ...row, cost: undefined, billing: undefined }));
+    h.rows = h.rows.map(row => ({ ...row, cost: null, billing: null }));
     const { unmount } = renderBoard();
     await userEvent.click(screen.getByRole('button', { name: /columns/i }));
     for (const name of ['Budget', 'Order value']) {
