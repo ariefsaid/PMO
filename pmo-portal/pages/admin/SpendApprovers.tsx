@@ -49,14 +49,14 @@ type ApproverChange = {
 } & ({ action: 'add'; profileId: string; projectId: string | null } | { action: 'remove'; id: string });
 
 function PendingApprover({ change, clear }: { change: ApproverChange; clear: () => void }) {
-  const { t } = useTranslation('administration');
+  const { t } = useTranslation();
   const section = React.useContext(SettingsSaveContext);
   return <li className="flex flex-wrap items-center gap-2 text-control">
-    <span>{change.action === 'add' ? t('admin.spendApprovers.pendingAdd', 'Add on save') : t('admin.spendApprovers.pendingRemove', 'Remove on save')}</span>
+    <span>{change.action === 'add' ? t('administration:admin.spendApprovers.pendingAdd', 'Add on save') : t('administration:admin.spendApprovers.pendingRemove', 'Remove on save')}</span>
     <span className="font-medium">{change.name}</span>
-    <span>{change.project ?? t('admin.spendApprovers.overhead', 'Overhead')}</span>
-    {change.minAmount !== null && <span>{t('admin.spendApprovers.tiers.from', { amount: formatMoneyInputValue(change.minAmount) })}</span>}
-    <Button variant="ghost" size="sm" disabled={section?.saving} onClick={clear}>{t('admin.spendApprovers.undo', 'Undo')}</Button>
+    <span>{change.project ?? t('administration:admin.spendApprovers.overhead', 'Overhead')}</span>
+    {change.minAmount !== null && <span>{t('administration:admin.spendApprovers.tiers.from', { amount: formatMoneyInputValue(change.minAmount) })}</span>}
+    <Button variant="ghost" size="sm" disabled={section?.saving} onClick={clear}>{t('administration:admin.spendApprovers.undo', 'Undo')}</Button>
     {change.error && <span role="alert" className="text-destructive-text">{change.error}</span>}
   </li>;
 }
@@ -190,7 +190,7 @@ const SpendApprovers: React.FC = () => {
     }
     try {
       await removeMutation.mutateAsync(removing.id);
-      toast(t('admin.spendApprovers.toast.removed', 'Approver removed'), removing.fullName, 'success');
+      toast(t('administration:admin.spendApprovers.toast.removed', 'Approver removed'), removing.fullName, 'success');
       setRemoving(null);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
@@ -264,7 +264,7 @@ const SpendApprovers: React.FC = () => {
     rows.length === 0 ? (
       <>
         <p className="text-control text-muted-foreground">
-          {t('admin.spendApprovers.empty', 'Nobody listed.')}
+          {t('administration:admin.spendApprovers.empty', 'Nobody listed.')}
         </p>
         {renderRoute(rows, scope)}
       </>
@@ -291,7 +291,7 @@ const SpendApprovers: React.FC = () => {
               </span>
               {canManage && (
                 <Button variant="ghost" size="sm" disabled={section?.saving || pending.some((row) => row.key === r.id)} onClick={() => setRemoving(r)}>
-                  {t('admin.spendApprovers.remove', { defaultValue: 'Remove {{name}}', name: r.fullName })}
+                  {t('administration:admin.spendApprovers.remove', { defaultValue: 'Remove {{name}}', name: r.fullName })}
                 </Button>
               )}
             </li>
@@ -307,14 +307,14 @@ const SpendApprovers: React.FC = () => {
   };
 
   return (
-    <section id="spend-approvers" tabIndex={-1} className="scroll-mt-4" aria-label={t('admin.spendApprovers.title', 'Spend approvers')}>
+    <section id="spend-approvers" tabIndex={-1} className="scroll-mt-4" aria-label={t('administration:admin.spendApprovers.title', 'Spend approvers')}>
       <h2 className="text-group font-semibold tracking-[-0.01em]">
-        {t('admin.spendApprovers.title', 'Spend approvers')}
+        {t('administration:admin.spendApprovers.title', 'Spend approvers')}
       </h2>
       {isError ? (
         <ListState
           variant="error"
-          title={t('admin.spendApprovers.loadError.title', "Couldn't load spend approvers")}
+          title={t('administration:admin.spendApprovers.loadError.title', "Couldn't load spend approvers")}
           sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
           retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => void refetch()}
@@ -369,11 +369,11 @@ const SpendApprovers: React.FC = () => {
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-control font-semibold">
-                {t('admin.spendApprovers.orgSet.title', 'Overhead and over-budget approvers')}
+                {t('administration:admin.spendApprovers.orgSet.title', 'Overhead and over-budget approvers')}
               </h3>
               {canManage && (
                 <Button variant="outline" size="sm" disabled={section?.saving} onClick={() => openAdd('org')}>
-                  {t('admin.spendApprovers.addOrg', 'Add overhead approver')}
+                  {t('administration:admin.spendApprovers.addOrg', 'Add overhead approver')}
                 </Button>
               )}
             </div>
@@ -382,11 +382,11 @@ const SpendApprovers: React.FC = () => {
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-control font-semibold">
-                {t('admin.spendApprovers.projectSet.title', 'Project approvers')}
+                {t('administration:admin.spendApprovers.projectSet.title', 'Project approvers')}
               </h3>
               {canManage && (
                 <Button variant="outline" size="sm" disabled={section?.saving} onClick={() => openAdd('project')}>
-                  {t('admin.spendApprovers.addProject', 'Add project approver')}
+                  {t('administration:admin.spendApprovers.addProject', 'Add project approver')}
                 </Button>
               )}
             </div>
@@ -404,7 +404,7 @@ const SpendApprovers: React.FC = () => {
           </div>
           {!canManage && (
             <AdminOnlyNotice className="text-control text-muted-foreground">
-              {t('admin.spendApprovers.adminOnly', 'Only an Admin can change this.')}
+              {t('administration:admin.spendApprovers.adminOnly', 'Only an Admin can change this.')}
             </AdminOnlyNotice>
           )}
         </div>
@@ -433,7 +433,7 @@ const SpendApprovers: React.FC = () => {
             }
             try {
               await addMutation.mutateAsync({ profileId, projectId, minAmount });
-              toast(t('admin.spendApprovers.toast.added', 'Approver added'), '', 'success');
+              toast(t('administration:admin.spendApprovers.toast.added', 'Approver added'), '', 'success');
               setAdding(null);
             } catch (err) {
               const { headline, detail } = classifyMutationError(err);
@@ -449,14 +449,14 @@ const SpendApprovers: React.FC = () => {
         tone="destructive"
         title={
           removing
-            ? t('admin.spendApprovers.confirm.title', { defaultValue: 'Remove {{name}}?', name: removing.fullName })
+            ? t('administration:admin.spendApprovers.confirm.title', { defaultValue: 'Remove {{name}}?', name: removing.fullName })
             : ''
         }
         description={t(
           'admin.spendApprovers.confirm.description',
           'They will no longer approve procurement cases. Cases already decided are unchanged.',
         )}
-        confirmLabel={t('admin.spendApprovers.confirm.confirm', 'Remove')}
+        confirmLabel={t('administration:admin.spendApprovers.confirm.confirm', 'Remove')}
         loading={removeMutation.isPending}
         onConfirm={onRemoveConfirm}
         onCancel={() => setRemoving(null)}
@@ -502,9 +502,9 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
     initialValues: { profileId: '', projectId: null, minAmount: '' },
     validate: (v) => {
       const errors: Partial<Record<keyof AddValues, string>> = {};
-      if (!v.profileId) errors.profileId = t('admin.spendApprovers.form.personRequired', 'Choose a person.');
+      if (!v.profileId) errors.profileId = t('administration:admin.spendApprovers.form.personRequired', 'Choose a person.');
       if (mode === 'project' && !v.projectId) {
-        errors.projectId = t('admin.spendApprovers.form.projectRequired', 'Choose a project.');
+        errors.projectId = t('administration:admin.spendApprovers.form.projectRequired', 'Choose a project.');
       }
       const raw = v.minAmount.trim();
       if (raw !== '' && !(Number.isFinite(Number(raw)) && Number(raw) >= 0)) {
@@ -532,10 +532,10 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
       open
       title={
         mode === 'project'
-          ? t('admin.spendApprovers.form.projectTitle', 'Add a project approver')
-          : t('admin.spendApprovers.form.orgTitle', 'Add an overhead approver')
+          ? t('administration:admin.spendApprovers.form.projectTitle', 'Add a project approver')
+          : t('administration:admin.spendApprovers.form.orgTitle', 'Add an overhead approver')
       }
-      submitLabel={t('admin.spendApprovers.form.save', 'Add')}
+      submitLabel={t('administration:admin.spendApprovers.form.save', 'Add')}
       onSubmit={handleSubmit}
       submitError={submitError}
       onClose={onClose}
@@ -543,23 +543,23 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
       dirty={form.isDirty}
       submitDisabled={!form.isComplete}
     >
-      <FormSection legend={t('admin.spendApprovers.form.legend', 'Approver')}>
+      <FormSection legend={t('administration:admin.spendApprovers.form.legend', 'Approver')}>
         <FormGrid>
           {mode === 'project' && projectQuery.isError && (
             // C1: a failed project read must not read as "no projects exist". Its own retry, in the
             // dialog that needs the list; the picker itself stays available for a second attempt.
             <ListState
               variant="error"
-              title={t('admin.spendApprovers.form.projectLoadError', "Couldn't load the projects")}
+              title={t('administration:admin.spendApprovers.form.projectLoadError', "Couldn't load the projects")}
               retryLabel={t('admin.retry', 'Retry')}
               onRetry={() => void projectQuery.refetch()}
             />
           )}
           {mode === 'project' && (
             <Combobox searchSurface="project-picker" module="administration"
-              label={t('admin.spendApprovers.form.project', 'Project')}
+              label={t('administration:admin.spendApprovers.form.project', 'Project')}
               noun="project"
-              placeholder={t('admin.spendApprovers.form.projectPlaceholder', 'Select a project…')}
+              placeholder={t('administration:admin.spendApprovers.form.projectPlaceholder', 'Select a project…')}
               value={form.values.projectId}
               onChange={(v) => form.setValue('projectId', v)}
               loadOptions={loadProjects}
@@ -569,7 +569,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
           )}
           <Combobox searchSurface="person-picker" module="administration"
             id="spend-approver-person"
-            label={t('admin.spendApprovers.form.person', 'Person')}
+            label={t('administration:admin.spendApprovers.form.person', 'Person')}
             noun={t('administration:admin.spendApprovers.form.personNoun', 'person')}
             nounPlural={t('administration:admin.spendApprovers.form.personNounPlural', 'people')}
             value={form.values.profileId}
@@ -578,7 +578,7 @@ const AddApproverModal: React.FC<AddApproverModalProps> = ({ mode, submitError, 
               setPerson(option);
               form.setValue('profileId', id);
             }}
-            placeholder={t('admin.spendApprovers.form.personPlaceholder', 'Select a person…')}
+            placeholder={t('administration:admin.spendApprovers.form.personPlaceholder', 'Select a person…')}
             serverSearch={{ ...peopleSearch, options: personOptions, moreLabel: t('administration:admin.spendApprovers.form.morePeople', 'Show more people') }}
           />
           <NumberField
