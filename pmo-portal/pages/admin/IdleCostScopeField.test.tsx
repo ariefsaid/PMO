@@ -77,3 +77,64 @@ it('blocks stale changes and offers retry when scope refresh fails', async () =>
   expect(h.retry).toHaveBeenCalledTimes(1);
   expect(h.setScope).not.toHaveBeenCalled();
 });
+
+it('shows the live saved scope and a held-draft notice when manage permission is lost', async () => {
+  const Panel = ({ tick }: { tick: number }) => (
+    <MemoryRouter><ToastProvider>
+      <div data-tick={tick}><SettingsSaveProvider administration><IdleCostScopeField /><SettingsSaveAction /></SettingsSaveProvider></div>
+    </ToastProvider></MemoryRouter>
+  );
+  const view = render(<Panel tick={0} />);
+  const field = screen.getByRole('combobox');
+  await userEvent.selectOptions(field, 'people_and_equipment');
+  expect(field).toHaveValue('people_and_equipment');
+  h.role = 'Executive';
+  view.rerender(<Panel tick={1} />);
+  expect(field).toHaveValue('labour_average');
+  expect(field).toBeDisabled();
+  expect(screen.getByText(/unsaved change is kept/i)).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+});
+
+it('shows a held-draft notice instead of hiding silently when view permission or idle-cost flag is lost', async () => {
+  const Panel = ({ tick }: { tick: number }) => (
+    <MemoryRouter><ToastProvider>
+      <div data-tick={tick}><SettingsSaveProvider administration><IdleCostScopeField /><SettingsSaveAction /></SettingsSaveProvider></div>
+    </ToastProvider></MemoryRouter>
+  );
+  const view = render(<Panel tick={0} />);
+  await userEvent.selectOptions(screen.getByRole('combobox'), 'people_and_equipment');
+  h.role = 'Engineer';
+  view.rerender(<Panel tick={1} />);
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.getByText(/unsaved change is kept/i)).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+  h.role = 'Finance';
+  h.on = false;
+  view.rerender(<Panel tick={2} />);
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  expect(screen.getByText(/unsaved change is kept/i)).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+});
+
+it('exposes a remote conflict with Reset when the saved scope changes under a dirty draft', async () => {
+  const Panel = ({ tick }: { tick: number }) => (
+    <MemoryRouter><ToastProvider>
+      <div data-tick={tick}><SettingsSaveProvider administration><IdleCostScopeField /><SettingsSaveAction /></SettingsSaveProvider></div>
+    </ToastProvider></MemoryRouter>
+  );
+  const view = render(<Panel tick={0} />);
+  const field = screen.getByRole('combobox');
+  await userEvent.selectOptions(field, 'people_and_equipment');
+  h.scope = 'people_and_equipment';
+  view.rerender(<Panel tick={1} />);
+  expect(screen.getByText(/saved setting changed/i).closest('[role="status"]')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getAllByRole('button', { name: 'Reset' })[0]);
+  expect(field).toHaveValue('people_and_equipment');
+  expect(screen.queryByText(/saved setting changed/i)).not.toBeInTheDocument();
+  expect(h.setScope).not.toHaveBeenCalled();
+});

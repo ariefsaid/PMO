@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { FieldError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from '@/src/components/admin/SettingSwitch';
@@ -30,6 +31,17 @@ export default function OrgOrderNeededBy() {
     <section aria-labelledby="order-needed-by-heading">
       <h2 id="order-needed-by-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">{t('orderNeededBy.settingHeading', 'Order needed-by date')}</h2>
       <div className="mt-3 max-w-xl space-y-3">
+        {setting.held && (
+          <p role="status" className="text-control text-muted-foreground">
+            {t('administration:pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}
+          </p>
+        )}
+        {setting.remoteChanged && !setting.held && (
+          <div role="status" className="space-y-2 text-control text-muted-foreground">
+            <p>{t('administration:pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>
+            <Button variant="outline" size="sm" onClick={setting.reset}>{t('administration:pageSave.reset', 'Reset')}</Button>
+          </div>
+        )}
         {q.isError ? <ListState variant="error" title={t('orderNeededBy.loadError', 'Couldn’t load this setting')} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={1} />
           : (

@@ -49,6 +49,17 @@ const OrgHidePrices: React.FC = () => {
         {t('admin.hidePrices.title', 'Hide prices from requesters')}
       </h2>
       <div className="mt-3 max-w-md space-y-3">
+        {setting.held && (
+          <p role="status" className="text-control text-muted-foreground">
+            {t('pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}
+          </p>
+        )}
+        {setting.remoteChanged && !setting.held && (
+          <div role="status" className="space-y-2 text-control text-muted-foreground">
+            <p>{t('pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>
+            <Button variant="outline" size="sm" onClick={setting.reset}>{t('pageSave.reset', 'Reset')}</Button>
+          </div>
+        )}
         {query.isError ? (
           <ListState variant="error" title={t('admin.hidePrices.loadError', "Couldn't load the hide prices setting")} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (

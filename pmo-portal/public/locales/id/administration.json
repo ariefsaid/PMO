@@ -1553,6 +1553,8 @@
     "save": "Simpan perubahan",
     "saving": "Menyimpan…",
     "changed": "Diubah",
+    "draftHeld": "Perubahan yang belum disimpan tetap dipertahankan. Setel ulang atau lanjutkan mengedit saat akses kembali tersedia.",
+    "remoteChanged": "Pengaturan tersimpan berubah. Perubahan Anda tetap ada; setel ulang untuk memuat nilai tersimpan.",
     "confirmTitle": "Buang perubahan?",
     "confirmBody": "Perubahan yang belum disimpan akan hilang.",
     "discard": "Buang perubahan",

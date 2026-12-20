@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { FieldError } from '@/src/components/blocks/form';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -48,6 +49,17 @@ const OrgClaimOverCap: React.FC = () => {
         {t('admin.claimOverCap.title', 'Claims over the claimable quantity')}
       </h2>
       <div className="mt-3 max-w-xl space-y-3">
+        {setting.held && (
+          <p role="status" className="text-control text-muted-foreground">
+            {t('pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}
+          </p>
+        )}
+        {setting.remoteChanged && !setting.held && (
+          <div role="status" className="space-y-2 text-control text-muted-foreground">
+            <p>{t('pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>
+            <Button variant="outline" size="sm" onClick={setting.reset}>{t('pageSave.reset', 'Reset')}</Button>
+          </div>
+        )}
         {query.isError ? (
           <ListState variant="error" title={t('admin.claimOverCap.loadError', "Couldn't load the claim quantity setting")} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (

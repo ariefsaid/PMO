@@ -55,3 +55,41 @@ it('stages the switch, supports reset and keeps the draft for retry', async () =
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
   expect(h.set).toHaveBeenCalledTimes(2);
 });
+
+it('shows the live saved switch state and a held-draft notice when Admin access is lost', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Panel = ({ tick }: { tick: number }) => (
+    <MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+      <div data-tick={tick}><SettingsSaveProvider administration><OrgOrderNeededBy /><SettingsSaveAction /></SettingsSaveProvider></div>
+    </ToastProvider></QueryClientProvider></MemoryRouter>
+  );
+  const view = render(<Panel tick={0} />);
+  const control = await screen.findByRole('switch');
+  await userEvent.click(control);
+  expect(control).toBeChecked();
+  h.can = false;
+  view.rerender(<Panel tick={1} />);
+  expect(control).not.toBeChecked();
+  expect(control).toBeDisabled();
+  expect(screen.getByText(/unsaved change is kept/i)).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+  expect(h.set).not.toHaveBeenCalled();
+});
+
+it('exposes a remote conflict with Reset when the saved setting changes under a dirty draft', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgOrderNeededBy /><SettingsSaveAction /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const control = await screen.findByRole('switch');
+  await userEvent.click(control);
+  h.on = true;
+  await client.invalidateQueries();
+  expect((await screen.findByText(/saved setting changed/i)).closest('[role="status"]')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getAllByRole('button', { name: 'Reset' })[0]);
+  expect(control).toBeChecked();
+  expect(screen.queryByText(/saved setting changed/i)).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+});
