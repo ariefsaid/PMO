@@ -16,12 +16,12 @@ import { BackBar } from '@/src/components/shell';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
-  useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsageTotals,
+  useEndCosting, useEquipmentAllocations, useEquipmentAssetPages, useEquipmentCosting, useEquipmentUsage, useEquipmentUsageTotals,
 } from '@/src/hooks/useEquipment';
 import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis } from 'recharts';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { useProjects } from '@/src/hooks/useProjects';
-import type { EquipmentAllocationRow, EquipmentCostingRow, EquipmentUsageTotalRow } from '@/src/lib/db/equipment';
+import type { EquipmentAllocationRow, EquipmentCostingRow } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatNumberMax2, formatMonthYear } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -35,6 +35,7 @@ import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
 import { clientPassLabel, clientPassVariant } from './clientPass';
 import { fromIso, monthStart } from './equipmentWeek';
 
+import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { DataTable, type Column } from '@/src/components/templates/table';
 type T = ReturnType<typeof useTranslation>['t'];
 const rangeFor = (today: string) => ({ from: monthStart(today, -11), to: today });
@@ -194,15 +195,7 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   const { t } = useTranslation();
   const q = useEquipmentUsageTotals({ assetId, ...rangeFor(today) });
   const rows = useMemo(() => q.data?.rows ?? [], [q.data]);
-  const columns: Column<EquipmentUsageTotalRow>[] = [
-    { key: 'month', header: t('equipment:allocations.month', 'Month'), kind: 'text', minSize: 140, rowHeader: true, cell: (r) => formatMonthYear(fromIso(r.month)) },
-    { key: 'project', header: t('equipment:allocations.project', 'Project'), cell: (r) => projectName(r.project_id) },
-    { key: 'work', header: t('equipment:usage.kindWork', 'Work'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.work_units == null ? '—' : formatNumberMax2(Number(r.work_units))} {unitLabel(t, r.unit)}</span> },
-    { key: 'standby', header: t('equipment:usage.kindStandby', 'Standby'), align: 'num', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</span> },
-    { key: 'fuel', header: t('equipment:usage.fuel', 'Fuel (litres)'), align: 'num', cell: (r) => r.fuel_litres == null ? '—' : formatNumberMax2(Number(r.fuel_litres)) },
-    { key: 'trips', header: t('equipment:usage.trips', 'Trips'), align: 'num', cell: (r) => r.trips == null ? '—' : Number(r.trips) },
-    { key: 'waiting', header: t('equipment:usage.waiting', 'Waiting approval'), align: 'num', cell: (r) => r.submitted_count == null ? '—' : Number(r.submitted_count) },
-  ];
+  const records = useEquipmentUsage({ assetId, ...rangeFor(today) });
   // Work units per month: a trend, drawn once there are three months and one unit to add up.
   const perMonth = useMemo(() => {
     const byMonth = new Map<string, number | null>();
@@ -232,8 +225,23 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
           sub={t('equipment:usage.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />}
         {/* Nothing yet is one line, not an empty table frame. */}
         {!q.isPending && !q.isError && q.data && rows.length === 0 && <p className="text-muted-foreground">{t('equipment:usage.totalsEmpty', 'No usage in the last 12 months')}</p>}
-        {!q.isPending && !q.isError && q.data && rows.length > 0 && <DataTable<EquipmentUsageTotalRow> embedded rows={rows} columns={columns}
-          rowKey={(r) => `${r.project_id}|${r.month}|${r.unit}`} tableId="equipment-usage-totals" accessibleName={t('equipment:usage.cardTitle', 'Usage')} />}
+        {!q.isPending && !q.isError && q.data?.truncated && <p role="status" className="px-[var(--panel-inset)] text-sm">{t('equipment:usage.partialTotals', 'Only some monthly totals are shown.')}</p>}
+        {!q.isPending && !q.isError && q.data && rows.length > 0 && <ExpandableBreakdown
+          title={t('equipment:usage.byMonth', 'Usage by month')} itemLabel={t('equipment:allocations.project', 'Project')}
+          quantityLabel={t('equipment:usage.kindWork', 'Work')} showAllLabel={t('equipment:usage.showAllRecords', 'Show all visible records')}
+          items={rows.map((r) => ({
+            key: `${r.project_id}|${r.month}|${r.unit}`,
+            label: `${formatMonthYear(fromIso(r.month))} · ${projectName(r.project_id)}`,
+            quantity: `${r.work_units == null ? '—' : formatNumberMax2(Number(r.work_units))} ${unitLabel(t, r.unit)}`,
+            detail: <div className="space-y-1 text-sm">
+              <p>{t('equipment:usage.kindStandby', 'Standby')}: {r.standby_units == null ? '—' : `${formatNumberMax2(Number(r.standby_units))} ${unitLabel(t, r.unit)}`}</p>
+              <p>{t('equipment:usage.fuel', 'Fuel (litres)')}: {r.fuel_litres == null ? '—' : formatNumberMax2(Number(r.fuel_litres))} · {t('equipment:usage.trips', 'Trips')}: {r.trips == null ? '—' : r.trips} · {t('equipment:usage.waiting', 'Waiting approval')}: {r.submitted_count == null ? '—' : r.submitted_count}</p>
+              <p>{records.isPending ? t('equipment:usage.loadingRecords', 'Loading visible records…') : records.isError ? t('equipment:usage.recordsError', 'Could not load visible records.') : records.data?.truncated ? t('equipment:usage.partialRecords', 'Only some visible records are shown.') : t('equipment:usage.visibleRecords', 'Records visible to you; monthly totals may include other records.')}</p>
+              {records.isError && <Button variant="outline" size="sm" onClick={() => void records.refetch()}>{t('equipment:usage.retry', 'Retry')}</Button>}
+            </div>,
+            lines: (records.data?.rows ?? []).filter((entry) => entry.project_id === r.project_id && entry.work_date.slice(0, 7) === r.month.slice(0, 7) && entry.unit === r.unit).map((entry) => ({ key: entry.id, content: `${formatDay(entry.work_date)} · ${entry.kind === 'work' ? t('equipment:usage.kindWork', 'Work') : t('equipment:usage.kindStandby', 'Standby')} · ${formatNumberMax2(Number(entry.quantity))} ${unitLabel(t, entry.unit)} · ${t(`equipment:status.${entry.status}`, entry.status)}` })),
+          }))} />}
+
     </RecordSection>
   );
 };

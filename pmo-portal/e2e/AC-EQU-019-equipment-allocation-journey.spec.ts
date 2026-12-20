@@ -119,6 +119,13 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   // 3. Finance costs the machine by actual cost, shared by logged hours, from the first of last month.
   await signIn(page, 'finance@acme.test');
   await page.goto(`/equipment/assets/${assetId}`);
+  const usage = page.getByRole('region', { name: 'Usage', exact: true });
+  await usage.getByRole('button', { name: 'Usage by month' }).click();
+  const projectUsage = usage.getByRole('row', { name: new RegExp(`${run} A`) });
+  await expect(projectUsage).toContainText('6 hours');
+  await projectUsage.getByRole('button').click();
+  await expect(usage.getByText(/6 hours · Approved/)).toBeVisible();
+  await expect(usage.getByText(/Records visible to you/)).toBeVisible();
   await page.getByRole('button', { name: 'Change costing' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Actual cost by usage' }).check();
