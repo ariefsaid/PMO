@@ -57,6 +57,7 @@ test('E12-REQ-06..09 Finance reads Invoice and Pembayaran tabs in Indonesian and
       si_number: null,
       pmo_number: invoiceCode,
       pmo_native: true,
+      native_lines: [{ description: invoiceCode, qty: 1, rate: 1_000_000 }],
       invoice_date: invoiceDay,
       erp_due_date: dueDay,
       amount: 1_000_000,

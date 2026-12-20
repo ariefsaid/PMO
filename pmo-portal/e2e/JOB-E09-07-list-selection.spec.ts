@@ -27,7 +27,7 @@ test('project manager approves two purchases and Finance exports selected invoic
     const purchases = need('purchases', await db.from('procurements').insert(titles.map((title) => ({ org_id: org.id, project_id: project.id, title, requested_by_id: requester!.id, status: 'Requested', total_value: 1000, budget_category: 'Materials', currency: 'USD' }))).select('id'));
     const codes = [`INV-A-${tag}`, `INV-B-${tag}`, `INV-C-${tag}`];
     const day = await orgDay(-1);
-    need('invoices', await db.from('sales_invoices').insert(codes.map((code) => ({ org_id: org.id, project_id: project.id, customer_id: client.id, pmo_number: code, pmo_native: true, invoice_date: day, erp_due_date: day, amount: 1000, tax_amount: 0, tax_treatment: 'exclusive', currency: 'USD', status: 'Unpaid', erp_outstanding_amount: 1000, approved_at: new Date().toISOString() }))).select('id'));
+    need('invoices', await db.from('sales_invoices').insert(codes.map((code) => ({ org_id: org.id, project_id: project.id, customer_id: client.id, pmo_number: code, pmo_native: true, native_lines: [{ description: code, qty: 1, rate: 1000 }], invoice_date: day, erp_due_date: day, amount: 1000, tax_amount: 0, tax_treatment: 'exclusive', currency: 'USD', status: 'Unpaid', erp_outstanding_amount: 1000, approved_at: new Date().toISOString() }))).select('id'));
 
     await overrideProfile(page, localePatch('en'));
     await manager.signIn(page);

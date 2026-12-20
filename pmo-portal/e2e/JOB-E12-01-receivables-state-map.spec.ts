@@ -55,7 +55,7 @@ test('E12-REQ-01 Finance finds one paid invoice in tab, list row, drawer, record
   // 2. Phone filter select reads "Lunas" for Paid.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/finance/receivables?status=Paid&q=${encodeURIComponent(SEEDED_PAID_INVOICE_NUMBER)}`);
-  const statusSelect = page.getByLabel('Filter berdasarkan status');
+  const statusSelect = page.getByRole('combobox', { name: 'Filter berdasarkan status', exact: true });
   await expect(statusSelect).toBeVisible();
   await expect(statusSelect.locator('option[value="Paid"]')).toContainText('Lunas');
   await expect(page.locator('[data-slot="badge"]', { hasText: 'Lunas' }).first()).toBeVisible();
