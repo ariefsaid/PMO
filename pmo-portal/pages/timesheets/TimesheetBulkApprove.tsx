@@ -34,7 +34,7 @@ export function useTimesheetBulkApprove(sheets: TimesheetAwaitingApproval[], eli
   const [failedIds, setFailedIds] = useState<string[]>([]);
 
   const approvableIds = useMemo(
-    () => new Set(sheets.filter((sheet) => timesheetActions(sheet.status as TimesheetStatus, false, isApprover).approve).map((sheet) => sheet.id)),
+    () => new Set(sheets.filter((sheet) => Array.isArray(sheet.entries) && timesheetActions(sheet.status as TimesheetStatus, false, isApprover).approve).map((sheet) => sheet.id)),
     [sheets, isApprover],
   );
   const effectiveSelected = useMemo(

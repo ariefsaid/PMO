@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { ReasonDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';

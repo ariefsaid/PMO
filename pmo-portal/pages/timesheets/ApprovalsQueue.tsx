@@ -1,4 +1,5 @@
-import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -87,13 +88,14 @@ type PendingApproval = { kind: 'approve' | 'return'; id: string; name: string };
  * Each component keeps its OWN instance (independent `pending` slot and current loading behavior);
  * the flow itself — the confirm copy, the mutation choice, the success/error toasts — exists once.
  */
-function useApprovalDecision(onDecided?: () => string | void, blocked = false) {
+function useApprovalDecision(onDecided?: () => string | void, blocked = false, isIdBlocked?: (id: string) => boolean) {
   const { t } = useTranslation(['common', 'timesheets']);
   const { approve, reject } = useTimesheetMutations();
   const { toast } = useToast();
   const [pending, setPending] = useState<PendingApproval | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
-  useEffect(() => { if (blocked) { setPending(null); setDecisionError(null); } }, [blocked]);
+  const pendingBlocked = blocked || Boolean(pending && isIdBlocked?.(pending.id));
+  useEffect(() => { if (pendingBlocked) { setPending(null); setDecisionError(null); } }, [pendingBlocked]);
 
   const request = (kind: PendingApproval['kind'], id: string, name: string) => {
     setDecisionError(null);
@@ -103,7 +105,7 @@ function useApprovalDecision(onDecided?: () => string | void, blocked = false) {
   const cancel = () => { setPending(null); setDecisionError(null); };
 
   const commit = async (reason?: string) => {
-    if (!pending || blocked) return;
+    if (!pending || blocked || isIdBlocked?.(pending.id)) return;
     setDecisionError(null);
     const mutation = pending.kind === 'approve' ? approve : reject;
     const okHeadline = pending.kind === 'approve'
@@ -179,7 +181,7 @@ export interface TimesheetApprovalPreviewProps {
   eligibleFromQueue?: boolean;
   onDecided?: () => string | void;
   viewerId?: string;
-  onRetryEvidence?: () => void;
+  onRetryEvidence: () => void;
 }
 
 export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> = ({
@@ -285,7 +287,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
 export const ApprovalsQueue: React.FC = () => {
   const { t } = useTranslation(['common', 'timesheets']);
   const { data: queue, isPending, isError, refetch } = useTimesheetsAwaitingApproval();
-  const decision = useApprovalDecision();
+  const decision = useApprovalDecision(undefined, false, (id) => !queue?.some((sheet) => sheet.id === id && Array.isArray(sheet.entries)));
   const { approve, reject } = decision;
   const may = usePermission();
   const isApprover = may('transition', 'approval');
@@ -352,7 +354,8 @@ export const ApprovalsQueue: React.FC = () => {
       ) : (
         <div>
           {sheets.map((sheet) => {
-            const total = sumHours(sheet);
+            const evidenceMissing = !Array.isArray(sheet.entries);
+            const total = evidenceMissing ? null : sumHours(sheet);
             const actions = timesheetActions(sheet.status as TimesheetStatus, false, isApprover);
             const name = sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown');
             const isExpanded = expanded.has(sheet.id);
@@ -362,7 +365,7 @@ export const ApprovalsQueue: React.FC = () => {
               <div key={sheet.id} data-week-start={sheet.week_start_date}>
                 <ApprovalRow
                   name={name}
-                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{formatNumberExact(total)}</span> {t('approvals.bulk.hoursUnit', 'h')}</span>}
+                  subtitle={<span>{bulkWeekLabel(sheet.week_start_date, t)} · <span className="tabular">{total === null ? '—' : formatNumberExact(total)}</span> {total === null ? '' : t('approvals.bulk.hoursUnit', 'h')}</span>}
                   onActivate={() => toggleExpanded(sheet.id)}
                   status={<StatusPill record="timesheet" state={sheet.status} />}
                   disclosure={
@@ -397,6 +400,7 @@ export const ApprovalsQueue: React.FC = () => {
                       size="sm"
                       onClick={() => decision.request('return', sheet.id, name)}
                       loading={reject.isPending}
+                      disabled={evidenceMissing}
                     >
                       {t('timesheets:approvalQueue.return', 'Return')}
                     </Button>
@@ -407,6 +411,7 @@ export const ApprovalsQueue: React.FC = () => {
                       size="sm"
                       onClick={() => decision.request('approve', sheet.id, name)}
                       loading={approve.isPending}
+                      disabled={evidenceMissing}
                     >
                       <Icon name="check" />
                       {t('timesheets:approvalQueue.approve', 'Approve')}
@@ -416,7 +421,7 @@ export const ApprovalsQueue: React.FC = () => {
 
                 {isExpanded && (
                   <InlinePreviewPanel compact id={panelId}>
-                    <TimesheetApprovalPreview sheet={sheet} surface="inline" />
+                    <TimesheetApprovalPreview sheet={sheet} surface="inline" onRetryEvidence={() => void refetch()} />
                   </InlinePreviewPanel>
                 )}
               </div>

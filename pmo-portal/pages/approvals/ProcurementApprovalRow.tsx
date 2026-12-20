@@ -1,4 +1,5 @@
-import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { EvidenceFrame } from '@/src/components/blocks/InlinePreviewPanel';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 /**

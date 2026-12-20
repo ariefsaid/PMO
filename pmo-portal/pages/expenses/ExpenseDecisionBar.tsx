@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DecisionBar, useDecisionBarTarget, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionBarTarget, useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { DecisionContextSummary } from '@/src/components/blocks/DecisionContextSummary';
 import { MobileDecisionBar, type MobileDecisionAction } from '@/src/components/templates/MobileDecisionBar';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';

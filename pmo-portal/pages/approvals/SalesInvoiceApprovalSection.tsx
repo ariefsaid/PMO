@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DecisionBar, useDecisionEvidenceBlocked } from '@/src/components/blocks/DecisionBar';
+import { DecisionBar } from '@/src/components/blocks/DecisionBar';
+import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { useToast } from '@/src/components/blocks/Toast';
