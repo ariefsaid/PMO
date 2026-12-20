@@ -13,7 +13,7 @@ import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder } from '@/src/lib/workOrderPlanVsActual';
 import { buildCostView, buildCategoryItems, filterCostGroupsByMachine } from '@/src/lib/workOrderCostView';
 import type { WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
-import { PlanVsActualSection } from './PlanVsActualSection';
+import { CategoryBreakdown, PlanVsActualSection } from './PlanVsActualSection';
 import { CostSection } from './CostSection';
 
 const viewport = vi.hoisted(() => ({ desktop: true }));
@@ -250,6 +250,43 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(within(newestLine).getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
   });
 
+  it('reveals remaining machine lines, preserves the ledger, and resets on collapse', () => {
+    render(<Harness />);
+    fireEvent.click(within(screen.getByTestId('wo-category-equipment')).getByRole('button'));
+    const item = within(screen.getByTestId('wo-category-item-equipment-0')).getByRole('button');
+    fireEvent.click(item);
+    const more = screen.getByRole('button', { name: 'Show 2 more lines' });
+    expect(screen.getByTestId('wo-category-more-equipment-0').compareDocumentPosition(screen.getByTestId('wo-category-ledger-equipment-0')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(more);
+    expect(screen.getByTestId('wo-category-line-eq-1')).toBeInTheDocument();
+    expect(item).toHaveFocus();
+    expect(screen.queryByTestId('wo-category-more-equipment-0')).toBeNull();
+    expect(screen.getByTestId('wo-category-ledger-equipment-0')).toBeInTheDocument();
+    fireEvent.click(item);
+    fireEvent.click(item);
+    expect(screen.queryByTestId('wo-category-line-eq-1')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show 2 more lines' })).toBeInTheDocument();
+  });
+
+  it('reveals non-machine lines in batches and resets for a different work order', () => {
+    const lines = Array.from({ length: 26 }, (_, i) => amountLine({ source: 'timesheet_entry', recordId: `lab-${i}`, personId: 'person', occurredOn: null, quantityUnit: 'hours' }));
+    const labels = Object.fromEntries(lines.map(line => [line.recordId!, { person: 'Sam', weekStart: '2026-11-09' }]));
+    const props = { hasRecords: true, currency: 'IDR', directPlan: null, directActual: '2600.00', rows: [{ id: 'labour' as const, plan: null, actual: '2600.00' }], lines, labels };
+    const view = render(<I18nextProvider i18n={createI18n('en')}><MemoryRouter><CategoryBreakdown {...props} workOrderId="one" /></MemoryRouter></I18nextProvider>);
+    fireEvent.click(within(screen.getByTestId('wo-category-labour')).getByRole('button'));
+    fireEvent.click(within(screen.getByTestId('wo-category-item-labour-0')).getByRole('button'));
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 20 more (22 left)' }));
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(24);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more lines' }));
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(26);
+    expect(screen.queryByTestId('wo-category-ledger-labour-0')).toBeNull();
+    view.rerender(<I18nextProvider i18n={createI18n('en')}><MemoryRouter><CategoryBreakdown {...props} workOrderId="two" /></MemoryRouter></I18nextProvider>);
+    fireEvent.click(within(screen.getByTestId('wo-category-labour')).getByRole('button'));
+    fireEvent.click(within(screen.getByTestId('wo-category-item-labour-0')).getByRole('button'));
+    expect(screen.getAllByTestId(/^wo-category-line-/)).toHaveLength(4);
+  });
+
   it('E05-REQ-08: clicking the machine ledger link filters CostSection to that machine and clearing restores all groups', () => {
     render(<Harness />);
     // Before filtering, CostSection shows both machines and expense_claim.
@@ -308,7 +345,22 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     fireEvent.click(within(welderCard).getByRole('button'));
     const lineCard = await screen.findByTestId('wo-category-line-eq-6');
     expect(within(lineCard).getByRole('link', { name: 'Buka catatan' })).toHaveAttribute('href', '/equipment/assets/asset-welder');
+    expect(screen.getByRole('button', { name: 'Tampilkan 2 baris lagi' })).toHaveClass('min-h-11', 'max-sm:pl-0');
     expect(within(await screen.findByTestId('wo-category-ledger-equipment-0')).getByRole('button', { name: 'Lihat 6 baris di buku biaya' })).toBeInTheDocument();
+  });
+
+  it('keeps people who share a name separate while combining one person’s timesheet entries', () => {
+    const entry = (recordId: string, personId: string | null) =>
+      amountLine({ source: 'timesheet_entry', recordId, personId, quantityUnit: 'hours' });
+    const label = { person: 'Sam', weekStart: '2026-11-09' };
+    const items = buildCategoryItems('labour', [
+      entry('a', 'one'), entry('b', 'two'), entry('c', 'one'), entry('d', null), entry('e', null),
+    ], 'IDR', { a: label, b: label, c: label, d: label, e: label });
+    expect(items).toHaveLength(4);
+    expect(items.every(item => item.label === 'Sam')).toBe(true);
+    expect(items[0].lines.map(line => line.recordId)).toEqual(['a', 'c']);
+    expect(items.map(item => item.quantity)).toEqual([2, 1, 1, 1]);
+    expect(items.map(item => item.actual)).toEqual(['200.00', '100.00', '100.00', '100.00']);
   });
 
   it('does not infer or combine machines when the authorized ledger rows are unavailable', () => {
