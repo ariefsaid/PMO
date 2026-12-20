@@ -266,10 +266,13 @@ async function ownAndManagedFilter(userId: string, client: typeof supabase = sup
  * scopes rows (FR-DAL-PROC-001). Reads every page by keyset (ordered by id) so the list is never cut at the row cap: the ⌘K CommandPalette record search indexes
  * the full cached list. `status` filters server-side (the approvals queue reads only `Requested`).
  */
+const HEADLINE_VISIBILITY_WAIT_MS = 3_000;
+
 /** The unfiltered list header, using the same RLS-scoped source as the full list. */
-export async function getProcurementHeadline(client: typeof supabase = supabase): Promise<{ total: number; approval: number }> {
-  await waitForPriceVisibility(undefined, true);
-  const source = priceSource('procurements') as 'procurements';
+export async function getProcurementHeadline(client: typeof supabase = supabase, signal?: AbortSignal): Promise<{ total: number; approval: number }> {
+  // #3617: a late price-visibility answer must not hold the counts. After 3 s the read uses the masked view (same rows, prices hidden).
+  const answered = await waitForPriceVisibility(signal, true, HEADLINE_VISIBILITY_WAIT_MS);
+  const source = (answered ? priceSource('procurements') : 'procurements_masked') as 'procurements';
   const [all, requested] = await Promise.all([
     client.from(source).select('id', { count: 'exact', head: true }),
     client.from(source).select('id', { count: 'exact', head: true }).eq('status', 'Requested'),

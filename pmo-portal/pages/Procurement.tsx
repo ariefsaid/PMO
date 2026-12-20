@@ -214,7 +214,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     && (fullListStarted || (cachedList?.data === undefined && cachedList?.fetchStatus !== 'fetching'));
   const headline = useQuery({
     queryKey: procurementHeadlineKey(orgId),
-    queryFn: () => import('@/src/lib/db/procurements').then(({ getProcurementHeadline }) => getProcurementHeadline()),
+    queryFn: ({ signal }) => import('@/src/lib/db/procurements').then(({ getProcurementHeadline }) => getProcurementHeadline(undefined, signal)),
     enabled: Boolean(orgId) && stageHeadline,
     retry: false,
   });
