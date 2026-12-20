@@ -978,7 +978,6 @@
       "recordReturn": "Record cash returned",
       "reject": "Reject",
       "reopen": "Edit and resubmit",
-      "requestAdvance": "Request advance",
       "submit": "Submit for approval"
     },
     "aging": {
@@ -1061,7 +1060,6 @@
         "label": "Settle against advance",
         "none": "No advance"
       },
-      "advanceTitle": "Request a cash advance",
       "amount": {
         "label": "Amount"
       },
@@ -1095,7 +1093,6 @@
       }
     },
     "kind": {
-      "advance": "Cash advance",
       "claim": "Expense claim"
     },
     "lines": {

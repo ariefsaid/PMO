@@ -230,7 +230,7 @@
         "evidenceFirst": "Klaim harus dilengkapi bukti sebelum draf invoice dapat dibuat.",
         "column": {
           "claimedLabel": "Ditagih",
-          "recoveryLong": "Uang muka dipulihkan",
+          "recoveryLong": "Uang muka klien dipulihkan",
           "claim": "Tagihan",
           "net": "Neto",
           "actions": "Aksi",
@@ -267,7 +267,7 @@
         },
         "withdrawn": "Ditarik",
         "kind": {
-          "downPayment": "Uang muka",
+          "downPayment": "Uang muka klien",
           "progress": "Progres"
         },
         "errorSub": "Coba lagi, atau buka ulang proyek.",
@@ -305,7 +305,7 @@
         "remaining": "Kontrak belum ditagih",
         "exclTax": "belum termasuk PPN",
         "error": "Data penagihan tidak dapat dimuat",
-        "dpHeld": "Uang muka tertahan",
+        "dpHeld": "Uang muka klien tertahan",
         "title": "Ringkasan penagihan",
         "gap": "Pekerjaan selesai, belum ditagih",
         "billedAhead": "Ditagih melebihi progres"
@@ -346,7 +346,7 @@
         },
         "recoveryPct": "Dipulihkan dari setiap tagihan (%)",
         "linesLegend": "Kuantitas yang ditagih",
-        "kindDownPayment": "Uang muka",
+        "kindDownPayment": "Uang muka klien",
         "recoveryHelp": "Proporsional terhadap kontrak: {{pct}}%",
         "quantity": "{{item}}: {{description}} ({{unit}})",
         "kind": "Jenis tagihan",
