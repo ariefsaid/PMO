@@ -4,12 +4,12 @@ import { fireEvent, render, screen, within, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
-const h = vi.hoisted(() => ({ add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), workedMinutes: 1200, allow: true, readError: false, org: 'org-a' }));
+const h = vi.hoisted(() => ({ add: vi.fn(), rename: vi.fn(), archive: vi.fn(), targets: vi.fn(), workedMinutes: 1200, allow: true, readError: false, label: 'Fitness', org: 'org-a' }));
 vi.mock('@/src/hooks/useOrgId', () => ({ useOptionalOrgId: () => h.org }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.allow }));
 vi.mock('@/src/components/blocks/Toast', async (original) => ({ ...await original<typeof import('@/src/components/blocks/Toast')>(), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useSafetyDays', () => ({
-  useSafetyList: (kind: string) => ({ data: h.readError ? undefined : kind === 'check_type' ? [{ id: 'one', label: 'Fitness', archived_at: null }, { id: 'two', label: 'Old', archived_at: '2026-01-01' }] : [], isError: h.readError, refetch: vi.fn() }),
+  useSafetyList: (kind: string) => ({ data: h.readError ? undefined : kind === 'check_type' ? [{ id: 'one', label: h.label, archived_at: null }, { id: 'two', label: 'Old', archived_at: '2026-01-01' }] : [], isError: h.readError, refetch: async () => ({ data: h.readError ? undefined : kind === 'check_type' ? [{ id: 'one', label: h.label, archived_at: null }, { id: 'two', label: 'Old', archived_at: '2026-01-01' }] : [], isError: h.readError }) }),
   useSafetyMutations: () => ({ addItem: { mutateAsync: h.add }, renameItem: { mutateAsync: h.rename }, archiveItem: { mutateAsync: h.archive } }),
 }));
 vi.mock('@/src/hooks/useSafetyTargets', () => ({
@@ -19,7 +19,7 @@ vi.mock('@/src/hooks/useSafetyTargets', () => ({
 import SafetyLists from './SafetyLists';
 
 beforeEach(() => {
-  vi.clearAllMocks(); h.workedMinutes = 1200; h.allow = true; h.readError = false; h.org = 'org-a';
+  vi.clearAllMocks(); h.workedMinutes = 1200; h.allow = true; h.readError = false; h.label = 'Fitness'; h.org = 'org-a';
   h.add.mockResolvedValue(undefined); h.rename.mockResolvedValue(undefined); h.archive.mockResolvedValue(undefined); h.targets.mockResolvedValue(undefined);
 });
 function mount() { return render(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>); }
@@ -166,4 +166,28 @@ it('blocks stale target writes and merges edits with refreshed untouched targets
   expect(screen.getByLabelText('Worked hours')).toHaveValue('30');
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.targets).toHaveBeenCalledWith({ workedMinutes: 1800, nearMisses: 3 }));
+});
+
+it('blocks a draft when the underlying list changes or a read fails', async () => {
+  const view = mount(); const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Archive Fitness' }));
+  h.label = 'Updated';
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(h.archive).not.toHaveBeenCalled();
+  h.label = 'Fitness'; h.readError = true;
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+it('keeps a safety list draft blocked on permission loss until reset', async () => {
+  const view = mount(); const user = userEvent.setup();
+  await user.type(screen.getByLabelText('New fitness check types entry'), 'Draft');
+  h.allow = false;
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByLabelText('New fitness check types entry')).toHaveValue('Draft');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Safety records')).not.toBeInTheDocument();
+  expect(h.add).not.toHaveBeenCalled();
 });

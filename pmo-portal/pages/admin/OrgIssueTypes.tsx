@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import SettingsListEditor from './SettingsListEditor';
@@ -10,7 +10,7 @@ import { useIncidentTypes, useIncidentTypeMutations } from '@/src/hooks/useIncid
  * carries to the issues of that type; archiving hides a type from new issues and keeps it on old ones. UX gate only:
  * the Admin-only row rules are the authority (ADR-0016).
  */
-const IssueTypesCard: React.FC = () => {
+const IssueTypesCard: React.FC<{ canManage: boolean; onDirtyChange: (dirty: boolean) => void }> = ({ canManage, onDirtyChange }) => {
   const { t } = useTranslation('administration');
   const query = useIncidentTypes();
   const mutations = useIncidentTypeMutations();
@@ -20,7 +20,7 @@ const IssueTypesCard: React.FC = () => {
       <h2 id="issue-types-heading" className="text-group font-semibold tracking-[-0.01em]">{t('admin.issueTypes.title', 'Issue types')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('admin.issueTypes.helper', 'The types people choose when they raise an issue, and the groups the closing-time report uses. Renaming a type renames it on every issue that has it. Archiving hides a type from new issues; issues that already have it keep it.')}</p>
       </div><div className="min-w-0 space-y-3">
-        <SettingsListEditor query={query} mutations={mutations} kind="issue-types"
+        <SettingsListEditor query={query} mutations={mutations} kind="issue-types" canManage={canManage} onDirtyChange={onDirtyChange}
           addLabel={t('admin.issueTypes.addLabel', 'New issue type')}
           saved={t('admin.issueTypes.saved', 'Issue types saved')}
           duplicate={t('admin.issueTypes.duplicate', 'That type is already in the list')}
@@ -39,6 +39,12 @@ const IssueTypesCard: React.FC = () => {
 
 const OrgIssueTypes: React.FC = () => {
   const may = usePermission();
-  return may('manage', 'incidentTypes') ? <IssueTypesCard /> : null;
+  const canManage = may('manage', 'incidentTypes');
+  const [dirty, setDirty] = useState(false);
+  const onDirtyChange = useCallback((value: boolean) => setDirty(value), []);
+  const wasAllowed = useRef(false);
+  if (canManage) wasAllowed.current = true;
+  if (!wasAllowed.current || (!canManage && !dirty)) return null;
+  return <IssueTypesCard canManage={canManage} onDirtyChange={onDirtyChange} />;
 };
 export default OrgIssueTypes;

@@ -7,6 +7,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { listConflict } from './settingsListConflict';
 import { useAuth } from '@/src/auth/useAuth';
 
 type Change =
@@ -17,7 +18,7 @@ type Change =
 type Row = { id: string; label: string; archived_at: string | null };
 type Write<T> = { isPending: boolean; mutateAsync: (value: T) => Promise<unknown> };
 interface Props {
-  query: { data: readonly Row[] | undefined; isError: boolean; refetch: () => Promise<unknown> };
+  query: { data: readonly Row[] | undefined; isError: boolean; refetch: () => Promise<{ data?: readonly Row[]; isError: boolean }> };
   mutations: { add: Write<string>; rename: Write<{ id: string; label: string }>; archive: Write<{ id: string; archived: boolean }> };
   kind: string;
   title?: string;
@@ -26,6 +27,8 @@ interface Props {
   duplicate: string;
   loadError: string;
   notice?: (count: number) => React.ReactNode;
+  canManage?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function SettingsListEditor(props: Props) {
@@ -33,7 +36,7 @@ export default function SettingsListEditor(props: Props) {
   return <ListDraft key={JSON.stringify([user?.org_id, user?.id, props.kind])} {...props} />;
 }
 
-function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicate, loadError, notice }: Props) {
+function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicate, loadError, notice, canManage = true, onDirtyChange }: Props) {
   const { t } = useTranslation('administration');
   const labels = {
     add: kind === 'issue-types' ? t('admin.issueTypes.add', 'Add') : t('admin.siteReportLists.add', 'Add'),
@@ -53,6 +56,8 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   const busy = useSettingsSaveBusy();
   const [changes, setChanges] = useState<Change[]>([]);
   const [applied, setApplied] = useState<Change[]>([]);
+  const permission = useRef(canManage);
+  permission.current = canManage;
 
   const message = (err: unknown) => {
     const { headline, detail } = classifyMutationError(err);
@@ -60,6 +65,12 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   };
   const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
   const saveDraft = async () => {
+    if (blocked) throw new Error('List is unavailable or changed');
+    const fresh = await query.refetch();
+    if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
+      setError(fresh.isError ? loadError : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
+      throw new Error('List is unavailable or changed');
+    }
     let pending = changes;
     if (editing) {
       const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
@@ -74,6 +85,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
     setNewLabel('');
     let failed = false;
     for (const change of pending) {
+      if (!permission.current) throw new Error('Permission changed');
       try {
         if (change.type === 'add') await m.add.mutateAsync(change.label);
         else if (change.type === 'rename') await m.rename.mutateAsync({ id: change.id, label: change.label });
@@ -88,12 +100,17 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
     if (failed) throw new Error('List save failed');
   };
   const count = changes.length + Number(Boolean(newLabel)) + Number(Boolean(editing && !changes.some((c) => c.key === editing.id || c.key === `rename-${editing.id}`)));
-  useSettingsSaveEntry(shared ? { dirty: count > 0, count, invalid: Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
+  const baseline = useRef<readonly Row[] | undefined>(undefined);
+  if (!count) baseline.current = undefined;
+  else if (!baseline.current && query.data && !query.isError) baseline.current = query.data.map((row) => ({ ...row }));
+  const blocked = !canManage || query.isError || !query.data || !baseline.current || listConflict(baseline.current, query.data, applied);
+  useEffect(() => { onDirtyChange?.(count > 0); }, [count, onDirtyChange]);
+  useSettingsSaveEntry(shared ? { dirty: count > 0, count, invalid: blocked || Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
 
   const lastRows = useRef(query.data);
   if (query.data) lastRows.current = query.data;
   useEffect(() => {
-    if (!query.data || query.isError) return;
+    if (!query.data || query.isError || count > 0) return;
     const data = query.data;
     setApplied((old) => {
       const remaining = old.filter((change) => {
@@ -104,7 +121,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
       });
       return remaining.length === old.length ? old : remaining;
     });
-  }, [query.data, query.isError, applied]);
+  }, [query.data, query.isError, applied, count]);
 
   // Successful writes remain visible if a refetch fails or returns an older snapshot.
   const overlays = [...applied, ...changes];
@@ -117,6 +134,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
 
   const run = async (work: () => Promise<unknown>, after?: () => void) => {
     setError(undefined);
+    if (!canManage || query.isError || !query.data) { setError(loadError); return; }
     try { await work(); after?.(); toast(saved, undefined, 'success'); }
     catch (err) {
       setError(message(err));
@@ -124,9 +142,10 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   };
 
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-3">
+    <fieldset disabled={busy || !canManage} className="min-w-0 space-y-3">
       {title && <h3 className="text-base font-semibold">{title}</h3>}
       {lastRows.current && notice?.(rows.filter((row) => !row.archived_at).length + additions.length)}
+      {count > 0 && blocked && <FieldError id={`srl-blocked-${kind}`}>{!canManage ? t('common:ui.accessDenied.title') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.')}</FieldError>}
       {error && <FieldError id={`srl-error-${kind}`}>{error}</FieldError>}
       {query.isError && <ListState variant="error" title={loadError} onRetry={() => void query.refetch()} />}
       {!lastRows.current && query.isError ? null : !lastRows.current ? (

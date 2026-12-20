@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
@@ -12,6 +12,7 @@ import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { listConflict } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
 type Change =
@@ -19,7 +20,7 @@ type Change =
   | { key: string; type: 'rename'; id: string; label: string; error?: string }
   | { key: string; type: 'archive'; id: string; archived: boolean; error?: string };
 
-function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
+function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyListKind; title: string; canManage: boolean; onDirtyChange: (key: string, dirty: boolean) => void }) {
   const { t } = useTranslation('safety');
   const { toast } = useToast();
   const query = useSafetyList(kind, true);
@@ -31,6 +32,8 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   const busy = useSettingsSaveBusy();
   const [changes, setChanges] = useState<Change[]>([]);
   const [applied, setApplied] = useState<Change[]>([]);
+  const permission = useRef(canManage);
+  permission.current = canManage;
 
   const message = (err: unknown) => {
     const { headline, detail } = classifyMutationError(err);
@@ -38,6 +41,12 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   };
   const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
   const saveDraft = async () => {
+    if (blocked) throw new Error('List is unavailable or changed');
+    const fresh = await query.refetch();
+    if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
+      setError(fresh.isError ? t('admin.loadError', "Couldn't load the list") : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
+      throw new Error('List is unavailable or changed');
+    }
     let pending = changes;
     if (editing) {
       const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
@@ -52,6 +61,7 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
     setNewLabel('');
     let failed = false;
     for (const change of pending) {
+      if (!permission.current) throw new Error('Permission changed');
       try {
         if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
         else if (change.type === 'rename') await m.renameItem.mutateAsync({ id: change.id, label: change.label });
@@ -66,12 +76,18 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
     if (failed) throw new Error('List save failed');
   };
   const dirtyInput = Boolean(newLabel || editing);
-  useSettingsSaveEntry(shared ? { dirty: changes.length > 0 || dirtyInput, invalid: Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
+  const dirty = changes.length > 0 || dirtyInput;
+  const baseline = useRef<typeof query.data>(undefined);
+  if (!dirty) baseline.current = undefined;
+  else if (!baseline.current && query.data && !query.isError) baseline.current = query.data.map((row) => ({ ...row }));
+  const blocked = !canManage || query.isError || !query.data || !baseline.current || listConflict(baseline.current, query.data, applied);
+  useEffect(() => { onDirtyChange(kind, dirty); }, [onDirtyChange, kind, dirty]);
+  useSettingsSaveEntry(shared ? { dirty, invalid: blocked || Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
 
   const lastRows = useRef(query.data);
   if (query.data) lastRows.current = query.data;
   useEffect(() => {
-    if (!query.data || query.isError) return;
+    if (!query.data || query.isError || dirty) return;
     const data = query.data;
     setApplied((old) => {
       const remaining = old.filter((change) => {
@@ -82,7 +98,7 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
       });
       return remaining.length === old.length ? old : remaining;
     });
-  }, [query.data, query.isError, applied]);
+  }, [query.data, query.isError, applied, dirty]);
 
   // Successful writes remain visible if a refetch fails or returns an older snapshot.
   const overlays = [...applied, ...changes];
@@ -95,6 +111,7 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
 
   const run = async (work: () => Promise<unknown>, after?: () => void) => {
     setError(undefined);
+    if (!canManage || query.isError || !query.data) { setError(t('admin.loadError', "Couldn't load the list")); return; }
     try { await work(); after?.(); toast(t('admin.saved', 'List saved'), undefined, 'success'); }
     catch (err) {
       setError(message(err));
@@ -102,8 +119,9 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   };
 
   return (
-    <fieldset disabled={busy} className="min-w-0 space-y-3" data-testid={`safety-list-${kind}`}>
+    <fieldset disabled={busy || !canManage} className="min-w-0 space-y-3" data-testid={`safety-list-${kind}`}>
       <h3 className="text-base font-semibold">{title}</h3>
+      {dirty && blocked && <FieldError id={`safety-list-blocked-${kind}`}>{!canManage ? t('common:ui.accessDenied.title') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.')}</FieldError>}
       {error && <FieldError id={`safety-list-error-${kind}`}>{error}</FieldError>}
       {query.isError && <ListState variant="error" title={t('admin.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />}
       {!lastRows.current && query.isError ? null : !lastRows.current ? (
@@ -168,7 +186,12 @@ const SafetyLists: React.FC = () => {
 const SafetyListsContent: React.FC = () => {
   const { t } = useTranslation('safety');
   const may = usePermission();
-  if (!may('manage', 'safetyLists')) return null;
+  const canManage = may('manage', 'safetyLists');
+  const [drafts, setDrafts] = useState<Record<string, boolean>>({});
+  const onDirtyChange = useCallback((key: string, dirty: boolean) => setDrafts((old) => old[key] === dirty ? old : { ...old, [key]: dirty }), []);
+  const wasAllowed = useRef(false);
+  if (canManage) wasAllowed.current = true;
+  if (!wasAllowed.current || (!canManage && !Object.values(drafts).some(Boolean))) return null;
   return (
     <section id="safety-records" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="safety-records-heading">
       <div>
@@ -177,11 +200,11 @@ const SafetyListsContent: React.FC = () => {
         {t('admin.helper', 'Daily safety records per work order. The check types, permit types and checklist items are yours: add what your sites use. Archiving hides an entry from new days; days that already use it keep it.')}
       </p>
       </div><div className="min-w-0"><div className="grid gap-6">
-        <ListEditor kind="check_type" title={t('admin.checkTypes', 'Fitness check types')} />
-        <ListEditor kind="permit_type" title={t('admin.permitTypes', 'Permit types')} />
-        <ListEditor kind="checklist_item" title={t('admin.checklist', 'Pre-work checklist')} />
+        <ListEditor canManage={canManage} onDirtyChange={onDirtyChange} kind="check_type" title={t('admin.checkTypes', 'Fitness check types')} />
+        <ListEditor canManage={canManage} onDirtyChange={onDirtyChange} kind="permit_type" title={t('admin.permitTypes', 'Permit types')} />
+        <ListEditor canManage={canManage} onDirtyChange={onDirtyChange} kind="checklist_item" title={t('admin.checklist', 'Pre-work checklist')} />
       </div>
-      <SafetyTargets />
+      <SafetyTargets canManage={canManage} onDirtyChange={onDirtyChange} />
       </div>
     </section>
   );
@@ -199,12 +222,12 @@ const figures: { key: SafetyFigureKey; label: string; hours?: boolean }[] = [
   { key: 'daysWithoutRecord', label: 'Days worked without a safety record' },
 ];
 
-export function SafetyTargets() {
+export function SafetyTargets({ canManage = true, onDirtyChange }: { canManage?: boolean; onDirtyChange?: (key: string, dirty: boolean) => void } = {}) {
   const orgId = useOptionalOrgId();
-  return <SafetyTargetsContent key={orgId ?? ''} />;
+  return <SafetyTargetsContent key={orgId ?? ''} canManage={canManage} onDirtyChange={onDirtyChange} />;
 }
 
-function SafetyTargetsContent() {
+function SafetyTargetsContent({ canManage, onDirtyChange }: { canManage: boolean; onDirtyChange?: (key: string, dirty: boolean) => void }) {
   const { t } = useTranslation('safety');
   const query = useSafetyTargets();
   const mutation = useSetSafetyTargets();
@@ -236,7 +259,9 @@ function SafetyTargetsContent() {
       invalidKey ??= figure.key;
     } else targets[figure.key] = Math.round(value);
   }
-  const readUnavailable = query.isError || !query.data;
+  const targetDirty = Object.keys(draft).length > 0;
+  useEffect(() => { onDirtyChange?.('targets', targetDirty); }, [onDirtyChange, targetDirty]);
+  const readUnavailable = !canManage || query.isError || !query.data;
   const save = async () => {
     if (readUnavailable) {
       if (shared) throw new Error('Safety targets unavailable');
@@ -257,7 +282,7 @@ function SafetyTargetsContent() {
     }
   };
   useSettingsSaveEntry(shared ? {
-    dirty: Object.keys(draft).length > 0,
+    dirty: targetDirty,
     invalid: readUnavailable || invalidKey !== null,
     save,
     reset: () => { setDraft({}); setError(''); setInvalid(null); },
@@ -266,7 +291,7 @@ function SafetyTargetsContent() {
   if (!lastTargets.current && query.isPending) return <ListState variant="loading" rows={2} />;
   if (!lastTargets.current && query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
   return (
-    <fieldset disabled={busy} className="mt-6 min-w-0 space-y-3">
+    <fieldset disabled={busy || !canManage} className="mt-6 min-w-0 space-y-3">
       <h3 className="text-base font-semibold">{t('targets.title', 'Monthly safety targets')}</h3>
       {query.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />}
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!shared) void save(); }}>

@@ -1,7 +1,7 @@
 /** AC-ICM-010 — Administration › Projects › Issue types: an Admin adds, renames and archives/restores; others see nothing. */
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -100,4 +100,66 @@ it('retries only failed issue type changes and retains the successful rename', a
   await user.click(screen.getByRole('button', { name: 'Save' }));
   expect(h.rename).toHaveBeenCalledTimes(1);
   expect(h.setArchived).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a draft visible and blocked after permission is lost', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>;
+  const view = render(tree()); const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('New issue type'), 'Draft');
+  h.canManage = false; view.rerender(tree());
+  expect(screen.getByLabelText('New issue type')).toHaveValue('Draft');
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(h.add).not.toHaveBeenCalled();
+});
+
+it('blocks a draft after a conflicting refresh and preserves the input', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('New issue type'), 'Draft');
+  act(() => client.setQueryData(['incident-types', 'o'], [{ ...many[0], label: 'Changed' }, ...many.slice(1)]));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  expect(screen.getByLabelText('New issue type')).toHaveValue('Draft');
+  expect(h.add).not.toHaveBeenCalled();
+});
+
+it('blocks a draft when refreshing issue types fails', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('New issue type'), 'Draft');
+  h.list.mockRejectedValue(new Error('Read failed'));
+  await act(async () => { await client.refetchQueries({ queryKey: ['incident-types', 'o'] }); });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  expect(screen.getByLabelText('New issue type')).toHaveValue('Draft');
+  expect(h.add).not.toHaveBeenCalled();
+});
+
+it('checks for unseen changes before saving without clearing typed input', async () => {
+  const user = await renderShared();
+  await user.type(screen.getByLabelText('New issue type'), 'Draft');
+  h.list.mockResolvedValue([{ ...many[0], label: 'Changed' }, ...many.slice(1)]);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+  expect(screen.getByLabelText('New issue type')).toHaveValue('Draft');
+  expect(h.add).not.toHaveBeenCalled();
+});
+
+it('guards navigation after permission is lost with an unstaged draft', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const { MemoryRouter, Link } = await import('react-router');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = () => <QueryClientProvider client={client}><ToastProvider><MemoryRouter initialEntries={['/administration/projects']}><SettingsSaveProvider administration><Link to="/elsewhere">Leave</Link><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter></ToastProvider></QueryClientProvider>;
+  const view = render(tree()); const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('New issue type'), 'Draft');
+  h.canManage = false; view.rerender(tree());
+  await user.click(screen.getByRole('link', { name: 'Leave' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  expect(screen.getByLabelText('New issue type')).toHaveValue('Draft');
 });
