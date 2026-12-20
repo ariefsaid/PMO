@@ -36,9 +36,10 @@ export interface ErpSetupBody {
   expectedErpProject?: string | null;
   query?: string;
   domain?: string;
-  /** #775 phase B — `save-expense-account` / `clear-expense-account` (FR-EXP-112). */
+  /** #775 phase B — `save-expense-account-if-current` / `clear-expense-account-if-current` (FR-EXP-112). */
   accountKey?: string;
   erpAccount?: string;
+  expectedAccount?: string | null;
 }
 export interface ErpSetupContext {
   serviceClient: SupabaseClient;
@@ -79,10 +80,10 @@ export async function applyErpSetup(
   if (body.setupAction === "link-project") {
     return await linkErpProject(body, ctx);
   }
-  if (body.setupAction === "save-expense-account") {
+  if (body.setupAction === "save-expense-account-if-current") {
     return await saveExpenseAccount(body, ctx);
   }
-  if (body.setupAction === "clear-expense-account") {
+  if (body.setupAction === "clear-expense-account-if-current") {
     return await clearExpenseAccount(body, ctx);
   }
   if (body.setupAction === "readiness") return await readErpSetup(ctx);
@@ -717,17 +718,21 @@ async function saveExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
     },
   );
   if (problem) throw new AppError(problem, "config-rejected");
-  const { error } = await ctx.serviceClient.from("expense_account_map").upsert(
-    {
-      org_id: ctx.orgId,
-      account_key: body.accountKey,
-      erp_account: name,
-      updated_by: ctx.actorId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "org_id,account_key" },
-  );
-  if (error) throw new AppError(error.message, error.code);
+  const values = { erp_account: name, updated_by: ctx.actorId, updated_at: new Date().toISOString() };
+  const table = ctx.serviceClient.from("expense_account_map");
+  if (body.expectedAccount === null) {
+    // An unmapped key must remain absent until the unique insert.
+    const { error } = await table.insert({ org_id: ctx.orgId, account_key: body.accountKey, ...values });
+    if (error?.code === "23505") throw expenseAccountChanged();
+    if (error) throw new AppError(error.message, error.code);
+  } else {
+    const expected = observedAccount(body.expectedAccount);
+    const { data, error } = await table.update(values)
+      .eq("org_id", ctx.orgId).eq("account_key", body.accountKey).eq("erp_account", expected)
+      .select("account_key");
+    if (error) throw new AppError(error.message, error.code);
+    if (data?.length !== 1) throw expenseAccountChanged();
+  }
   await auditExpenseAccount(ctx, { key: body.accountKey, account: name });
   return { ok: true };
 }
@@ -736,11 +741,25 @@ async function clearExpenseAccount(body: ErpSetupBody, ctx: ErpSetupContext) {
   if (!isExpenseAccountKey(body.accountKey)) {
     throw new AppError("Choose an expense account key", "BAD_REQUEST");
   }
-  const { error } = await ctx.serviceClient.from("expense_account_map").delete()
-    .eq("org_id", ctx.orgId).eq("account_key", body.accountKey);
+  const expected = observedAccount(body.expectedAccount);
+  const { data, error } = await ctx.serviceClient.from("expense_account_map").delete()
+    .eq("org_id", ctx.orgId).eq("account_key", body.accountKey).eq("erp_account", expected)
+    .select("account_key");
   if (error) throw new AppError(error.message, error.code);
+  if (data?.length !== 1) throw expenseAccountChanged();
   await auditExpenseAccount(ctx, { key: body.accountKey, account: null });
   return { ok: true };
+}
+
+function observedAccount(value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value.length > 140) {
+    throw new AppError("An observed account is required", "BAD_REQUEST");
+  }
+  return value;
+}
+
+function expenseAccountChanged() {
+  return new AppError("The expense account changed", "expense-account-changed");
 }
 
 async function auditExpenseAccount(ctx: ErpSetupContext, detail: Record<string, unknown>) {

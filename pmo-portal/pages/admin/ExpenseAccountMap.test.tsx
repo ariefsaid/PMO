@@ -221,7 +221,7 @@ describe('expense account readiness (AD-2, S-12)', () => {
     await user.click(await screen.findByRole('button', { name: 'Map Project direct cost' }));
     await user.type(await screen.findByRole('textbox'), '  Project Direct Cost - ABC ');
     await user.click(screen.getByRole('button', { name: /Save account|Simpan akun/ }));
-    await vi.waitFor(() => expect(h.save).toHaveBeenCalledWith({ accountKey: 'project_direct_cost', erpAccount: 'Project Direct Cost - ABC' }));
+    await vi.waitFor(() => expect(h.save).toHaveBeenCalledWith({ accountKey: 'project_direct_cost', erpAccount: 'Project Direct Cost - ABC', expectedAccount: null }));
     expect(screen.getAllByTestId('expense-account-row')).toHaveLength(8);
   });
 });
@@ -249,8 +249,8 @@ it('stages mapping and removal and retries only the refused account', async () =
   expect(h.save).not.toHaveBeenCalled();
   expect(h.clear).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(h.clear).toHaveBeenCalledWith('Meals'));
-  expect(h.save).toHaveBeenCalledWith({ accountKey: 'Travel', erpAccount: 'TRV' });
+  await waitFor(() => expect(h.clear).toHaveBeenCalledWith('Meals', 'MEAL'));
+  expect(h.save).toHaveBeenCalledWith({ accountKey: 'Travel', erpAccount: 'TRV', expectedAccount: null });
   await user.click(await screen.findByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(h.clear).toHaveBeenCalledTimes(2));
   expect(h.save).toHaveBeenCalledTimes(1);
@@ -284,4 +284,21 @@ it.each(['Change', 'Clear'])('protects the mapping seen when the %s dialog opene
   expect(screen.getByText('NEW')).toBeVisible();
   expect(h.save).not.toHaveBeenCalled();
   expect(h.clear).not.toHaveBeenCalled();
+});
+
+it('keeps a refused edit and refreshes the account after a concurrent server change', async () => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OLD' }]);
+  h.save.mockRejectedValueOnce({ code: 'expense-account-changed' });
+  renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Change Meals' }));
+  await user.type(await screen.findByRole('textbox'), '-edit');
+  await user.click(screen.getByRole('button', { name: 'Apply account' }));
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OTHER' }]);
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  expect(h.save).toHaveBeenCalledWith({ accountKey: 'Meals', erpAccount: 'OLD-edit', expectedAccount: 'OLD' });
+  expect(screen.getByText('OLD-edit')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('OTHER')).toBeVisible();
 });
