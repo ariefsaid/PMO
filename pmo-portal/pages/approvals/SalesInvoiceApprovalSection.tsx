@@ -21,16 +21,18 @@ import { matchesApprovalSearch } from './approvalSearch';
  * invoice before Approve (I-1); Approve stays behind a confirm. Hidden when none, when the viewer cannot approve, or once
  * an ERP owns revenue; a failed read says so rather than showing a false "nothing".
  */
-export const SalesInvoiceApprovalSection: React.FC = () => {
+export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string }> = ({ selectedInvoiceId }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { rows, isPending, isError, refetch } = useInvoicesAwaitingViewer();
   const search = useApprovalSearch();
   const projectOptions = useInvoiceProjectOptions();
   const projectNames = useMemo(() => new Map((projectOptions.data ?? []).map((project) => [project.value, project.contractualName])), [projectOptions.data]);
-  const visibleRows = useMemo(() => rows.filter((row) => matchesApprovalSearch(
-    search, row.si_number, row.customer_name, row.reference_number, projectNames.get(row.project_id ?? ''),
-  )), [rows, search, projectNames]);
+  const visibleRows = useMemo(() => rows.filter((row) => (
+    selectedInvoiceId ? row.id === selectedInvoiceId : matchesApprovalSearch(
+      search, row.si_number, row.customer_name, row.reference_number, projectNames.get(row.project_id ?? ''),
+    )
+  )), [rows, search, projectNames, selectedInvoiceId]);
   const { submitInvoice } = useRevenueMutations();
   const intents = useCommandIntentMap();
   const [target, setTarget] = useState<SalesInvoiceRow | null>(null);

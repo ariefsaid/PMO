@@ -16,7 +16,7 @@ import { matchesApprovalSearch } from './approvalSearch';
  * and not from the `delivery_record` kind (a purchase receipt). The row opens its WORK ORDER — the acceptance itself
  * has no page, and its id is never substituted for the order id. Renders nothing when none waits for this viewer.
  */
-export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPopulationEntry[] }> = ({ entries }) => {
+export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPopulationEntry[]; selectedAcceptanceId?: string }> = ({ entries, selectedAcceptanceId }) => {
   const { t } = useTranslation();
   const search = useApprovalSearch();
   const translate = (key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -24,7 +24,11 @@ export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPo
   const rows = entries
     .filter((entry) => entry.kind === 'work_order_acceptance')
     .map((entry) => entry.row as AcceptanceAwaitingConfirmationRow)
-    .filter((row) => matchesApprovalSearch(search, row.work_order_id, row.acceptance_date, row.prepared_at, row.is_final ? 'final' : 'stage'));
+    .filter((row) => (
+      selectedAcceptanceId
+        ? row.id === selectedAcceptanceId
+        : matchesApprovalSearch(search, row.work_order_id, row.acceptance_date, row.prepared_at, row.is_final ? 'final' : 'stage')
+    ));
   const rowIds = rows.map((row) => row.id);
   const returnState = useRowReturnState();
   const { panelRef, remember } = useRowReturn({ scope: 'work-order-acceptance', rowIds, ready: true });

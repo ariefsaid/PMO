@@ -672,19 +672,6 @@
       },
       "title": "Employee links awaiting confirmation"
     },
-    "entryOne": "entry",
-    "entryOther": "entries",
-    "group": {
-      "procurement": {
-        "emptyTitle": "No procurement cases awaiting your decision",
-        "title": "Procurement cases"
-      },
-      "timesheets": {
-        "emptyTitle": "No timesheets awaiting your decision",
-        "title": "Timesheets"
-      }
-    },
-    "noProjectLinked": "No project linked",
     "previewEmpty": {
       "title": "Select an approval item"
     },
@@ -732,7 +719,6 @@
     "scopeToggleLabel": "Approvals scope",
     "title": "Approvals",
     "unknownOwner": "Unknown",
-    "unknownRequester": "Unknown requester",
     "weekOf": "Week of"
   },
   "combobox": {

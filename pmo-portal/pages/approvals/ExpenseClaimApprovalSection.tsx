@@ -56,15 +56,17 @@ const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting['claim
 
 /** "Expense claims awaiting you" on /approvals (FR-EXP-066). Decisions happen on the record page. Hidden when none;
  *  a failed read shows an error rather than a false "nothing waiting" (the AwaitingApprovalTile lesson). */
-export const ExpenseClaimApprovalSection: React.FC = () => {
+export const ExpenseClaimApprovalSection: React.FC<{ selectedClaimId?: string }> = ({ selectedClaimId }) => {
   const { t } = useTranslation();
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
   const { data, isPending, isError, refetch } = useExpenseClaimsAwaitingDecision();
   const search = useApprovalSearch();
-  const rows = useMemo(() => claimsAwaitingViewer(data ?? [], userId, realRole).filter(({ claim }) => matchesApprovalSearch(
-    search, claim.claim_number, claim.title, claim.claimant?.full_name, claim.project?.name,
-  )), [data, userId, realRole, search]);
+  const rows = useMemo(() => claimsAwaitingViewer(data ?? [], userId, realRole).filter(({ claim }) => (
+    selectedClaimId ? claim.id === selectedClaimId : matchesApprovalSearch(
+      search, claim.claim_number, claim.title, claim.claimant?.full_name, claim.project?.name,
+    )
+  )), [data, userId, realRole, search, selectedClaimId]);
   const [evidenceClaimId, setEvidenceClaimId] = useState<string | null>(null);
   const rowIds = useMemo(() => rows.map(({ claim }) => claim.id), [rows]);
   const returnState = useRowReturnState();

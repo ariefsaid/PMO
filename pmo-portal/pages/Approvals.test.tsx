@@ -1152,43 +1152,42 @@ describe('Approvals page — T18 supplementary read errors and scoped retry (AC-
   });
 });
 
-// AC-NBR-030 — each queue group renders from its own read (no whole-list gate on the slowest read).
+// AC-NBR-030 — settled queue rows remain available while another read is pending or failed (no whole-list gate on the slowest read).
 describe('AC-NBR-030 per-group loading', () => {
-  it('(P) invoices pending, procurement + timesheets settled: those groups answer, no caught-up', () => {
+  const settledProc = { id: 'pr-settled', title: 'Settled steel order', status: 'Requested', requested_by_id: 'someone', total_value: 1500, currency: 'USD', created_at: '2026-06-01T00:00:00Z' };
+
+  it('(P) invoices pending, procurement + timesheets settled: settled rows render, no caught-up', () => {
     authState.role = 'Admin';
     queryState.data = [];
-    procState.data = [];
+    procState.data = [settledProc];
     invoiceState.isPending = true;
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    expect(screen.getByText('No timesheets awaiting your decision')).toBeInTheDocument();
+    expect(within(screen.getByTestId('approvals-queue-region')).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 
-  it('(P) a pending timesheet read does not hold a settled procurement group', () => {
+  it('(P) a pending timesheet read does not hold settled procurement rows', () => {
     authState.role = 'Admin';
     queryState.data = undefined;
     queryState.isPending = true;
-    procState.data = [];
+    procState.data = [settledProc];
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    const procurementGroup = screen.getByRole('heading', { name: 'Procurement cases' }).parentElement?.parentElement;
-    const timesheetGroup = screen.getByRole('heading', { name: /^Timesheets$/ }).parentElement?.parentElement;
-    expect(procurementGroup).not.toBeNull();
-    expect(within(procurementGroup as HTMLElement).queryByTestId('liststate-loading')).toBeNull();
-    expect(timesheetGroup).not.toBeNull();
-    expect(within(timesheetGroup as HTMLElement).getByTestId('liststate-loading')).toBeInTheDocument();
+    const queue = screen.getByTestId('approvals-queue-region');
+    expect(within(queue).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
+    expect(within(queue).getByTestId('liststate-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 
-  it('(F) a failed timesheet read leaves the settled procurement group available and reports its own failure', () => {
+  it('(F) a failed timesheet read leaves settled procurement rows available and reports its own failure', () => {
     authState.role = 'Admin';
     queryState.data = undefined;
     queryState.isError = true;
-    procState.data = [];
+    procState.data = [settledProc];
     renderPage('all');
-    expect(screen.getByText('No procurement cases awaiting your decision')).toBeInTheDocument();
-    expect(screen.getByText("Couldn't load timesheets")).toBeInTheDocument();
+    const queue = screen.getByTestId('approvals-queue-region');
+    expect(within(queue).getByRole('button', { name: /Settled steel order/i })).toBeInTheDocument();
+    expect(within(queue).getByText("Couldn't load timesheets")).toBeInTheDocument();
+    expect(within(queue).getByTestId('approvals-waiting-error')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 });
