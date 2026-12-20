@@ -552,7 +552,8 @@
     "workInHand": "Work in hand",
     "group": {
       "label": "Group by"
-    }
+    },
+    "openFullPage": "Open full page"
   },
   "pageIndex": {
     "label": "Sections of this $t(common:terms.clientWorkOrder)",

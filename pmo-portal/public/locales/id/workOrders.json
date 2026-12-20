@@ -552,7 +552,8 @@
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
       "label": "Kelompokkan menurut"
-    }
+    },
+    "openFullPage": "Buka halaman penuh"
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",

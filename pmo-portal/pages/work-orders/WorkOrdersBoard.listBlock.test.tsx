@@ -331,6 +331,22 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
   });
 
+  it('opens a filtered paged row in a drawer with its figures and full page link', async () => {
+    h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
+    renderBoard('/work-orders?status=Issued&page=2');
+    await userEvent.click(screen.getByRole('button', { name: /open WO-26.*Work 26/i }));
+    const drawer = await screen.findByRole('dialog', { name: 'Work 26' });
+    expect(drawer).toHaveTextContent('WO-26');
+    expect(drawer).toHaveTextContent('Direct cost');
+    expect(drawer).toHaveTextContent('100');
+    expect(drawer).toHaveTextContent('Budget');
+    expect(drawer).toHaveTextContent('Order value');
+    expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/work-orders/wo-26');
+    await userEvent.click(within(drawer).getByRole('button', { name: /close/i }));
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/work-orders?status=Issued&page=2');
+    expect(screen.getByText('Work 26')).toBeInTheDocument();
+  });
+
   it('pages the list at the bottom once it outgrows one page', async () => {
     h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
     renderBoard();
