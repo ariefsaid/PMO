@@ -107,6 +107,9 @@
     "total": "Total ({{currency}}, work orders with a target)"
   },
   "nonWorking": {
+    "unavailable": "Non-working dates are unavailable. Reset to discard your changes or wait for access to return.",
+    "duplicate": "This date is already on the list.",
+    "stage": "Add the date to the list or clear both fields before saving.",
     "title": "Non-working dates",
     "helper": "Dates your organisation does not work, on top of the working days above. A month amount is spread over the other days. Dates you add now do not change targets already entered.",
     "date": "Date",

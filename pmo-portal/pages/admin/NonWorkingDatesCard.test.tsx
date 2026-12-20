@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -59,4 +61,88 @@ describe('NonWorkingDatesCard (#2672)', () => {
     await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
     await waitFor(() => expect(s.remove).toHaveBeenCalledWith({ date: '2026-12-25' }));
   });
+});
+
+describe('Administration non-working date drafts', () => {
+  function mount() {
+    return render(<MemoryRouter><SettingsSaveProvider administration><NonWorkingDatesCard /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+  }
+  async function stage(date: string) {
+    await userEvent.type(screen.getByLabelText('Date'), date);
+    await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  }
+  it('discards typed and staged dates without writing', async () => {
+    mount();
+    await stage('2026-12-24');
+    expect(s.add).not.toHaveBeenCalled();
+    expect(screen.getByTestId('nwd-2026-12-24')).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Label (optional)'), 'Holiday');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByTestId('nwd-empty')).toBeVisible();
+    expect(screen.getByLabelText('Label (optional)')).toHaveValue('');
+    expect(s.remove).not.toHaveBeenCalled();
+  });
+  it('preserves a duplicate draft for correction and blocks saving it', async () => {
+    s.list = [{ date: '2026-12-24', label: 'Closure' }];
+    mount();
+    await stage('2026-12-24');
+    expect(screen.getByRole('alert')).toHaveTextContent('This date is already on the list.');
+    expect(screen.getByLabelText('Date')).toHaveValue('24 Dec 2026');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(s.add).not.toHaveBeenCalled();
+  });
+  it('keeps only failed writes for retry after a successful addition', async () => {
+    s.list = [{ date: '2026-12-25', label: null }];
+    s.remove.mockRejectedValueOnce(new Error('offline'));
+    mount();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+    await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+    expect(s.remove).not.toHaveBeenCalled();
+    await stage('2026-12-24');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(s.remove).toHaveBeenCalledTimes(1));
+    expect(s.add).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(s.remove).toHaveBeenCalledTimes(2));
+    expect(s.add).toHaveBeenCalledTimes(1);
+  });
+});
+
+function dateSection() {
+  return <MemoryRouter><SettingsSaveProvider administration><NonWorkingDatesCard /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>;
+}
+
+it.each(['enabled', 'canManage'] as const)('retains a protected draft when %s becomes false', async key => {
+  const { rerender } = render(dateSection());
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  s[key] = false;
+  rerender(dateSection());
+  expect(screen.queryByTestId('nwd-2026-12-25')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  s[key] = true;
+  rerender(dateSection());
+  expect(screen.getByTestId('nwd-empty')).toBeVisible();
+  expect(s.add).not.toHaveBeenCalled();
+});
+
+it('retries a replacement label without deleting the same day twice', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old' }];
+  s.add.mockRejectedValueOnce(new Error('offline'));
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(s.remove.mock.invocationCallOrder[0]).toBeLessThan(s.add.mock.invocationCallOrder[0]);
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(s.remove).toHaveBeenCalledTimes(1);
+  expect(s.add).toHaveBeenCalledTimes(2);
+  expect(s.add).toHaveBeenLastCalledWith({ date: '2026-12-25', label: 'New' });
 });

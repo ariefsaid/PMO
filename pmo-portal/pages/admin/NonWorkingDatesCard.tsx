@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
@@ -30,14 +31,61 @@ const NonWorkingDatesCard: React.FC = () => {
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string>();
   const [removing, setRemoving] = useState<string | null>(null);
-  if (!on) return null;
+  const [additions, setAdditions] = useState<{ date: string; label: string }[]>([]);
+  const [removals, setRemovals] = useState<string[]>([]);
+  const saving = useSettingsSaveBusy();
+  const editing = Boolean(date || label);
+  const count = additions.length + removals.length + Number(editing);
+  const clearInput = () => { setDate(''); setLabel(''); setTried(false); setError(undefined); };
+  const shared = useSettingsSaveEntry(on || count > 0 ? {
+    dirty: count > 0, count, invalid: !on || editing || q.isError || q.isPending,
+    busy: m.add.isPending || m.remove.isPending,
+    reset: () => { clearInput(); setAdditions([]); setRemovals([]); setRemoving(null); },
+    save: async () => {
+      if (!on) return;
+      setError(undefined);
+      try {
+        for (const item of additions) {
+          // Adding an existing day is a no-op. Only delete first for an explicit replacement.
+          if (removals.includes(item.date)) {
+            await m.remove.mutateAsync({ date: item.date });
+            setRemovals(days => days.filter(day => day !== item.date));
+          }
+          await m.add.mutateAsync(item);
+          setAdditions(rows => rows.filter(row => row.date !== item.date));
+        }
+        for (const day of removals) {
+          if (additions.some(item => item.date === day)) continue;
+          await m.remove.mutateAsync({ date: day });
+          setRemovals(days => days.filter(value => value !== day));
+        }
+      } catch (err) { fail(err); throw err; }
+    },
+  } : null);
+  if (!on) return shared && count > 0
+    ? <p role="alert">{t('nonWorking.unavailable', 'Non-working dates are unavailable. Reset to discard your changes or wait for access to return.')}</p>
+    : null;
+  const rows = new Map((q.data ?? []).map(row => [row.date, row]));
+  for (const day of removals) rows.delete(day);
+  for (const item of additions) rows.set(item.date, item);
+  const visible = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 
   const dateMissing = !/^\d{4}-\d{2}-\d{2}$/.test(date);
   const fail = (err: unknown) => { const { headline, detail } = classifyMutationError(err); setError(detail || headline); };
   const add = async () => {
     setTried(true);
     setError(undefined);
-    if (dateMissing) return;
+    if (dateMissing || saving) return;
+    if (shared) {
+      if (rows.has(date)) {
+        setError(t('nonWorking.duplicate', 'This date is already on the list.'));
+        return;
+      }
+      if (removals.includes(date) && (q.data?.find(row => row.date === date)?.label ?? '') === label) setRemovals(days => days.filter(day => day !== date));
+      else setAdditions(items => [...items, { date, label }]);
+      clearInput();
+      return;
+    }
     try {
       await m.add.mutateAsync({ date, label });
       setDate(''); setLabel(''); setTried(false);
@@ -45,7 +93,14 @@ const NonWorkingDatesCard: React.FC = () => {
     } catch (err) { fail(err); }
   };
   const remove = async () => {
-    if (!removing) return;
+    if (!removing || saving) return;
+    if (shared) {
+      if (additions.some(item => item.date === removing)) setAdditions(items => items.filter(item => item.date !== removing));
+      else setRemovals(days => [...days, removing]);
+      setRemoving(null);
+      setError(undefined);
+      return;
+    }
     try {
       await m.remove.mutateAsync({ date: removing });
       setRemoving(null);
@@ -59,22 +114,23 @@ const NonWorkingDatesCard: React.FC = () => {
       <h2 id="non-working-dates-heading" className="text-group font-semibold tracking-[-0.01em]">{t('nonWorking.title', 'Non-working dates')}</h2>
       <p className="mt-1 max-w-prose text-control text-muted-foreground">{t('nonWorking.helper', 'Dates your organisation does not work, on top of the working days above. A month amount is spread over the other days. Dates you add now do not change targets already entered.')}</p>
       </div><div className="min-w-0"><div className="grid max-w-xl gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
-        <DateField id="nwd-date" label={t('nonWorking.date', 'Date')} value={date} onChange={setDate} fullWidth
+        <DateField disabled={saving} id="nwd-date" label={t('nonWorking.date', 'Date')} value={date} onChange={setDate} fullWidth
           error={tried && dateMissing ? t('nonWorking.dateRequired', 'Enter a date.') : undefined} />
-        <TextField id="nwd-label" label={t('nonWorking.label', 'Label (optional)')} value={label} onChange={setLabel} maxLength={80} />
-        <Button variant="primary" loading={m.add.isPending} onClick={() => void add()}>{t('nonWorking.add', 'Add date')}</Button>
+        <TextField disabled={saving} id="nwd-label" label={t('nonWorking.label', 'Label (optional)')} value={label} onChange={setLabel} maxLength={80} />
+        <Button disabled={saving || (shared && (q.isError || q.isPending))} variant="primary" loading={m.add.isPending} onClick={() => void add()}>{t('nonWorking.add', 'Add date')}</Button>
       </div>
+      {shared && editing && !error && <p className="mt-2 text-control text-muted-foreground">{t('nonWorking.stage', 'Add the date to the list or clear both fields before saving.')}</p>}
       {error && <p role="alert" className="mt-2 text-control text-destructive">{error}</p>}
       <div className="mt-4">
         {q.isError ? <ListState variant="error" title={t('nonWorking.loadError', "Couldn't load the non-working dates")} onRetry={() => void q.refetch()} />
           : q.isPending ? <ListState variant="loading" rows={2} />
-          : (q.data ?? []).length === 0 ? <p className="text-control text-muted-foreground" data-testid="nwd-empty">{t('nonWorking.empty', 'No non-working dates. Every working day counts.')}</p>
+          : visible.length === 0 ? <p className="text-control text-muted-foreground" data-testid="nwd-empty">{t('nonWorking.empty', 'No non-working dates. Every working day counts.')}</p>
           : (
             <ul className="max-w-xl divide-y divide-border text-control" data-testid="nwd-list">
-              {(q.data ?? []).map((d) => (
+              {visible.map((d) => (
                 <li key={d.date} className="flex items-center justify-between gap-3 py-2" data-testid={`nwd-${d.date}`}>
                   <span>{formatDate(d.date)}{d.label ? <span className="text-muted-foreground"> · {d.label}</span> : null}</span>
-                  <Button variant="outline" size="sm" onClick={() => setRemoving(d.date)}>{t('nonWorking.remove', 'Remove')}</Button>
+                  <Button disabled={saving} variant="outline" size="sm" onClick={() => setRemoving(d.date)}>{t('nonWorking.remove', 'Remove')}</Button>
                 </li>
               ))}
             </ul>

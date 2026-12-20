@@ -107,6 +107,9 @@
     "total": "Total ({{currency}}, $t(common:terms.clientWorkOrder) yang punya target)"
   },
   "nonWorking": {
+    "unavailable": "Tanggal libur tidak tersedia. Atur ulang untuk membuang perubahan atau tunggu hingga akses kembali.",
+    "duplicate": "Tanggal ini sudah ada dalam daftar.",
+    "stage": "Tambahkan tanggal ke daftar atau kosongkan kedua kolom sebelum menyimpan.",
     "title": "Hari tidak kerja",
     "helper": "Tanggal yang tidak dikerjakan organisasi Anda, di luar hari kerja di atas. Jumlah satu bulan dibagi pada hari kerja lainnya. Tanggal yang Anda tambahkan sekarang tidak mengubah target yang sudah diisi.",
     "date": "Tanggal",
