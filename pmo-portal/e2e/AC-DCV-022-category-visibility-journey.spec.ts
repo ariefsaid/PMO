@@ -44,16 +44,36 @@ test('AC-DCV-022: a category visible to Finance and Executive keeps its document
   // 1. The Admin creates the category and chooses Finance and Executive.
   const admin = await pageFor(browser, testInfo, 'admin@acme.test');
   await admin.page.goto('/administration/document-categories');
-  await admin.page.getByRole('button', { name: 'New category', exact: true }).click();
-  const form = admin.page.getByTestId('document-category-new');
-  await form.getByLabel(/category name/i).fill(category);
-  await form.getByRole('checkbox', { name: /Finance/ }).click();
-  await form.getByRole('checkbox', { name: /Executive/ }).click();
-  await expect(form.getByRole('checkbox', { name: /Admin/ })).toBeDisabled();
-  await admin.page.getByRole('dialog', { name: 'New category' }).getByRole('button', { name: /create category/i }).click();
+  let creates = 0;
+  admin.page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/rpc/create_document_category')) creates++;
+  });
+  const draft = admin.page.getByTestId(/^document-category-draft-/);
+  const stage = async () => {
+    await admin.page.getByRole('button', { name: 'New category', exact: true }).click();
+    const form = admin.page.getByTestId('document-category-new');
+    await form.getByLabel(/category name/i).fill(category);
+    await form.getByRole('checkbox', { name: /Finance/ }).click();
+    await form.getByRole('checkbox', { name: /Executive/ }).click();
+    await expect(form.getByRole('checkbox', { name: /Admin/ })).toBeDisabled();
+    await admin.page.getByRole('dialog', { name: 'New category' }).getByRole('button', { name: /create category/i }).click();
+    await expect(draft.getByLabel(/category name/i)).toHaveValue(category);
+    await expect(draft.getByRole('checkbox', { name: /Finance/ })).toBeChecked();
+    await expect(draft.getByRole('checkbox', { name: /Executive/ })).toBeChecked();
+    expect(creates).toBe(0);
+  };
+  await stage();
+  await admin.page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(draft).toHaveCount(0);
+  await stage();
+  await admin.page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(draft).toHaveCount(0);
+  expect(creates).toBe(1);
+  await admin.page.reload();
   const card = admin.page.locator('[data-testid^="document-category-"]').filter({ has: admin.page.getByRole('heading', { name: category }) });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card.getByRole('checkbox', { name: /Finance/ })).toBeChecked();
+  await expect(card.getByRole('checkbox', { name: /Executive/ })).toBeChecked();
   await expect(card.getByRole('checkbox', { name: /Engineer/ })).not.toBeChecked();
   await admin.context.close();
 
