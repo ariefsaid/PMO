@@ -167,7 +167,7 @@ begin
            sum(case when needs_reason = 'pay' then unpaid else most_real end)
     from filtered group by currency, status
   ), page as materialized (
-    select * from activity
+    select * from filtered
     where p_after_created_at is null or created_at < p_after_created_at
        or (created_at = p_after_created_at and id > p_after_id)
     order by created_at desc, id asc limit 50
@@ -207,3 +207,20 @@ begin
 end $$;
 revoke all on function public.purchase_list_page(timestamptz, uuid, jsonb) from public, anon;
 grant execute on function public.purchase_list_page(timestamptz, uuid, jsonb) to authenticated;
+
+-- The rollback may remove this exact body only. Replacements retain the old guard but get a different fingerprint.
+create function public.assert_purchase_list_page_3023() returns void
+language plpgsql stable security invoker set search_path = public, pg_temp as $$
+declare v_ok boolean;
+begin
+  select md5(p.prosrc) = '5ba806f951728bdb86a00093463ff2ec' and not p.prosecdef and p.provolatile = 's'
+         and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
+         and p.proconfig = array['search_path=public, pg_temp']::text[]
+         and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype
+    into v_ok from pg_proc p join pg_language l on l.oid = p.prolang
+    where p.oid = to_regprocedure('public.purchase_list_page(timestamp with time zone,uuid,jsonb)');
+  if v_ok is distinct from true then
+    raise exception '3023 rollback: purchase_list_page is absent or has changed';
+  end if;
+end $$;
+revoke all on function public.assert_purchase_list_page_3023() from public, anon, authenticated;

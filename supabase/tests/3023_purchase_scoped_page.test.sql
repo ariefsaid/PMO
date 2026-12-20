@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(34);
+select plan(41);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -34,6 +34,7 @@ select md5('3023-purchase-' || n)::uuid, '30230000-0000-0000-0000-000000000001',
        md5('3023-project-' || n)::uuid, '30230000-0000-0000-0000-0000000000c1', 'Draft', n, 'IDR',
        '2026-01-01T00:00:00Z'::timestamptz
 from generate_series(1, 102) n;
+update procurements set created_at = '2025-01-01T00:00:00Z' where id = md5('3023-purchase-102')::uuid;
 insert into procurements (id, org_id, title, project_id, requested_by_id, status, total_value, currency) values
  ('30230000-0000-0000-0000-000000000101','30230000-0000-0000-0000-000000000001','Own overhead',null,'30230000-0000-0000-0000-0000000000b1','Draft',8,'IDR'),
  ('30230000-0000-0000-0000-000000000102','30230000-0000-0000-0000-000000000001','Other overhead',null,'30230000-0000-0000-0000-0000000000a1','Draft',9,'IDR'),
@@ -44,11 +45,11 @@ insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document
 values ('30230000-0000-0000-0000-000000000001',md5('3023-purchase-1')::uuid,'30230000-0000-0000-0000-000000000201');
 
 -- Exercise the public cursor until exhausted, including equal timestamps across the 50-row boundary.
-create function pg_temp.page_ids() returns setof uuid language plpgsql as $$
+create function pg_temp.page_ids(p_filters jsonb default '{}'::jsonb) returns setof uuid language plpgsql as $$
 declare result jsonb; row jsonb; last_created timestamptz; last_id uuid; n integer;
 begin
   loop
-    result := public.purchase_list_page(last_created, last_id);
+    result := public.purchase_list_page(last_created, last_id, p_filters);
     n := jsonb_array_length(result->'rows');
     for row in select value from jsonb_array_elements(result->'rows') loop
       last_created := (row->>'created_at')::timestamptz;
@@ -69,6 +70,9 @@ select is((select (t->>'known_amount')::numeric from jsonb_array_elements(public
 select is((select (t->>'unpaid_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 60::numeric, 'ERP invoice outstanding is the unpaid figure');
 select set_eq('select * from pg_temp.page_ids()', $$select p.id from public.procurements_masked p left join public.projects j on j.id = p.project_id where p.requested_by_id = auth.uid() or j.project_manager_id = auth.uid()$$, 'Manager pages equal the former scope');
 select is((public.purchase_list_page(null,null,jsonb_build_object('project',md5('3023-project-1')::uuid))->>'filtered_total')::integer,1,'project filter applies over the whole scope');
+select is((select x->>'id' from jsonb_array_elements(public.purchase_list_page(null,null,'{"q":"Purchase 102"}'::jsonb)->'rows') x),md5('3023-purchase-102')::uuid::text,'a matching row appears even when outside the first unfiltered page');
+select is(jsonb_array_length(public.purchase_list_page(null,null,'{"q":"absent-purchase"}'::jsonb)->'rows'),0,'zero matches return an empty page');
+select is((select count(distinct x)::integer from pg_temp.page_ids('{"q":"Purchase"}'::jsonb) x),102,'filtered cursor crosses both boundaries without omissions or duplicates');
 select is((public.purchase_list_page(null,null,'{"q":"engineer"}'::jsonb)->>'filtered_total')::integer,102,'search includes requester names');
 select is((public.purchase_list_page(null,null,'{"raisedBy":"30230000-0000-0000-0000-0000000000c1"}'::jsonb)->>'filtered_total')::integer,102,'requester filter applies over the whole scope');
 select throws_ok($$select public.purchase_list_page(now(), null)$$, '22023', 'both cursor fields are required', 'half a cursor is refused');
@@ -110,6 +114,17 @@ insert into procurements (id, org_id, title, project_id, requested_by_id, status
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
 select is((public.purchase_list_page()->>'needs_you_total')::integer,1,'Manager queue includes another requester on a managed project but not their own request');
+select is((select x->>'id' from jsonb_array_elements(public.purchase_list_page(null,null,'{"tab":"needs-you"}'::jsonb)->'rows') x),'30230000-0000-0000-0000-000000000301','needs-you page contains the actionable purchase');
 select is((select (t->>'needs_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'needs_you_totals') t where t->>'status' = 'Requested'),25::numeric,'Manager queue total is scoped to the actionable request');
+reset role;
+create temporary table original_purchase_page_3023 as
+  select pg_get_functiondef('public.purchase_list_page(timestamp with time zone,uuid,jsonb)'::regprocedure) as definition;
+select lives_ok('select public.assert_purchase_list_page_3023()', 'rollback guard accepts the shipped function');
+do $$ begin
+  execute replace((select definition from original_purchase_page_3023), 'v_result jsonb;', 'v_result jsonb; -- later replacement');
+end $$;
+select throws_ok('select public.assert_purchase_list_page_3023()', 'P0001', '3023 rollback: purchase_list_page is absent or has changed', 'rollback guard rejects a replacement that keeps the old marker');
+do $$ begin execute (select definition from original_purchase_page_3023); end $$;
+select lives_ok('select public.assert_purchase_list_page_3023()', 'rollback guard accepts the restored definition');
 select * from finish();
 rollback;
