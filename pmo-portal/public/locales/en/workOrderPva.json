@@ -284,6 +284,8 @@
     }
   },
   "categories": {
+    "comparableSubtotal": "Comparable categories subtotal",
+    "noComparable": "No comparable categories",
     "title": "Cost by category",
     "category": "Category",
     "status": "Status",

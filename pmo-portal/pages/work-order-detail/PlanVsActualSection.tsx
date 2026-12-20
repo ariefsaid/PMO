@@ -19,6 +19,7 @@ import { CostLeftOutBlock } from './CostLeftOutBlock';
 import { CostFigures } from './CostFigures';
 import { buildCategoryItems, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
+import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
 
 interface Props {
   workOrderId: string;
@@ -42,6 +43,17 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
   const toggle = (value: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => setter((old) => old.includes(value) ? old.filter((v) => v !== value) : [...old, value]);
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const ordered = sortCategoryRows(rows);
+  const comparable = rows.reduce<{ plan: bigint; actual: bigint; count: number }>((sum, row) => {
+    const plan = moneyUnits(row.plan);
+    const actual = moneyUnits(row.actual);
+    return plan === null || actual === null ? sum : { plan: sum.plan + plan, actual: sum.actual + actual, count: sum.count + 1 };
+  }, { plan: 0n, actual: 0n, count: 0 });
+  const difference = (plan: string | null, actual: string | null) => {
+    const variance = planVariance(plan, actual);
+    return variance.by === null ? '—' : variance.state === 'over'
+      ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) })
+      : t('underPlan', '{{amount}} left', { amount: money(variance.by) });
+  };
   if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
     {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
   </div>;
@@ -49,7 +61,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
     firstColumn={t('categories.category', 'Category')}
     columns={[{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }, { key: 'status', label: t('categories.status', 'Status') }]}
     rows={[
-      { key: 'total', head: t('col.direct', 'Direct cost'), total: true, cells: [{ text: directPlan === null ? t('noPlan', 'No plan') : money(directPlan) }, { text: money(directActual) }, { text: '—' }, { text: '—' }] },
+      { key: 'total', testId: 'wo-category-direct-total', head: t('col.direct', 'Direct cost'), total: true, cells: [{ text: directPlan === null ? t('noPlan', 'No plan') : money(directPlan) }, { text: money(directActual) }, { text: difference(directPlan, directActual) }, { text: '—' }] },
       ...ordered.flatMap((row, index) => {
         const status = categoryStatus(row.plan, row.actual);
         const variance = planVariance(row.plan, row.actual);
@@ -81,6 +93,9 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
         });
         return [category, ...itemRows];
       }),
+      { key: 'subtotal', testId: 'wo-category-subtotal', head: t('categories.comparableSubtotal', 'Comparable categories subtotal'), total: true, cells: comparable.count
+        ? [{ text: money(moneyText(comparable.plan)) }, { text: money(moneyText(comparable.actual)) }, { text: difference(moneyText(comparable.plan), moneyText(comparable.actual)) }, { text: '—' }]
+        : [{ text: t('categories.noComparable', 'No comparable categories') }, { text: '—' }, { text: '—' }, { text: '—' }] },
     ]} />;
 };
 
