@@ -35,3 +35,8 @@ export function useSettingsSaveDirty(): boolean {
   const context = useContext(SettingsSaveContext);
   return context ? [...context.entries.values()].some((entry) => entry.dirty) : false;
 }
+
+/** Prevent edits while a page save is processing its captured draft values. */
+export function useSettingsSaveBusy(): boolean {
+  return useContext(SettingsSaveContext)?.saving ?? false;
+}

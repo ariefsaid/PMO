@@ -1,4 +1,4 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { ListState } from '@/src/components/blocks/ListState';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import React, { useState } from 'react';
@@ -13,6 +13,7 @@ import { workOrderMaterialProgressRepository } from '@/src/lib/repositories/work
 /** Admin sets or clears the issued-versus-progress warning threshold (#2674, FR-MIP-023). Empty = off. The database refuses non-Admins. */
 export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = false }: { deferred?: boolean; readOnly?: boolean }) {
   const { t } = useTranslation('stock');
+  const pageSaving = useSettingsSaveBusy();
   const errorText = useStockErrorText();
   const qc = useQueryClient();
   const current = useQuery({
@@ -39,7 +40,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); setSaved(false); if (!parsed.ok) { setError(t('siteWork.materialProgress.setting.range')); return; } save.mutate(); }}>
         <TextField id="wo-issue-threshold" label={t('siteWork.materialProgress.setting.label')} helper={t('siteWork.materialProgress.setting.help')}
           inputMode="decimal" value={value} onChange={(v) => { setDraft(v); setSaved(false); setError(''); }}
-          error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly} />
+          error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly || (deferred && pageSaving)} />
         {saved && <p role="status" className="text-sm text-muted-foreground">{t('siteWork.materialProgress.setting.saved')}</p>}
         {!deferred && <Button variant="primary" type="submit" disabled={!parsed.ok || save.isPending || current.isPending}>{t('siteWork.materialProgress.setting.save')}</Button>}
       </form>

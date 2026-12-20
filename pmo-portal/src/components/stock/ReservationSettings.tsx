@@ -1,4 +1,4 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { ListState } from '@/src/components/blocks/ListState';
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -13,6 +13,8 @@ const ROLES = ['Engineer', 'Project Manager', 'Finance', 'Executive', 'Admin'] a
 /** How borrowing from a reservation is handled and who approves it (#2693). Reservations themselves are on for everyone (#2746). Renders nothing until the setting has been read, so a screen without it shows no new control. */
 export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: boolean }> = ({ deferred = false, readOnly = false }) => {
   const { t } = useTranslation('stock');
+  const pageSaving = useSettingsSaveBusy();
+  const locked = readOnly || (deferred && pageSaving);
   const q = useReservationSettings();
   const refresh = useReservationRefresh();
   const errorText = useStockErrorText();
@@ -33,13 +35,13 @@ export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: bool
   return (
     <div className="space-y-2">
       <div className="space-y-3">
-          <SelectField label={t('reservations.settings.mode')} disabled={readOnly} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
+          <SelectField label={t('reservations.settings.mode')} disabled={locked} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
             options={[{ value: 'approve', label: t('reservations.settings.modeApprove') }, { value: 'warn', label: t('reservations.settings.modeWarn') }]} helper={t('reservations.settings.modeHelp')} />
-          <SelectField label={t('reservations.settings.role')} disabled={readOnly} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
+          <SelectField label={t('reservations.settings.role')} disabled={locked} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
             onChange={(v) => apply({ borrowRole: v || null, borrowLabel: v ? (s.borrowLabel ?? t('reservations.settings.labelDefault')) : null })}
             options={ROLES.map((r) => ({ value: r, label: r }))} helper={t('reservations.settings.roleHelp')} />
           {s.borrowRole && (
-            <TextField label={t('reservations.settings.label')} disabled={readOnly} value={shownLabel} onChange={(v) => { setLabel(v); if (deferred) apply({ borrowLabel: v }); }}
+            <TextField label={t('reservations.settings.label')} disabled={locked} value={shownLabel} onChange={(v) => { setLabel(v); if (deferred) apply({ borrowLabel: v }); }}
               onBlur={() => { if (!deferred && label !== null && label.trim() && label.trim() !== s.borrowLabel) apply({ borrowLabel: label.trim() }); }} />
           )}
       </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { useStockSettingDraft } from './useStockSettingDraft';
 import { SelectField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -15,6 +16,8 @@ import { stockTransfersRepository as repo, type HandoverScope, type ProofTiming,
  */
 export const TransferModeSettings: React.FC<{ deferred?: boolean; readOnly?: boolean }> = ({ deferred = false, readOnly = false }) => {
   const { t } = useTranslation('stock');
+  const pageSaving = useSettingsSaveBusy();
+  const locked = readOnly || (deferred && pageSaving);
   const settings = useTransferSettings();
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
@@ -35,17 +38,17 @@ export const TransferModeSettings: React.FC<{ deferred?: boolean; readOnly?: boo
   if (!settings.data) return null;
   return (
     <div className="space-y-4">
-      <SelectField label={t('transferSettings.mode')} value={mode.value ?? settings.data.mode} disabled={readOnly} error={mode.error} onChange={(v) => {
+      <SelectField label={t('transferSettings.mode')} value={mode.value ?? settings.data.mode} disabled={locked} error={mode.error} onChange={(v) => {
           const inTransit = (sent.data ?? []).length;
           if (v === 'one_step' && inTransit > 0) { setError(t('transferSettings.inTransit', { count: inTransit })); return; }
           if (deferred) mode.set(v as TransferMode); else change.mutate(() => repo.settings.setMode(v as TransferMode));
         }}
         options={[{ value: 'one_step', label: t('transferSettings.oneStep') }, { value: 'two_step', label: t('transferSettings.twoStep') }]} helper={t('transferSettings.modeHelp')} />
-      <SelectField label={t('transferSettings.timing')} value={timing.value ?? settings.data.proofTiming} disabled={readOnly} error={timing.error} onChange={(v) => deferred ? timing.set(v as ProofTiming) : change.mutate(() => repo.settings.setTiming(v as ProofTiming))}
+      <SelectField label={t('transferSettings.timing')} value={timing.value ?? settings.data.proofTiming} disabled={locked} error={timing.error} onChange={(v) => deferred ? timing.set(v as ProofTiming) : change.mutate(() => repo.settings.setTiming(v as ProofTiming))}
         options={[{ value: 'before_posting', label: t('transferSettings.beforePosting') }, { value: 'may_follow', label: t('transferSettings.mayFollow') }]} helper={t('transferSettings.timingHelp')} />
-      <SelectField label={t('transferSettings.scope')} value={scope.value ?? settings.data.handoverScope} disabled={readOnly} error={scope.error} onChange={(v) => deferred ? scope.set(v as HandoverScope) : change.mutate(() => repo.settings.setScope(v as HandoverScope))}
+      <SelectField label={t('transferSettings.scope')} value={scope.value ?? settings.data.handoverScope} disabled={locked} error={scope.error} onChange={(v) => deferred ? scope.set(v as HandoverScope) : change.mutate(() => repo.settings.setScope(v as HandoverScope))}
         options={[{ value: 'transfers', label: t('transferSettings.scopeTransfers') }, { value: 'transfers_and_issues', label: t('transferSettings.scopeIssues') }]} helper={t('transferSettings.scopeHelp')} />
-      <SelectField label={t('transferSettings.receiptPhotos')} value={(photos.value ?? settings.data.receiptPhotosRequired) ? 'required' : 'optional'} disabled={readOnly} error={photos.error} onChange={(v) => deferred ? photos.set(v === 'required') : change.mutate(() => repo.settings.setReceiptPhotos(v === 'required'))}
+      <SelectField label={t('transferSettings.receiptPhotos')} value={(photos.value ?? settings.data.receiptPhotosRequired) ? 'required' : 'optional'} disabled={locked} error={photos.error} onChange={(v) => deferred ? photos.set(v === 'required') : change.mutate(() => repo.settings.setReceiptPhotos(v === 'required'))}
         options={[{ value: 'required', label: t('transferSettings.receiptPhotosRequired') }, { value: 'optional', label: t('transferSettings.receiptPhotosOptional') }]} helper={t('transferSettings.receiptPhotosHelp')} />
       {error && <p role="alert">{error}</p>}
     </div>

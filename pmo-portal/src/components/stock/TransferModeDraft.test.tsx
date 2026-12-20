@@ -45,3 +45,15 @@ it('guards leaving with a draft and allows staying or discarding', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
   expect(mode).toHaveValue('one_step'); expect(h.setMode).not.toHaveBeenCalled();
 });
+
+it('locks draft controls during a save so later edits cannot be discarded', async () => {
+  let finish!: () => void;
+  h.setMode.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  mount();
+  const mode = screen.getByRole('combobox', { name: /How stock transfers are made/ });
+  await userEvent.selectOptions(mode, 'two_step');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mode).toBeDisabled();
+  finish();
+  await waitFor(() => expect(mode).not.toBeDisabled());
+});

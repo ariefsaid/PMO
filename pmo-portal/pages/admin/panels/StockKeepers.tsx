@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -7,8 +8,9 @@ import { useStockSettingDraft } from '@/src/components/stock/useStockSettingDraf
 
 function KeeperRow({ warehouseId, personId, name, assigned, readOnly }: { warehouseId: string; personId: string; name: string; assigned: boolean; readOnly: boolean }) {
   const { setKeeper } = useStockMasterMutations();
+  const pageSaving = useSettingsSaveBusy();
   const row = useStockSettingDraft(assigned, !readOnly, (value) => setKeeper.mutateAsync({ warehouseId, userId: personId, assigned: value }), async () => {});
-  return <li><Checkbox label={name} checked={row.value ?? assigned} disabled={readOnly} onChange={(value) => row.set(value === true)}>{name}</Checkbox>{row.error && <p role="alert">{row.error}</p>}</li>;
+  return <li><Checkbox label={name} checked={row.value ?? assigned} disabled={readOnly || pageSaving} onChange={(value) => row.set(value === true)}>{name}</Checkbox>{row.error && <p role="alert">{row.error}</p>}</li>;
 }
 
 export default function StockKeepers({ readOnly = false }: { readOnly?: boolean }) {
