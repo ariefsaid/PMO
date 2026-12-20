@@ -29,6 +29,17 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(navigate).toHaveBeenCalledWith('/administration/all-settings');
   });
 
+  it.each([
+    ['setupWorkflows', 'setup-workflows'],
+    ['purchaseTypes', 'purchase-types'],
+    ['materialRequests', 'material-requests'],
+  ])('opens the Administration editor for %s', (key, section) => {
+    const navigate = vi.fn();
+    const items = buildSettingsPaletteItems(tEn, instance, 'Admin', navigate);
+    items.find((item) => item.id === `setting-${key}`)!.run();
+    expect(navigate).toHaveBeenCalledWith(`/administration/${section}`);
+  });
+
   it('matches by the English name and by the Bahasa name whichever language the interface is in', () => {
     const inEnglish = buildSettingsPaletteItems(tEn, instance, 'Admin', vi.fn()).find((i) => i.id === 'setting-crewLoans')!;
     expect(inEnglish.title).toBe('Crew loans');
