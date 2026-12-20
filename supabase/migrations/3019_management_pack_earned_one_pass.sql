@@ -1,4 +1,4 @@
--- 3015: the management pack computes earned value for every project and month in one pass, and carries what /finance/reports read elsewhere.
+-- 3019: the management pack computes earned value for every project and month in one pass, and carries what /finance/reports read elsewhere.
 -- get_management_pack called project_line_earned once per project and month. The earned set is now one set-based query with the same formula.
 -- The pack also returns project_manager_name on each project and an invoice_counts array (submitted invoices per project and currency),
 -- so the page no longer reads every project and every invoice for a name and a count.
@@ -140,7 +140,7 @@ begin
      group by x.project_id, x.month, x.boq_item_id
   ),
   earned as (
-    -- ⚑ 0810, 3015: projects with contract lines recognise per-line earned value as at the end of each month from the
+    -- ⚑ 0810, 3019: projects with contract lines recognise per-line earned value as at the end of each month from the
     -- month before the window, the project_line_earned formula (2802) for every project and month in one pass.
     -- The formula is copied, not shared: project_line_earned(p, null) means now with no cutoff. The pgTAP reference test guards drift.
     select g.project_id, g.month, coalesce(sum(round(g.earned_quantity * g.rate, 2)), 0) as earned_value
