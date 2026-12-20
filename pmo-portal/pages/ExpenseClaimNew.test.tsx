@@ -548,6 +548,13 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Generator diesel' } });
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '86.40' } });
   };
+  it('does not submit a complete claim on Enter in a text field', async () => {
+    renderPage(); fillOneLine();
+    await userEvent.click(screen.getByLabelText(/Title/));
+    await userEvent.keyboard('{Enter}');
+    expect(h.capture).not.toHaveBeenCalled();
+    expect(h.transition).not.toHaveBeenCalled();
+  });
   it('saves the claim, submits it for approval and lands on the claim', async () => {
     h.transition.mockResolvedValueOnce(undefined);
     renderPage(); fillOneLine();
