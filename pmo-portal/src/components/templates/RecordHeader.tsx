@@ -58,6 +58,8 @@ export interface RecordHeaderProps {
   metaId?: string;
   /** Render the identity line under the whole title row (full width, beneath the actions) instead of under the title only. */
   metaFullWidth?: boolean;
+  /** Current holder and next step, above the facts. */
+  holder?: React.ReactNode;
   /** The key-facts row under the title (label + value pairs). */
   stats?: PageStat[];
   /** Show all facts without a details toggle. */
@@ -123,6 +125,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   metaId,
   metaFullWidth = false,
   stats,
+  holder,
   showAllStats = false,
   primaryAction,
   menuItems,
@@ -218,6 +221,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         {zone && <div className={cn('flex shrink-0 items-center gap-2', actionsOnTitleRow ? 'ml-auto max-w-full' : cn('w-full', !isDrawer && 'ml-auto sm:w-auto'), !isDrawer && 'max-sm:absolute max-sm:right-4 max-sm:top-3')}>{zone}</div>}
       </div>
       {meta && metaFullWidth && <div id={metaId} className="mt-0.5 text-sm font-normal text-muted-foreground">{meta}</div>}
+      {holder && <div className="mt-3 text-sm text-muted-foreground">{holder}</div>}
       {stats && stats.length > 0 && (
         <>
           <Separator className="mt-3" />

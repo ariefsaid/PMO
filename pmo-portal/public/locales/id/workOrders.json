@@ -1,4 +1,5 @@
 {
+  "holder": {"loading": "Memuat pemegang", "failed": "Pemegang perintah kerja tidak dapat dimuat.", "assigned": "Dipegang oleh {{holder}}. Berikutnya: terbitkan perintah kerja."},
   "headerFacts": {"progressBasis": "Berdasarkan nilai kontrak", "unknown": "Belum diketahui", "zeroValue": "Belum ada nilai pesanan", "progressFailed": "Progres tidak dapat dimuat", "loading": "Memuat…", "zeroProgress": "Belum ada progres tercatat", "hiddenValue": "Nilai pesanan disembunyikan untuk peran Anda. Minta akses kepada administrator."},
   "recordFrame": {
     "reports": "Laporan harian untuk perintah kerja ini.",

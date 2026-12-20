@@ -28,7 +28,7 @@ import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWo
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
 import { PERFORMANCE_SETTINGS_KEY } from '@/src/hooks/useWorkOrderPerformance';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, workOrderIssuesQuery } from '@/src/hooks/useWorkOrderRecord';
-import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
+import { useOperationalWaitingRoute } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
 import { buildCostView } from '@/src/lib/workOrderCostView';
@@ -171,12 +171,8 @@ const WorkOrderDetail: React.FC = () => {
   // Project-scoped reads also need the record's `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks' && checksReady);
   const roleName = useBuiltInRoleName();
-  // A Draft is ASSIGNED to the people 1560 puts on the waiting list for the issue step — never everyone the issue gate
-  // would admit. 1560 only assigns a Draft while it carries priced money with a recorded author, so the read is gated
-  // on those same projected facts (a priced Draft with no author is assigned to nobody).
-  const issueWaitingApplies = wo.data?.status === 'Draft'
-    && Number(wo.data?.order_value ?? 0) > 0
-    && Boolean(wo.data?.order_value_set_by);
+  // The route owns assignment rules, including when the viewer cannot read the price.
+  const issueWaitingApplies = wo.data?.status === 'Draft';
   const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies && checksReady);
   const { label: roleLabel } = useRoleOptions();
   const projectId = wo.data?.project_id ?? '';
@@ -320,7 +316,11 @@ const WorkOrderDetail: React.FC = () => {
     exact: false, refetchType: 'none',
   });
   const billingRow = (billing.data ?? []).find((b) => b.workOrderId === row.id) ?? null;
-  const issueWaitingText = operationalWaitingForText(issueWaiting.data, t, { roleLabel, empty: 'none' });
+  const waitingPeople = issueWaiting.data?.approvers ?? [];
+  const waitingNames = [...new Set(waitingPeople.map((person) => person.name.trim()).filter(Boolean))];
+  const waitingRoles = [...new Set(waitingPeople.map((person) => roleLabel(person.role)).filter(Boolean))];
+  const separator = t('waitingList:waitingFor.or', ' or ');
+  const waitingHolder = waitingNames.length ? [waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : '';
   const orgId = currentUser?.org_id;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
   const prefetchFromTab = (e: React.SyntheticEvent) => {
@@ -362,21 +362,6 @@ const WorkOrderDetail: React.FC = () => {
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
   const recordBand = (
     <>
-      {issueWaitingApplies && issueWaiting.isPending && (
-        <span role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>
-      )}
-      {issueWaitingApplies && issueWaiting.isError && (
-        <p data-testid="wo-issue-waiting" className="text-sm text-muted-foreground">
-          <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">
-            {t('common:ui.listState.retry', 'Retry')}
-          </button>
-        </p>
-      )}
-      {issueWaitingApplies && issueWaiting.data && issueWaitingText && (
-        <p data-testid="wo-issue-waiting" className="text-sm text-muted-foreground">
-          {issueWaitingText}
-        </p>
-      )}
       {row.status === 'Cancelled' && row.cancel_reason && (
         <p data-testid="wo-cancel-reason" className="text-control text-foreground">{t('decision.cancelledBecause', 'Cancelled because: {{reason}}', { reason: row.cancel_reason })}</p>
       )}
@@ -407,6 +392,7 @@ const WorkOrderDetail: React.FC = () => {
               <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
+            holder={issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
             actions={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
             actionsAfterPrimary
             primaryAction={decision.primaryAction}

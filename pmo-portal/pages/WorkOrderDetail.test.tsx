@@ -941,28 +941,23 @@ describe('WorkOrderDetail', () => {
 
   // #1122 Waiting 3: a Draft work order names the people it is assigned to for the issue step, not a static role list.
   describe('who a Draft is assigned to (AC-WAIT-070/073)', () => {
-    it('reads the issue route only while the work order is a priced Draft with a recorded author', async () => {
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
-      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
+    it('reads the route for drafts even when prices are hidden', async () => {
+      priceVisibility.visible = false;
+      h.wo = q({ ...WO, status: 'Draft', order_value: null, order_value_set_by: null });
       await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', true]);
-      h.wo = q({ ...WO, status: 'Draft', order_value: 0, order_value_set_by: 'u-price' });
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
-      h.wo = q({ ...WO, status: 'Draft', order_value_set_by: null });
-      await renderPage();
-      expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
     });
 
-    it('names the actual people and their actual roles', async () => {
+    it.each(['Project Manager', 'Engineer'])('shows the actual holders and next step to %s', async (role) => {
+      h.role = role;
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = {
         approvers: [{ id: 'u-fin', name: 'Ani Finance', role: 'Finance' }, { id: 'u-pm', name: 'Budi PM', role: 'Project Manager' }],
         routeKind: 'work_order_issue',
       };
       await renderPage();
-      expect(screen.getByTestId('wo-issue-waiting').textContent).toBe('Waiting for Ani Finance or Budi PM, Finance or Project Manager');
+      const header = screen.getByTestId('record-header');
+      expect(within(header).getByTestId('wo-issue-waiting')).toHaveTextContent('Held by Ani Finance or Budi PM, Finance or Project Manager. Next: issue work order.');
     });
 
     it('says nothing rather than inventing a name when the database names nobody', async () => {
@@ -976,11 +971,12 @@ describe('WorkOrderDetail', () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.isPending = true;
       const view = await renderPage();
-      expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
+      expect(within(screen.getByTestId('record-header')).getByRole('status', { name: 'Loading holder' })).toBeInTheDocument();
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
       await renderPage();
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+      expect(within(screen.getByTestId('record-header')).getByText('Could not load who holds this work order.')).toBeVisible();
+      await userEvent.setup().click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });
   });
