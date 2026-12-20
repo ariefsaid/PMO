@@ -258,10 +258,10 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     expect(screen.getByText('Showing 1 to 2 of 2')).toBeInTheDocument();
   });
 
-  it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
+  it('keeps the search, filter and matching count together in the toolbar', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     const toolbar = screen.getByTestId('meetings-toolbar-row');
-    expect(within(toolbar).queryByText(/^Showing /)).not.toBeInTheDocument();
+    expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('2 of 2');
     expect(within(toolbar).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
     expect(within(toolbar).getByTestId('meetings-filter-chips')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();

@@ -413,6 +413,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     <ListPage
       title={receiptId ? t('financeHub:nav.paymentRecord', 'Payment record') : embedded ? t('finance:area.paymentsList', 'Payments received') : t('financeCopy.incomingPayments', "Incoming Payments")}
       count={data ? filtered.length : undefined}
+      toolbarCount={!receiptId && data && !isError && !isPending ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: filtered.length, total: all.length }) : undefined}
       total={data ? all.length : undefined}
       headingLevel={embedded ? 2 : 1}
       hideHeader={embedded}

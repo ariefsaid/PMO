@@ -233,6 +233,12 @@ describe('QuantityChanges hub', () => {
     expect(screen.getByTestId('qcr-list')).toHaveTextContent('Pat PM');
   });
 
+  it('places the settled request count in the shared toolbar', () => {
+    h.list = { rows: [listRow()], hasMore: false };
+    view();
+    expect(within(screen.getByTestId('qcr-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 result');
+  });
+
   it('no requests yet shows the empty sentence', () => {
     view();
     expect(screen.getByText('No quantity change requests yet')).toBeInTheDocument();

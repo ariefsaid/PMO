@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { formatDay } from '@/src/lib/format';
+import { BahasaProvider } from '@/test/bahasa';
 
 const h = vi.hoisted(() => ({ q: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() }, subjectError: false, subjectMissing: false, subjectPending: false, subjectRefetch: vi.fn(), mayEdit: true }));
 vi.mock('@/src/hooks/useDocumentExpiry', () => ({
@@ -27,6 +28,19 @@ const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><T
 
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.subjectRefetch = vi.fn(); h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
+
+  it('shows the matching and total document counts in the list toolbar', () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    renderPage('/?kind=equipment');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('link', { name: 'Open the record of Crane One' })).toHaveAttribute('href', '/equipment/assets/a1');
+  });
+
+  it('localises the toolbar count in Indonesian', () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    render(<BahasaProvider><MemoryRouter initialEntries={['/?kind=equipment']}><ToastProvider><ExpiringDocumentsPage /></ToastProvider></MemoryRouter></BahasaProvider>);
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 dari 2');
+  });
 
   it.each([
     ['person', 'Person One', 'Crane One'],

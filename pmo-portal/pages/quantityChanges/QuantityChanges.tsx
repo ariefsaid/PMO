@@ -82,6 +82,11 @@ const QuantityChanges: React.FC = () => {
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
       count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
+        ? page * QCR_PAGE_SIZE + list.data.rows.length === 1
+          ? t('ui:listPage.singleResult', '1 result')
+          : t('ui:listPage.searchResults', { count: page * QCR_PAGE_SIZE + list.data.rows.length, defaultValue: '{{count}} results' })
+        : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).

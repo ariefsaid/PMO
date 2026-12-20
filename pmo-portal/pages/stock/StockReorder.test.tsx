@@ -75,6 +75,14 @@ beforeEach(() => {
 });
 
 describe('StockReorder', () => {
+  it('shows the matching and total counts in the toolbar after a search', async () => {
+    reorder.worklist.mockResolvedValue([rowBelow, { ...rowBelow, itemId: 'i2', itemCode: 'PIPE', itemName: 'Pipe' }]);
+    renderPage();
+    const search = await screen.findByRole('searchbox', { name: 'Item' });
+    await userEvent.type(search, 'Cable');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('row', { name: /Cable 4mm/ })).toBeInTheDocument();
+  });
   it('C10 StockReorder.tsx:32-40: refresh restores both selectors and reads the selected pair', async () => {
     renderPage('Project Manager', null, '/reorder?keep=preserve&item=i1&warehouse=w1');
     await waitFor(() => expect(reorder.suggestion).toHaveBeenCalledWith('w1', 'i1'));

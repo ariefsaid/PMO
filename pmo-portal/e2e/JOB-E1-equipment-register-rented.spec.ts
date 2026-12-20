@@ -98,6 +98,7 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
 
   // The machine is in the register, rented, and its rental terms name the vendor.
   await page.goto(`/equipment/assets?q=${pmCode}`);
+  await page.getByRole('searchbox', { name: 'Search assets' }).fill(pmCode);
   await page.getByRole('link', { name: 'Open Rented crane' }).first().click();
   await expect(page.getByText(new RegExp(vendorName)).first()).toBeVisible({ timeout: 20_000 });
 

@@ -156,6 +156,12 @@ beforeEach(() => {
 });
 
 describe('Incidents index — shared ListPage shell (CW-5)', () => {
+  it('shows the matching and total counts beside the incident search', async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search incidents' }), 'Spill');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 3'));
+    expect(screen.getByRole('link', { name: /open spill/i })).toHaveAttribute('href', '/incidents/i3');
+  });
   it('renders on the shared ListPage shell: header + canonical toolbar', () => {
     renderPage();
     expect(screen.getByTestId('list-page-header')).toBeInTheDocument();
