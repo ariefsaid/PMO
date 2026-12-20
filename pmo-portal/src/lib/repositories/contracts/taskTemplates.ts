@@ -6,6 +6,8 @@ export interface TaskTemplateRepository {
   get(id: string): Promise<TaskTemplateDetail>;
   save(id: string | null, input: TaskTemplateInput): Promise<string>;
   archive(id: string): Promise<void>;
+  saveIfUnchanged(before: TaskTemplateDetail, input: TaskTemplateInput): Promise<string>;
+  archiveIfUnchanged(before: TaskTemplateDetail): Promise<void>;
   apply(templateId: string, recordId: string): Promise<ApplyTemplateResult>;
   /** One server-searched page of the org's active templates, for the apply dialog's picker (#3551). */
   searchOptions(input: { query: string; offset: number }): Promise<TemplatePickerPage<TaskTemplateSummary>>;

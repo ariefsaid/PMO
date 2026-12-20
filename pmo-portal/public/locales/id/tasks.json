@@ -119,6 +119,7 @@
     "label": "Isu sumber"
   },
   "templates": {
+    "apply": "Terapkan perubahan",
     "countLine": "{{count}} templat tugas",
     "about": {
       "project": "Proyek",
