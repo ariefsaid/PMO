@@ -31,7 +31,8 @@ test('Project Manager changes the crew tool deadline on the work page and reads 
   const crew = need('create crew', await db.from('crews').insert({ org_id: ORG_ID, code, name: code }).select('id').single());
   try {
     await pinEnglishLocale(page);
-    await signIn(page, 'pm@acme.test', { goto: '/crews?view=tools' });
+    await signIn(page, 'pm@acme.test', { goto: '/crews' });
+    await page.goto('/crews?view=tools');
     const field = page.getByRole('textbox', { name: 'Due in days' });
     const save = page.getByRole('button', { name: 'Save', exact: true });
     await expect(save).toBeEnabled();
