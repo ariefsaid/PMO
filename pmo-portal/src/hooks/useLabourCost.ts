@@ -31,9 +31,12 @@ export function useLabourCostMutations() {
     await qc.invalidateQueries({ queryKey: root(orgId) });
     await qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId] });
   };
+  const refreshConflict = async (error: unknown) => {
+    if (error && typeof error === 'object' && 'code' in error && error.code === '40001') await refresh();
+  };
   return {
-    applyInterval: useMutation({ mutationFn: labourCostRepository.applyInterval, onSuccess: refresh }),
-    applyIfCurrent: useMutation({ mutationFn: labourCostRepository.applyIfCurrent, onSuccess: refresh }),
+    applyInterval: useMutation({ mutationFn: labourCostRepository.applyInterval, onSuccess: refresh, onError: refreshConflict }),
+    applyIfCurrent: useMutation({ mutationFn: labourCostRepository.applyIfCurrent, onSuccess: refresh, onError: refreshConflict }),
     setEnabled: useMutation({ mutationFn: (on: boolean) => labourCostRepository.setEnabled(on), onSuccess: refresh }),
     addClass: useMutation({ mutationFn: (v: { code: string; name: string }) => labourCostRepository.addClass(v.code, v.name), onSuccess: refresh }),
     renameClass: useMutation({ mutationFn: (v: { id: string; name: string }) => labourCostRepository.renameClass(v.id, v.name), onSuccess: refresh }),

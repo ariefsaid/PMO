@@ -313,6 +313,26 @@ describe('Administration labour cost drafts', () => {
     expect(h.repo.archiveClass).not.toHaveBeenCalled();
   });
 
+  it('blocks overlapping staged rate edits before either write', async () => {
+    h.enabled = true;
+    const original = h.rates;
+    h.rates = [original[0], { ...original[0], id: 'r2', effectiveFrom: '2026-12-01' }];
+    try {
+      const user = userEvent.setup();
+      render(section());
+      const rows = within(screen.getByTestId('labour-rates')).getAllByRole('row');
+      await user.click(within(rows[1]).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      await user.click(within(rows[2]).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      expect(screen.getByText(/These changes overlap/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.applyInterval).not.toHaveBeenCalled();
+      await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    } finally { h.rates = original; }
+  });
+
   it('stages crew assignment changes before saving the last day', async () => {
     h.enabled = true;
     const user = userEvent.setup();

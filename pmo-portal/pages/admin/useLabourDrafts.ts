@@ -12,6 +12,7 @@ interface Source {
 }
 interface Change {
   label: string;
+  interval?: { kind: 'rate' | 'assignment'; subject: string; from: string; to: string | null };
   archivesClass?: string;
   requiresClass?: string;
   nextEnabled?: boolean;
@@ -39,12 +40,17 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
   const pending = [...drafts];
   const conflict = pending.some(([, change]) => change.requiresClass &&
     drafts.get('class:' + change.requiresClass)?.archivesClass === change.requiresClass);
+  const overlap = pending.some(([, a], index) => a.interval && pending.slice(index + 1).some(([, b]) => {
+    const x = a.interval; const y = b.interval;
+    return x && y && x.kind === y.kind && x.subject === y.subject &&
+      (!x.to || y.from <= x.to) && (!y.to || x.from <= y.to);
+  }));
   const shared = useSettingsSaveEntry(drafts.size ? {
     dirty: true, count: drafts.size, busy,
-    invalid: conflict || !allowed || pending.some(([, change]) => change.stale || !change.current(source)),
+    invalid: conflict || overlap || !allowed || pending.some(([, change]) => change.stale || !change.current(source)),
     reset: () => setDrafts(new Map()),
     save: async () => {
-      if (conflict || !latest.current.allowed) throw new Error('Labour settings unavailable');
+      if (conflict || overlap || !latest.current.allowed) throw new Error('Labour settings unavailable');
       let fresh: Source;
       try {
         fresh = await refresh();
@@ -67,8 +73,9 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
           await change.write();
           remove(key);
         } catch (error) {
-          if (error instanceof Error && 'code' in error && error.code === '40001') {
+          if (error && typeof error === 'object' && 'code' in error && error.code === '40001') {
             stage(key, { ...change, stale: true, error: staleError });
+            try { await refresh(); } catch { /* The query exposes a retry and keeps this draft stale. */ }
             failed = true;
             continue;
           }
@@ -80,7 +87,7 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
       if (failed) throw new Error('Labour settings save failed');
     },
   } : null);
-  return { shared, conflict, saving, stage, remove, pending, drafts };
+  return { shared, conflict, overlap, saving, stage, remove, pending, drafts };
 }
 
 export type LabourDrafts = ReturnType<typeof useLabourDrafts>;
@@ -93,4 +100,8 @@ export function sameIntervals<T extends Window>(before: T[], after: T[],
     (!input.effectiveTo || row.effectiveFrom <= input.effectiveTo) &&
     (!row.effectiveTo || row.effectiveTo >= input.effectiveFrom)).sort((a, b) => a.id.localeCompare(b.id));
   return JSON.stringify(relevant(before)) === JSON.stringify(relevant(after));
+}
+
+export function rateSubject(row: { subjectKind: string; personId?: string | null; roleKey?: string | null; classId: string }) {
+  return JSON.stringify([row.subjectKind, row.subjectKind === 'person' ? row.personId : row.subjectKind === 'role' ? row.roleKey : row.classId]);
 }

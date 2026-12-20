@@ -1,5 +1,6 @@
 {
   "labourVerifyFailed": "Could not verify this change. Retry loading the settings before saving.",
+  "labourIntervalOverlap": "These changes overlap. Undo one change, save the other, then reopen and enter it again.",
   "labourConflict": "Undo the archive or the new rate or assignment for that class.",
   "applyLabourChange": "Apply change",
   "allSettings": {

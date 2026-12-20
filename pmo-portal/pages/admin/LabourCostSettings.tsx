@@ -13,7 +13,7 @@ import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useUsers } from '@/src/hooks/useUsers';
-import { sameIntervals, useLabourDrafts } from './useLabourDrafts';
+import { rateSubject, sameIntervals, useLabourDrafts } from './useLabourDrafts';
 import { useLabourClassAssignments, useLabourClasses, useLabourCostEnabled, useLabourCostMutations, useLabourRates } from '@/src/hooks/useLabourCost';
 import { validateRateInput, type LabourClass, type LabourRate, type LabourRateInput, type RateBasis, type RateSubject } from '@/src/lib/db/labourCost';
 import { formatExactMoney } from '@/src/lib/format';
@@ -100,6 +100,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
     </SettingsSection>
 
     {canManage && drafts.size > 0 && <ul className="space-y-2 text-control">
+      {draft.overlap && <li role="alert">{t('labourIntervalOverlap', 'These changes overlap. Undo one change, save the other, then reopen and enter it again.')}</li>}
       {draft.conflict && <li role="alert">{t('labourConflict', 'Undo the archive or the new rate or assignment for that class.')}</li>}
       {draft.pending.map(([key, change]) => <li key={key} className="flex flex-wrap items-center gap-2">
         <span>{change.label}</span>
@@ -207,6 +208,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
       onSave={async (input) => {
         if (!canManage || saving) return;
         if (shared) stage('new-rate', {
+          interval: { kind: 'rate', subject: rateSubject(input), from: input.effectiveFrom, to: input.effectiveTo ?? null },
           requiresClass: input.classId,
           label: [t('labourCost.addRate', 'Add rate'), className(input.classId), input.effectiveFrom, money(input.amount)].join(' · '),
           current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
@@ -227,6 +229,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
       onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || saving) return;
         if (shared) {
           stage('rate:' + endFor.id, {
+            interval: { kind: 'rate', subject: rateSubject(endFor), from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
             label: [t('labourCost.end', 'End'), className(endFor.classId), endDate].join(' · '),
             current: state => state.enabled && state.rates.some(r => JSON.stringify(r) === JSON.stringify(endFor)),
             write: () => m.applyInterval.mutateAsync({ kind: 'rate', action: 'end', row: endFor, endDate, observed }),
@@ -244,6 +247,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         if (!archiveFor || !canManage || saving) return;
         if (!shared) return m.archiveRate.mutate(archiveFor.id, { onSuccess: () => setArchiveFor(null), onError: (e) => { setArchiveFor(null); fail(e); } });
         stage('rate:' + archiveFor.id, {
+          interval: { kind: 'rate', subject: rateSubject(archiveFor), from: archiveFor.effectiveFrom, to: archiveFor.effectiveTo },
           label: [t('labourCost.archiveRate', 'Archive rate'), className(archiveFor.classId), archiveFor.effectiveFrom].join(' · '),
           current: state => state.enabled && state.rates.some(r => JSON.stringify(r) === JSON.stringify(archiveFor)),
           write: () => m.applyInterval.mutateAsync({ kind: 'rate', action: 'archive', row: archiveFor, observed }),

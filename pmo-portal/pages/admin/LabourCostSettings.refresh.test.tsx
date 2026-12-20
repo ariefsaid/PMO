@@ -11,7 +11,7 @@ const repo = vi.hoisted(() => ({
   enabled: async () => true, classes: vi.fn(), assignments: async () => [],
   rates: async () => [{ id: 'r', subjectKind: 'role', roleKey: 'Engineer', classId: 'direct',
     amount: '100', basis: 'hourly', effectiveFrom: '2026-01-01', effectiveTo: null }],
-  archiveRate: vi.fn(), archiveClass: vi.fn(),
+  archiveRate: vi.fn(), archiveClass: vi.fn(), applyIfCurrent: vi.fn(), applyInterval: vi.fn(),
 }));
 vi.mock('@/src/lib/repositories/labourCost', () => ({ labourCostRepository: repo }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org' } }) }));
@@ -22,6 +22,8 @@ const guard = { id: 'guard', name: 'Guard', code: 'guard', archivedAt: null };
 beforeEach(() => {
   vi.clearAllMocks();
   repo.classes.mockResolvedValue([guard]);
+  repo.applyIfCurrent.mockImplementation(({ before, archived }: { before: { id: string }; archived: boolean }) => repo.archiveClass({ id: before.id, archived }));
+  repo.applyInterval.mockImplementation(({ row }: { row: { id: string } }) => repo.archiveRate(row.id));
 });
 
 async function stageBoth() {
@@ -71,4 +73,44 @@ it('identifies the unsaved changes when preflight fails and permits a fresh retr
   await save();
   await waitFor(() => expect(repo.archiveRate).toHaveBeenCalledTimes(1));
   expect(repo.archiveClass).toHaveBeenCalledTimes(1);
+});
+
+it('refreshes a conflicting class before undo and reopening', async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><SettingsSaveProvider administration>
+    <LabourCostSettings /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></MemoryRouter></QueryClientProvider>);
+  await user.click(await screen.findByRole('button', { name: 'Archive Guard' }));
+  repo.applyIfCurrent.mockImplementationOnce(async () => {
+    repo.classes.mockResolvedValue([{ ...guard, name: 'Updated Guard' }]);
+    throw Object.assign(new Error('changed'), { code: '40001' });
+  });
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText(/This row changed/);
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('button', { name: 'Rename Updated Guard' })).toBeEnabled();
+});
+
+it('keeps the conflicting proposal through a failed refresh and allows retry before reopening', async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><SettingsSaveProvider administration>
+    <LabourCostSettings /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></MemoryRouter></QueryClientProvider>);
+  await user.click(await screen.findByRole('button', { name: 'Archive Guard' }));
+  repo.applyIfCurrent.mockImplementationOnce(async () => {
+    repo.classes.mockRejectedValue(new Error('Offline'));
+    throw Object.assign(new Error('changed'), { code: '40001' });
+  });
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText(/This row changed/);
+  expect(screen.getByText('Archive Guard')).toBeVisible();
+  repo.classes.mockResolvedValue([{ ...guard, name: 'Updated Guard' }]);
+  await user.click(await screen.findByRole('button', { name: 'Retry' }));
+  await screen.findByRole('button', { name: 'Rename Updated Guard' });
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  await user.click(screen.getByRole('button', { name: 'Rename Updated Guard' }));
+  expect(within(screen.getByRole('dialog')).getByLabelText(/Name/)).toHaveValue('Updated Guard');
 });

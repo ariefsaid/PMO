@@ -80,6 +80,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
       onSave={async (input, name) => {
         if (!canManage || draft?.saving) return;
         if (shared) draft.stage('new-assignment', {
+          interval: { kind: 'assignment', subject: input.workerId, from: input.effectiveFrom, to: input.effectiveTo },
           requiresClass: input.classId,
           label: [t('labourCost.assignments.add', 'Assign a class'), name, className(input.classId), input.effectiveFrom].join(' · '),
           current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
@@ -99,6 +100,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
       onSubmit={(e) => { e.preventDefault(); if (!endFor || !endDate || !canManage || draft?.saving) return;
         if (shared) {
           draft.stage('assignment:' + endFor.id, {
+            interval: { kind: 'assignment', subject: endFor.workerId, from: endFor.effectiveFrom, to: endFor.effectiveTo && endDate > endFor.effectiveTo ? endDate : endFor.effectiveTo },
             label: [t('labourCost.end', 'End'), endFor.workerName, endDate].join(' · '),
             current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(endFor)),
             write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'end', row: endFor, endDate, observed }), describeError,
@@ -116,6 +118,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
         if (!archiveFor || !canManage || draft?.saving) return;
         if (!shared) return m.archiveAssignment.mutate(archiveFor.id, { onSuccess: () => setArchiveFor(null), onError: (e) => { setArchiveFor(null); fail(e); } });
         draft.stage('assignment:' + archiveFor.id, {
+          interval: { kind: 'assignment', subject: archiveFor.workerId, from: archiveFor.effectiveFrom, to: archiveFor.effectiveTo },
           label: [t('labourCost.assignments.archiveConfirm', 'Archive class'), archiveFor.workerName, archiveFor.effectiveFrom].join(' · '),
           current: state => state.enabled && state.assignments.some(row => JSON.stringify(row) === JSON.stringify(archiveFor)),
           write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'archive', row: archiveFor, observed }), describeError,

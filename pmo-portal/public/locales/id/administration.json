@@ -1,5 +1,6 @@
 {
   "labourVerifyFailed": "Perubahan ini tidak dapat diverifikasi. Muat ulang pengaturan sebelum menyimpan.",
+  "labourIntervalOverlap": "Perubahan ini tumpang tindih. Urungkan satu perubahan, simpan perubahan lainnya, lalu buka kembali dan masukkan lagi.",
   "labourConflict": "Batalkan pengarsipan atau tarif atau penugasan baru untuk kelas tersebut.",
   "applyLabourChange": "Terapkan perubahan",
   "allSettings": {
