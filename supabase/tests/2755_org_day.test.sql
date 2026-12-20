@@ -3,7 +3,7 @@
 -- transaction so the test clock shadows pg_catalog.now(). CURRENT_DATE stays the UTC day.
 begin;
 create extension if not exists pgtap;
-select plan(28);
+select plan(43);
 set local timezone = 'UTC';
 create function public.now() returns timestamptz language sql stable as $$
   select (date_trunc('day', transaction_timestamp() at time zone 'UTC') at time zone 'UTC') + interval '1 hour'
@@ -118,6 +118,17 @@ select is((select sum(amount::numeric) from public.work_order_cost_amounts('2730
 select is(((public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-01')->'rows'->0->>'ac')::numeric), 30::numeric, 'first day includes only first claim line');
 select is(((public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-02')->'rows'->0->>'ac')::numeric), 100::numeric, 'second day includes both claim lines');
 reset role;
+insert into public.labour_cost_settings (org_id, enabled) values ('27300000-0000-0000-0000-00000000000a', true)
+  on conflict (org_id) do update set enabled = true;
+insert into public.idle_cost_settings (org_id, enabled) values ('27300000-0000-0000-0000-00000000000a', true)
+  on conflict (org_id) do update set enabled = true;
+set local role authenticated;
+create temp table bundle_expected as select
+  (select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb) from public.work_order_cost_amounts('27300000-0000-0000-0000-0000000000d1') c) as costs,
+  (select coalesce(jsonb_agg(to_jsonb(i) order by i.work_order_id, i.reason_label, i.reason_id), '[]'::jsonb) from public.work_order_idle_cost('27300000-0000-0000-0000-0000000000d1') i) as idle,
+  public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-02') as performance;
+grant select on bundle_expected to authenticated;
+reset role;
 -- Instrument only this rolled-back fixture: the replacement delegates to the real reader and counts each invocation.
 create temporary sequence cost_read_invocations;
 alter function public.work_order_cost_amounts(uuid) rename to work_order_cost_amounts_3021_test_original;
@@ -127,8 +138,16 @@ returns table(source text, record_id uuid, project_id uuid, work_order_id uuid, 
   quantity_unit text, person_id uuid, labour_class_id uuid)
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
+  if current_setting('test.fail_cost', true) = 'yes' then
+    raise exception 'synthetic cost failure' using errcode = 'XX001', detail = 'fixture-detail', hint = 'fixture-hint';
+  end if;
   perform nextval('pg_temp.cost_read_invocations');
   return query select * from public.work_order_cost_amounts_3021_test_original(p_project_id);
+  if current_setting('test.bulk_cost', true) = 'yes' then
+    return query select 'purchase_request'::text, md5(g::text)::uuid, p_project_id, null::uuid, null::uuid,
+      null::date, null::text, 'IDR'::text, '1.00'::text, 'commitment'::text, null::numeric,
+      null::text, null::uuid, null::uuid from generate_series(1, 1001) g;
+  end if;
 end $$;
 -- Recompile after the rename so the function resolves the instrumented name.
 do $$ begin execute pg_get_functiondef('public.get_work_order_performance(uuid,date)'::regprocedure); end $$;
@@ -137,4 +156,33 @@ select is(((public.get_work_order_performance('27300000-0000-0000-0000-000000000
 reset role;
 select is((select is_called from pg_temp.cost_read_invocations), true, 'performance invoked the project cost reader');
 select is((select last_value from pg_temp.cost_read_invocations), 1::bigint, 'performance computes the project cost once even with dated expense lines');
+select setval('pg_temp.cost_read_invocations', 1, false);
+set local role authenticated;
+create temp table bundle_actual as select public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true, '2026-01-02') as payload;
+grant select on bundle_actual to authenticated;
+select is((select payload->'costAmounts'->'data' from bundle_actual), (select costs from bundle_expected), 'bundle cost rows equal the independent cost reader');
+select is((select payload->'idleCost'->'data' from bundle_actual), (select idle from bundle_expected), 'bundle idle result equals the independent idle reader');
+select is((select payload->'performance'->'data' from bundle_actual), (select performance from bundle_expected), 'bundle performance equals the independent performance reader');
+reset role;
+select is((select is_called from pg_temp.cost_read_invocations), true, 'bundle calls the gated cost reader');
+select is((select last_value from pg_temp.cost_read_invocations), 1::bigint, 'bundle calculates the project cost once with both sections enabled');
+select set_config('test.bulk_cost', 'yes', true);
+set local role authenticated;
+select ok(jsonb_array_length(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', false, false)->'costAmounts'->'data') > 1000, 'bundle returns every cost row beyond the PostgREST page limit');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', false, false)->'idleCost'->>'skipped', 'true', 'bundle can skip idle without exposing data');
+select set_config('test.bulk_cost', '', true);
+select set_config('test.fail_cost', 'yes', true);
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'costAmounts'->'error'->>'code', 'XX001', 'bundle keeps the cost source error');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'idleCost'->'error'->>'code', 'XX001', 'enabled idle receives the original cost error');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'performance'->'error'->>'code', 'XX001', 'enabled performance receives the original cost error');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'costAmounts'->'error'->>'details', 'fixture-detail', 'bundle preserves the source error detail');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'idleCost'->'error'->>'details', 'fixture-detail', 'idle preserves the source error detail');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'performance'->'error'->>'hint', 'fixture-hint', 'performance preserves the source error hint');
+reset role;
+update public.organizations set performance_indices_enabled = false where id = '27300000-0000-0000-0000-00000000000a';
+update public.idle_cost_settings set enabled = false where org_id = '27300000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'performance'->'data', '{"enabled": false}'::jsonb, 'disabled performance stays off even when the cost read fails');
+select is(public.work_order_cost_tab_bundle('27300000-0000-0000-0000-0000000000d1', true, true)->'idleCost'->'data', '[]'::jsonb, 'disabled idle stays empty even when the cost read fails');
+reset role;
 select * from finish(); rollback;
