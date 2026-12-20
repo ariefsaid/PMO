@@ -154,3 +154,24 @@ it('passes zero to the server and shows its refusal', async () => {
   expect(h.mutateAsync).toHaveBeenCalledWith(0);
   expect(await screen.findByText('Monthly capacity must be greater than zero.')).toBeInTheDocument();
 });
+
+it('stages clearing and typed amounts, and preserves a failed change for retry', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const user = userEvent.setup();
+  render(<ToastProvider><SettingsSaveProvider><OrgWorkInHandCapacity /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+  const input = screen.getByLabelText('Monthly capacity (IDR)');
+  await user.click(screen.getByRole('button', { name: 'Clear capacity' }));
+  expect(h.mutateAsync).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(input).toHaveValue('2500000');
+  await user.clear(input);
+  await user.type(input, '3000000{Enter}');
+  expect(h.mutateAsync).not.toHaveBeenCalled();
+  h.mutateAsync.mockRejectedValueOnce(new Error('Capacity refused'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Capacity refused')).toBeInTheDocument();
+  expect(input).toHaveValue('3000000');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(h.mutateAsync).toHaveBeenCalledTimes(2);
+  expect(h.mutateAsync).toHaveBeenLastCalledWith(3000000);
+});

@@ -23,12 +23,14 @@ test('AC-WCO-040 Admin assigns material close-out and the Material Coordinator a
   try {
     ok('initial template', await admin.rpc('set_closeout_checklist', { p_items: [{ name: run, required: true }] }));
     await signIn(page, 'admin@acme.test');
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#projects-work-orders');
     const editor = page.getByRole('region', { name: 'Close-out checklist', exact: true });
     await expect(editor.getByText('Without an owner job role, only an Admin, Finance, or the project manager can complete this item.')).toBeVisible();
     await editor.getByLabel('Owner job role').selectOption('material_coordinator');
-    await editor.getByRole('button', { name: 'Save checklist', exact: true }).click();
-    await expect(page.getByText('Close-out checklist saved', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(editor.getByLabel('Owner job role')).toHaveValue('material_coordinator');
     projectId = await ownProject(svc, run, need('manager', await svc.from('profiles').select('id').eq('email', 'pm@acme.test').single()).id);
     woId = need('draft work order', await svc.from('work_orders').insert({ org_id: ORG_ID, project_id: projectId, title: run, status: 'Draft', order_value: 100, currency: 'USD', tax_treatment: 'exclusive', tax_amount: 0 }).select('id').single()).id;
     ok('issue snapshot', await svc.from('work_orders').update({ status: 'Issued', issued_at: new Date().toISOString(), wo_number: run }).eq('id', woId));

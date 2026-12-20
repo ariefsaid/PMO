@@ -1,6 +1,6 @@
 /**
  * #1983 — Projects filter builder: apply, remove and the URL round-trip. A chip is a working-set key in
- * the URL (shareable; Back and a reload rebuild the same chips); the list, "Showing x of y" and Clear all
+ * the URL (shareable; Back and a reload rebuild the same chips); the list, the matching project count and Clear all
  * follow it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -109,14 +109,14 @@ describe('#1983 Projects filter builder', () => {
     roleBox.value = 'Admin';
   });
 
-  it('applying a status chip narrows the list, writes the URL and keeps "Showing x of y" right', async () => {
+  it('applying a status chip narrows the list, writes the URL and keeps the matching project count right', async () => {
     const user = userEvent.setup();
     renderAt();
     expect(rows()).toHaveLength(3);
     await addBuilderFilter(user, 'Status', { operator: 'is any of', value: 'On Hold' });
     expect(rows()).toEqual(['Gamma Works']);
     expect(search()).toContain('status=On+Hold');
-    expect(screen.getByText(/Showing 1 of 3/)).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 projects')).toBeVisible();
   });
 
   it('an amount range (contract value is at least) narrows the list and round-trips through the URL', async () => {

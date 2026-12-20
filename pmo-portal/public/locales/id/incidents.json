@@ -13,6 +13,9 @@
     "severity": "Kelompokkan menurut: Keparahan",
     "assignee": "Kelompokkan menurut: Penanggung jawab"
   },
+  "views": {
+    "all": "Semua insiden"
+  },
   "title": "Insiden",
   "file": "Laporkan insiden",
   "edit": "Ubah insiden",
@@ -52,7 +55,7 @@
     "noMatchSub": "Coba status lain atau hapus pencarian."
   },
   "groupBy": {
-    "label": "Kelompokkan berdasarkan",
+    "label": "Kelompokkan menurut",
     "none": "Tidak ada",
     "workOrder": "SPK",
     "noWorkOrder": "Tanpa SPK",
@@ -271,7 +274,7 @@
     },
     "group": {
       "label": "Kelompokkan menurut",
-      "status": "Kelompok: Status"
+      "status": "Kelompokkan menurut: Status"
     }
   },
   "rootCause": {

@@ -131,8 +131,8 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
 
     const input = capacitySection.getByLabel(`Monthly capacity (${orgCurrency})`);
     await input.fill('5000000');
-    await capacitySection.getByRole('button', { name: 'Save capacity' }).click();
-    await expect(visibleToast(page, 'Monthly work capacity saved')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(visibleToast(page, 'Changes saved')).toBeVisible();
 
     // 4. Executive verifies exact org-currency months and labelled un-converted other currency across Dashboard and Projects.
     await signIn(page, 'exec@acme.test');

@@ -92,6 +92,7 @@
     "title": "Jurnal",
     "export": "Ekspor",
     "period": "Periode",
+    "groupBy": "Kelompokkan menurut",
     "groupNone": "Tidak ada",
     "other": "Lainnya",
     "to": "Sampai",

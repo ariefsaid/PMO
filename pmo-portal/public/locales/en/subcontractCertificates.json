@@ -1,5 +1,14 @@
 {
   "loadedCount": "{{count}} certificates loaded, more available",
+  "groupBy": "Group by",
+  "group": {
+    "none": "Group: None",
+    "status": "Group: Status",
+    "vendor": "Group: Subcontractor"
+  },
+  "views": {
+    "all": "All certificates"
+  },
   "actions": {
     "acceptance": "Prepare acceptance",
     "approve": "Approve",
