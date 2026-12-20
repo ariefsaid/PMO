@@ -37,6 +37,7 @@ const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   users: 'access', people: 'access', 'document-types': 'access',
   'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
   'purchase-types': 'purchasing', 'material-requests': 'purchasing',
+  'stock-receiving': 'stock', 'stock-transfers': 'stock',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
@@ -62,7 +63,6 @@ const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string
   { group: 'finance', path: ORG_SETTINGS.billingPlan.route, label: t('administration:adminShell.workLinks.billingPlan', 'Billing target and currency') },
   { group: 'finance', path: ORG_SETTINGS.billingSteps.route, label: t('administration:adminShell.workLinks.billingSteps', 'Billing steps') },
   // Temporary destinations until the purchasing, stock and equipment settings move.
-  { group: 'stock', path: '/stock/setup', label: t('administration:adminShell.workLinks.stockTransfers', 'Stock transfers and reservations') },
 ];
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {

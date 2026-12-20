@@ -1474,6 +1474,13 @@
     "erp": "Pengaturan ini tersedia untuk organisasi yang menggunakan biaya pembayaran PMO."
   },
   "documentTypesNav": "Jenis dokumen",
+  "stockTransfers": {
+    "title": "Transfer dan reservasi stok"
+  },
+  "stockReceiving": {
+    "title": "Penerimaan berdasarkan pesanan",
+    "readOnly": "Hanya Admin yang dapat mengubah ini."
+  },
   "adminShell": {
     "navGroups": {
       "access": "Orang dan akses",

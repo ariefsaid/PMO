@@ -9,7 +9,7 @@ test('admin finds the nine Administration groups and their destinations', async 
   for (const group of ['People and access', 'Finance', 'Purchasing', 'Stock', 'Projects and sites', 'Equipment', 'General', 'Connections', 'Plan']) {
     await expect(nav.getByText(group, { exact: true })).toBeVisible();
   }
-  for (const [name, path] of [['Work order import and opening balances', '/administration/setup-workflows'], ['Purchase types', '/administration/purchase-types'], ['Material requests', '/administration/material-requests'], ['Stock transfers and reservations', '/stock/setup'], ['Monthly equipment plan', '/administration/equipment-plan'], ['Equipment targets', '/administration/equipment-targets']]) {
+  for (const [name, path] of [['Work order import and opening balances', '/administration/setup-workflows'], ['Purchase types', '/administration/purchase-types'], ['Material requests', '/administration/material-requests'], ['Stock transfers and reservations', '/administration/stock-transfers'], ['Monthly equipment plan', '/administration/equipment-plan'], ['Equipment targets', '/administration/equipment-targets']]) {
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', path);
   }
   for (const [name, id] of [['Tax and fiscal year', 'accounting-tax'], ['Approvals and checks', 'accounting-approvals'], ['Purchase orders', 'accounting-orders'], ['Costs and account mapping', 'accounting-posting'], ['Numbering and project lists', 'projects-numbering'], ['Daily site reports', 'projects-site'], ['Work orders', 'projects-work-orders'], ['Issues', 'projects-issues']]) {

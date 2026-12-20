@@ -70,6 +70,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Purchase types',
   'Material requests',
   'Stock transfers and reservations',
+  'Order-based receiving',
   'Monthly equipment plan',
   'Equipment targets',
   'Task templates', // #3194: an Admin-only setup destination

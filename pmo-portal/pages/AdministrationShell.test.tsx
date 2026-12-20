@@ -204,6 +204,8 @@ vi.mock('./admin/OrgVendorTaxAccounts', () => ({ default: () => <h2 id="vendor-t
 vi.mock('./admin/OrgDownPaymentItem', () => ({ default: () => <h2 id="down-payment-item-heading" tabIndex={-1}>Down payments</h2> }));
 vi.mock('./admin/panels/SetupWorkflows', () => ({ default: () => <div data-testid="administration-panel-setup-workflows" /> }));
 vi.mock('./admin/panels/PurchaseTypes', () => ({ default: () => <div data-testid="administration-panel-purchase-types" /> }));
+vi.mock('./admin/panels/StockReceiving', () => ({ default: () => <div data-testid="administration-panel-stock-receiving" /> }));
+vi.mock('./admin/panels/StockTransfers', () => ({ default: () => <div data-testid="administration-panel-stock-transfers" /> }));
 vi.mock('./admin/panels/MaterialRequests', () => ({ default: () => <div data-testid="administration-panel-material-requests" /> }));
 vi.mock('./admin/OrgProcurementGates', () => ({ default: () => <h2 id="procurement-gates-heading" tabIndex={-1}>Purchase rules</h2> }));
 vi.mock('./admin/BudgetAccountMap', () => ({ default: () => {
@@ -638,7 +640,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
       '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
-      '/administration/purchase-types', '/administration/material-requests', '/stock/setup',
+      '/administration/purchase-types', '/administration/material-requests', '/administration/stock-transfers', '/administration/stock-receiving',
       '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
@@ -732,6 +734,8 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'setup-workflows', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'purchase-types', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'stock-receiving', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'stock-transfers', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-targets', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
