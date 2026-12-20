@@ -1,3 +1,4 @@
+import { IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -39,7 +40,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
     cancelPayment: { mutateAsync: vi.fn(), isPending: false },
     applyReceipt: { mutateAsync: vi.fn(), isPending: false },
     unapplyAllocation: { mutateAsync: vi.fn(), isPending: false },
-    pendingPush: { status: 'idle', lastError: null, lastPushAt: null },
+    pendingPush: IDLE_PENDING_PUSH,
   }),
 }));
 vi.mock('@/src/hooks/useReceivablesPagePosition', () => ({
@@ -355,7 +356,7 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <BahasaProvider locale="id">
           <IncomingPaymentFormModal
-            pendingPush={{ status: 'idle', lastError: null, lastPushAt: null }}
+            pendingPush={IDLE_PENDING_PUSH}
             native
             onClose={vi.fn()}
             onCreate={vi.fn()}
@@ -374,7 +375,7 @@ describe('E12-REQ-06..09: Receivables Indonesian glossary and client-first payme
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <BahasaProvider locale="id">
           <SalesInvoiceFormModal
-            pendingPush={{ status: 'idle', lastError: null, lastPushAt: null }}
+            pendingPush={IDLE_PENDING_PUSH}
             native
             onClose={vi.fn()}
             onCreate={vi.fn()}
