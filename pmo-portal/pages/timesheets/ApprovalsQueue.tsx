@@ -383,7 +383,7 @@ export const ApprovalsQueue: React.FC = () => {
                     </Button>
                   }
                 >
-                  {selecting && canSelect && (
+                  {canSelect && (
                     <Checkbox
                       checked={selected.has(sheet.id)}
                       onChange={() => bulk.toggleSelected(sheet.id)}

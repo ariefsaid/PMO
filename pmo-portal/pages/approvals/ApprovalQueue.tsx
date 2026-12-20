@@ -89,7 +89,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     </SelectableTile>
   );
 
-  if (item.payload.kind === 'procurement' && procurementBulk?.selecting && procurementBulk.approvableIds.has(item.payload.row.id)) {
+  if (item.payload.kind === 'procurement' && procurementBulk && procurementBulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
       <div className="flex items-center gap-2">
@@ -104,7 +104,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
     );
   }
 
-  if (item.payload.kind === 'timesheets' && bulk?.selecting && bulk.approvableIds.has(item.payload.row.id)) {
+  if (item.payload.kind === 'timesheets' && bulk && bulk.approvableIds.has(item.payload.row.id)) {
     const row = item.payload.row;
     return (
       <div className="flex items-center gap-2">
