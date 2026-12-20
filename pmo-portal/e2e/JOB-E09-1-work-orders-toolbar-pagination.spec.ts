@@ -1,0 +1,63 @@
+// @e2e-isolation: self-isolated — owns a PM project and 55 issued work orders, removed in finally.
+// JOB-E09-1 (story 9.1) — a Project Manager filters the work-order list, sees the matching-of-total count in the one
+// toolbar row, changes the page size (25 default, 25/50/100 offered), opens page two and reloads: the page number,
+// page size and filter stay in the address and the same filtered page returns.
+import { test, expect } from '@playwright/test';
+import { signIn } from './helpers';
+import { cleanupAll, ok, ORG_ID, ownProject, PM_ID, runId, serviceClient } from './support/jobFixtures';
+
+test.setTimeout(120_000);
+
+test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the page in the address', async ({ page }) => {
+  const admin = serviceClient('JOB-E09-1');
+  const suffix = runId('E09');
+  const total = 55;
+  const projectId = await ownProject(admin, suffix, PM_ID);
+  try {
+    const seeded = Array.from({ length: total }, (_, i) => ({
+      org_id: ORG_ID, project_id: projectId, title: `Toolbar journey ${suffix} ${i + 1}`,
+      status: 'Issued', wo_number: `WO-${suffix}-${i + 1}`, issued_at: new Date().toISOString(),
+      order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
+    }));
+    ok('toolbar orders', await admin.from('work_orders').insert(seeded));
+    await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
+    // Filter to this run's rows: the search box is in the one toolbar row, beside the chips and the count.
+    await page.getByRole('searchbox', { name: 'Search by number, title or project' }).fill(suffix);
+    const count = page.getByTestId('list-page-count');
+    await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
+    // The pager offers 25 by default, with 25, 50 and 100 only.
+    const pageSize = page.getByRole('combobox', { name: 'Rows per page' });
+    await expect(pageSize).toHaveValue('25');
+    await expect(pageSize.locator('option')).toHaveCount(3);
+    // Change the page size: it lands in the address and the rows follow it.
+    await pageSize.selectOption('50');
+    await expect(page).toHaveURL(/pageSize=50/);
+    const orders = page.getByRole('row').filter({ hasText: 'WO-' + suffix + '-' });
+    await expect(orders).toHaveCount(50);
+    const numbers = async () => (await orders.allTextContents()).map((text) => {
+      const number = text.match(new RegExp('WO-' + suffix + '-[0-9]+'))?.[0];
+      if (!number) throw new Error('Work order number missing from filtered row');
+      return number;
+    });
+    // Equal sort keys can be ordered by ID, independently of insertion order.
+    const first = await numbers();
+    // Open page two: the number stays in the address beside the filter.
+    await page.getByRole('button', { name: 'Page 2' }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === suffix && url.searchParams.get('page') === '2' && url.searchParams.get('pageSize') === '50');
+    await expect(orders).toHaveCount(total - 50);
+    const second = await numbers();
+    expect([...first, ...second].sort()).toEqual(seeded.map((row) => row.wo_number).sort());
+    // Reload: the same filtered page returns, count unchanged, page size still 50.
+    await page.reload();
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === suffix && url.searchParams.get('page') === '2' && url.searchParams.get('pageSize') === '50');
+    await expect(orders).toHaveCount(total - 50);
+    expect(await numbers()).toEqual(second);
+    await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
+    await expect(pageSize).toHaveValue('50');
+  } finally {
+    await cleanupAll(admin, [
+      ['work_orders', 'project_id', [projectId]],
+      ['projects', 'id', [projectId]],
+    ]);
+  }
+});

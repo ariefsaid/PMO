@@ -22,7 +22,7 @@ import { DateField } from '@/src/components/blocks/fields';
 /** S-12 (RF-060): before a NEW draft exists, say plainly when it will not reach accounting. PMO-only capture
  *  stays available; this is display only — it never blocks, switches posting on, or re-queues older claims. */
 export const PostingReadinessNote: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims']);
   const { state } = useExpensePostingReadiness();
   if (state === 'checking' || state === 'ready') return null;
   const message = state === 'unavailable'
@@ -96,7 +96,7 @@ export interface ExpenseClaimFormModalProps {
 export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
   kind, advanceOptions, advanceLoad, advanceSearch, categoryPrecedents = [], captureRecovery = null, initial, onClose, onOpenSavedDraft, onSubmit,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims']);
   const [pickedAdvance, setPickedAdvance] = useState<ComboboxOption | null>(null);
   const loadAdvances = useCallback(async () => advanceOptions, [advanceOptions]);
   const validate = useMemo(
@@ -224,7 +224,7 @@ export const ExpenseClaimFormModal: React.FC<ExpenseClaimFormModalProps> = ({
   const title = initial
     ? t('expenses.form.editTitle', 'Edit details')
     : kind === 'advance'
-      ? t('expenses.form.advanceTitle', 'Request a cash advance')
+      ? t('expenseClaims:new.advanceTitle', 'Request a cash advance')
       : t('expenses.form.claimTitle', 'New expense claim');
 
   return (

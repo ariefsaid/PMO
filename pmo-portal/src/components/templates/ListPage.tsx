@@ -192,6 +192,11 @@ export interface ListPageProps {
   columnsConfig?: ListColumnsConfig;
   /** "Showing n of N" count at the right edge of the toolbar. */
   showing?: ListShowingConfig;
+  /**
+   * The list count placed at the right end of the toolbar row (right-aligned in the narrow
+   * toolbar) instead of the header count line and footer count line, which are then suppressed.
+   */
+  toolbarCount?: React.ReactNode;
   /** Optional bulk-action bar rendered between the toolbar and the body. */
   bulkBar?: React.ReactNode;
   /** Optional bottom pager for non-table layouts (DataTable renders its own when passed directly). */
@@ -297,6 +302,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   groupConfig,
   columnsConfig,
   showing,
+  toolbarCount,
   bulkBar,
   pagination,
   paginationTotal,
@@ -352,7 +358,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const isAssembled = Boolean(
     layouts || exportImport || embeddedExportToHeader || headerSecondaryActions || summary
-    || searchConfig || viewsConfig || filterBuilder || filterBuilderPending || groupConfig || columnsConfig || showing,
+    || searchConfig || viewsConfig || filterBuilder || filterBuilderPending || groupConfig || columnsConfig || showing || toolbarCount != null,
   );
 
   const isWideAssembled = useIsDesktop(toolbarBreakpoint);
@@ -424,7 +430,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   // --- Assembled toolbar (desktop & narrow) ---
   const hasAssembledToolbar = Boolean(
-    searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns
+    searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
     || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
@@ -588,7 +594,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       const inlineTabs = viewsConfig && viewsConfig.options.length <= 3
         && (viewsConfig.semantics === 'tabs' || viewsConfig.semantics === 'toggle');
       const optionsBySearch = Boolean(searchConfig && inlineTabs && hasOptions);
-      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig);
+      const hasControlRow = Boolean(searchConfig || filterBuilder || filterBuilderPending || optionsMenu || viewsConfig || toolbarCount != null);
       return (
         <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col">
@@ -603,6 +609,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
                   {renderViewPills(viewsConfig.options.length > 3)}
                 </div>}
+                {toolbarCount != null && <span data-testid="list-page-count" className={cn('shrink-0 text-control text-muted-foreground tabular-nums', !optionsMenu && 'ms-auto')}>{toolbarCount}</span>}
                 {!optionsBySearch && optionsMenu}
               </Toolbar>
             )}
@@ -613,7 +620,7 @@ export const ListPage: React.FC<ListPageProps> = ({
     }
 
     const hasControls = Boolean(
-      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu),
+      viewsConfig || searchConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || layoutSwitch || toolbarCount != null || (hideHeader && !parentExportTarget && exportImportMenu),
     );
     return (
       <div data-testid="list-page-toolbar">
@@ -633,7 +640,12 @@ export const ListPage: React.FC<ListPageProps> = ({
               {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
               {/* An embedded list without a parent header target keeps its export menu here. */}
               {hideHeader && !parentExportTarget && exportImportMenu}
-              {layoutSwitch && <div className="ms-auto shrink-0">{layoutSwitch}</div>}
+              {(layoutSwitch || toolbarCount != null) && (
+                <div className="ms-auto flex shrink-0 items-center gap-x-2">
+                  {layoutSwitch}
+                  {toolbarCount != null && <span data-testid="list-page-count" className="text-control text-muted-foreground tabular-nums">{toolbarCount}</span>}
+                </div>
+              )}
             </div>
           </Toolbar>
         )}
@@ -722,7 +734,9 @@ export const ListPage: React.FC<ListPageProps> = ({
   const hasPager = Boolean(pagination && paginationTotal !== undefined);
   // The footer always reads "Showing x of y" when the counts are known; a pager already states its own range.
   const distinctShowingTotal = hasPager && showing && showing.total !== paginationTotal;
-  const showingFooterText = (!hasPager || distinctShowingTotal) && (tableFooters === 0 || Boolean(showing && showing.shown !== showing.total) || (count !== undefined && total !== undefined && count !== total)) && (showing ? showing.shown > 0 : count !== 0) ? showingText
+  // A count placed in the toolbar replaces the header and footer count lines, so they do not repeat it.
+  const showingFooterText = toolbarCount != null ? null
+    : (!hasPager || distinctShowingTotal) && (tableFooters === 0 || Boolean(showing && showing.shown !== showing.total) || (count !== undefined && total !== undefined && count !== total)) && (showing ? showing.shown > 0 : count !== 0) ? showingText
     ?? (count !== undefined && total !== undefined
       ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
       : null) : null;
@@ -735,6 +749,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
   const headerCount = resultsPending
     ? <span role="status">{t('ui:listPage.updatingResults', 'Updating results…')}</span>
+    : toolbarCount != null ? undefined
     : countLine ?? (count === undefined || !extractNodeText(title) ? undefined
       : count === 1 ? t('ui:listPage.singleResult', '1 result')
       : searchConfig?.value.trim() && searchConfig.resultCount === count

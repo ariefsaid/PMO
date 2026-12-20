@@ -47,7 +47,7 @@ const WhenNear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 };
 
 const ExpenseClaimDetail: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'expenseClaims']);
   const { claimId } = useParams<{ claimId: string }>();
   const navigate = useNavigate();
   const userId = useAuth().currentUser?.id ?? null;

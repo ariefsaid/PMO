@@ -14,14 +14,14 @@ import i18next from 'i18next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, listPending: false, listError: false, exceptionPending: false, exceptionError: false, costPending: false, detailsEnabled: [] as boolean[], retryFigures: vi.fn(), choices: {} as Record<string, unknown>, refetchChoices: vi.fn() }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], modalLoads: 0, filterLoads: 0, listPending: false, listError: false, exceptionPending: false, exceptionError: false, costPending: false, billingError: false, permission: true, detailsEnabled: [] as boolean[], retryFigures: vi.fn(), choices: {} as Record<string, unknown>, refetchChoices: vi.fn() }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
   useWorkOrderDashboard: (_project: unknown, _cost: unknown, enabled: boolean) => (h.detailsEnabled.push(enabled), {
     rows: h.rows, disciplines: [{ id: 'd1', name: 'Civil' }], isPending: h.listPending, isError: h.listError, refetch: vi.fn(),
     figuresPending: h.exceptionPending || h.costPending, exceptionPending: h.exceptionPending, costPending: h.costPending, exceptionError: h.exceptionError,
-    figuresError: false, retryFigures: h.retryFigures, canBilling: true, costState: 'shown',
+    billingError: h.billingError, figuresError: false, retryFigures: h.retryFigures, canBilling: true, costState: 'shown',
   }),
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
@@ -30,7 +30,7 @@ vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useWorkOrderAcceptances: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.permission !== false }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false, isFetching: false, refetch: h.refetchChoices, ...h.choices }) }));
@@ -69,6 +69,8 @@ beforeEach(() => {
   h.exceptionPending = false;
   h.exceptionError = false;
   h.costPending = false;
+  h.billingError = false;
+  h.permission = true;
   h.choices = {};
   h.refetchChoices = vi.fn();
   h.detailsEnabled = [];
@@ -130,7 +132,20 @@ describe('the SPK list on the block', () => {
     h.exceptionError = true;
     renderBoard('/work-orders?status=late');
     expect(screen.queryByText('No work order matches your search')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    await userEvent.click(screen.getAllByRole('button', { name: /retry/i })[0]);
+    expect(h.retryFigures).toHaveBeenCalledOnce();
+  });
+  it('keeps a failed strip cell its label, number-free, with a Retry that leaves the loaded rows in place (E09-REQ-27)', async () => {
+    h.exceptionError = true;
+    renderBoard();
+    const tile = screen.getByTestId('work-orders-tile-late');
+    expect(tile).toHaveTextContent('Late');
+    expect(tile).not.toHaveTextContent('—');
+    expect(within(tile).getByRole('alert')).toHaveTextContent(/could not be loaded/i);
+    // The healthy figure beside it keeps its number, and the rows stay on screen.
+    expect(screen.getByTestId('work-orders-tile-over')).toHaveTextContent(/^Over budget0/);
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    await userEvent.click(within(tile).getByRole('button', { name: /retry/i }));
     expect(h.retryFigures).toHaveBeenCalledOnce();
   });
   it('loads the new work order form when requested', async () => {
@@ -253,6 +268,109 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByText('Work 26')).toBeNull();
     await userEvent.click(within(pager).getByRole('button', { name: /next page/i }));
     expect(screen.getByText('Work 26')).toBeInTheDocument();
+  });
+
+  describe('the one-row toolbar with count and numbered pages (story 9.1)', () => {
+    // Two projects, so the Project chip (and its removable state) is on the toolbar row.
+    const manyRows = (n: number) => Array.from({ length: n }, (_, index) => index % 2
+      ? { ...row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'), project_id: 'p2', project_name: 'Tower B' }
+      : row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
+
+    it('keeps search, chips, group, columns and the count in one toolbar row, paging 25 rows by default (E09-REQ-01, E09-REQ-04)', async () => {
+      h.rows = manyRows(60);
+      renderBoard();
+      const toolbarRow = screen.getByTestId('work-orders-toolbar-row');
+      expect(within(toolbarRow).getByRole('searchbox', { name: 'Search by number, title or project' })).toBeInTheDocument();
+      expect(await within(toolbarRow).findByText('Work order filters ready')).toBeInTheDocument();
+      expect(within(toolbarRow).getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
+      expect(within(toolbarRow).getByRole('button', { name: /columns/i })).toBeInTheDocument();
+      expect(within(toolbarRow).getByTestId('list-page-count')).toHaveTextContent('60 work orders');
+      // No second count line under the title.
+      expect(screen.getAllByTestId('list-page-count')).toHaveLength(1);
+      expect(screen.getByText('Work 25')).toBeInTheDocument();
+      expect(screen.queryByText('Work 26')).toBeNull();
+      const sizeSelect = screen.getByRole('combobox', { name: 'Rows per page' });
+      expect(within(sizeSelect).getAllByRole('option').map((option) => option.textContent)).toEqual(['25', '50', '100']);
+    });
+
+    it('counts matching of total while a filter is active, and the total alone while the figure is unsettled (E09-REQ-02)', () => {
+      h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), { ...row('wo-2', 'Pump work', 'Issued'), project_id: 'p2', project_name: 'Tower B' }];
+      const { unmount } = renderBoard('/work-orders?project=p1');
+      expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2 work orders');
+      unmount();
+      h.exceptionPending = true;
+      renderBoard('/work-orders?status=late');
+      expect(screen.getByTestId('list-page-count')).toHaveTextContent('2 work orders');
+    });
+
+    it('moves the page into the address, and a reload on the same address returns the same page (E09-REQ-05)', async () => {
+      h.rows = manyRows(60);
+      const { unmount } = renderBoard();
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
+      expect(screen.getByText('Work 26')).toBeInTheDocument();
+      unmount();
+      renderBoard('/work-orders?page=2');
+      expect(screen.getByText('Work 26')).toBeInTheDocument();
+      expect(screen.queryByText('Work 25')).toBeNull();
+    });
+
+    it('offers the page size in the address, keeps it across a remount, and resets the page with it', async () => {
+      h.rows = manyRows(60);
+      const { unmount } = renderBoard();
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rows per page' }), '50');
+      expect(screen.getByTestId('route-search')).toHaveTextContent('pageSize=50');
+      expect(screen.getByText('Work 50')).toBeInTheDocument();
+      expect(screen.queryByText('Work 51')).toBeNull();
+      unmount();
+      renderBoard('/work-orders?pageSize=50');
+      expect(screen.getByText('Work 50')).toBeInTheDocument();
+      expect(screen.queryByText('Work 51')).toBeNull();
+    });
+
+    it('deletes the page from the address when a filter changes', async () => {
+      h.rows = manyRows(60);
+      renderBoard('/work-orders?page=3');
+      expect(screen.getByText('Work 51')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: 'Issued' }));
+      expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
+    });
+
+    it('keeps the chips and toolbar and offers Clear all filters when nothing matches (E09-REQ-25)', async () => {
+      h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), { ...row('wo-2', 'Pump work', 'Issued'), project_id: 'p2', project_name: 'Tower B' }];
+      renderBoard('/work-orders?q=zzz');
+      const toolbarRow = screen.getByTestId('work-orders-toolbar-row');
+      expect(await within(toolbarRow).findByText('Work order filters ready')).toBeInTheDocument();
+      expect(within(toolbarRow).getByTestId('list-page-count')).toHaveTextContent('0 of 2 work orders');
+      expect(screen.getByText('No work order matches your search')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
+      expect(screen.getByTestId('route-search')).not.toHaveTextContent('q=zzz');
+      expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    });
+
+    it('gates the empty list create action by the create permission (E09-REQ-26)', () => {
+      h.rows = [];
+      h.permission = false;
+      const { unmount } = renderBoard();
+      expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
+      unmount();
+      h.permission = true;
+      renderBoard();
+      expect(screen.getByText('You have no work orders yet')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'New work order' }).length).toBeGreaterThan(0);
+    });
+
+    it('renders failed billing figures as Retry cells while rows and exceptions stay loaded (E09-REQ-27)', async () => {
+      h.billingError = true;
+      renderBoard();
+      const summary = screen.getByTestId('list-page-summary');
+      expect(within(summary).getAllByText(/could not be loaded/i)).toHaveLength(3);
+      expect(screen.getByText('Bridge work')).toBeInTheDocument();
+      expect(screen.getByTestId('work-orders-tile-late')).toHaveTextContent('2');
+      await userEvent.click(within(summary).getAllByRole('button', { name: /retry/i })[0]);
+      expect(h.retryFigures).toHaveBeenCalledOnce();
+    });
   });
 });
 

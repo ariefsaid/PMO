@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { pickOption } from '@/src/test/pickCombobox';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import stockId from '@/public/locales/id/stock.json';
 import { AppError } from '@/src/lib/appError';
 import { StockDispatchError } from '@/src/lib/stockDispatchError';
 
@@ -58,7 +59,10 @@ const renderForm = (kind = 'issue', role: Role = 'Engineer', viewingAs: Role = r
   );
 };
 
-beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
+beforeAll(() => {
+  i18next.addResourceBundle('en', 'stock', stockEn, true, true);
+  i18next.addResourceBundle('id', 'stock', stockId, true, true);
+});
 beforeEach(() => {
   vi.clearAllMocks();
   orgFx.current = { data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() };
@@ -233,7 +237,7 @@ describe('StockMovementForm', () => {
     expect(cost.parentElement).toHaveTextContent('USD');
     expect(cost.parentElement).not.toHaveTextContent('IDR');
     await userEvent.type(cost, '5.125');
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalled());
     expect(documents.create.mock.calls[0][0].lines[0]).toMatchObject({ itemId: 'i1', quantity: '10', unitCost: '5.125' });
@@ -330,7 +334,7 @@ describe('StockMovementForm', () => {
     expect(await screen.findByTestId('client-material-1')).toHaveTextContent('Client material');
     expect(screen.queryByLabelText(/Unit cost/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Quantity/), '3');
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0].lines[0]).toMatchObject({ itemId: 'i1', quantity: '3', unitCost: '0' });
@@ -351,18 +355,18 @@ describe('StockMovementForm', () => {
   it('D4 receiving an item flagged for a quality check asks how many passed and how many were rejected, and posts only a check that adds up', async () => {
     await pickReceiptItem(true);
     expect(screen.getByLabelText(/^Passed/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     expect(await screen.findByText('Enter a number, zero or more (3 decimals at most).')).toBeInTheDocument();
     expect(documents.create).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText(/^Passed/), '8');
     await userEvent.type(screen.getByLabelText(/^Rejected/), '1');
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     expect(await screen.findByText('Passed and rejected must add up to the quantity received.')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Rejected/), '{backspace}2');
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     expect(await screen.findByText('Say why some is rejected.')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Why is some rejected/), 'cracked');
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     expect(await screen.findByText(/passed 8, rejected 2/)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
@@ -372,7 +376,7 @@ describe('StockMovementForm', () => {
   it('D4 an item that is not flagged is received as before, with no quality fields and no check on the line', async () => {
     await pickReceiptItem(false);
     expect(screen.queryByLabelText(/^Passed/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
     expect(documents.create.mock.calls[0][0].lines[0]).not.toHaveProperty('rejected');
@@ -388,7 +392,7 @@ describe('StockMovementForm', () => {
     master.listKeepers.mockResolvedValue([]);
     renderForm('receive');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Post receipt/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Receive items/ })).not.toBeInTheDocument();
   });
 
   it('AC-STK-032 error shows a retry, never a zero', async () => {
@@ -409,7 +413,8 @@ describe('StockMovementForm', () => {
     const lines = screen.getByTestId('stock-lines-region');
     expect(within(lines).getByTestId('liststate-loading')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /^Item/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Post receipt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items are still loading');
   });
 
   it('AC-NBR-033 (F) units failed: the header stays editable and the line editor shows the error with retry', async () => {
@@ -419,22 +424,29 @@ describe('StockMovementForm', () => {
     const lines = screen.getByTestId('stock-lines-region');
     expect(await within(lines).findByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Warehouse/)).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Post receipt' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Items could not be loaded');
     await userEvent.click(within(lines).getByRole('button', { name: /retry/i }));
     expect(await screen.findByRole('combobox', { name: /^Item/ })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Post receipt' })).toBeEnabled());
+    // E07: the retry settles the lines and the reason advances to the next missing step.
+    expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose an item first');
   });
 
-  it('FR-STK-064 a view-as session keeps the page read-only: no submit', async () => {
+  it('FR-STK-064 a view-as session shows the bar disabled with the view-as reason and cannot submit', async () => {
     renderForm('receive', 'Admin', 'Engineer');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
-    expect(screen.queryByRole('button', { name: /Post receipt/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('You are viewing as another role, so nothing can be posted.');
+    await userEvent.click(screen.getByRole('button', { name: 'Receive items' }));
+    expect(documents.create).not.toHaveBeenCalled();
   });
 
   it('FR-STK-064 an Admin may post to any warehouse; an unknown kind is a calm empty state', async () => {
     renderForm('receive', 'Admin');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-B/);
-    expect(screen.getByRole('button', { name: 'Post receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Receive items' })).toBeInTheDocument();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose an item first');
   });
 
   it('AC-STK-030 an unknown kind is a calm empty state', async () => {
@@ -571,8 +583,126 @@ describe('E13 stock movement job events', () => {
     await userEvent.type(screen.getByLabelText(/^Quantity/), '10');
     await userEvent.type(screen.getByLabelText(/^Unit cost/), '5');
     expect(jobTap()).toEqual(['user_job_started:CF-SK-1']);
-    await userEvent.click(screen.getByRole('button', { name: 'Post receipt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
     await waitFor(() => expect(jobTap()).toEqual(['user_job_started:CF-SK-1', 'user_job_done:CF-SK-1']));
+  });
+});
+
+describe('E07 the receive form shows its bottom bar from the first paint', () => {
+  const reasonText = () => screen.getByTestId('form-bar-reason').textContent ?? '';
+  const primary = () => screen.getByRole('button', { name: /^Receive (items|\d+ items?)$/ });
+
+  it('E07-REQ-01 the bar is on screen before any field is filled, with the reason naming the warehouse', async () => {
+    renderForm('receive');
+    expect(await screen.findByTestId('stock-movement-form')).toBeInTheDocument();
+    expect(screen.getByTestId('form-bar')).toBeInTheDocument();
+    expect(primary()).toBeDisabled();
+    expect(reasonText()).toBe('Choose a warehouse first');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    expect(primary()).toHaveAccessibleDescription('Choose a warehouse first');
+    // Pressing Enter opens no confirm dialog and posts nothing.
+    fireEvent.submit(screen.getByTestId('stock-movement-form'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('E07-REQ-02 the reason advances to the next missing step: item, then quantity, then unit cost', async () => {
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(reasonText()).toBe('Choose an item first');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    expect(reasonText()).toBe('Enter quantity first');
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
+    expect(reasonText()).toBe('Enter unit cost first');
+    expect(primary()).toBeDisabled();
+    // A format error never disables the primary: only EMPTY required fields do.
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), 'abc');
+    expect(primary()).toBeEnabled();
+  });
+
+  it('E07-REQ-03 the primary names the receipt and its item count, and no reason shows once complete', async () => {
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
+    expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Add another line/ }));
+    await userEvent.click(screen.getAllByRole('combobox', { name: /^Item/ })[1]);
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cab');
+    await userEvent.click(await screen.findByRole('option', { name: /CAB - Cable 4mm/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity 2/), '2');
+    await userEvent.type(screen.getByLabelText(/^Unit cost 2/), '10');
+    expect(screen.getByRole('button', { name: 'Receive 2 items' })).toBeEnabled();
+  });
+
+  it('E07-REQ-03 a zero-cost client-material line needs no unit cost to complete the bar', async () => {
+    tagState.tags = [{ id: 'g1', name: 'Client material', zero_cost: true, paper_required: false }];
+    master.listItems.mockResolvedValue([{ ...item, tag_id: 'g1' }]);
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '3');
+    expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+    tagState.tags = [];
+  });
+
+  it('E07-REQ-04 Batal keeps the unsaved-changes guard on the receive bar', async () => {
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText(/^Warehouse/)).toHaveTextContent('SITE-A');
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('E07-REQ-06 a pending save shows the spinner, keeps the count label and disables Batal', async () => {
+    master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    documents.create.mockReturnValue(new Promise(() => {}));
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
+    await userEvent.click(screen.getByRole('button', { name: 'Receive 1 item' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    expect(screen.getByTestId('button-spinner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+    expect(documents.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('E07 the bar speaks Indonesian in the Indonesian catalogue', async () => {
+    await i18next.changeLanguage('id');
+    try {
+      master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+      renderForm('receive');
+      expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Terima barang' })).toBeDisabled();
+      expect(reasonText()).toBe('Pilih gudang dulu');
+      expect(screen.getByRole('button', { name: 'Batal' })).toBeEnabled();
+      await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
+      expect(reasonText()).toBe('Pilih barang dulu');
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });

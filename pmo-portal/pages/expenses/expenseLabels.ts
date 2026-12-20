@@ -9,7 +9,7 @@ export function expenseStatusLabel(status: ExpenseClaimStatus, t: Translate): st
 }
 
 export function expenseKindLabel(kind: ExpenseKind, t: Translate): string {
-  return kind === 'advance' ? t('expenses.kind.advance', 'Cash advance') : t('expenses.kind.claim', 'Expense claim');
+  return kind === 'advance' ? t('expenseClaims:kind.advance', 'Cash advance') : t('expenses.kind.claim', 'Expense claim');
 }
 
 export function expenseTypeLabel(type: ExpenseType, t: Translate): string {

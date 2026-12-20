@@ -15,11 +15,15 @@ import { matchesApprovalSearch } from './approvalSearch';
  * deliveries to confirm, quantity changes, subcontract certificates, equipment plans. A row opens the record, where the
  * decision is made. Renders nothing when nothing of the kind waits for this viewer.
  */
-export const WaitingDecisionSection: React.FC<{ kind: DatabaseListedKind; entries: readonly ApprovalPopulationEntry[] }> = ({ kind, entries }) => {
+export const WaitingDecisionSection: React.FC<{ kind: DatabaseListedKind; entries: readonly ApprovalPopulationEntry[]; selectedRecordId?: string }> = ({ kind, entries, selectedRecordId }) => {
   const { t } = useTranslation();
   const search = useApprovalSearch();
   const rows = entries.filter((entry) => entry.kind === kind).map((entry) => entry.row as WaitingDecisionRow)
-    .filter((row) => matchesApprovalSearch(search, row.title, row.createdAt));
+    .filter((row) => (
+      selectedRecordId
+        ? row.recordId === selectedRecordId
+        : matchesApprovalSearch(search, row.title, row.createdAt)
+    ));
   const returnState = useRowReturnState();
   const rowIds = rows.map((row) => row.recordId);
   const { panelRef, remember } = useRowReturn({ scope: `waiting-${kind}`, rowIds, ready: true });
