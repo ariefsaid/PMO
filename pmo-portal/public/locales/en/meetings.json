@@ -32,7 +32,13 @@
     "showArchived": "Show archived"
   },
   "group": {
-    "label": "Group by"
+    "label": "Group by",
+    "none": "Group: None",
+    "project": "Group: Project",
+    "month": "Group: Month"
+  },
+  "views": {
+    "all": "All meetings"
   },
   "list": {
     "oneMeeting": "1 meeting",

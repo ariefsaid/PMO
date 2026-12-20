@@ -439,3 +439,8 @@ describe('StockReorder', () => {
     });
   });
 });
+
+it('explains that bulk decisions are unavailable', () => {
+  renderPage();
+  expect(screen.getByText('Bulk purchase requests are unavailable. Request each item separately.')).toBeInTheDocument();
+});

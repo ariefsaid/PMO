@@ -74,6 +74,10 @@
   "actions": {
     "cancel": "Batal"
   },
+  "bar": {
+    "enterTitle": "Isi judul dulu",
+    "enterRentalPeriod": "Isi periode sewa dulu"
+  },
   "currencyError": "Mata uang organisasi tidak dapat dimuat.",
   "currencyLoading": "Memuat mata uang organisasi…",
   "backToProject": "proyek",

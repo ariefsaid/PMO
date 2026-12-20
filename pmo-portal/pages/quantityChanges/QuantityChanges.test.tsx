@@ -127,6 +127,7 @@ describe('QuantityChanges hub', () => {
   it('a role that may not raise sees no New request button and no limit section', () => {
     h.role = 'Engineer';
     view();
+    expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Request limit' })).not.toBeInTheDocument();
   });
@@ -338,4 +339,9 @@ describe('QuantityChanges hub', () => {
     expect(screen.queryByRole('button', { name: 'Save reviewer roles' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Executive' })).not.toBeInTheDocument();
   });
+});
+
+it('explains that bulk decisions are unavailable', () => {
+  view();
+  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
 });

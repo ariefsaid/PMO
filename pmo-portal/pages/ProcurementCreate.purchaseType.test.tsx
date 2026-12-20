@@ -128,17 +128,26 @@ describe('purchase type on the new purchase form (#2697)', () => {
     expect(screen.getByLabelText(/Rental to/)).toBeInTheDocument();
   });
 
-  it('AC-PTR-014 a rental without its period is not sent; with it, the type and period go to the server', async () => {
+  it('AC-PTR-014 a rental without its period disables Save with a reason; bad order errors inline; valid period goes to the server', async () => {
     mocks.types = { enabled: true, list };
     await renderAt('/procurement/new?have=need');
     fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Crane' } });
     fireEvent.change(screen.getByLabelText('Purchase type'), { target: { value: 'h' } });
-    fireEvent.click(screen.getByRole('button', { name: /^save draft$/i }));
-    await waitFor(() => expect(screen.getAllByText('Enter the rental period.').length).toBeGreaterThan(0));
+    const save = screen.getByRole('button', { name: /^save draft$/i });
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(save).toHaveAccessibleDescription('Enter the rental period first');
     expect(mocks.createAtomic).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Rental from/), { target: { value: '2026-01-31' } });
+    fireEvent.change(screen.getByLabelText(/Rental to/), { target: { value: '2026-01-01' } });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByText('The end cannot be before the start.')).toBeVisible());
+    expect(mocks.createAtomic).not.toHaveBeenCalled();
+
     fireEvent.change(screen.getByLabelText(/Rental from/), { target: { value: '2026-01-01' } });
     fireEvent.change(screen.getByLabelText(/Rental to/), { target: { value: '2026-01-31' } });
-    fireEvent.click(screen.getByRole('button', { name: /^save draft$/i }));
+    fireEvent.click(save);
     await waitFor(() => expect(mocks.createAtomic).toHaveBeenCalled());
     expect(mocks.createAtomic.mock.calls[0][0].header).toMatchObject({ purchaseTypeId: 'h', rentalFrom: '2026-01-01', rentalTo: '2026-01-31' });
   });

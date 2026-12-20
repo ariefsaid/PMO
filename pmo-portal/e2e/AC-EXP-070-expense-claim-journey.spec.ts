@@ -75,6 +75,9 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await page.getByLabel(/^Type/).nth(1).selectOption('Travel');
   await page.getByLabel(/^Description/).nth(1).fill('Rail fare');
   await page.getByRole('textbox', { name: 'Amount' }).nth(1).fill('10000');
+  await page.getByRole('textbox', { name: 'Title' }).press('Enter');
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(`${tag} site visit`);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   const claimUrl = page.url();
@@ -86,6 +89,9 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Submitted', { timeout: 15_000 });
 
   await signIn(page, 'pm@acme.test');
+  await page.goto('/expenses');
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
   const title = `${tag} site visit`;
   await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(title)}`);
   const queue = page.getByTestId('approvals-queue-list');

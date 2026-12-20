@@ -5,7 +5,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { withCurrencyColumn } from '@/src/components/export';
 import { formatCurrency, formatCurrencyCents, formatDayYear } from '@/src/lib/format';
 import type { IncomingPaymentRow, IncomingPaymentStatus } from '@/src/lib/db/revenue';
-import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf, type StatusTranslate } from '@/src/lib/status/statusMap';
 import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { displayAllocations, knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
@@ -17,16 +17,9 @@ export type StatusFilter = 'All' | IncomingPaymentStatus | 'Received' | 'Cancell
 export const ERP_STATUS_FILTERS: StatusFilter[] = ['All', 'Scheduled', 'Paid'];
 export const NATIVE_STATUS_FILTERS: StatusFilter[] = ['All', 'Received', 'Cancelled'];
 
-export function incomingPaymentStatusLabel(status: StatusFilter, t: (key: string, fallback: string) => string): string {
-  const labels: Record<StatusFilter, string> = {
-    All: t('financeCopy.statusAll', 'All'),
-    // S-06 (RF-033): a receipt is cash Expected or Received — Paid / Scheduled are invoice words.
-    Scheduled: t('uxs06.statusExpected', 'Expected'),
-    Paid: t('uxs06.statusReceived', 'Received'),
-    Received: t('uxs06.statusReceived', 'Received'),
-    Cancelled: t('financeCopy.statusCancelled', 'Cancelled'),
-  };
-  return labels[status] ?? status;
+export function incomingPaymentStatusLabel(status: StatusFilter, t: StatusTranslate): string {
+  if (status === 'All') return t('financeCopy.statusAll', 'All');
+  return statusLabel('receipt', status, t);
 }
 
 export function displayStatus(p: IncomingPaymentRow): Exclude<StatusFilter, 'All'> {
@@ -49,95 +42,103 @@ export function receiptColumns({ t, embedded, location, invoiceNumberById, odoo 
   const notReported = t('uxs06.notReported', 'Not reported');
   // ponytail: lists read in whole units (G1); exact cents stay on the receipt page.
   const listMoney = embedded ? formatCurrency : formatCurrencyCents;
-  const allColumns: Column<IncomingPaymentRow>[] = [
-    {
-      key: 'ip_number',
-      header: t('financeCopy.payment', "Payment #"),
-      cell: (p) => embedded ? (
-        <span className="truncate record-id" title={receiptNumber(p) ?? ''}>{receiptNumber(p) ?? '—'}</span>
-      ) : (
+  const clientColumn: Column<IncomingPaymentRow> = {
+    key: 'customer_id',
+    header: t('finance:receivables.client', 'Client'),
+    kind: 'primary',
+    keepWhenBlank: true,
+    primaryTitle: (p) => p.customer_name ?? receiptNumber(p) ?? '',
+    cell: (p) => {
+      const client = p.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded');
+      const code = receiptNumber(p) ?? '—';
+      if (embedded) {
+        return (
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="min-w-0 truncate font-medium text-foreground" title={client}>{client}</span>
+            <span className="min-w-0 truncate record-id text-muted-foreground" title={receiptNumber(p) ?? ''}>{code}</span>
+          </span>
+        );
+      }
+      return (
         <Link
           to={`/incoming-payments/${encodeURIComponent(p.id)}${location.search}`}
           state={{ recordContext: { listPath: `${location.pathname}${location.search}${location.hash}` } }}
-          className="truncate record-id font-semibold text-foreground underline-offset-2 hover:underline focus-visible:underline"
-          title={receiptNumber(p) ?? ''}
+          className="flex min-w-0 flex-col gap-0.5 underline-offset-2 hover:underline focus-visible:underline"
         >
-          {receiptNumber(p) ?? '—'}
+          <span className="min-w-0 truncate font-semibold text-foreground" title={client}>{client}</span>
+          <span className="min-w-0 truncate record-id text-muted-foreground" title={receiptNumber(p) ?? ''}>{code}</span>
         </Link>
-      ),
-      exportValue: (p) => receiptNumber(p) ?? '',
+      );
     },
-    {
-      key: 'sales_invoice_id',
-      header: t('financeCopy.invoice', "Invoice #"),
-      cell: (p) => {
-        // S-06 (RF-030): a receipt that settled several invoices names the first and how many more.
-        const settled = displayAllocations(p, invoiceNumberOf);
-        // #1415: a PMO receipt's own invoice pointer is only where it was recorded from; its invoices are its live allocations.
-        const first = p.pmo_native && settled
-          ? settled[0]?.invoice_number ?? null
-          : settled?.[0]?.invoice_number ?? (p.sales_invoice_id ? invoiceNumberById.get(p.sales_invoice_id) ?? null : null);
-        const more = settled && settled.length > 1 ? settled.length - 1 : 0;
-        const text = first && more > 0 ? t('uxs06.invoiceAndMore', '{{first}} +{{count}} more', { first, count: more }) : first;
-        return <span className="truncate record-id" title={settled?.map((a) => a.invoice_number).join(', ') ?? first ?? ''}>{text ?? '—'}</span>;
-      },
-      exportValue: (p) => (p.pmo_native && displayAllocations(p, invoiceNumberOf) ? displayAllocations(p, invoiceNumberOf)!.map((a) => a.invoice_number).join(', ') : undefined)
-        ?? displayAllocations(p, invoiceNumberOf)?.map((a) => a.invoice_number).join(', ')
-        ?? (p.sales_invoice_id ? invoiceNumberById.get(p.sales_invoice_id) ?? '' : ''),
+    exportValue: (p) => p.customer_name ?? '',
+  };
+  const invoiceColumn: Column<IncomingPaymentRow> = {
+    key: 'sales_invoice_id',
+    header: t('finance:receivables.invoiceColumn', 'Invoice'),
+    keepWhenBlank: true,
+    cell: (p) => {
+      // S-06 (RF-030): a receipt that settled several invoices names the first and how many more.
+      const settled = displayAllocations(p, invoiceNumberOf);
+      // #1415: a PMO receipt's own invoice pointer is only where it was recorded from; its invoices are its live allocations.
+      const first = p.pmo_native && settled
+        ? settled[0]?.invoice_number ?? null
+        : settled?.[0]?.invoice_number ?? (p.sales_invoice_id ? invoiceNumberById.get(p.sales_invoice_id) ?? null : null);
+      const more = settled && settled.length > 1 ? settled.length - 1 : 0;
+      const text = first && more > 0 ? t('uxs06.invoiceAndMore', '{{first}} +{{count}} more', { first, count: more }) : first;
+      return <span className="truncate record-id" title={settled?.map((a) => a.invoice_number).join(', ') ?? first ?? ''}>{text ?? '—'}</span>;
     },
-    {
-      key: 'reference_number',
-      header: t('financeCopy.reference', "Reference"),
-      cell: (p) => (
-        <span className="truncate text-muted-foreground" title={p.reference_number ?? ''}>
-          {p.reference_number ?? '—'}
-        </span>
-      ),
-      exportValue: (p) => p.reference_number ?? '',
+    exportValue: (p) => (p.pmo_native && displayAllocations(p, invoiceNumberOf) ? displayAllocations(p, invoiceNumberOf)!.map((a) => a.invoice_number).join(', ') : undefined)
+      ?? displayAllocations(p, invoiceNumberOf)?.map((a) => a.invoice_number).join(', ')
+      ?? (p.sales_invoice_id ? invoiceNumberById.get(p.sales_invoice_id) ?? '' : ''),
+  };
+  const paymentNumberColumn: Column<IncomingPaymentRow> = {
+    key: 'ip_number',
+    header: t('financeCopy.payment', "Payment #"),
+    cell: (p) => <span className="truncate record-id" title={receiptNumber(p) ?? ''}>{receiptNumber(p) ?? '—'}</span>,
+    exportValue: (p) => receiptNumber(p) ?? '',
+  };
+  const referenceColumn: Column<IncomingPaymentRow> = {
+    key: 'reference_number',
+    header: t('financeCopy.reference', "Reference"),
+    cell: (p) => (
+      <span className="truncate text-muted-foreground" title={p.reference_number ?? ''}>
+        {p.reference_number ?? '—'}
+      </span>
+    ),
+    exportValue: (p) => p.reference_number ?? '',
+  };
+  const statusColumn: Column<IncomingPaymentRow> = {
+    key: 'status',
+    header: t('financeCopy.status', "Status"),
+    // #784 AC-NAR-006: a cancelled PMO receipt keeps its row (status stays Paid) and reads Cancelled.
+    // I-5: a live PMO receipt reads Received — the same word as its filter.
+    cell: (p) => {
+      const state = displayStatus(p);
+      const fallback = <StatusPill variant={statusVariantOf('receipt', state)}>{statusLabel('receipt', state, t)}</StatusPill>;
+      return odoo ? <OdooReceiptStatus receipt={p} fallback={fallback} /> : fallback;
     },
-    {
-      key: 'customer_id',
-      header: t('financeCopy.customer', "Customer"),
-      keepWhenBlank: true,
-      cell: (p) => (
-        <span className="truncate" title={p.customer_name ?? ''}>
-          {p.customer_name ?? '—'}
-        </span>
-      ),
-      exportValue: (p) => p.customer_name ?? '',
-    },
-    {
-      key: 'status',
-      header: t('financeCopy.status', "Status"),
-      // #784 AC-NAR-006: a cancelled PMO receipt keeps its row (status stays Paid) and reads Cancelled.
-      // I-5: a live PMO receipt reads Received — the same word as its filter.
-      cell: (p) => {
-        const fallback = displayStatus(p) === 'Cancelled'
-          ? <StatusPill variant={salesInvoiceStatusVariant('Cancelled')}>{t('financeCopy.statusCancelled', 'Cancelled')}</StatusPill>
-          : <StatusPill variant={incomingPaymentStatusVariant(p.status)}>{incomingPaymentStatusLabel(displayStatus(p), t)}</StatusPill>;
-        return odoo ? <OdooReceiptStatus receipt={p} fallback={fallback} /> : fallback;
-      },
-      exportValue: (p) => (displayStatus(p) === 'Cancelled' ? 'Cancelled' : displayStatus(p) === 'Paid' ? 'Received' : 'Expected'),
-    },
-    {
-      key: 'amount',
-      header: t('financeCopy.amount', "Amount"),
-      align: 'num',
-      cell: (p) => (
-        <span className="tabular text-right text-control">
-          {p.amount != null ? listMoney(p.amount, p.currency) : '—'}
-        </span>
-      ),
-      // A NUMBER, not its string: a text cell is unsummable and locale-fragile (#701).
-      exportValue: (p) => p.amount ?? '',
-    },
-    {
-      key: 'date',
-      header: t('financeCopy.date', "Date"),
-      kind: 'date',
-      cell: (p) => (p.date ? formatDayYear(p.date) : '—'),
-      exportValue: (p) => p.date ?? '',
-    },
+    exportValue: (p) => statusLabel('receipt', displayStatus(p), t),
+  };
+  const amountColumn: Column<IncomingPaymentRow> = {
+    key: 'amount',
+    header: t('financeCopy.amount', "Amount"),
+    align: 'num',
+    cell: (p) => (
+      <span className="tabular text-right text-control">
+        {p.amount != null ? listMoney(p.amount, p.currency) : '—'}
+      </span>
+    ),
+    // A NUMBER, not its string: a text cell is unsummable and locale-fragile (#701).
+    exportValue: (p) => p.amount ?? '',
+  };
+  const dateColumn: Column<IncomingPaymentRow> = {
+    key: 'date',
+    header: t('financeCopy.date', "Date"),
+    kind: 'date',
+    cell: (p) => (p.date ? formatDayYear(p.date) : '—'),
+    exportValue: (p) => p.date ?? '',
+  };
+  const exportDetailColumns: Column<IncomingPaymentRow>[] = [
     {
       key: 'received_amount', header: t('financeCopy.cashReceived', "Cash received"), align: 'num',
       cell: (p) => p.received_amount != null ? listMoney(p.received_amount, p.currency) : '—',
@@ -167,12 +168,27 @@ export function receiptColumns({ t, embedded, location, invoiceNumberById, odoo 
     },
   ];
 
-  // FIN-S5: cash received, tax withheld, not-yet-applied and the slip live on the receipt record; the list keeps
-  // seven columns and the download keeps all eleven.
-  const EXPORT_ONLY = new Set(['received_amount', 'withheld_amount', 'unapplied', 'withholding_slip_number']);
-  const columns = allColumns.filter((column) => !EXPORT_ONLY.has(column.key));
+  // E12-REQ-09 (CE-3): visible table leads with Client (payment code on a muted second line), then Invoice,
+  // Reference, Status, Amount, Date; the export keeps every column including the separate Payment # code.
+  const columns: Column<IncomingPaymentRow>[] = [
+    clientColumn,
+    invoiceColumn,
+    referenceColumn,
+    statusColumn,
+    amountColumn,
+    dateColumn,
+  ];
   // AC-L10N-052: the download carries each row's own ISO code beside amount (export-only).
-  const exportColumns = withCurrencyColumn(allColumns, 'amount', (r) => r.currency);
+  const exportColumns = withCurrencyColumn([
+    paymentNumberColumn,
+    invoiceColumn,
+    referenceColumn,
+    clientColumn,
+    statusColumn,
+    amountColumn,
+    dateColumn,
+    ...exportDetailColumns,
+  ], 'amount', (r) => r.currency);
 
   return { columns, exportColumns };
 }

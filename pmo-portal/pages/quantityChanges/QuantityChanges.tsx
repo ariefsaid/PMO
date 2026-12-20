@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -200,6 +201,7 @@ const QuantityChanges: React.FC = () => {
       </RecordSection>
 
       <RecordSection title={t('quantityChanges:list.title', 'Requests')} data-testid="qcr-requests">
+        <IndividualDecisionNotice />
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (

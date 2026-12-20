@@ -513,7 +513,7 @@ describe('SalesInvoices — deep link (#787)', () => {
     expect(screen.getByText('Due date')).toBeInTheDocument();
     expect(screen.getByText('31 Jul 2026')).toBeInTheDocument();
     expect(screen.getByText('77 days overdue')).toBeInTheDocument();
-    expect(screen.getByText('Partly paid')).toBeInTheDocument();
+    expect(screen.getByText('Partly paid · 77 days overdue')).toBeInTheDocument();
     expect(screen.getByText('Acme Energy')).toBeInTheDocument();
     // D4 ruling (owner #1437 exception): a transaction screen shows minor units — USD cents.
     expect(screen.getByText('$5,000.00')).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate } from 'react-router';
@@ -6,7 +7,7 @@ import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormFooter, FormGrid, FormSection } from '@/src/components/blocks/form';
+import { FormBar, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Figure } from '@/src/components/blocks/figures';
@@ -131,8 +132,22 @@ const ExpenseClaimNew: React.FC = () => {
     overLimit: procurementLimit !== null && totalCents > toCents(procurementLimit),
   } : null;
   const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0));
+  const startedLines = lines.filter(lineStarted);
+  const lineMissingReason = startedLines.map((line) => !line.date ? t('expenseClaims:new.bar.date', 'Choose a date on every line.')
+    : !line.type ? t('expenseClaims:new.bar.type', 'Choose a type on every line.')
+    : !line.description.trim() ? t('expenseClaims:new.bar.description', 'Enter a description on every line.')
+    : !line.amount.trim() ? t('expenseClaims:new.bar.amount', 'Enter an amount on every line.')
+    : undefined).find(Boolean);
 
   const busy = saving !== null || advancesNotReady;
+  // E07: one docked bottom bar from the first paint. Disable Submit claim only when advances are unsettled or a
+  // required field is empty; non-empty invalid amounts keep Submit claim enabled so pressing it shows inline errors.
+  const barReason = saving !== null ? undefined
+    : ownAdvances.isPending ? t('expenseClaims:new.bar.advancesLoading', 'Waiting for your advances to load.')
+    : ownAdvances.isError ? t('expenseClaims:new.bar.advancesFailed', "Advances didn't load. Retry above.")
+    : !title.trim() ? t('expenseClaims:new.bar.title', 'Enter a title first.')
+    : startedLines.length === 0 ? t('expenseClaims:actions.submitNeedsLine', 'Add a line first')
+    : lineMissingReason;
 
   const save = async (event: React.FormEvent | React.MouseEvent, mode: 'draft' | 'submit' = 'draft') => {
     event.preventDefault();
@@ -206,11 +221,11 @@ const ExpenseClaimNew: React.FC = () => {
 
   if (!canCreate) return <><BackBar label={t('expenses.title', 'Expenses')} onBack={() => navigate('/expenses')} /><GateNotice variant="blocked">{t('expenseClaims:new.noPermission', 'You do not have permission to create expense claims.')}</GateNotice></>;
 
-  return <div className="mx-auto w-full max-w-[720px]">
+  return <div className="mx-auto w-full max-w-[720px] pb-24 sm:pb-0">
     <BackBar label={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))} />
     <PageHeader title={t('expenses.form.claimTitle', 'New expense claim')} />
-    {error && <p role="alert" className="mb-3 text-control font-medium text-destructive-text">{error}</p>}
-    <form className="w-full" onSubmit={(event) => void save(event, 'draft')}>
+    <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
+    <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>
@@ -331,14 +346,19 @@ const ExpenseClaimNew: React.FC = () => {
             </div>
           : <Button type="button" variant="outline" className="touch-target" onClick={() => receiptInput.current?.click()}><Icon name="upload" aria-hidden />{t('expenses.receipts.attach', 'Attach receipt')}</Button>}
       </FormSection>
-      <FormFooter>
-        {/* On a phone Back to Expenses (top) is the one way out; the thumb bar keeps the two saves. */}
-        {isDesktop && <Button type="button" variant="outline" onClick={() => guardLeave(() => navigate('/expenses'))}>{t('expenses.actions.cancel', 'Cancel')}</Button>}
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
-          <Button type="submit" variant="outline" className="touch-target w-full sm:w-auto" disabled={busy}>{saving === 'draft' ? t('expenseClaims:new.saving', 'Saving…') : t('expenseClaims:new.saveDraft', 'Save draft')}</Button>
-          <Button type="button" variant="primary" className="touch-target w-full sm:w-auto" disabled={busy} onClick={(event) => void save(event, 'submit')}>{saving === 'submit' ? t('expenseClaims:new.submitting', 'Submitting…') : t('expenseClaims:new.submit', 'Submit claim')}</Button>
-        </div>
-      </FormFooter>
+      <FormBar
+        submitLabel={t('expenseClaims:new.submit', 'Submit claim')}
+        cancelLabel={t('expenses.actions.cancel', 'Cancel')}
+        onCancel={() => guardLeave(() => navigate('/expenses'))}
+        disabled={busy || Boolean(barReason)}
+        loading={saving !== null}
+        reason={barReason}
+        extraActions={
+          <Button type="button" variant="outline" disabled={busy} onClick={(event) => void save(event, 'draft')}>
+            {t('expenseClaims:new.saveDraft', 'Save draft')}
+          </Button>
+        }
+      />
     </form>
     <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
   </div>;

@@ -129,7 +129,7 @@
       },
       "payables": {
         "nextStep": "Langkah berikutnya",
-        "groupStep": "Kelompokkan: Langkah berikutnya",
+        "groupStep": "Kelompokkan menurut: Langkah berikutnya",
         "review": "Tinjau",
         "reviewSupplier": "Tinjau: {{supplier}}",
         "procurement": "Pengadaan",
@@ -210,8 +210,8 @@
     "openBills": "Buka tagihan dan pencocokan",
     "openingBalances": "Saldo awal",
     "group": {
-      "label": "Kelompokkan",
-      "none": "Kelompokkan menurut: Tanpa",
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
       "supplier": "Kelompokkan menurut: Pemasok",
       "project": "Kelompokkan menurut: Proyek"
     },
@@ -220,7 +220,7 @@
   "nav": {
     "finance": "Keuangan",
     "paymentRecord": "Detail pembayaran",
-    "incomingPayment": "Pembayaran masuk",
+    "incomingPayment": "Pembayaran",
     "overview": "Ringkasan"
   },
   "managementPack": {

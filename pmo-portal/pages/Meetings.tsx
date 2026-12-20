@@ -265,7 +265,7 @@ const Meetings: React.FC = () => {
         label: tMeetings('group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setGroupMode(next),
-        options: meetingGroupOptions(t),
+        options: meetingGroupOptions(tMeetings),
       }}
       columnsConfig={columnVisibility.columnsConfig}
       mobileToolbarTestId="meetings-mobile-toolbar"

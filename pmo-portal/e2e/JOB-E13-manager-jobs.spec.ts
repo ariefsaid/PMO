@@ -42,8 +42,11 @@ test('JOB-E13 PM-10 a Project Manager opens a new meeting and saves it: start, t
     await signIn(page, 'pm@acme.test');
     await page.goto('/meetings/new');
     await expect.poll(async () => (await jobEvents(page)).map((e) => e.event), { timeout: 20_000 }).toEqual(['user_job_started']);
+    const bar = page.getByTestId('form-bar');
+    await expect(bar.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(bar.getByTestId('form-bar-reason')).toBeVisible();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await bar.getByRole('button', { name: 'Save', exact: true }).click();
     await page.waitForURL(/\/meetings\/[0-9a-f-]{36}/, { timeout: 20_000 });
     await expectStartThenDone(page, 'PM-10');
   } finally {

@@ -1,4 +1,5 @@
 import type { StatusVariant } from '@/src/components/blocks/StatusPill';
+import { statusVariantOf } from './statusMap';
 
 /**
  * CW-2 — the single status / colour registry (one source of truth for every
@@ -165,21 +166,14 @@ export function budgetVersionVariant(status: string): StatusVariant {
   return BUDGET_VERSION_VARIANT[status] ?? 'neutral';
 }
 
-/** Sales Invoice status → tinted StatusPill variant. Unknown statuses fall back to `neutral`. */
+/** Sales Invoice status → tinted StatusPill variant from STATUS_MAP. Unknown statuses fall back to `neutral`. */
 export function salesInvoiceStatusVariant(status: string): StatusVariant {
-  return WORKFLOW_VARIANT[status] ?? 'neutral';
+  return statusVariantOf('salesInvoice', status);
 }
 
-/** Incoming Payment status → tinted StatusPill variant. */
+/** Incoming Payment status → tinted StatusPill variant from STATUS_MAP. */
 export function incomingPaymentStatusVariant(status: string): StatusVariant {
-  switch (status) {
-    case 'Scheduled':
-      return 'progress';
-    case 'Paid':
-      return 'won';
-    default:
-      return 'neutral';
-  }
+  return statusVariantOf('receipt', status);
 }
 
 // ───────────────────────────────────────────────────────────────────────────

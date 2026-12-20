@@ -8,7 +8,7 @@ import { BackBar } from '@/src/components/shell';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
-import { FormFooter, FormGrid } from '@/src/components/blocks/form';
+import { FormBar, FormGrid } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -454,6 +454,11 @@ export default function ProcurementCreate() {
   };
   const submitLabel = submitLabels[have];
   const submitBusy = saving || create.isPending;
+  const barReason = !title.trim()
+    ? t('bar.enterTitle', 'Enter a title first')
+    : needForm && purchaseType.isRental && (!purchaseType.from || !purchaseType.to)
+      ? t('bar.enterRentalPeriod', 'Enter the rental period first')
+      : undefined;
   const changeType = () => {
     // An uncertain attempt stays intact in the chooser, with its original type locked for retry.
     if (attempt && !saving) {
@@ -470,7 +475,7 @@ export default function ProcurementCreate() {
   const cancelCreate = canCaptureDocuments && !readOrigin(location.search) ? changeType : backToProcurement;
 
   return (
-    <div className="mx-auto w-full max-w-[880px] pb-6">
+    <div className="mx-auto w-full max-w-[880px] pb-24 sm:pb-6">
       <BackBar label={backLabel} onBack={backToProcurement} />
       <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} noValidate>
         <header className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
@@ -603,12 +608,14 @@ export default function ProcurementCreate() {
           })()}
           </>
         )}
-        {/* The ONE place for the primary action: form footer, Cancel left of the primary. */}
-        <FormFooter
+        {/* The ONE place for the primary action: shared form bar, ghost Cancel left of the primary. */}
+        <FormBar
           submitLabel={submitLabel}
           cancelLabel={t('actions.cancel', 'Cancel')}
           onCancel={cancelCreate}
+          disabled={Boolean(barReason)}
           loading={submitBusy}
+          reason={submitBusy ? undefined : barReason}
         />
       </form>
       <UnsavedChangesDialog

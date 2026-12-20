@@ -269,9 +269,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       ['DRAFT-APPROVE', 'Draft · to approve'],
       ['DRAFT-OWN', 'Draft · needs a second approver'],
       ['UNPAID', 'Unpaid'],
-      // The desktop list shows late days as a short badge beside the status pill (its full phrase is read out).
-      ['PARTIAL', 'Partly paid'],
-      ['OVERDUE', 'Unpaid'],
+      // E12-REQ-01..05: overdue and part-paid-late rows carry their red state-map pill directly (no separate "12d late" badge).
+      ['PARTIAL', 'Partly paid · 12 days overdue'],
+      ['OVERDUE', '104 days overdue'],
       ['SETTLED', 'Paid'],
       ['CANCELLED', 'Cancelled'],
       ['ERP-SUBMITTED', 'Submitted'],
@@ -286,9 +286,9 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
       expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
     }
     const partlyPaid = rowFor('PARTIAL');
-    // One age text, once: the late badge carries it, nothing else in the row repeats it.
+    // One age text, once: the red status pill carries it, nothing else in the row repeats it.
     expect(partlyPaid.textContent?.match(/12 days overdue/g)).toHaveLength(1);
-    expect(within(partlyPaid).getByText('12d late')).toBeInTheDocument();
+    expect(within(partlyPaid).queryByText('12d late')).toBeNull();
     expect(rowFor('OVERDUE').textContent?.match(/104 days overdue/g)).toHaveLength(1);
   });
 
@@ -769,7 +769,7 @@ describe('Sales Invoices while PMO owns revenue (#784)', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(screen.getAllByRole('button', { name: /Invoice Baru|New Invoice/i })[0]);
-    await pick(user, 'Pelanggan', 'Acme Energy');
+    await pick(user, 'Klien', 'Acme Energy');
     await pick(user, 'Proyek', 'Alpha Platform');
     await user.type(screen.getByLabelText('Kode item'), 'SVC-7');
     await user.type(screen.getByLabelText('Deskripsi'), 'Inspeksi panel');

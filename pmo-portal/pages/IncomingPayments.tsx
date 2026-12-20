@@ -23,7 +23,7 @@ import {
   formatDay,
 } from '@/src/lib/format';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
-import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusVariantOf } from '@/src/lib/status/statusMap';
 import { useRevenueMode } from '@/src/hooks/useRevenueMode';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
@@ -532,9 +532,8 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
             <span className="text-control text-muted-foreground">{displayAllocations(payment, (id) => invoiceNumberById.get(id) ?? null)?.map((a) => a.invoice_number).join(' · ') || (payment.sales_invoice_id ? invoiceNumberById.get(payment.sales_invoice_id) : null) || '—'}</span>
           </span> : undefined}
           mobileCardDetails={embedded ? (payment) => {
-            const cancelled = displayStatus(payment) === 'Cancelled';
-            const statusLabel = incomingPaymentStatusLabel(displayStatus(payment), t);
-            const fallbackStatus = <StatusPill variant={cancelled ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(payment.status)}>{statusLabel}</StatusPill>;
+            const state = displayStatus(payment);
+            const fallbackStatus = <StatusPill variant={statusVariantOf('receipt', state)}>{incomingPaymentStatusLabel(state, t)}</StatusPill>;
             const receivedAmount = payment.received_amount ?? payment.amount;
             const total = payment.amount;
             // ponytail: wrap instead of overlap, same as the invoice cards.
@@ -660,8 +659,8 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         </span> : undefined}
         icon={<Icon name="dollar" />}
         status={panelPayment ? odoo
-          ? <OdooReceiptStatus receipt={panelPayment} fallback={<StatusPill variant={displayStatus(panelPayment) === 'Cancelled' ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(panelPayment.status)}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>} />
-          : <StatusPill variant={displayStatus(panelPayment) === 'Cancelled' ? salesInvoiceStatusVariant('Cancelled') : incomingPaymentStatusVariant(panelPayment.status)}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>
+          ? <OdooReceiptStatus receipt={panelPayment} fallback={<StatusPill variant={statusVariantOf('receipt', displayStatus(panelPayment))}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>} />
+          : <StatusPill variant={statusVariantOf('receipt', displayStatus(panelPayment))}>{incomingPaymentStatusLabel(displayStatus(panelPayment), t)}</StatusPill>
           : undefined}
         headerActions={panelPayment ? <>
           <Button type="button" variant="outline" size="sm" onClick={openFullPayment}>{t('finance:receivables.openFullRecord', 'Open full page')}</Button>

@@ -87,3 +87,8 @@ describe('QuantityChangesSection', () => {
     expect(screen.queryByText(/contract lines over their quantity/)).not.toBeInTheDocument();
   });
 });
+
+it('explains that bulk decisions are unavailable', () => {
+  renderIt();
+  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});

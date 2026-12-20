@@ -187,7 +187,7 @@ describe('overdue/late vocabulary (screen-rules Words: overdue = tasks+invoices,
   it('id: the decided age pair — "terlambat" covers both overdue and late (noun carries the split)', () => {
     // status:age.* is the shared age wording (en distinguishes overdue/late; id does not).
     expect(catalogues.id.get('status:age.overdue_one')).toBe('Terlambat {{n}} hari');
-    expect(catalogues.id.get('status:age.late_one')).toBe('{{n}} hari terlambat');
+    expect(catalogues.id.get('status:age.late_one')).toBe('Terlambat {{n}} hari');
   });
 
   it('allow-list covers only genuinely-neither keys (each resolves to a real string)', () => {

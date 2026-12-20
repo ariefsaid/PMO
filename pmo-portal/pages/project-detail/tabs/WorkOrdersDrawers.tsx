@@ -14,7 +14,7 @@ import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAccepta
 import type { ProgressClaimWithInvoice } from '@/src/lib/db/progressBilling';
 import type { ProjectDocumentRow } from '@/src/lib/db/documents';
 import { claimNet } from '@/src/lib/progressBilling';
-import { statusLabel } from '@/src/lib/status/statusMap';
+import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 import { invoiceBalanceFigures, MoneyFigure, QuantityFigure, type InvoiceWithWorkOrder, type OrderLineView, basisNote } from './workOrdersTabFigures';
 import { ClaimEvidenceList } from './ClaimEvidenceList';
 import { ClaimBillingStages } from './ClaimBillingStages';
@@ -142,7 +142,7 @@ export const WorkOrderInvoiceDrawer: React.FC<{
   const figures = invoiceBalanceFigures(invoice);
   const invoiceCurrency = invoice.currency || currency;
   return <Drawer open width="lg" title={invoice.si_number ?? t('projectDetail.cascade.invoiceDraft', 'Invoice draft')}
-    status={<StatusPill variant={invoice.status === 'Paid' ? 'won' : invoice.status === 'Unpaid' || invoice.status === 'Submitted' ? 'warn' : invoice.status === 'Cancelled' ? 'lost' : 'neutral'}>{statusLabel('salesInvoice', invoice.status, t)}</StatusPill>}
+    status={<StatusPill variant={statusVariantOf('salesInvoice', invoice.status)}>{statusLabel('salesInvoice', invoice.status, t)}</StatusPill>}
     onClose={onClose}
     headerActions={<Link className={buttonClasses('outline', 'sm')} to={`/sales-invoices/${encodeURIComponent(invoice.id)}`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>}>
     <dl className="grid grid-cols-2 gap-4 p-4 text-sm">
@@ -175,7 +175,7 @@ export const WorkOrderClaimDrawer: React.FC<{
     ? t('projectDetail.billing.claims.kind.downPayment', 'Down payment')
     : t('projectDetail.billing.claims.kind.progress', 'Progress')}
     subtitle={formatDay(claim.created_at)}
-    status={<StatusPill variant={claim.withdrawn_at ? 'lost' : claim.invoice?.status === 'Paid' ? 'won' : 'neutral'}>{claim.withdrawn_at ? t('projectDetail.billing.claims.withdrawn', 'Withdrawn') : claim.invoice ? statusLabel('salesInvoice', claim.invoice.status, t) : t('projectDetail.billing.claims.notRaised', 'Not raised')}</StatusPill>}
+    status={<StatusPill variant={claim.withdrawn_at ? 'lost' : claim.invoice ? statusVariantOf('salesInvoice', claim.invoice.status) : 'neutral'}>{claim.withdrawn_at ? t('projectDetail.billing.claims.withdrawn', 'Withdrawn') : claim.invoice ? statusLabel('salesInvoice', claim.invoice.status, t) : t('projectDetail.billing.claims.notRaised', 'Not raised')}</StatusPill>}
     onClose={onClose}
     headerActions={<div className="flex flex-wrap items-center gap-2">
       {!claim.withdrawn_at && !claim.invoice && canBill && ((claim.evidence?.length ?? 0) > 0
