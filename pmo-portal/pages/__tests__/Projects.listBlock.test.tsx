@@ -102,6 +102,7 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     const row = within(table).getByText('Zulu Pipeline').closest('tr')!;
     expect(within(row).getAllByLabelText(/loading/i).length).toBeGreaterThanOrEqual(2);
     const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    expect(headers).toContain('Progress');
 
     Object.assign(healthState, { isPending: false, fetchStatus: 'idle', data: {
       p1: { currency: 'USD', budgetCurrency: 'USD', atRisk: true, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: true, hasDelivery: false },
@@ -114,7 +115,10 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     expect(within(row).queryByLabelText(/loading/i)).not.toBeInTheDocument();
     expect(within(table).getByText(/over budget|at risk/i)).toBeInTheDocument();
     expect(within(row).getByText(/950/)).toBeInTheDocument();
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(headers);
+    // Health confirms that neither project has delivery data, so the provisional
+    // Progress column is omitted while the remaining columns keep their order.
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent))
+      .toEqual(headers.filter((header) => header !== 'Progress'));
   });
 
   it('does not show unconfirmed rows in a risk-filtered list while health is pending', () => {
