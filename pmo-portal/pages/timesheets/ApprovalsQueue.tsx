@@ -287,7 +287,8 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
 export const ApprovalsQueue: React.FC = () => {
   const { t } = useTranslation(['common', 'timesheets']);
   const { data: queue, isPending, isError, refetch } = useTimesheetsAwaitingApproval();
-  const decision = useApprovalDecision(undefined, false, (id) => !queue?.some((sheet) => sheet.id === id && Array.isArray(sheet.entries)));
+  const sourceUnavailable = isPending || isError || !Array.isArray(queue);
+  const decision = useApprovalDecision(undefined, sourceUnavailable, (id) => !queue?.some((sheet) => sheet.id === id && Array.isArray(sheet.entries)));
   const { approve, reject } = decision;
   const may = usePermission();
   const isApprover = may('transition', 'approval');
@@ -301,7 +302,7 @@ export const ApprovalsQueue: React.FC = () => {
       return next;
     });
 
-  const sheets = useMemo(() => queue ?? [], [queue]);
+  const sheets = useMemo(() => sourceUnavailable ? [] : queue ?? [], [queue, sourceUnavailable]);
   const bulk = useTimesheetBulkApprove(sheets);
   const { selecting, selected, approvableIds } = bulk;
   // CF-AP-4 starts once per visit: the queue shows with at least one waiting sheet.

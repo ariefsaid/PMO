@@ -146,6 +146,61 @@ it('closes a pending row decision when its evidence disappears and offers retry'
   }
 });
 
+it('discards a pending decision after a failed refresh retains cached evidence', async () => {
+  const view = renderQueue();
+  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  queue.isError = true;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(approveMutate).not.toHaveBeenCalled();
+  expect(rejectMutate).not.toHaveBeenCalled();
+  queue.refetch.mockReset();
+  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+  expect(queue.refetch).toHaveBeenCalledOnce();
+  queue.isError = false;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(approveMutate).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('clears bulk selection after a failed refresh retains cached evidence', async () => {
+  const view = renderQueue();
+  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('checkbox', { name: /select all approvable weeks/i }));
+  await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  queue.isError = true;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  queue.isError = false;
+  rerender();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /select all approvable weeks/i })).not.toBeChecked();
+  expect(approveMutate).not.toHaveBeenCalled();
+});
+
+it('discards a pending decision when the queue source becomes unavailable', async () => {
+  const original = queue.data;
+  try {
+    const view = renderQueue();
+    const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+    queue.data = undefined as unknown as typeof queue.data;
+    rerender();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    queue.data = original;
+    rerender();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(approveMutate).not.toHaveBeenCalled();
+  } finally {
+    queue.data = original;
+  }
+});
+
 describe('OE-04 — approve/return from the queue rows', () => {
   it('approve: confirm-gated, then the mutation and the success toast carry the decision', async () => {
     const user = userEvent.setup();
