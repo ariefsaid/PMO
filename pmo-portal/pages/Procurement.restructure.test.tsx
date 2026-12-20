@@ -179,6 +179,8 @@ describe('Procurement list restructure', () => {
     renderPage('/procurement?tab=orphans');
 
     expect(screen.getByRole('row', { name: /ORPHAN-1/ })).toHaveTextContent('Tower, Project unavailable (missing-1)');
+    expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1');
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export list' })).toBeEnabled();
   });
 

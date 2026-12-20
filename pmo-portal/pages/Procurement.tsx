@@ -650,7 +650,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         count: filtered.length,
         approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
         defaultValue: '{{count}} purchases, {{approval}} need approval',
-      }) : undefined}
+      }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
+        ? orphanRows.length === 1 ? t('ui:listPage.singleResult', '1 result') : `${orphanRows.length} ${title.toLocaleLowerCase()}`
+        : undefined}
       help={help}
       primaryAction={primaryAction}
       // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
