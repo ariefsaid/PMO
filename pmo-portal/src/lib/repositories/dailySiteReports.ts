@@ -11,6 +11,7 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   listWeatherConditions: dal.listWeatherConditions,
   listListItems: dal.listListItems,
   addListItem: dal.addListItem,
+  conditionalUpdateListItem: dal.conditionalUpdateListItem,
   renameListItem: dal.renameListItem,
   setListItemArchived: dal.setListItemArchived,
   searchWorkOrders: dal.searchWorkOrders,
