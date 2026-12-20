@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { RecordHeader, RecordHeaderIcon } from '../RecordHeader';
+import { MemoryRouter, Link } from 'react-router';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
@@ -12,6 +13,17 @@ describe('RecordHeader', () => {
       render(<RecordHeader name="Draft" status="Draft" dockPrimaryOnMobile primaryAction={<button>Issue</button>} menuItems={[{ key: 'cancel', label: 'Cancel', onSelect: vi.fn(), danger: true }]} />);
       expect(screen.getByTestId('record-mobile-primary')).toContainElement(screen.getByRole('button', { name: 'Issue' }));
       expect(screen.getByTestId('record-header-actions')).toContainElement(screen.getByRole('button', { name: 'More actions' }));
+    } finally { window.matchMedia = original; }
+  });
+
+  it('sizes a docked link primary for the phone action bar', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      render(<MemoryRouter><RecordHeader name="Pump" status="Owned" dockPrimaryOnMobile primaryAction={<Link to="/equipment/availability">Availability</Link>} /></MemoryRouter>);
+      const bar = screen.getByTestId('record-mobile-primary');
+      expect(bar).toContainElement(screen.getByRole('link', { name: 'Availability' }));
+      expect(bar).toHaveClass('[&_a]:min-h-11', '[&_a]:w-full');
     } finally { window.matchMedia = original; }
   });
 
