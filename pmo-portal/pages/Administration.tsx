@@ -38,7 +38,7 @@ const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
   'purchase-types': 'purchasing', 'material-requests': 'purchasing',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
-  'quantity-limit': 'projects', projects: 'projects', 'task-templates': 'projects',
+  'site-clearance': 'projects', 'quantity-limit': 'projects', projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
   'email-notifications': 'connections', integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
 };

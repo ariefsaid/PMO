@@ -1559,6 +1559,7 @@
   },
   "peopleSite": {
     "quantityLimit": "Batas perubahan kuantitas",
-    "leavePhone": "Cuti dan check-in telepon"
+    "leavePhone": "Cuti dan check-in telepon",
+    "clearance": "Izin ke lokasi"
   }
 }

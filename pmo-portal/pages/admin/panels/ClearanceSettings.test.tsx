@@ -1,0 +1,24 @@
+import React from 'react';
+import { it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: true, isPending: false, isError: false }) }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/hooks/useClearance', () => ({ useClearanceItems: () => ({ data: [], isPending: false, isError: false }), useClearanceItemMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update } }) }));
+vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useDocumentTypes: () => ({ data: [] }) }));
+import ClearanceSettings from './ClearanceSettings';
+it('stages an item and retains it on failure for retry', async () => {
+ h.create.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce(undefined);
+ render(<MemoryRouter><SettingsSaveProvider administration><ClearanceSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+ await userEvent.type(screen.getByLabelText('Item name'), 'Induction');
+ await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+ expect(h.create).not.toHaveBeenCalled();
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);
+ expect(screen.getByDisplayValue('Induction')).toBeInTheDocument();
+ await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+ expect(h.create).toHaveBeenCalledTimes(2);
+});

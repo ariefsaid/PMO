@@ -1559,6 +1559,7 @@
   },
   "peopleSite": {
     "quantityLimit": "Quantity change limit",
-    "leavePhone": "Leave and phone check-in"
+    "leavePhone": "Leave and phone check-in",
+    "clearance": "Site clearance"
   }
 }
