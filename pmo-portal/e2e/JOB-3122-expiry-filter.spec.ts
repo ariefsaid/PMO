@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — creates and removes its own person and document, and a disposable HR officer.
 import { test, expect } from '@playwright/test';
-import { addBuilderFilter } from './support/filter-builder';
+import { addBuilderFilter, builderChip } from './support/filter-builder';
 import { inDays } from './support/jobJourney';
 import { need, ok, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
@@ -26,6 +26,12 @@ test('an HR officer filters expiring documents by subject', async ({ page }) => 
     await expect(page).toHaveURL(/kind=equipment/);
     await page.reload();
     await expect(page.getByText('No documents match this filter')).toBeVisible();
+    await expect(page.getByTestId('list-page-count')).toContainText('0 of');
+    await builderChip(page, 'Subject').click();
+    await page.getByRole('menuitem', { name: 'Remove filter' }).click();
+    await expect(person).toBeVisible();
+    await person.getByRole('link', { name: `Open the record of ${run} person` }).click();
+    await expect(page).toHaveURL(new RegExp(`/equipment/people/${personId}$`));
   } finally {
     if (documentId) ok('document cleanup', await db.from('expiry_documents').delete().eq('id', documentId));
     if (personId) ok('person cleanup', await db.from('people').delete().eq('id', personId));
