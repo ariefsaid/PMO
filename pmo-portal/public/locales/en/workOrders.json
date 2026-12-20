@@ -548,6 +548,9 @@
     },
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",
+    "phoneSort": "Sort work orders",
+    "phoneWorstFirst": "Late first",
+    "phoneUnsorted": "Original order",
     "searchShort": "Search",
     "workInHand": "Work in hand",
     "group": {

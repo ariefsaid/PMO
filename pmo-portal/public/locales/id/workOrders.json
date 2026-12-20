@@ -548,6 +548,9 @@
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",
+    "phoneSort": "Urutkan SPK",
+    "phoneWorstFirst": "Terlambat dulu",
+    "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
