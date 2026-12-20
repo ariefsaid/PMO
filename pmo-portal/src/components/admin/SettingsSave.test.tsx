@@ -56,3 +56,19 @@ describe('One settings-page save', () => {
     expect(first).not.toHaveBeenCalled(); expect(second).not.toHaveBeenCalled();
   });
 });
+
+// Accounting and Projects keep inactive groups mounted under the same provider.
+it('holds a hash navigation before a hidden group can be saved', async () => {
+  const { MemoryRouter, Link, useLocation } = await import('react-router');
+  const first = vi.fn().mockResolvedValue(undefined);
+  function Groups() {
+    const { hash } = useLocation();
+    return <><Link to="#second">Second group</Link><div hidden={hash === '#second'}><Setting name="First group setting" write={first} /></div><div hidden={hash !== '#second'}>Second group content</div><SettingsSaveAction /></>;
+  }
+  render(<MemoryRouter initialEntries={['/administration/accounting#first']}><SettingsSaveProvider><Groups /></SettingsSaveProvider></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText('First group setting'), { target: { value: 'unsaved' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Second group' }));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByLabelText('First group setting')).toBeVisible();
+  expect(first).not.toHaveBeenCalled();
+});
