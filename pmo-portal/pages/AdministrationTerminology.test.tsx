@@ -129,12 +129,13 @@ it('retains failed terminology edits and guards the role view until discard', as
   const row = await screen.findByTestId('term-row-workOrder-en');
   const singular = within(row).getByRole('textbox', { name: 'Singular' });
   fireEvent.change(singular, { target: { value: 'Draft wording' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
   expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
   expect(singular).toHaveValue('Draft wording');
-  fireEvent.click(screen.getByRole('button', { name: 'Role names' }));
-  expect(screen.getByRole('alertdialog')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  fireEvent.click(within(screen.getByRole('group', { name: 'What to rename' })).getByRole('button', { name: 'Role names' }));
+  const dialog = screen.getByRole('alertdialog');
+  expect(dialog).toBeVisible();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
   expect(await screen.findByTestId('role-name-card-storekeeper')).toBeVisible();
 });
 
@@ -148,10 +149,10 @@ it('retries only the failed language after a partial terminology save', async ()
   const id = within(screen.getByTestId('term-row-workOrder-id')).getByRole('textbox', { name: 'Singular' });
   fireEvent.change(en, { target: { value: 'Job sheet' } });
   fireEvent.change(id, { target: { value: 'Pengawas' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
   expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
   expect(id).toHaveValue('Pengawas');
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
   expect(save.mock.calls[2][0]).toMatchObject({ locale: 'id', singular: 'Pengawas' });
 });
@@ -165,7 +166,7 @@ it('stages restoring a term to its default until Save changes', async () => {
   const card = await screen.findByTestId('term-card-workOrder');
   fireEvent.click(within(card).getByRole('button', { name: 'Reset' }));
   expect(reset).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(reset).toHaveBeenCalledWith('workOrder', 'en'));
 });
 
@@ -177,7 +178,7 @@ it('clears a saved single-form term after the server fills its plural', async ()
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><SettingsSaveProvider administration><SettingsSaveAction /><AdministrationTerminology /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
   const en = within(await screen.findByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Singular' });
   fireEvent.change(en, { target: { value: 'Ticket' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  fireEvent.click(within(screen.getByTestId('form-footer')).getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.queryByTestId('form-footer')).not.toBeInTheDocument());
   await waitFor(() => expect(within(screen.getByTestId('term-row-workOrder-en')).getByRole('textbox', { name: 'Plural' })).toHaveValue('Ticket'));
 });
