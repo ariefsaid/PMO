@@ -202,6 +202,7 @@ vi.mock('./admin/SpendApprovers', () => ({ default: () => <div id="spend-approve
 vi.mock('./admin/OrgWithholdingAccount', () => ({ default: () => <h2 id="withholding-account-heading" tabIndex={-1}>Receipt withholding</h2> }));
 vi.mock('./admin/OrgVendorTaxAccounts', () => ({ default: () => <h2 id="vendor-tax-accounts-heading" tabIndex={-1}>Supplier bill tax accounts</h2> }));
 vi.mock('./admin/OrgDownPaymentItem', () => ({ default: () => <h2 id="down-payment-item-heading" tabIndex={-1}>Down payments</h2> }));
+vi.mock('./admin/panels/SetupWorkflows', () => ({ default: () => <div data-testid="administration-panel-setup-workflows" /> }));
 vi.mock('./admin/panels/PurchaseTypes', () => ({ default: () => <div data-testid="administration-panel-purchase-types" /> }));
 vi.mock('./admin/panels/MaterialRequests', () => ({ default: () => <div data-testid="administration-panel-material-requests" /> }));
 vi.mock('./admin/OrgProcurementGates', () => ({ default: () => <h2 id="procurement-gates-heading" tabIndex={-1}>Purchase rules</h2> }));
@@ -633,7 +634,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/administration/users', '/administration/people', '/administration/document-types', '/crews?view=tools',
-      '/administration/accounting', '/administration/accounting#accounting-tax',
+      '/administration/setup-workflows', '/administration/accounting', '/administration/accounting#accounting-tax',
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
       '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
@@ -653,6 +654,8 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[2]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[3]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveFocus();
     // Enter on the focused Accounting setup link navigates (a real route change).
@@ -727,6 +730,7 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'document-types', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
   { id: 'email-notifications', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'setup-workflows', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'purchase-types', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },

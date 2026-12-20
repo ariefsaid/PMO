@@ -11,7 +11,7 @@ const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isO
 const finance: AdministrationAccess = { ...admin, isAdminViewer: false, isFinance: true, canManageDocumentCategories: false, canManageTaskTemplates: false, canManageScheduledReports: false };
 function Location() { return <span data-testid="location">{useLocation().pathname}{useLocation().search}</span>; }
 function mount(access: AdministrationAccess) {
-  return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => ({ 'equipment-plan': 'Monthly equipment plan', 'equipment-targets': 'Equipment targets' } as Record<string, string>)[id] ?? id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
+  return render(<MemoryRouter><AdministrationNavigation section="people" sections={administrationNavigationSections(access)} isOperator={false} label={(id) => ({ 'equipment-plan': 'Monthly equipment plan', 'equipment-targets': 'Equipment targets', 'setup-workflows': 'Work order import and opening balances' } as Record<string, string>)[id] ?? id} showAllSettings={access.isAdminViewer} showWorkLinks={access.isAdminViewer} /><Location /></MemoryRouter>);
 }
 describe('Administration groups and entry gates', () => {
   it.each([
@@ -51,6 +51,13 @@ describe('Administration groups and entry gates', () => {
     expect(within(picker).getByRole('option', { name: 'Stock transfers and reservations' })).toHaveValue('/stock/setup');
     fireEvent.change(picker, { target: { value: '/stock/setup' } });
     expect(screen.getByTestId('location')).toHaveTextContent('/stock/setup');
+  });
+  it('offers the setup section to Admin but not Finance', () => {
+    viewport.desktop = true; const rendered = mount(admin);
+    expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveAttribute('href', '/administration/setup-workflows');
+    rendered.unmount(); mount(finance);
+    expect(screen.queryByRole('link', { name: 'Work order import and opening balances' })).toBeNull();
+    expect(canEnterAdministrationSection('setup-workflows', finance)).toBe(false);
   });
   it('keeps Finance section and direct-entry gates and hides admin work links', () => {
     viewport.desktop = true; mount(finance);

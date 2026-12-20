@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
@@ -10,14 +10,23 @@ vi.mock('@/src/hooks/useSetupWorkflows', () => ({ useSetupWorkflows: () => state
 import { SetupWorkflowSetting } from './SetupWorkflowSetting';
 
 beforeEach(() => { state.isAdmin = true; state.enabled = false; state.isLoading = false; state.isError = false; state.isSaving = false; state.setEnabledAsync.mockReset(); state.setEnabledAsync.mockResolvedValue(undefined); state.refetch.mockReset(); state.reset.mockReset(); });
-const setup = () => render(<MemoryRouter><SettingsSaveProvider administration><SetupWorkflowSetting /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+function Location() { return <span data-testid="location">{useLocation().pathname}</span>; }
+const setup = () => render(<MemoryRouter initialEntries={['/administration/setup-workflows']}><SettingsSaveProvider administration><Link to="/administration/users">Users</Link><Location /><SetupWorkflowSetting /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
 
 describe('setup workflow setting', () => {
   it('holds the switch until save and persists the requested value', async () => {
-    setup(); fireEvent.click(screen.getByRole('switch', { name: 'Enable setup workflows' }));
+    state.setEnabledAsync.mockImplementation(async (value: boolean) => { state.enabled = value; });
+    setup(); fireEvent.click(screen.getByRole('switch', { name: 'Work order import and opening balances' }));
     expect(state.setEnabledAsync).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(state.setEnabledAsync).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  });
+  it('clears a draft switched back to its saved value', () => {
+    setup(); fireEvent.click(screen.getByRole('switch')); fireEvent.click(screen.getByRole('switch'));
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(state.setEnabledAsync).not.toHaveBeenCalled();
   });
   it('keeps the draft after rejection and retries it', async () => {
     state.setEnabledAsync.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce(undefined);
@@ -27,6 +36,17 @@ describe('setup workflow setting', () => {
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(state.setEnabledAsync).toHaveBeenCalledTimes(2));
+  });
+  it('guards navigation until the draft is discarded', async () => {
+    setup(); fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay on this page' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/administration/setup-workflows');
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/administration/users'));
+    expect(state.setEnabledAsync).not.toHaveBeenCalled();
   });
   it('hides the control from non-Admins', () => { state.isAdmin = false; setup(); expect(screen.queryByRole('switch')).toBeNull(); });
   it('offers retry when loading fails', () => { state.isError = true; setup(); fireEvent.click(screen.getByRole('button', { name: /retry|try again/i })); expect(state.refetch).toHaveBeenCalled(); });

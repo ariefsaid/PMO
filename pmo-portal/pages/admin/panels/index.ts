@@ -15,6 +15,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   'document-types': lazyWithPreload(() => import('./DocumentTypes')),
   'email-notifications': lazyWithPreload(() => import('./EmailNotifications')),
   integrations: lazyWithPreload(() => import('./Integrations')),
+  'setup-workflows': lazyWithPreload(() => import('./SetupWorkflows')),
   'purchase-types': lazyWithPreload(() => import('./PurchaseTypes')),
   'material-requests': lazyWithPreload(() => import('./MaterialRequests')),
   'equipment-plan': lazyWithPreload(() => import('./EquipmentPlan')),

@@ -66,6 +66,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Daily site reports',
   'Work orders',
   'Issues',
+  'Work order import and opening balances',
   'Purchase types',
   'Material requests',
   'Stock transfers and reservations',
