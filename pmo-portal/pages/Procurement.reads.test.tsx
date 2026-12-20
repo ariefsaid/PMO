@@ -18,7 +18,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 async function open(role: Role) {
   const calls = recordReads();
   render(<ReadsHarness role={role} path="/procurement" route="/procurement"><ProcurementPage /></ReadsHarness>);
-  await waitFor(() => expect(calls.some((c) => c.name === 'rest/procurements')).toBe(true));
+  await waitFor(() => expect(calls.some((c) => c.name === 'rest/procurements' || c.name === 'rest/rpc/purchase_list_page')).toBe(true));
   let last = -1; let stable = 0;
   for (let i = 0; i < 200 && stable < 30; i++) { await new Promise((r) => setTimeout(r, 50)); stable = calls.length === last ? stable + 1 : 0; last = calls.length; }
   return calls;
@@ -26,6 +26,11 @@ async function open(role: Role) {
 const names = (calls: { name: string }[]) => calls.map((c) => c.name);
 
 describe('the procurement list on open', () => {
+  it('opens the Project Manager list with one scoped first-page read', async () => {
+    const calls = await open('Project Manager');
+    const listReads = calls.filter((c) => ['rest/rpc/purchase_list_page', 'rest/projects', 'rest/procurements', 'rest/rpc/actor_may_order_purchases', 'rest/rpc/actor_may_read_purchase_cases'].includes(c.name));
+    expect(listReads.map((c) => c.name)).toEqual(['rest/rpc/purchase_list_page']);
+  }, 60_000);
   it('Admin reads no job-role answer (they narrow only an Engineer’s or a Project Manager’s rows) and no import reference list', async () => {
     const calls = await open('Admin');
     expect(names(calls)).not.toContain('rest/rpc/actor_may_order_purchases');
