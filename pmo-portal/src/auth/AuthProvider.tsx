@@ -14,7 +14,7 @@ import { authStorageKey } from './authStorageKey';
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
 type ProfileResult =
-  | { profile: Profile; error: null; errorKind: null; boot?: ShellBootstrap; early?: boolean }
+  | { profile: Profile; error: null; errorKind: null; boot?: ShellBootstrap }
   | { profile: null; error: string; errorKind: ProfileErrorKind; boot?: undefined };
 
 // PostgREST returns PGRST116 ("Cannot coerce the result to a single JSON object") when
@@ -29,19 +29,17 @@ function classifyProfileError(error: { code?: string; message?: string | null })
   return 'load_error';
 }
 
-async function loadProfile(userId: string, earlyAccessToken?: string): Promise<ProfileResult> {
+async function loadProfile(userId: string): Promise<ProfileResult> {
   // Deliberately NOT a cached query: the profile row IS the identity/organisation signal, and every
   // caller here (an auth event or a manual refresh) must see the current row — a move to another
   // org, a role change or a locale edit arrives exactly that way. A cached read here silently
   // pins the session to the profile that was loaded first.
   // One request for the profile AND the shell's start-up facts (migration 2810); the caller seeds those once the
   // org scope is settled. When it fails, the plain profile read below decides, as it always did.
-  // The first load of a page takes the read the entry code started (F4a) when it is this user's; otherwise it reads again.
-  const earlyBoot = earlyAccessToken ? await earlyShellBootstrap(userId, earlyAccessToken) : null;
-  const boot = earlyBoot ?? await readShellBootstrap();
+  const boot = await readShellBootstrap();
   if (boot) {
     if (!boot.profile) return { profile: null, error: 'No profile for this user', errorKind: 'not_provisioned' };
-    return { profile: boot.profile as unknown as Profile, error: null, errorKind: null, boot, early: !!earlyBoot };
+    return { profile: boot.profile as unknown as Profile, error: null, errorKind: null, boot };
   }
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
   if (error) {
@@ -99,6 +97,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const orgIdRef = useRef<string | null>(null);
   const manualRefreshesRef = useRef(0);
   const profileLoadedRef = useRef(false);
+  const earlyLabelsOrgRef = useRef<string | null>(null);
+  const reconcileEarlyLabels = useCallback((result: ProfileResult) => {
+    const org = earlyLabelsOrgRef.current;
+    if (!org) return;
+    const sameOrg = !result.error && result.profile.org_id === org;
+    if (!sameOrg || !result.boot?.terminology) queryClient.removeQueries({ queryKey: ['org-terminology', org], exact: true });
+    if (!sameOrg || !result.boot?.stage_names) queryClient.removeQueries({ queryKey: ['org-stage-names', org], exact: true });
+    earlyLabelsOrgRef.current = null;
+  }, []);
   const roleRef = useRef<Profile['role'] | null>(null);
   const syncRole = useCallback((role: Profile['role']) => {
     if (roleRef.current !== null && roleRef.current !== role) {
@@ -128,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (identityRef.current !== nextId) {
         identityRef.current = nextId;
         profileLoadedRef.current = false;
+        earlyLabelsOrgRef.current = null;
         roleRef.current = null;
         invalidateOrgReads();
         setCurrentUser(null);
@@ -143,7 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const path = window.location.pathname;
         const isCurrent = () => active && gen === profileGenRef.current && identityRef.current === userId && sessionRef.current?.user.id === userId;
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
-        const publish = (result: ProfileResult, adoptRouteRead = true) => {
+        const publish = (result: ProfileResult) => {
           if (result.error) {
             setCurrentUser(null);
             setProfileError(result.error);
@@ -152,7 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
             if (result.profile) syncRole(result.profile.role);
             if (result.boot) seedShellQueries(queryClient, result.boot);
-            if (adoptRouteRead && isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
+            if (isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
               earlyRead?.(queryClient, result.profile.org_id);
             }
             profileLoadedRef.current = true;
@@ -161,19 +169,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setProfileErrorKind(null);
           }
         };
-        const result = await loadProfile(userId, !profileLoadedRef.current ? s.access_token : undefined);
-        if (!isCurrent()) return;
-        publish(result);
-        if (!result.error && result.early) {
-          setLoading(false);
-          const fresh = await loadProfile(userId);
+        if (!profileLoadedRef.current) {
+          const earlyBoot = await earlyShellBootstrap(userId, s.access_token);
           if (!isCurrent()) return;
-          // The fresh response may omit sections that the early response seeded. Discard those
-          // answers as well before publishing the authoritative profile and shell facts.
-          dropIdentityCache();
-          invalidateOrgReads();
-          publish(fresh, false);
+          // Labels contain no authorisation decisions; do not seed roles, features or prices.
+          if (earlyBoot?.profile?.org_id) {
+            seedShellQueries(queryClient, { profile: earlyBoot.profile, terminology: earlyBoot.terminology, stage_names: earlyBoot.stage_names });
+            earlyLabelsOrgRef.current = earlyBoot.profile.org_id;
+          }
         }
+        const result = await loadProfile(userId);
+        if (!isCurrent()) return;
+        reconcileEarlyLabels(result);
+        publish(result);
       } else {
         dropEarlyShellBootstrap();
         syncOrgScope(orgIdRef, null);
@@ -225,7 +233,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
     };
-  }, [syncRole]);
+  }, [reconcileEarlyLabels, syncRole]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -307,11 +315,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!mountedRef.current || gen !== profileGenRef.current) {
         return { error: 'Profile refresh was superseded' };
       }
+      reconcileEarlyLabels(result);
       if (result.error) {
-        if (profileError !== null) {
+        if (profileError !== null || !profileLoadedRef.current) {
           setProfileError(result.error);
           setProfileErrorKind(result.errorKind);
-          if (result.errorKind === 'not_provisioned') setCurrentUser(null);
+          if (!profileLoadedRef.current || result.errorKind === 'not_provisioned') setCurrentUser(null);
+          if (!profileLoadedRef.current) setLoading(false);
         }
         // An ordinary refresh preserves its usable profile and surfaces the error to its caller.
         return { error: result.error };
@@ -319,17 +329,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
       if (result.profile) syncRole(result.profile.role);
       if (result.boot) seedShellQueries(queryClient, result.boot);
+      profileLoadedRef.current = true;
       setCurrentUser(result.profile);
       setProfileError(null);
       setProfileErrorKind(null);
+      setLoading(false);
       return { error: null };
     } catch (e) {
       if (!mountedRef.current || gen !== profileGenRef.current) return { error: 'Profile refresh was superseded' };
+      if (!profileLoadedRef.current) {
+        reconcileEarlyLabels({ profile: null, error: 'Profile refresh failed', errorKind: 'load_error' });
+        setCurrentUser(null);
+        setProfileError(e instanceof Error ? e.message : 'Profile refresh failed');
+        setProfileErrorKind('load_error');
+        setLoading(false);
+      }
       return { error: e instanceof Error ? e.message : 'Profile refresh failed' };
     } finally {
       manualRefreshesRef.current -= 1;
     }
-  }, [profileError, syncRole]);
+  }, [profileError, reconcileEarlyLabels, syncRole]);
 
   const value = useMemo(
     () => ({
