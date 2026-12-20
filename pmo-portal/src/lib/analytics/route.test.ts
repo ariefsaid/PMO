@@ -245,7 +245,8 @@ describe('no registered route reports as /unknown (#3584)', () => {
     '/work-orders/:id/:area': 'each served area has its own named pattern; an area no screen serves stays unknown',
   };
 
-  const appSource = readFileSync(resolve(__dirname, '../../../App.tsx'), 'utf8');
+  // The route table moved from App.tsx to appRoutes.tsx in #3617; read both so a route in either counts.
+  const appSource = ['App.tsx', 'appRoutes.tsx'].map((f) => readFileSync(resolve(__dirname, '../../../', f), 'utf8')).join('\n');
   const registered = [...new Set([
     ...[...appSource.matchAll(/\bpath:\s*'(\/[^']*)'/g)].map((m) => m[1]),
     ...LIGHT_ROUTE_PATHS,

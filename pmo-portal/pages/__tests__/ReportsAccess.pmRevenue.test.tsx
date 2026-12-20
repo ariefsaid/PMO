@@ -40,7 +40,7 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({
   useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }),
 }));
 
-import { appRouteConfig } from '../../App';
+import { appRouteConfig } from '../../appRoutes';
 import ManagementPack from '../ManagementPack';
 import { Rail } from '@/src/components/shell/Rail';
 

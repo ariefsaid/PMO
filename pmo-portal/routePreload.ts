@@ -3,13 +3,10 @@ import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorPreload';
 import { preloadAdministrationSection } from './pages/admin/panels';
 import { OverviewContent, PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
+import { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage } from './publicPages';
 
-export const LoginPage = lazyWithPreload(() => import('@/src/auth/LoginPage'));
-export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
-export const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
-export const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
-export const UpdatePasswordPage = lazyWithPreload(() => import('@/src/auth/UpdatePasswordPage'));
-export const OAuthConsentPage = lazyWithPreload(() => import('@/src/auth/OAuthConsentPage'));
+export { LoginPage, TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthConsentPage };
+
 export const ExecutiveDashboard = lazyWithPreload(() => import('./pages/ExecutiveDashboard'));
 export const Projects = lazyWithPreload(() => import('./pages/Projects'));
 export const ProjectNew = lazyWithPreload(() => import('./pages/ProjectNew'));

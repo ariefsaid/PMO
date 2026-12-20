@@ -3,7 +3,7 @@
  * FR-AP-024/025; D-A2-5; AC-AP-024.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import React from 'react';
 
 // ── Controllable useAuth mock (for stale-JWT test) ────────────────────────────
@@ -70,7 +70,10 @@ import { useAgentRuntime, useAgentRuntimeContext } from './AgentRuntimeContext';
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('AgentRuntimeProvider', () => {
-  it('FR-AP-024/025 flag-on: provides a non-null runtime with AgentRuntime methods', () => {
+  // #3617: the runtime loads on mount (out of the startup files), so the probes wait for it.
+  const Ready: React.FC<{ children: React.ReactNode }> = ({ children }) => useAgentRuntimeContext().runtime ? <>{children}</> : null;
+
+  it('FR-AP-024/025 flag-on: provides a non-null runtime with AgentRuntime methods', async () => {
     const Probe: React.FC = () => {
       const runtime = useAgentRuntime();
       return <div data-testid="has-runtime">{runtime ? 'yes' : 'no'}</div>;
@@ -78,14 +81,14 @@ describe('AgentRuntimeProvider', () => {
 
     render(
       <AgentRuntimeProvider>
-        <Probe />
+        <Ready><Probe /></Ready>
       </AgentRuntimeProvider>,
     );
 
-    expect(screen.getByTestId('has-runtime').textContent).toBe('yes');
+    expect((await screen.findByTestId('has-runtime')).textContent).toBe('yes');
   });
 
-  it('FR-AP-024/025 flag-on: runtime has createRun/followUp/control/subscribe methods', () => {
+  it('FR-AP-024/025 flag-on: runtime has createRun/followUp/control/subscribe methods', async () => {
     const Probe: React.FC = () => {
       const runtime = useAgentRuntime();
       const methods = [
@@ -99,11 +102,11 @@ describe('AgentRuntimeProvider', () => {
 
     render(
       <AgentRuntimeProvider>
-        <Probe />
+        <Ready><Probe /></Ready>
       </AgentRuntimeProvider>,
     );
 
-    expect(screen.getByTestId('methods').textContent).toBe(
+    expect((await screen.findByTestId('methods')).textContent).toBe(
       'function,function,function,function',
     );
   });
@@ -164,7 +167,7 @@ describe('AC-APH-001', () => {
 });
 
 describe('AgentRuntimeProvider — stale JWT closure (FR-AP-025 / NFR-AP-SEC-001)', () => {
-  it('getJwt returns the current session token after a token refresh (ref pattern, not stale closure)', () => {
+  it('getJwt returns the current session token after a token refresh (ref pattern, not stale closure)', async () => {
     // Simulate: initial render with token A; Supabase refreshes to token B.
     // The runtime is constructed once; getJwt must read the LATEST token.
     capturedGetJwt = null;
@@ -176,8 +179,8 @@ describe('AgentRuntimeProvider — stale JWT closure (FR-AP-025 / NFR-AP-SEC-001
       </AgentRuntimeProvider>,
     );
 
-    // getJwt should return the initial token at construction time
-    expect(capturedGetJwt).not.toBeNull();
+    // getJwt should return the initial token at construction time (#3617: after the runtime loads)
+    await waitFor(() => expect(capturedGetJwt).not.toBeNull());
     expect(capturedGetJwt!()).toBe('token-A');
 
     // Simulate Supabase token refresh: AuthProvider calls setSession with new token.
@@ -219,7 +222,7 @@ describe('AgentRuntimeProvider flag-off', () => {
     consoleError.mockRestore();
   });
 
-  it('flag-off simulation: AgentRuntimeContext with null runtime provides null', () => {
+  it('flag-off simulation: AgentRuntimeContext with null runtime provides null', async () => {
     // Directly provide a null runtime to simulate what the provider does when flag is off
     const Probe: React.FC = () => {
       const ctx = useAgentRuntimeContext();
@@ -235,7 +238,7 @@ describe('AgentRuntimeProvider flag-off', () => {
       </AgentRuntimeProvider>,
     );
 
-    // With our mock (flag-on), runtime is set
-    expect(screen.getByTestId('runtime-is-null').textContent).toBe('set');
+    // With our mock (flag-on), runtime is set once it loads (#3617)
+    await waitFor(() => expect(screen.getByTestId('runtime-is-null').textContent).toBe('set'));
   });
 });

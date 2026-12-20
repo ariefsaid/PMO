@@ -8,7 +8,8 @@
  */
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Icon, ICON_NAMES } from '..';
+import { Icon, registerIconPaths } from '..';
+import { ICON_NAMES, ICON_PATHS } from '../iconPaths';
 
 describe('Icon', () => {
 
@@ -20,6 +21,7 @@ describe('Icon', () => {
       'download', 'eye', 'eye-off', 'message', 'sun', 'moon', 'plug', 'info',
     ];
     expect(compatibilityKeys.every((name) => ICON_NAMES.includes(name as (typeof ICON_NAMES)[number]))).toBe(true);
+    registerIconPaths(ICON_PATHS); // the route table registers the full set before pages render (#3617)
     const { container } = render(
       <>{ICON_NAMES.map((name) => <Icon key={name} name={name} data-icon={name} />)}</>,
     );

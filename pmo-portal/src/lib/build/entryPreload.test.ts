@@ -15,7 +15,7 @@ describe.skipIf(!existsSync(html))('entry modulepreload list', () => {
   it('does not preload recharts, markdown or the viewspec compiler', () => {
     const preloads = [...readFileSync(html, 'utf8').matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
     expect(preloads.length).toBeGreaterThan(0);
-    for (const bad of [/vendor-recharts/, /markdown/i, /compiler/, /\/AssistantPanel-/]) {
+    for (const bad of [/vendor-recharts/, /markdown/i, /compiler/, /\/AssistantPanel-/, /\/pmoNativeRuntime-/]) {
       expect(preloads.filter((p) => bad.test(p)), String(bad)).toEqual([]);
     }
   });
