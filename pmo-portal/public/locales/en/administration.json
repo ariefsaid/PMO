@@ -1588,5 +1588,11 @@
     "quantityLimit": "Quantity change limit",
     "leavePhone": "Leave and phone check-in",
     "clearance": "Site clearance"
-  }
+  },
+  "expenseMappingForbidden": "Your access to change expense accounts was refused. Check your access with an Admin; the original request may still need confirmation.",
+  "expenseMappingFeatureOff": "Expense posting is off. Check Integrations; the original request may still need confirmation.",
+  "expenseMappingConfigUnknown": "Expense posting isn't ready. Check the ERPNext connection in Integrations; the original request may still need confirmation.",
+  "expenseMappingChangedUnknown": "The saved account has changed and the original request is still unconfirmed. Retry to check it, or Undo your edit and review the latest value. Refreshing the page discards the pending request.",
+  "expenseMappingRefreshUnknown": "The request was refused and the original change is still unconfirmed. Check the saved account before refreshing; refreshing discards the pending request.",
+  "expenseMappingRefusedUnknown": "The status check was refused, so the original request is still unconfirmed. Check your access and try again; your edit is kept."
 }
