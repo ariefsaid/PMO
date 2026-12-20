@@ -12,7 +12,7 @@ import { Avatar } from '@/src/components/blocks/Avatar';
 import { useDomainOwnershipMode } from '@/src/hooks/useDomainOwnershipMode';
 import { useProcurementItemEligibility } from '@/src/hooks/useProcurementItemEligibility';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackJobStarted, trackJobStartedOnce } from '@/src/lib/analytics';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -281,6 +281,7 @@ const ProcurementDetails: React.FC = () => {
   }, [captureKind, showCreateGR, showCreateVI, showVICapture]);
   // Job starts: PUR-1 RFQ capture, PUR-3 purchase order capture, PUR-4 goods receipt form, PUR-5 invoice capture.
   useEffect(() => {
+    if (captureKind === 'payment') safeTrack(() => trackJobStartedOnce('AP-2'));
     if (captureKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
     if (captureKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
   }, [captureKind]);

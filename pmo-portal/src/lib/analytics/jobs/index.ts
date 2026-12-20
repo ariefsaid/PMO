@@ -22,6 +22,11 @@ export function trackJobStarted(...ids: JobId[]): void {
   }
 }
 
+/** Start only if this job has no unfinished attempt. */
+export function trackJobStartedOnce(id: JobId): void {
+  if (!openStarts.has(id)) trackJobStarted(id);
+}
+
 /** The job finished. Sends only when a start is open, then closes it: one done per start. */
 export function trackJobDone(...ids: JobId[]): void {
   for (const id of ids) {

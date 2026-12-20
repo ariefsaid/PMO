@@ -4,7 +4,11 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { render, renderHook, act, fireEvent, screen, waitFor, within, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-const h = vi.hoisted(() => ({ createPayment: vi.fn(), transition: vi.fn(), expenseTransition: vi.fn(), efaktur: vi.fn(), approveException: vi.fn(), supplierPayment: vi.fn(), saveTerm: vi.fn(), applyReceipt: vi.fn() }));
+vi.mock('@/pages/procurement/VendorWithholdingSlipModal', () => ({ VendorWithholdingSlipModal: ({ onSave }: { onSave: (input: object) => Promise<void> }) => <button onClick={() => { void onSave({}).catch(() => {}); }}>Save slip</button> }));
+vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({ useVendorWithholdingSlipMutations: () => ({ record: { mutateAsync: h.recordSlip, isPending: false } }), useVendorWithholdingRegister: vi.fn() }));
+vi.mock('@/pages/procurement/RecordCaptureForm', () => ({ RecordCaptureForm: () => <div>Payment form</div> }));
+
+const h = vi.hoisted(() => ({ recordSlip: vi.fn(), createPayment: vi.fn(), transition: vi.fn(), expenseTransition: vi.fn(), efaktur: vi.fn(), approveException: vi.fn(), supplierPayment: vi.fn(), saveTerm: vi.fn(), applyReceipt: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { revenue: { createPayment: h.createPayment, setEfaktur: h.efaktur, applyReceipt: h.applyReceipt }, procurement: { transition: h.transition, createPayment: h.supplierPayment }, expenseClaim: { transition: h.expenseTransition } } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/lib/db/orgTerminology', async (original) => ({ ...(await original<typeof import('@/src/lib/db/orgTerminology')>()), listOrgTerminology: vi.fn().mockResolvedValue({}), saveOrgTerm: h.saveTerm }));
@@ -195,4 +199,33 @@ it.each([true, false])('AR-4 allocation finishes only after successful save: %s'
   const done = capture.mock.calls.filter(([name]) => name === 'user_job_done');
   expect(done).toHaveLength(ok ? 1 : 0);
   if (ok) expect(done[0]).toEqual(['user_job_done', { job_id: 'AR-4', duration_ms: expect.any(Number) }]);
+});
+
+describe('AP-2 first payment step', () => {
+  it('starts when the optional payment capture opens and does not start again at confirmation', async () => {
+    const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
+    const { trackJobStartedOnce } = await import('./index');
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    render(<ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider>);
+    fireEvent.click(screen.getByTestId('ledger-capture-open'));
+    await waitFor(() => expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([['user_job_started', { job_id: 'AP-2' }]]));
+    trackJobStartedOnce('AP-2');
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toHaveLength(1);
+  });
+});
+
+
+describe('AP-3 withholding slip boundary', () => {
+  it.each([true, false])('starts when the form opens and finishes only when the save succeeds: %s', async (ok) => {
+    const { VendorWithholdingSlipRecordForm } = await import('@/pages/procurement/ProcurementWithholding');
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    if (ok) h.recordSlip.mockResolvedValueOnce(undefined); else h.recordSlip.mockRejectedValueOnce(new Error('refused'));
+    render(<VendorWithholdingSlipRecordForm invoice={{} as never} vendorId="private" onClose={() => {}} />);
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([['user_job_started', { job_id: 'AP-3' }]]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save slip' }));
+    await waitFor(() => expect(h.recordSlip).toHaveBeenCalled());
+    if (ok) await waitFor(() => expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toHaveLength(1));
+    else await act(async () => { await Promise.resolve(); });
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toHaveLength(ok ? 1 : 0);
+  });
 });

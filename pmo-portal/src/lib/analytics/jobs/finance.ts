@@ -3,7 +3,7 @@ import type { JobRow } from './registry';
 /** Finance lane: payables, receivables, directors, administrators and finance roles (story 13.4 wires the rest). One row per `docs/jtbd.md` §6 id. Data only. */
 export const FINANCE_JOBS = {
   'AP-1': { status: 'partly', reason: 'read-only job, the guide names no saved outcome' },
-  'AP-2': { status: 'wired', start: 'the mark paid confirmation opens', done: 'the purchase moves to Paid' },
+  'AP-2': { status: 'wired', start: 'the payment capture or mark paid confirmation opens', done: 'the purchase moves to Paid' },
   'AP-3': { status: 'wired', start: 'the withholding slip form opens', done: 'the withholding slip saves' },
   'AP-4': { status: 'wired', start: 'the reimbursement confirmation opens', done: 'the expense claim moves to Paid' },
   'AP-5': { status: 'wired', start: 'the top-up payment confirmation opens', done: 'the top-up moves to Paid' },
