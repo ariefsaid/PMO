@@ -455,7 +455,8 @@ test('AC-IMP-090 the senior approver discovers and decides the out-of-plan claim
   const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} out of plan` });
   await expect(queueRow).toBeVisible({ timeout: 15_000 });
   await queueRow.click();
-  const inboxRow = page.getByTestId('approvals-preview-region').locator('li', { hasText: `${tag} out of plan` });
+  const inboxRow = page.getByTestId('approvals-preview-region');
+  await expect(inboxRow.getByRole('heading', { name: `${tag} out of plan`, exact: true })).toBeVisible();
   await expect(inboxRow).toContainText('Out of plan', { timeout: 15_000 }); // the deciding inbox lists it, tagged
   await page.goto(claimUrl);
   await page.getByRole('button', { name: /^(Approve|Setujui)$/ }).click();

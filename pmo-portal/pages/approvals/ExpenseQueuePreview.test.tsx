@@ -38,3 +38,11 @@ it('offers a retry when claim evidence fails', async () => {
   await userEvent.click(screen.getByRole('button', { name: /retry/i }));
   expect(state.refetch).toHaveBeenCalled();
 });
+
+it('identifies out-of-plan claims in the selected evidence panel', () => {
+  const exception = { ...(row as object), route: { route: 'org', approvers: [{ id: 'pm', fullName: 'Senior' }], isException: true } } as never;
+  const view = render(<MemoryRouter><ExpenseQueuePreview row={exception} /></MemoryRouter>);
+  expect(screen.getByText('Out of plan')).toBeVisible();
+  view.rerender(<MemoryRouter><ExpenseQueuePreview row={row} /></MemoryRouter>);
+  expect(screen.queryByText('Out of plan')).not.toBeInTheDocument();
+});
