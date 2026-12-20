@@ -48,7 +48,7 @@ export const ORG_SETTINGS = {
   builtInRoles: { group: 'people', alwaysOn: true, writers: ['Admin'], route: '/administration/modules#module-people-crews', manage: 'orgAccounting', switch: 'builtInRoles', covers: ['organizations.built_in_roles_enabled'] },
   clearance: { group: 'people', alwaysOn: true, writers: ['Admin'], route: '/administration/modules#module-people-crews', manage: 'clearanceItem', switch: 'clearance', covers: ['organizations.clearance_checklist_enabled'] },
   leaveRequests: { group: 'people', alwaysOn: true, writers: ['Admin'], route: '/administration/leave-phone', manage: 'leaveRequest', covers: ['organizations.leave_requests_enabled', 'organizations.leave_approver_role', 'useLeaveSettings', 'useLeaveEnabled'] },
-  phoneCheckIn: { group: 'people', writers: ['Admin'], route: '/crews', covers: ['organizations.phone_check_in_supervisor_role'] },
+  phoneCheckIn: { group: 'people', writers: ['Admin'], route: '/administration/leave-phone', covers: ['organizations.phone_check_in_supervisor_role'] },
   attendanceTarget: { group: 'people', writers: ['Admin'], route: '/administration/projects#attendance-target', manage: 'attendanceTarget', covers: ['organizations.attendance_target_rate'] },
   crewTools: { group: 'people', writers: ['Admin', 'Project Manager'], route: '/crews?view=tools', covers: ['org_crew_tool_settings', 'useToolSettings'] },
   safetyRecords: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#safety-records', manage: 'safetyLists', switch: 'safetyRecords', covers: ['organizations.safety_records_enabled', 'organizations.safety_targets'] },

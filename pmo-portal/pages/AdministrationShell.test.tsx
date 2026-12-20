@@ -633,13 +633,13 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      '/administration/users', '/administration/people', '/administration/document-types', '/crews?view=tools',
+      '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
       '/administration/setup-workflows', '/administration/accounting', '/administration/accounting#accounting-tax',
       '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
       '/administration/accounting#accounting-posting', '/administration/exchange-rates',
       '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
       '/administration/purchase-types', '/administration/material-requests', '/stock/setup',
-      '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
+      '/administration/quantity-limit', '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
       '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
       '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
       '/administration/document-categories', '/administration/email-notifications', '/administration/integrations', '/administration/scheduled-reports',
@@ -654,6 +654,10 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[2]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[3]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(links[4]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(links[5]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveFocus();
     await user.keyboard('{Tab}');
@@ -733,6 +737,9 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'setup-workflows', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'purchase-types', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'leave-phone', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'site-clearance', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'quantity-limit', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'equipment-targets', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },

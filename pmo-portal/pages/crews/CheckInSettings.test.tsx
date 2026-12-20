@@ -118,12 +118,12 @@ describe('CheckInSettings', () => {
     expect(screen.getByLabelText('Latitude')).toBeEnabled();
   });
 
-  it('an Admin who may not edit work orders sees the outside-area role decision and no area fields', () => {
+  it('an Admin who may not edit work orders sees the area without edit controls', () => {
     h.canArea = false;
     h.role = 'Admin';
     view();
     expect(screen.getByText('Check-in area')).toBeInTheDocument();
-    expect(screen.getByLabelText('Who decides outside-area check-ins')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Who decides outside-area check-ins')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Latitude')).not.toBeInTheDocument();
   });
 
@@ -202,22 +202,4 @@ describe('CheckInSettings', () => {
     expect((await screen.findAllByText(/Update failed|boom/)).length).toBeGreaterThan(0);
   });
 
-  it('the Admin changes the outside-area decision role, or back to the default', async () => {
-    const user = userEvent.setup();
-    view();
-    const select = screen.getByLabelText('Who decides outside-area check-ins');
-    expect(select).toHaveValue('engineer');
-    await user.selectOptions(select, 'planner');
-    await waitFor(() => expect(h.setRole.mutate).toHaveBeenCalledWith('planner', expect.objectContaining({ onError: expect.any(Function) })));
-    await user.selectOptions(select, '');
-    await waitFor(() => expect(h.setRole.mutate).toHaveBeenCalledWith(null, expect.anything()));
-  });
-
-  it('a refused role change shows the classifier words in place', async () => {
-    const user = userEvent.setup();
-    view();
-    h.setRole.mutate.mockImplementation((_v: string | null, opts: { onError: (e: unknown) => void }) => opts.onError(new Error('boom')));
-    await user.selectOptions(screen.getByLabelText('Who decides outside-area check-ins'), 'planner');
-    expect((await screen.findAllByRole('alert')).some((el) => /Update failed|boom/.test(el.textContent ?? ''))).toBe(true);
-  });
 });

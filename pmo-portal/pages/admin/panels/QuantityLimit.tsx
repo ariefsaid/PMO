@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { can } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useTranslation } from 'react-i18next';
 import { useQuantityChangeLimit, useQuantityChangeMutations } from '@/src/hooks/useQuantityChanges';
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { TextField } from '@/src/components/blocks/fields';
 import { ListState } from '@/src/components/blocks/ListState';
 
 export default function QuantityLimit() {
   const { t } = useTranslation('quantityChanges');
+  const saving = useContext(SettingsSaveContext)?.saving ?? false;
   const { realRole } = useEffectiveRole();
   const mayEdit = can('manage', 'quantityChange', { realRole });
   const query = useQuantityChangeLimit();
@@ -23,6 +24,7 @@ export default function QuantityLimit() {
     save: async () => { try { await setLimit.mutateAsync(value.trim() === '' ? null : Number(value.trim())); setDraft(null); setProblem(false); } catch (error) { setProblem(true); throw error; } },
   });
   return <SettingsSection title={t('limit.title', 'Request limit')}>
-    {query.isPending ? <ListState variant="loading" rows={1} /> : query.isError ? <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void query.refetch()} /> : <TextField label={t('limit.label', 'Limit per work order')} inputMode="numeric" disabled={!mayEdit} value={value} onChange={setDraft} helper={t('limit.help', 'The most quantity change requests one work order may raise. Leave empty for no limit.')} error={invalid ? t('limit.invalid', 'A whole number of 1 or more') : problem ? t('administration:pageSave.failed', 'Some changes were not saved. Try again.') : undefined} />}
+    {!mayEdit && <SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
+    {query.isPending ? <ListState variant="loading" rows={1} /> : query.isError ? <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void query.refetch()} /> : <TextField label={t('limit.label', 'Limit per work order')} inputMode="numeric" disabled={!mayEdit || saving} value={value} onChange={setDraft} helper={t('limit.help', 'The most quantity change requests one work order may raise. Leave empty for no limit.')} error={invalid ? t('limit.invalid', 'A whole number of 1 or more') : problem ? t('administration:pageSave.failed', 'Some changes were not saved. Try again.') : undefined} />}
   </SettingsSection>;
 }

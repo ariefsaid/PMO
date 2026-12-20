@@ -13,7 +13,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { useDocumentTypes } from '@/src/hooks/useDocumentExpiry';
-import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { SettingsReadOnlyNotice } from '@/src/components/blocks/SettingsSection';
 import { usePeople } from '@/src/hooks/usePeople';
@@ -88,7 +88,7 @@ const ItemForm: React.FC<{ item?: ClearanceItemRow; nextOrder: number; onClose: 
 const ItemsSection: React.FC = () => {
   const { t } = useTranslation('administration');
   const canManage = usePermission()('manage', 'clearanceItem');
-  const { realRole } = useEffectiveRole();
+  const realRole = useOptionalRealRole();
   const moved = realRole === 'Admin' && canManage;
   const { toast } = useToast();
   const q = useClearanceItems();

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId } from 'react';
 
 export interface SaveEntry {
   dirty: boolean;
+  count?: number;
   invalid?: boolean;
   busy?: boolean;
   reset?: () => void;
