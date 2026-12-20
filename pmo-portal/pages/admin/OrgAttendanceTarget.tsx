@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FieldError } from '@/src/components/blocks/form';
+import { useOptionalOrgId } from '@/src/hooks/useOrgId';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -18,9 +19,14 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
  * (organizations' Admin-only update policy plus 1436's column grant); this control mirrors that and is UX only.
  */
 const OrgAttendanceTarget: React.FC = () => {
-  const { t } = useTranslation('administration');
+  const org = useOptionalOrgId();
   const may = usePermission();
-  const canManage = may('manage', 'attendanceTarget');
+  return may('manage', 'attendanceTarget') ? <AttendanceEditor key={org} /> : null;
+};
+
+function AttendanceEditor() {
+  const { t } = useTranslation('administration');
+  const busy = useSettingsSaveBusy();
   const { toast } = useToast();
   const query = useAttendanceTarget();
   const mutation = useSetAttendanceTarget();
@@ -29,8 +35,6 @@ const OrgAttendanceTarget: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const shown = draft ?? (saved === null ? '' : String(saved));
 
-  if (!canManage) return null;
-
   const parse = (): number | null => {
     const trimmed = shown.trim();
     if (trimmed === '') return null;
@@ -38,20 +42,33 @@ const OrgAttendanceTarget: React.FC = () => {
     return Number.isFinite(value) ? value : Number.NaN;
   };
 
-  const run = async (value: number | null) => {
+  const value = parse();
+  const issue = attendanceTargetIssue(value);
+  const validation = issue === 'range'
+    ? t('administration:admin.attendanceTarget.range', 'The target runs from 0 to 100.')
+    : issue === 'precision' ? t('administration:admin.attendanceTarget.precision', 'Give the target at most two decimals.') : null;
+
+  const run = async (next: number | null) => {
     setError(null);
-    const issue = attendanceTargetIssue(value);
-    if (issue === 'range') { setError(t('administration:admin.attendanceTarget.range', 'The target runs from 0 to 100.')); return; }
-    if (issue === 'precision') { setError(t('administration:admin.attendanceTarget.precision', 'Give the target at most two decimals.')); return; }
+    if (next !== null && validation) { setError(validation); return; }
     try {
-      await mutation.mutateAsync(value);
+      await mutation.mutateAsync(next);
       setDraft(null);
-      toast(t('administration:admin.attendanceTarget.saved', 'Attendance target saved'), undefined, 'success');
+      if (!shared) toast(t('administration:admin.attendanceTarget.saved', 'Attendance target saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
+      if (shared) throw err;
     }
   };
+
+  const shared: boolean = useSettingsSaveEntry({
+    dirty: draft !== null && (!query.isSuccess || value !== saved),
+    invalid: !!issue || !query.isSuccess,
+    busy: mutation.isPending,
+    save: () => run(value),
+    reset: () => { setDraft(null); setError(null); },
+  });
 
   return (
     <section id="attendance-target" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="attendance-target-heading">
@@ -63,40 +80,41 @@ const OrgAttendanceTarget: React.FC = () => {
         {t('administration:admin.attendanceTarget.helper', 'The attendance rate each crew is measured against, as a percentage. Leave it empty to keep the attendance-rate view off.')}
       </p>
       </div><div className="min-w-0">
-      {query.isError && !query.data ? (
+      {query.isError ? (
         <div className="mt-3">
           <ListState variant="error" title={t('administration:admin.attendanceTarget.loadError', "Couldn't load the target")} onRetry={() => void query.refetch()} />
         </div>
-      ) : (
+      ) : null}
+      {(!query.isError || draft !== null) && (
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
-          onSubmit={(event) => { event.preventDefault(); void run(parse()); }}
+          onSubmit={(event) => { event.preventDefault(); if (!shared && query.isSuccess) void run(value); }}
         >
           <TextField
             label={t('administration:admin.attendanceTarget.label', 'Target rate (%)')}
             value={shown}
+            error={(shared ? validation : null) || error || undefined}
             inputMode="decimal"
             onChange={(value) => { setDraft(value); setError(null); }}
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || busy}
           />
-          <Button type="submit" variant="primary" disabled={mutation.isPending || parse() === saved}>
+          {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending || !query.isSuccess || value === saved}>
             {t('administration:admin.attendanceTarget.save', 'Save target')}
-          </Button>
+          </Button>}
           {saved !== null && (
-            <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { setDraft(''); void run(null); }}>
+            <Button type="button" variant="outline" disabled={mutation.isPending || busy} onClick={() => { setDraft(''); setError(null); if (!shared) void run(null); }}>
               {t('administration:admin.attendanceTarget.turnOff', 'Turn off')}
             </Button>
           )}
         </form>
       )}
-      {error && <FieldError id="attendance-target-error">{error}</FieldError>}
-      <p className="mt-2 text-control text-muted-foreground" role="status">
+      {query.isSuccess && <p className="mt-2 text-control text-muted-foreground" role="status">
         {saved === null
           ? t('administration:admin.attendanceTarget.off', 'Off: the attendance-rate view is not offered.')
           : t('administration:admin.attendanceTarget.on', 'Crews are measured against this target.')}
-      </p></div>
+      </p>}</div>
     </section>
   );
-};
+}
 
 export default OrgAttendanceTarget;
