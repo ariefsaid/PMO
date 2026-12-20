@@ -99,10 +99,10 @@ const ItemsSection: React.FC = () => {
   return (
     <>
       <RecordSection title={t('clearance.items.heading', 'Checklist items')} headingId="clearance-items-heading"
-        actions={(
-          {!moved && <CanWrite action="manage" entity="clearanceItem">
+        actions={!moved && (
+          <CanWrite action="manage" entity="clearanceItem">
             <Button variant="primary" onClick={() => setEditing('new')}>{t('clearance.items.add', 'Add item')}</Button>
-          </CanWrite>}
+          </CanWrite>
         )}>
         {moved && <Link className="text-primary-text underline" to="/administration/site-clearance">{t('peopleSite.clearance', 'Site clearance')}</Link>}
         {!canManage && <SettingsReadOnlyNotice className="mb-3">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}
