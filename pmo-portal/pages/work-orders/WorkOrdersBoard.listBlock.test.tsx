@@ -298,6 +298,20 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByRole('columnheader', { name: 'Order value' })).toBeNull();
   });
 
+  it('keeps chosen figures visible after reload even when every amount is unavailable', async () => {
+    h.rows = h.rows.map(row => ({ ...row, cost: undefined, billing: undefined }));
+    const { unmount } = renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    for (const name of ['Budget', 'Order value']) {
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name }));
+    }
+    unmount();
+    renderBoard();
+    for (const name of ['Budget', 'Order value']) {
+      expect(screen.getByRole('columnheader', { name })).toBeVisible();
+    }
+  });
+
   it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
     const { unmount } = renderBoard();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
