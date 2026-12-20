@@ -1205,7 +1205,11 @@
     "saveShort": "Simpan",
     "moreActions": "Tindakan lain untuk {{name}}",
     "listLabel": "Kategori dokumen",
-    "hiddenFromShort": "Disembunyikan dari"
+    "hiddenFromShort": "Disembunyikan dari",
+    "nameRequired": "Masukkan nama kategori",
+    "pendingBadge": "Baru",
+    "removeDraft": "Hapus",
+    "removeDraftLabel": "Hapus kategori baru {{name}}"
   },
   "documentTypes": {
     "countLine": "{{count}} jenis dokumen",
