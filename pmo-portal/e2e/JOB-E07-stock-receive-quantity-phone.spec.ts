@@ -44,6 +44,10 @@ test('a warehouse keeper sees the item unit and receives stock on a phone', asyn
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     documentId = page.url().match(/\/stock\/documents\/([0-9a-f-]{36})$/)?.[1] ?? '';
+    const header = page.getByTestId('record-header');
+    await expect(header.getByRole('heading', { name: 'Receive', exact: true })).toBeVisible();
+    await expect(header.getByText('Posted', { exact: true })).toBeVisible();
+    await expect(header.getByText('Date', { exact: true })).toBeVisible();
     // The phone balance list renders labelled cards, not the desktop filter builder and table.
     await page.goto('/stock');
     await page.getByRole('searchbox', { name: 'Search items' }).fill(item.code);
