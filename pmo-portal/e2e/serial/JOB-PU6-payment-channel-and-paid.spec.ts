@@ -149,7 +149,9 @@ test('JOB-PU6 an Admin stages a payment channel rename and saves the section', a
   const readName = async () => need('channel name', await admin.from('org_payment_channels')
     .select('name').eq('id', channelId).single()).name;
   await pinEnglishLocale(page);
-  await signIn(page, 'admin@acme.test', { goto: '/administration/accounting#accounting-orders' });
+  await signIn(page, 'admin@acme.test');
+  await page.goto('/administration/accounting#accounting-orders');
+  await expect(page).toHaveURL(/\/administration\/accounting#accounting-orders$/);
   const channels = page.getByRole('list', { name: 'Channels', exact: true });
   const renamed = CHANNEL + ' revised';
   await channels.getByRole('button', { name: 'Rename ' + CHANNEL, exact: true }).click();
