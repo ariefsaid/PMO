@@ -130,6 +130,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.getByRole('navigation', { name: localized('Breadcrumb', 'Jejak navigasi') }).getByRole('link', { name: localized('Receivables', 'Piutang') }).click();
   await expect(page).toHaveURL(/\/finance\/receivables\?q=/);
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
+  await expect(page.getByTestId('list-page-count')).toContainText(/1 (?:of|dari) /);
 
   // A second person — an Admin — selects it from the unified Approvals queue and approves it in preview.
   await signIn(page, 'admin@acme.test');
