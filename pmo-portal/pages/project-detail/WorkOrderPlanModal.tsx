@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
@@ -73,6 +74,7 @@ const WorkOrderPlanModal: React.FC<Props> = ({ projectId, workOrder, plans, onCl
       submitError={submitError}
       errorSummary={tried ? problems.map((k) => ({ fieldId: `wo-plan-${k}`, message: `${label[k]}: ${t('plan.format', 'Enter a number of zero or more, with up to 2 decimals.')}` })) : undefined}
     >
+      <JobStartOnMount id="CF-PM-4" />
       <FormGrid>
         {PLAN_KINDS.map((k) => (
           <TextField

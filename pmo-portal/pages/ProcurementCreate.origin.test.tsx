@@ -17,6 +17,8 @@ import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
+import { trackJobStarted } from '@/src/lib/analytics/jobs';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import ProcurementCreate from './ProcurementCreate';
 
@@ -140,3 +142,29 @@ describe.each(origins)('AC-STK-RESTOCK-2 leaving the new purchase form $name', (
 });
 
 afterEach(() => { cleanup(); });
+
+describe('E13 ENG-4 done at Back with a project origin', () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.realRole = 'Engineer'; resetJobTap(); trackJobStarted('ENG-4'); });
+
+  it('finishes ENG-4 when Back leaves for the project', async () => {
+    await renderAt('/procurement/new?project=p1&have=need');
+    fireEvent.click(screen.getByRole('button', { name: /^back to project$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/projects/p1/procurement'));
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4', 'done:ENG-4']);
+  });
+
+  it('sends no done for a list origin', async () => {
+    await renderAt('/procurement/new?have=need');
+    fireEvent.click(screen.getByRole('button', { name: /^back to procurement$/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/procurement'));
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4']);
+  });
+
+  it('sends no done while the discard dialog is open', async () => {
+    await renderAt('/procurement/new?project=p1&have=need');
+    fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Pipes' } });
+    fireEvent.click(screen.getByRole('button', { name: /^back to project$/i }));
+    await waitFor(() => expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument());
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4']);
+  });
+});

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
+import { beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -72,5 +75,24 @@ describe('ProcurementBlock showCreate', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('button', { name: /new procurement/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('E13 ENG-3 and ENG-4 start at New procurement', () => {
+  beforeEach(() => resetJobTap());
+  it('starts both ids once at the click on a project, and nothing before it', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter><ToastProvider><ProcurementBlock projectId="p-1" /></ToastProvider></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(jobTap()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: /new procurement/i }));
+    expect(jobTap()).toEqual(['started:ENG-3', 'started:ENG-4']);
+  });
+  it('starts nothing from the procurement list (no project)', async () => {
+    renderBlock();
+    await userEvent.click(screen.getByRole('button', { name: /new procurement/i }));
+    expect(jobTap()).toEqual([]);
   });
 });

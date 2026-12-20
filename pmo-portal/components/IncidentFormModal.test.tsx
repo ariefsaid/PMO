@@ -225,3 +225,32 @@ describe('AC-ICM-011 issue type is a pick from the kept list', () => {
     expect(screen.getByLabelText(/^type/i)).toHaveValue('Retired');
   });
 });
+
+describe('E13 ENG-9 and CF-FC-3 job events', () => {
+  type Tap = { event: string; properties: Record<string, unknown> };
+  const tapWin = window as unknown as { __pmoAnalyticsTap?: Tap[] };
+  const jobTap = () => (tapWin.__pmoAnalyticsTap ?? []).filter((e) => e.event.startsWith('user_job_')).map((e) => `${e.event}:${e.properties.job_id}`);
+  beforeEach(async () => {
+    (await import('@/src/lib/analytics/jobs')).__resetJobsForTests();
+    tapWin.__pmoAnalyticsTap = [];
+  });
+
+  it('starts when the file form opens and finishes when the record is created', async () => {
+    renderModal(null, vi.fn().mockResolvedValue(baseRow));
+    expect(jobTap()).toEqual(['user_job_started:ENG-9', 'user_job_started:CF-FC-3']);
+    await userEvent.selectOptions(screen.getByLabelText(/^type/i), 'Spill');
+    await userEvent.click(screen.getByRole('button', { name: /file incident/i }));
+    await waitFor(() => expect(jobTap()).toEqual(['user_job_started:ENG-9', 'user_job_started:CF-FC-3', 'user_job_done:ENG-9', 'user_job_done:CF-FC-3']));
+  });
+
+  it('sends no done when the create rejects, and nothing at all for an edit', async () => {
+    renderModal(null, vi.fn().mockRejectedValue(new Error('refused')));
+    await userEvent.selectOptions(screen.getByLabelText(/^type/i), 'Spill');
+    await userEvent.click(screen.getByRole('button', { name: /file incident/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /file incident/i })).toBeEnabled());
+    expect(jobTap()).toEqual(['user_job_started:ENG-9', 'user_job_started:CF-FC-3']);
+    tapWin.__pmoAnalyticsTap = [];
+    renderModal(baseRow);
+    expect(jobTap()).toEqual([]);
+  });
+});

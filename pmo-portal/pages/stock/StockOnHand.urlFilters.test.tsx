@@ -8,6 +8,8 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
+import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 /**
  * R2 (ux/1110): the on-hand filters (warehouse, zero balances, search, below-reorder worklist)
@@ -163,5 +165,32 @@ describe('floor: the balance filters and the item drill still work', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Views' }), 'zero');
     expect(screen.getByRole('combobox', { name: 'Views' })).toHaveValue('zero');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?zero=1');
+  });
+});
+
+describe('E13 CF-SK-3 job events (partly)', () => {
+  beforeEach(() => { resetJobTap(); reports.onHand.mockResolvedValue([{ ...row, tagName: 'Client supplied' }]); });
+
+  it('starts at the opening and finishes at the first use of the tag filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock');
+    await screen.findByText('CEM');
+    expect(jobTap()).toEqual(['started:CF-SK-3']);
+    await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
+    expect(jobTap()).toEqual(['started:CF-SK-3', 'done:CF-SK-3']);
+  });
+
+  it('a tag already in the URL is not a use of the filter', async () => {
+    renderPage('/stock?tag=Client%20supplied');
+    await screen.findByText('CEM');
+    expect(jobTap()).toEqual(['started:CF-SK-3']);
+  });
+
+  it('a warehouse change while a tag is already set is not the first use of the tag filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock?tag=Client%20supplied');
+    await screen.findByText('CEM');
+    await addBuilderFilter(user, /Warehouse/, { value: /SITE-A/ });
+    expect(jobTap()).toEqual(['started:CF-SK-3']);
   });
 });

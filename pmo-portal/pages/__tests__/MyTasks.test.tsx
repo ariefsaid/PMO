@@ -41,6 +41,7 @@ vi.mock('@/src/hooks/useMyTasks', () => ({
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({ useTaskLinkedRecords: () => ({ data: undefined }) }));
 
 import MyTasks from '../MyTasks';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 const renderMyTasks = () =>
   render(
@@ -323,5 +324,23 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       expect(tasksState.refetch).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('button', { name: /trying again/i })).toHaveFocus();
     });
+  });
+});
+
+describe('E13 ENG-11 start when assigned tasks show', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once when at least one task shows, and sends no done on viewing', () => {
+    tasksState.isPending = false;
+    tasksState.data = [{ id: 't1', name: 'Review design specs', status: 'To Do', assignee_id: 'u-self', project_id: 'p1', project_name: 'Northwind ERP', start_date: null, end_date: null }];
+    renderMyTasks();
+    expect(jobTap()).toEqual(['started:ENG-11']);
+  });
+
+  it('starts nothing for an empty list or a loading list', () => {
+    tasksState.isPending = false;
+    tasksState.data = [];
+    renderMyTasks();
+    expect(jobTap()).toEqual([]);
   });
 });

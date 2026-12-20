@@ -1252,8 +1252,12 @@ describe('E13 PM-2 start on the Approvals page', () => {
   it('sends one start with job_id PM-2 once per visit when an item waits', async () => {
     queryState.data = submittedSheets;
     renderPage('timesheets');
-    await waitFor(() => expect(jobEvents()).toHaveLength(1));
-    expect(jobEvents()[0]).toEqual({ event: 'user_job_started', properties: { job_id: 'PM-2' } });
+    // Story 13.3: CF-AP-6 (approver clears the queue) starts beside PM-2 on the same page.
+    await waitFor(() => expect(jobEvents()).toHaveLength(2));
+    expect(jobEvents()).toEqual([
+      { event: 'user_job_started', properties: { job_id: 'PM-2' } },
+      { event: 'user_job_started', properties: { job_id: 'CF-AP-6' } },
+    ]);
   });
 
   it('sends nothing when no item waits', () => {

@@ -1,5 +1,5 @@
 import { personOption } from '@/src/lib/personLabel';
-import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -24,6 +24,7 @@ import { useEntityForm } from '@/src/components/blocks/form';
 import type { NoteBlock } from '@/src/lib/meetingNotes';
 import type { MinutesEditorHandle } from '@/src/components/meetings/MinutesEditor';
 import { MinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 interface Values { title: string; occurredAt: string; location: string; projectId: string }
 const makeValidate = (t: TFunction) => (values: Values): Partial<Record<keyof Values, string>> => {
@@ -81,6 +82,8 @@ const MeetingCreate: React.FC = () => {
     return profiles.filter((profile) => profile.id !== selfId && !picked.has(profile.id))
       .map((profile) => personOption(profile));
   }, [loadProfiles, pickedKey, selfId]);
+  // PM-10 start: the new meeting page mounts.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-10')); }, []);
   const onSave = (event: React.FormEvent) => {
     event.preventDefault();
     void form.handleSubmit(async (values) => {
@@ -95,6 +98,7 @@ const MeetingCreate: React.FC = () => {
           });
           meetingId = meeting.id;
           setSavedMeetingId(meetingId);
+          safeTrack(() => trackJobDone('PM-10'));
         } catch (error) {
           notifyError(error, tCreate('createFailed', 'Meeting could not be created.'));
           return;

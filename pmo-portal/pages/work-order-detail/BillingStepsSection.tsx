@@ -1,4 +1,5 @@
 import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { FormPanel } from '@/src/components/blocks/form';
 import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import BillingStepTemplatesModal from '../project-detail/tabs/BillingStepTemplatesModal';
@@ -128,6 +129,7 @@ const StepRow: React.FC<{ step: WorkOrderStep; steps: WorkOrderStep[]; projectId
       </li>)}
     </ul>}
     {open && <Drawer open title={step.name} subtitle={step.ownerRoleKey ? roleName(step.ownerRoleKey) : undefined} onClose={() => setOpen(false)}>
+      <JobStartOnMount id="CF-PM-5" />
       <div className="flex flex-col gap-5">
         {documents.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void documents.refetch()} />}
         {canAct && users.isError && <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void users.refetch()} />}

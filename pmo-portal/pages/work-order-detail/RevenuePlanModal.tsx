@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -9,6 +10,7 @@ import { useRevenuePlanMutations } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatUtcMonthYearFull } from '@/src/lib/format';
 import { monthRange, monthStartOf, planAmountProblem } from '@/src/lib/revenuePlan';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 type Mode = 'date' | 'month' | 'clear';
 interface Props { workOrderId: string; woLabel: string; currency: string; onClose: () => void }
@@ -43,9 +45,13 @@ export const RevenuePlanModal: React.FC<Props> = ({ workOrderId, woLabel, curren
     if (problem || dateMissing) return;
     setBusy(true);
     try {
-      if (mode === 'date') await m.setDay.mutateAsync({ workOrderId, date, amount: amount.trim() });
-      else if (mode === 'month') await m.setMonth.mutateAsync({ workOrderId, month, amount: amount.trim(), keepEdited });
-      else {
+      if (mode === 'date') {
+        await m.setDay.mutateAsync({ workOrderId, date, amount: amount.trim() });
+        safeTrack(() => trackJobDone('CF-PM-4'));
+      } else if (mode === 'month') {
+        await m.setMonth.mutateAsync({ workOrderId, month, amount: amount.trim(), keepEdited });
+        safeTrack(() => trackJobDone('CF-PM-4'));
+      } else {
         const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
         await m.clear.mutateAsync({ workOrderId, from: month, to: end });
       }
@@ -71,6 +77,7 @@ export const RevenuePlanModal: React.FC<Props> = ({ workOrderId, woLabel, curren
         ...(dateMissing ? [{ fieldId: 'wrp-date', message: t('form.dateRequired', 'Enter a date.') }] : []),
       ] : undefined}
     >
+      <JobStartOnMount id="CF-PM-4" />
       <FormGrid>
         <SelectField id="wrp-mode" label={t('form.mode', 'Enter by')} value={mode} onChange={(v) => setMode(v as Mode)} fullWidth
           options={[

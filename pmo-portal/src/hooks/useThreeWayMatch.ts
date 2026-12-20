@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { threeWayMatchRepository } from '@/src/lib/repositories/threeWayMatch';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** Whether the organisation has the three-way match on (#2622). Keys carry org_id. */
 export function useThreeWayMatchOn(enabled = true) {
@@ -35,6 +36,7 @@ export function useApproveBillMatchException() {
     onSuccess: (match, { invoiceId }) => {
       qc.setQueryData(['bill-match', orgId, invoiceId], match);
       void qc.invalidateQueries({ queryKey: ['bill-match', orgId, invoiceId] });
+      safeTrack(() => trackJobDone('CF-AP-3'));
     },
   });
 }

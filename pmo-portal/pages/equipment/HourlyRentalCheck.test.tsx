@@ -2,6 +2,8 @@ import React from 'react';
 import { it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
+import { trackJobStarted } from '@/src/lib/analytics/jobs';
 const h = vi.hoisted(() => ({ check: vi.fn(), proof: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { equipmentAvailability: { hourlyRentalCheck: h.check, proofUrl: h.proof } } }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
@@ -57,4 +59,25 @@ it('compares dated broken hours without saving and opens their proof', async () 
   expect(h.check.mock.calls[0][0].invoiceId).toBeUndefined(); // #2889: no empty invoice id is sent
   await userEvent.click(screen.getByRole('button', { name: 'Open repair.pdf' }));
   expect(await screen.findByRole('link', { name: 'repair.pdf' })).toHaveAttribute('href','https://example.test/repair');
+});
+const fillHourly = async () => {
+  render(<HourlyRentalCheck assetId="asset" from="2026-09-01" to="2026-09-30" />);
+  await userEvent.type(screen.getByLabelText('Contracted hours'), '200');
+  await userEvent.type(screen.getByLabelText('Invoice hours'), '160');
+  await userEvent.selectOptions(screen.getByLabelText('Supplier invoice'), 'invoice');
+  await userEvent.click(screen.getByRole('button', { name: 'Mark checked' }));
+};
+it('E13 CF-EQ-3 an hourly run that resolves finishes the job the machine pick started', async () => {
+  resetJobTap(); trackJobStarted('CF-EQ-3');
+  h.check.mockResolvedValue({ contracted_hours: '200.00', broken_hours: '40.00', billable_hours: '160.00', invoice_hours: '160.00', rate: '100.00', currency: 'IDR', deduction: '4000.00', expected_amount: '16000.00', state: 'checked', days: [] });
+  await fillHourly();
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+  expect(jobTap()).toEqual(['started:CF-EQ-3', 'done:CF-EQ-3']);
+});
+it('E13 CF-EQ-3 a refused hourly run sends no done', async () => {
+  resetJobTap(); trackJobStarted('CF-EQ-3');
+  h.check.mockRejectedValueOnce(new Error('Rental period is invalid'));
+  await fillHourly();
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(jobTap()).toEqual(['started:CF-EQ-3']);
 });

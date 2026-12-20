@@ -38,9 +38,55 @@ describe('E13 PM-2 done on the purchase decision hooks', () => {
   it('another status, or a refused decision, sends nothing', async () => {
     h.transition.mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
-    await act(async () => { await result.current.transition.mutateAsync({ to: 'Ordered' }); });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Cancelled' }); });
     h.transition.mockRejectedValueOnce(new Error('refused'));
     await act(async () => { await result.current.transition.mutateAsync({ to: 'Approved' }).catch(() => {}); });
+    expect(h.done).not.toHaveBeenCalled();
+  });
+});
+
+describe('E13 PUR-3 and PM-3 done on the purchase transition', () => {
+  beforeEach(() => { h.transition.mockReset(); h.done.mockReset(); });
+  const sent = () => h.done.mock.calls.map((c) => c[0]);
+
+  it('a saved transition to Ordered sends PUR-3 done', async () => {
+    h.transition.mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Ordered' }); });
+    expect(sent()).toEqual(['PUR-3']);
+  });
+
+  it('a saved rejection sends PM-2, CF-AP-6 and PM-3 done', async () => {
+    h.transition.mockResolvedValueOnce(undefined);
+    const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Rejected' }); });
+    expect(sent()).toEqual(['PM-2', 'CF-AP-6', 'PM-3']);
+  });
+
+  it('E13-REQ-03 a rejected save to Ordered sends no done', async () => {
+    h.transition.mockRejectedValueOnce(new Error('refused'));
+    const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Ordered' }).catch(() => {}); });
+    expect(h.done).not.toHaveBeenCalled();
+  });
+});
+
+describe('E13 ENG-3 done when a request moves to Requested', () => {
+  beforeEach(() => { h.transition.mockReset(); h.done.mockReset(); });
+
+  it('E13-REQ-02 a saved move to Requested sends ENG-3 done (detail and bulk hooks)', async () => {
+    h.transition.mockResolvedValue(undefined);
+    const detail = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await detail.result.current.transition.mutateAsync({ to: 'Requested' }); });
+    const bulk = renderHook(() => useProcurementBulkTransition(), { wrapper });
+    await act(async () => { await bulk.result.current.mutateAsync({ id: 'p', to: 'Requested' }); });
+    expect(h.done.mock.calls).toEqual([['ENG-3'], ['ENG-3']]);
+  });
+
+  it('E13-REQ-03 a refused move to Requested sends no done', async () => {
+    h.transition.mockRejectedValueOnce(new Error('refused'));
+    const { result } = renderHook(() => useProcurementMutations('p'), { wrapper });
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Requested' }).catch(() => {}); });
     expect(h.done).not.toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ import {
   pendingPushAfterWrite,
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** A single task by id (record page & drawer), or null when absent / unreadable. */
 export function useTask(id: string | undefined) {
@@ -160,8 +161,9 @@ export function useTaskMutations(projectId: string) {
         setPush(id, beginPush(IDLE_PENDING_PUSH));
       }
     },
-    onSuccess: (_data, { id }) => {
+    onSuccess: (_data, { id, status }) => {
       invalidate();
+      if (status === 'Done') safeTrack(() => trackJobDone('CF-PM-6'));
       if (routeTaskWrite(projectId) === 'external') {
         setPush(id, pendingPushAfterWrite('external', { ok: true }));
         clearPushTimer(id);
