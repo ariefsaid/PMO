@@ -25,6 +25,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardPad } from '@/src/components/blocks/Card';
 import { Figure, StatTiles, type StatTile } from '@/src/components/blocks/figures';
+import { ListState } from '@/src/components/blocks/ListState';
 import { ErrBanner } from '@/src/components/blocks/ErrBanner';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useFigureReport } from '@/src/components/blocks/figures';
@@ -72,6 +73,8 @@ export interface DecisionSupportPanelProps {
   flush?: boolean;
   /** Record page only: the decision's own facts and note, placed under the decision figure (or at the end in other states). */
   aside?: React.ReactNode;
+  onEvidenceStateChange?: (state: 'ready' | 'loading' | 'error') => void;
+  onEvidenceRetry?: () => void;
 }
 
 /** The panel's frame: a card on its own, or a bare block inside the record header's band (the page draws its rule or surface). */
@@ -92,6 +95,8 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   bare = false,
   flush = false,
   aside = null,
+  onEvidenceStateChange,
+  onEvidenceRetry,
 }) => {
   const { t } = useTranslation('procurement');
   // Committed and Reserved sum every request on the project. A role that reads only the requests it
@@ -99,6 +104,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   // panel is not offered to it and its reads are not issued.
   const may = usePermission();
   const readsProjectWideSpend = may('view', 'procurement');
+  const canReadPositions = may('view', 'salesInvoice');
   // A status the panel hides renders nothing, so its three budget reads are not issued either (#2107).
   const scopedProjectId = readsProjectWideSpend && PANEL_VISIBLE_STATUSES.includes(status) ? projectId : null;
 
@@ -109,10 +115,22 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const reservedQ = useProjectReservedSpend(scopedProjectId);
   // The project header's reading: Budget used, and the spending behind Left after this purchase.
   const positions = useProjectBudgetPositions(scopedProjectId ? [scopedProjectId] : []);
+  const isPending = budget.isPending || committed.isPending || reservedQ.isPending || (canReadPositions && positions.isPending) || committed.ownershipPending || committed.ledgerPending;
+  const isError = budget.isError || committed.isError || reservedQ.isError;
+  const missingEvidence = budget.data == null || reservedQ.data == null || (canReadPositions && positions.data == null)
+    || (canReadPositions && budget.data != null && budget.data > 0 && scopedProjectId && positions.data?.[scopedProjectId] == null)
+    || (committed.commitmentSource === 'pmo' && committed.data == null);
+  const evidenceState = !scopedProjectId ? 'ready' : isPending ? 'loading' : (isError || (canReadPositions && positions.isError) || committed.ownershipError || committed.ledgerError || missingEvidence) ? 'error' : 'ready';
+  React.useEffect(() => { onEvidenceStateChange?.(evidenceState); }, [onEvidenceStateChange, evidenceState]);
 
   // Bail out — no project linked (takes precedence over the status gate, FR-RB-020),
   // or a viewer whose purchasing read is limited to their own requests.
   if (!scopedProjectId) return <>{aside}</>;
+
+  if (onEvidenceStateChange && evidenceState === 'error') {
+    return <ListState variant="error" title={t('approvalRow.evidenceFailureTitle', "Couldn't load decision evidence")}
+      onRetry={() => { void budget.refetch(); void committed.refetch(); void reservedQ.refetch(); if (canReadPositions) void positions.refetch(); onEvidenceRetry?.(); }} />;
+  }
 
   // Bail out — post-Ordered / terminal: the panel is a pre-decision tool only, and
   // hiding it here makes the legacy double-count path structurally impossible.
@@ -166,8 +184,6 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   ) : null;
 
   // The decision figure needs the reading and who owns purchasing, so the panel waits for both rather than flash "not known".
-  const isPending = budget.isPending || committed.isPending || reservedQ.isPending || positions.isPending || committed.ownershipPending;
-  const isError = budget.isError || committed.isError || reservedQ.isError;
   // Keep the decision controls mounted as the budget reads settle or fail: an approver may already be typing.
   const decision = aside && <div key="decision" className={bare ? 'mt-6 border-t border-warning/25 pt-4' : undefined}>{aside}</div>;
 

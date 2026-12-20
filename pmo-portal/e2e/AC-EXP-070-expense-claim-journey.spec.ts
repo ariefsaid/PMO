@@ -86,6 +86,15 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Submitted', { timeout: 15_000 });
 
   await signIn(page, 'pm@acme.test');
+  const title = `${tag} site visit`;
+  await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(title)}`);
+  const queue = page.getByTestId('approvals-queue-list');
+  const box = queue.getByRole('checkbox', { name: `Select ${title}`, exact: true });
+  await expect(box).toBeDisabled();
+  await expect(box).toHaveAccessibleDescription('Check each claim’s receipt separately.');
+  await expect(queue.getByText('Check each claim’s receipt separately.')).toBeVisible();
+  await queue.getByRole('button').filter({ hasText: title }).click();
+  await expect(page.getByTestId('approvals-preview-region')).toContainText(title);
   await page.goto(claimUrl);
   await page.getByRole('button', { name: /^(Approve|Setujui)$/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^(Approve|Setujui)$/ }).click();

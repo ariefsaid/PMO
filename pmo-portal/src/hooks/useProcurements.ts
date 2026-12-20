@@ -83,6 +83,7 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
   return {
     ...query, data: query.data?.amount, otherCurrencies: query.data?.otherCurrencies ?? NO_OTHER_CURRENCIES,
     commitmentSource, ledgerBasis, ownershipPending: ownership.isPending, ownershipError: ownership.isError,
+    ledgerPending: includeOwnership && ledger.isPending, ledgerError: includeOwnership && ledger.isError,
   };
 }
 

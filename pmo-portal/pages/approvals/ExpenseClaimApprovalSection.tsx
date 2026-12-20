@@ -22,7 +22,7 @@ import { matchesApprovalSearch } from './approvalSearch';
 
 const receiptName = (path: string) => path.split('/').pop() || path;
 
-const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting['claim'] }> = ({ claim }) => {
+export const ExpenseClaimEvidencePreview: React.FC<{ claim: ExpenseClaimAwaiting['claim'] }> = ({ claim }) => {
   const { t } = useTranslation(['common', 'expenseClaims']);
   const { list, download } = useExpenseReceipts(claim.id);
   const files: ExpenseReceiptRow[] = list.data ?? [];

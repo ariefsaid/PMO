@@ -1,11 +1,13 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
+import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPITileError } from '@/src/components/blocks/figures/KPITile';
 import { usePermission } from '@/src/auth/usePermission';
@@ -16,10 +18,10 @@ import { scrollBehavior } from '@/src/lib/motion';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { TimesheetApprovalPreview } from './timesheets/ApprovalsQueue';
-import { TimesheetBulkConfirm, TimesheetBulkSelect, TimesheetBulkToolbar, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
-import { ProcurementBulkConfirm, ProcurementBulkSelect, ProcurementBulkToolbar } from './approvals/ProcurementBulkApprove';
+import { TimesheetBulkConfirm, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
+import { ProcurementBulkConfirm } from './approvals/ProcurementBulkApprove';
 import { useProcurementBulkApprove } from './approvals/useProcurementBulkApprove';
-import { ExpenseClaimApprovalSection } from './approvals/ExpenseClaimApprovalSection';
+import { ExpenseQueuePreview } from './approvals/ExpenseQueuePreview';
 import { LeaveApprovalSection } from './approvals/LeaveApprovalSection';
 import { MedicalReleaseSection } from './approvals/MedicalReleaseSection';
 import { ImprestApprovalSection } from './approvals/ImprestApprovalSection';
@@ -27,7 +29,13 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
+import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
+import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
+import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { nextDecisionItem } from './approvals/decisionNext';
 import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
 import {
   DECISION_QUEUE_PAGE_SIZE,
@@ -48,7 +56,7 @@ import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind 
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
-import { ROW_RETURN_MAX_AGE_MS, useRowReturn } from '@/src/hooks/useRowReturn';
+import { ROW_RETURN_MAX_AGE_MS, useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
@@ -211,6 +219,7 @@ const ApprovalsPageBody: React.FC = () => {
   const may = usePermission();
   const navigate = useNavigate();
   const location = useLocation();
+  const returnState = useRowReturnState();
   const { currentUser } = useAuth();
   const selfId = currentUser?.id;
   const orgId = currentUser?.org_id;
@@ -664,6 +673,7 @@ const ApprovalsPageBody: React.FC = () => {
   const visibleQueueItems = paginatedQueue.items;
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
   const pendingRestoreKeyRef = useRef<string | null>(null);
   const pendingFocusKeyRef = useRef<string | null>(null);
 
@@ -719,7 +729,6 @@ const ApprovalsPageBody: React.FC = () => {
     pendingRestoreKeyRef.current = null;
     pendingFocusKeyRef.current = null;
     setSelectedKey(key);
-    if (!isLargeScreen) document.getElementById('approvals-preview')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
 
@@ -840,12 +849,49 @@ const ApprovalsPageBody: React.FC = () => {
 
   const showBulkTimesheets = (!activeScope || activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets;
   const showBulkProcurement = (!activeScope || activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement;
-  const bulkSelectControls = (
-    <div className="flex flex-wrap items-center gap-2">
-      {showBulkTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
-      {showBulkProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
-    </div>
-  );
+  const procCount = showBulkProcurement ? procurementBulk.effectiveSelected.size : 0;
+  const sheetCount = showBulkTimesheets ? timesheetBulk.effectiveSelected.size : 0;
+  const selectedCount = procCount + sheetCount;
+  const eligibleCount = (showBulkProcurement ? procurementBulk.approvableIds.size : 0)
+    + (showBulkTimesheets ? timesheetBulk.approvableIds.size : 0);
+  const clearBulk = () => { procurementBulk.exitSelection(); timesheetBulk.exitSelection(); };
+  const selectAllBulk = () => {
+    if (selectedCount === eligibleCount) { clearBulk(); return; }
+    if (showBulkProcurement && !procurementBulk.allSelected) procurementBulk.toggleSelectAll();
+    if (showBulkTimesheets && !timesheetBulk.allSelected) timesheetBulk.toggleSelectAll();
+  };
+  const selectedPurchases = procurementRows.filter((row) => showBulkProcurement && procurementBulk.effectiveSelected.has(row.id));
+  const currencies = new Map<string, bigint | null>();
+  let unknownAmount = false;
+  selectedPurchases.forEach((row) => {
+    if (!row.currency) { unknownAmount = true; return; }
+    const cents = Number.isFinite(row.total_value) ? parseExactCents(String(row.total_value)) : null;
+    if (cents === null) { currencies.set(row.currency, null); return; }
+    const previous = currencies.get(row.currency);
+    if (previous !== null) currencies.set(row.currency, (previous ?? 0n) + cents);
+  });
+  const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
+    ? `${currency} —`
+    : formatExactMoney(formatExactCents(amount), currency, getNumberLocale(), {
+      currencyDisplay: 'code', wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
+    }) ?? `${currency} —`);
+  if (unknownAmount) bulkAmounts.push('—');
+  if (sheetCount) {
+    const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
+      .reduce((sum, row) => sum + (row.entries ?? []).reduce((total, entry) => total + entry.hours, 0), 0);
+    bulkAmounts.push(`${formatNumberExact(hours)} ${t('approvals.bulk.hoursUnit', 'h')}`);
+  }
+  const startBulk = () => {
+    if (procCount) procurementBulk.setConfirmOpen(true);
+    else if (sheetCount) timesheetBulk.setConfirmOpen(true);
+  };
+  const procurementConfirmController = {
+    ...procurementBulk,
+    commit: async () => {
+      await procurementBulk.commit();
+      if (sheetCount) timesheetBulk.setConfirmOpen(true);
+    },
+  };
 
   const showWaitingError = (!activeScope || activeScope === 'all')
     ? hasDecisionWaitingError
@@ -906,28 +952,39 @@ const ApprovalsPageBody: React.FC = () => {
     });
   };
 
+  const advanceAfterDecision = (item: DecisionQueueItem) => {
+    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, DECISION_QUEUE_PAGE_SIZE);
+    if (!next) { setSelectedKey(null); return; }
+    pendingRestoreKeyRef.current = next.key;
+    setSelectedKey(next.key);
+    if (next.page !== urlPage) setPage(next.page);
+    return filteredQueueItems.find((entry) => entry.key === next.key)?.title;
+  };
+
   const renderPreviewItem = (item: DecisionQueueItem) => {
     switch (item.payload.kind) {
       case 'procurement':
         return (
           <ProcurementApprovalPreview
+            key={item.key}
             row={item.payload.row}
             surface="panel"
+            onDecided={() => advanceAfterDecision(item)}
             onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
           />
         );
       case 'timesheets':
-        return <TimesheetApprovalPreview sheet={item.payload.row} surface="panel" eligibleFromQueue />;
+        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onRetryEvidence={() => void refetchTimesheets()} onDecided={() => advanceAfterDecision(item)} />;
       case 'expense':
-        return <ExpenseClaimApprovalSection selectedClaimId={item.payload.row.claim.id} />;
+        return <ExpenseQueuePreview key={item.key} row={item.payload.row} onDecided={() => advanceAfterDecision(item)} />;
       case 'invoice':
-        return <SalesInvoiceApprovalSection selectedInvoiceId={item.payload.row.id} />;
+        return <SalesInvoiceApprovalSection key={item.key} selectedInvoiceId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'material':
         return <MaterialRequestApprovalSection selectedRequestId={item.payload.row.requestId} />;
       case 'imprest':
         return <ImprestApprovalSection selectedItemKey={item.key.replace(/^imprest:/, '')} />;
       case 'leave':
-        return <LeaveApprovalSection selectedLeaveId={item.payload.row.id} />;
+        return <LeaveApprovalSection key={item.key} selectedRow={item.payload.row} selectedLeaveId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'work_order_acceptance':
         return <WorkOrderAcceptanceSection entries={decisionEntries} selectedAcceptanceId={item.payload.row.id} />;
       default:
@@ -940,6 +997,39 @@ const ApprovalsPageBody: React.FC = () => {
         );
     }
   };
+
+
+  const materialEvidenceBlocked = selectedItem?.payload.kind === 'material' && (
+    materialHeadersPending || materialHeadersError || !materialHeadersById.has(selectedItem.payload.row.requestId)
+  );
+  const sourceEvidenceFailed = Boolean(selectedItem && decisionFailedKinds.includes(selectedItem.kind));
+  const sourceEvidencePending = Boolean(selectedItem && decisionPendingKinds.includes(selectedItem.kind));
+  const recordEvidenceBlocked = Boolean(materialEvidenceBlocked || sourceEvidenceFailed || sourceEvidencePending);
+  const previewRegion = (
+    <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
+      id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
+      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
+      {selectedItem && <p data-testid="decision-evidence-age" className="text-control text-muted-foreground">
+        {selectedItem.ageDays === null ? '—' : selectedItem.ageDays === 0 ? t('approvalInbox:row.today', 'Today') : t('approvalInbox:row.waitingDays', { count: selectedItem.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}
+      </p>}
+      {sourceEvidenceFailed && selectedItem && !['invoice', 'leave'].includes(selectedItem.kind) && (
+        <ListState variant="error" title={t('approvalInbox:evidenceFailureTitle', "Couldn't load decision evidence")} onRetry={retryFailedWaiting} />
+      )}
+      {selectedItem ? renderPreviewItem(selectedItem) : previewFallback ?? (
+        <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
+      )}
+      {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
+        <DecisionBar><div className="flex w-full justify-end gap-2">
+          {recordEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
+            {materialEvidenceBlocked && !materialHeadersPending && !sourceEvidenceFailed && !sourceEvidencePending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
+            <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
+          </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
+            {t('approvalInbox:openRecord', 'Open record')}
+          </Link>}
+        </div></DecisionBar>
+      )}
+    </Card>
+  );
 
   return (
     <ApprovalSearchProvider value={search}>
@@ -989,6 +1079,7 @@ const ApprovalsPageBody: React.FC = () => {
                 </p>
               </QueueSummary>
             ) : (
+              <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
               <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
                 <Card
                   variant="bare"
@@ -1006,7 +1097,6 @@ const ApprovalsPageBody: React.FC = () => {
                         onRetry={retryFailedWaiting}
                         retrying={retryingWaiting}
                       />
-                      {(showBulkTimesheets || showBulkProcurement) && bulkSelectControls}
                     </div>
                   ) : (
                     /* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */
@@ -1019,23 +1109,16 @@ const ApprovalsPageBody: React.FC = () => {
                         </span>
                         <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
                       </h2>
-                      {bulkSelectControls}
                     </QueueSummary>
                   )}
 
-                  {showBulkTimesheets && (
-                    <>
-                      <TimesheetBulkToolbar controller={timesheetBulk} sheets={timesheetRows} />
-                      <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />
-                    </>
-                  )}
-
-                  {showBulkProcurement && (
-                    <>
-                      <ProcurementBulkToolbar controller={procurementBulk} />
-                      <ProcurementBulkConfirm controller={procurementBulk} procurements={procurementRows} />
-                    </>
-                  )}
+                  {eligibleCount > 0 && <DecisionSelectionHeader eligible={eligibleCount} selected={selectedCount} onSelectAll={selectAllBulk} running={procurementBulk.running || timesheetBulk.running} />}
+                  {showBulkTimesheets && <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />}
+                  {showBulkProcurement && <ProcurementBulkConfirm controller={procurementConfirmController} procurements={procurementRows} />}
+                  {timesheetBulk.failedIds.some((id) => timesheetBulk.effectiveSelected.has(id)) && <div role="alert" aria-label={t('timesheets:approvalQueue.bulkFailedLabel', 'These weeks could not be approved')} className="text-control text-destructive">
+                    <p>{t('timesheets:approvalQueue.bulkFailedLead', 'These weeks could not be approved. They stay selected so you can retry.')}</p>
+                    <ul>{timesheetRows.filter((row) => timesheetBulk.failedIds.includes(row.id) && timesheetBulk.effectiveSelected.has(row.id)).map((row) => <li key={row.id}>{row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')} · {formatWeekLabel(row.week_start_date, translate)}</li>)}</ul>
+                  </div>}
 
                   {activeFailedSources.length > 0 && (
                     <div className="mb-3 space-y-2">
@@ -1064,15 +1147,17 @@ const ApprovalsPageBody: React.FC = () => {
                       )}
                       <div className="space-y-1.5" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
-                          <DecisionQueueRow
-                            key={item.key}
-                            item={item}
+                          <React.Fragment key={item.key}>
+                            <DecisionQueueRow
+                              item={item}
                             selected={selectedKey === item.key}
                             onSelect={() => pickItem(item.key)}
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
                           />
+                            {!isLargeScreen && selectedKey === item.key && previewRegion}
+                          </React.Fragment>
                         ))}
                       </div>
                       {activeScopePending && (
@@ -1106,39 +1191,16 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : null}
                 </Card>
 
-                <Card
-                  variant="bare"
-                  role="region"
-                  aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
-                  id="approvals-preview"
-                  data-return-row={selectedItem?.key}
-                  data-testid="approvals-preview-region"
-                  onClickCapture={handlePreviewClickCapture}
-                  className="min-w-0 max-lg:px-4 max-lg:pb-4"
-                >
-                  {selectedItem && (
-                    <Button
-                      variant="outline"
-                      className="mb-3 lg:hidden"
-                      onClick={() => {
-                        setSelectedKey(null);
-                        document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView();
-                      }}
-                    >
-                      {t('ui:back', 'Back')}
-                    </Button>
-                  )}
-                  {selectedItem ? (
-                    renderPreviewItem(selectedItem)
-                  ) : (
-                    previewFallback ?? (
-                      <p className="text-sm text-muted-foreground">
-                        {t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}
-                      </p>
-                    )
-                  )}
-                </Card>
+                {isLargeScreen && previewRegion}
+                <MobileActionBar data-testid="decision-bar" role="region" aria-label={t('approvalInbox:decisionBar', 'Decision bar')}
+                  className={`${selectedItem || selectedCount ? '' : 'hidden'} lg:col-span-2 flex min-w-0 items-center gap-3 border-t border-border bg-background p-3 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--phone-nav-height)] max-lg:z-30`}>
+                  {!selectedCount && selectedItem && <span className="text-control text-muted-foreground max-lg:hidden">{t('procurement:approvalRow.decisionFor', 'Decision for {{title}}', { title: selectedItem.title })}</span>}
+                  {!selectedCount && sourceEvidenceFailed && <span role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</span>}
+                  {selectedCount > 0 && <DecisionBulkBar count={selectedCount} amounts={bulkAmounts} onApprove={startBulk} onClear={clearBulk} running={procurementBulk.running || timesheetBulk.running} />}
+                  <div ref={setDecisionBarTarget} className={selectedCount > 0 ? 'hidden' : 'flex min-w-0 flex-1 justify-end'} />
+                </MobileActionBar>
               </div>
+              </DecisionBarProvider>
             )}
 
             {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
