@@ -9,7 +9,7 @@ import { RemovableListItem } from '@/src/components/blocks/FramedList';
  */
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { type SubmitError, FormSection, FormGrid, useEntityForm } from '@/src/components/blocks/form';
@@ -29,6 +29,7 @@ import { SubtaskDraftsEditor } from './SubtaskDrafts';
 import { countDrafts, namedDrafts, newDraft } from './subtaskDraftModel';
 import { STATUS_OPTIONS } from './taskViewModel';
 import { DateField } from '@/src/components/blocks/fields';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 // OD-INT-9 — the four task_priority enum values, for the Priority select. The first option is the
 // explicit unset (value="" → null): the column is nullable, so "no priority" must stay expressible
@@ -249,6 +250,9 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
+  // PM-9 start: the form mounts open.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-9')); }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (values) => {
@@ -293,6 +297,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
           }, namedDrafts(drafts));
         }
+        safeTrack(() => trackJobDone('PM-9'));
       } catch (err) {
         // `suppressCapture` only: the page's own `onError` classifies this same rejection for the
         // toast and owns the single `save_failed` event (ADR-0067).

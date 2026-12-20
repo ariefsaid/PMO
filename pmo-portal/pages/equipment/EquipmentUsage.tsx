@@ -249,6 +249,7 @@ const EquipmentUsagePage: React.FC = () => {
           fuel_litres: row.field === 'fuel_litres' ? value : entry.fuel_litres, trips: row.field === 'trips' ? value : entry.trips }
         : { asset_id: row.assetId, project_id: row.projectId, work_date: date, quantity: value ?? 0, unit: unit as UsageInput['unit'], kind: row.kind, ...(row.attribution.workOrderId || row.attribution.disciplineId ? { work_order_id: row.attribution.workOrderId, discipline_id: row.attribution.disciplineId } : {}) };
       const result = await save.mutateAsync(input);
+      safeTrack(() => trackJobDone('CF-PM-2'));
       safeTrack(() => trackJobDone('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
       setWarnings((w) => {
         const next = { ...w };

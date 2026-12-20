@@ -9,6 +9,7 @@ import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
 import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
 import { useInboxQueryFn } from './inboxQueryFn';
 import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
 export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
@@ -130,7 +131,16 @@ export function useMaterialRequestMutations() {
     submit: useMutation({ mutationFn: (a: { id: string; clientRequestId?: string }) => repo.submit(a.id, a.clientRequestId), ...opts }),
     decide: useMutation({
       mutationFn: (a: { id: string; position: number; decision: StepDecision; reason?: string | null; sourceWarehouseId?: string | null }) =>
-        repo.decideStep(a.id, a.position, a.decision, { reason: a.reason, sourceWarehouseId: a.sourceWarehouseId }), ...opts,
+        repo.decideStep(a.id, a.position, a.decision, { reason: a.reason, sourceWarehouseId: a.sourceWarehouseId }),
+      onSuccess: (_d, { decision }) => {
+        // CF-AP-1 approve, CF-AP-2 return, PM-3 return or reject: the decision saved.
+        safeTrack(() => {
+          if (decision === 'approve') trackJobDone('CF-AP-1');
+          if (decision === 'return') trackJobDone('CF-AP-2');
+          if (decision === 'return' || decision === 'reject') trackJobDone('PM-3');
+        });
+        return refresh();
+      },
     }),
     cancel: useMutation({ mutationFn: (a: { id: string; reason?: string | null }) => repo.cancel(a.id, a.reason), ...opts }),
     retryTransfer: useMutation({ mutationFn: (a: { id: string; sourceWarehouseId: string }) => repo.retryTransfer(a.id, a.sourceWarehouseId), ...opts }),

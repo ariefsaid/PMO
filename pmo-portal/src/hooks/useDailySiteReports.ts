@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import type { DsrDraftInput, DsrListFilter, DsrPhoto, DsrReport, DsrStatus } from '@/src/lib/db/dailySiteReports';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** #1522 daily site report hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the report family. */
 const root = (orgId: string | undefined) => ['daily-site-reports', orgId] as const;
@@ -104,7 +105,13 @@ export function useDailySiteReportMutations(projectId?: string) {
     save: useMutation({ mutationFn: (input: DsrDraftInput) => repo().saveDraft(input), ...progressOpts }),
     submit: useMutation({ mutationFn: (id: string) => repo().submit(id), ...progressOpts }),
     withdraw: useMutation({ mutationFn: (id: string) => repo().withdraw(id), ...progressOpts }),
-    validate: useMutation({ mutationFn: (id: string) => repo().validate(id), ...progressOpts }),
+    validate: useMutation({
+      mutationFn: (id: string) => repo().validate(id),
+      onSuccess: () => {
+        refreshProgress();
+        safeTrack(() => trackJobDone('CF-AP-5'));
+      },
+    }),
     returnReport: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().returnReport(v.id, v.reason), ...progressOpts }),
     correct: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().correct(v.id, v.reason), ...progressOpts }),
     uploadPhoto: useMutation({

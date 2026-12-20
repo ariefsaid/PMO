@@ -4,6 +4,7 @@ import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import type { CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /**
  * The work-order and discipline pickers every cost form shares (#2517, ADR-0104).
@@ -88,7 +89,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         loadOptions={loadWorkOrders}
         statusOverride={workOrders.isLoading && !noProject ? 'loading' : workOrders.isError ? 'error' : undefined}
         onRetry={() => void workOrders.refetch()}
-        onChange={(v) => onChange({ ...value, workOrderId: v || null })}
+        onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, workOrderId: v || null }); }}
         clearable
         onClear={() => onChange({ ...value, workOrderId: null })}
         placeholder={t('workOrderCost:projectLevel', 'Project level')}
@@ -108,7 +109,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         loadOptions={loadDisciplines}
         statusOverride={disciplines.isLoading ? 'loading' : disciplines.isError ? 'error' : undefined}
         onRetry={() => void disciplines.refetch()}
-        onChange={(v) => onChange({ ...value, disciplineId: v || null })}
+        onChange={(v) => { safeTrack(() => trackJobStarted('CF-PM-2')); onChange({ ...value, disciplineId: v || null }); }}
         clearable
         onClear={() => onChange({ ...value, disciplineId: null })}
         placeholder={t('workOrderCost:noDiscipline', 'No discipline')}

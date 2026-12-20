@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyticsClient } from '../client';
 import { EVENT_PRODUCERS } from '../eventCallSites';
+import { MANAGER_JOBS } from './managers';
 import { JOBS, isJobId, trackJobDone, trackJobStarted, __resetJobsForTests, type JobId } from './index';
 
 const repoFile = (rel: string) => readFileSync(resolve(process.cwd(), '..', rel), 'utf8');
@@ -91,12 +92,13 @@ describe('E13-REQ-08/09 registry rows', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  it('a pending row sends nothing, and PM-2 is wired outside the field lane', () => {
+  it('a pending row sends nothing, and ENG-1, STO-1 and every wired manager row are wired', () => {
     const pendingId = (Object.keys(JOBS) as JobId[]).find((id) => JOBS[id].status === 'pending')!;
     trackJobStarted(pendingId);
     expect(capture).not.toHaveBeenCalled();
     const wired = (Object.keys(JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');
-    expect(wired).toEqual(expect.arrayContaining(['ENG-1', 'PM-2', 'STO-1']));
+    const managerWired = (Object.keys(MANAGER_JOBS) as JobId[]).filter((id) => JOBS[id].status === 'wired');
+    expect(wired).toEqual(expect.arrayContaining(['ENG-1', 'PM-2', 'STO-1', ...managerWired]));
   });
 });
 

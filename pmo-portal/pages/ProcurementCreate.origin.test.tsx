@@ -150,14 +150,14 @@ describe('E13 ENG-4 done at Back with a project origin', () => {
     await renderAt('/procurement/new?project=p1&have=need');
     fireEvent.click(screen.getByRole('button', { name: /^back to project$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/projects/p1/procurement'));
-    expect(jobTap()).toEqual(['started:ENG-4', 'done:ENG-4']);
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4', 'done:ENG-4']);
   });
 
   it('sends no done for a list origin', async () => {
     await renderAt('/procurement/new?have=need');
     fireEvent.click(screen.getByRole('button', { name: /^back to procurement$/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/procurement'));
-    expect(jobTap()).toEqual(['started:ENG-4']);
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4']);
   });
 
   it('sends no done while the discard dialog is open', async () => {
@@ -165,6 +165,6 @@ describe('E13 ENG-4 done at Back with a project origin', () => {
     fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Pipes' } });
     fireEvent.click(screen.getByRole('button', { name: /^back to project$/i }));
     await waitFor(() => expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument());
-    expect(jobTap()).toEqual(['started:ENG-4']);
+    expect(jobTap()).toEqual(['started:ENG-4', 'started:PM-4']);
   });
 });

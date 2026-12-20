@@ -192,10 +192,10 @@ describe('E13 ENG-6, STO-5 and CF-SK-5 done at the stock-origin create', () => {
   it('finishes all three ids once the create resolves', async () => {
     mocks.createAtomic.mockResolvedValue({ id: 'new-id' });
     await renderAt(`/procurement/new?${FROM}&lineRate=25`);
-    expect(jobTap()).toEqual(['started:ENG-6', 'started:STO-5', 'started:CF-SK-5']);
+    expect(jobTap()).toEqual(['started:ENG-6', 'started:STO-5', 'started:CF-SK-5', 'started:PM-4', 'started:PUR-8']);
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(mocks.createAtomic).toHaveBeenCalledOnce());
-    await waitFor(() => expect(jobTap().slice(3)).toEqual(['done:ENG-6', 'done:STO-5', 'done:CF-SK-5']));
+    await waitFor(() => expect(jobTap().slice(5)).toEqual(['done:PM-4', 'done:PUR-8', 'done:ENG-6', 'done:STO-5', 'done:CF-SK-5']));
   });
 
   it('sends no done when the create rejects', async () => {

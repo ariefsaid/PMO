@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -11,6 +11,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { BudgetArchiveTarget, BudgetVersionWithItems } from '@/src/lib/db/budgets';
 
 import { Toolbar } from '@/src/components/templates/table';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 /** A staged, not-yet-committed budget mutation awaiting the ConfirmDialog
  *  (owner rule: nothing writes on a single click). B1-B5 + delete-line-item. */
 type PendingBudgetConfirm =
@@ -78,6 +79,8 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
   const [newVersionName, setNewVersionName] = useState('');
   const [showNewVersionForm, setShowNewVersionForm] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingBudgetConfirm | null>(null);
+  // PM-8 start: the new version form opens, or Update budget asks to clone the active version.
+  useEffect(() => { if (showNewVersionForm) safeTrack(() => trackJobStarted('PM-8')); }, [showNewVersionForm]);
   const versionLabel = (id: string): string => {
     const version = versions.find((item) => item.id === id);
     return version ? version.name + ' (v' + version.version + ')' : id;
@@ -98,6 +101,7 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
     setPendingConfirm({ kind: 'resubmit', id, label: versionLabel(id) });
   };
   const requestClone = (id: string) => {
+    safeTrack(() => trackJobStarted('PM-8'));
     setPendingConfirm({ kind: 'clone', id, label: versionLabel(id) });
   };
   const requestArchive = async (id: string) => {

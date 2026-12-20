@@ -21,6 +21,7 @@ import {
 } from '@/src/lib/db/workOrderCosts';
 import { listWorkOrderCostMoney, listWorkOrderCostLinks, listWorkOrderTimesheetLabels } from '@/src/lib/db/workOrderCostMoney';
 import { wrap } from './repositoryErrors';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 export type { AttributionSource, CostAttribution, CostDiscipline, CostDisciplineInput, CostSource, WorkOrderCostLine };
 export { DISCIPLINE_CODE_MAX, DISCIPLINE_NAME_MAX } from '@/src/lib/db/workOrderCosts';
@@ -48,7 +49,7 @@ export const workOrderCostRepository = {
   updateDiscipline: (id: string, input: CostDisciplineInput): Promise<void> => wrap(() => updateCostDiscipline(id, input)),
   archiveDiscipline: (id: string): Promise<void> => wrap(() => archiveCostDiscipline(id)),
   setAttribution: (source: AttributionSource, ids: string[], attribution: CostAttribution): Promise<number> =>
-    wrap(() => setCostAttribution(source, ids, attribution)),
+    wrap(() => setCostAttribution(source, ids, attribution)).then((n) => { safeTrack(() => trackJobDone('CF-PM-2')); return n; }),
   /**
    * Called by a form right after it created a record: writes the attribution only when one was picked, so a
    * form whose pickers were left empty makes no extra call.
@@ -56,6 +57,7 @@ export const workOrderCostRepository = {
   attributeCreated: async (source: CostSource, id: string | null | undefined, attribution: CostAttribution | null | undefined): Promise<void> => {
     if (!id || !hasAttribution(attribution)) return;
     await wrap(() => setCostAttribution(source, [id], attribution));
+    safeTrack(() => trackJobDone('CF-PM-2'));
   },
   /**
    * Same, for a create that resolved to a row (or an id): a refusal becomes AttributionRefusedError carrying the
@@ -65,6 +67,7 @@ export const workOrderCostRepository = {
     const id = typeof created === 'string' ? created : (created as { id?: unknown } | null | undefined)?.id;
     if (typeof id !== 'string' || !id || !hasAttribution(attribution)) return;
     try { await wrap(() => setCostAttribution(source, [id], attribution)); } catch (err) { throw new AttributionRefusedError(err, id); }
+    safeTrack(() => trackJobDone('CF-PM-2'));
   },
   /**
    * A purchase's lines, each with its own work order and discipline (wo-per-purchase-line). `byLine` maps a line id to what it names
@@ -83,6 +86,7 @@ export const workOrderCostRepository = {
     try {
       for (const g of groups.values()) await wrap(() => setCostAttribution('procurement_item', g.ids, g.attribution));
     } catch (err) { throw new AttributionRefusedError(err, purchaseId); }
+    if (groups.size > 0) safeTrack(() => trackJobDone('CF-PM-2'));
   },
   costLines: (workOrderId: string): Promise<WorkOrderCostLine[]> => wrap(() => listWorkOrderCostLines(workOrderId)),
   /** Per-source money behind the lines (#2518); `null` for a source the caller cannot read. */

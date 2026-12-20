@@ -6,6 +6,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useTranslation } from 'react-i18next';
 import { stagesBlockingInvoice } from '@/src/lib/billingStages';
 import type { CompleteStageInput, RetentionReleaseInput, StageTemplateInput } from '@/src/lib/db/billingStages';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** One claim's billing stages, retention and the project's invoice deadline (#2522). Keys carry org_id. */
 
@@ -44,7 +45,10 @@ export function useBillingStageMutations(claimId: string, projectId: string) {
   });
   const completeStage = useMutation({
     mutationFn: (input: CompleteStageInput) => repositories.billingStages.completeStage(input),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      safeTrack(() => trackJobDone('CF-PM-5'));
+    },
   });
   const skipStage = useMutation({
     mutationFn: ({ stageId, reason }: { stageId: string; reason: string }) => repositories.billingStages.skipStage(stageId, reason),

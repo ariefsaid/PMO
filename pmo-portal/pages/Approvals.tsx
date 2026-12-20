@@ -232,7 +232,7 @@ const ApprovalsPageBody: React.FC = () => {
   useEffect(() => {
     if (!hasWaitingItem || pm2Started.current) return;
     pm2Started.current = true;
-    safeTrack(() => trackJobStarted('PM-2'));
+    safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); });
   }, [hasWaitingItem]);
   const countFor = (kind: Scope) => allPopulation.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length;
   const scopeLabels: Record<Scope, string> = {

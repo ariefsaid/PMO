@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
@@ -8,6 +9,7 @@ import { useSaveSectionPlan } from '@/src/hooks/useWorkOrderSections';
 import { PLAN_KINDS, planValueProblem, type PlanKind } from '@/src/lib/workOrderPlanVsActual';
 import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 interface Props { projectId: string; workOrderId: string; currency: string; section: SectionRollupRow; onClose: () => void }
 
@@ -47,7 +49,10 @@ export const SectionPlanModal: React.FC<Props> = ({ projectId, workOrderId, curr
     try {
       const changes = PLAN_KINDS.filter((kind) => values[kind].trim() !== initial[kind])
         .map((kind) => ({ kind, value: values[kind].trim() || null, note: null, sectionId: section.sectionId }));
-      if (changes.length > 0) await save.mutateAsync(changes);
+      if (changes.length > 0) {
+        await save.mutateAsync(changes);
+        safeTrack(() => trackJobDone('CF-PM-4'));
+      }
       toast(t('saved', 'Saved'), undefined, 'success');
       onClose();
     } catch (err) {
@@ -58,6 +63,7 @@ export const SectionPlanModal: React.FC<Props> = ({ projectId, workOrderId, curr
     <EntityFormModal open title={t('planTitle', 'Plan for {{code}}', { code: section.code })} submitLabel={t('planSave', 'Save plan')}
       onSubmit={(e) => void submit(e)} onClose={onClose} loading={save.isPending} dirty={dirty} submitError={submitError}
       errorSummary={tried ? problems.map((k) => ({ fieldId: `wos-plan-${k}`, message: `${label[k]}: ${t('planFormat', 'Enter a number of zero or more, with up to 2 decimals.')}` })) : undefined}>
+      <JobStartOnMount id="CF-PM-4" />
       <FormGrid>
         {PLAN_KINDS.map((k) => (
           <TextField key={k} id={`wos-plan-${k}`} label={label[k]} inputMode="decimal" value={values[k]}

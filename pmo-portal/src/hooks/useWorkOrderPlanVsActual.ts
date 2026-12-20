@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useAuth } from '@/src/auth/useAuth';
 import { workOrderFinanceRepository, type PlanChange } from '@/src/lib/repositories/workOrderFinance';
 import type { SplitPercent } from '@/src/lib/workOrderPlanVsActual';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** #2519: one project's plan versus actual per work order and discipline. Keys carry org_id (tenant scope). */
 
@@ -27,7 +28,10 @@ export function useSaveWorkOrderPlan(projectId: string) {
   return useMutation({
     mutationFn: ({ workOrderId, changes }: { workOrderId: string; changes: PlanChange[] }) =>
       workOrderFinanceRepository.setPlan(projectId, workOrderId, changes),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      safeTrack(() => trackJobDone('CF-PM-4'));
+      return invalidate();
+    },
   });
 }
 

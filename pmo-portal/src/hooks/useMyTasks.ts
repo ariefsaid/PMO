@@ -1,4 +1,3 @@
-import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
@@ -6,6 +5,7 @@ import type { MyTask, TaskStatus } from '@/src/lib/db/tasks';
 import { repositories } from '@/src/lib/repositories';
 import { myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
 import { toAppError } from '@/src/lib/appError';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 export type { MyTask } from '@/src/lib/db/tasks';
 
 /**
@@ -46,6 +46,7 @@ export function useMyTaskMutations() {
     },
     onSuccess: (data, vars) => {
       invalidate(data, vars);
+      if (vars.status === 'Done') safeTrack(() => trackJobDone('CF-PM-6'));
       safeTrack(() => trackJobDone('ENG-11'));
     },
   });

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { DocumentChoice } from '@/src/components/documents/DocumentChoice';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,13 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
   const [completedOn, setCompletedOn] = useState(today);
   const [reference, setReference] = useState('');
   const [referenceError, setReferenceError] = useState(false);
+  // CF-PM-5 start: the person's first action on the current stage, once per mount.
+  const stageStarted = useRef(false);
+  const startStage = () => {
+    if (stageStarted.current) return;
+    stageStarted.current = true;
+    safeTrack(() => trackJobStarted('CF-PM-5'));
+  };
   const [refusal, setRefusal] = useState<string | null>(null);
 
   if (traceQuery.isError) {
@@ -126,12 +134,14 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
     setRefusal(known ? t(known[0], known[1]) : t('projectDetail.billing.stages.refusal.generic', 'The stage could not be saved. Try again.'));
   };
   const attach = async (itemId: string) => {
+    startStage();
     const documentId = picked[itemId];
     if (!documentId) return;
     setRefusal(null);
     try { await attachDocument.mutateAsync({ itemId, documentId }); } catch (err) { explain(err); }
   };
   const complete = async (stage: ClaimBillingStage) => {
+    startStage();
     setRefusal(null);
     const ref = reference.trim();
     if (stage.clientSide && !ref) { setReferenceError(true); return; }
@@ -232,7 +242,7 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
                         label={t('projectDetail.billing.stages.pickFor', 'Document for {{item}}', { item: item.name })}
                         placeholder={t('projectDetail.billing.stages.pick', 'Choose a document')}
                         value={picked[item.id] ?? ''}
-                        onChange={(v) => setPicked((p) => ({ ...p, [item.id]: v }))}
+                        onChange={(v) => { startStage(); setPicked((p) => ({ ...p, [item.id]: v })); }}
                         documents={eligible} />
                       <Button variant="outline" size="sm" disabled={!picked[item.id] || attachDocument.isPending}
                         aria-label={t('projectDetail.billing.stages.attachTo', 'Attach to {{item}}', { item: item.name })}
@@ -246,10 +256,10 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
               onClick={() => setSkipping(stage)}>{t('projectDetail.billing.stages.skip', 'Not needed')}</Button>
           </div>}
           {isCurrent && canRecord && <div className="mt-3 flex flex-wrap items-end gap-3">
-            <DateField compact label={t('projectDetail.billing.stages.completedOn', 'Completed on')} value={completedOn} max={today} onChange={setCompletedOn} />
+            <DateField compact label={t('projectDetail.billing.stages.completedOn', 'Completed on')} value={completedOn} max={today} onChange={(v) => { startStage(); setCompletedOn(v); }} />
             {stage.clientSide && <div>
               <TextField code label={t('projectDetail.billing.stages.clientReference', "Client's document number")} value={reference}
-                onChange={(v) => { setReference(v); setReferenceError(false); }} aria-invalid={referenceError || undefined} />
+                onChange={(v) => { startStage(); setReference(v); setReferenceError(false); }} aria-invalid={referenceError || undefined} />
               {referenceError && <FieldError>{t('projectDetail.billing.stages.refusal.referenceMissing', "Enter the client's document number.")}</FieldError>}
             </div>}
             <Button variant="primary" size="sm" disabled={completeStage.isPending}

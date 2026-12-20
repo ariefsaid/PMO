@@ -328,6 +328,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         // Quiet success toast; the user stays on the editable grid (no view/navigation change).
         onSuccess: (sheetId) => {
           savedSheetIds.current.set(weekStartString, sheetId);
+          safeTrack(() => trackJobDone('CF-PM-2'));
           setSavedRows(savedBuffer);
           toast(...saveToastForChangeCount(changeCount));
         },

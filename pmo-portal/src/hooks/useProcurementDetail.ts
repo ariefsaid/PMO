@@ -101,7 +101,9 @@ export function useProcurementMutations(id: string) {
       // starts nothing, and the transition result is never touched by what the folder does.
       if (to === 'Requested') startRecordFolder({ kind: 'procurement', id });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
-      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
@@ -148,6 +150,7 @@ export function useProcurementMutations(id: string) {
     },
     onSuccess: () => {
       invalidateDetail();
+      safeTrack(() => trackJobDone('PUR-4'));
       if (isExternal()) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },
     onError: (err) => {
@@ -180,6 +183,7 @@ export function useProcurementMutations(id: string) {
     },
     onSuccess: () => {
       invalidateDetail();
+      safeTrack(() => trackJobDone('PUR-5'));
       if (isExternal()) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },
     onError: (err) => {
@@ -200,7 +204,10 @@ export function useProcurementMutations(id: string) {
     Omit<CaptureVendorInvoiceInput, 'procurementId'>
   >({
     mutationFn: (input) => repositories.procurement.captureVendorInvoice({ ...input, procurementId: id }),
-    onSuccess: invalidateDetail,
+    onSuccess: () => {
+      invalidateDetail();
+      safeTrack(() => trackJobDone('PUR-5'));
+    },
   });
 
   const captureSubcontractVendorInvoice = useMutation<
@@ -211,6 +218,7 @@ export function useProcurementMutations(id: string) {
     mutationFn: (input) => repositories.subcontracts.captureSubcontractVendorInvoice({ ...input, procurementId: id }),
     onSuccess: () => {
       invalidateDetail();
+      safeTrack(() => trackJobDone('PUR-5'));
       queryClient.invalidateQueries({ queryKey: subcontractKeys.all(orgId) });
     },
   });
@@ -262,7 +270,9 @@ export function useProcurementBulkTransition() {
       queryClient.invalidateQueries({ queryKey: ['procurements', orgId] });
       queryClient.invalidateQueries({ queryKey: ['procurement-item-eligibility', orgId, id] });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
-      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });

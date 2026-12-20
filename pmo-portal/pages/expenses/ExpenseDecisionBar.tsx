@@ -14,6 +14,7 @@ import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
 import { settlementPreview, type ExpenseAction } from '@/src/lib/expenses/expenseRules';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { ExpenseClaimStatus, ExpenseClaimWithRefs } from '@/src/lib/db/expenseClaims';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 type Dialog = 'approve' | 'reject' | 'pay' | 'cancel' | 'recordReturn' | null;
 
@@ -54,10 +55,12 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
       await work();
       toast(success, claim.title, 'success');
       close();
+      return true;
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setDecisionError(detail ? joinSentences(headline, detail) : headline);
       toast(headline, detail, 'warning');
+      return false;
     }
   };
   const move = (to: ExpenseClaimStatus, success: string, opts: { notes?: string | null; paymentReference?: string | null } = {}) =>
@@ -104,7 +107,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
           <Icon name="pencil" />{t('expenses.actions.reopen', 'Edit and resubmit')}
         </Button>
       )}
-      {actions.includes('reject') && <Button variant="outline" onClick={() => openDialog('reject')}><Icon name="back" />{t('expenses.actions.reject', 'Reject')}</Button>}
+      {actions.includes('reject') && <Button variant="outline" onClick={() => { safeTrack(() => trackJobStarted('PM-3')); openDialog('reject'); }}><Icon name="back" />{t('expenses.actions.reject', 'Reject')}</Button>}
       {actions.includes('approve') && <Button variant="primary" onClick={() => openDialog('approve')}><Icon name="check" />{t('expenses.actions.approve', 'Approve')}</Button>}
       {actions.includes('pay') && <Button variant="primary" onClick={() => openDialog('pay')}><Icon name="dollar" />{t('expenses.actions.pay', 'Mark paid')}</Button>}
       {actions.includes('recordReturn') && (
@@ -134,7 +137,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
         context={decisionContext}
         loading={transition.isPending}
         error={decisionError}
-        onConfirm={(reason) => void move('Rejected', returnedToastLabel ?? statusLabel('expense', 'Rejected', t), { notes: reason })}
+        onConfirm={(reason) => void move('Rejected', returnedToastLabel ?? statusLabel('expense', 'Rejected', t), { notes: reason }).then((saved) => { if (saved) safeTrack(() => trackJobDone('PM-3')); })}
         onCancel={close}
       />
 
