@@ -1532,6 +1532,7 @@
   },
   "taskTemplatesNav": "Templat tugas",
   "pageSave": {
+    "pendingArchive": "Akan diarsipkan",
     "count_one": "{{count}} perubahan belum disimpan",
     "count_other": "{{count}} perubahan belum disimpan",
     "saved": "Perubahan disimpan",

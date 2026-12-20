@@ -1532,6 +1532,7 @@
   },
   "taskTemplatesNav": "Task templates",
   "pageSave": {
+    "pendingArchive": "Will be archived",
     "count_one": "{{count}} unsaved change",
     "count_other": "{{count}} unsaved changes",
     "saved": "Changes saved",
