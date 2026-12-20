@@ -239,6 +239,9 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
       // where the tab already names the record and the plain title is the honest one.
       title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       count={allTotal}
+      toolbarCount={!isPending && !isError && !isPlaceholderData && allTotal !== undefined
+        ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: total, total: allTotal })
+        : undefined}
       primaryAction={
         closingReportSettings?.enabled ? (
           <div className="flex items-center gap-2">
