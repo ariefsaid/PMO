@@ -192,7 +192,8 @@ describe('Procurement list restructure', () => {
     renderPage();
     expect(screen.getByRole('combobox', { name: 'Procurement lists' })).toHaveValue('all');
     // #2497: the count sits once, at the end of the filter bar (as on Projects), not beside the title.
-    expect(screen.getByTestId('list-page-count')).toHaveTextContent('2');
+    expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('2 purchases, 1 need approval');
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
   });
 
   it('Finance reaches Needs you from its tab with the oldest unpaid supplier invoice first', async () => {

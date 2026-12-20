@@ -646,6 +646,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
+      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+        count: filtered.length,
+        approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
+        defaultValue: '{{count}} purchases, {{approval}} need approval',
+      }) : undefined}
       help={help}
       primaryAction={primaryAction}
       // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
