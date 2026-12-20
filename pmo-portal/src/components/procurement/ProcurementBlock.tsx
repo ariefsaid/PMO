@@ -486,7 +486,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   // The company list is numbered pages of 50 over the whole set (screen rule 11): the page lives in the address
   // (`?page=`, replaced like `stage` and `open`, absent on page 1). Search, sort, select-all and the stage band
   // still read the whole set. Any other filter or sort change starts again at page 1.
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / COMPANY_LIST_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil((partialTotal ?? filteredRows.length) / COMPANY_LIST_PAGE_SIZE));
   const requestedPage = Math.floor(Number(searchParams.get('page'))) || 1;
   const page = Math.min(Math.max(1, requestedPage), pageCount);
   const setPage = useCallback((next: number) => {
@@ -504,7 +504,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = filteredRows.length > COMPANY_LIST_PAGE_SIZE;
+  const paged = (partialTotal ?? filteredRows.length) > COMPANY_LIST_PAGE_SIZE;
   const pageRows = useMemo(() => filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE), [filteredRows, page]);
 
   const selectedRows = rows.filter((row) => selectedIds.has(row.id));
@@ -1005,7 +1005,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         label={heading}
         rows={pageRows}
         total={partialTotal ?? filteredRows.length}
-        pagination={partialTotal === undefined ? { page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage } : undefined}
+        pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
         columns={columns}
         embedded={false}
         bareEmpty={!hasUnfilteredRows}
@@ -1051,7 +1051,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         selectedKey={selected?.id}
         selection={{ selectedIds, onChange: onSelectionChange, rowLabel: (row) => t('projectDetail.procurement.selection.selectRow', 'Select {{name}}', { name: row.title }) }}
         sort={sort}
-        onSort={onSort}
+        onSort={partialTotal === undefined ? onSort : undefined}
         tableId={projectId ? 'project-procurement' : 'company-procurement'}
         state={isPending ? 'loading' : isError ? 'error' : filteredRows.length === 0 ? 'empty' : undefined}
         emptyTitle={hasUnfilteredRows

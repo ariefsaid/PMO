@@ -20,7 +20,10 @@ test('a Project Manager finds and exports a purchase beyond the first page', asy
     }));
     ok('purchases', await db.from('procurements').insert(rows));
     await login(page, 'pm@acme.test');
-    await page.goto('/procurement');
+    await page.goto('/procurement?groupBy=none');
+    await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(page).toHaveURL(/[?&]page=2(?:&|$)/);
+    await expect(page.getByRole('button', { name: 'Previous page', exact: true })).toBeEnabled();
     await page.getByRole('searchbox', { name: 'Search procurements' }).fill(oldTitle);
     await expect(page.getByText(oldTitle).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('tab', { name: 'Board' }).click();

@@ -61,7 +61,10 @@ describe('the procurement list on open', () => {
     try {
       await waitFor(() => expect(screen.getAllByText('Purchase 0').length).toBeGreaterThan(0), { timeout: 15_000 });
       expect(screen.queryByText('Purchase 51')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
       release();
+      await waitFor(() => expect(screen.getAllByText('Purchase 51').length).toBeGreaterThan(0), { timeout: 15_000 });
+      expect(screen.queryByText('Purchase 0')).not.toBeInTheDocument();
       const search = await screen.findByRole('searchbox', { name: 'Search procurements' }, { timeout: 15_000 });
       fireEvent.change(search, { target: { value: 'Purchase 51' } });
       await waitFor(() => expect(screen.getAllByText('Purchase 51').length).toBeGreaterThan(0), { timeout: 15_000 });

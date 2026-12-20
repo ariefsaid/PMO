@@ -15,22 +15,52 @@ beforeEach(() => { h.scopedPage.mockReset(); h.scopedRemainder.mockReset(); });
 describe('scoped purchase list', () => {
   it('exposes the first page before the rest and publishes the full set only when complete', async () => {
     let finish!: (value: ReturnType<typeof rows>) => void;
-    h.scopedPage.mockResolvedValue(first);
-    h.scopedRemainder.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    h.scopedPage.mockResolvedValueOnce(first).mockReturnValueOnce(new Promise((resolve) => {
+      finish = value => resolve({ ...first, rows: value });
+    }));
     const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
     await waitFor(() => expect(result.current.first?.rows).toHaveLength(50));
     expect(result.current.isPending).toBe(true);
     expect(result.current.data).toBeUndefined();
-    await waitFor(() => expect(h.scopedRemainder).toHaveBeenCalledOnce());
+    await waitFor(() => expect(h.scopedPage).toHaveBeenCalledTimes(2));
     finish(rows(50, 52));
     await waitFor(() => expect(result.current.data).toHaveLength(52));
     expect(result.current.isPending).toBe(false);
   });
   it('surfaces a remainder failure instead of publishing a partial list', async () => {
-    h.scopedPage.mockResolvedValue(first);
-    h.scopedRemainder.mockRejectedValue(new Error('failed'));
+    h.scopedPage.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('failed'));
     const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
   });
+});
+
+it('fetches one requested page at a time and reuses the prefix for whole-set views', async () => {
+  const page = (start: number) => ({ ...first, rows: rows(start, Math.min(start + 50, 123)), total: 123, filteredTotal: 123 });
+  h.scopedPage.mockResolvedValueOnce(page(0)).mockResolvedValueOnce(page(50)).mockResolvedValueOnce(page(100));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, rerender } = renderHook(({ number, whole }) => useScopedPurchaseList(true, number, whole), {
+    initialProps: { number: 1, whole: false },
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(result.current.loaded).toHaveLength(50));
+  expect(h.scopedRemainder).not.toHaveBeenCalled();
+  expect(h.scopedPage).toHaveBeenCalledTimes(1);
+  rerender({ number: 2, whole: false });
+  await waitFor(() => expect(result.current.loaded).toHaveLength(100));
+  expect(result.current.data).toBeUndefined();
+  expect(h.scopedPage).toHaveBeenLastCalledWith({ cursor: { id: 'id-49', createdAt: '2026-01-01T00:00:00Z' } });
+  rerender({ number: 1, whole: false });
+  expect(h.scopedPage).toHaveBeenCalledTimes(2);
+  rerender({ number: 1, whole: true });
+  await waitFor(() => expect(result.current.data).toHaveLength(123));
+  expect(h.scopedPage).toHaveBeenCalledTimes(3);
+});
+
+it('rejects a later page with changed rights or duplicate rows', async () => {
+  h.scopedPage.mockResolvedValueOnce(first).mockResolvedValueOnce({ ...first, rows: rows(0, 2), mayOrder: true });
+  const { result } = renderHook(() => useScopedPurchaseList(true, 2, false), { wrapper });
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.data).toBeUndefined();
+  expect(result.current.loaded).toBeUndefined();
 });

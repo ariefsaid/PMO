@@ -230,7 +230,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
   // A project's own list reads that project's procurements only and is not narrowed by the own-projects scope (PERF-1129).
   const listScope = useProcurementListScope(!fixedProjectId && ownProjectsOnly && !scopedPurchaseRead);
-  const scopedQuery = useScopedPurchaseList(scopedPurchaseRead && loadProcurements);
+  const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
+  const currentView = routeViewFromSearch(location.search, workingSet.view);
+  const partialParams = new URLSearchParams(location.search);
+  const unfilteredList = tab === 'all' && workingSet.status === 'All' && ['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'next'].every((key) => !partialParams.get(key));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const requestedPage = Math.max(1, Math.floor(Number(partialParams.get('page'))) || 1);
+  // The table's stage figures need the whole scope after first paint. Navigation can start earlier.
+  const wholeSet = currentView !== 'table' || !unfilteredList || moreOpen || afterFirstData;
+  const scopedQuery = useScopedPurchaseList(scopedPurchaseRead && loadProcurements, requestedPage, wholeSet);
   const mayOrder = scopedPurchaseRead ? scopedQuery.first?.mayOrder === true : legacyMayOrder;
   const mayReadAllCases = scopedPurchaseRead ? scopedQuery.first?.mayReadAllCases === true : legacyMayReadAllCases;
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && !scopedPurchaseRead && listScope.ready && loadProcurements && (!stageHeadline || fullListStarted) });
@@ -276,7 +284,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       setRefreshingRefs(false);
     }
   };
-  const [moreOpen, setMoreOpen] = useState(false);
   const [makeImportDescriptor, setMakeImportDescriptor] = useState<MakeProcurementImportDescriptor | null>(null);
   const beginImport = async (kind: 'bulk' | 'cycle') => {
     if (await refreshReferences()) {
@@ -304,7 +311,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const cycleProjectLookup = useMemo(() => makeRefLookup(importProjects, 'Project', true), [importProjects]);
   const cycleSupplierLookup = useMemo(() => makeRefLookup(importRefs.suppliers, 'Supplier'), [importRefs.suppliers]);
 
-  const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
   const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'groupBy', 'next']);
   // Live-address writer (1201): tab / view / stage changes must compose onto whatever the router
   // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
@@ -314,7 +320,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
-  const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
+  const includesDocuments = scopedPurchaseRead && (data ?? scopedQuery.loaded ?? scopedQuery.first?.rows ?? []).every(row => Array.isArray(row.linkedPurchaseDocuments));
   const legacyDocuments = useErpPurchases(fixedProjectId, { enabled: !includesDocuments && !isEngineer && afterFirstData });
   const scopedDocuments = useMemo(() => data?.flatMap(row => row.linkedPurchaseDocuments ?? []), [data]);
   const linkedDocuments = includesDocuments ? { data: scopedDocuments, isPending: false, isError: false, refetch } : legacyDocuments;
@@ -339,7 +345,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ])), [needsYouRows, t]);
 
   const selectedStage = stageFromSearch(location.search);
-  const currentView = routeViewFromSearch(location.search, workingSet.view);
   const selectedStageLabel = selectedStage === null ? null : (() => {
     switch (selectedStage) {
       case 'request': return t('stage.request', 'Request');
@@ -565,10 +570,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   );
   const linkedReady = isEngineer || (!linkedDocuments.isPending && !linkedDocuments.isError && linkedDocuments.data !== undefined);
   const ready = tab === 'orphans' || (!isPending && !isError && data !== undefined && linkedReady);
-  const partialParams = new URLSearchParams(location.search);
-  const unfilteredList = tab === 'all' && ['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'next'].every((key) => !partialParams.get(key));
-  const partialFirstPage = includesDocuments && !ready && !isError && unfilteredList && currentView === 'table'
-    && Boolean(scopedQuery.first?.rows.length);
+  const partialPage = includesDocuments && !ready && !isError && unfilteredList && currentView === 'table'
+    && scopedQuery.first !== undefined && scopedQuery.loaded !== undefined
+    && scopedQuery.loaded.length > (requestedPage - 1) * scopedQuery.first.rows.length;
   const initialHeadline = scopedPurchaseRead && !ready && unfilteredList && scopedQuery.first
     ? { total: scopedQuery.first.total, approval: scopedQuery.first.totals.filter((x) => x.status === 'Requested').reduce((n, x) => n + x.count, 0) }
     : stageHeadline && !ready ? headline.data : undefined;
@@ -633,10 +637,10 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ], [maySeePrices, t]);
   const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined);
   const tabs: Array<{ key: ProcurementTab; label: string; count?: number; money: string }> = useMemo(() => [
-    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: data === undefined || !linkedReady ? undefined : needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
-    { key: 'all', label: t('tab.all', 'All'), count: data === undefined || !linkedReady ? undefined : all.length, money: '' },
+    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: data === undefined || !linkedReady ? scopedQuery.first?.needsYouTotal : needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
+    { key: 'all', label: t('tab.all', 'All'), count: data === undefined || !linkedReady ? scopedQuery.first?.total : all.length, money: '' },
     ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanQuery.data === undefined ? undefined : orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
-  ], [all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
+  ], [scopedQuery.first, all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
 
   const showCards = showFigureCards || new URLSearchParams(location.search).get('cards') === '1';
   const hasStageBand = tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0;
@@ -670,14 +674,13 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         : undefined}
       help={help}
       primaryAction={primaryAction}
-      // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
       exportImport={tab !== 'orphans' ? {
         icon: 'export' as const,
         open: moreOpen,
         onOpenChange: onMoreOpenChange,
         content: (
           <>
-            <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />
+            {ready && <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />}
             {canSeeCertificates && <Button variant="outline" onClick={() => navigate('/subcontract-certificates')} className="w-full justify-start"><Icon name="reports" />{t('moreTools.subcontractCertificates', 'Subcontract certificates')}</Button>}
             {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('bulk')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importProcurements', 'Import procurements')}</Button>}
             {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('cycle')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importCycle', 'Import cycle data')}</Button>}
@@ -753,14 +756,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         <div>
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
           {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
-          {tab !== 'orphans' && isPending && !partialFirstPage && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
-
-          {partialFirstPage && scopedQuery.first && (
-            <div inert aria-busy="true">
-              <ProcurementBlock providedRows={scopedQuery.first.rows} providedMayOrder={mayOrder}
-                partialTotal={scopedQuery.first.total} showCreate={false} filtersOutside />
-            </div>
-          )}
+          {tab !== 'orphans' && isPending && !partialPage && <ListState variant="loading" shape="table" columns={6} rows={6} framed />}
 
           {tab !== 'orphans' && (isError || (!isPending && !data)) && (
             <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void refetch()} />
@@ -809,17 +805,18 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
             <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} />
           )}
 
-          {ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table' && (
+          {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table')) && (
             <ProcurementBlock
               projectId={fixedProjectId}
-              providedRows={scopedPurchaseRead ? data : undefined}
+              providedRows={partialPage ? scopedQuery.loaded : scopedPurchaseRead ? data : undefined}
+              partialTotal={partialPage ? scopedQuery.first?.total : undefined}
               providedMayOrder={scopedPurchaseRead ? mayOrder : undefined}
-              rowFilter={rowFilter}
+              rowFilter={partialPage ? undefined : rowFilter}
               rowOrder={tab === 'needs-you' ? needsYouOrder : undefined}
-              groupBy={groupByValue !== 'none' ? procurementGroupLabel : undefined}
-              groupOrder={groupByValue !== 'none' ? procurementGroupOrder : undefined}
-              groupLabel={groupByValue !== 'none' ? groupHeading : undefined}
-              groupHeader={groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
+              groupBy={ready && groupByValue !== 'none' ? procurementGroupLabel : undefined}
+              groupOrder={ready && groupByValue !== 'none' ? procurementGroupOrder : undefined}
+              groupLabel={ready && groupByValue !== 'none' ? groupHeading : undefined}
+              groupHeader={ready && groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
               summaryExtra={<>{extraCards}{positionFigures}</>}

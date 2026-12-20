@@ -50,11 +50,12 @@ function validTotals(value: unknown, expected: number): value is PurchasePageTot
 
 /** One caller-scoped page. A missing total or a malformed page is an error, never an empty list. */
 export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters } = {}, client: typeof supabase = supabase): Promise<PurchaseScopedPage> {
-  const { data, error } = await client.rpc('purchase_list_page', {
+  const { data: payload, error } = await client.rpc('purchase_list_page', {
     ...(input.cursor ? { p_after_created_at: input.cursor.createdAt, p_after_id: input.cursor.id } : {}),
     p_filters: { ...input.filters },
   });
   if (error) throw toAppError(error);
+  const data: unknown = payload;
   if (!isRecord(data) || !Array.isArray(data.rows) || data.rows.length > PAGE_SIZE || !count(data.total) || !count(data.filtered_total)
       || !count(data.needs_you_total) || typeof data.may_order !== 'boolean' || typeof data.may_read_all_cases !== 'boolean'
       || data.filtered_total > data.total || data.needs_you_total > data.total || data.rows.length > data.filtered_total
