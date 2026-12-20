@@ -215,7 +215,7 @@ const ImprestFloatsPage: React.FC = () => {
   const columnVisibility = useColumnVisibility(IMPREST_FLOATS_LIST_ID, columns);
   const [groupBy, setGroupBy] = useState<'none' | 'project' | 'custodian'>('project');
   const groupOptions = [
-    { value: 'none', label: t('ui.listPage.noGrouping', 'No grouping') },
+    { value: 'none', label: t('ui:listPage.noGrouping', 'No grouping') },
     { value: 'project', label: t('imprest:list.columns.project', 'Project') },
     { value: 'custodian', label: t('imprest:list.columns.custodian', 'Custodian') },
   ];

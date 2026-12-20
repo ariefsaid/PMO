@@ -1411,10 +1411,10 @@
     "importItems": "Impor item",
     "group": {
       "label": "Kelompokkan menurut",
-      "none": "Kelompok: Tidak ada",
-      "category": "Kelompok: Kategori",
-      "unit": "Kelompok: Satuan",
-      "quality": "Kelompok: Pemeriksaan mutu",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "category": "Kelompokkan menurut: Kategori",
+      "unit": "Kelompokkan menurut: Satuan",
+      "quality": "Kelompokkan menurut: Pemeriksaan mutu",
       "noCategory": "Tanpa kategori"
     }
   },

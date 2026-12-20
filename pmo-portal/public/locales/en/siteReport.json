@@ -166,7 +166,12 @@
     "waitingDays_one": "{{count}} day",
     "waitingDays_other": "{{count}} days",
     "crewLabel": "Crew {{name}}",
-    "personLabel": "Person {{name}}"
+    "personLabel": "Person {{name}}",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupCrew": "Group: Crew",
+    "groupStatus": "Group: Status",
+    "groupWorkOrder": "Group: Work order"
   },
   "lost": {
     "archived": "Archived",
@@ -393,9 +398,11 @@
     "col.who": "Crew or person",
     "col.author": "Author",
     "col.status": "Status",
-    "group.label": "Group by",
-    "group.none": "Group: None",
-    "group.status": "Group: Status",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "status": "Group: Status"
+    },
     "search.placeholder": "Search site reports…",
     "search.ariaLabel": "Search site reports",
     "openRow": "Open the report of {{day}}",

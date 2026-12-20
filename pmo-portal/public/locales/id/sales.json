@@ -100,10 +100,10 @@
     "unavailable": "Tidak tersedia"
   },
   "group": {
-    "label": "Kelompokkan",
-    "noneOption": "Kelompok: Tanpa",
-    "stage": "Kelompok: Tahap",
-    "client": "Kelompok: Klien",
-    "sector": "Kelompok: Sektor"
+    "label": "Kelompokkan menurut",
+    "noneOption": "Kelompokkan menurut: Tidak ada",
+    "stage": "Kelompokkan menurut: Tahap",
+    "client": "Kelompokkan menurut: Klien",
+    "sector": "Kelompokkan menurut: Sektor"
   }
 }

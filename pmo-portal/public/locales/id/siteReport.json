@@ -166,7 +166,12 @@
     "waitingDays_one": "{{count}} hari",
     "waitingDays_other": "{{count}} hari",
     "crewLabel": "Regu {{name}}",
-    "personLabel": "Orang {{name}}"
+    "personLabel": "Orang {{name}}",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Kelompokkan menurut: Tidak ada",
+    "groupCrew": "Kelompokkan menurut: Kru",
+    "groupStatus": "Kelompokkan menurut: Status",
+    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja"
   },
   "lost": {
     "archived": "Diarsipkan",
@@ -393,9 +398,11 @@
     "col.who": "Regu atau orang",
     "col.author": "Penulis",
     "col.status": "Status",
-    "group.label": "Kelompokkan menurut",
-    "group.none": "Kelompok: Tidak ada",
-    "group.status": "Kelompok: Status",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
+      "status": "Kelompokkan menurut: Status"
+    },
     "search.placeholder": "Cari laporan lapangan…",
     "search.ariaLabel": "Cari laporan lapangan",
     "openRow": "Buka laporan tanggal {{day}}",

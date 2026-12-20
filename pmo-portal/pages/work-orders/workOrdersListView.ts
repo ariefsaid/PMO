@@ -171,8 +171,8 @@ export function workOrderGroupOptions(
     { value: 'status', label: t('projects:groupBy.status', 'Group by: Status') },
     ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
     ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
-    ...(options.showArea ? [{ value: 'area' as const, label: t('projectDetail.workOrders.groupBy.area', 'Area') }] : []),
-    ...(options.showGroup ? [{ value: 'group' as const, label: t('projectDetail.workOrders.groupBy.group', 'Group') }] : []),
+    ...(options.showArea ? [{ value: 'area' as const, label: t('workOrders:projectBoard.groupBy.area', 'Area') }] : []),
+    ...(options.showGroup ? [{ value: 'group' as const, label: t('workOrders:projectBoard.groupBy.group', 'Group') }] : []),
   ];
 }
 

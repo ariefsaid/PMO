@@ -1,5 +1,14 @@
 {
   "loadedCount": "{{count}} sertifikat dimuat, masih ada lainnya",
+  "groupBy": "Kelompokkan menurut",
+  "group": {
+    "none": "Kelompokkan menurut: Tidak ada",
+    "status": "Kelompokkan menurut: Status",
+    "vendor": "Kelompokkan menurut: Subkontraktor"
+  },
+  "views": {
+    "all": "Semua sertifikat"
+  },
   "actions": {
     "acceptance": "Siapkan berita acara",
     "approve": "Setujui",

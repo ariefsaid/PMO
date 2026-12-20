@@ -1095,9 +1095,9 @@
     "linkedNo": "Belum tertaut",
     "noJobTitle": "Tanpa jabatan",
     "groupBy": "Kelompokkan menurut",
-    "groupNone": "Kelompok: Tidak ada",
-    "groupStaff": "Kelompok: Status kepegawaian",
-    "groupJob": "Kelompok: Jabatan"
+    "groupNone": "Kelompokkan menurut: Tidak ada",
+    "groupStaff": "Kelompokkan menurut: Status kepegawaian",
+    "groupJob": "Kelompokkan menurut: Jabatan"
   },
   "roleNames": {
     "title": "Nama peran",
