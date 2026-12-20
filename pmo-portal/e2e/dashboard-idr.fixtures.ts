@@ -208,15 +208,14 @@ function financeHubFiguresFixture(): unknown {
 /** Route-mock the dashboard reads with the IDR-billions fixture (org default currency IDR). */
 export async function installIdrDashboardFixture(page: Page) {
   await page.route('**/rest/v1/rpc/get_executive_dashboard*', json(executive));
-  // The home snapshot calls the same dashboard function; preserve its other queue sources.
+  // The home snapshot carries the PM projects; the company home reads the dashboard above.
   await page.route('**/rest/v1/rpc/my_home_needs*', (route) => rewriteRead(route, (body) => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
     const snapshot = body as { sources?: Record<string, unknown> };
     if (!snapshot.sources) return body;
     // The PM home reads its projects from the snapshot, not get_pm_dashboard_projects: same IDR fixture; no budget positions exist for it.
     if ('pmProjects' in snapshot.sources) return { ...snapshot, sources: { ...snapshot.sources, pmProjects, pmBudgetPositions: {} } };
-    if (!('dashboard' in snapshot.sources)) return body;
-    return { ...snapshot, sources: { ...snapshot.sources, dashboard: executive } };
+    return body;
   }));
   await page.route('**/rest/v1/rpc/get_finance_hub_figures*', json(financeHubFiguresFixture()));
   await page.route('**/rest/v1/rpc/get_win_rate*', json(winRate));

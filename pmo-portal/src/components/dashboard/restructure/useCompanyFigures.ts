@@ -284,8 +284,8 @@ const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
 
 export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: HomeNeedsReader, firstDashboard?: ReturnType<typeof useDashboard>): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
-  const standaloneDashboard = useDashboard(!sourceRead);
-  const dashboard = firstDashboard ?? (sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard);
+  const standaloneDashboard = useDashboard(!firstDashboard);
+  const dashboard = firstDashboard ?? standaloneDashboard;
   // The shell gate can already be open when navigating back to Home; wait for this dashboard too.
   const secondaryReady = useAfterFirstData() && !dashboard.isPending;
   // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.

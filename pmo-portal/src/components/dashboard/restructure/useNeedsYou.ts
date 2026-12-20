@@ -11,10 +11,10 @@ import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useHomeNeedsSnapshot, type HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
-import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
+import { useDashboard, usePMDashboardProjects } from '@/src/hooks/useDashboard';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { clientInvoiceDueNowCents, clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
-import { getExecutiveDashboard, getFinanceBudgetReview, getPMDashboardProjects } from '@/src/lib/db/dashboard';
+import { getFinanceBudgetReview, getPMDashboardProjects } from '@/src/lib/db/dashboard';
 import { formatTileMoney } from '@/src/lib/format';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { tileMoneyLines } from './currencyOrder';
@@ -382,7 +382,8 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
 
   const snapshot = useHomeNeedsSnapshot(role, false, enabled);
   const { read, waiting } = snapshot;
-  const dashboardQuery = read<Awaited<ReturnType<typeof getExecutiveDashboard>>>("dashboard");
+  // The company home already reads the executive dashboard; the at-risk facts join that one read (E02-REQ-09).
+  const dashboardQuery = useDashboard(companyRole && enabled);
   const salesInvoiceQuery = read<ReturnType<typeof useOverdueInvoiceFacts>["data"]>("salesInvoices");
   const supplierTotalsQuery = read<ReturnType<typeof useSupplierPayablesTotals>["data"]>("supplierTotals");
   const workOrdersQuery = read<ReturnType<typeof useUnbilledWorkOrders>["data"]>("workOrders");
@@ -490,7 +491,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
     project.id,
     selectOverdueTaskCount(projectTasks.data ?? [], organizationDay.day, project.id) ?? 0,
   ]));
-  const refetch = waiting.refetch;
+  const refetch = () => { waiting.refetch(); if (companyRole && dashboardQuery.isError) void dashboardQuery.refetch(); };
 
   return {
     sourceRead: read,

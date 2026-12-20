@@ -5,7 +5,7 @@ import { WAITING_KINDS, type WaitingKind } from '@/src/lib/approvals/waitingKind
 /** A settled server response; individual specs override the facts their behavior needs. */
 export function homeNeedsSnapshot(sources: Record<string, unknown> = {}, failed: string[] = [], counts: Record<string, number> = {}): HomeNeedsSnapshot {
   const values: Record<string, unknown> = {
-    approvals: [], organizationDay: '2026-10-27', dashboard: { projects_at_risk: 0 },
+    approvals: [], organizationDay: '2026-10-27',
     salesInvoices: [], supplierTotals: [], workOrders: { totals: [], incompleteCount: 0 }, budgetReview: [],
     pmProjects: [], pmBudgetPositions: {}, projectTasks: [], ownTimesheets: [], myTasks: [], expenseClaims: { rows: [] },
     manpower: [], billingSteps: [], woSteps: [], closeout: [], materialAlerts: [], ...sources,
