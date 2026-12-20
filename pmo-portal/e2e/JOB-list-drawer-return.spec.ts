@@ -46,7 +46,9 @@ test('a project manager previews a filtered paged work order and returns to the 
     await expect(page).toHaveURL(new RegExp(`/work-orders/${record!.id}$`));
     await page.goBack();
     await expect(page).toHaveURL(listUrl);
-    await expect(rows.filter({ hasText: record!.number }).getByRole('rowheader', { name: new RegExp(title + '$') })).toBeVisible();
+    await expect(rows).toHaveCount(5);
+    const returned = rows.filter({ has: page.getByText(record!.number, { exact: true }) });
+    await expect(returned.getByRole('rowheader').getByText(title, { exact: true })).toBeVisible();
   } finally {
     const ids = fixture.workOrders.map(({ id }) => id);
     await cleanupAll(admin, [
