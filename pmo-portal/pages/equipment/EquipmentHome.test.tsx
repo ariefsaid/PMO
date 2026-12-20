@@ -83,6 +83,21 @@ describe('Equipment home', () => {
     expect(screen.queryByText('Hours log page')).not.toBeInTheDocument();
   });
 
+  it('places attention and the worst machine before the status grid and machine figure', () => {
+    h.statusRows = [
+      { asset_id: 'a1', status_date: '2026-09-11', status: 'ready' },
+      { asset_id: 'a2', status_date: '2026-09-11', status: 'broken' },
+    ];
+    renderAt();
+    const attention = screen.getByRole('heading', { name: 'Needs attention' });
+    const grid = screen.getByRole('heading', { name: 'Equipment status' });
+    const figure = screen.getByTestId('equipment-machine-total');
+    expect(attention.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grid.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const links = screen.getAllByRole('link').filter((link) => ['EX-1', 'CR-2'].includes(link.textContent ?? ''));
+    expect(links.map((link) => link.textContent)).toEqual(['CR-2', 'EX-1']);
+  });
+
   it('shows the known machine total in the dashboard figure row', () => {
     renderAt();
     expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
