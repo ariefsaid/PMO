@@ -20,7 +20,12 @@ export const m365DocumentQueryKeys = {
  * settings failure is never mistaken for "no default" and a status failure never for "not
  * connected". Neither read retries on its own; callers offer an explicit retry via `refetch`.
  */
-export function useMicrosoftDocuments({ deferConnectionUntilDefault = false, enabled: wanted = true }: { deferConnectionUntilDefault?: boolean; enabled?: boolean } = {}) {
+export function useMicrosoftDocuments({ deferConnectionUntilDefault = false, enabled: wanted = true, connection: wantConnection = true }: {
+  deferConnectionUntilDefault?: boolean;
+  enabled?: boolean;
+  /** `false`: read only the org default; the connection check waits until a picker opens (#3617). */
+  connection?: boolean;
+} = {}) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id ?? null;
   const userId = currentUser?.id ?? null;
@@ -34,14 +39,14 @@ export function useMicrosoftDocuments({ deferConnectionUntilDefault = false, ena
   const connectionQuery = useQuery({
     queryKey: m365DocumentQueryKeys.connection(orgId, userId),
     queryFn: getM365ConnectionStatus,
-    enabled: enabled && (!deferConnectionUntilDefault || !defaultQuery.isPending),
+    enabled: enabled && wantConnection && (!deferConnectionUntilDefault || !defaultQuery.isPending),
     retry: false,
   });
   return {
     connection: connectionQuery.data,
     defaultLibrary: defaultQuery.data ?? null,
     defaultPending: enabled && defaultQuery.isPending,
-    isPending: enabled && (connectionQuery.isPending || defaultQuery.isPending),
+    isPending: enabled && ((wantConnection && connectionQuery.isPending) || defaultQuery.isPending),
     isError: connectionQuery.isError || defaultQuery.isError,
     connectionError: connectionQuery.error,
     defaultError: defaultQuery.error,

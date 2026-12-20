@@ -4,6 +4,8 @@ export const LIST_STALE_TIME = 45_000;
 export const MONEY_STALE_TIME = 10_000;
 
 export const SESSION_QUERY_OPTIONS = { staleTime: SESSION_STALE_TIME, gcTime: Infinity } as const;
+/** The Approvals badge count (#3617): kept 3 minutes; a decision refreshes it at once through the waiting-fact invalidations. */
+export const BADGE_COUNT_STALE_TIME = 3 * 60_000;
 export const MONEY_QUERY_OPTIONS = {
   staleTime: MONEY_STALE_TIME,
   refetchOnWindowFocus: false,

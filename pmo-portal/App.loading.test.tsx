@@ -7,7 +7,8 @@ import { AuthContext } from './src/auth/AuthContext';
 import { signedOutAuth } from './test/signedOutTestAuth';
 import { makeTestQueryClient } from './test/testQueryClient';
 import { LIGHT_ROUTE_PATHS } from './src/components/shell/lightPages';
-import { appRouteConfig, createAppRouter, RoutedApp } from './App';
+import { createAppRouter, RoutedApp } from './App';
+import { appRouteConfig } from './appRoutes';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 

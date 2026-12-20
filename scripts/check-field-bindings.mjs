@@ -25,7 +25,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const APP = 'pmo-portal';
 const ts = createRequire(join(REPO, APP, 'package.json'))('typescript');
 const SKIP = /node_modules|\.test\.|\.spec\.|\/e2e\/|\/__tests__\/|\/dist\//;
-const SCAN_ROOTS = [`${APP}/pages`, `${APP}/src/components`, `${APP}/App.tsx`];
+const SCAN_ROOTS = [`${APP}/pages`, `${APP}/src/components`, `${APP}/App.tsx`, `${APP}/appRoutes.tsx`];
 
 const git = (args) => spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
@@ -1319,7 +1319,7 @@ export function run({ reader = makeReader(), meanings = loadMeanings(), files = 
     const t1 = performance.now();
     const universe = listFiles(reader, roots);
     // the import graph also covers hooks, helpers and barrel files, which the scan itself does not read for controls
-    const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`, `${APP}/App.tsx`] : roots, /\.tsx?$/), reader);
+    const reverse = importGraph(listFiles(reader, roots === SCAN_ROOTS ? [`${APP}/pages`, `${APP}/src`, `${APP}/App.tsx`, `${APP}/appRoutes.tsx`] : roots, /\.tsx?$/), reader);
     const touched = new Set(changed.filter((f) => /\.(tsx?|json|mjs)$/.test(f)));
     const sharedFiles = new Set([...meanings.preferences.flatMap((b) => b.mount ? [b.mount.file] : []),
       ...Object.values(meanings.readFilterRenderer ?? {})]);

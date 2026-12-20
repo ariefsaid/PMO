@@ -104,9 +104,10 @@ export function auditRedirectTargets(root = SCRIPT_ROOT, allowlist = REDIRECT_TA
   const functions = discoverFunctions(root);
   const findings = [];
   if (!functions.length) return [finding('no edge-function entrypoints discovered')];
-  const app = join(root, 'pmo-portal', 'App.tsx');
-  const routes = existsSync(app) ? extractRoutes(readFileSync(app, 'utf8')) : [];
-  if (!routes.length) return [finding('no concrete frontend routes discovered from pmo-portal/App.tsx')];
+  // App.tsx holds the public routes; appRoutes.tsx holds the signed-in route table (#3617).
+  const routes = ['App.tsx', 'appRoutes.tsx'].map((file) => join(root, 'pmo-portal', file)).filter(existsSync)
+    .flatMap((file) => extractRoutes(readFileSync(file, 'utf8')));
+  if (!routes.length) return [finding('no concrete frontend routes discovered from pmo-portal/App.tsx or appRoutes.tsx')];
   if (!Array.isArray(allowlist)) return [finding('redirect allowlist must be an array')];
 
   const candidates = [];

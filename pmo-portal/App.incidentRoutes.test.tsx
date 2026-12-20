@@ -40,7 +40,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   useOrgFeatures: () => ({ data: featuresState.value }),
 }));
 
-import { AppRoutes } from './App';
+import { AppRoutes } from './appRoutes';
 
 const renderAt = (path: string) =>
   render(

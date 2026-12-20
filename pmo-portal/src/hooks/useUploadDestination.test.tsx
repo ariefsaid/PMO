@@ -1,37 +1,67 @@
-import { renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUploadDestination, useUploadFailureText } from './useUploadDestination';
 
-const h = vi.hoisted(() => ({
-  feature: true,
-  docs: { defaultLibrary: null as unknown, isPending: false, defaultError: null as unknown },
-}));
+const h = vi.hoisted(() => ({ feature: true, status: vi.fn(), defaultLibrary: vi.fn() }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.feature }));
-vi.mock('@/src/hooks/useMicrosoftDocuments', () => ({ useMicrosoftDocuments: () => h.docs }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-a', org_id: 'org-a' } }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: null, effectiveRole: null }) }));
+vi.mock('@/src/lib/m365/connectClient', () => ({ getM365ConnectionStatus: () => h.status() }));
+vi.mock('@/src/lib/repositories', () => ({
+  repositories: { m365DocumentSettings: { getDefaultLibrary: () => h.defaultLibrary() } },
+}));
+
+const render = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderHook(() => useUploadDestination(), {
+    wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+};
 
 beforeEach(() => {
   h.feature = true;
-  h.docs = { defaultLibrary: null, isPending: false, defaultError: null };
+  h.status.mockReset().mockResolvedValue({ connected: true, status: 'active' });
+  h.defaultLibrary.mockReset().mockResolvedValue(null);
 });
 
 describe('document-preview AC-008 useUploadDestination', () => {
-  it('uses SharePoint when the org has a default library', () => {
-    h.docs.defaultLibrary = { drive_id: 'd', site_id: 's' };
-    expect(renderHook(() => useUploadDestination()).result.current).toEqual({ kind: 'microsoft' });
+  it('uses SharePoint when the org has a default library', async () => {
+    h.defaultLibrary.mockResolvedValue({ drive_id: 'd', site_id: 's' });
+    const { result } = render();
+    await waitFor(() => expect(result.current).toEqual({ kind: 'microsoft' }));
   });
 
-  it('uses private storage when there is no default library or the module is off', () => {
-    expect(renderHook(() => useUploadDestination()).result.current).toEqual({ kind: 'private' });
-    h.docs.defaultLibrary = { drive_id: 'd' };
+  it('uses private storage when there is no default library or the module is off', async () => {
+    const { result } = render();
+    await waitFor(() => expect(result.current).toEqual({ kind: 'private' }));
     h.feature = false;
-    expect(renderHook(() => useUploadDestination()).result.current).toEqual({ kind: 'private' });
+    h.defaultLibrary.mockResolvedValue({ drive_id: 'd' });
+    expect(render().result.current).toEqual({ kind: 'private' });
   });
 
-  it('is unknown while settings load and when the settings read fails: never "no library"', () => {
-    h.docs.isPending = true;
-    expect(renderHook(() => useUploadDestination()).result.current).toEqual({ kind: 'unknown' });
-    h.docs = { defaultLibrary: null, isPending: false, defaultError: new Error('boom') };
-    expect(renderHook(() => useUploadDestination()).result.current).toEqual({ kind: 'unknown' });
+  it('is unknown while settings load and when the settings read fails: never "no library"', async () => {
+    h.defaultLibrary.mockReturnValue(new Promise(() => {}));
+    expect(render().result.current).toEqual({ kind: 'unknown' });
+    h.defaultLibrary.mockRejectedValue(new Error('boom'));
+    const { result } = render();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current).toEqual({ kind: 'unknown' });
+  });
+
+  it('#3617 opening a record page makes no Microsoft connection-check call', async () => {
+    h.defaultLibrary.mockResolvedValue({ drive_id: 'd', site_id: 's' });
+    const { result } = render();
+    await waitFor(() => expect(result.current).toEqual({ kind: 'microsoft' }));
+    expect(h.status).not.toHaveBeenCalled();
+  });
+
+  it('#3617 an org without Microsoft 365 makes no Microsoft read at all', async () => {
+    h.feature = false;
+    expect(render().result.current).toEqual({ kind: 'private' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.status).not.toHaveBeenCalled();
+    expect(h.defaultLibrary).not.toHaveBeenCalled();
   });
 });
 

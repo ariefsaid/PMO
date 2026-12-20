@@ -16,7 +16,8 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
   return { lazyWithPreload: inert };
 });
 
-import { preloadForPath, subscribeToRoutePreloads } from './App';
+import { subscribeToRoutePreloads } from './App';
+import { preloadForPath } from './appRoutes';
 import { preloadsForPath, namespacesForPath } from './routePreload';
 import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
@@ -79,7 +80,7 @@ it('#2972 keeps the chart out of navigation preloads', () => {
 });
 import { i18next } from '@/src/lib/i18n';
 import { queryClient } from '@/src/lib/queryClient';
-import { appRouteConfig } from './App';
+import { appRouteConfig } from './appRoutes';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NAMESPACES } from '@/src/lib/i18n';

@@ -92,17 +92,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); });
 
 describe('Finance hub first read vs the chart chunk (#3392)', () => {
-  it('waits for the first figures to paint before starting secondary finance work', async () => {
+  it('starts the position read at once but waits for the first figures to paint before other secondary work', async () => {
     startup.pending = true;
     const view = renderHub();
-    expect(startup.positionEnabled.at(-1)).toBe(false);
+    // E02-REQ-02 (#3617 task D): the position read never waits for the figures read.
+    expect(startup.positionEnabled.at(-1)).toBe(true);
     expect(startup.budgetMounts).toBe(0);
     expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'pending');
     startup.pending = false;
     view.rerender(<MemoryRouter><FinanceHub /></MemoryRouter>);
     expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'ready');
-    await vi.waitFor(() => expect(startup.positionEnabled.at(-1)).toBe(true));
-    expect(startup.budgetMounts).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(startup.budgetMounts).toBeGreaterThan(0));
   });
 
   it('shows the receivable figure while the chart component is still loading, then the chart', async () => {

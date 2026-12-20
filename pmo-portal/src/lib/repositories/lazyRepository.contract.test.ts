@@ -68,7 +68,7 @@ const contracts = [
   { domain: 'meeting', module: './meetings', exported: 'meetingRepository' },
   { domain: 'savedListView', module: './savedViews', exported: 'savedListViewRepository' },
   { domain: 'userView', module: './admin', exported: 'userViewRepository' },
-  { domain: 'operator', module: './admin', exported: 'operatorRepository' },
+  { domain: 'operator', module: './operator', exported: 'operatorRepository' },
   { domain: 'usage', module: './admin', exported: 'usageRepository' },
   { domain: 'orgFeature', module: './admin', exported: 'orgFeatureRepository' },
   { domain: 'orgSettings', module: './admin', exported: 'orgSettingsRepository' },

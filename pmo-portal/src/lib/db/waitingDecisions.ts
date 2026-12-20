@@ -35,8 +35,9 @@ export async function hasDecisionStanding(): Promise<boolean> {
  * The arms mirror the inbox per kind; the transition RPCs stay the authority (ADR-0016). A light account
  * or an inactive member makes the call FAIL, as their list reads do — never a quiet 0.
  */
-export async function readWaitingForYouCount(): Promise<number> {
-  const { data, error } = await supabase.rpc('my_waiting_for_you_count');
+export async function readWaitingForYouCount({ signal }: { signal?: AbortSignal } = {}): Promise<number> {
+  const call = supabase.rpc('my_waiting_for_you_count');
+  const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw toAppError(error);
   const value = typeof data === 'number' ? data : Number(data);
   if (!Number.isFinite(value)) throw new AppError('my_waiting_for_you_count returned no number', 'PGRST103');

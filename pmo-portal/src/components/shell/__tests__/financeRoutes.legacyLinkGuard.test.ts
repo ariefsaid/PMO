@@ -40,9 +40,11 @@ const ALLOWED: Record<string, { re: RegExp; why: string }[]> = {
     // Classifies incoming URLs for telemetry and never links to them.
     { re: /^ {2}\{ segments: \[.*route: .*page_type: /m, why: 'incoming URL telemetry classification, never navigation' },
   ],
-  'pmo-portal/App.tsx': [
-    // The redirects themselves — kept for old bookmarks and external links (#1469).
+  'pmo-portal/appRoutes.tsx': [
+    // The redirects themselves — kept for old bookmarks and external links (#1469). The route table lives here since #3617.
     { re: /path: '\/(reports|sales-invoices|incoming-payments|revenue-by-project|financial-statements)'/, why: 'FinanceLegacyRedirect route definition (bookmark compat)' },
+  ],
+  'pmo-portal/App.tsx': [
     // Same-owner list-return navigation normalises a legacy record-list path to the destination.
     { re: /const legacyPath = /, why: 'record-list return navigation legacy-path detection' },
     { re: /parsed\.pathname === '\/sales-invoices' \|\| parsed\.pathname === '\/incoming-payments'/, why: 'record-list return navigation normalises to /finance/receivables' },
@@ -98,6 +100,7 @@ function walk(dir: string, out: string[] = []): string[] {
 
 const FILES = [
   join(PMO_ROOT, 'App.tsx'),
+  join(PMO_ROOT, 'appRoutes.tsx'),
   ...walk(join(PMO_ROOT, 'pages')),
   ...walk(join(PMO_ROOT, 'src')),
   // Eval expectations assert the assistant's rendered link targets, so they follow the same rule
@@ -133,8 +136,8 @@ it('#1524: no in-app link target points at a legacy redirecting finance address'
   ).toEqual([]);
 });
 
-it('#1524: the legacy addresses really are redirects and the destinations really are routes (App.tsx)', () => {
-  const app = readFileSync(join(PMO_ROOT, 'App.tsx'), 'utf8');
+it('#1524: the legacy addresses really are redirects and the destinations really are routes (appRoutes.tsx)', () => {
+  const app = readFileSync(join(PMO_ROOT, 'appRoutes.tsx'), 'utf8');
   // The premise of this guard: each legacy address routes to FinanceLegacyRedirect…
   for (const legacy of ['/reports', '/sales-invoices', '/incoming-payments', '/revenue-by-project', '/financial-statements']) {
     expect(app, `${legacy} must keep its FinanceLegacyRedirect route`).toContain(

@@ -7,10 +7,9 @@
  * FR-AP-024/025.
  */
 import { agentAnalyticsFlag } from '@/src/lib/analytics/agentAnalyticsFlag';
-import React, { useMemo, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { AgentRuntimeContext } from './AgentRuntimeContext';
 import type { AgentRuntime } from './port';
-import { PmoNativeRuntime } from './pmoNativeRuntime';
 import { useAuth } from '@/src/auth/useAuth';
 import { isFeatureEnabled } from '@/src/lib/features';
 import { trackAgentPanelOpened } from '@/src/lib/analytics';
@@ -33,20 +32,26 @@ export const AgentRuntimeProvider: React.FC<AgentRuntimeProviderProps> = ({ chil
   const sessionRef = useRef(session);
   sessionRef.current = session; // updated every render — no dep-array issue
 
-  // Construct the runtime once (memoised) — only when the flag is on.
+  // Construct the runtime once, only when the flag is on. #3617: it loads on mount instead of inside the startup
+  // files, so a flag-off deployment never downloads it. Consumers already treat a null runtime as "not ready".
   // This is the ONLY place in the SPA that imports PmoNativeRuntime (port isolation).
-  const runtime = useMemo<AgentRuntime | null>(() => {
-    if (!isFeatureEnabled('agentAssistant')) return null;
-    return new PmoNativeRuntime({
-      // Read via the ref: always returns the current session token, never a
-      // stale closure value from the first render (NFR-AP-SEC-001, FR-AP-025).
-      getJwt: () => sessionRef.current?.access_token ?? '',
-      fnUrl: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agent-chat`,
-      // setEdgeVersion is a stable useState setter — safe to close over with [] deps.
-      onDeployVersion: setEdgeVersion,
-      getAnalytics: agentAnalyticsFlag,
-    });
-    // sessionRef is stable (useRef returns the same object); no deps needed.
+  const [runtime, setRuntime] = useState<AgentRuntime | null>(null);
+  useEffect(() => {
+    if (!isFeatureEnabled('agentAssistant')) return;
+    let live = true;
+    void import('./pmoNativeRuntime').then(({ PmoNativeRuntime }) => {
+      if (!live) return;
+      setRuntime((current) => current ?? new PmoNativeRuntime({
+        // Read via the ref: always returns the current session token, never a
+        // stale closure value from the first render (NFR-AP-SEC-001, FR-AP-025).
+        getJwt: () => sessionRef.current?.access_token ?? '',
+        fnUrl: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agent-chat`,
+        // setEdgeVersion is a stable useState setter.
+        onDeployVersion: setEdgeVersion,
+        getAnalytics: agentAnalyticsFlag,
+      }));
+    }, () => undefined);
+    return () => { live = false; };
   }, []);
 
   const openPanel = useCallback((prefill?: string) => {

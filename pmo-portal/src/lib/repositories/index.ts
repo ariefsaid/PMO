@@ -174,7 +174,7 @@ export const repositories: Repositories = {
     { list: true, create: true, update: true, delete: true }),
   userView: lazyRepository(() => import('./admin').then((module) => module.userViewRepository),
     { list: true, get: true, create: true, update: true, archive: true, delete: true }),
-  operator: lazyRepository(() => import('./admin').then((module) => module.operatorRepository),
+  operator: lazyRepository(() => import('./operator').then((module) => module.operatorRepository),
     { isOperator: true }),
   usage: lazyRepository(() => import('./admin').then((module) => module.usageRepository),
     { getOrgUsageSummary: true, getOperatorUsageSummary: true, listOperatorOrgs: true, getOrgAgentRunStats: true, getOperatorAgentRunStats: true }),
