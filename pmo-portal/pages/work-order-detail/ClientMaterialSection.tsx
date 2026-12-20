@@ -6,6 +6,7 @@ import { ImportButton } from '@/src/components/import';
 import { makeClientTakeoffImportDescriptor } from '@/src/lib/import';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -194,6 +195,33 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
               ))}
             </div>
           )}
+          {rollup.items.length > 0 && <ExpandableBreakdown
+            title={t('clientMaterial.activity', 'Client material activity')}
+            itemLabel={t('clientMaterial.activityItem', 'Item')}
+            quantityLabel={t('clientMaterial.collected', 'Collected')}
+            showAllLabel={t('clientMaterial.showAllActivity', 'Show all activity')}
+            testId="client-material-breakdown"
+            items={rollup.items.map((item) => {
+              const lineIds = new Set(openLines.filter((line) => line.itemId === item.itemId && line.unit === item.unit).map((line) => line.id));
+              return {
+                key: `${item.itemId}:${item.unit}`,
+                label: <>{item.itemName} ({item.unit})</>,
+                quantity: `${formatNumberExact(Number(item.collected))} ${item.unit}`,
+                lines: [
+                  ...data.events.filter((event) => lineIds.has(event.lineId) && ['reserved', 'released'].includes(event.kind)).map((event) => ({
+                    key: `event:${event.id}`,
+                    content: event.kind === 'reserved'
+                      ? t('clientMaterial.historyReserved', 'Reserved {{n}} · {{ref}}{{date}}', { n: formatNumberExact(Number(event.quantity)), ref: event.clientReference ?? '', date: event.eventOn ? ` · ${formatDay(event.eventOn)}` : '' })
+                      : t('clientMaterial.historyReleased', 'Released {{n}} · {{reason}}', { n: formatNumberExact(Number(event.quantity)), reason: event.reason ?? '' }) + (event.eventOn ? ` · ${formatDay(event.eventOn)}` : ''),
+                  })),
+                  ...data.pickups.filter((pickup) => lineIds.has(pickup.lineId)).map((pickup) => ({
+                    key: `pickup:${pickup.id}`,
+                    content: t('clientMaterial.historyPickup', 'Collected {{n}} · {{date}}{{who}}{{paper}}', { n: formatNumberExact(Number(pickup.quantity)), date: formatDay(pickup.pickedUpOn), who: pickup.collector ? ` · ${pickup.collector}` : '', paper: pickup.paperReference ? ` · ${pickup.paperReference}` : '' }),
+                  })),
+                ],
+              };
+            })}
+          />}
           <ul className="flex flex-col gap-5">
             {data.requisitions.map((r) => {
               const lines = data.lines.filter((l) => l.requisitionId === r.id);

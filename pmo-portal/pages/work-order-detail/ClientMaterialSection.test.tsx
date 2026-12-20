@@ -183,6 +183,32 @@ beforeEach(async () => {
 });
 
 describe('ClientMaterialSection', () => {
+  it('opens client material by category and item to its dated source activity', async () => {
+    renderIt();
+    const category = screen.getByRole('button', { name: 'Client material activity' });
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(category);
+    const item = screen.getByRole('button', { name: /Cement.*BAG/ });
+    expect(item).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(item);
+    const breakdown = screen.getByTestId('client-material-breakdown');
+    expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('DN-1');
+    expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('20 Nov');
+    expect(screen.getByRole('button', { name: 'Record reservation' })).toBeVisible();
+  });
+
+  it('keeps item units separate and exposes activity beyond the first four lines', async () => {
+    h.query = ok({ ...HAND, lines: [LINE, { ...LINE, id: 'l2', unit: 'KG', requestedQuantity: '40', takeoffQuantity: '40' }], events: [...HAND.events, ev('reserved', '1'), ev('reserved', '2')] });
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Client material activity' }));
+    const breakdown = within(screen.getByTestId('client-material-breakdown'));
+    expect(breakdown.getByRole('button', { name: /Cement.*KG/ })).toBeVisible();
+    await userEvent.click(breakdown.getByRole('button', { name: /Cement.*BAG/ }));
+    expect(breakdown.queryByText(/Collected 50/)).toBeNull();
+    await userEvent.click(breakdown.getByRole('button', { name: 'Show all activity' }));
+    expect(breakdown.getByText(/Collected 50/)).toBeVisible();
+  });
+
   it('lets the call-off author schedule a pickup for a storekeeper', async () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
     h.searchStorekeepers.mockImplementation(async ({ query }: { query: string }) =>
