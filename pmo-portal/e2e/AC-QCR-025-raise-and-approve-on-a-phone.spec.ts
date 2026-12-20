@@ -46,7 +46,9 @@ test('AC-QCR-025 a PM sees the over-contract flag, raises a request, and a diffe
 
   await signIn(page, 'finance@acme.test');
   await page.goto(`/quantity-changes?project=${f.projectId}&status=pending_approval`);
-  await page.locator(`a[href="${new URL(requestUrl).pathname}"]`).click();
+  const request = page.getByTestId('qcr-list').getByRole('link', { name: `${f.tag} work order`, exact: true });
+  await expect(request).toHaveAttribute('href', new URL(requestUrl).pathname);
+  await request.click();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'pending_approval', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByTestId('qcr-status')).toHaveAttribute('data-status', 'approved', { timeout: 15_000 });
