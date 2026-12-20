@@ -124,6 +124,11 @@ test('AC-CSR-019: a keeper raises a requisition, the client reserves, the keeper
   await waitForFonts(page);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  const stockActivity = page.getByTestId('wo-stock-breakdown');
+  await stockActivity.getByRole('button', { name: 'Stock movement activity' }).click();
+  await stockActivity.getByRole('button', { name: new RegExp(item.name) }).click();
+  await expect(stockActivity.getByText(/Only visible posted documents/)).toBeVisible();
+
   // Stock holds the 50 at the site, at zero value, against this work order.
   const balance = await admin.rpc('get_work_order_stock_balance', { p_work_order_id: woId });
   if (balance.error) throw new Error('balance: ' + balance.error.message);

@@ -153,7 +153,18 @@
       "requested": "Diminta",
       "remaining": "Sisa",
       "source": "Sumber"
-    }
+    },
+    "activity": "Aktivitas permintaan bahan habis pakai",
+    "activityLoading": "Memuat permintaan…",
+    "activityUnavailable": "Rincian permintaan tidak tersedia.",
+    "activityCoverage": "Permintaan yang terlihat hanya sebagian; total permintaan juga mencakup pergerakan stok, dan beberapa permintaan mungkin sudah dipenuhi.",
+    "activityEmpty": "Tidak ada permintaan yang dapat dilihat.",
+    "activityShowAll": "Tampilkan semua permintaan",
+    "activityStatus": {
+      "pending": "Menunggu",
+      "approved": "Disetujui"
+    },
+    "activityNeededBy": "Diperlukan pada {{date}}"
   },
   "countsFailed": {
     "title": "Jumlah kecocokan tidak dapat dimuat",

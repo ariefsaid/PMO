@@ -6,7 +6,7 @@ import i18n from '@/src/lib/i18n';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, isSuccess: true, refetch: vi.fn(), ...over });
 const h = vi.hoisted(() => ({
-  plan: null as unknown, inputs: null as unknown,
+  plan: null as unknown, inputs: null as unknown, prior: null as unknown,
   can: { generate: true, adjust: true, approve: false } as Record<string, boolean>,
   seenCtx: null as unknown,
   generate: { mutateAsync: vi.fn(), isPending: false }, adjust: { mutateAsync: vi.fn(), isPending: false }, approve: { mutateAsync: vi.fn(), isPending: false },
@@ -18,6 +18,8 @@ vi.mock('@/src/hooks/useStock', () => ({ useStockItems: () => q([{ id: 'rod', co
 vi.mock('@/src/hooks/useUsageStandards', () => ({
   useConsumablePlan: () => h.plan, usePlanInputs: () => h.inputs, useConsumablePlanMutations: () => ({ generate: h.generate, adjust: h.adjust, approve: h.approve }),
 }));
+
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ usePriorRequests: () => h.prior }));
 
 import { ConsumablePlanSection } from './ConsumablePlanSection';
 
@@ -33,6 +35,7 @@ const renderSection = (status = 'Issued') => render(<ToastProvider><ConsumablePl
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   h.plan = q(plan());
+  h.prior = q([{ requestId: 'r1', number: 'MR-1', quantity: 3, neededBy: '2026-11-20', status: 'approved' }]);
   h.inputs = q({ lines: [{ boqItemId: 'b1', code: 'WLD-01', unit: 'dia-inch', quantity: '120' }], standards: [{ id: 's1', itemId: 'rod', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.05', marginPct: '10' }] });
   h.can = { generate: true, adjust: true, approve: false };
   h.generate.mutateAsync = vi.fn().mockResolvedValue(1);
@@ -41,6 +44,24 @@ beforeEach(async () => {
 });
 
 describe('consumable plan section (#2577)', () => {
+  it('opens the dated requests and labels their partial coverage', async () => {
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'Consumable request activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Welding rod.*KG/ }));
+    expect(screen.getByText(/MR-1/)).toBeVisible();
+    expect(screen.getByText(/requested total also includes stock movements/)).toBeVisible();
+    expect(screen.getByTestId('consumable-remaining-rod')).toHaveTextContent('5.8');
+  });
+
+  it('does not read request detail when the role cannot view requests', async () => {
+    h.can.view = false;
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'Consumable request activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Welding rod.*KG/ }));
+    expect(screen.getByText('Request details are unavailable.')).toBeVisible();
+    expect(screen.queryByText(/MR-1/)).toBeNull();
+  });
+
   it('FR-CUS-014 shows per item the planned quantity, already requested, remaining and the source', () => {
     renderSection();
     const row = screen.getByTestId('consumable-row-rod');

@@ -7,7 +7,8 @@ export interface BreakdownItem {
   key: string;
   label: React.ReactNode;
   quantity: React.ReactNode;
-  lines: ReadonlyArray<{ key: string; content: React.ReactNode }>;
+  lines?: ReadonlyArray<{ key: string; content: React.ReactNode }>;
+  detail?: React.ReactNode;
 }
 
 /** A category opens to items and each item to its source lines. Quantities with different units stay separate. */
@@ -29,9 +30,11 @@ export const ExpandableBreakdown: React.FC<{
     const open = openItems.includes(item.key);
     rows.push({ key: item.key, head: <button type="button" className="min-h-11 pl-4 text-left" aria-expanded={open} onClick={() => toggle(item.key, setOpenItems)}><span aria-hidden="true">{open ? '▾' : '▸'} </span>{item.label}</button>, quantity: item.quantity });
     if (open) {
-      const lines = showAll.includes(item.key) ? item.lines : item.lines.slice(0, 4);
+      const allLines = item.lines ?? [];
+      const lines = showAll.includes(item.key) ? allLines : allLines.slice(0, 4);
+      if (item.detail) rows.push({ key: `${item.key}:detail`, head: <div className="pl-8">{item.detail}</div>, quantity: null });
       rows.push(...lines.map((line) => ({ key: `${item.key}:${line.key}`, head: <span className="block pl-8">{line.content}</span>, quantity: null })));
-      if (item.lines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, head: <button type="button" className="min-h-11 pl-8 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</button>, quantity: null });
+      if (allLines.length > 4 && !showAll.includes(item.key)) rows.push({ key: `${item.key}:more`, head: <button type="button" className="min-h-11 pl-8 text-left text-primary-text underline" onClick={() => toggle(item.key, setShowAll)}>{showAllLabel}</button>, quantity: null });
     }
   }
   const columns: Column<BreakdownRow>[] = [
