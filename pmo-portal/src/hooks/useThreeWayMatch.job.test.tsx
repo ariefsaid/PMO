@@ -24,7 +24,7 @@ describe('E13 CF-AP-3 done on the bill match exception', () => {
     h.approveException.mockResolvedValueOnce({ status: 'approved' });
     const { result } = renderHook(() => useApproveBillMatchException(), { wrapper });
     await act(async () => { await result.current.mutateAsync({ invoiceId: 'i1', reason: 'ok' }); });
-    expect(h.done.mock.calls).toEqual([['CF-AP-3']]);
+    expect(h.done.mock.calls).toEqual([['CF-AP-3'], ['CF-FIN-4']]);
   });
 
   it('E13-REQ-03 a refused approval sends no done', async () => {

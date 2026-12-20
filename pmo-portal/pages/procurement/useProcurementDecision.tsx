@@ -19,7 +19,7 @@ import type { ActionVariant } from '@/src/lib/procurement/mainAction';
 import type { VendorInvoiceCapture } from './ProcurementDecisionZone';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, workOrderCostRepository, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
-import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
+import { safeTrack, trackJobStarted, trackJobStartedOnce } from '@/src/lib/analytics';
 
 
 /** A staged, not-yet-committed mutation awaiting the ConfirmDialog. */
@@ -253,6 +253,7 @@ export function useProcurementDecision(
           'This is a terminal action for this procurement and cannot be undone.',
         )
       );
+    if (action.to === 'Paid') safeTrack(() => trackJobStartedOnce('AP-2'));
     if (action.to === 'Rejected') safeTrack(() => trackJobStarted('PM-3')); // the reject reason dialog opens
     setPendingConfirm({
       kind: 'transition',

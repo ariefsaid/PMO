@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { AttentionRow } from '@/src/components/blocks/AttentionRow';
 import { parsePageParam } from '@/src/hooks/usePageParam';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
@@ -102,6 +103,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const orgCurrency = useOrgCurrency();
   const actions = useSalesInvoiceActions();
   const { create, setReceivedDate, setEfaktur, submitInvoice, pendingPush, cancelTarget, setCancelTarget, submitTarget, setSubmitTarget, receiptTarget, setReceiptTarget, efakturTarget, setEfakturTarget, projectTarget, setProjectTarget } = actions;
+  React.useEffect(() => { if (efakturTarget) safeTrack(() => trackJobStarted('AR-3')); }, [efakturTarget]);
   const pdfDownload = useInvoicePdfDownload();
   // #784: undefined while ownership loads — the page waits rather than flash the wrong mode's copy and actions.
   const native = mode === 'native';

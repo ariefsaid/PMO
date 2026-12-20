@@ -372,3 +372,21 @@ describe('ImportWizard', () => {
     expect(await screen.findByTestId('import-result-summary')).toHaveTextContent('1 created');
   });
 });
+
+it.each(['complete', 'refusal', 'invalid'])('reports full import success once and never for partial results (%s)', async (outcome) => {
+  const success = vi.fn();
+  const user = userEvent.setup();
+  vi.mocked(parseWorkbook).mockResolvedValue({
+    headers: ['Company name', 'Type'],
+    rows: [['First', 'Client'], ['Second', outcome === 'invalid' ? 'Bad' : 'Vendor']],
+  });
+  if (outcome === 'refusal') create.mockResolvedValueOnce({ id: 'first' }).mockRejectedValueOnce(new Error('refused'));
+  render(<ImportWizard descriptor={descriptor} onClose={vi.fn()} onImportComplete={success} />);
+  await user.upload(screen.getByLabelText(/choose an \.xlsx file/i), file());
+  await continueToPreview();
+  expect(success).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole('button', { name: /import [12] companies/i }));
+  expect(await screen.findByTestId('import-result-summary')).toHaveTextContent(outcome === 'complete' ? '2 created' : '1 created');
+  await user.click(screen.getByRole('button', { name: /^done$/i }));
+  expect(success).toHaveBeenCalledTimes(outcome === 'complete' ? 1 : 0);
+});

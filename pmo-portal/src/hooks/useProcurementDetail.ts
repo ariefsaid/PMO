@@ -101,8 +101,9 @@ export function useProcurementMutations(id: string) {
       // starts nothing, and the transition result is never touched by what the folder does.
       if (to === 'Requested') startRecordFolder({ kind: 'procurement', id });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
-      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); trackJobDone('DIR-2'); });
       if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Paid') safeTrack(() => trackJobDone('AP-2'));
       if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
@@ -270,8 +271,9 @@ export function useProcurementBulkTransition() {
       queryClient.invalidateQueries({ queryKey: ['procurements', orgId] });
       queryClient.invalidateQueries({ queryKey: ['procurement-item-eligibility', orgId, id] });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
-      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); trackJobDone('DIR-2'); });
       if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Paid') safeTrack(() => trackJobDone('AP-2'));
       if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },

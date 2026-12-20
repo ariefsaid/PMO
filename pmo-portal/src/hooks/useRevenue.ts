@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { safeTrack, trackInvoiceIssued, trackPaymentRecorded } from '@/src/lib/analytics';
+import { completionForOpenJob } from '@/src/lib/analytics/jobs';
+import { safeTrack, trackInvoiceIssued, trackPaymentRecorded, trackJobDone } from '@/src/lib/analytics';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   IDLE_PENDING_PUSH,
@@ -266,7 +267,7 @@ export function useRevenueMutations() {
     mutationFn: ({ siId, efakturNumber, efakturDate }: {
       siId: string; efakturNumber: string | null; efakturDate: string | null;
     }) => repositories.revenue.setEfaktur(siId, { efakturNumber, efakturDate }),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); safeTrack(() => trackJobDone('AR-3')); },
     // A known refusal (e.g. the invoice was cancelled meanwhile) means this row is stale: refetch it.
     onError: (err) => {
       if (efakturRefusal(err)) invalidate();
@@ -279,10 +280,11 @@ export function useRevenueMutations() {
       repositories.revenue.createPayment(input, intent),
     onMutate: () => {
       if (isExternal) setPendingPush(beginPush(IDLE_PENDING_PUSH));
+      return completionForOpenJob('AR-4');
     },
-    onSuccess: () => {
+    onSuccess: (_data, input, complete) => {
       invalidate();
-      safeTrack(() => trackPaymentRecorded(realRole ?? 'unknown'));
+      safeTrack(() => { trackPaymentRecorded(realRole ?? 'unknown'); if (input.salesInvoiceId) complete?.(); });
       if (isExternal) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },
     onError: (err) => {
@@ -310,7 +312,8 @@ export function useRevenueMutations() {
   const applyReceipt = useMutation({
     mutationFn: (input: { receiptId: string; allocations: Array<{ invoiceId: string; amount: number }>; requestId: string }) =>
       repositories.revenue.applyReceipt(input),
-    onSuccess: invalidate,
+    onMutate: () => completionForOpenJob('AR-4'),
+    onSuccess: (_data, _input, complete) => { invalidate(); safeTrack(() => complete?.()); },
   });
 
   const unapplyAllocation = useMutation({

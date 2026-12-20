@@ -92,7 +92,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
     <Drawer open width="lg" onClose={onClose} nestedOpen={confirming}
       title={t('procurement:threeWayMatch.title', 'Three-way match · {{bill}}', { bill: billLabel })}
       status={match ? <StatusPill variant={STATUS_VARIANT[match.status]}>{statusText[match.status]}</StatusPill> : undefined}
-      headerActions={canApprove ? <Button variant="primary" size="sm" onClick={() => { setApproveError(null); setConfirming(true); safeTrack(() => trackJobStarted('CF-AP-3')); }}>
+      headerActions={canApprove ? <Button variant="primary" size="sm" onClick={() => { setApproveError(null); setConfirming(true); safeTrack(() => trackJobStarted('CF-AP-3', 'CF-FIN-4')); }}>
         {t('procurement:threeWayMatch.approve', 'Approve exception')}
       </Button> : undefined}>
       <div className="space-y-4 p-4 text-sm" data-testid="bill-match">

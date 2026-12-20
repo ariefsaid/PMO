@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -110,6 +111,7 @@ const OrgProjectNumberPattern: React.FC = () => {
     if (!validation.valid || draft === current) return;
     try {
       await mutation.mutateAsync(draft === SYSTEM_DEFAULT ? null : draft);
+      safeTrack(() => trackJobDone('ADM-5'));
       setSavedPattern(draft);
       if (!saveContext) toast(
         t('admin.projectNumberPattern.toast.saved', 'Project number pattern updated'),
@@ -157,7 +159,7 @@ const OrgProjectNumberPattern: React.FC = () => {
               id="org-project-number-pattern-input"
               label={t('admin.projectNumberPattern.label', 'Project number pattern')}
               value={draft}
-              onChange={setDraft}
+              onChange={(value) => { if (!dirty) safeTrack(() => trackJobStarted('ADM-5')); setDraft(value); }}
               onBlur={() => undefined}
               error={issueText}
               helper={t('admin.projectNumberPattern.example', 'Example: PRE-{CLIENT}-{YY}-{SEQ4}')}
