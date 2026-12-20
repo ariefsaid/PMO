@@ -15,7 +15,6 @@ const h = vi.hoisted(() => ({
   userId: 'u-fin',
   query: { data: undefined as unknown, isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
   exportTable: vi.fn(),
-  revenueRows: [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }],
   orgCurrency: { currency: 'IDR', isResolved: true, isError: false },
   salesInvoices: [] as unknown[],
 }));
@@ -36,14 +35,9 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjects: () => ({ data: [
-    { id: 'p1', name: 'Alpha', pm: { full_name: 'Test Manager' } },
-    { id: 'p2', name: 'Beta', pm: { full_name: 'Other Manager' } },
-  ] }),
-}));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => ({ data: h.revenueRows, isPending: false, isError: false }),
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
   useSalesInvoices: () => ({ data: h.salesInvoices, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({
@@ -65,6 +59,7 @@ const projectCell = (name: string) => screen.getAllByText(name).find((el) => !el
 const project = (id: string, name: string, pm: string) => ({
   id, name, pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR', contract_net: 1_000,
   start_date: null, end_date: null, project_manager_id: pm, client_name: null,
+  project_manager_name: id === 'p1' ? 'Test Manager' : 'Other Manager',
 });
 const earlierInvoice = (project_id: string | null, currency: string, net: number, invoice_count: number) =>
   ({ project_id, currency, net, invoice_count });
@@ -73,6 +68,7 @@ const facts: ManagementPackFacts = {
   projects: [project('p1', 'Alpha', 'u-pm'), project('p2', 'Beta', 'u-other')],
   invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-04-01', net: 250, invoice_count: 1 }],
   invoiced_before: [], progress: [],
+  invoice_counts: [{ project_id: 'p1', currency: 'IDR', invoice_count: 2 }],
 };
 
 const renderPage = (embedded = false) =>
@@ -86,7 +82,6 @@ beforeEach(() => {
   h.query = { data: buildManagementPack(facts), isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.exportTable.mockReset();
   h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
-  h.revenueRows = [{ project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 0, invoice_count: 2 }];
   h.salesInvoices = [];
 });
 
@@ -625,14 +620,8 @@ describe('SP-2 — Reports omits unpaid client balances', () => {
       ...facts,
       invoiced: [...facts.invoiced, { project_id: 'p1', currency: 'USD', month: '2026-04-01', net: 50, invoice_count: 1 }],
     });
-    h.revenueRows = [
-      // Partially paid: the IDR invoice is 275 incl. tax (250 net), 1,100 still owed across the project's IDR invoices.
-      { project_id: 'p1', currency: 'IDR', total_amount: 250, open_ar: 1_100, invoice_count: 2 },
-      { project_id: 'p1', currency: 'USD', total_amount: 50, open_ar: 55, invoice_count: 1 },
-      { project_id: 'p2', currency: 'IDR', total_amount: 0, open_ar: 0, invoice_count: 0 },
-    ];
   };
-  it('does not show an unpaid-balance column or total even when the revenue source includes open balances', () => {
+  it('does not show an unpaid-balance column or total even though invoices still carry open balances', () => {
     withForeignInvoice();
     renderPage();
     expect(screen.queryByRole('columnheader', { name: /Unpaid by client/i })).not.toBeInTheDocument();
