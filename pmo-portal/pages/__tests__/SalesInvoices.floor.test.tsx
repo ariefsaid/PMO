@@ -264,6 +264,7 @@ describe('Sales invoices — floor (receivables)', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Select INV-A' }));
     expect(screen.getByText('1 selected')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Selected records' })).getByRole('button', { name: 'Export selected' })).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
 
     expect(screen.getByRole('checkbox', { name: 'Select INV-A' })).toBeChecked();

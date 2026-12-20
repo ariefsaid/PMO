@@ -3020,8 +3020,6 @@
     "approveInvoice": "Approve invoice",
     "invoiceApproved": "Invoice approved",
     "nativeCancelInvoiceBody": "This cancels the invoice in PMO and it stops counting as billed. An invoice with receipts can be cancelled only after its receipts are cancelled.",
-    "statusPaid": "Paid",
-    "statusPartlyPaid": "Partly paid",
     "recordedBeforeErp": "Recorded in PMO before the ERP was connected",
     "overpaidBy": "Overpaid by {{amount}}",
     "carriedIntoErpOpening": "Carried into the ERP opening balance: {{amount}} on {{date}}",
@@ -3185,9 +3183,6 @@
     "erpUnavailableRetryShortly": "ERPNext could not be reached. Nothing on this screen needs fixing. Try again shortly.",
     "budgetPushReasonNeedsFixing": "The reason shown above may need fixing first.",
     "statusAll": "All",
-    "statusSubmitted": "Submitted",
-    "statusUnpaid": "Unpaid",
-    "statusCancelled": "Cancelled",
     "customerRequired": "Customer is required.",
     "invoiceLineRequired": "At least one line item is required.",
     "invoiceLineItemCodeRequired": "Line {{line}}: Item code is required.",
@@ -3526,8 +3521,6 @@
     "peopleLoadErrorSub": "Who can approve now could not be verified. The approver lists below are unaffected."
   },
   "uxs06": {
-    "statusReceived": "Received",
-    "statusExpected": "Expected",
     "none": "None",
     "notReported": "Not reported",
     "unappliedCol": "Not yet applied",

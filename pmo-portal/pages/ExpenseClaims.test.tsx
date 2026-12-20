@@ -323,3 +323,8 @@ describe('#design-1115 phone list reads one claim per row', () => {
     }
   });
 });
+
+it('explains that bulk decisions are unavailable', () => {
+  renderPage();
+  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});

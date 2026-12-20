@@ -160,6 +160,8 @@ until their move lands.
 | `ReadState` | Block | A query-state wrapper that renders loading, retryable error (keeping loaded data), empty or loaded content | A screen renders data from a read query and must never treat failure as empty | `pages/MyHome.tsx` |
 | `ApprovalRow` | Block | A single approval queue row with optional disclosure, avatar, title, subtitle, status and action controls | An approvals list shows submitted timesheets or requests awaiting a decision | `pages/ApprovalsQueue.tsx` |
 | `DecisionBar` | Block | Places a selected item’s decision controls in a shared queue bar | A queue presents decisions for one selected item | `pages/Approvals.tsx` |
+| `IndividualDecisionNotice` | Block | Explains that decisions or purchase requests must be handled individually | A list does not offer a bulk decision | `pages/MaterialRequests.tsx` |
+| `SelectionActionBar` | Block | Shows a selection summary and its actions in a shared bar | A list offers actions for selected records | `pages/Approvals.tsx` |
 | `DecisionContextSummary` | Block | A bordered summary card showing record identity, formatted amount and optional consequence note | A confirmation or decision dialog needs the authoritative amount beside the action | `pages/ApprovalsQueue.tsx` |
 | `Crossfade` | Block | A smooth overlap transition when a small icon or status indicator swaps between states | A status glyph changes in place without a blank frame | `src/components/panel/ActivityTrail.tsx` |
 | `WhenNearViewport` | Block | An `IntersectionObserver` wrapper that mounts children once they approach the scroll viewport | A below-the-fold section defers its query until the user nears it | `pages/WorkOrderDetail.tsx` |

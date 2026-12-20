@@ -94,13 +94,20 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
     ['/', ['dashboard', 'home', 'waitingList', 'commonPages', 'status', 'materialRequests', 'workOrders', 'myHome', 'lostReason', 'workInHand']],
     ['/procurement', ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status']],
-    ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
+    ['/finance/receivables', ['finance', 'financeHub', 'status', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section
     ['/settings/profile', ['profilePreferences']],
     ['/stock/ledger', ['stock']],
   ])('%s preloads %j', (route, expected) => {
     expect(namespacesForPath(route)).toEqual(expected);
   });
+
+  it.each(['/finance/receivables/payments', '/finance/receivables/invoices', '/incoming-payments', '/sales-invoices'])(
+    '%s loads the same page and state labels as the receivables hub', route => {
+      expect(preloadsForPath(route)).toEqual(preloadsForPath('/finance/receivables'));
+      expect(namespacesForPath(route)).toEqual(namespacesForPath('/finance/receivables'));
+    },
+  );
 
   it('preloadForPath asks i18next for the route namespaces (they ride with the chunk)', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);

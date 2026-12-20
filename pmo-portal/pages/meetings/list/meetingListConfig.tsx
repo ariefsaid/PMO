@@ -63,19 +63,19 @@ export function meetingColumns(t: TFunction, tMeetings: TFunction): Column<Meeti
  * The view pills: the whole list, or the archived dataset. ("My meetings" waits for a read that
  * takes the author — `useMeetingsPages` filters on project, search and archived only.)
  */
-export function meetingViewOptions(t: TFunction, tMeetings: TFunction): Array<{ value: string; label: string }> {
+export function meetingViewOptions(_t: TFunction, tMeetings: TFunction): Array<{ value: string; label: string }> {
   return [
-    { value: '', label: t('meetings.views.all', { defaultValue: 'All meetings' }) },
+    { value: '', label: tMeetings('views.all', { defaultValue: 'All meetings' }) },
     { value: 'archived', label: tMeetings('pill.archived', 'Archived') },
   ];
 }
 
 /** The group options: none, or one of the two facts a section of meetings shares. */
-export function meetingGroupOptions(t: TFunction): Array<{ value: string; label: string }> {
+export function meetingGroupOptions(tMeetings: TFunction): Array<{ value: string; label: string }> {
   return [
-    { value: 'none', label: t('meetings.group.none', { defaultValue: 'Group: None' }) },
-    { value: 'project', label: t('meetings.group.project', { defaultValue: 'Group: Project' }) },
-    { value: 'month', label: t('meetings.group.month', { defaultValue: 'Group: Month' }) },
+    { value: 'none', label: tMeetings('group.none', { defaultValue: 'Group: None' }) },
+    { value: 'project', label: tMeetings('group.project', { defaultValue: 'Group: Project' }) },
+    { value: 'month', label: tMeetings('group.month', { defaultValue: 'Group: Month' }) },
   ];
 }
 

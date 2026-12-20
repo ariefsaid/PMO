@@ -106,8 +106,8 @@
       "supplyRisk": "Risiko pasokan"
     },
     "group": {
-      "label": "Kelompokkan",
-      "none": "Kelompokkan menurut: Tanpa",
+      "label": "Kelompokkan menurut",
+      "none": "Kelompokkan menurut: Tidak ada",
       "risk": "Kelompokkan menurut: Risiko pasokan",
       "type": "Kelompokkan menurut: Jenis"
     }
@@ -123,10 +123,10 @@
     },
     "group": {
       "company": "Kelompokkan menurut: Perusahaan",
-      "label": "Kelompokkan",
+      "label": "Kelompokkan menurut",
       "noCompany": "Tanpa perusahaan",
       "noTitle": "Tanpa jabatan",
-      "none": "Kelompokkan menurut: Tanpa",
+      "none": "Kelompokkan menurut: Tidak ada",
       "title": "Kelompokkan menurut: Jabatan"
     }
   },

@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
-import { incomingPaymentStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf } from '@/src/lib/status/statusMap';
 
 const WAITING_STATES = new Set(['pending', 'committing', 'committed', 'quarantined', 'held', 'confirmed']);
 
@@ -25,7 +25,7 @@ export const OdooReceiptStatus: React.FC<{
   const status = odooReceiptDisplayStatus(receipt);
   if (!status) return <>{fallback}</>;
   if (status === 'paid') {
-    return <StatusPill variant={incomingPaymentStatusVariant('Paid')}>{t('finance:receipts.statusPaidOdoo', 'Paid')}</StatusPill>;
+    return <StatusPill variant={statusVariantOf('receipt', 'Paid')}>{statusLabel('receipt', 'Paid', t)}</StatusPill>;
   }
   if (status === 'awaiting') {
     return <StatusPill variant="progress">{t('finance:receipts.statusAwaitingOdoo', 'Receipt sent, awaiting Odoo')}</StatusPill>;

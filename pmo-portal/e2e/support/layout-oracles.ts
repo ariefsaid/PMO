@@ -962,7 +962,7 @@ export const ADMINISTRATION_ORGANIZATION_SECTIONS = [
     name: 'Accounting setup',
     url: '/administration/accounting',
     testid: 'administration-panel-accounting',
-    heading: 'Accounting setup',
+    heading: 'Tax and fiscal year',
   },
   { name: 'Credits', url: '/administration/credits', testid: 'administration-panel-credits', heading: 'Credits' },
 ] as const;
@@ -1000,9 +1000,8 @@ export async function driveAdministrationSections(
     await expect(page).toHaveURL(new RegExp(`${s.url}$`));
     await expect(page.getByTestId(s.testid)).toBeVisible();
 
-    // 5a27079bc (navigation place names): the page title is the place you are on, so the h1 names
-    // the SECTION ("Users", "Accounting setup") instead of the area ("Administration"). The a11y
-    // oracle is unchanged — exactly one level-1 heading tells a screen-reader user where they are.
+    // Grouped sections use the active group as the page heading, while the
+    // navigation control retains the parent section name.
     const heading = page.getByRole('heading', { level: 1, name: s.heading, exact: true });
     const panelHeading = page.getByRole('heading', { name: s.heading }).first();
     await expect(heading).toBeVisible();

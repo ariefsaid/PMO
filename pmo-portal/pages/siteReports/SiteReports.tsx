@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { useDsrStockFlags, useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -134,6 +135,7 @@ const SiteReports: React.FC = () => {
     >
       <div className="space-y-3">
       <section aria-label={t('list.title', 'Reports')} className="space-y-3">
+        <IndividualDecisionNotice />
         {list.isPending ? (
           <ListState variant="loading" rows={4} />
         ) : list.isError ? (

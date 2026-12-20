@@ -19,6 +19,8 @@
   "row": {
     "selectItem": "Pilih {{title}}",
     "reviewReceipt": "Periksa bukti tiap klaim satu per satu.",
+    "bulkUnavailable": "Keputusan massal tidak tersedia. Tinjau setiap item satu per satu.",
+    "bulkPurchaseUnavailable": "Permintaan pembelian massal tidak tersedia. Ajukan setiap item satu per satu.",
     "reviewIndividually": "Tinjau setiap pengajuan satu per satu.",
     "today": "Hari ini",
     "waitingDays": "{{count}} hari",

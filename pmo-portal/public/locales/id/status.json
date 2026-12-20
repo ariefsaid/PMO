@@ -105,7 +105,7 @@
     "unpaid": "Belum dibayar",
     "partlyPaid": "Dibayar sebagian",
     "overdue": "Terlambat",
-    "paid": "Dibayar",
+    "paid": "Lunas",
     "cancelled": "Dibatalkan"
   },
   "receipt": {
@@ -222,8 +222,8 @@
   "age": {
     "overdue_one": "Terlambat {{n}} hari",
     "overdue_other": "Terlambat {{n}} hari",
-    "late_one": "{{n}} hari terlambat",
-    "late_other": "{{n}} hari terlambat"
+    "late_one": "Terlambat {{n}} hari",
+    "late_other": "Terlambat {{n}} hari"
   },
   "reasonDialog": {
     "returnTitle": "Kembalikan {{subject}}",
