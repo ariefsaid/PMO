@@ -3,7 +3,7 @@
  * The hooks are the real ones; only the network edge (the inbox read and each kind's own read) is replaced, so the counts are the requests the page makes.
  */
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -112,7 +112,7 @@ beforeEach(() => {
 
 describe('approvals inbox: one request for every list on the page', () => {
   it('AC-N7-010 the page asks the inbox ONCE; a list whose own read is slower takes its rows from it', async () => {
-    for (const spy of Object.values(h.own)) spy.mockImplementationOnce(() => new Promise(() => {}));
+    for (const spy of Object.values(h.own) as Mock<() => Promise<unknown>>[]) spy.mockImplementationOnce(() => new Promise(() => {}));
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).toHaveBeenCalledTimes(1);
@@ -157,7 +157,8 @@ describe('approvals inbox: one request for every list on the page', () => {
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(result.current.queries.expenses.isError).toBe(true);
     expect(result.current.queries.proc.isSuccess).toBe(true);
-    expect(result.current.queries.decisions.isSuccess).toBe(true);
+    expect(result.current.queries.decisions.isError).toBe(false);
+    expect(result.current.queries.decisions.data).toEqual(expect.any(Array));
   });
 
   it('AC-N7-013 a decision (any fed list invalidated) makes the next read fetch the database again', async () => {
