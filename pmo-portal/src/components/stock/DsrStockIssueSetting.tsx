@@ -20,7 +20,7 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
   const errorText = useStockErrorText();
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<{ enabled: boolean; items: 'all' | 'consumables' } | null>(null);
-  const q = useDsrStockSettings();
+  const q = useDsrStockSettings(true, deferred);
   const shown = draft ?? q.data;
   const flags = useConsumableFlags(shown?.enabled === true && shown.items === 'consumables');
   const { setSettings } = useDsrStockMutations();
@@ -35,7 +35,7 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
     <Checkbox label={t('dsrIssue.setting')} disabled={readOnly} checked={shown.enabled} onChange={(c) => apply(c === true, shown.items)}>{t('dsrIssue.setting')}</Checkbox>
     <p className="text-sm text-muted-foreground">{t('dsrIssue.settingHelp')}</p>
     {shown.enabled && <SelectField label={t('dsrIssue.items')} disabled={readOnly} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />}
-    {shown.enabled && shown.items === 'consumables' && (flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>)}
+    <div hidden={!shown.enabled || shown.items !== 'consumables'}>{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
     {error && <p role="alert">{error}</p>}
   </div>;
 };

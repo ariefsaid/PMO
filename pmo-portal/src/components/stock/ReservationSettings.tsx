@@ -24,7 +24,7 @@ export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: bool
     onSuccess: async () => { setError(''); await refresh(); },
     onError: (err) => setError(errorText(err)),
   });
-  useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && JSON.stringify(draft) !== JSON.stringify(q.data), busy: change.isPending, reset: () => { setDraft(null); setLabel(null); setError(''); }, save: async () => { if (draft && !readOnly) { await change.mutateAsync(draft); setDraft(null); setLabel(null); } } } : null);
+  useSettingsSaveEntry(deferred ? { dirty: !readOnly && draft !== null && JSON.stringify(draft) !== JSON.stringify(q.data), invalid: Boolean(draft?.borrowRole && !draft.borrowLabel?.trim()), busy: change.isPending, reset: () => { setDraft(null); setLabel(null); setError(''); }, save: async () => { if (draft && !readOnly) { await change.mutateAsync({ ...draft, borrowLabel: draft.borrowLabel?.trim() ?? null }); setDraft(null); setLabel(null); } } } : null);
   if (q.isError) return <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void q.refetch()} />;
   if (!q.data) return null;
   const s = draft ?? q.data;
