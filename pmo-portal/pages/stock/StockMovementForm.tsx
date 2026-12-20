@@ -107,6 +107,7 @@ const StockMovementForm: React.FC = () => {
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
   const submitting = useRef(false);
+  const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
   const [warehouseId, setWarehouseId] = useState('');
   const [toWarehouseId, setToWarehouseId] = useState('');
@@ -278,6 +279,7 @@ const StockMovementForm: React.FC = () => {
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
+      failedSnapshot.current = snapshot;
       setSubmitError(err);
       const s = parseRefusal(err);
       if (s?.code === 'STK_INSUFFICIENT') {
@@ -450,7 +452,12 @@ const StockMovementForm: React.FC = () => {
           </FormSection>
 
           {!insufficient && <FormErrorStrip
-            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => { if (canSubmit && linesSettled && !receiveReason) void submit(); }}>{t('actions.retry')}</Button> : undefined}
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
+              if (!canSubmit || !linesSettled || receiveReason) return;
+              // Only the original details have already been confirmed.
+              if (failedSnapshot.current !== snapshot) askToPost();
+              else void submit();
+            }}>{t('actions.retry')}</Button> : undefined}
           >{submitError ? `${errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
           {kind === 'receive' ? (

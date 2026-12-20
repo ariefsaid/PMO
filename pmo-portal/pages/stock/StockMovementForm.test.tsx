@@ -624,7 +624,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     expect(primary()).toBeEnabled();
   });
 
-  it('E07 a failed receipt retains input and retries the same request once', async () => {
+  it.each([false, true])('E07 retries the same request and confirms any edits before posting (edited: %s)', async (edited) => {
     documents.create.mockRejectedValueOnce(new Error('network down'));
     renderForm('receive');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
@@ -638,7 +638,16 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     const retry = await screen.findByRole('button', { name: 'Retry' });
     expect(retry.closest('[role="alert"]')).toHaveTextContent(/your input is kept/i);
     expect(screen.getByLabelText(/^Quantity/)).toHaveValue('4');
+    if (edited) {
+      await userEvent.clear(screen.getByLabelText(/^Quantity/));
+      await userEvent.type(screen.getByLabelText(/^Quantity/), '7');
+    }
     await userEvent.click(retry);
+    if (edited) {
+      expect(documents.create).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('dialog')).toHaveTextContent('7');
+      await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+    }
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(2));
     expect(documents.create.mock.calls[1][1].clientRequestId).toBe(documents.create.mock.calls[0][1].clientRequestId);
     expect(await screen.findByText('document page')).toBeInTheDocument();
