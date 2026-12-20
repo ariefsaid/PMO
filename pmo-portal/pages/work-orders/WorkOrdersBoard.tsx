@@ -236,13 +236,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const columns = useMemo<Column<DashboardRow>[]>(() => [
     { key: 'number', header: t('all.col.workOrder', 'Work order'), kind: 'primary', rowHeader: true,
       // A work order with no number leads with its title, so unnumbered rows do not all read the same.
-      cell: (r) => r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>,
+      cell: (r) => projectId ? (r.wo_number ?? <span className="line-clamp-2" title={r.title}>{r.title}</span>) : <span className="line-clamp-2" title={r.title}>{r.title}</span>,
       secondaryCell: (r) => <>
-        {r.wo_number && <span className="line-clamp-2" title={r.title}>{r.title}</span>}
+        {r.wo_number && (projectId ? <span className="line-clamp-2" title={r.title}>{r.title}</span> : <span className="text-muted-foreground">{r.wo_number}</span>)}
         {projectId && r.status === 'Draft' && may('transition', 'workOrder')
           && projectOrderMetadata.get(r.id)?.issue_eligibility !== 'allowed' && issueGate(r.id)}
       </>, size: 200,
-      primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), exportValue: (r) => r.wo_number ?? '' },
+      primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), sortValue: (r) => projectId ? (r.wo_number ?? r.title).toLowerCase() : r.title.toLowerCase(), exportValue: (r) => r.wo_number ?? '' },
     ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
     { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
@@ -278,20 +278,26 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ...(costState === 'shown' ? [{ key: 'cost', header: t('all.col.cost', 'Direct cost'), kind: 'money' as const, size: 176, keepWhenBlank: true,
       cell: (r: DashboardRow) => !r.cost || r.cost.direct === null ? pendingMark : <span data-testid={`wo-cost-${r.id}`}>{formatTableMoney(r.cost.direct, r.cost.currency)}</span>,
       exportValue: (r: DashboardRow) => r.cost?.direct ?? '', exportType: 'number' as const },
-    { key: 'costBasis', header: t('all.col.costBasis', 'Budget / overrun'), kind: 'money' as const, size: 208,
+    { key: 'costBasis', header: projectId ? t('all.col.costBasis', 'Budget / overrun') : t('all.col.budgetVariance', 'Budget variance'), kind: 'money' as const, size: projectId ? 208 : 160,
+      sortValue: (r: DashboardRow) => {
+        if (projectId) return workOrderSortValue(r, 'costBasis');
+        const v = planVariance(r.cost?.plan ?? null, r.cost?.direct ?? null);
+        return v.by === null ? null : Number(v.by) * (v.state === 'over' ? -1 : 1);
+      },
       cell: (r: DashboardRow) => {
         if (!r.cost || r.cost.direct === null) return pendingMark;
         const v = planVariance(r.cost.plan, r.cost.direct);
         return v.state === 'over'
           ? <span className={projectId || worstIds.has(r.id) ? "text-destructive-text" : undefined}>{t('all.costOver', 'Over budget by {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) })}</span>
-          : r.cost.plan !== null ? t('all.costBudget', 'Budget {{amount}}', { amount: formatTableMoney(r.cost.plan, r.cost.currency) }) : '—';
+          : v.state === 'within' && !projectId ? t('all.costRemaining', 'Remaining {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) }) : r.cost.plan !== null ? t('all.costBudget', 'Budget {{amount}}', { amount: formatTableMoney(r.cost.plan, r.cost.currency) }) : '—';
       },
       exportValue: (r: DashboardRow) => {
         if (!r.cost || r.cost.direct === null) return '';
         const variance = planVariance(r.cost.plan, r.cost.direct);
         return variance.state === 'over' ? variance.by : r.cost.plan ?? '';
       }, exportType: 'number' as const }] : []),
-    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
+    ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 176, defaultHidden: !projectId, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 176, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total")
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
@@ -323,7 +329,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         {t('projectBoard.openTasksCount', 'Open tasks · {{count}}', { count: r.openTaskCount ?? 0 })}
       </Link>
     ) }] : []),
-    { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
+    { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: !projectId, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
   ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
@@ -586,8 +592,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         sort={sort}
         onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">
-          <span className="block font-semibold">{row.wo_number ?? row.title}</span>
-          {row.wo_number && <span className="block text-control text-muted-foreground">{row.title}</span>}
+          <span className="block font-semibold">{projectId ? (row.wo_number ?? row.title) : row.title}</span>
+          {row.wo_number && <span className="block text-control text-muted-foreground">{projectId ? row.title : row.wo_number}</span>}
           {!projectId && <span className="block text-control text-muted-foreground">{row.project_name ?? '—'}</span>}
           <StatusPill record="workOrder" state={row.status} />
           {billingMilestonePill(row)}
@@ -604,7 +610,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         rowHref={(r) => `/work-orders/${r.id}`}
         onActivate={(r) => navigate(`/work-orders/${r.id}`)}
         rowLabel={(r) => t('all.openRow', 'Open {{label}}', { label: [r.wo_number, r.title].filter(Boolean).join(' · ') })}
-        rowMenu={rowMenu}
+        rowMenu={projectId ? rowMenu : undefined}
         onRowMenuOpenChange={onRowMenuOpenChange}
         accessibleName={terms.clientWorkOrder}
         tableId={projectId ? 'project-work-orders' : 'work-orders'}

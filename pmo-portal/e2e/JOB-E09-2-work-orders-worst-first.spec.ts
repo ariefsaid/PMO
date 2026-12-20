@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — owns its projects, work orders and billing steps; removes them in finally.
 // JOB-E09-2: a project manager finds the worst work order in each project group.
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, waitForFonts } from './helpers';
 import { ORG_ID, cleanupAll, cleanupEquipment, equipmentCost, projectWithWorkOrders, runId, serviceClient, type EquipmentCostFixture } from './support/jobFixtures';
 import { inDays } from './support/jobJourney';
 
@@ -69,4 +69,35 @@ test('JOB-E09-2 the work order list opens worst first and marks one exception pe
       ['projects', 'id', projects],
     ]);
   }
+});
+
+test('JOB-E09-3 a project manager chooses the work order figures', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('pmo.table.work-orders.columns.v1:')) localStorage.removeItem(key);
+    }
+  });
+  await page.reload();
+  await waitForFonts(page);
+  const headers = ['Work order', 'Project', 'Status', 'Progress', 'Direct cost', 'Budget variance', 'Billed', 'Still missing'];
+  for (const name of headers) {
+    const header = page.getByRole('columnheader', { name, exact: true });
+    await expect(header).toBeVisible();
+    const box = await header.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(1440);
+  }
+  const scroller = page.getByTestId('dt-table-branch');
+  expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /columns/i }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Order value', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toBeVisible();
 });
