@@ -40,13 +40,17 @@ export default function WorkOrderCloseoutTemplate() {
   const nextKey = useRef(0);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [baseline, setBaseline] = useState<string>();
+  const snapshot = JSON.stringify(query.data);
+  const changed = dirty && !!query.data && baseline !== snapshot;
   const [missing, setMissing] = useState(false);
   const [badTarget, setBadTarget] = useState<number | null>(null);
   const canEdit = may('edit', 'closeoutChecklist');
   const ownerOptions = useJobRoleOptions(t('admin.noOwner', 'No owner job role'));
 
   useEffect(() => {
-    if (rows !== null || !query.data) return;
+    if (!query.data || query.isError || dirty || (rows !== null && baseline === snapshot)) return;
+    setBaseline(snapshot);
     const loaded = query.data.map((i) => ({
       key: nextKey.current++, name: i.name, required: i.required, targetDays: i.targetDays === null ? '' : String(i.targetDays),
       ownerJobRole: i.ownerJobRole ?? '', dependsOnKey: null as number | null,
@@ -57,12 +61,12 @@ export default function WorkOrderCloseoutTemplate() {
       const dependsOn = query.data?.[index]?.dependsOn ?? null;
       return dependsOn === null ? r : { ...r, dependsOnKey: keyAt.get(dependsOn) ?? null };
     }));
-  }, [query.data, rows]);
+  }, [query.data, query.isError, rows, dirty, baseline, snapshot]);
 
   const [saveError, setSaveError] = useState<string>();
   const busy = useSettingsSaveBusy();
   const submit = async () => {
-    if (!rows || !canEdit || query.isError) return;
+    if (!rows || !canEdit || query.isError || changed) throw new Error('Checklist unavailable or changed');
     setSaveError(undefined);
     const blank = rows.some((r) => r.name.trim() === '');
     setMissing(blank);
@@ -83,12 +87,19 @@ export default function WorkOrderCloseoutTemplate() {
     }
   };
 
+  const reset = () => {
+    setRows(null);
+    setDirty(false);
+    setMissing(false);
+    setBadTarget(null);
+    setSaveError(undefined);
+  };
   const shared: boolean = useSettingsSaveEntry(canEdit ? {
     dirty,
     busy: save.isPending,
-    invalid: query.isError || !rows || rows.some((row) => !row.name.trim() || parseTargetDays(row.targetDays) === undefined),
+    invalid: changed || query.isError || !rows || rows.some((row) => !row.name.trim() || parseTargetDays(row.targetDays) === undefined),
     save: submit,
-    reset: () => { setRows(null); setDirty(false); setMissing(false); setBadTarget(null); setSaveError(undefined); },
+    reset,
   } : null);
 
   const title = t('admin.title', 'Close-out checklist');
@@ -119,6 +130,10 @@ export default function WorkOrderCloseoutTemplate() {
     <p className="text-sm text-muted-foreground">{t('admin.help', 'The items every work order must complete, in order, before it can be closed. Each item needs an attached document. Work orders already issued keep the list they were issued with.')}</p>
     </div>
     <fieldset disabled={busy} className="min-w-0 space-y-4">
+    {changed && <div role="status">
+      <p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p>
+      <Button type="button" variant="outline" size="sm" onClick={reset}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button>
+    </div>}
     {saveError && <FieldError>{saveError}</FieldError>}
     {rows.length === 0 && <p className="text-sm text-muted-foreground">{t('admin.empty', 'No items. Work orders issued now close without a checklist.')}</p>}
     <ol className="space-y-3">
@@ -156,7 +171,7 @@ export default function WorkOrderCloseoutTemplate() {
     {canEdit
       ? <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={add} disabled={rows.length >= MAX_ITEMS}>{t('admin.add', 'Add item')}</Button>
-          {!shared && <Button type="button" variant="primary" onClick={() => void submit()} disabled={save.isPending || !dirty}>{t('admin.save', 'Save checklist')}</Button>}
+          {!shared && <Button type="button" variant="primary" onClick={() => void submit()} disabled={save.isPending || !dirty || changed}>{t('admin.save', 'Save checklist')}</Button>}
           {rows.length >= MAX_ITEMS && <span className="text-sm text-muted-foreground">{t('admin.limit', 'At most 20 items.')}</span>}
         </div>
       : <AdminOnlyNotice className="text-sm text-muted-foreground">{t('admin.readOnlyNote', 'Only an Admin can change the checklist.')}</AdminOnlyNotice>}

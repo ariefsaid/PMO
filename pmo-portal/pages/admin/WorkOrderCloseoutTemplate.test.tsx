@@ -187,3 +187,18 @@ it('uses the section bar, blocks incomplete rows and keeps a failed checklist fo
   expect(h.save).toHaveBeenCalledTimes(2);
   expect(h.save).toHaveBeenLastCalledWith([{ name: 'Item two', required: false, targetDays: null }]);
 });
+
+it('blocks replacing a newer checklist until the administrator reloads it', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const view = () => <ToastProvider><SettingsSaveProvider><WorkOrderCloseoutTemplate /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>;
+  const { rerender } = render(view());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Item two' }));
+  h.data = [{ name: 'New checklist', required: true, targetDays: null }];
+  rerender(view());
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(screen.getByDisplayValue('Item one')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reload saved values' }));
+  expect(screen.getByDisplayValue('New checklist')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});

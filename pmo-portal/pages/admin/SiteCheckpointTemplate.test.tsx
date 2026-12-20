@@ -50,3 +50,23 @@ describe('Day checkpoints in Administration', () => {
     expect(h.save).not.toHaveBeenCalled();
   });
 });
+
+it('does not replace changed checkpoints and reloads the latest saved rows on request', async () => {
+  h.allowed = true;
+  h.save.mockClear();
+  const { rerender } = render(view());
+  await userEvent.type(screen.getByLabelText('Name'), ' up');
+  const previous = h.data;
+  try {
+    h.data = [{ ...previous[0], name: 'New shift' }];
+    rerender(view());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByLabelText('Name')).toHaveValue('Start up');
+    expect(h.save).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reload saved values' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('New shift');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  } finally {
+    h.data = previous;
+  }
+});

@@ -31,8 +31,15 @@ const SiteCheckpointTemplate: React.FC = () => {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState<string>();
   const [dirty, setDirty] = useState(false);
+  const [baseline, setBaseline] = useState<string>();
+  const snapshot = JSON.stringify(query.data);
+  const changed = dirty && !!query.data && baseline !== snapshot;
 
-  useEffect(() => { if (query.data && !dirty) setDrafts(query.data.map(toDraft)); }, [query.data, dirty]);
+  useEffect(() => {
+    if (!query.data || dirty || query.isError || baseline === snapshot) return;
+    setDrafts(query.data.map(toDraft));
+    setBaseline(snapshot);
+  }, [query.data, query.isError, dirty, baseline, snapshot]);
   const busy = useSettingsSaveBusy();
 
   const edit = (index: number, patch: Partial<Draft>) => {
@@ -52,6 +59,7 @@ const SiteCheckpointTemplate: React.FC = () => {
     });
   };
   const onSave = async () => {
+    if (changed || query.isError || !query.data) throw new Error('Checkpoint list changed');
     setError(undefined);
     const result = draftsToItems(drafts);
     if ('error' in result) { setError(t(`admin.siteCheckpoints.invalid.${result.error}`, 'Check the checkpoints')); return; }
@@ -66,12 +74,18 @@ const SiteCheckpointTemplate: React.FC = () => {
     }
   };
 
+  const reset = () => {
+    setDirty(false);
+    setError(undefined);
+    setDrafts((query.data ?? []).map(toDraft));
+    setBaseline(snapshot);
+  };
   const validation = draftsToItems(drafts);
   const shared: boolean = useSettingsSaveEntry(allowed ? {
     dirty,
-    invalid: query.isError || !query.data || 'error' in validation,
+    invalid: changed || query.isError || !query.data || 'error' in validation,
     busy: save.isPending,
-    reset: () => { setDirty(false); setError(undefined); setDrafts((query.data ?? []).map(toDraft)); },
+    reset,
     save: onSave,
   } : null);
   if (!allowed) return null;
@@ -84,6 +98,10 @@ const SiteCheckpointTemplate: React.FC = () => {
         {t('admin.siteCheckpoints.helper', 'The checkpoints of a working day, with the time each is due. The field controller records each with a photo; a late one reminds the reporter and flags the work order. With no checkpoints, nothing is created or reminded.')}
       </p>
       </div><fieldset disabled={busy} className="min-w-0 space-y-3">
+    {changed && <div role="status">
+      <p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p>
+      <Button type="button" variant="outline" size="sm" onClick={reset}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button>
+    </div>}
         {shared && dirty && 'error' in validation && <FieldError>{t(`admin.siteCheckpoints.invalid.${validation.error}`, 'Check the checkpoints')}</FieldError>}
         {error && <FieldError id="site-checkpoints-error">{error}</FieldError>}
         {query.isError ? (
@@ -122,7 +140,7 @@ const SiteCheckpointTemplate: React.FC = () => {
                 onClick={() => { setDirty(true); setDrafts((rows) => [...rows, { name: '', time: '', grace: '0', photo: true, start: false }]); }}>
                 {t('admin.siteCheckpoints.add', 'Add checkpoint')}
               </Button>
-              {!shared && <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>}
+              {!shared && <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty || changed}>{t('admin.siteCheckpoints.save', 'Save checkpoints')}</Button>}
             </div>
           </>
         )}
