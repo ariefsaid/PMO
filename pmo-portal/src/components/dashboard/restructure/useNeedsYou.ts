@@ -6,15 +6,14 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
-import { useOverdueInvoiceFacts } from '@/src/hooks/useRevenue';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useHomeNeedsSnapshot, type HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
-import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
+import { useDashboard, usePMDashboardProjects } from '@/src/hooks/useDashboard';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { clientInvoiceDueNowCents, clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
-import { getExecutiveDashboard, getFinanceBudgetReview, getPMDashboardProjects } from '@/src/lib/db/dashboard';
+import { getFinanceBudgetReview, getPMDashboardProjects } from '@/src/lib/db/dashboard';
 import { formatTileMoney } from '@/src/lib/format';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { tileMoneyLines } from './currencyOrder';
@@ -295,6 +294,13 @@ function activeTask(status: string): boolean {
   return !['Done', 'Complete', 'Completed', 'Cancelled'].includes(status);
 }
 
+export interface HomeInvoiceSummary {
+  rows: OverdueInvoiceFact[];
+  overdue: OverdueInvoiceNeeds;
+  receivables: import('./useCompanyFigures').OwedSplit;
+  owed: { totals: Array<{ currency: string; amount: number }>; unknown: number };
+}
+
 export function selectOverdueInvoices(rows: OverdueInvoiceFact[] | undefined, organizationToday: string | null): OverdueInvoiceNeeds | undefined {
   if (!rows || !organizationToday) return undefined;
   // #1457: the overdue decision (and the age) is the one shared rule.
@@ -382,8 +388,9 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
 
   const snapshot = useHomeNeedsSnapshot(role, false, enabled);
   const { read, waiting } = snapshot;
-  const dashboardQuery = read<Awaited<ReturnType<typeof getExecutiveDashboard>>>("dashboard");
-  const salesInvoiceQuery = read<ReturnType<typeof useOverdueInvoiceFacts>["data"]>("salesInvoices");
+  // The company home already reads the executive dashboard; the at-risk facts join that one read (E02-REQ-09).
+  const dashboardQuery = useDashboard(companyRole && enabled);
+  const salesInvoiceQuery = read<HomeInvoiceSummary | OverdueInvoiceFact[]>("salesInvoices");
   const supplierTotalsQuery = read<ReturnType<typeof useSupplierPayablesTotals>["data"]>("supplierTotals");
   const workOrdersQuery = read<ReturnType<typeof useUnbilledWorkOrders>["data"]>("workOrders");
   const budgetReviewQuery = read<Awaited<ReturnType<typeof getFinanceBudgetReview>>>("budgetReview");
@@ -409,7 +416,9 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const approvalPopulation = waiting.entries;
 
   const invoiceNeeds = useMemo(
-    () => selectOverdueInvoices(salesInvoiceQuery.data, organizationDay.day),
+    () => Array.isArray(salesInvoiceQuery.data)
+      ? selectOverdueInvoices(salesInvoiceQuery.data, organizationDay.day)
+      : salesInvoiceQuery.data?.overdue,
     [organizationDay.day, salesInvoiceQuery.data],
   );
   // L12: the same supplier unpaid amount as Payables and the record; the server sums it with the linked accounting documents (#3045).
@@ -490,7 +499,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
     project.id,
     selectOverdueTaskCount(projectTasks.data ?? [], organizationDay.day, project.id) ?? 0,
   ]));
-  const refetch = waiting.refetch;
+  const refetch = () => { waiting.refetch(); if (companyRole && dashboardQuery.isError) void dashboardQuery.refetch(); };
 
   return {
     sourceRead: read,

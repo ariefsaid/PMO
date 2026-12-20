@@ -156,7 +156,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [refreshToken, setRefreshToken] = React.useState(0);
   const dashboardReadKey = JSON.stringify([currentUser?.org_id ?? null, refreshToken]);
   const needsReadKey = JSON.stringify([currentUser?.org_id ?? null, currentUser?.id ?? null, role, refreshToken]);
-  const needsWaiting = needsEnabled && needs.isPending && needs.sourceRead?.('dashboard').fetchStatus === 'fetching';
+  const needsWaiting = needsEnabled && needs.isPending && needs.sourceRead?.('approvals').fetchStatus === 'fetching';
   const dashboardWaiting = afterFirstData && firstDashboard.fetchStatus === 'fetching';
   const [refreshing, setRefreshing] = React.useState(false);
   const refreshSequence = React.useRef(0);

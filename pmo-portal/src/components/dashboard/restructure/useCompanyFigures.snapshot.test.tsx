@@ -24,16 +24,19 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   workOrder: { unbilled: h.workOrders },
 } }));
 
-it('AC-S21-011 the company figures reuse the snapshot without starting their four standalone reads', () => {
+it('AC-S21-011 the company figures reuse the snapshot for three reads and read the dashboard once themselves', async () => {
+  // E02-REQ-09: the snapshot no longer carries the executive dashboard.
   const dashboard = { active_projects: 1, projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [] };
-  const { read } = homeNeedsHookFixture(homeNeedsSnapshot({ dashboard }));
+  h.executive.mockReset().mockResolvedValue(dashboard);
+  h.invoices.mockReset(); h.suppliers.mockReset(); h.workOrders.mockReset();
+  const { read } = homeNeedsHookFixture(homeNeedsSnapshot());
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { result } = renderHook(() => useCompanyFigures(
     { key: 'month', label: 'October', from: '2026-10', to: '2026-10' },
     { figures: false, trend: false, sales: false }, read,
   ), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
-  expect(result.current.dashboard).toEqual(dashboard);
-  expect(h.executive).not.toHaveBeenCalled();
+  await waitFor(() => expect(result.current.dashboard).toEqual(dashboard));
+  expect(h.executive).toHaveBeenCalledTimes(1);
   expect(h.invoices).not.toHaveBeenCalled();
   expect(h.suppliers).not.toHaveBeenCalled();
   expect(h.workOrders).not.toHaveBeenCalled();
@@ -126,4 +129,14 @@ it('still loads the independent figures if the dashboard read fails', async () =
     expect(h.suppliers).toHaveBeenCalledTimes(1);
     expect(h.workOrders).toHaveBeenCalledTimes(1);
   });
+});
+
+ it('uses aggregate invoice figures beyond the row cap', async () => {
+  h.executive.mockResolvedValue({ active_projects: 1, projects_by_status: [{ status: 'Ongoing Project', count: 1 }], procurements_by_status: [] });
+  const aggregate = { rows: [], overdue: { count: 2001, knownTotals: [{ currency: 'USD', amount: 2001 }], unknownBalances: 0, oldestDays: 30 }, receivables: { count: 2001, overdueCount: 2001, overdue: [{ currency: 'USD', amount: 2001 }], notDue: [], unknownBalances: 0, oldestDays: 30 }, owed: { totals: [{ currency: 'USD', amount: 2001 }], unknown: 0 } };
+  const { read } = homeNeedsHookFixture(homeNeedsSnapshot({ salesInvoices: aggregate }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result } = renderHook(() => useCompanyFigures({ key: 'month', label: 'October', from: '2026-10', to: '2026-10' }, { figures: false, trend: false, sales: false }, read), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(result.current.receivables?.count).toBe(2001));
+  expect(result.current.receivables?.overdueCount).toBe(2001);
 });

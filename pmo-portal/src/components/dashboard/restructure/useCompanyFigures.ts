@@ -25,7 +25,7 @@ import {
   selectLeftToBillTotals,
 } from '@/src/lib/reports/managementPack';
 import type { PaidPaymentFact } from '@/src/lib/db/revenue';
-import { selectOverdueInvoices, supplierInvoicesFromTotals } from './useNeedsYou';
+import { selectOverdueInvoices, supplierInvoicesFromTotals, type HomeInvoiceSummary } from './useNeedsYou';
 import type { SupplierPayablesTotal } from '@/src/lib/db/procurements';
 import { orderByCurrency, tileMoneyLines } from './currencyOrder';
 import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, retentionHeldCents } from '@/src/lib/repositories/revenueDisplay';
@@ -284,8 +284,8 @@ const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
 
 export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: HomeNeedsReader, firstDashboard?: ReturnType<typeof useDashboard>): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
-  const standaloneDashboard = useDashboard(!sourceRead);
-  const dashboard = firstDashboard ?? (sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard);
+  const standaloneDashboard = useDashboard(!firstDashboard);
+  const dashboard = firstDashboard ?? standaloneDashboard;
   // The shell gate can already be open when navigating back to Home; wait for this dashboard too.
   const secondaryReady = useAfterFirstData() && !dashboard.isPending;
   // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.
@@ -297,7 +297,9 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const currencyState = useOrgCurrencyState();
   const orgDay = useFxOrgDay(true);
   const standaloneInvoices = useOverdueInvoiceFacts(!sourceRead && secondaryReady);
-  const invoices = sourceRead ? sourceRead<ReturnType<typeof useOverdueInvoiceFacts>['data']>('salesInvoices') : standaloneInvoices;
+  const invoiceSource = sourceRead ? sourceRead<HomeInvoiceSummary | OverdueInvoiceFact[]>('salesInvoices') : standaloneInvoices;
+  const invoiceSummary = invoiceSource.data && !Array.isArray(invoiceSource.data) ? invoiceSource.data : undefined;
+  const invoices = { ...invoiceSource, data: invoiceSummary ? invoiceSummary.rows : invoiceSource.data as OverdueInvoiceFact[] | undefined };
   const payments = usePaidPaymentFacts(want(reads.figures));
   // #3045: the supplier figures come summed from the server (same rule, same rows), not as every purchase with its bills.
   const standaloneSupplierTotals = useSupplierPayablesTotals(orgDay.day, !sourceRead && secondaryReady);
@@ -331,7 +333,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
     dashboard.data
     && !(dashboard.data.projects_by_status ?? []).some((row) => row.count > 0)
     && !(dashboard.data.procurements_by_status ?? []).some((row) => row.count > 0)
-    && invoices.data?.length === 0
+    && (invoiceSummary ? invoiceSummary.receivables.count === 0 : invoices.data?.length === 0)
     && payments.data?.length === 0
     && pipeline.data?.projects?.length === 0
     && workOrders.data !== undefined && workOrders.data.incompleteCount === 0 && !workOrders.data.totals.some((row) => row.count > 0)
@@ -345,10 +347,10 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const invoicedTrend = useMemo(() => selectInvoicedTrend(trendPack.data, orgCurrency), [trendPack.data, orgCurrency]);
   const trendInvoicedByMonth = useMemo(() => selectBilledWorkByMonth(trendPack.data, trendRange.from ?? null, trendRange.to ?? null, orgCurrency), [trendPack.data, trendRange.from, trendRange.to, orgCurrency]);
 
-  const overdue = useMemo(() => selectOverdueInvoices(invoices.data, orgDay.day), [invoices.data, orgDay.day]);
+  const overdue = useMemo(() => invoiceSummary?.overdue ?? selectOverdueInvoices(invoices.data, orgDay.day), [invoiceSummary, invoices.data, orgDay.day]);
   // L12: the server total reads linked accounting documents too, the same amount as Payables and the record.
   const suppliers = useMemo(() => supplierInvoicesFromTotals(supplierTotals.data), [supplierTotals.data]);
-  const receivables = useMemo(() => splitReceivables(invoices.data, orgDay.day), [invoices.data, orgDay.day]);
+  const receivables = useMemo(() => invoiceSummary?.receivables ?? splitReceivables(invoices.data, orgDay.day), [invoiceSummary, invoices.data, orgDay.day]);
   const payables = useMemo(() => payablesFromTotals(supplierTotals.data), [supplierTotals.data]);
   const leftToBillByProject = useMemo(() => selectLeftToBillByProject(pack.data, orgCurrency), [pack.data, orgCurrency]);
   const invoiced = useMemo(() => selectBilledWorkInPeriod(pack.data, period.from, period.to), [pack.data, period.from, period.to]);
@@ -363,6 +365,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const moneyReason = t('figures.moneyUnknownReason', 'The accounting source did not provide a comparable amount.');
   // Owed by clients: every open invoice's balance; one unknown balance makes the total unknowable (never a partial sum).
   const owed = useMemo(() => {
+    if (invoiceSummary) return invoiceSummary.owed;
     if (!invoices.data) return undefined;
     const totals = new Map<string, number>();
     let unknown = 0;
@@ -372,7 +375,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
       else totals.set(invoice.currency, (totals.get(invoice.currency) ?? 0) + amount);
     }
     return { totals: [...totals].map(([currency, amount]) => ({ currency, amount })), unknown };
-  }, [invoices.data]);
+  }, [invoiceSummary, invoices.data]);
   const overdueKnown = overdue?.knownTotals.length ? currencyText(overdue.knownTotals, orgCurrency, moneyReason) : null;
   const supplierKnown = suppliers?.knownTotals.length ? currencyText(suppliers.knownTotals, orgCurrency, moneyReason) : null;
   // An invoice in the period with no amount yet makes the figure unavailable, never a partial or zero sum.
@@ -527,7 +530,7 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const procurementStatusRows = dashboard.data?.procurements_by_status ?? [];
   const hasWorkOrderEvidence = (workOrders.data?.totals ?? []).some((row) => row.count > 0) || (workOrders.data?.incompleteCount ?? 0) > 0;
   const isEmpty = Boolean(dashboard.data && !dashboardStatusRows.some((row) => row.count > 0) && !procurementStatusRows.some((row) => row.count > 0)
-    && !invoices.data?.length && !payments.data?.length && !pipeline.data?.projects?.length && !hasWorkOrderEvidence
+    && !(invoiceSummary ? invoiceSummary.receivables.count : invoices.data?.length) && !payments.data?.length && !pipeline.data?.projects?.length && !hasWorkOrderEvidence
     && !pack.data?.totals.length && anyInvoice.data === false && anyPayment.data === false);
 
   // A1–A5 (loading gates): each figure is drawn from its own source, so it waits on and fails with that read only.
