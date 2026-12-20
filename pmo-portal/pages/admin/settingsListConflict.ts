@@ -1,3 +1,4 @@
+import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import type { ListPatch } from '@/src/lib/db/conditionalListWrite';
 type Row = { id: string; label: string; archived_at: string | null };
 type Change =
@@ -31,6 +32,7 @@ export async function saveListItem(
   try {
     return await write({ expected, patch });
   } catch (error) {
+    if (!isNoReplyError(error)) throw error;
     // A lost response may follow a committed update. Only accept the exact desired row.
     const fresh = await refresh();
     const actual = fresh.data?.find((row) => row.id === change.id);

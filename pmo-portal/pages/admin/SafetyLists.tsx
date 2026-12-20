@@ -15,6 +15,7 @@ import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '
 import { listConflict, saveListItem } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
+type Row = { id: string; label: string; archived_at: string | null };
 type Change =
   | { key: string; type: 'add'; label: string; error?: string }
   | { key: string; type: 'rename'; id: string; label: string; error?: string }
@@ -39,7 +40,10 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
     const { headline, detail } = classifyMutationError(err);
     return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline);
   };
-  const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
+  const stage = (change: Change) => {
+    const normalized = change.type === 'add' ? { ...change, label: change.label.trim() } : change;
+    setChanges((old) => [...old.filter((item) => item.key !== normalized.key), normalized]);
+  };
   const update = (change: Extract<Change, { type: 'rename' | 'archive' }>) =>
     saveListItem(baseline.current ?? query.data, change, m.updateItem.mutateAsync, query.refetch);
   const saveDraft = async () => {
@@ -50,15 +54,16 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
       setError(fresh.isError ? t('admin.loadError', "Couldn't load the list") : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
       throw new Error('List is unavailable or changed');
     }
+    if (!permission.current) throw new Error('Permission changed');
     let pending = changes;
     if (editing) {
       const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
       const rename: Change = added?.type === 'add'
-        ? { ...added, label: editing.label, error: undefined }
+        ? { ...added, label: editing.label.trim(), error: undefined }
         : { key: `rename-${editing.id}`, type: 'rename', id: editing.id, label: editing.label };
       pending = [...pending.filter((change) => change.key !== rename.key), rename];
     }
-    if (newLabel) pending = [...pending, { key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel }];
+    if (newLabel) pending = [...pending, { key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel.trim() }];
     setChanges(pending);
     setEditing(null);
     setNewLabel('');
@@ -69,6 +74,10 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
         if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
         else {
           const saved = await update(change);
+          if (query.data) {
+            if (confirmedCache.current?.data !== query.data) confirmedCache.current = { data: query.data, rows: new Map() };
+            confirmedCache.current.rows.set(saved.id, saved);
+          }
           baseline.current = baseline.current?.map((row) => row.id === saved.id ? { ...row, ...saved } : row);
         }
         setChanges((old) => old.filter((item) => item.key !== change.key));
@@ -86,7 +95,11 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
   const baseline = useRef<readonly NonNullable<typeof query.data>[number][] | undefined>(undefined);
   if (!dirty) baseline.current = undefined;
   else if (!baseline.current && query.data && !query.isError) baseline.current = query.data.map((row) => ({ ...row }));
-  const blocked = !canManage || query.isError || !query.data || !baseline.current || listConflict(baseline.current, query.data, applied);
+  const confirmedCache = useRef<{ data: readonly Row[]; rows: Map<string, Row> } | null>(null);
+  if (!dirty) confirmedCache.current = null;
+  const cachedRows = query.data && confirmedCache.current?.data === query.data
+    ? query.data.map((row) => confirmedCache.current?.rows.get(row.id) ?? row) : query.data;
+  const blocked = !canManage || (query.isError && !confirmedCache.current) || !cachedRows || !baseline.current || listConflict(baseline.current, cachedRows, applied);
   useEffect(() => { onDirtyChange(kind, dirty); }, [onDirtyChange, kind, dirty]);
   useSettingsSaveEntry(shared ? { dirty, invalid: blocked || Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
 

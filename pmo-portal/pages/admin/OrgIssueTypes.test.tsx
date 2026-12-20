@@ -207,7 +207,7 @@ it('reconciles a lost rename response before applying the archive to the same ro
   const updated = { ...many[0], label: 'Electrical works' };
   h.update.mockImplementationOnce(async () => {
     h.list.mockResolvedValue([updated, ...many.slice(1)]);
-    throw new Error('Response lost');
+    throw new TypeError('Failed to fetch');
   });
   await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
   await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
@@ -215,4 +215,43 @@ it('reconciles a lost rename response before applying the archive to the same ro
   await user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(h.update).toHaveBeenCalledWith(updated, { archived_at: expect.any(String) }));
   expect(h.update).toHaveBeenCalledTimes(2);
+});
+
+it.each(['42501', 'LIST_STALE'])('does not reconcile a definitive %s refusal as success', async (code) => {
+  const user = await renderShared();
+  h.update.mockImplementationOnce(async () => {
+    h.list.mockResolvedValue([{ ...many[0], label: 'Electrical works' }, ...many.slice(1)]);
+    throw Object.assign(new Error('Write refused'), { code });
+  });
+  await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Write refused')).toBeInTheDocument();
+  expect(h.setArchived).not.toHaveBeenCalled();
+});
+
+it('allows retry after a partial save while the displayed cache is stale', async () => {
+  const user = await renderShared();
+  h.setArchived.mockRejectedValueOnce(new Error('Archive failed'));
+  await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  h.list.mockResolvedValue([{ ...many[0], label: 'Electrical works' }, ...many.slice(1)]);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(h.setArchived).toHaveBeenCalledTimes(2));
+});
+
+it('recognises a trimmed addition after a partial save', async () => {
+  const user = await renderShared();
+  h.add.mockImplementation(async () => { h.list.mockResolvedValue([...many, { id: 'new', label: 'Mechanical', archived_at: null }]); });
+  h.setArchived.mockRejectedValueOnce(new Error('Archive failed'));
+  await user.type(screen.getByLabelText('New issue type'), '  Mechanical  {Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
 });
