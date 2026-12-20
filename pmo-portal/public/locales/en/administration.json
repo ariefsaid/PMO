@@ -1386,6 +1386,7 @@
   },
   "clearance": {
     "items": {
+      "draftHeld": "Your checklist draft is kept. Reset it or resume editing when access returns.",
       "errName": "Enter the item name",
       "saved": "Item saved",
       "dupName": "An item with that name already exists",
