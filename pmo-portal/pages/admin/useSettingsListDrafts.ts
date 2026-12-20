@@ -1,17 +1,17 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
 type Item = { id: string; name: string; code: string; description?: string | null };
 type Target<Row> = { mode: 'create' } | { mode: 'edit'; row: Row };
-type Change<Row, Input> = { kind: 'archive'; row: Row } | { kind: 'create' | 'edit'; row: Row; input: Input };
+type Change<Row, Input> = { kind: 'archive'; row: Row; baseline: Row } | { kind: 'create'; row: Row; input: Input } | { kind: 'edit'; row: Row; baseline: Row; input: Input };
 
 /** Keep edits keyed by row, so a failed save never replays a successful create or archive. */
 export function useSettingsListDrafts<Row extends Item, Input extends { name: string; code: string }>(
   rows: Row[],
   options: {
     canCreate: boolean; canEdit: boolean; canArchive: boolean;
-    loading: boolean;
+    loading: boolean; busy: boolean; conflict: string; unavailable: string;
     refusals: Record<string, string>;
     makeRow: (id: string, input: Input) => Row;
     write: (value: { target: Target<Row>; input: Input }) => Promise<unknown>;
@@ -29,15 +29,30 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
   });
   const stage = (change: Draft) => setChanges(previous => new Map(previous).set(change.row.id, change));
   const pending = [...changes.values()];
-  const allowed = (change: Draft) => change.kind === 'archive' ? options.canArchive
-    : change.kind === 'create' ? options.canCreate : options.canEdit;
+  const latest = useRef({ rows, options, sectionSaving: section?.saving ?? false });
+  useLayoutEffect(() => { latest.current = { rows, options, sectionSaving: section?.saving ?? false }; });
+  const allowed = (change: Draft, current = options) => change.kind === 'archive' ? current.canArchive
+    : change.kind === 'create' ? current.canCreate : current.canEdit;
+  const conflict = (change: Draft, source: Row[]) => {
+    if (change.kind === 'create') return false;
+    const current = source.find(row => row.id === change.row.id);
+    return !current || current.code !== change.baseline.code || current.name !== change.baseline.name
+      || (current.description ?? '') !== (change.baseline.description ?? '');
+  };
   useSettingsSaveEntry(pending.length ? {
     dirty: true,
-    invalid: options.loading || !pending.every(allowed),
+    invalid: options.loading || !pending.every(change => allowed(change)),
+    busy: options.busy,
     reset: () => setChanges(new Map()),
     save: async () => {
       let failed = false;
       for (const change of pending) {
+        const current = latest.current;
+        if (current.options.loading || (current.options.busy && !current.sectionSaving) || !allowed(change, current.options) || conflict(change, current.rows)) {
+          failed = true;
+          stage({ ...change, error: conflict(change, current.rows) && !current.options.loading ? current.options.conflict : current.options.unavailable });
+          continue;
+        }
         try {
           if (change.kind === 'archive') await options.archive(change.row.id);
           else await options.write({
@@ -58,7 +73,8 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
   return {
     deferred: Boolean(section),
     saving: section?.saving ?? false,
-    rows: [...rows.map(row => changes.get(row.id)?.row ?? row), ...pending.filter(change => change.kind === 'create').map(change => change.row)],
+    rows: [...rows.map(row => changes.get(row.id)?.row ?? row), ...pending.filter(change => !rows.some(row => row.id === change.row.id)).map(change => change.row)],
+    conflict: (id: string) => { const change = changes.get(id); return Boolean(change && !options.loading && conflict(change, rows)); },
     changes,
     remove,
     edit(target: Target<Row>, input: Input) {
@@ -72,11 +88,13 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
         remove(row.id);
         return;
       }
-      stage({ kind: changes.get(row.id)?.kind === 'create' ? 'create' : 'edit', row, input });
+      const previous = changes.get(row.id);
+      if (previous?.kind === 'create') stage({ kind: 'create', row, input });
+      else stage({ kind: 'edit', row, input, baseline: previous?.baseline ?? original ?? target.row });
     },
     archive(row: Row) {
       if (changes.get(row.id)?.kind === 'create') remove(row.id);
-      else stage({ kind: 'archive', row });
+      else stage({ kind: 'archive', row, baseline: rows.find(item => item.id === row.id) ?? row });
     },
   };
 }

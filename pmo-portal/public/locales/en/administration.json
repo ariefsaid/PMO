@@ -1573,6 +1573,8 @@
   },
   "taskTemplatesNav": "Task templates",
   "pageSave": {
+    "listConflict": "This entry changed or was removed. Reset the draft and review the current list.",
+    "listUnavailable": "This change cannot be saved while the list or permission is unavailable.",
     "pendingArchive": "Will be archived",
     "count_one": "{{count}} unsaved change",
     "count_other": "{{count}} unsaved changes",
