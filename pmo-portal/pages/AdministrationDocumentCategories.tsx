@@ -1,6 +1,6 @@
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -94,6 +94,7 @@ const CategoryCard: React.FC<{
   isLast: boolean;
   busy: boolean;
   entryBusy: boolean;
+  unavailable: boolean;
   pendingStatus?: PendingStatusChange;
   onUndoStatus?: () => void;
   onSaveRoles: (roles: CategoryRole[], hiddenJobRoles: string[]) => Promise<boolean>;
@@ -101,7 +102,7 @@ const CategoryCard: React.FC<{
   onArchive: () => void;
   onRestore: () => void;
   onMove: (delta: -1 | 1) => void;
-}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, pendingStatus, onUndoStatus, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
+}> = ({ category, canManage, isFirst, isLast, busy, entryBusy, unavailable, pendingStatus, onUndoStatus, onSaveRoles, onRename, onArchive, onRestore, onMove }) => {
   const { t } = useTranslation();
   const display = categoryDisplay((key, fallback) => t(key, fallback), category);
   const saved = useMemo(() => new Set(category.roles), [category.roles]);
@@ -119,8 +120,8 @@ const CategoryCard: React.FC<{
 
   const hiddenDirty = hidden.join() !== (category.hidden_job_roles ?? []).join();
   const dirty = ROLE_ORDER.some((r) => roles.has(r) !== saved.has(r)) || hiddenDirty;
-  const pageSave = useSettingsSaveEntry(canManage ? { dirty, busy: entryBusy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
-  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: name.trim() === '', busy: entryBusy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
+  const pageSave = useSettingsSaveEntry(canManage ? { dirty, invalid: unavailable, busy: entryBusy, reset: () => { setRoles(new Set(saved)); setHidden(category.hidden_job_roles ?? []); }, save: async () => { if (!await onSaveRoles(ROLE_ORDER.filter((r) => roles.has(r)), hidden)) throw new Error('Category was not saved'); } } : null);
+  useSettingsSaveEntry(canManage ? { dirty: renaming && name.trim() !== category.name, invalid: unavailable || name.trim() === '', busy: entryBusy, reset: () => { setName(category.name); setRenaming(false); }, save: async () => { if (!await onRename(name)) throw new Error('Category was not renamed'); setRenaming(false); } } : null);
   const archived = category.archived_at !== null;
   const menuItems = canManage ? [
     ...(!category.is_system && !renaming ? [{ label: t('administration:documentCategories.rename', 'Rename'), onClick: () => setRenaming(true), disabled: busy }] : []),
@@ -333,7 +334,9 @@ const AdministrationDocumentCategories: React.FC = () => {
   const { toast } = useToast();
   const canManage = usePermission()('manage', 'documentCategory');
   const administrationSave = useContext(SettingsSaveContext)?.administration === true;
-  const { data, isPending, isError, refetch } = useDocumentCategories();
+  const { data: cached, error, isPending, isError, refetch } = useDocumentCategories();
+  const refused = error && 'code' in error && ['42501', 'PGRST301', 'PGRST302', 'PGRST303'].includes(String(error.code));
+  const data = refused ? undefined : cached;
   const m = useDocumentCategoryMutations();
   const [newOpen, setNewOpen] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<DocumentCategory | null>(null);
@@ -341,16 +344,16 @@ const AdministrationDocumentCategories: React.FC = () => {
   const [pendingStatusChanges, setPendingStatusChanges] = useState<PendingStatusChange[]>([]);
   const draftSequence = useRef(0);
   const canManageRef = useRef(canManage);
-  canManageRef.current = canManage;
-  const dataRef = useRef(data);
-  dataRef.current = data;
+  const unavailable = isError || isPending || !data;
+  useLayoutEffect(() => { canManageRef.current = canManage && !unavailable; }, [canManage, unavailable]);
   const saving = useSettingsSaveBusy();
   // Access, rename, and Administration creates, archives, and restores run
   // serially inside Save. Their pending flags can outlive the resolved promise
   // by a render. Other mutations must still block the queue.
   const independentBusy = (!administrationSave && (m.create.isPending || m.archive.isPending || m.restore.isPending)) || m.reorder.isPending;
-  const busy = saving || independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending || m.archive.isPending || m.restore.isPending;
-  const entryBusy = saving ? independentBusy : busy;
+  const writing = independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending || m.archive.isPending || m.restore.isPending;
+  const busy = unavailable || saving || writing;
+  const entryBusy = saving ? independentBusy : writing;
 
   const pendingStatusById = useMemo(
     () => new Map(pendingStatusChanges.map((item) => [item.id, item])),
@@ -373,14 +376,14 @@ const AdministrationDocumentCategories: React.FC = () => {
   useSettingsSaveEntry(administrationSave && pendingCreates.length > 0 ? {
     dirty: true,
     count: pendingCreates.length,
-    invalid: !canManage || pendingCreates.some((d) => d.name.trim() === ''),
+    invalid: !canManage || unavailable || pendingCreates.some((d) => d.name.trim() === ''),
     busy: entryBusy,
-    reset: canManage ? () => setPendingCreates([]) : undefined,
+    reset: () => setPendingCreates([]),
     save: async () => {
       const snapshot = pendingCreates;
       let failed = false;
       for (const draft of snapshot) {
-        if (!canManageRef.current || draft.name.trim() === '') {
+        if (!canManageRef.current || !m.currentCategories() || draft.name.trim() === '') {
           failed = true;
           continue;
         }
@@ -402,9 +405,9 @@ const AdministrationDocumentCategories: React.FC = () => {
   useSettingsSaveEntry(administrationSave && pendingStatusChanges.length > 0 ? {
     dirty: true,
     count: pendingStatusChanges.length,
-    invalid: !canManage,
+    invalid: !canManage || unavailable,
     busy: entryBusy,
-    reset: canManage ? () => setPendingStatusChanges([]) : undefined,
+    reset: () => setPendingStatusChanges([]),
     save: async () => {
       const snapshot = pendingStatusChanges;
       let failed = false;
@@ -413,7 +416,7 @@ const AdministrationDocumentCategories: React.FC = () => {
           failed = true;
           continue;
         }
-        const target = dataRef.current?.find((item) => item.id === change.id);
+        const target = m.currentCategories()?.find((item) => item.id === change.id);
         if (!target || target.is_system) {
           failed = true;
           continue;
@@ -443,6 +446,7 @@ const AdministrationDocumentCategories: React.FC = () => {
   } : null);
 
   const run = async (action: () => Promise<unknown>, done: string) => {
+    if (!canManageRef.current || !m.currentCategories()) return false;
     try {
       await action();
       toast(done, 'success');
@@ -479,7 +483,7 @@ const AdministrationDocumentCategories: React.FC = () => {
           {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
         </>}
       >
-        {!isPending && !isError ? (
+        {data || pendingCreates.length > 0 ? (
           <div role="list" aria-label={t('administration:documentCategories.listLabel', 'Document categories')} className="min-w-0">
             <CategoryHeader />
             {live.map((c, i) => (
@@ -489,7 +493,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                 canManage={canManage}
                 isFirst={i === 0}
                 isLast={i === live.length - 1}
-                busy={busy} entryBusy={entryBusy}
+                busy={busy} entryBusy={entryBusy} unavailable={unavailable}
                 pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
                 onUndoStatus={() => clearStatus(c.id)}
                 onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}
@@ -520,7 +524,7 @@ const AdministrationDocumentCategories: React.FC = () => {
           </div>
         ) : null}
       </SettingsSection>
-      {!isPending && !isError ? (
+      {data ? (
         <>
           {canManage && (
             <AdministrationActions><Button variant="outline" disabled={busy} onClick={() => setNewOpen(true)}>
@@ -553,7 +557,7 @@ const AdministrationDocumentCategories: React.FC = () => {
                   canManage={canManage}
                   isFirst
                   isLast
-                  busy={busy} entryBusy={entryBusy}
+                  busy={busy} entryBusy={entryBusy} unavailable={unavailable}
                   pendingStatus={administrationSave ? pendingStatusById.get(c.id) : undefined}
                   onUndoStatus={() => clearStatus(c.id)}
                   onSaveRoles={(roles, keys) => run(() => m.setAccess.mutateAsync({ id: c.id, roles, keys }), t('administration:documentCategories.rolesSaved', 'Saved'))}

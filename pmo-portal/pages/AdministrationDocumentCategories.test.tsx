@@ -1,7 +1,7 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -281,12 +281,75 @@ describe('Administration › Document categories (deferred creation)', () => {
     expect(within(draft).getByRole('checkbox', { name: /Finance/ })).toBeDisabled();
     expect(within(draft).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
     expect(state.create).not.toHaveBeenCalled();
     state.canManage = true;
     view.rerenderAdmin(view);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Restricted category', ['Admin']));
+  });
+
+  it('lets a restricted editor discard a local creation without writing', async () => {
+    const user = userEvent.setup();
+    const view = wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Discard this');
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByTestId(/document-category-draft-/)).toBeNull();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('withholds cached categories after an access refusal while keeping local Reset available', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wrapAdmin(client);
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Private draft');
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(Object.assign(new Error('Denied'), { code: '42501' }));
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+    expect(screen.queryByTestId('document-category-c-inv')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByTestId(/document-category-draft-/)).toBeNull();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft visible and disables Save until the failed category read recovers', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wrapAdmin(client);
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Review first');
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(new Error('Unavailable'));
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+    expect(within(screen.getByTestId(/document-category-draft-/)).getByLabelText('Category name')).toHaveValue('Review first');
+    expect(state.create).not.toHaveBeenCalled();
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Review first', ['Admin']));
+  });
+
+  it('stops queued creates when the first refresh fails without replaying the saved category', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wrapAdmin(client);
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Alpha');
+    await stageNewCategory(user, 'Beta');
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(new Error('Unavailable'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.getByText(/Some changes were not saved/i)).toBeVisible());
+    expect(state.create).toHaveBeenCalledExactlyOnceWith('Alpha', ['Admin']);
+    expect(within(screen.getByTestId(/document-category-draft-/)).getByLabelText('Category name')).toHaveValue('Beta');
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+    expect(state.create).toHaveBeenLastCalledWith('Beta', ['Admin']);
   });
 
   it('does not send a queued create if manage right is removed during an earlier role write', async () => {
@@ -357,6 +420,25 @@ describe('Administration › Document categories (deferred archive and restore)'
     await user.click(within(card).getByRole('button', { name: /More actions/ }));
     await user.click(await screen.findByRole('menuitem', { name: /^Restore$/ }));
   };
+
+  it('holds both status drafts on read failure and lets Reset discard them', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(catsWithArchived);
+    wrapAdmin(client);
+    await confirmArchive(user, await screen.findByTestId('document-category-c-inv'));
+    await clickRestore(user, screen.getByTestId('document-category-c-old'));
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(new Error('Unavailable'));
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+    expect(screen.getByText('Pending archive')).toBeVisible();
+    expect(screen.getByText('Pending restore')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByText('Pending archive')).toBeNull();
+    expect(screen.queryByText('Pending restore')).toBeNull();
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(state.restore).not.toHaveBeenCalled();
+  });
 
   it('stages archive after confirmation until shared section Save', async () => {
     const user = userEvent.setup();
@@ -444,7 +526,7 @@ describe('Administration › Document categories (deferred archive and restore)'
     expect(within(liveCard).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
     expect(within(oldCard).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
     expect(state.archive).not.toHaveBeenCalled();
     expect(state.restore).not.toHaveBeenCalled();
     state.canManage = true;
