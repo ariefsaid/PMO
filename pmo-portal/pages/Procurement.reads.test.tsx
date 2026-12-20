@@ -16,7 +16,10 @@ vi.unmock('@/src/hooks/usePurchaseCaseRead');
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function open(role: Role) {
-  const calls = recordReads();
+  const calls = recordReads((call) => call.name === 'rest/rpc/purchase_list_page'
+    ? { rows: [], total: 0, filtered_total: 0, needs_you_total: 0, may_order: false, may_read_all_cases: false,
+      totals: [], filtered_totals: [], needs_you_totals: [], approval_routes: [] }
+    : undefined);
   render(<ReadsHarness role={role} path="/procurement" route="/procurement"><ProcurementPage /></ReadsHarness>);
   await waitFor(() => expect(calls.some((c) => c.name === 'rest/procurements' || c.name === 'rest/rpc/purchase_list_page')).toBe(true));
   let last = -1; let stable = 0;
@@ -30,6 +33,38 @@ describe('the procurement list on open', () => {
     const calls = await open('Project Manager');
     const listReads = calls.filter((c) => ['rest/rpc/purchase_list_page', 'rest/projects', 'rest/procurements', 'rest/rpc/actor_may_order_purchases', 'rest/rpc/actor_may_read_purchase_cases'].includes(c.name));
     expect(listReads.map((c) => c.name)).toEqual(['rest/rpc/purchase_list_page']);
+  }, 60_000);
+  it('shows the first page while later pages load and then finds an older purchase', async () => {
+    const rows = Array.from({ length: 52 }, (_, i) => ({
+      id: `p-${String(i).padStart(3, '0')}`, title: `Purchase ${i}`, status: 'Draft', currency: 'USD', total_value: i,
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', requested_by_id: 'u-1',
+      project_id: null, vendor_id: null, budget_category: null, project: null, vendor: null, requested_by: { full_name: 'Test User' },
+      purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [], receipts: [], status_events: [], erp_documents: [],
+    }));
+    const total = [{ currency: 'USD', status: 'Draft', count: 52, known_amount: 1326, unknown_count: 0,
+      unpaid_known_amount: null, unpaid_unknown_count: 52, pay_known_amount: 1326, pay_unknown_count: 0, needs_known_amount: 1326, needs_unknown_count: 0 }];
+    let answered = 0;
+    recordReads((call) => call.name === 'rest/rpc/purchase_list_page' ? {
+      rows: answered++ === 0 ? rows.slice(0, 50) : rows.slice(50), total: 52, filtered_total: 52, needs_you_total: 0,
+      may_order: false, may_read_all_cases: false, totals: total, filtered_totals: total, needs_you_totals: [], approval_routes: [],
+    } : undefined);
+    const fetchRecorded = globalThis.fetch;
+    let started = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input instanceof Request ? input.url : input).includes('/rpc/purchase_list_page') && ++started === 2) await gate;
+      return fetchRecorded(input, init);
+    }));
+    render(<ReadsHarness role="Project Manager" path="/procurement?groupBy=none" route="/procurement"><ProcurementPage /></ReadsHarness>);
+    try {
+      await waitFor(() => expect(screen.getAllByText('Purchase 0').length).toBeGreaterThan(0), { timeout: 15_000 });
+      expect(screen.queryByText('Purchase 51')).not.toBeInTheDocument();
+      release();
+      const search = await screen.findByRole('searchbox', { name: 'Search procurements' }, { timeout: 15_000 });
+      fireEvent.change(search, { target: { value: 'Purchase 51' } });
+      await waitFor(() => expect(screen.getAllByText('Purchase 51').length).toBeGreaterThan(0), { timeout: 15_000 });
+    } finally { release(); }
   }, 60_000);
   it('Admin reads no job-role answer (they narrow only an Engineer’s or a Project Manager’s rows) and no import reference list', async () => {
     const calls = await open('Admin');

@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const h = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
+import { getPurchaseScopedPage, readRemainingPurchasePages } from './purchaseScopedPage';
+
+const row = (n: number) => ({ id: `id-${String(n).padStart(3, '0')}`, title: `Purchase ${n}`, created_at: '2026-01-01T00:00:00Z', status: 'Draft', currency: 'USD', total_value: 0,
+  project_id: null, vendor_id: null, requested_by_id: null, project: null, vendor: null, requested_by: null,
+  purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [], receipts: [], status_events: [], erp_documents: [] });
+const totals = (n: number) => n === 0 ? [] : [{ currency: 'USD', status: 'Draft', count: n, unknown_count: 0, known_amount: 0,
+  unpaid_unknown_count: 0, unpaid_known_amount: 0, pay_unknown_count: 0, pay_known_amount: 0, needs_unknown_count: 0, needs_known_amount: 0 }];
+const page = (rows: ReturnType<typeof row>[], total: number) => ({ rows, total, filtered_total: total, needs_you_total: 0, may_order: false, may_read_all_cases: false, totals: totals(total), filtered_totals: totals(total), needs_you_totals: [], approval_routes: [] });
+beforeEach(() => h.rpc.mockReset());
+
+describe('scoped purchase pages', () => {
+  it('passes the filter and cursor and preserves server totals', async () => {
+    h.rpc.mockResolvedValue({ data: page([row(51)], 51), error: null });
+    const result = await getPurchaseScopedPage({ cursor: { createdAt: row(50).created_at, id: row(50).id }, filters: { q: 'pump' } });
+    expect(h.rpc).toHaveBeenCalledWith('purchase_list_page', { p_after_created_at: row(50).created_at, p_after_id: row(50).id, p_filters: { q: 'pump' } });
+    expect(result).toMatchObject({ filteredTotal: 51, total: 51, rows: [{ id: 'id-051' }] });
+  });
+  it('reads every remaining page using the last row and the same filter', async () => {
+    const first = page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 52);
+    h.rpc.mockResolvedValueOnce({ data: first, error: null }).mockResolvedValueOnce({ data: page([row(51), row(52)], 52), error: null });
+    const initial = await getPurchaseScopedPage({ filters: { project: 'p' } });
+    const remaining = await readRemainingPurchasePages(initial, { project: 'p' });
+    expect(remaining.map((r) => r.id)).toEqual(['id-051', 'id-052']);
+    expect(h.rpc).toHaveBeenLastCalledWith('purchase_list_page', { p_after_created_at: row(50).created_at, p_after_id: row(50).id, p_filters: { project: 'p' } });
+  });
+  it('does not issue an empty page after an exact multiple of fifty', async () => {
+    h.rpc.mockResolvedValueOnce({ data: page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 100), error: null })
+      .mockResolvedValueOnce({ data: page(Array.from({ length: 50 }, (_, i) => row(i + 51)), 100), error: null });
+    const initial = await getPurchaseScopedPage();
+    expect(await readRemainingPurchasePages(initial, {})).toHaveLength(50);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+  it('propagates refusal and rejects invalid or incomplete pages', async () => {
+    h.rpc.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'refused' } });
+    await expect(getPurchaseScopedPage()).rejects.toMatchObject({ code: '42501' });
+    h.rpc.mockResolvedValueOnce({ data: { rows: [] }, error: null });
+    await expect(getPurchaseScopedPage()).rejects.toThrow();
+    h.rpc.mockResolvedValueOnce({ data: { ...page([row(1)], 1), totals: [] }, error: null });
+    await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
+    h.rpc.mockResolvedValueOnce({ data: page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 52), error: null });
+    const initial = await getPurchaseScopedPage();
+    h.rpc.mockResolvedValueOnce({ data: page([], 52), error: null });
+    await expect(readRemainingPurchasePages(initial, {})).rejects.toThrow();
+  });
+  it('refuses duplicate rows or totals that change during paging', async () => {
+    const initialRaw = page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 52);
+    h.rpc.mockResolvedValueOnce({ data: initialRaw, error: null });
+    const initial = await getPurchaseScopedPage();
+    h.rpc.mockResolvedValueOnce({ data: page([row(50), row(51)], 52), error: null });
+    await expect(readRemainingPurchasePages(initial, {})).rejects.toThrow('changed while loading');
+    h.rpc.mockResolvedValueOnce({ data: page([row(51), row(52)], 53), error: null });
+    await expect(readRemainingPurchasePages(initial, {})).rejects.toThrow('changed while loading');
+  });
+});

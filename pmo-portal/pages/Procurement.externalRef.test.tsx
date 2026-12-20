@@ -57,6 +57,9 @@ vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: (o?: { withRefs?: boolean }) => useProcurementsMock(o),
   useProjectProcurements: () => procState,
 }));
+vi.mock('@/src/hooks/useScopedPurchaseList', () => ({ useScopedPurchaseList: () => ({
+  ...procState, first: { rows: procState.data, total: procState.data.length, mayOrder: false, mayReadAllCases: false, totals: [] },
+}) }));
 // FK picker options are static in this list test; the block queries use the QueryClient below.
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: () => ({ data: [] }),

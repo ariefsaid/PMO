@@ -88,6 +88,11 @@ import {
  */
 export interface ProcurementBlockProps {
   projectId?: string;
+  /** A host that already owns the scoped list can share its rows and ordering right. */
+  providedRows?: ProcurementWithRefs[];
+  providedMayOrder?: boolean;
+  /** The first page can render while whole-set summaries and paging are still loading. */
+  partialTotal?: number;
   /** Narrows the rows after the role scope (the route's "Needs you" tab). */
   rowFilter?: (row: ProcurementWithRefs) => boolean;
   /** Overrides the default newest-created order for route-owned work queues. */
@@ -305,14 +310,15 @@ const purchaseSubtitle = (row: ProcurementWithRefs, projectShown: boolean): Reac
   return parts.length ? <>{parts.map((part, index) => <React.Fragment key={part.text}>{index > 0 && ' · '}<span className={part.number ? 'record-id' : undefined}>{part.text}</span></React.Fragment>)}</> : undefined;
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
   const { currentUser, role } = useAuth();
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role.
-  const mayOrderByRole = useMayOrderPurchases();
+  const legacyMayOrder = useMayOrderPurchases(providedRows === undefined);
+  const mayOrderByRole = providedRows === undefined ? legacyMayOrder : providedMayOrder === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { openRecord } = useListReturn({ list: 'procurement' });
@@ -323,11 +329,11 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const { exportXlsx, busy: exportBusy } = useExport();
   // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
   const builtInRoleKey = useBuiltInRoleKey();
-  const listScope = useProcurementListScope(!projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
+  const listScope = useProcurementListScope(providedRows === undefined && !projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: providedRows === undefined && !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
-  const { data, isPending, isError, refetch } = procurementQuery;
+  const { data, isPending, isError, refetch } = providedRows === undefined ? procurementQuery : { data: providedRows, isPending: false, isError: false, refetch: procurementQuery.refetch };
   React.useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
@@ -991,13 +997,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   return (
     <div className="space-y-4">
       {!maySeePrices && data && <WithheldPrice />}
-      {summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand}
+      {partialTotal === undefined && (summaryTarget ? createPortal(stageBand, summaryTarget) : stageBand)}
       <div ref={listRef} className="min-w-0">
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={filteredRows.length}
-        pagination={{ page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage }}
+        total={partialTotal ?? filteredRows.length}
+        pagination={partialTotal === undefined ? { page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage } : undefined}
         columns={columns}
         embedded={false}
         bareEmpty={!hasUnfilteredRows}

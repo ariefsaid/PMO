@@ -34868,6 +34868,10 @@ export type Database = {
           route: string
         }[]
       }
+      purchase_list_page: {
+        Args: { p_after_created_at?: string; p_after_id?: string; p_filters?: Json }
+        Returns: Json
+      }
       get_procurement_gates: { Args: never; Returns: Json }
       get_project_billing: { Args: { p_project_id: string }; Returns: Json }
       get_project_budget: { Args: { p_project_id: string }; Returns: number }
