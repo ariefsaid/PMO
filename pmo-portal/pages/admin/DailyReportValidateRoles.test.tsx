@@ -32,13 +32,14 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 vi.unmock('@/src/hooks/useDailyReportValidateRoles');
 
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import DailyReportValidateRoles from './DailyReportValidateRoles';
 
-const mount = (bahasa = false) => {
+const mount = (bahasa = false, shared = false) => {
   const tree = (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthContext.Provider value={{ currentUser: { id: 'u1', org_id: 'org-1', built_in_role: null }, role: h.realRole } as never}>
-        <ToastProvider><DailyReportValidateRoles /></ToastProvider>
+        <ToastProvider>{shared ? <SettingsSaveProvider><DailyReportValidateRoles /><SettingsSaveAction /></SettingsSaveProvider> : <DailyReportValidateRoles />}</ToastProvider>
       </AuthContext.Provider>
     </QueryClientProvider>
   );
@@ -52,6 +53,25 @@ describe('Administration › Validate daily site reports (AC-DRVR-004..006)', ()
     h.builtInOn = true;
     h.get.mockReset().mockResolvedValue([]);
     h.set.mockReset().mockImplementation(async (keys: string[]) => keys);
+  });
+
+  it('stages role changes for section reset and retries a rejected save', async () => {
+    const user = userEvent.setup();
+    mount(false, true);
+    await user.click(await screen.findByRole('button', { name: 'Choose roles' }));
+    const box = await screen.findByRole('checkbox', { name: 'Field Superintendent' });
+    await user.click(box);
+    expect(h.set).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    h.set.mockRejectedValueOnce(new Error('Rejected'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    expect(box).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.set).toHaveBeenCalledTimes(2));
+    expect(h.set).toHaveBeenLastCalledWith(['site_supervisor']);
   });
 
   it('AC-DRVR-004 defaults to no job role ticked, hides field roles, shows custom role names, and saves through the repository', async () => {
