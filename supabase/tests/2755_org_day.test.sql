@@ -3,7 +3,7 @@
 -- transaction so the test clock shadows pg_catalog.now(). CURRENT_DATE stays the UTC day.
 begin;
 create extension if not exists pgtap;
-select plan(25);
+select plan(28);
 set local timezone = 'UTC';
 create function public.now() returns timestamptz language sql stable as $$
   select (date_trunc('day', transaction_timestamp() at time zone 'UTC') at time zone 'UTC') + interval '1 hour'
@@ -118,4 +118,23 @@ select is((select sum(amount::numeric) from public.work_order_cost_amounts('2730
 select is(((public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-01')->'rows'->0->>'ac')::numeric), 30::numeric, 'first day includes only first claim line');
 select is(((public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-02')->'rows'->0->>'ac')::numeric), 100::numeric, 'second day includes both claim lines');
 reset role;
+-- Instrument only this rolled-back fixture: the replacement delegates to the real reader and counts each invocation.
+create temporary sequence cost_read_invocations;
+alter function public.work_order_cost_amounts(uuid) rename to work_order_cost_amounts_3021_test_original;
+create function public.work_order_cost_amounts(p_project_id uuid)
+returns table(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid,
+  occurred_on date, reference text, currency text, amount text, reason text, quantity numeric,
+  quantity_unit text, person_id uuid, labour_class_id uuid)
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform nextval('pg_temp.cost_read_invocations');
+  return query select * from public.work_order_cost_amounts_3021_test_original(p_project_id);
+end $$;
+-- Recompile after the rename so the function resolves the instrumented name.
+do $$ begin execute pg_get_functiondef('public.get_work_order_performance(uuid,date)'::regprocedure); end $$;
+set local role authenticated;
+select is(((public.get_work_order_performance('27300000-0000-0000-0000-0000000000d1', '2026-01-02')->'rows'->0->>'ac')::numeric), 100::numeric, 'instrumented performance preserves the two-day claim total');
+reset role;
+select is((select is_called from pg_temp.cost_read_invocations), true, 'performance invoked the project cost reader');
+select is((select last_value from pg_temp.cost_read_invocations), 1::bigint, 'performance computes the project cost once even with dated expense lines');
 select * from finish(); rollback;
