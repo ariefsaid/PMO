@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -250,6 +251,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
       desktopToolbarTestId="spc-certificates-toolbar-row"
       mobileCountTestId="spc-certificates-mobile-count"
     >
+      <IndividualDecisionNotice />
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
           action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => onStatus('') }} />

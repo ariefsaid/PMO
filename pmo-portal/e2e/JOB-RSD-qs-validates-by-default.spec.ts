@@ -68,6 +68,8 @@ test('JOB-RSD a quantity surveyor validates a daily report with no Admin-set val
     // 2. Goal: the quantity surveyor — no Admin list, no granted capability — validates from the queue.
     await qs.signIn(page);
     await page.goto('/site-reports');
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
     const link = await waitingReportLink(page, new RegExp(`${run} pipe run`));
     await expect(link).toBeVisible({ timeout: 15_000 });
     await link.click();

@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { expensePageFilters } from '@/src/lib/expenses/expensePageFilters';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -161,6 +162,7 @@ const ExpenseClaims: React.FC = () => {
       showing={!isPending && !listFailed ? { shown: rows?.length ?? 0, total: total ?? rows?.length ?? 0 } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
+      <IndividualDecisionNotice />
       {isPending && <ListState variant="loading" shape="table" columns={6} rows={6} />}
       {!isPending && listFailed && (
         <ListState

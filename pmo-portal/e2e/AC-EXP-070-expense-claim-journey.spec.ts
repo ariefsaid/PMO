@@ -86,6 +86,9 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Submitted', { timeout: 15_000 });
 
   await signIn(page, 'pm@acme.test');
+  await page.goto('/expenses');
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
   const title = `${tag} site visit`;
   await page.goto(`/approvals?scope=expense&q=${encodeURIComponent(title)}`);
   const queue = page.getByTestId('approvals-queue-list');

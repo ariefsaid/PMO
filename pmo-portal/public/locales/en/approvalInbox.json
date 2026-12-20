@@ -19,6 +19,8 @@
   "row": {
     "selectItem": "Select {{title}}",
     "reviewReceipt": "Check each claim’s receipt separately.",
+    "bulkUnavailable": "Bulk decisions are unavailable. Review each item separately.",
+    "bulkPurchaseUnavailable": "Bulk purchase requests are unavailable. Request each item separately.",
     "reviewIndividually": "Review each item separately.",
     "today": "Today",
     "waitingDays": "{{count}} days",

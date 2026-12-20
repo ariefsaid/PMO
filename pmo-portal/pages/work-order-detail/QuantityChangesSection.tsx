@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useMemo, useState } from 'react';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -143,6 +144,7 @@ const QuantityChangesBody: React.FC<{ workOrderId: string; projectId: string; st
       desktopToolbarTestId="wo-quantity-changes-toolbar"
       mobileToolbarTestId="wo-quantity-changes-mobile-toolbar"
     >
+      <IndividualDecisionNotice />
       {list.isPending && <ListState variant="loading" shape="table" rows={1} />}
       {list.isError && <ListState variant="error" title={t('list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />}
       {!list.isPending && !list.isError && rows.length === 0 && (
