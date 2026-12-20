@@ -1,5 +1,6 @@
 {
   "detail": {
+    "raisedBy": "Diajukan oleh",
     "actedBy": "{{who}}, {{date}}",
     "actedFor": "{{who}} untuk {{for}}, {{date}}",
     "approve": "Setujui",

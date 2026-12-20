@@ -5,9 +5,7 @@ import { ROW_RETURN_STATE_KEY, useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { cn } from '@/src/lib/ui/cn';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
-import { RecordMenu } from '@/src/components/templates/RecordMenu';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -184,7 +182,7 @@ const MaterialRequestDetailPage: React.FC = () => {
       { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => { safeTrack(() => { trackJobStarted('CF-AP-2'); trackJobStarted('PM-3'); }); setDialog({ kind: 'return' } as const); } },
       { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => { safeTrack(() => trackJobStarted('PM-3')); setDialog({ kind: 'reject' } as const); } }] : []),
     ...(canWithdraw ? [{ key: 'withdraw', label: t('detail.withdraw', 'Withdraw request'), onSelect: () => setDialog({ kind: 'withdraw' } as const) }] : []),
-    ...(canPrintDeliveryNote ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
+    ...(canPrintDeliveryNote && (canDecide || canEdit) ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
   ];
 
   return (
@@ -192,17 +190,17 @@ const MaterialRequestDetailPage: React.FC = () => {
       parentInBreadcrumb={!fromQueue}
       trail={[{ label: t('form.back', 'Material requests'), href: '/material-requests' }, { label: req.number }]}
       back={{ label: fromQueue ? t('detail.approvals', 'Approvals') : t('form.back', 'Material requests'), onBack: back, phoneOnly: !fromQueue, className: fromQueue ? undefined : 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset name={req.number} status={<RequestStatusPill status={req.status} />}
-        meta={<span>{t('detail.meta', 'Raised by {{name}} · needed by {{date}}', { name: name(req.createdBy), date: formatDay(req.neededBy) })}</span>}
-        mobileActionsPersistent
-        actions={canDecide ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button><RecordMenu items={menuItems} ariaLabel={t('detail.moreActions', 'More actions')} /></MobileActionBar>
-          // #3589: the requester's next step stays on screen on a phone too, in the same persistent bar as Approve, not in the ⋯ menu.
-          : canEdit ? <MobileActionBar dock="medium" className="flex gap-2"><Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button></MobileActionBar>
-          : undefined}
-        primaryAction={!canDecide && !canEdit && canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
-          : undefined}
-        menuItems={canDecide ? [] : menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
-        <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
+      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={req.number} status={<RequestStatusPill status={req.status} />}
+        holder={waitingLine}
+        stats={[
+          { label: t('detail.raisedBy', 'Raised by'), value: name(req.createdBy) },
+          { label: t('form.neededBy', 'Needed by'), value: formatDay(req.neededBy) },
+          { label: t('list.columns.workOrder', 'Work order'), value: <RequestWorkOrder linkProject workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /> },
+        ]}
+        primaryAction={canDecide ? <Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button>
+          : canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
+          : canPrintDeliveryNote ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button> : undefined}
+        menuItems={menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
       </RecordHeader>}
