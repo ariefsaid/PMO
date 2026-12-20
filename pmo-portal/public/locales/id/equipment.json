@@ -599,6 +599,12 @@
     "loadedScope": "{{count}} mesin sewaan dari halaman peralatan yang dimuat; mesin lain tidak termasuk."
   },
   "home": {
+    "statusUnknown": "Status peralatan: — Belum diketahui",
+    "showReady": "Tampilkan mesin siap ({{count}})",
+    "hideReady": "Sembunyikan mesin siap",
+    "availabilityHeading": "Ketersediaan bulan ini",
+    "availabilityUnknown": "Ketersediaan: — Belum diketahui",
+
     "countLine": "{{count}} mesin",
     "countLine_one": "{{count}} mesin",
     "newEquipment": "Alat baru",
@@ -610,7 +616,12 @@
     "emptyCan": "Tambahkan mesin pertama dengan Alat baru.",
     "firstPage": "Menampilkan {{count}} mesin pertama. Sisanya ada di Ketersediaan.",
     "machines": "Mesin dan status hari ini",
-    "machineCount": "Mesin"
+    "machineCount": "Mesin",
+    "attention": "Perlu perhatian",
+    "downCount": "Mesin rusak lebih dari {{days}} hari: {{count}}",
+    "missingProofCount": "Mesin tanpa bukti: {{count}}",
+    "expiringCount": "Dokumen peralatan akan kedaluwarsa: {{count}}",
+    "expiringUnknown": "Dokumen akan kedaluwarsa: — Belum diketahui"
   },
   "hourly": {
     "contracted": "Jam kontrak",

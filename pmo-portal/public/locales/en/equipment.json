@@ -599,6 +599,12 @@
     "loadedScope": "{{count}} rented machines from the loaded equipment pages; other machines are excluded."
   },
   "home": {
+    "statusUnknown": "Equipment status: — Unknown",
+    "showReady": "Show ready machines ({{count}})",
+    "hideReady": "Hide ready machines",
+    "availabilityHeading": "Availability this month",
+    "availabilityUnknown": "Availability: — Unknown",
+
     "countLine": "{{count}} machines",
     "countLine_one": "{{count}} machine",
     "newEquipment": "New equipment",
@@ -610,7 +616,12 @@
     "emptyCan": "Add the first machine with New equipment.",
     "firstPage": "Showing the first {{count}} machines. The rest are under Availability.",
     "machines": "Machines and today's status",
-    "machineCount": "Machines"
+    "machineCount": "Machines",
+    "attention": "Needs attention",
+    "downCount": "Machines down more than {{days}} days: {{count}}",
+    "missingProofCount": "Machines without proof: {{count}}",
+    "expiringCount": "Expiring equipment documents: {{count}}",
+    "expiringUnknown": "Expiring documents: — Unknown"
   },
   "hourly": {
     "contracted": "Contracted hours",
