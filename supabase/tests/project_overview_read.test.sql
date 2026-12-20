@@ -1,7 +1,7 @@
 -- project_overview_read.test.sql — AC-PERF-005/006: get_project_overview_read returns exactly what the individual
 -- reads return, for every role, refuses the way they refuse, and shows another org nothing.
 begin;
-select plan(27);
+select plan(32);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('06520000-0000-0000-0000-0000000000a0','POR A','IDR','Asia/Jakarta'), ('06520000-0000-0000-0000-0000000000b0','POR B','USD','UTC');
@@ -21,6 +21,12 @@ insert into projects (id, org_id, name, status, currency, contract_value, tax_tr
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, line_no) values
   ('06520000-0000-0000-0000-0000000000c1','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','B1','Line one','m',10,1000,2),
   ('06520000-0000-0000-0000-0000000000c2','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','B2','Line two','m',5,2000,null);
+insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, currency) values
+  ('06520000-0000-0000-0000-000000000201','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','Survey order','Issued',1000,'exclusive',0,'IDR');
+insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity) values
+  ('06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-000000000201','06520000-0000-0000-0000-0000000000c1',8);
+insert into survey_records (org_id, project_id, work_order_id, boq_item_id, survey_date, surveyed_quantity, quality_ready_quantity, status, recorded_by, confirmed_by, confirmed_at, confirm_basis) values
+  ('06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','06520000-0000-0000-0000-000000000201','06520000-0000-0000-0000-0000000000c1','2026-12-01',4,3,'confirmed','06520000-0000-0000-0000-0000000000a4','06520000-0000-0000-0000-0000000000a1',now(),'standard');
 insert into project_milestones (id, org_id, project_id, name, weight, sort_order) values
   ('06520000-0000-0000-0000-0000000000e1','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','Phase 1',1,1),
   ('06520000-0000-0000-0000-0000000000e2','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','Phase 2',2,2);
@@ -52,7 +58,7 @@ language plpgsql security invoker as $$
 declare r record; es text; gs text; mism text := '';
 begin
   begin
-    if m then perform public.get_project_finances(p); perform public.get_project_billing(p); end if;
+    if m then perform public.get_project_finances(p); perform public.get_project_billing(p); perform * from public.project_budget_positions(array[p]); end if;
     if b then perform public.budget_version_read(p, 0, 1000); end if;
     if c then perform * from public.project_committed_spend(p); perform public.org_reads_erp_ledger(); end if;
     perform * from public.get_project_milestones(p);
@@ -63,6 +69,16 @@ begin
   if es is not null then return ''; end if;
   if r.finances is distinct from (case when m then public.get_project_finances(p) end) then mism := mism || ' finances'; end if;
   if r.billing is distinct from (case when m then public.get_project_billing(p) end) then mism := mism || ' billing'; end if;
+  if r.budget_positions is distinct from (case when m then (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.project_budget_positions(array[p]) x) end) then mism := mism || ' budget positions'; end if;
+  if r.survey_figures is distinct from (case when m then (
+    select coalesce(jsonb_agg(jsonb_build_object('work_order_id', x.work_order_id, 'boq_item_id', x.boq_item_id,
+      'certified_quantity', x.certified_quantity, 'quality_ready_quantity', x.quality_ready_quantity)
+      order by x.work_order_id, x.boq_item_id, x.org_id), '[]'::jsonb)
+    from public.survey_certified_lines x
+    where x.work_order_id in (select (a->>'work_order_id')::uuid
+      from jsonb_array_elements(coalesce(r.billing->'boq', '[]'::jsonb)) line
+      cross join lateral jsonb_array_elements(coalesce(line->'allocations', '[]'::jsonb)) a)
+  ) end) then mism := mism || ' survey'; end if;
   if r.boq_items is distinct from (case when m then (select coalesce(jsonb_agg(to_jsonb(x) order by x.line_no nulls last, x.created_at, x.id), '[]') from public.boq_items x where x.project_id = p) end) then mism := mism || ' boq'; end if;
   if r.budget_versions is distinct from (case when b then (select coalesce(jsonb_agg(to_jsonb(v) order by v.version_no), '[]') from public.budget_version_read(p, 0, 1000) v) end) then mism := mism || ' budget'; end if;
   if r.committed_spend is distinct from (case when c then (select coalesce(jsonb_agg(to_jsonb(x) order by x.is_project_currency desc, x.currency), '[]') from public.project_committed_spend(p) x) end) then mism := mism || ' committed'; end if;
@@ -119,6 +135,14 @@ select is((select comment_count from get_project_overview_read('06520000-0000-00
           'AC-PERF-005 comment count excludes archived comments');
 select ok((select budget_versions is null from get_project_overview_read('06520000-0000-0000-0000-0000000000d2', false, false, true)),
           'AC-PERF-005 an overflowing budget returns null so the client reads it itself');
+
+select is((select (budget_positions->0->>'active_budget_amount')::numeric from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, true, true)), 1000000::numeric, 'Finance receives the canonical active budget position');
+select is((select (survey_figures->0->>'certified_quantity')::numeric from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, true, true)), 4::numeric, 'Confirmed survey quantity arrives for the allocated line');
+set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select ok((select finances is null and billing is null and boq_items is null and survey_figures is null and budget_positions is null from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', false, false, false)), 'A delivery role receives no money or budget position');
+select is((select count(*)::int from public.project_budget_positions(array['06520000-0000-0000-0000-0000000000d1'::uuid])), 0, 'A role without the budget right has no position even when requested directly');
+
+select throws_ok($q$select * from get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, false, false)$q$, '42501', 'not authorized', 'A delivery role cannot force money into the overview');
 
 -- Flags off: the gated sections are null and unread.
 select is((select (finances is null and billing is null and boq_items is null and budget_versions is null and committed_spend is null

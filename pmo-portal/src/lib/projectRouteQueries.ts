@@ -13,6 +13,7 @@ export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined,
       };
       seed(['project-finances', orgId, projectId], read.finances);
       seed(['project-billing', orgId, projectId], read.billing);
+      seed(['project-budget-positions', orgId, projectId], read.budgetPositions);
       seed(['boq-items', orgId, projectId], read.boqItems);
       seed(['budget-versions', orgId, projectId], read.budgetVersions ?? undefined);
       seed(['project-committed-spend', orgId, projectId], read.committedSpend);

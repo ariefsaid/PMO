@@ -147,6 +147,8 @@ const stub = vi.hoisted(() => {
         actuals: { currency: null, as_of: null, total: '0.00', excludes_restricted_rows: true, categories: [] },
       },
       billing: null,
+      survey_figures: [],
+      budget_positions: [],
       boq_items: [],
       budget_versions: [],
       committed_spend: [],
@@ -382,7 +384,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -411,7 +413,6 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:sales_invoices',
         'read:procurements',
         'read:tasks', // Phase progress and its actions must be available on open.
-        'rpc:project_budget_positions', // Added by S04: one shared read supplies the header, Overview and Budget figures.
         // #2057: the ERP match-review context (a second projects read + the org binding check) now loads when
         // the header's Project details popover opens, not on mount.
         'rpc:resolved_org_features', // Overview-foot survey eligibility
@@ -421,7 +422,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(9);
+    expect(endpointLabels()).toHaveLength(8);
     for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
       expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
     }
@@ -485,14 +486,14 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).toContain('read:tasks');
   });
 
-  it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
+  it('waits for the overview to supply the shared budget position', async () => {
     stub.blockFirstReads();
     renderProjectDetail();
     await act(async () => { await vi.dynamicImportSettled(); });
     await waitFor(() => {
       expect(endpointLabels()).toContain('read:projects');
       expect(endpointLabels()).toContain('rpc:get_project_overview_read');
-      expect(endpointLabels()).toContain('rpc:project_budget_positions');
+      expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
     });
     expect(screen.queryByRole('tablist', { name: /project sections/i })).not.toBeInTheDocument();
     stub.releaseFirstReads();
@@ -519,7 +520,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await screen.findByRole('region', { name: 'Budget figures' }, { timeout: 10_000 });
     await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('idle'));
     expect(screen.getByRole('tab', { name: /^Budget$/u })).toHaveAttribute('aria-selected', 'true');
-    expect(endpointLabels().filter((label) => label === 'rpc:project_budget_positions')).toHaveLength(1);
+    expect(endpointLabels().filter((label) => label === 'rpc:project_budget_positions')).toHaveLength(0);
   });
 
   it('AC-PERF-003: the work-order reads fire exactly once when the block nears the viewport', async () => {

@@ -186,7 +186,7 @@ const ProjectDetailBody: React.FC = () => {
   // The Tasks tab only needs the route ID, so start its shared read with the project record.
   useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Other tabs start the shared position with the project; Budget waits until its lines paint.
-  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady ? [projectId] : []);
+  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady && (!showsOverview || !overview.isPending) ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
