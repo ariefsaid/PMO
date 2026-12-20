@@ -69,6 +69,7 @@ type MappingChange = {
   error?: string;
   proposal?: boolean;
   staleProposal?: boolean;
+  staleWrite?: boolean;
 } & (
   | { kind: 'create'; push: boolean }
   | { kind: 'edit' | 'push' | 'remove'; id: string }
@@ -145,6 +146,7 @@ const BudgetAccountMap: React.FC = () => {
   const confirmProposals = reviewed !== null && canManage;
   const [proposalError, setProposalError] = useState<string | null>(null);
   // #559 / AC-ERR-001: the form fires and forgets — this component owns the mutation and its rejection.
+  const [staleWrite, setStaleWrite] = useState(false);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['budget-category-account-map'] });
@@ -162,23 +164,30 @@ const BudgetAccountMap: React.FC = () => {
   }, [mapLoaded, hash]);
 
   const createMutation = useMutation({
-    mutationFn: (v: { category: BudgetCategory; erpAccount: string; isPushTarget: boolean }) =>
-      createBudgetCategoryAccountMapRow(v.category, v.erpAccount, v.isPushTarget),
+    mutationFn: (v: { category: BudgetCategory; erpAccount: string; isPushTarget: boolean; before: string }) =>
+      createBudgetCategoryAccountMapRow(v.category, v.erpAccount, v.isPushTarget, v.before),
     onSuccess: invalidate,
   });
   const updateMutation = useMutation({
-    mutationFn: (v: { id: string; erpAccount: string }) => updateBudgetCategoryAccountMapRow(v.id, v.erpAccount),
+    mutationFn: (v: { id: string; erpAccount: string; category: BudgetCategory; before: string }) => updateBudgetCategoryAccountMapRow(v.id, v.erpAccount, v.category, v.before),
     onSuccess: invalidate,
   });
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteBudgetCategoryAccountMapRow(id),
+    mutationFn: (v: { id: string; category: BudgetCategory; before: string }) => deleteBudgetCategoryAccountMapRow(v.id, v.category, v.before),
     onSuccess: invalidate,
   });
   const pushMutation = useMutation({
-    mutationFn: (id: string) => setBudgetPushAccount(id),
+    mutationFn: (v: { id: string; category: BudgetCategory; before: string }) => setBudgetPushAccount(v.id, v.category, v.before),
     onSuccess: invalidate,
   });
 
+  const isConflict = (err: unknown) => typeof err === 'object' && err !== null && 'code' in err && err.code === '40001';
+  const refreshConflict = async (err: unknown) => {
+    if (!isConflict(err)) return false;
+    setStaleWrite(true);
+    await refetch();
+    return true;
+  };
   const saving = useSettingsSaveBusy();
   const undo = (category: BudgetCategory) => setDrafts(previous => {
     const next = new Map(previous);
@@ -202,7 +211,7 @@ const BudgetAccountMap: React.FC = () => {
     count: drafts.size,
     busy: isFetching || basisQuery.isFetching || catalogueQuery.isFetching,
     invalid: !canManage || !basisQuery.isSuccess || nativeCosting || isError || isPending ||
-      pending.some(change => change.staleProposal || conflict(change, rows) || unavailable(change)),
+      pending.some(change => change.staleProposal || change.staleWrite || conflict(change, rows) || unavailable(change)),
     reset: () => setDrafts(new Map()),
     save: async () => {
       let failed = false;
@@ -230,23 +239,28 @@ const BudgetAccountMap: React.FC = () => {
           }
           switch (change.kind) {
             case 'create':
-              await createMutation.mutateAsync({ category: change.category, erpAccount: change.account, isPushTarget: change.push });
+              await createMutation.mutateAsync({ category: change.category, erpAccount: change.account, isPushTarget: change.push, before: change.before });
               break;
             case 'edit':
-              await updateMutation.mutateAsync({ id: change.id, erpAccount: change.account });
+              await updateMutation.mutateAsync({ id: change.id, erpAccount: change.account, category: change.category, before: change.before });
               break;
             case 'remove':
-              await deleteMutation.mutateAsync(change.id);
+              await deleteMutation.mutateAsync({ id: change.id, category: change.category, before: change.before });
               break;
             case 'push':
-              await pushMutation.mutateAsync(change.id);
+              await pushMutation.mutateAsync({ id: change.id, category: change.category, before: change.before });
               break;
           }
           undo(change.category);
         } catch (err) {
           failed = true;
-          const { headline, detail } = classifyMutationError(err);
-          stage({ ...change, error: detail || headline });
+          if (isConflict(err)) {
+            await refetch();
+            stage({ ...change, staleWrite: true });
+          } else {
+            const { headline, detail } = classifyMutationError(err);
+            stage({ ...change, error: detail || headline });
+          }
         }
       }
       if (failed) throw new Error('Budget mapping changes failed');
@@ -258,7 +272,7 @@ const BudgetAccountMap: React.FC = () => {
   const removeIsLast = removeTarget ? (accountsByCategory.get(removeTarget.category)?.length ?? 0) <= 1 : false;
 
   const onRemoveConfirm = async () => {
-    if (!removeTarget || !canManage || saving) return;
+    if (!removeTarget || !canManage || saving || staleWrite) return;
     const target = removeTarget;
     if (shared) {
       stage({ kind: 'remove', category: target.category, id: target.id, account: target.erpAccount, before: categorySnapshot(openedRows, target.category) });
@@ -267,7 +281,7 @@ const BudgetAccountMap: React.FC = () => {
     }
     const wasLast = removeIsLast;
     try {
-      await deleteMutation.mutateAsync(target.id);
+      await deleteMutation.mutateAsync({ id: target.id, category: target.category, before: categorySnapshot(openedRows, target.category) });
       toast(
         wasLast ? t('admin.budgetMap.toast.unmapped', 'Category unmapped') : t('admin.budgetMap.toast.removed', 'Account removed'),
         wasLast ? categoryLabel(target.category) : `${categoryLabel(target.category)} · ${target.erpAccount}`,
@@ -275,13 +289,17 @@ const BudgetAccountMap: React.FC = () => {
       );
       setRemoveTarget(null);
     } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      toast(headline, detail, 'warning');
+      if (await refreshConflict(err)) {
+        toast(t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.'), '', 'warning');
+      } else {
+        const { headline, detail } = classifyMutationError(err);
+        toast(headline, detail, 'warning');
+      }
     }
   };
 
   const onProposalConfirm = async () => {
-    if (!canManage || saving || confirming) return;
+    if (!canManage || saving || confirming || staleWrite) return;
     if (shared) {
       if (!reviewed) return;
       for (const proposal of reviewed) {
@@ -312,8 +330,9 @@ const BudgetAccountMap: React.FC = () => {
           refused.push(proposal);
           continue;
         }
-        await createMutation.mutateAsync({ category, erpAccount: proposal.account, isPushTarget: true });
-      } catch {
+        await createMutation.mutateAsync({ category, erpAccount: proposal.account, isPushTarget: true, before: categorySnapshot(proposalRows, category) });
+      } catch (err) {
+        await refreshConflict(err);
         refused.push(proposal);
       }
     }
@@ -330,7 +349,7 @@ const BudgetAccountMap: React.FC = () => {
   };
 
   const onPushConfirm = async () => {
-    if (!pushTarget || !canManage || saving) return;
+    if (!pushTarget || !canManage || saving || staleWrite) return;
     const target = pushTarget;
     if (shared) {
       stage({ kind: 'push', category: target.category, id: target.id, account: target.erpAccount, before: categorySnapshot(openedRows, target.category) });
@@ -338,7 +357,7 @@ const BudgetAccountMap: React.FC = () => {
       return;
     }
     try {
-      await pushMutation.mutateAsync(target.id);
+      await pushMutation.mutateAsync({ id: target.id, category: target.category, before: categorySnapshot(openedRows, target.category) });
       toast(
         t('admin.budgetMap.toast.pushSet', 'Push account changed'),
         `${categoryLabel(target.category)} → ${target.erpAccount}`,
@@ -346,8 +365,12 @@ const BudgetAccountMap: React.FC = () => {
       );
       setPushTarget(null);
     } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      toast(headline, detail, 'warning');
+      if (await refreshConflict(err)) {
+        toast(t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.'), '', 'warning');
+      } else {
+        const { headline, detail } = classifyMutationError(err);
+        toast(headline, detail, 'warning');
+      }
     }
   };
 
@@ -356,6 +379,7 @@ const BudgetAccountMap: React.FC = () => {
     <MapFormModal
       key="mapping-editor"
       paused={isError || isPending || basisPending}
+      stale={staleWrite}
       submitError={saveError}
       canManage={canManage}
       target={formTarget}
@@ -365,7 +389,7 @@ const BudgetAccountMap: React.FC = () => {
       catalogueAccounts={catalogue?.accounts ?? []}
       onClose={() => setFormTarget(null)}
       onSubmit={async (erpAccount) => {
-        if (!canManage || saving || isError || isPending || basisPending) return;
+        if (!canManage || saving || staleWrite || isError || isPending || basisPending) return;
         const target = formTarget;
         const category = target.mode === 'edit' ? target.row.category : target.category;
         if (shared) {
@@ -376,13 +400,14 @@ const BudgetAccountMap: React.FC = () => {
         }
         try {
           if (target.mode === 'edit') {
-            await updateMutation.mutateAsync({ id: target.row.id, erpAccount });
+            await updateMutation.mutateAsync({ id: target.row.id, erpAccount, category, before: categorySnapshot(openedRows, category) });
           } else {
-            await createMutation.mutateAsync({ category: target.category, erpAccount, isPushTarget: target.isPushTarget });
+            await createMutation.mutateAsync({ category: target.category, erpAccount, isPushTarget: target.isPushTarget, before: categorySnapshot(openedRows, category) });
           }
           toast(t('admin.budgetMap.toast.saved', 'Account map saved'), `${categoryLabel(category)} → ${erpAccount}`, 'success');
           setFormTarget(null);
         } catch (err) {
+          await refreshConflict(err);
           const { headline, detail } = classifyMutationError(err);
           setSaveError({ headline, detail });
           toast(headline, detail, 'warning');
@@ -397,7 +422,7 @@ const BudgetAccountMap: React.FC = () => {
             ? t('admin.budgetMap.removeAccount', { defaultValue: 'Remove {{account}}', account: change.account })
             : change.kind === 'push' ? t('admin.budgetMap.usePush', { defaultValue: 'Use {{account}} for budget push', account: change.account })
               : change.account}</span>
-          {change.staleProposal
+          {change.staleWrite ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span> : change.staleProposal
             ? <span role="alert">{t('administration:accountMappingProposalStale', 'This proposal is no longer current. Undo it and review the latest suggestions.')}</span>
             : conflict(change, rows) || unavailable(change)
             ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
@@ -506,7 +531,7 @@ const BudgetAccountMap: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={saving || drafts.has(category)} onClick={() => { setOpenedRows(rows); setSaveError(null); setFormTarget({ mode: 'create', category, isPushTarget: !hasPush }); }}
+                disabled={saving || drafts.has(category)} onClick={() => { setStaleWrite(false); setOpenedRows(rows); setSaveError(null); setFormTarget({ mode: 'create', category, isPushTarget: !hasPush }); }}
               >
                 {accounts.length === 0
                   ? t('admin.budgetMap.map', { defaultValue: 'Map {{category}}', category: categoryLabel(category) })
@@ -515,15 +540,15 @@ const BudgetAccountMap: React.FC = () => {
               {accounts.map((account) => {
                 const removeBlocked = account.isPushTarget && accounts.length > 1;
                 return <React.Fragment key={account.id}>
-                  <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setOpenedRows(rows); setSaveError(null); setFormTarget({ mode: 'edit', row: account }); }}>
+                  <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setStaleWrite(false); setOpenedRows(rows); setSaveError(null); setFormTarget({ mode: 'edit', row: account }); }}>
                     {t('admin.budgetMap.editAccount', { defaultValue: 'Edit {{account}}', account: account.erpAccount })}
                   </Button>
-                  {!account.isPushTarget && <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setOpenedRows(rows); setPushTarget(account); }}>
+                  {!account.isPushTarget && <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setStaleWrite(false); setOpenedRows(rows); setPushTarget(account); }}>
                     {t('admin.budgetMap.usePush', { defaultValue: 'Use {{account}} for budget push', account: account.erpAccount })}
                   </Button>}
                   {removeBlocked
                     ? <span className="self-center text-control text-muted-foreground">{t('admin.budgetMap.removePushHint', 'Make another account the push account to remove this one.')}</span>
-                    : <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setOpenedRows(rows); setRemoveTarget(account); }}>{t('admin.budgetMap.removeAccount', { defaultValue: 'Remove {{account}}', account: account.erpAccount })}</Button>}
+                    : <Button variant="ghost" size="sm" disabled={saving || drafts.has(category)} onClick={() => { setStaleWrite(false); setOpenedRows(rows); setRemoveTarget(account); }}>{t('admin.budgetMap.removeAccount', { defaultValue: 'Remove {{account}}', account: account.erpAccount })}</Button>}
                 </React.Fragment>;
               })}
             </div>
@@ -561,7 +586,7 @@ const BudgetAccountMap: React.FC = () => {
             <h3 className="text-sm font-semibold">{t('uxs10.proposalsTitle', 'Review suggested posting accounts')}</h3>
           </div>
           {proposals.length > 0 && canManage && (
-            <Button variant="primary" disabled={saving} onClick={() => { setProposalRows(rows); setProposalError(null); setRetryChoices([]); setReviewed(proposals); }}>
+            <Button variant="primary" disabled={saving} onClick={() => { setStaleWrite(false); setProposalRows(rows); setProposalError(null); setRetryChoices([]); setReviewed(proposals); }}>
               {t('uxs10.reviewProposals', { defaultValue_one: 'Review {{count}} proposal', defaultValue_other: 'Review {{count}} proposals', count: proposals.length })}
             </Button>
           )}
@@ -614,6 +639,8 @@ const BudgetAccountMap: React.FC = () => {
         }
         confirmLabel={removeIsLast ? t('admin.budgetMap.confirm.confirm', 'Unmap') : t('admin.budgetMap.confirmRemove.confirm', 'Remove')}
         loading={deleteMutation.isPending}
+        confirmDisabled={staleWrite}
+        error={staleWrite ? t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.') : undefined}
         onConfirm={onRemoveConfirm}
         onCancel={() => setRemoveTarget(null)}
       />
@@ -624,6 +651,7 @@ const BudgetAccountMap: React.FC = () => {
         description={t('uxs10.confirmDescription', { defaultValue: 'This will set the proposed direct-cost account for: {{choices}}. Your existing mappings will not change.', choices: (reviewed ?? proposals).map((item) => `${categoryLabel(item.category)} → ${item.account}`).join('; ') })}
         confirmLabel={t('uxs10.confirmAction', 'Confirm proposals')}
         loading={confirming || createMutation.isPending}
+        confirmDisabled={staleWrite}
         error={proposalError}
         onConfirm={() => void onProposalConfirm()}
         onCancel={() => setReviewed(null)}
@@ -646,6 +674,8 @@ const BudgetAccountMap: React.FC = () => {
         )}
         confirmLabel={t('admin.budgetMap.confirmPush.confirm', 'Use for push')}
         loading={pushMutation.isPending}
+        confirmDisabled={staleWrite}
+        error={staleWrite ? t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.') : undefined}
         onConfirm={onPushConfirm}
         onCancel={() => setPushTarget(null)}
       />
@@ -661,6 +691,7 @@ interface MapFormModalProps {
   shared: boolean;
   canManage: boolean;
   paused: boolean;
+  stale: boolean;
   target: FormTarget;
   /** Does the category already list at least one account? (title: "Map X" vs "Add account to X") */
   hasAccounts: boolean;
@@ -671,7 +702,7 @@ interface MapFormModalProps {
   onSubmit: (erpAccount: string) => Promise<void>;
 }
 
-const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
+const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, stale, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const categoryLabel = (value: string) => accountMapCategoryLabel(value, t);
   const isEdit = target.mode === 'edit';
@@ -741,11 +772,11 @@ const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, 
       title={title}
       submitLabel={shared ? t('administration:applyExpenseAccount', 'Apply account') : t('admin.budgetMap.form.save', 'Save mapping')}
       onSubmit={handleSubmit}
-      submitError={submitError}
+      submitError={stale ? { headline: t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.') } : submitError}
       onClose={onClose}
       loading={form.isSubmitting}
       dirty={form.isDirty}
-      submitDisabled={!form.isComplete}
+      submitDisabled={!form.isComplete || stale}
       errorSummary={errorSummary}
     >
       <FormSection legend={t('admin.budgetMap.form.legend', 'Account')}>

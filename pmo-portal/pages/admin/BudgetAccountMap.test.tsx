@@ -224,7 +224,7 @@ describe('BudgetAccountMap — account proposals (AC-UX-076/077)', () => {
     expect(within(confirm).getByText(/Materials → 5200 - Materials/)).toBeInTheDocument();
     expect(createMock).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole('button', { name: 'Confirm proposals' }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true, expect.any(String)));
   });
 
   it('hides the proposal panel when every budget category already has a posting account', async () => {
@@ -406,7 +406,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog');
     await selectCatalogueAccount(user, modal, '5400 - Travel Expenses');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Special expenses', '5400 - Travel Expenses', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Special expenses', '5400 - Travel Expenses', true, expect.any(String)));
   });
 
   const PROJECT_ACCOUNTS = { source: 'mirror' as const, accounts: [
@@ -424,7 +424,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog');
     await selectCatalogueAccount(user, modal, 'TEST-HOTEL - Project hotel');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Travel & accommodation', 'TEST-HOTEL - Project hotel', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Travel & accommodation', 'TEST-HOTEL - Project hotel', true, expect.any(String)));
   });
 
   it('AC-TVC-002: adds a second, actuals-only account to Travel & accommodation', async () => {
@@ -440,7 +440,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Add account to Travel & accommodation' });
     await selectCatalogueAccount(user, modal, 'TEST-TRAVEL - Project transport and travel');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Travel & accommodation', 'TEST-TRAVEL - Project transport and travel', false));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Travel & accommodation', 'TEST-TRAVEL - Project transport and travel', false, expect.any(String)));
   });
 
   it('AC-TVC-002: maps Vehicle to the vehicle rental account', async () => {
@@ -452,7 +452,35 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog');
     await selectCatalogueAccount(user, modal, 'TEST-VEHICLE - Project vehicle rental');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Vehicle', 'TEST-VEHICLE - Project vehicle rental', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Vehicle', 'TEST-VEHICLE - Project vehicle rental', true, expect.any(String)));
+  });
+
+  it('sends the category observed when the form opened with the write', async () => {
+    const user = setupUser();
+    renderPage();
+    const materials = await openRowOptions(user, 'Materials');
+    await user.click(within(materials).getByRole('button', { name: /map materials/i }));
+    const modal = await screen.findByRole('dialog');
+    await selectCatalogueAccount(user, modal, '5200 - Materials');
+    await user.click(within(modal).getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true, '[]'));
+  });
+
+  it('keeps a standalone edit visible and prevents retry after a concurrent change', async () => {
+    const user = setupUser();
+    renderPage();
+    const labor = await openRowOptions(user, 'Labor');
+    await user.click(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' }));
+    const modal = await screen.findByRole('dialog');
+    await selectCatalogueAccount(user, modal, '5100 - New Account');
+    updateMock.mockRejectedValueOnce({ code: '40001', message: 'changed' });
+    await user.click(within(modal).getByRole('button', { name: /save/i }));
+    expect(await within(modal).findByText(/This row changed/)).toBeInTheDocument();
+    expect(within(modal).getByRole('button', { name: /save/i })).toBeDisabled();
+    expect(modal).toHaveTextContent('5100 - New Account');
+    expect(listMock).toHaveBeenCalled();
+    expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account', 'Labor', JSON.stringify([['m-labor', '5100 - Direct Costs', true]]));
+    expect(updateMock).toHaveBeenCalledTimes(1);
   });
 
   it('maps a previously-unmapped category (create)', async () => {
@@ -463,7 +491,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog');
     await selectCatalogueAccount(user, modal, '5200 - Materials');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true, expect.any(String)));
   });
 
   it('repoints an already-mapped category (update)', async () => {
@@ -474,7 +502,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     const modal = await screen.findByRole('dialog');
     await selectCatalogueAccount(user, modal, '5100 - New Account');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account', 'Labor', expect.any(String)));
     expect(setPushMock).not.toHaveBeenCalled();
   });
 
@@ -498,7 +526,7 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     await user.click(within(labor).getByRole('button', { name: 'Remove 5100 - Direct Costs' }));
     const confirm = await screen.findByRole('alertdialog');
     await user.click(within(confirm).getByRole('button', { name: /unmap/i }));
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-labor'));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-labor', 'Labor', expect.any(String)));
   });
 });
 
@@ -615,7 +643,7 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Add account to Labor' });
     await selectCatalogueAccount(user, modal, 'Social Security - PSC');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Labor', 'Social Security - PSC', false));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Labor', 'Social Security - PSC', false, expect.any(String)));
   });
 
   it('AC-BAM-009 an account added to a category with no push account becomes its push account', async () => {
@@ -632,7 +660,7 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
     const modal = await screen.findByRole('dialog', { name: 'Add account to Materials' });
     await selectCatalogueAccount(user, modal, 'Raw Materials - PSC');
     await user.click(within(modal).getByRole('button', { name: /save/i }));
-    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', 'Raw Materials - PSC', true));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', 'Raw Materials - PSC', true, expect.any(String)));
   });
 
   it('AC-BAM-009 an account already under another category is not selectable', async () => {
@@ -662,7 +690,7 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
     expect(within(confirm).getByText(/keeps its current account until it is pushed again/i)).toBeInTheDocument();
     expect(setPushMock).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole('button', { name: 'Use for push' }));
-    await waitFor(() => expect(setPushMock).toHaveBeenCalledWith('m-all'));
+    await waitFor(() => expect(setPushMock).toHaveBeenCalledWith('m-all', 'Labor', expect.any(String)));
   });
 
   it('AC-BAM-011 the push account cannot be removed while its category has other accounts', async () => {
@@ -681,7 +709,7 @@ describe('BudgetAccountMap — several accounts per category (#768)', () => {
     const confirm = await screen.findByRole('alertdialog', { name: 'Remove Allowances - PSC?' });
     expect(within(confirm).getByText(/stop counting toward this category/i)).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-all'));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-all', 'Labor', expect.any(String)));
   });
 });
 
@@ -735,11 +763,27 @@ describe('Administration budget mapping drafts', () => {
     expect(createMock).not.toHaveBeenCalled();
     expect(deleteMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-labor'));
-    expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true);
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-labor', 'Labor', expect.any(String)));
+    expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true, expect.any(String));
     await user.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(deleteMock).toHaveBeenCalledTimes(2));
     expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes on a concurrent write and holds the staged draft until reviewed again', async () => {
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', {}, true);
+    const labor = await openRowOptions(user, 'Labor');
+    await user.click(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' }));
+    await selectCatalogueAccount(user, await screen.findByRole('dialog'), '5100 - New Account');
+    await user.click(screen.getByRole('button', { name: 'Apply account' }));
+    updateMock.mockRejectedValueOnce({ code: '40001', message: 'changed' });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/This row changed/)).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Labor · 5100 - New Account/)).toBeInTheDocument();
   });
 
   it('refuses a reviewed proposal when a fresh chart makes the match ambiguous', async () => {
@@ -796,7 +840,7 @@ describe('Administration budget mapping drafts', () => {
     await user.click(within(modal).getByRole('button', { name: 'Apply account' }));
     expect(updateMock).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account', 'Labor', expect.any(String)));
   });
 });
 
@@ -850,7 +894,7 @@ describe('Budget mapping review boundaries', () => {
     await user.click(retry);
     await user.click(await screen.findByRole('button', { name: 'Apply account' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account', 'Labor', expect.any(String)));
   });
 
   it('hides an open editor on loss of access and retains its selected account', async () => {
@@ -868,6 +912,6 @@ describe('Budget mapping review boundaries', () => {
     act(() => { client.setQueryData(MAP_KEY, DEFAULT_ROWS); });
     await user.click(await screen.findByRole('button', { name: 'Apply account' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account', 'Labor', expect.any(String)));
   });
 });

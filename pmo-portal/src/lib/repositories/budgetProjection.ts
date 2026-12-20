@@ -563,6 +563,23 @@ export async function listBudgetCategoryAccountMap(): Promise<CategoryAccountMap
   return [...rows].sort(byCategoryThenAccountThenId).map(toMapRow);
 }
 
+/** Conditional budget-map writes require generated types to include migration 3034. */
+export async function writeBudgetAccountMapIfUnchanged(
+  category: BudgetCategory, expected: string, action: 'create' | 'rename' | 'remove' | 'push',
+  id: string | null, account: string | null, push: boolean | null,
+): Promise<void> {
+  // Remove this narrow adapter when database.types.ts is regenerated from migration 3034.
+  const client = supabase as unknown as { rpc(name: 'write_budget_account_map_if_unchanged', args: {
+    p_category: BudgetCategory; p_expected: unknown; p_action: string;
+    p_id: string | null; p_account: string | null; p_push: boolean | null;
+  }): PromiseLike<{ error: { message: string; code: string } | null }> };
+  const { error } = await client.rpc('write_budget_account_map_if_unchanged', {
+    p_category: category, p_expected: JSON.parse(expected), p_action: action,
+    p_id: id, p_account: account, p_push: push,
+  });
+  if (error) throw toAppError(error);
+}
+
 /** Adds an account to a category (Admin-only — RLS `budget_category_account_map_write`, FR-BUD-112). The push
  *  flag is ALWAYS stated: the caller passes `true` only when the category has no push account (FR-BAM-003).
  *  An account already under another category, or a second push account, surfaces as 23505. */
@@ -570,7 +587,9 @@ export async function createBudgetCategoryAccountMapRow(
   category: BudgetCategory,
   erpAccount: string,
   isPushTarget: boolean,
-): Promise<CategoryAccountMapRow> {
+  expected?: string,
+): Promise<CategoryAccountMapRow | void> {
+  if (expected !== undefined) return writeBudgetAccountMapIfUnchanged(category, expected, 'create', null, erpAccount, isPushTarget);
   const { data, error } = await supabase
     .from('budget_category_account_map')
     .insert({ category, erp_account: erpAccount, is_push_target: isPushTarget })
@@ -581,7 +600,9 @@ export async function createBudgetCategoryAccountMapRow(
 }
 
 /** Renames one account row (by id). Same Admin-only / account-uniqueness constraints as create. */
-export async function updateBudgetCategoryAccountMapRow(id: string, erpAccount: string): Promise<CategoryAccountMapRow> {
+export async function updateBudgetCategoryAccountMapRow(id: string, erpAccount: string, category?: BudgetCategory, expected?: string): Promise<CategoryAccountMapRow | void> {
+  if ((category === undefined) !== (expected === undefined)) throw new Error('Category and observation are both required');
+  if (category !== undefined && expected !== undefined) return writeBudgetAccountMapIfUnchanged(category, expected, 'rename', id, erpAccount, null);
   const { data, error } = await supabase
     .from('budget_category_account_map')
     .update({ erp_account: erpAccount })
@@ -594,7 +615,9 @@ export async function updateBudgetCategoryAccountMapRow(id: string, erpAccount: 
 
 /** Removes one account row (Admin-only). Removing a category's LAST account unmaps it, and a non-zero push in
  *  that category then FAILS CLOSED (FR-BUD-113) — a deliberate Admin act. */
-export async function deleteBudgetCategoryAccountMapRow(id: string): Promise<void> {
+export async function deleteBudgetCategoryAccountMapRow(id: string, category?: BudgetCategory, expected?: string): Promise<void> {
+  if ((category === undefined) !== (expected === undefined)) throw new Error('Category and observation are both required');
+  if (category !== undefined && expected !== undefined) return writeBudgetAccountMapIfUnchanged(category, expected, 'remove', id, null, null);
   const { data, error } = await supabase
     .from('budget_category_account_map')
     .delete()
@@ -609,7 +632,9 @@ export async function deleteBudgetCategoryAccountMapRow(id: string): Promise<voi
 
 /** Makes one account its category's push account, clearing the previous one in the same transaction
  *  (`set_budget_push_account`, 0246 — SECURITY INVOKER, Admin-only by RLS; 42501 when nothing was updated). */
-export async function setBudgetPushAccount(id: string): Promise<void> {
+export async function setBudgetPushAccount(id: string, category?: BudgetCategory, expected?: string): Promise<void> {
+  if ((category === undefined) !== (expected === undefined)) throw new Error('Category and observation are both required');
+  if (category !== undefined && expected !== undefined) return writeBudgetAccountMapIfUnchanged(category, expected, 'push', id, null, null);
   const { error } = await supabase.rpc('set_budget_push_account', { p_map_id: id });
   if (error) throw toAppError(error);
 }
