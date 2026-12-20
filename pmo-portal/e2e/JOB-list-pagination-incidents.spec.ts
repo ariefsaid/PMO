@@ -11,9 +11,10 @@ test('a project manager filters, pages and opens an issue', async ({ page }) => 
   let manager: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
     manager = await createJobRoleUser(db, org.id, 'project_manager');
+    const managerId = manager.id;
     const type = need('issue type', await db.from('incident_types').insert({ org_id: org.id, label: 'Journey issue' }).select('id').single());
     const issues = need('issues', await db.from('incident_reports').insert(Array.from({ length: 51 }, (_, i) => ({
-      org_id: org.id, type_id: type.id, type: 'Journey issue', severity: 'Low', status: 'Open', reported_by: manager.id,
+      org_id: org.id, type_id: type.id, type: 'Journey issue', severity: 'Low', status: 'Open', reported_by: managerId,
       location: `Journey location ${String(i).padStart(2, '0')}`,
       incident_date: new Date(Date.UTC(2026, 0, 51 - i)).toISOString().slice(0, 10), // e2e-org-day: allow — fixed fixture dates, independent of today
     }))).select('id,location'));

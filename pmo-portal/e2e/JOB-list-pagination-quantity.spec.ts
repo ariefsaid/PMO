@@ -11,10 +11,11 @@ test('a project manager filters, pages and opens a quantity change request', asy
   let manager: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
     manager = await createJobRoleUser(db, org.id, 'project_manager');
-    const project = need('project', await db.from('projects').insert({ org_id: org.id, name: 'Journey project', status: 'Ongoing Project', project_manager_id: manager.id }).select('id').single());
+    const managerId = manager.id;
+    const project = need('project', await db.from('projects').insert({ org_id: org.id, name: 'Journey project', status: 'Ongoing Project', project_manager_id: managerId }).select('id').single());
     const workOrder = need('work order', await db.from('work_orders').insert({ org_id: org.id, project_id: project.id, title: 'Journey work order', status: 'Issued', order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0 }).select('id').single());
     const requests = need('requests', await db.from('quantity_change_requests').insert(Array.from({ length: 51 }, (_, i) => ({
-      org_id: org.id, project_id: project.id, work_order_id: workOrder.id, author_id: manager.id, editor_ids: [manager.id], status: 'draft',
+      org_id: org.id, project_id: project.id, work_order_id: workOrder.id, author_id: managerId, editor_ids: [managerId], status: 'draft',
       note: `Journey request ${String(i).padStart(2, '0')}`, created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
     }))).select('id,note'));
     const first = requests.find((request) => request.note === 'Journey request 00');
