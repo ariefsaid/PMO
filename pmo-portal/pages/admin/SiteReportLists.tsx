@@ -117,7 +117,15 @@ function ListEditor({ kind, title }: { kind: DsrListKind; title: string }) {
           {rows.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               {editing?.id === item.id ? (
-                <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); shared ? (stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label }), setEditing(null)) : void run(() => m.rename.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null)); }}>
+                <form className="flex flex-1 items-end gap-2" onSubmit={(e) => {
+                  e.preventDefault();
+                  if (shared) {
+                    stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label });
+                    setEditing(null);
+                  } else {
+                    void run(() => m.rename.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null));
+                  }
+                }}>
                   <TextField label={t('admin.siteReportLists.renameFor', 'Name for {{name}}', { name: item.label })} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
                   <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.rename.isPending}>{t('admin.siteReportLists.save', 'Save')}</Button>
                   <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.siteReportLists.cancel', 'Cancel')}</Button>
@@ -150,7 +158,15 @@ function ListEditor({ kind, title }: { kind: DsrListKind; title: string }) {
           </li>)}
         </ul>
       )}
-      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); shared ? (stage({ key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel }), setNewLabel('')) : void run(() => m.add.mutateAsync(newLabel), () => setNewLabel('')); }}>
+      <form className="flex items-end gap-2" onSubmit={(e) => {
+        e.preventDefault();
+        if (shared) {
+          stage({ key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel });
+          setNewLabel('');
+        } else {
+          void run(() => m.add.mutateAsync(newLabel), () => setNewLabel(''));
+        }
+      }}>
         <TextField label={t('admin.siteReportLists.addLabel', 'New {{list}} entry', { list: title.toLowerCase() })} value={newLabel} onChange={setNewLabel} />
         <Button type="submit" variant="primary" disabled={!newLabel.trim() || m.add.isPending}>{t('admin.siteReportLists.add', 'Add')}</Button>
       </form>
