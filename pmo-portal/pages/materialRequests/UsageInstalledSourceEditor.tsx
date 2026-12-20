@@ -29,7 +29,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
     if (edited === null || unavailable) return;
     setError(null); setSaving(true);
     try { await repo.setUsageInstalledSource(edited); await q.refetch(); toast(t('usage.installedSaved', 'Source saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
     finally { setSaving(false); }
   };
   const pageSave = useSettingsSaveEntry({ dirty: edited !== null && edited !== q.data, invalid: unavailable, busy: saving, save, reset: () => { setEdited(null); setError(null); } });
@@ -43,7 +43,7 @@ export const UsageInstalledSourceEditor: React.FC = () => {
       <SettingRow label={t('usage.installedLabel', 'Installed material comes from')}>
         <SelectField disabled={unavailable || saving} label={t('usage.installedLabel', 'Installed material comes from')} hideLabel fullWidth value={value} onChange={(v) => setEdited(v as UsageInstalledSource)}
           options={[{ value: 'site_reports', label: t('usage.installedSiteReports', 'Validated site reports') }, { value: 'stock_issues', label: t('usage.installedStockIssues', 'Storekeeper issues to the work order (less returns)') }]} />
-        {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => void save()}>{t('usage.installedSave', 'Save source')}</Button>}
+        {!pageSave && <Button variant="primary" disabled={unavailable || edited === null || edited === q.data} loading={saving} onClick={() => { void save().catch(() => undefined); }}>{t('usage.installedSave', 'Save source')}</Button>}
       </SettingRow>
     </SettingsSection>
   );

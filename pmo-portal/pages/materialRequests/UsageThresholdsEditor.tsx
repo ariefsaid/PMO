@@ -34,7 +34,7 @@ export const UsageThresholdsEditor: React.FC = () => {
     if (!parsed.ok || unavailable) return;
     setError(null); setSaving(true);
     try { await repo.setUsageThresholds(parsed.value); reload(); toast(t('usage.saved', 'Usage warnings saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
     finally { setSaving(false); }
   };
   const rangeError = dirty && !parsed.ok && parsed.error === 'range' ? t('usage.invalidRange', 'Enter a percentage from 1 to 1000.') : undefined;
@@ -52,7 +52,7 @@ export const UsageThresholdsEditor: React.FC = () => {
       </SettingRow>
       <SettingRow label={t('usage.second', 'Second warning (% of plan)')}>
         <TextField disabled={unavailable || saving} label={t('usage.second', 'Second warning (% of plan)')} hideLabel inputMode="decimal" value={b} onChange={setSecond} error={rangeError ?? orderError} />
-        {!pageSave && <Button variant="primary" disabled={unavailable || !dirty || !parsed.ok} loading={saving} onClick={() => void save()}>{t('usage.save', 'Save warnings')}</Button>}
+        {!pageSave && <Button variant="primary" disabled={unavailable || !dirty || !parsed.ok} loading={saving} onClick={() => { void save().catch(() => undefined); }}>{t('usage.save', 'Save warnings')}</Button>}
       </SettingRow>
     </SettingsSection>
   );

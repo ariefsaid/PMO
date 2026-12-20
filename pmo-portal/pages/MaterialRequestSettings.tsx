@@ -50,7 +50,7 @@ const ChainEditor: React.FC = () => {
   const save = async () => {
     setError(null);
     try { await m.setChain.mutateAsync(steps); setDraft(null); toast(t('settings.chainSaved', 'Approval chain saved'), t('settings.chainSavedSub', 'Requests already sent keep their steps.'), 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
   };
   const valid = steps.length > 0 && steps.every((s) => s.label.trim());
   const pageSave = useSettingsSaveEntry(canManage ? { dirty: draft !== null, invalid: !valid, busy: m.setChain.isPending, save, reset: () => { setDraft(null); setError(null); } } : null);
@@ -92,7 +92,7 @@ const ChainEditor: React.FC = () => {
           <SettingRow label={t('settings.stepsLabel', 'Steps')}>
             <span className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setDraft([...steps, { role: 'Project Manager', jobRole: null, label: '', onlyOverPlan: false }])}>{t('settings.addStep', 'Add step')}</Button>
-              {!pageSave && <Button variant="primary" disabled={!draft || !valid} loading={m.setChain.isPending} onClick={() => void save()}>{t('settings.saveChain', 'Save chain')}</Button>}
+              {!pageSave && <Button variant="primary" disabled={!draft || !valid} loading={m.setChain.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveChain', 'Save chain')}</Button>}
             </span>
           </SettingRow>
         </CanWrite>
@@ -113,7 +113,7 @@ const CutoffEditor: React.FC = () => {
   const save = async () => {
     setError(null);
     try { await m.setCutoff.mutateAsync(shown ? shown : null); setValue(null); toast(t('settings.cutoffSaved', 'Cut-off saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
   };
   const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: cutoff.isError, busy: m.setCutoff.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
@@ -124,7 +124,7 @@ const CutoffEditor: React.FC = () => {
       </>}>
       {!cutoff.isError && <SettingRow label={t('settings.cutoffTime', 'Time')}>
         <TextField label={t('settings.cutoffTime', 'Time')} hideLabel type="time" value={shown} onChange={setValue} />
-        {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => void save()}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
+        {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
       </SettingRow>}
     </SettingsSection>
   );
@@ -143,7 +143,7 @@ const MinLeadEditor: React.FC = () => {
   const save = async () => {
     setError(null);
     try { await m.setMinLead.mutateAsync(Number(shown)); setValue(null); toast(t('settings.minLeadSaved', 'Earliest day saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
   };
   const pageSave = useSettingsSaveEntry({ dirty: value !== null, invalid: lead.isError || !valid, busy: m.setMinLead.isPending, save, reset: () => { setValue(null); setError(null); } });
   return (
@@ -154,7 +154,7 @@ const MinLeadEditor: React.FC = () => {
       </>}>
       {!lead.isError && <SettingRow label={t('settings.minLeadDays', 'Days ahead')}>
         <TextField label={t('settings.minLeadDays', 'Days ahead')} hideLabel type="number" value={shown} onChange={setValue} />
-        {!pageSave && <Button variant="primary" disabled={value === null || !valid} loading={m.setMinLead.isPending} onClick={() => void save()}>{t('settings.saveMinLead', 'Save earliest day')}</Button>}
+        {!pageSave && <Button variant="primary" disabled={value === null || !valid} loading={m.setMinLead.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveMinLead', 'Save earliest day')}</Button>}
       </SettingRow>}
     </SettingsSection>
   );
@@ -200,6 +200,7 @@ const DeliveryNoteEditor: React.FC = () => {
       toast(t('settings.deliveryNoteSaved', 'Delivery note settings saved'), undefined, 'success');
     } catch (err) {
       setError(refusal(err));
+      throw err;
     }
   };
 
@@ -253,7 +254,7 @@ const DeliveryNoteEditor: React.FC = () => {
                 variant="primary"
                 disabled={!dirty || !valid}
                 loading={m.setDeliveryNoteSettings.isPending}
-                onClick={() => void save()}
+                onClick={() => { void save().catch(() => undefined); }}
                 data-testid="save-delivery-note-settings-button"
               >
                 {t('settings.saveDeliveryNote', 'Save delivery note settings')}
@@ -282,6 +283,8 @@ const StandInEditor: React.FC = () => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pendingRevokes, setPendingRevokes] = useState<string[]>([]);
+  const [savedRevokes, setSavedRevokes] = useState<string[]>([]);
   const people = (users ?? []).filter((u) => u.status === 'active')
     .map((u) => personOption({ id: u.id, name: u.full_name, email: u.email }, t('settings.unnamedPerson', 'Unnamed person')));
   // #3404: a stand-in or delegator whom HR marked as left keeps their row, their name marked inactive.
@@ -294,13 +297,27 @@ const StandInEditor: React.FC = () => {
   const add = async () => {
     setError(null);
     try { await m.setStandIn.mutateAsync({ delegatorId: delegator, standInId: standIn, startsOn: from, endsOn: to }); setStandIn(''); setFrom(''); setTo(''); toast(t('settings.standInSaved', 'Stand-in saved'), undefined, 'success'); }
-    catch (err) { setError(refusal(err)); }
+    catch (err) { setError(refusal(err)); throw err; }
   };
-  const revoke = async (id: string) => {
-    setError(null);
-    try { await m.revokeStandIn.mutateAsync(id); } catch (err) { setError(refusal(err)); }
-  };
-  const live = (standIns.data ?? []).filter((s) => !s.revokedAt);
+  const adding = Boolean(standIn || from || to);
+  useSettingsSaveEntry(adding ? { dirty: true, invalid: !may_ || !standIn || !from || !to, busy: m.setStandIn.isPending,
+    save: add, reset: () => { setStandIn(''); setFrom(''); setTo(''); setError(null); } } : null);
+  useSettingsSaveEntry(pendingRevokes.length ? { dirty: true, busy: m.revokeStandIn.isPending,
+    save: async () => {
+      setError(null);
+      let failed = false;
+      for (const id of pendingRevokes) {
+        try {
+          await m.revokeStandIn.mutateAsync(id);
+          setPendingRevokes((current) => current.filter((item) => item !== id));
+          setSavedRevokes((current) => [...current, id]);
+        } catch (err) { setError(refusal(err)); failed = true; }
+      }
+      if (failed) throw new Error('Stand-in changes failed');
+    },
+    reset: () => { setPendingRevokes([]); setError(null); },
+  } : null);
+  const live = (standIns.data ?? []).filter((s) => !s.revokedAt && !savedRevokes.includes(s.id));
   return (
     <SettingsSection id="stand-ins" title={t('settings.standIn', 'Stand-ins')} description={t('settings.standInSub', 'Someone who can approve in your place for a date range. One hop only: a stand-in cannot hand it on.')}
       notice={standIns.isError && <ListState variant="error" title={t('settings.standInError', "Couldn't load stand-ins")} onRetry={() => void standIns.refetch()} />}>
@@ -311,7 +328,7 @@ const StandInEditor: React.FC = () => {
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2" data-testid="stand-in-row">
               <span>{t('settings.standInRow', '{{standIn}} for {{delegator}}, {{from}} to {{to}}', { standIn: displayName(s.standInId), delegator: displayName(s.delegatorId), from: formatDay(s.startsOn), to: formatDay(s.endsOn) })}</span>
               {may('manage', 'standIn', { record: { delegator_id: s.delegatorId }, currentUserId: currentUser?.id }) &&
-                <Button variant="ghost" size="sm" onClick={() => void revoke(s.id)}>{t('settings.revoke', 'End')}</Button>}
+                <Button variant="ghost" size="sm" onClick={() => setPendingRevokes((ids) => ids.includes(s.id) ? ids.filter((id) => id !== s.id) : [...ids, s.id])}>{pendingRevokes.includes(s.id) ? t('settings.restoreStandIn', 'Undo end') : t('settings.revoke', 'End')}</Button>}
             </li>
           ))}
         </ul>
@@ -326,7 +343,6 @@ const StandInEditor: React.FC = () => {
             placeholder={t('settings.chooseStandIn', 'Choose a colleague')} noun="person" />
           <DateField label={t('settings.from', 'From')} required value={from} onChange={setFrom} fullWidth />
           <DateField label={t('settings.to', 'To')} required value={to} min={from || undefined} onChange={setTo} fullWidth />
-          <span><Button variant="primary" disabled={!may_ || !standIn || !from || !to} loading={m.setStandIn.isPending} onClick={() => void add()}>{t('settings.addStandIn', 'Add stand-in')}</Button></span>
         </div>
       </SettingRow>
     </SettingsSection>

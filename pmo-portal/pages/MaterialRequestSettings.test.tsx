@@ -7,6 +7,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
   revoke: vi.fn(),
+  cutoff: vi.fn(),
   setDeliveryNoteSettings: vi.fn().mockResolvedValue(undefined),
   role: 'Engineer',
   dnSettings: { data: { enabled: false, signatureBlocks: ['Dispatched by', 'Delivered by', 'Received by'] }, isPending: false, isError: false, refetch: vi.fn() },
@@ -25,7 +26,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useStandIns: () => ({ ...ok, data: h.standIns }),
   useUsageInstalledSource: () => ({ data: 'site_reports', refetch: vi.fn() }),
   useMaterialRequestMutations: () => ({
-    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: vi.fn(), isPending: false }, setMinLead: { mutateAsync: vi.fn(), isPending: false },
+    setChain: { mutateAsync: vi.fn(), isPending: false }, setCutoff: { mutateAsync: h.cutoff, isPending: false }, setMinLead: { mutateAsync: vi.fn(), isPending: false },
     setDeliveryNoteSettings: { mutateAsync: h.setDeliveryNoteSettings, isPending: false },
     setStandIn: { mutateAsync: vi.fn(), isPending: false }, revokeStandIn: { mutateAsync: h.revoke },
   }),
@@ -46,6 +47,8 @@ describe('material request approval settings', () => {
     h.revoke.mockRejectedValueOnce(new Error('MRQ_STAND_IN: no'));
     render(<MemoryRouter initialEntries={['/?section=stand-ins']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(h.revoke).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/stand-in is not allowed/)).toBeInTheDocument();
   });
 
@@ -63,6 +66,20 @@ describe('material request approval settings', () => {
     expect(screen.getByRole('heading', { name: 'Daily cut-off' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Time$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('retains a failed cut-off and saves it on retry', async () => {
+    h.role = 'Admin';
+    h.cutoff.mockReset().mockRejectedValueOnce(new Error('failure')).mockResolvedValueOnce(undefined);
+    render(<MemoryRouter initialEntries={['/?section=cutoff']}><ToastProvider><MaterialRequestSettingsPage /></ToastProvider></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText('Time'), '15:30');
+    expect(h.cutoff).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Time')).toHaveValue('15:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.cutoff).toHaveBeenCalledTimes(2);
+    expect(h.cutoff).toHaveBeenLastCalledWith('15:30');
   });
 
   it('#3098 an Admin sees the earliest request day; a non-Admin does not', () => {
