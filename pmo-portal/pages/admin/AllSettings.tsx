@@ -41,7 +41,7 @@ const Row: React.FC<{ settingKey: OrgSettingKey; name: string; summary: string }
   return (
     <li className="flex min-h-11 flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
       <div className="min-w-0 flex-1 basis-64">
-        <Link to={settingKey === 'setupWorkflows' ? '/administration/setup-workflows' : settingKey === 'purchaseTypes' ? '/administration/purchase-types' : settingKey === 'materialRequests' ? '/administration/material-requests' : entry.route} className="font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline">{name}</Link>
+        <Link to={entry.route} className="font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline">{name}</Link>
         <p className="text-control text-muted-foreground">{summary}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3 text-control text-muted-foreground">
