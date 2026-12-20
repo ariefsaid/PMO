@@ -25,7 +25,7 @@ const range = (r: LeaveRequestRow) => (r.start_date === r.end_date ? formatDay(r
  * reason, who decides or decided, the decision note and the actions. `decide` lists requests waiting on the viewer: Approve and
  * Reject sit on the row. The actions are those the database says the viewer may take (`can_decide`, `is_mine`). UX only: the RPC decides.
  */
-export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void } }> = ({ rows, tableId, decide: deciding = false, emptyAction }) => {
+export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: string; decide?: boolean; emptyAction?: { label: string; onClick: () => void }; onDecided?: () => string | void }> = ({ rows, tableId, decide: deciding = false, emptyAction, onDecided }) => {
   const { t } = useTranslation('crews');
   const writeError = useLeaveErrorText();
   const { toast } = useToast();
@@ -40,9 +40,9 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const open = rows.find((r) => r.id === openId) ?? null;
-  const run = async (fn: () => Promise<unknown>, done: string) => {
+  const run = async (fn: () => Promise<unknown>, done: string, decided?: LeaveRequestRow) => {
     setProblem(null);
-    try { await fn(); toast(done, undefined, 'success'); } catch (err) { setProblem(writeError(err)); }
+    try { await fn(); const next = decided ? onDecided?.() : undefined; const detail = decided ? [decided.person_name, decided.type_name, next ? t('crews:leave.nextItem', 'Next: {{title}}', { title: next }) : null].filter(Boolean).join(' · ') : undefined; toast(done, detail, 'success'); } catch (err) { setProblem(writeError(err)); }
   };
   const statusLabel: Record<LeaveRequestRow['status'], string> = {
     Pending: t('crews:leave.status.pending', 'Pending'), Approved: t('crews:leave.status.approved', 'Approved'),
@@ -50,7 +50,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   };
   const mayDecide = (r: LeaveRequestRow) => r.can_decide && canDecide;
   const mayCancel = (r: LeaveRequestRow) => r.is_mine && r.status === 'Pending' && canCancel;
-  const approve = (r: LeaveRequestRow) => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:leave.approved', 'Leave approved'));
+  const approve = (r: LeaveRequestRow) => void run(() => decide.mutateAsync({ id: r.id, decision: 'Approved', note: null }), t('crews:leave.approved', 'Leave approved'), r);
   const cancelRequest = (r: LeaveRequestRow) => void run(() => cancel.mutateAsync(r.id), t('crews:leave.cancelled', 'Request cancelled'));
   // Who the request is with: the deciders while pending, the decider once decided.
   const decider = (r: LeaveRequestRow) => {
@@ -125,7 +125,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
           const r = rejecting;
           setRejecting(null);
           setOpenId(null);
-          if (r) void run(() => decide.mutateAsync({ id: r.id, decision: 'Rejected', note }), t('crews:leave.rejected', 'Leave rejected'));
+          if (r) void run(() => decide.mutateAsync({ id: r.id, decision: 'Rejected', note }), t('crews:leave.rejected', 'Leave rejected'), r);
         }} />
     </>
   );

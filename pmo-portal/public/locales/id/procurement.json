@@ -364,6 +364,10 @@
     "selectionDescription": "Penawaran yang dipilih menetapkan nilai pengadaan dan supplier. Jika melebihi jumlah yang disetujui, pengadaan akan kembali untuk persetujuan."
   },
   "approvalRow": {
+    "nextItem": "Berikutnya: {{title}}",
+    "attachments": "Lampiran",
+    "decisionFor": "Putusan untuk {{title}}",
+    "ownRequest": "Anda yang mengajukan permintaan ini. Pengguna lain yang menyetujuinya.",
     "evidenceNotLoaded": "Bukti belum dimuat.",
     "approve": "Setujui",
     "unknownRequester": "Pemohon tidak diketahui",

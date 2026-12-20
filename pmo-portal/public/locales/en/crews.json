@@ -194,6 +194,7 @@
     "whoLends": "Only people who manage crews (administrator, executive, project manager) can lend a worker. Ask one of them."
   },
   "leave": {
+    "nextItem": "Next: {{title}}",
     "countLine": "{{count}} leave requests",
     "noTypesToChoose": "No leave types yet. An Admin adds them under Leave settings.",
     "addType": "Add type",

@@ -10,7 +10,8 @@ import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
-import { SalesInvoiceApprovalRow } from './SalesInvoiceApprovalRow';
+import { SalesInvoiceApprovalRow, SalesInvoiceApprovalPreview } from './SalesInvoiceApprovalRow';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
@@ -21,7 +22,7 @@ import { matchesApprovalSearch } from './approvalSearch';
  * invoice before Approve (I-1); Approve stays behind a confirm. Hidden when none, when the viewer cannot approve, or once
  * an ERP owns revenue; a failed read says so rather than showing a false "nothing".
  */
-export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string }> = ({ selectedInvoiceId }) => {
+export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string; onDecided?: () => string | void }> = ({ selectedInvoiceId, onDecided }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { rows, isPending, isError, refetch } = useInvoicesAwaitingViewer();
@@ -54,7 +55,9 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string 
     try {
       await submitInvoice.mutateAsync({ siId: target.id, intent: intents.intentFor(key) });
       intents.release(key);
-      toast(t('financeCopy.invoiceApproved', 'Invoice approved'), target.customer_name ?? target.id, 'success');
+      const nextTitle = onDecided?.();
+      const name = target.customer_name ?? target.id;
+      toast(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name, 'success');
       setTarget(null);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err, nativeRevenueHeadlines(t));
@@ -73,7 +76,12 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string 
         <ul className="divide-y divide-border">
           {visibleRows.map((inv) => (
             <li key={inv.id}>
-              <SalesInvoiceApprovalRow inv={inv} onApprove={setTarget} />
+              {selectedInvoiceId ? <div className="space-y-3 p-4">
+                <SalesInvoiceApprovalPreview inv={inv} />
+                <div className="sticky bottom-0 flex justify-end border-t border-border bg-background py-3">
+                  <Button variant="primary" onClick={() => setTarget(inv)}>{t('financeCopy.approve', 'Approve')}</Button>
+                </div>
+              </div> : <SalesInvoiceApprovalRow inv={inv} onApprove={setTarget} />}
             </li>
           ))}
         </ul>

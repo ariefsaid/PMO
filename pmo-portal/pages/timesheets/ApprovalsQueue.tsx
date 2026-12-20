@@ -86,7 +86,7 @@ type PendingApproval = { kind: 'approve' | 'return'; id: string; name: string };
  * Each component keeps its OWN instance (independent `pending` slot and current loading behavior);
  * the flow itself — the confirm copy, the mutation choice, the success/error toasts — exists once.
  */
-function useApprovalDecision() {
+function useApprovalDecision(onDecided?: () => string | void) {
   const { t } = useTranslation(['common', 'timesheets']);
   const { approve, reject } = useTimesheetMutations();
   const { toast } = useToast();
@@ -117,7 +117,8 @@ function useApprovalDecision() {
         pending.kind === 'return' ? { id: pending.id, notes: reason } : { id: pending.id },
       );
       setPending(null);
-      toast(okHeadline, okDetail, 'success');
+      const nextTitle = onDecided?.();
+      toast(okHeadline, nextTitle ? `${okDetail}. ${t('timesheets:approvalQueue.nextItem', 'Next: {{title}}', { title: nextTitle })}` : okDetail, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setDecisionError(detail ? joinSentences(headline, detail) : headline);
@@ -174,15 +175,19 @@ export interface TimesheetApprovalPreviewProps {
   sheet: TimesheetAwaitingApproval;
   surface?: 'panel' | 'inline';
   eligibleFromQueue?: boolean;
+  onDecided?: () => string | void;
+  viewerId?: string;
 }
 
 export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> = ({
   sheet,
   surface = 'panel',
   eligibleFromQueue = false,
+  onDecided,
+  viewerId,
 }) => {
   const { t } = useTranslation(['common', 'timesheets']);
-  const decision = useApprovalDecision();
+  const decision = useApprovalDecision(onDecided);
   const { approve, reject } = decision;
   const may = usePermission();
   const isApprover = eligibleFromQueue || may('transition', 'approval');
@@ -191,6 +196,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
   const name = sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown');
   const { days, rows } = buildGrid(sheet, t);
   const isInline = surface === 'inline';
+  const ownSheet = Boolean(viewerId && sheet.user_id === viewerId);
 
   // OE08R01-002 — the approve/return buttons are built once; the panel and inline wrappers
   // below place the SAME element, preserving each surface's styles.
@@ -202,6 +208,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
           size="sm"
           onClick={() => decision.request('return', sheet.id, name)}
           loading={reject.isPending}
+          disabled={ownSheet}
         >
           {t('timesheets:approvalQueue.return', 'Return')}
         </Button>
@@ -212,6 +219,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
           size="sm"
           onClick={() => decision.request('approve', sheet.id, name)}
           loading={approve.isPending}
+          disabled={ownSheet}
         >
           <Icon name="check" />
           {t('timesheets:approvalQueue.approve', 'Approve')}
@@ -224,6 +232,7 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
   return (
     <>
       <div className={isInline ? 'space-y-2.5' : 'flex h-full flex-col'}>
+        {ownSheet && <p role="status" className="text-control text-muted-foreground">{t('timesheets:approvalQueue.ownSheet', 'You submitted this timesheet. Another user must approve it.')}</p>}
         <div className={isInline ? undefined : 'border-b border-border pb-4'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
@@ -234,9 +243,6 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
               </div>
               <h2 className="text-lg font-semibold tracking-[-0.01em]">{name}</h2>
             </div>
-            {!isInline && hasDecisionActions && (
-              <div className="flex flex-wrap items-center justify-end gap-2">{actionButtons}</div>
-            )}
           </div>
         </div>
 
@@ -248,8 +254,8 @@ export const TimesheetApprovalPreview: React.FC<TimesheetApprovalPreviewProps> =
           )}
         </div>
 
-        {isInline && hasDecisionActions && (
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{actionButtons}</div>
+        {hasDecisionActions && (
+          <div role="group" aria-label={t('timesheets:approvalQueue.decisionFor', 'Decision for {{name}}', { name })} className="sticky bottom-0 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">{actionButtons}</div>
         )}
       </div>
 

@@ -72,6 +72,7 @@ export interface DecisionSupportPanelProps {
   flush?: boolean;
   /** Record page only: the decision's own facts and note, placed under the decision figure (or at the end in other states). */
   aside?: React.ReactNode;
+  onEvidenceStateChange?: (state: 'ready' | 'loading' | 'error') => void;
 }
 
 /** The panel's frame: a card on its own, or a bare block inside the record header's band (the page draws its rule or surface). */
@@ -92,6 +93,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   bare = false,
   flush = false,
   aside = null,
+  onEvidenceStateChange,
 }) => {
   const { t } = useTranslation('procurement');
   // Committed and Reserved sum every request on the project. A role that reads only the requests it
@@ -109,6 +111,10 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   const reservedQ = useProjectReservedSpend(scopedProjectId);
   // The project header's reading: Budget used, and the spending behind Left after this purchase.
   const positions = useProjectBudgetPositions(scopedProjectId ? [scopedProjectId] : []);
+  const isPending = budget.isPending || committed.isPending || reservedQ.isPending || positions.isPending || committed.ownershipPending;
+  const isError = budget.isError || committed.isError || reservedQ.isError;
+  const evidenceState = !scopedProjectId ? 'ready' : isPending ? 'loading' : (isError || positions.isError) ? 'error' : 'ready';
+  React.useEffect(() => { onEvidenceStateChange?.(evidenceState); }, [onEvidenceStateChange, evidenceState]);
 
   // Bail out — no project linked (takes precedence over the status gate, FR-RB-020),
   // or a viewer whose purchasing read is limited to their own requests.
@@ -166,8 +172,6 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   ) : null;
 
   // The decision figure needs the reading and who owns purchasing, so the panel waits for both rather than flash "not known".
-  const isPending = budget.isPending || committed.isPending || reservedQ.isPending || positions.isPending || committed.ownershipPending;
-  const isError = budget.isError || committed.isError || reservedQ.isError;
   // Keep the decision controls mounted as the budget reads settle or fail: an approver may already be typing.
   const decision = aside && <div key="decision" className={bare ? 'mt-6 border-t border-warning/25 pt-4' : undefined}>{aside}</div>;
 

@@ -3,6 +3,9 @@
   "weekProjectCount_one": "{{count}} project",
   "submitWeek": "Submit week",
   "approvalQueue": {
+    "nextItem": "Next: {{title}}",
+    "decisionFor": "Decision for {{name}}",
+    "ownSheet": "You submitted this timesheet. Another user must approve it.",
     "navLink": "Timesheet approvals",
     "navLinkAwaiting": "Timesheet approvals · {{n}} awaiting",
     "unknownProject": "Unknown Project",

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -50,7 +50,7 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
-  DecisionSupportPanel: () => <div data-testid="decision-support">Budget</div>,
+  DecisionSupportPanel: ({ onEvidenceStateChange }: { onEvidenceStateChange?: (value: 'ready') => void }) => { React.useEffect(() => { onEvidenceStateChange?.('ready'); }, [onEvidenceStateChange]); return <div data-testid="decision-support">Budget</div>; },
 }));
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   useTimesheetsAwaitingApproval: () => state.ts,
@@ -69,7 +69,11 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
     confirm: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimsAwaitingDecision: () => state.expense }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({
+  useExpenseClaimsAwaitingDecision: () => state.expense,
+  useExpenseClaimLines: () => ({ data: [], isPending: false, isError: false }),
+  useExpenseClaimMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false }, recordReturn: { mutateAsync: vi.fn(), isPending: false } }),
+}));
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
   useExpenseReceipts: () => ({ list: { data: [], isPending: false, isError: false }, download: vi.fn() }),
 }));
@@ -737,8 +741,9 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     // BAST isolation
     const v3 = renderApprovals('/approvals?scope=work_order_acceptance', 1440);
     await userEvent.click(screen.getByRole('button', { name: /final/i }));
-    expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link')).toHaveAttribute('href', '/work-orders/wo-222');
-    expect(within(screen.getByTestId('approvals-preview-region')).getAllByRole('link')).toHaveLength(1);
+    const acceptanceLinks = within(screen.getByTestId('approvals-preview-region')).getAllByRole('link');
+    expect(acceptanceLinks).toHaveLength(2);
+    expect(acceptanceLinks.every((link) => link.getAttribute('href') === '/work-orders/wo-222')).toBe(true);
     v3.unmount();
 
     // Database-listed kind isolation
@@ -807,4 +812,54 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     renderApprovals('/approvals?scope=daily_report&page=2', 1440);
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
   });
+});
+
+it('opens the evidence immediately after the selected row on a phone', async () => {
+  state.proc.data = [makeProc('first', 'First purchase', '2026-11-10T08:00:00Z', 100), makeProc('second', 'Second purchase', '2026-11-11T08:00:00Z', 200)];
+  renderApprovals('/approvals?scope=procurement', 390);
+  const queue = screen.getByTestId('approvals-queue-list');
+  await userEvent.click(within(queue).getByRole('button', { name: /First purchase/i }));
+  const preview = screen.getByTestId('approvals-preview-region');
+  const first = within(queue).getByRole('button', { name: /First purchase/i });
+  const second = within(queue).getByRole('button', { name: /Second purchase/i });
+  expect(first.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(preview.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('shows waiting age inside the selected evidence pane', () => {
+  state.proc.data = [makeProc('age', 'Age purchase', '2026-01-01T08:00:00Z', 100)];
+  renderApprovals('/approvals?scope=procurement');
+  expect(within(screen.getByTestId('approvals-preview-region')).getByTestId('decision-evidence-age')).toHaveTextContent(/days?/i);
+});
+
+it('places record-only decisions in an open-record bar', async () => {
+  state.database.data = [{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'Site report', createdAt: '2026-11-15T08:00:00Z' }];
+  renderApprovals('/approvals');
+  await userEvent.click(screen.getByRole('button', { name: /Site report/i }));
+  expect(within(screen.getByTestId('approvals-preview-region')).getByRole('link', { name: /open record/i })).toHaveAttribute('href', '/site-reports/d1');
+});
+
+it('disables the material record action when its evidence fails to load', async () => {
+  state.material.data = [{ requestId: 'm1', stepPosition: 1, role: 'Project Manager', label: 'Check', actingFor: null, submittedAt: '2026-11-11T08:00:00Z' }];
+  state.materialHeadersError = true;
+  renderApprovals('/approvals?scope=material');
+  const queue = screen.getByTestId('approvals-queue-region');
+  const rows = within(queue).getAllByRole('button');
+  const row = rows.find((candidate) => candidate.getAttribute('aria-pressed') !== null);
+  expect(row).toBeDefined();
+  await userEvent.click(row!);
+  const preview = screen.getByTestId('approvals-preview-region');
+  expect(within(preview).getByRole('button', { name: /open record/i })).toBeDisabled();
+  expect(within(preview).getByText(/evidence has not loaded/i)).toBeInTheDocument();
+});
+
+it('closes an expense decision dialog when selection changes to another claim', async () => {
+  state.expense.data = ['1', '2'].map((id) => ({ claim: { id: `ex${id}`, claim_number: `EXP-${id}`, title: `Claim ${id}`, kind: 'claim', amount: 10, currency: 'USD', status: 'Submitted', claimant_id: 'other', created_at: `2026-11-1${id}T08:00:00Z`, claimant: { full_name: 'Requester' } }, route: null }));
+  renderApprovals('/approvals?scope=expense');
+  await userEvent.click(screen.getByRole('button', { name: /Claim 1/ }));
+  const nextRow = screen.getByRole('button', { name: /Claim 2/ });
+  await userEvent.click(within(screen.getByTestId('approvals-preview-region')).getByRole('button', { name: /^reject$/i }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(nextRow);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });

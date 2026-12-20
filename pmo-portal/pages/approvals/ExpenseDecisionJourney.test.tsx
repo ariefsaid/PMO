@@ -1,0 +1,34 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+const h = vi.hoisted(() => ({ transition: vi.fn(), toast: vi.fn() }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimMutations: () => ({ transition: { mutateAsync: h.transition, isPending: false }, recordReturn: { mutateAsync: vi.fn(), isPending: false } }) }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => false }));
+vi.mock('@/src/components/blocks/Toast', () => ({ useToast: () => ({ toast: h.toast }) }));
+import { ExpenseDecisionBar } from '../expenses/ExpenseDecisionBar';
+const claim = { id: 'claim-1', claim_number: 'EXP-1', title: 'Taxi', amount: 42, currency: 'USD', kind: 'claim', advance_id: null } as never;
+beforeEach(() => { h.transition.mockReset(); h.toast.mockReset(); });
+it('rejects with a reason and advances only after the existing transition succeeds', async () => {
+  h.transition.mockResolvedValue(undefined);
+  const onDecided = vi.fn(() => 'Next purchase');
+  render(<ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} onDecided={onDecided} />);
+  await userEvent.click(screen.getByRole('button', { name: /^reject$/i }));
+  const dialog = screen.getByRole('alertdialog');
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Please attach the receipt');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^reject$/i }));
+  expect(h.transition).toHaveBeenCalledWith({ id: 'claim-1', to: 'Rejected', notes: 'Please attach the receipt' });
+  expect(onDecided).toHaveBeenCalledOnce();
+  expect(h.toast).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Next purchase'), 'success');
+});
+it('keeps the rejection dialog open and does not advance when the transition fails', async () => {
+  h.transition.mockRejectedValue(new Error('Failed'));
+  const onDecided = vi.fn();
+  render(<ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} onDecided={onDecided} />);
+  await userEvent.click(screen.getByRole('button', { name: /^reject$/i }));
+  const dialog = screen.getByRole('alertdialog');
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Please attach the receipt');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^reject$/i }));
+  expect(onDecided).not.toHaveBeenCalled();
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+});

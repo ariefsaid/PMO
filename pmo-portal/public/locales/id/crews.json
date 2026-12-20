@@ -194,6 +194,7 @@
     "whoLends": "Hanya pengelola regu (administrator, eksekutif, manajer proyek) yang bisa meminjamkan pekerja. Hubungi salah satunya."
   },
   "leave": {
+    "nextItem": "Berikutnya: {{title}}",
     "countLine": "{{count}} permintaan cuti",
     "noTypesToChoose": "Belum ada jenis cuti. Admin menambahkannya di Pengaturan cuti.",
     "addType": "Tambah jenis",

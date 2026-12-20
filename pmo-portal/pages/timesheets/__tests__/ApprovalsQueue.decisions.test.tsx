@@ -229,3 +229,26 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
     expect(within(await screen.findByRole('dialog')).getByRole('alert')).toHaveTextContent("You don't have permission to do that.");
   });
 });
+
+it('blocks approval and explains when a submitted week belongs to the viewer', () => {
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={{ ...sheet, user_id: 'me' }} viewerId="me" />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(screen.getByText(/another user must approve/i)).toBeInTheDocument();
+});
+
+it('places the timesheet decision bar after its hours evidence', () => {
+  renderPreview('panel');
+  const bar = screen.getByRole('group', { name: /decision for dana report/i });
+  expect(within(bar).getByRole('button', { name: /^approve$/i })).toBeEnabled();
+});
+
+it('names the next item in the success message', async () => {
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={sheet} onDecided={() => 'Next purchase'} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^approve$/i }));
+  expect(await findToastAnnouncement('status', /next: next purchase/i)).toBeInTheDocument();
+});

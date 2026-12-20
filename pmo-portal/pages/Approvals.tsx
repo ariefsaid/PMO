@@ -1,11 +1,12 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
-import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPITileError } from '@/src/components/blocks/figures/KPITile';
 import { usePermission } from '@/src/auth/usePermission';
@@ -19,7 +20,7 @@ import { TimesheetApprovalPreview } from './timesheets/ApprovalsQueue';
 import { TimesheetBulkConfirm, TimesheetBulkSelect, TimesheetBulkToolbar, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
 import { ProcurementBulkConfirm, ProcurementBulkSelect, ProcurementBulkToolbar } from './approvals/ProcurementBulkApprove';
 import { useProcurementBulkApprove } from './approvals/useProcurementBulkApprove';
-import { ExpenseClaimApprovalSection } from './approvals/ExpenseClaimApprovalSection';
+import { ExpenseQueuePreview } from './approvals/ExpenseQueuePreview';
 import { LeaveApprovalSection } from './approvals/LeaveApprovalSection';
 import { MedicalReleaseSection } from './approvals/MedicalReleaseSection';
 import { ImprestApprovalSection } from './approvals/ImprestApprovalSection';
@@ -28,6 +29,7 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { nextDecisionItem } from './approvals/decisionNext';
 import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
 import {
   DECISION_QUEUE_PAGE_SIZE,
@@ -48,7 +50,7 @@ import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind 
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
-import { ROW_RETURN_MAX_AGE_MS, useRowReturn } from '@/src/hooks/useRowReturn';
+import { ROW_RETURN_MAX_AGE_MS, useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
@@ -211,6 +213,7 @@ const ApprovalsPageBody: React.FC = () => {
   const may = usePermission();
   const navigate = useNavigate();
   const location = useLocation();
+  const returnState = useRowReturnState();
   const { currentUser } = useAuth();
   const selfId = currentUser?.id;
   const orgId = currentUser?.org_id;
@@ -719,7 +722,6 @@ const ApprovalsPageBody: React.FC = () => {
     pendingRestoreKeyRef.current = null;
     pendingFocusKeyRef.current = null;
     setSelectedKey(key);
-    if (!isLargeScreen) document.getElementById('approvals-preview')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
 
@@ -906,28 +908,39 @@ const ApprovalsPageBody: React.FC = () => {
     });
   };
 
+  const advanceAfterDecision = (item: DecisionQueueItem) => {
+    const next = nextDecisionItem(filteredQueueItems.map((entry) => entry.key), item.key, DECISION_QUEUE_PAGE_SIZE);
+    if (!next) { setSelectedKey(null); return; }
+    pendingRestoreKeyRef.current = next.key;
+    setSelectedKey(next.key);
+    if (next.page !== urlPage) setPage(next.page);
+    return filteredQueueItems.find((entry) => entry.key === next.key)?.title;
+  };
+
   const renderPreviewItem = (item: DecisionQueueItem) => {
     switch (item.payload.kind) {
       case 'procurement':
         return (
           <ProcurementApprovalPreview
+            key={item.key}
             row={item.payload.row}
             surface="panel"
+            onDecided={() => advanceAfterDecision(item)}
             onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
           />
         );
       case 'timesheets':
-        return <TimesheetApprovalPreview sheet={item.payload.row} surface="panel" eligibleFromQueue />;
+        return <TimesheetApprovalPreview key={item.key} sheet={item.payload.row} surface="panel" eligibleFromQueue viewerId={selfId} onDecided={() => advanceAfterDecision(item)} />;
       case 'expense':
-        return <ExpenseClaimApprovalSection selectedClaimId={item.payload.row.claim.id} />;
+        return <ExpenseQueuePreview key={item.key} row={item.payload.row} onDecided={() => advanceAfterDecision(item)} />;
       case 'invoice':
-        return <SalesInvoiceApprovalSection selectedInvoiceId={item.payload.row.id} />;
+        return <SalesInvoiceApprovalSection key={item.key} selectedInvoiceId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'material':
         return <MaterialRequestApprovalSection selectedRequestId={item.payload.row.requestId} />;
       case 'imprest':
         return <ImprestApprovalSection selectedItemKey={item.key.replace(/^imprest:/, '')} />;
       case 'leave':
-        return <LeaveApprovalSection selectedLeaveId={item.payload.row.id} />;
+        return <LeaveApprovalSection key={item.key} selectedLeaveId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'work_order_acceptance':
         return <WorkOrderAcceptanceSection entries={decisionEntries} selectedAcceptanceId={item.payload.row.id} />;
       default:
@@ -940,6 +953,33 @@ const ApprovalsPageBody: React.FC = () => {
         );
     }
   };
+
+
+  const materialEvidenceBlocked = selectedItem?.payload.kind === 'material' && (
+    materialHeadersPending || materialHeadersError || !materialHeadersById.has(selectedItem.payload.row.requestId)
+  );
+  const previewRegion = (
+    <Card variant="bare" role="region" aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
+      id="approvals-preview" data-return-row={selectedItem?.key} data-testid="approvals-preview-region"
+      onClickCapture={handlePreviewClickCapture} className="min-w-0 max-lg:px-4 max-lg:pb-4">
+      {selectedItem && <p data-testid="decision-evidence-age" className="text-control text-muted-foreground">
+        {selectedItem.ageDays === null ? '—' : selectedItem.ageDays === 0 ? t('approvalInbox:row.today', 'Today') : t('approvalInbox:row.waitingDays', { count: selectedItem.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' })}
+      </p>}
+      {selectedItem ? renderPreviewItem(selectedItem) : previewFallback ?? (
+        <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
+      )}
+      {selectedItem?.href && !['procurement', 'timesheets', 'expense', 'invoice', 'leave'].includes(selectedItem.kind) && (
+        <div className="sticky bottom-0 flex justify-end border-t border-border bg-background py-3">
+          {materialEvidenceBlocked ? <div className="flex flex-col items-end gap-2">
+            {!materialHeadersPending && <p role="status" className="text-control text-muted-foreground">{t('procurement:approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
+            <Button variant="primary" size="sm" disabled>{t('approvalInbox:openRecord', 'Open record')}</Button>
+          </div> : <Link data-return-open="record" to={selectedItem.href} state={returnState} className={buttonClasses('primary', 'sm')}>
+            {t('approvalInbox:openRecord', 'Open record')}
+          </Link>}
+        </div>
+      )}
+    </Card>
+  );
 
   return (
     <ApprovalSearchProvider value={search}>
@@ -1064,15 +1104,17 @@ const ApprovalsPageBody: React.FC = () => {
                       )}
                       <div className="space-y-1.5" data-testid="approvals-queue-list">
                         {visibleQueueItems.map((item, index) => (
-                          <DecisionQueueRow
-                            key={item.key}
-                            item={item}
+                          <React.Fragment key={item.key}>
+                            <DecisionQueueRow
+                              item={item}
                             selected={selectedKey === item.key}
                             onSelect={() => pickItem(item.key)}
                             emphasizeWait={paginatedQueue.page === 1 && index === 0}
                             bulk={timesheetBulk}
                             procurementBulk={procurementBulk}
                           />
+                            {!isLargeScreen && selectedKey === item.key && previewRegion}
+                          </React.Fragment>
                         ))}
                       </div>
                       {activeScopePending && (
@@ -1106,38 +1148,7 @@ const ApprovalsPageBody: React.FC = () => {
                   ) : null}
                 </Card>
 
-                <Card
-                  variant="bare"
-                  role="region"
-                  aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
-                  id="approvals-preview"
-                  data-return-row={selectedItem?.key}
-                  data-testid="approvals-preview-region"
-                  onClickCapture={handlePreviewClickCapture}
-                  className="min-w-0 max-lg:px-4 max-lg:pb-4"
-                >
-                  {selectedItem && (
-                    <Button
-                      variant="outline"
-                      className="mb-3 lg:hidden"
-                      onClick={() => {
-                        setSelectedKey(null);
-                        document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView();
-                      }}
-                    >
-                      {t('ui:back', 'Back')}
-                    </Button>
-                  )}
-                  {selectedItem ? (
-                    renderPreviewItem(selectedItem)
-                  ) : (
-                    previewFallback ?? (
-                      <p className="text-sm text-muted-foreground">
-                        {t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}
-                      </p>
-                    )
-                  )}
-                </Card>
+                {isLargeScreen && previewRegion}
               </div>
             )}
 

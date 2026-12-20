@@ -1,4 +1,6 @@
 {
+  "openRecord": "Buka catatan",
+  "nextItem": "Berikutnya: {{title}}",
   "countLine": "{{count}} persetujuan menunggu",
   "countLine_one": "{{count}} persetujuan menunggu",
   "waitingCountLabel": "Menunggu keputusan Anda",

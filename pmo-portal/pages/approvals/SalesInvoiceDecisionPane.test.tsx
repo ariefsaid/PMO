@@ -1,0 +1,21 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+const submit = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({ useInvoicesAwaitingViewer: () => ({ rows: [{ id: 'inv1', customer_name: 'Customer' }], isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useInvoiceProjectOptions: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useRevenue', () => ({ useRevenueMutations: () => ({ submitInvoice: { mutateAsync: submit, isPending: false } }) }));
+vi.mock('@/src/hooks/useCommandIntent', () => ({ useCommandIntentMap: () => ({ intentFor: () => 'intent', release: vi.fn() }) }));
+vi.mock('@/src/components/blocks/Toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('./SalesInvoiceApprovalRow', () => ({ SalesInvoiceApprovalRow: () => null, SalesInvoiceApprovalPreview: () => <div>Invoice evidence</div> }));
+import { SalesInvoiceApprovalSection } from './SalesInvoiceApprovalSection';
+it('opens invoice evidence with its existing approval action and advances after success', async () => {
+  const onDecided = vi.fn();
+  render(<SalesInvoiceApprovalSection selectedInvoiceId="inv1" onDecided={onDecided} />);
+  expect(screen.getByText('Invoice evidence')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /approve invoice/i }));
+  expect(submit).toHaveBeenCalledWith({ siId: 'inv1', intent: 'intent' });
+  expect(onDecided).toHaveBeenCalledOnce();
+});

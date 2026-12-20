@@ -1,4 +1,6 @@
 {
+  "openRecord": "Open record",
+  "nextItem": "Next: {{title}}",
   "countLine": "{{count}} approvals waiting",
   "countLine_one": "{{count}} approval waiting",
   "waitingCountLabel": "Waiting on your decision",

@@ -94,6 +94,7 @@
     "removeShort": "Hapus"
   },
   "approvals": {
+    "nextItem": "Berikutnya: {{title}}",
     "reviewDecision": "Tinjau dan putuskan"
   },
   "kind": {
