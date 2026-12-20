@@ -1,3 +1,4 @@
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { FramedList } from '@/src/components/blocks/FramedList';
 import { useMemo, useState } from 'react';
 import { usePageAdminNotice } from '@/src/components/admin/pageAdminNotice';
@@ -40,8 +41,8 @@ export default function OrderJobRolesSection() {
   const setKeys = (value: string[] | null) => { if (value === null) remoteDraft.reload(); else remoteDraft.setDraft(JSON.stringify([...value].sort())); };
   const [pick, setPick] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const current = useMemo(() => keys ?? query.data ?? ['buyer'], [keys, query.data]);
-  const dirty = keys !== null;
+  const dirty = remoteDraft.dirty;
+  const current = useMemo(() => (dirty ? keys : query.data) ?? ['buyer'], [dirty, keys, query.data]);
   const options = useMemo(() => allOptions.filter((o) => !current.includes(o.value)), [allOptions, current]);
   // A control that cannot be used says why: not an Admin, or built-in roles are off.
   const addBlocked = !canManage
@@ -50,22 +51,26 @@ export default function OrderJobRolesSection() {
       ? t('orderRoles.turnOn', 'Turn on built-in roles in Administration > People > Built-in roles to name roles that can order.')
       : null;
 
-  const onSave = async () => {
+  const busy = useSettingsSaveBusy() || save.isPending;
+  const reset = () => { remoteDraft.reload(); setPick(''); setError(null); };
+  const write = async (value: string[] | null, section: boolean) => {
     setError(null);
     try {
-      await save.mutateAsync(current);
-      remoteDraft.acceptSaved(JSON.stringify([...current].sort()));
-      toast(t('orderRoles.saved', 'Who can order purchases saved'), undefined, 'success');
-    } catch (err) { setError(refusal(err)); }
+      await save.mutateAsync(value);
+      const next = JSON.stringify(value === null ? null : [...value].sort());
+      remoteDraft.setDraft(next);
+      remoteDraft.acceptSaved(next);
+      if (!section) toast(t('orderRoles.saved', 'Who can order purchases saved'), undefined, 'success');
+    } catch (err) {
+      setError(refusal(err));
+      if (section) throw err;
+    }
   };
-  const onReset = async () => {
-    setError(null);
-    try {
-      await save.mutateAsync(null);
-      remoteDraft.acceptSaved('null');
-      toast(t('orderRoles.saved', 'Who can order purchases saved'), undefined, 'success');
-    } catch (err) { setError(refusal(err)); }
-  };
+  const invalid = !canManage || !query.isSuccess || remoteDraft.remoteChanged || Boolean(pick);
+  const shared = useSettingsSaveEntry({
+    dirty: dirty || Boolean(pick), busy: save.isPending, invalid, reset,
+    save: async () => { if (!invalid && dirty) await write(keys, true); },
+  });
 
   return (
     <section aria-labelledby="order-roles-heading" data-testid="order-job-roles">
@@ -80,8 +85,8 @@ export default function OrderJobRolesSection() {
           <ListState variant="loading" rows={2} />
         ) : (
           <>
-            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" onClick={remoteDraft.reload}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
-            {query.data === null && !dirty && <p className="text-control text-muted-foreground">{t('orderRoles.usingDefault', 'The default is Buyer. You can change this list or reset it later.')}</p>}
+            {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" disabled={busy} onClick={reset}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
+            {(dirty ? keys : query.data) === null && <p className="text-control text-muted-foreground">{t('orderRoles.usingDefault', 'The default is Buyer. You can change this list or reset it later.')}</p>}
             {current.length === 0 ? (
               <p className="text-control text-muted-foreground">{t('orderRoles.none', 'No built-in role is named, so only the access levels above can order.')}</p>
             ) : (
@@ -90,7 +95,7 @@ export default function OrderJobRolesSection() {
                   <li key={key} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-control">
                     <span className="font-medium">{roleName(key)}</span>
                     {canManage && (
-                      <Button variant="ghost" size="sm" disabled={save.isPending}
+                      <Button variant="ghost" size="sm" disabled={busy}
                         aria-label={t('orderRoles.removeNamed', 'Remove {{role}}', { role: roleName(key) })}
                         onClick={() => setKeys(current.filter((k) => k !== key))}>
                         {t('orderRoles.remove', 'Remove')}
@@ -105,19 +110,22 @@ export default function OrderJobRolesSection() {
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <SelectField label={t('orderRoles.add', 'Add a built-in role')} value={pick} onChange={setPick} options={options}
-                disabled={addBlocked !== null || save.isPending} helper={!canManage && pageHasAdminNotice ? undefined : addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
+                disabled={addBlocked !== null || busy} helper={!canManage && pageHasAdminNotice ? undefined : addBlocked ?? undefined} wrapperClassName="min-w-0 flex-1" fullWidth />
               {addBlocked === null && (
-                <Button variant="outline" disabled={!pick || save.isPending} onClick={() => { setKeys([...current, pick]); setPick(''); }}>
+                <Button variant="outline" disabled={!pick || busy} onClick={() => { setKeys([...current, pick]); setPick(''); }}>
                   {t('orderRoles.addButton', 'Add')}
                 </Button>
               )}
             </div>
             {canManage && (
               <div className="flex items-center gap-3 pt-1">
-                <Button variant="primary" onClick={() => void onSave()} loading={save.isPending} disabled={!dirty || save.isPending}>
+                {!shared && <Button variant="primary" onClick={() => void write(current, false)} loading={save.isPending} disabled={!dirty || busy}>
                   {t('orderRoles.save', 'Save')}
-                </Button>
-                <Button variant="outline" onClick={() => void onReset()} disabled={save.isPending || (query.data === null && !dirty)}>
+                </Button>}
+                <Button variant="outline" onClick={() => {
+                  if (shared) { setPick(''); setError(null); remoteDraft.setDraft('null'); }
+                  else void write(null, false);
+                }} disabled={busy || (dirty ? keys : query.data) === null}>
                   {t('orderRoles.resetDefault', 'Reset to default')}
                 </Button>
               </div>

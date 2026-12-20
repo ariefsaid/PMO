@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -110,4 +112,25 @@ it('shows Buyer when the organisation uses the default', async () => {
   mount();
   expect(await screen.findByRole('button', { name: 'Remove Buyer' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Reset to default/ })).toBeDisabled();
+});
+
+it('stages the Buyer default separately from an explicit empty list and blocks refreshed changes', async () => {
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <OrderJobRolesSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Reset to default' }));
+  expect(h.set).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Remove Buyer' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText(/No built-in role is named/)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+  act(() => client.setQueryData(['order-job-roles', 'org-test'], ['project_control_manager']));
+  await screen.findByRole('button', { name: /Reload saved/ });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.set).toHaveBeenCalledExactlyOnceWith(null));
 });
