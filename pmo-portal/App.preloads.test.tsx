@@ -18,8 +18,8 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
 
 import { subscribeToRoutePreloads } from './App';
 import { preloadForPath } from './appRoutes';
-import { preloadsForPath, namespacesForPath } from './routePreload';
-import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
+import { ProjectDetail, preloadsForPath, namespacesForPath } from './routePreload';
+import { BillingTab, BudgetTab, ContractCascade, OverviewContent, ProjectSCurve, TasksTab, WorkOrdersTab } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
 it('preloads work in hand rather than treating its path as a project ID', () => {
@@ -197,14 +197,15 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
     expect(detail[1].preload).toBe(create[1].preload);
   });
 
-  it('project detail navigation loads the page chunk and the Overview chunk it opens on', () => {
-    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toHaveLength(2);
+  it('project detail navigation starts Overview and Tasks together', () => {
+    expect(preloadsForPath('/projects/41000000-0000-0000-0000-000000000001')).toEqual([ProjectDetail, OverviewContent, TasksTab]);
   });
 
   it('a deep-linked lazy tab pulls the tab chunks in the same batch', () => {
-    expect(preloadsForPath('/projects/p1/budget')).toHaveLength(2);
+    expect(preloadsForPath('/projects/p1/budget')).toEqual([ProjectDetail, BudgetTab, TasksTab]);
+    expect(preloadsForPath('/projects/p1/tasks')).toEqual([ProjectDetail, TasksTab]);
     // Contract renders cascade + billing tools + work orders together.
-    expect(preloadsForPath('/projects/p1/contract')).toHaveLength(4);
+    expect(preloadsForPath('/projects/p1/contract')).toEqual([ProjectDetail, ContractCascade, BillingTab, WorkOrdersTab, TasksTab]);
   });
 
   it('literal routes beat params: /projects/new is the create page, not the detail bundle', () => {
