@@ -439,6 +439,18 @@
       "issue": "Post issue",
       "return": "Post stock return"
     },
+    "receiveBar": {
+      "disabled": "Receive items",
+      "submit_one": "Receive {{count}} item",
+      "submit_other": "Receive {{count}} items",
+      "pickWarehouse": "Choose a warehouse first",
+      "pickItem": "Choose an item first",
+      "enterQuantity": "Enter quantity first",
+      "enterUnitCost": "Enter unit cost first",
+      "linesLoading": "Items are still loading",
+      "linesFailed": "Items could not be loaded",
+      "notKeeper": "Only a keeper of this warehouse can post"
+    },
     "sections": {
       "where": "Where",
       "lines": "Lines",

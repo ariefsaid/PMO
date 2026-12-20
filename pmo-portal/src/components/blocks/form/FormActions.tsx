@@ -21,6 +21,8 @@ export interface FormActionsProps {
   hideSubmit?: boolean;
   /** Rendered between Cancel and the submit: a second action of the same form ("Save draft"). */
   extraActions?: React.ReactNode;
+  /** Cancel look: `outline` (the default, page footers) or `ghost` (the docked form bar). */
+  cancelVariant?: 'outline' | 'ghost';
   className?: string;
 }
 
@@ -41,6 +43,7 @@ export const FormActions: React.FC<FormActionsProps> = ({
   submitDescribedBy,
   hideSubmit,
   extraActions,
+  cancelVariant = 'outline',
   className,
 }) => {
   const { t } = useTranslation();
@@ -54,7 +57,7 @@ export const FormActions: React.FC<FormActionsProps> = ({
     )}
   >
     {!hideCancel && (
-      <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
+      <Button type="button" variant={cancelVariant} onClick={onCancel} disabled={loading}>
         {cancelLabel}
       </Button>
     )}
