@@ -1,4 +1,8 @@
 {
+  "accountMappingMappingStale": "Baris ini berubah. Batalkan perubahan Anda dan periksa nilai terbaru.",
+  "accountMappingMappingUndo": "Batalkan",
+  "accountMappingProposalStale": "Usulan ini tidak lagi sesuai. Batalkan dan tinjau usulan terbaru.",
+  "accountMappingVendorTaxAccessChanged": "Draf Anda tetap disimpan. Anda memerlukan akses Admin untuk melanjutkan, atau gunakan Reset untuk membuangnya.",
   "budgetMapAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Admin untuk melanjutkan.",
   "ruleAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Keuangan atau Admin untuk melanjutkan.",
   "applyCostRule": "Terapkan aturan",

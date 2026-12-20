@@ -1,4 +1,8 @@
 {
+  "accountMappingMappingStale": "This row changed. Undo your edit and check the latest value.",
+  "accountMappingMappingUndo": "Undo",
+  "accountMappingProposalStale": "This proposal is no longer current. Undo it and review the latest suggestions.",
+  "accountMappingVendorTaxAccessChanged": "Your draft is kept. You need Admin access to continue, or use Reset to discard it.",
   "budgetMapAccessChanged": "Your draft is kept. You need Admin access to continue.",
   "ruleAccessChanged": "Your draft is kept. You need Finance or Admin access to continue.",
   "applyCostRule": "Apply rule",

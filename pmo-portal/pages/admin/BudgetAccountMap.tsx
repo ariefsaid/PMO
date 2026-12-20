@@ -67,6 +67,8 @@ type MappingChange = {
   account: string;
   before: string;
   error?: string;
+  proposal?: boolean;
+  staleProposal?: boolean;
 } & (
   | { kind: 'create'; push: boolean }
   | { kind: 'edit' | 'push' | 'remove'; id: string }
@@ -200,16 +202,32 @@ const BudgetAccountMap: React.FC = () => {
     count: drafts.size,
     busy: isFetching || basisQuery.isFetching || catalogueQuery.isFetching,
     invalid: !canManage || !basisQuery.isSuccess || nativeCosting || isError || isPending ||
-      pending.some(change => conflict(change, rows) || unavailable(change)),
+      pending.some(change => change.staleProposal || conflict(change, rows) || unavailable(change)),
     reset: () => setDrafts(new Map()),
     save: async () => {
       let failed = false;
       for (const change of pending) {
-        const current = qc.getQueryState<CategoryAccountMapRow[]>(['budget-category-account-map']);
-        if (current?.status !== 'success' || !current.data || conflict(change, current.data)) {
-          throw new Error('Budget account map changed');
-        }
         try {
+          if (change.proposal) {
+            const [map, chart, basis] = await Promise.all([refetch(), catalogueQuery.refetch(), basisQuery.refetch()]);
+            const connected = basis.isSuccess && basis.data.some(binding =>
+              binding.status === 'active' && accountingSetupCapabilities(binding.external_tier).accounting);
+            const stillSuggested = map.isSuccess && chart.isSuccess && connected &&
+              !conflict(change, map.data) &&
+              proposeBudgetAccountMap(chart.data.accounts,
+                BUDGET_CATEGORIES.filter(key => !map.data.some(row => row.category === key && row.isPushTarget)),
+                map.data.map(row => row.erpAccount))
+                .some(item => item.category === change.category && item.account === change.account);
+            if (!stillSuggested) {
+              failed = true;
+              stage({ ...change, staleProposal: true });
+              continue;
+            }
+          }
+          const current = qc.getQueryState<CategoryAccountMapRow[]>(['budget-category-account-map']);
+          if (current?.status !== 'success' || !current.data || conflict(change, current.data)) {
+            throw new Error('Budget account map changed');
+          }
           switch (change.kind) {
             case 'create':
               await createMutation.mutateAsync({ category: change.category, erpAccount: change.account, isPushTarget: change.push });
@@ -268,7 +286,7 @@ const BudgetAccountMap: React.FC = () => {
       if (!reviewed) return;
       for (const proposal of reviewed) {
         const category = proposal.category as BudgetCategory;
-        stage({ kind: 'create', push: true, category, account: proposal.account, before: categorySnapshot(proposalRows, category) });
+        stage({ kind: 'create', push: true, category, account: proposal.account, before: categorySnapshot(proposalRows, category), proposal: true });
       }
       setReviewed(null);
       return;
@@ -373,11 +391,26 @@ const BudgetAccountMap: React.FC = () => {
     />
   );
 
+  const pendingList = canManage && pending.length > 0 && <ul className="mt-3 space-y-2">
+        {pending.map(change => <li key={change.category} className="flex flex-wrap items-center gap-2 text-control">
+          <span>{categoryLabel(change.category)} · {change.kind === 'remove'
+            ? t('admin.budgetMap.removeAccount', { defaultValue: 'Remove {{account}}', account: change.account })
+            : change.kind === 'push' ? t('admin.budgetMap.usePush', { defaultValue: 'Use {{account}} for budget push', account: change.account })
+              : change.account}</span>
+          {change.staleProposal
+            ? <span role="alert">{t('administration:accountMappingProposalStale', 'This proposal is no longer current. Undo it and review the latest suggestions.')}</span>
+            : conflict(change, rows) || unavailable(change)
+            ? <span role="alert">{t('administration:accountMappingMappingStale', 'This row changed. Undo your edit and check the latest value.')}</span>
+            : change.error && <span role="alert">{change.error}</span>}
+          <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(change.category)}>{t('administration:accountMappingMappingUndo', 'Undo')}</Button>
+        </li>)}
+      </ul>;
+
   // #3409: the map paints once, with the accounting-system answer. Painting rows first and then swapping to
   // native costing repainted the whole page and flashed a map a native org never uses.
   if (isPending || basisPending) {
     return (
-      <section><ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />{editor}</section>
+      <section><ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />{pendingList}{editor}</section>
     );
   }
 
@@ -391,6 +424,7 @@ const BudgetAccountMap: React.FC = () => {
           retryLabel={t('admin.retry', 'Retry')}
           onRetry={() => refetch()}
         />
+        {pendingList}
         {editor}
       </section>
     );
@@ -503,6 +537,7 @@ const BudgetAccountMap: React.FC = () => {
     <section id="budget-account-map" aria-label={t('admin.budgetMap.title', 'Budget account map')}>
       <h2 className="text-group font-semibold">{t('nativeEquipment:title', 'Native equipment costing')}</h2>
       <p className="mt-2 text-control text-muted-foreground">{t('nativeEquipment:setup', 'Equipment hire uses native rates and the Equipment category. Set real rates and effective dates in equipment costing; record and approve usage. Account mapping is for connected accounting.')}</p>
+      {pendingList}
     </section>
   );
 
@@ -558,18 +593,7 @@ const BudgetAccountMap: React.FC = () => {
         />
       </div>
 
-      {canManage && pending.length > 0 && <ul className="mt-3 space-y-2">
-        {pending.map(change => <li key={change.category} className="flex flex-wrap items-center gap-2 text-control">
-          <span>{categoryLabel(change.category)} · {change.kind === 'remove'
-            ? t('admin.budgetMap.removeAccount', { defaultValue: 'Remove {{account}}', account: change.account })
-            : change.kind === 'push' ? t('admin.budgetMap.usePush', { defaultValue: 'Use {{account}} for budget push', account: change.account })
-              : change.account}</span>
-          {conflict(change, rows) || unavailable(change)
-            ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
-            : change.error && <span role="alert">{change.error}</span>}
-          <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(change.category)}>{t('administration:listChange.undo', 'Undo')}</Button>
-        </li>)}
-      </ul>}
+      {pendingList}
 
       {editor}
 
