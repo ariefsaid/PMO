@@ -18,16 +18,26 @@ describe('user job completion dashboard', () => {
     expect(counts.breakdownFilter?.breakdown).toBe('job_id');
   });
 
-  it('keeps unfinished jobs, excludes earlier starts and reports no median without completions', () => {
+  it('counts all completions and measures duration independently of the start window', () => {
     const sql = jobs?.insights.find((tile) => tile.query.source.kind === 'HogQLQuery')?.query.source.query;
     expect(sql).toContain('GROUP BY properties.job_id');
     expect(sql).toContain("countIf(event = 'user_job_started') AS starts");
-    expect(sql).toContain("event = 'user_job_done'");
+    expect(sql).toContain("countIf(event = 'user_job_done') AS dones");
+    expect(sql).not.toContain('HAVING starts');
+    expect(sql).toContain('if(timed_dones > 0, quantileIf(0.5)');
+    const median = sql?.split('\n').find(line => line.includes('AS median_ms'));
+    expect(median).toContain("event = 'user_job_done'");
+    expect(median).not.toContain('dateDiff');
+  });
+
+  it('uses only estimated in-window starts for the rate and leaves inconsistent samples blank', () => {
+    const sql = jobs?.insights.find((tile) => tile.query.source.kind === 'HogQLQuery')?.query.source.query;
     expect(sql).toContain('properties.duration_ms');
     expect(sql).toContain('dateDiff');
     expect(sql).toContain('INTERVAL 30 DAY');
-    expect(sql).toContain('100.0 * dones / nullIf(starts, 0)');
-    expect(sql).toContain('if(dones > 0, quantileIf(0.5)');
+    expect(sql).toContain('100.0 * cohort_dones / nullIf(starts, 0)');
+    expect(sql).toContain('cohort_dones <= starts');
+    expect(sql).toContain('estimated_completion_percent');
     expect(sql).not.toContain('job_run');
   });
 });
