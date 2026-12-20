@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
@@ -199,8 +199,8 @@ describe('retrying a failed refresh (#3546)', () => {
       const draft = screen.getByRole('textbox');
       await user.type(draft, 'Afternoon crew');
       await user.click(retry);
-      expect(await screen.findByRole('status')).toHaveTextContent('Updating…');
-      expect(screen.queryByText('Could not update roster')).not.toBeInTheDocument();
+      expect(await screen.findByRole('status')).toHaveTextContent('Trying again…');
+      expect(screen.queryByText('Could not update roster')).toBeInTheDocument();
       expect(retry).toHaveFocus();
       expect(retry).toHaveAttribute('aria-disabled', 'true');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('retrying a failed refresh (#3546)', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id', timezone: 'Asia/Jakarta' });
     try {
       const { rerender } = render(panel(true));
-      expect(screen.getByRole('status')).toHaveTextContent('Memperbarui…');
+      expect(screen.getByRole('status')).toHaveTextContent('Mencoba lagi…');
       expect(screen.queryByText('Kosong')).not.toBeInTheDocument();
       rerender(panel(false));
       expect(screen.getByRole('alert')).toHaveTextContent('Gagal memperbarui');
@@ -238,5 +238,26 @@ describe('retrying a failed refresh (#3546)', () => {
     } finally {
       resetActiveLocale();
     }
+  });
+});
+
+describe('ReadState: a failed section names itself', () => {
+  it('shows the named failure with the cause and retries its own read', () => {
+    const refetch = vi.fn();
+    render(
+      <ReadState
+        query={{ data: undefined, isPending: false, isError: true, isFetching: false, refetch } as never}
+        section="Stock"
+        cause="timeout"
+        timeoutSeconds={9}
+        minHeight={80}
+      >
+        {() => <p>loaded</p>}
+      </ReadState>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Stock could not be loaded.');
+    expect(screen.getByRole('alert')).toHaveTextContent('No answer within 9 seconds.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

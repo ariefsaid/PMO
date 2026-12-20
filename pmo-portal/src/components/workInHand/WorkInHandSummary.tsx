@@ -87,8 +87,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
           <ListState
             variant="error"
             quiet
-            title={t('error.title', "Couldn't load work in hand")}
-            retryLabel={t('error.retry', 'Try again')}
+            section={title}
             onRetry={() => void query.refetch()}
           />
         </CardPad>

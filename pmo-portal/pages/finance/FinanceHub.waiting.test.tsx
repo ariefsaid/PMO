@@ -132,7 +132,7 @@ describe('the Finance page shows the one waiting list', () => {
   it('a failed list says so with a retry, not "nothing waiting"', async () => {
     w.list = { ...w.list, count: undefined, isError: true };
     renderHub();
-    expect(await screen.findByText("Couldn't load what is waiting for you")).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for your decision could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing is waiting for your decision.')).not.toBeInTheDocument();
   });
 });

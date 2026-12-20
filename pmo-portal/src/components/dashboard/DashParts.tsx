@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardHead } from '@/src/components/blocks/Card';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { Button } from '@/src/components/blocks/ActionButton';
+import { loadingCopy } from '@/src/lib/i18n/loading';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
 import { cn } from '@/src/lib/ui/cn';
@@ -31,6 +33,8 @@ export interface WaitRow {
   detail?: string;
   href: string;
   tone: DashTone;
+  /** The read behind this row failed: the row keeps its label, shows the failure in place of the count and offers Retry. */
+  failed?: boolean;
 }
 
 /** A person's own task rows (added by `DashboardWaitsOnYou`) are a separate list, never part of a group count. */
@@ -78,8 +82,10 @@ export const WaitsOnYou: React.FC<{
 }> = ({ rows, pending = false, error = false, onRetry, errorTitle, retrying, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain = false, count, linkCount, band = false, skeletonRows = 3, waiting = pending, readKey, queueComplete = true }) => {
   const badge = queueComplete && count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
-  const failure = error && <ListState variant="error" quiet
-    title={errorTitle ?? t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} retrying={retrying} />;
+  // A failed cell carries its own failure and Retry, so the panel adds a second one only for a different failure.
+  const cellFailed = rows.some((row) => row.failed);
+  const failure = error && !(cellFailed && !errorTitle) && <ListState variant="error" quiet
+    title={errorTitle} section={title ?? t('home.waits', 'Waits on you')} onRetry={onRetry} retrying={retrying} />;
   const held = band ? 1 : skeletonRows;
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
@@ -108,7 +114,7 @@ export const WaitsOnYou: React.FC<{
               : (
                 <ul className={cn('divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
                   {lead}
-                  {rows.map((row) => <WaitItem key={row.id} row={row} band={band} />)}
+                  {rows.map((row) => <WaitItem key={row.id} row={row} band={band} onRetry={onRetry} retrying={retrying} />)}
                 </ul>
               )}
         {(rows.length > 0 || lead) && (error
@@ -190,7 +196,25 @@ const WaitGroups: React.FC<{
  * One row of "Waits on you", the same design as an approval item: what (the count in words, in the exception
  * colour only when overdue), its one supporting fact under it, the amount in its own right-aligned column.
  */
-const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = false }) => band ? (
+/** A queue cell whose read failed: the label stays, the failure stands where the count was, and Retry re-reads it. */
+const FailedWaitItem: React.FC<{ row: WaitRow; band: boolean; onRetry: () => void; retrying?: boolean }> = ({ row, band, onRetry, retrying = false }) => {
+  const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
+  const copy = loadingCopy(ready ? i18n.language : undefined);
+  return (
+    <li role={retrying ? 'status' : 'alert'} className={cn('min-h-[84px] py-2.5', band && 'min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0')}>
+      <span className="block break-words text-control font-medium text-foreground">{row.label}</span>
+      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-foreground">
+        <span className="flex items-center gap-2"><Icon name="alert" aria-hidden className="size-5 shrink-0 text-destructive" />{copy.valueFailed}</span>
+        <Button variant="outline" size="sm" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry} className="bg-card max-sm:min-h-11 pointer-coarse:min-h-11">
+          <Icon name="refresh" aria-hidden className={cn('size-4', retrying && 'animate-spin')} />
+          {retrying ? copy.retrying : ready ? t('ui.listState.retry', 'Retry') : 'Retry'}
+        </Button>
+      </span>
+    </li>
+  );
+};
+
+const WaitItem: React.FC<{ row: WaitRow; band?: boolean; onRetry?: () => void; retrying?: boolean }> = ({ row, band = false, onRetry, retrying }) => row.failed && onRetry ? <FailedWaitItem row={row} band={band} onRetry={onRetry} retrying={retrying} /> : band ? (
   // In a band each kind is a figure: the count large, what it counts under it, the chevron pinned to the cell's edge.
   <li className="min-[900px]:px-[var(--panel-inset)] min-[900px]:first:pl-0 min-[900px]:last:pr-0">
     <Link
@@ -400,7 +424,7 @@ export const ProjectRows: React.FC<{
       <CardHead level={2} actions={allLink ? <Link to={allLink.to} className="inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{allLink.label}<Icon name="chev" className="size-4" /></Link> : undefined}>{title}</CardHead>
       <div className="px-[var(--panel-inset)] pb-2">
         {pending ? <ListState variant="loading" shape="items" rows={skeletonRows} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-24" />
-          : error ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={onRetry} quiet />
+          : error ? <ListState variant="error" section={title} onRetry={onRetry} quiet />
             : sorted.length === 0 ? <p className="pb-2 text-control text-muted-foreground">{emptyLabel}</p>
               : (
                 <>

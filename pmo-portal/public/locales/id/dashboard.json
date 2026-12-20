@@ -857,6 +857,7 @@
     "uncheckedProjectsShort_one": "Pemeriksaan anggaran tidak tersedia untuk {{count}} proyek",
     "uncheckedProjectsShort_other": "Pemeriksaan anggaran tidak tersedia untuk {{count}} proyek",
     "waits": "Menunggu Anda",
+    "approvalsFailedLabel": "Persetujuan menunggu Anda",
     "waitsError": "Daftar yang menunggu Anda tidak dapat dimuat",
     "waitsNone": "Tidak ada yang menunggu Anda.",
     "wonThisYear": "Menang",

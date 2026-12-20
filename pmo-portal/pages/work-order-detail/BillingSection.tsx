@@ -47,7 +47,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
       {billing && (
         <RecordSection title={title} actions={link}>
           {billing.isPending && <ListState variant="loading" rows={1} />}
-          {billing.isError && <ListState variant="error" title={t('billing.error', "Couldn't load the billing figures")} onRetry={billing.onRetry} />}
+          {billing.isError && <ListState variant="error" section={title} onRetry={billing.onRetry} />}
           {!billing.isPending && !billing.isError && !row && <p className="text-control text-muted-foreground">{t('billing.noFigures', 'No billing figures for this work order yet.')}</p>}
           {row && (
             // #3131: columns follow the card's own width, not the viewport, so a long amount wraps to a new row instead of running off.
@@ -63,7 +63,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
       )}
       <RecordSection title={t('billing.acceptances', 'Acceptances')} actions={billing ? undefined : link}>
         {acceptancesPending && <ListState variant="loading" rows={1} />}
-        {acceptancesError && <ListState variant="error" title={t('billing.acceptancesError', "Couldn't load the acceptances")} onRetry={onRetryAcceptances} />}
+        {acceptancesError && <ListState variant="error" section={t('billing.acceptances', 'Acceptances')} onRetry={onRetryAcceptances} />}
         {!acceptancesPending && !acceptancesError && acceptances && acceptances.length === 0 && <p className="text-control text-muted-foreground">{t('billing.noAcceptances', 'No acceptances yet.')}</p>}
         {acceptances && acceptances.length > 0 && (
           <ul className="divide-y divide-border" data-testid="acceptance-list">
@@ -85,7 +85,7 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
       {perMonth && (perMonth.isPending || perMonth.isError || pm?.incomplete || (pm?.months.length ?? 0) > 0) && (
         <RecordSection title={t('billing.perMonth.title', 'Billed per month')} data-testid="billed-per-month-block">
           {perMonth.isPending && <ListState variant="loading" rows={1} />}
-          {perMonth.isError && <ListState variant="error" title={t('billing.perMonth.error', "Couldn't load the billed months")} onRetry={perMonth.onRetry} />}
+          {perMonth.isError && <ListState variant="error" section={t('billing.perMonth.title', 'Billed per month')} onRetry={perMonth.onRetry} />}
           {pm && !perMonth.isError && (
             <>
               {pm.incomplete && <p className="text-control text-muted-foreground" data-testid="billed-per-month-incomplete">{t('billing.perMonth.incomplete', "Some invoices could not be totalled in this work order's currency, so no monthly figures are shown.")}</p>}

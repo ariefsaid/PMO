@@ -171,7 +171,7 @@ describe('BillingPlan', () => {
   it('AC-MBP-014 an error says the read failed, empty says nothing to show, truncation is announced', () => {
     state.query = { isPending: false, isError: true, isSuccess: false, data: undefined, refetch: vi.fn() };
     const { unmount } = renderPlan();
-    expect(screen.getByText('The billing plan could not be loaded')).toBeTruthy();
+    expect(screen.getByText('Billing plan could not be loaded.')).toBeTruthy();
     expect(screen.queryByText('No candidates to show')).toBeNull();
     unmount();
     setRows([]);

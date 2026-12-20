@@ -190,7 +190,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
         {waiting.isError ? (
-          <ListState variant="error" title={t('financeHub:hub.waitingError', "Couldn't load what is waiting for you")} onRetry={waiting.refetch} />
+          <ListState variant="error" section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} onRetry={waiting.refetch} />
         ) : waiting.isPending ? <ListState variant="loading" rows={2} />
           : waiting.entries.length === 0 ? (
             <p className="text-control text-muted-foreground">{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</p>
@@ -226,12 +226,12 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         <div className="grid items-start gap-[var(--space-panel-gap)] min-[1600px]:grid-cols-2">
           <div>
             {receivablesError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
+              <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} onRetry={finance.retry} />
             ) : receivablesPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
           </div>
           <div>
             {payablesRegionError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
+              <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} onRetry={finance.retry} />
             ) : payablesRegionPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
           </div>
         </div>
@@ -270,7 +270,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
       {firstContentPainted && <BudgetDraftReview />}
       {firstContentPainted && deferredAccounting}
-      {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
+      {figuresFailed && <ListState variant="error" quiet section={t('financeHub:hub.figures', 'Finance figures')} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
     >
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
         <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

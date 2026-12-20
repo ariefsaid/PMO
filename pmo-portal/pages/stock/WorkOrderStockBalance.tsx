@@ -9,6 +9,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { ListState } from '@/src/components/blocks/ListState';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
 import { rollupClientRequisitions, rollupEvents } from '@/src/lib/clientRequisitionRollup';
@@ -207,7 +208,8 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
       ) : ownership === 'external' ? (
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.connectedUnavailable')}</p>
       ) : q.isError || client.isError ? (
-        <p role="alert" className="text-sm text-destructive">{t('siteWork.balance.error')}</p>
+        <ListState variant="error" quiet section={t('siteWork.balance.title')} retrying={q.isFetching || client.isFetching}
+          onRetry={() => { if (q.isError) void q.refetch(); if (client.isError) void client.refetch(); }} />
       ) : q.isLoading || (client.isPending && rows.length === 0) ? ( // E02-REQ-03: shown rows never wait on the requisitions read; their figures fill in when it ends
         <p role="status" className="text-sm text-muted-foreground">{t('siteWork.balance.loading')}</p>
       ) : rows.length === 0 ? (

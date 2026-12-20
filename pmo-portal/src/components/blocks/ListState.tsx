@@ -4,7 +4,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { loadingCopy } from '@/src/lib/i18n/loading';
+import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
@@ -59,8 +59,15 @@ interface ListStateBaseProps {
   /** Error: one quiet line under a panel's heading (warning icon, message, Retry text button), no tinted box.
    *  Empty: one line inside a panel section (what is absent, its fix; no icon), on the section's left edge, no tall well. */
   quiet?: boolean;
-  /** Loading only: the body's least height, so the silhouette matches a filled panel of that height. */
+  /** The section's least height. Loading and failed states hold it, so the page does not jump. */
   minHeight?: number;
+  /** Names the section this state stands in for. A failed section reads "{section} could not be loaded." and a
+   *  slow one reads "Still loading {section}…". */
+  section?: string;
+  /** Error only: why the read failed. `timeout` names the time limit; the default is a connection or server fault. */
+  cause?: 'error' | 'timeout';
+  /** Error only: the time limit, in seconds, for the `timeout` cause. The speed epic sets the value. */
+  timeoutSeconds?: number;
   /** Screen-reader loading copy (page/section loads keep their own wording). */
   loadingLabel?: string;
   /** Loading only: false when the read behind this placeholder has not started (a disabled section), so it is not
@@ -311,6 +318,9 @@ export const ListState: React.FC<ListStateProps> = ({
   onRetry,
   retrying = false,
   retryLabel,
+  section,
+  cause = 'error',
+  timeoutSeconds,
   rows = 5,
   shape = 'lines',
   columns = 5,
@@ -331,7 +341,7 @@ export const ListState: React.FC<ListStateProps> = ({
 }) => {
   // Authentication loading can render before I18nProvider finishes its first async init.
   // This shared state primitive must remain renderable during that boot window.
-  const { t, ready } = useTranslation(undefined, { useSuspense: false });
+  const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
   const loadingRef = useRef<HTMLDivElement>(null);
   // A placeholder inside a hidden panel measures 0 by 0. Without a size report it counts as shown.
   const [shown, setShown] = useState(true);
@@ -340,6 +350,7 @@ export const ListState: React.FC<ListStateProps> = ({
   // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
   const [slowWait, setSlowWait] = useState<string | null>(null);
   const slowLoading = wait !== null && slowWait === wait;
+  const slowCopy = section ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: section.toLowerCase() }) : loadingCopy().sectionSlow;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
   useEffect(() => {
     const el = loadingRef.current;
@@ -381,9 +392,9 @@ export const ListState: React.FC<ListStateProps> = ({
         className={cn(!SHAPES_WITHOUT_INSET.has(shape) && 'py-4', framed === 'compact' && 'p-0', className)}
         style={minHeight ? { minHeight } : undefined}
       >
-        <span className="sr-only">{slowLoading ? loadingCopy().sectionSlow : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
+        <span className="sr-only">{slowLoading ? slowCopy : loadingLabel ?? (ready ? t('ui.listState.loading', 'Loading…') : 'Loading…')}</span>
         <SkeletonBody shape={shape} rows={rows} columns={columns} />
-        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{loadingCopy().sectionSlow}</span>}
+        {slowLoading && <span aria-hidden="true" className="mt-2 block text-control text-muted-foreground">{slowCopy}</span>}
       </div>
     );
     return framed ? <div data-testid={frameTestId} className={cn('rounded-card border', framed === 'compact' ? 'border-border/70' : 'border-border bg-card')}>{body}</div> : body;
@@ -414,51 +425,56 @@ export const ListState: React.FC<ListStateProps> = ({
   }
 
   if (variant === 'error') {
-    // A failed refresh can keep its error and data while a new read is in flight.
-    // Leave the same button focused, but do not let a second tap restart the read.
-    const message = retrying ? (titleAsPageHeading ? loadingCopy().page : null) : title;
+    // A failed refresh can keep its error and data while a new read is in flight. The message stays, the same
+    // button keeps focus, and a second tap does not restart the read.
+    const copy = loadingCopy(ready ? i18n.language : undefined);
+    const named = section ? fillCopy(copy.sectionFailed, { section }) : undefined;
+    const message = retrying && titleAsPageHeading ? copy.page : title ?? named;
     const headline = !quiet && !retrying && 'font-semibold text-destructive-text';
-    const safeSub = !retrying && withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
-    // One error treatment app-wide: a warning icon (the only red) on the first text line, then ONE text block with
-    // the message (and its detail) and Retry following the text, so a long message wraps beside the icon and Retry
-    // wraps under the TEXT, never alone under the icon. Retry's touch padding is cancelled by its negative margin, so
-    // it never grows the line. Inside a panel (`quiet`) it is a plain line under the heading; standing alone it keeps
-    // a tinted frame and a destructive headline.
+    // The cause says why in one muted line. A caller's own supporting copy replaces it.
+    const defaultCause = cause === 'timeout' && timeoutSeconds !== undefined
+      ? fillCopy(copy.causeTimeout, { seconds: timeoutSeconds })
+      : copy.causeError;
+    const callerSub = withoutTryAgain(safeErrorBody(sub), t('ui.listState.tryAgainSentence', 'Try again.'), t('ui.listState.andTryAgain', ' and try again.'));
+    const safeSub = callerSub ?? (quiet || section ? defaultCause : null);
+    // One failure treatment app-wide: a warning icon (the only red) beside the message and its cause, then an
+    // outline Retry button under the text. On a phone the button is at least 44px tall. Inside a panel (`quiet`) the
+    // state is plain; standing alone it keeps a tinted frame and a destructive headline.
     return (
       <div
         role={retrying ? 'status' : 'alert'}
         aria-live={retrying ? 'polite' : 'assertive'}
+        style={minHeight ? { minHeight } : undefined}
         className={cn(
-          'flex items-start gap-x-2 text-control',
+          'flex flex-col items-start gap-3 text-control',
+          minHeight && 'justify-center',
           quiet ? 'py-2' : 'rounded-lg border px-4 py-3',
           !quiet && (retrying ? 'border-border' : 'border-destructive/30 bg-destructive/[0.07]'),
           className,
         )}
       >
-        <span className="flex h-lh shrink-0 items-center">
-          <Icon name={retrying ? 'refresh' : 'alert'} aria-hidden className={cn('size-5', retrying ? 'text-muted-foreground' : 'text-destructive')} />
-        </span>
-        <div className="min-w-0 flex-1 text-foreground">
-          {/* O18: a page whose only content is this error keeps its level-one heading. */}
-          {title && (titleAsPageHeading
-            ? <h1 className={cn(safeSub ? 'block' : 'inline', headline)}>{message}</h1>
-            : <span className={cn(safeSub && 'block', headline)}>{message}</span>)}
-          {safeSub && <span className="mt-px text-muted-foreground">{safeSub}</span>}{message || safeSub ? ' ' : null}
-          <button
-            type="button"
-            aria-disabled={retrying || undefined}
-            onClick={retrying ? undefined : onRetry}
-            className={cn(
-              'group -my-1.5 inline-block max-w-full break-words py-1.5 text-left font-medium text-foreground focus-visible:outline-none',
-              'max-[640px]:-my-3 max-[640px]:py-3 pointer-coarse:-my-3 pointer-coarse:py-3',
-              !retrying && 'ms-1 hover:underline',
-            )}
-          >
-            <span className="rounded-sm group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring">
-              {retrying ? loadingCopy().updating : resolvedRetryLabel}
-            </span>
-          </button>
+        <div className="flex min-w-0 items-start gap-x-2">
+          <span className="flex h-lh shrink-0 items-center">
+            <Icon name="alert" aria-hidden className="size-5 text-destructive" />
+          </span>
+          <div className="min-w-0 flex-1 text-foreground">
+            {/* O18: a page whose only content is this error keeps its level-one heading. */}
+            {message && (titleAsPageHeading
+              ? <h1 className={cn('block', headline)}>{message}</h1>
+              : <span className={cn('block font-medium', headline)}>{message}</span>)}
+            {safeSub && !(retrying && titleAsPageHeading) && <span className="mt-px block text-muted-foreground">{safeSub}</span>}
+          </div>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-disabled={retrying || undefined}
+          onClick={retrying ? undefined : onRetry}
+          className={cn('ms-7 text-foreground max-sm:min-h-11 pointer-coarse:min-h-11', retrying && 'cursor-progress')}
+        >
+          <Icon name="refresh" aria-hidden className={cn('size-4', retrying && 'animate-spin')} />
+          {retrying ? copy.retrying : resolvedRetryLabel}
+        </Button>
       </div>
     );
   }

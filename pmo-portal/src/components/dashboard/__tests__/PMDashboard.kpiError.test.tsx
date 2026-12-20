@@ -62,6 +62,6 @@ describe('PMDashboard — KPI band on projects fetch error (AC-W2-4-04)', () => 
     expect(screen.queryByText('$0')).not.toBeInTheDocument();
     within(screen.getByTestId('pm-projects')).getByRole('button', { name: 'Retry' }).click();
     expect(projectsRefetch).toHaveBeenCalled();
-    expect(within(screen.getByTestId('pm-projects')).getAllByText(/couldn.t load projects/i)).toHaveLength(1);
+    expect(within(screen.getByTestId('pm-projects')).getAllByText(/could not be loaded/i)).toHaveLength(1);
   });
 });

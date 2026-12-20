@@ -362,7 +362,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
     view.rerender(page());
     expect(retry).toHaveFocus();
     expect(retry).toHaveAttribute('aria-disabled', 'true');
-    expect(retry).toHaveAccessibleName(/updating/i);
+    expect(retry).toHaveAccessibleName(/trying again/i);
     await userEvent.keyboard('{Enter}');
     expect(h.confirm.refetch).toHaveBeenCalledTimes(1);
     h.confirm.pending = false; h.confirm.fetching = false; h.confirmations = [];

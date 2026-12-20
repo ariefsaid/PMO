@@ -276,7 +276,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       : figureStatus;
     if (status.error) {
       // A failed tile keeps the filled tile's three lines (label, value, caption), so the band never changes shape.
-      return <KPITileError key={figure.id} testId={`figure-error-${figure.id}`} label={label} sublabel={opts.sublabel} caption={caption} onRetry={() => status.retry?.()} />;
+      return <KPITileError key={figure.id} testId={`figure-error-${figure.id}`} icon={opts.icon ?? 'grid'} tone={opts.tone ?? 'blue'} label={label} sublabel={opts.sublabel} caption={caption} onRetry={() => status.retry?.()} />;
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
@@ -360,7 +360,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const planCard = (
     <Card>
       <CardHead level={2} actions={cardLink('/projects', t('dashboard:hub.company.openProjects', 'Open projects'))}>{t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')}</CardHead>
-      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" title={t('dashboard:hub.company.projectsError', "Couldn't load delivery projects")} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
+      <CardPad>{!afterFirstData || projectsPending ? <ListState variant="loading" shape="chart" rows={4} waiting={dashboardWaiting} readKey={dashboardReadKey} /> : projectsError ? <ListState variant="error" section={t('dashboard:hub.company.planVsActual.title', 'Plan vs actual')} onRetry={() => { figures.dashboardRetry(); void projects.refetch(); }} /> : <React.Suspense fallback={<ListState variant="loading" shape="chart" rows={4} waiting={false} />}><PlanVsActualChart projects={data?.top_projects ?? []} currency={orgCurrency} /></React.Suspense>}</CardPad>
     </Card>
   );
   const purchasingCard = (
@@ -502,7 +502,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     );
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const healthState = !afterFirstData || figures.dashboardPending ? <ListState variant="loading" shape="rows" rows={5} waiting={dashboardWaiting} readKey={dashboardReadKey} />
-      : figures.dashboardError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={figures.dashboardRetry} quiet /> : undefined;
+      : figures.dashboardError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} onRetry={figures.dashboardRetry} quiet /> : undefined;
     const healthCard = wide
       ? <React.Suspense fallback={<div className="min-w-0 min-[900px]:col-span-12">{tableHold}</div>}><ProjectHealthTable className="min-w-0 min-[900px]:col-span-12" rows={healthRows} delivery={healthDelivery.data} total={activeProjectCount} stateSlot={healthState} budgetLinkOnOverBudget={finance} /></React.Suspense>
       : (

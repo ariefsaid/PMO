@@ -29,7 +29,7 @@ export const BillingMilestonesBlock: React.FC<{ projectId: string; empty?: 'pane
   const title = t('projectDetail.billingMilestones.title', 'Billing milestones');
   if (orders.isPending) return <Block id="pd-billing-milestones" title={title}><ListState variant="loading" rows={1} /></Block>;
   if (orders.isError) {
-    return <Block id="pd-billing-milestones" title={title}><ListState variant="error" title={t('projectDetail.billingMilestones.error', "Couldn't load the billing milestones")} onRetry={() => void orders.refetch()} /></Block>;
+    return <Block id="pd-billing-milestones" title={title}><ListState variant="error" section={title} onRetry={() => void orders.refetch()} /></Block>;
   }
   if (rows.length === 0) {
     return <Block id="pd-billing-milestones" title={title}>

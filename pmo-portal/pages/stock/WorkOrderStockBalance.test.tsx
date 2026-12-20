@@ -42,7 +42,10 @@ describe('WorkOrderStockBalance', () => {
   it('shows an error rather than claiming no stock when the read fails', () => {
     h.isError = true; h.data = [];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
-    expect(screen.getByText('siteWork.balance.error')).toBeTruthy();
+    // The failed table names itself and offers Retry (E02-REQ-11/12).
+    expect(screen.getByRole('alert')).toHaveTextContent('siteWork.balance.title');
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.queryByText('siteWork.balance.empty')).toBeNull();
     h.isError = false;
   });

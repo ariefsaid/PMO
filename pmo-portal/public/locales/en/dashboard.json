@@ -857,6 +857,7 @@
     "uncheckedProjectsShort_one": "Budget check unavailable for {{count}} project",
     "uncheckedProjectsShort_other": "Budget check unavailable for {{count}} projects",
     "waits": "Waits on you",
+    "approvalsFailedLabel": "Approvals waiting for you",
     "waitsError": "Couldn't load what waits on you",
     "waitsNone": "Nothing waits on you.",
     "wonThisYear": "Won",

@@ -16,7 +16,7 @@ export interface ReadStateProps<T> {
   /** Override how a loaded value is classified as empty (default: empty array or null). */
   isEmpty?: (data: T) => boolean;
   /** Error heading shown on a failed read (and as the retry banner above kept data on refresh error). */
-  errorTitle: string;
+  errorTitle?: string;
   /** Optional supporting copy for the error state. */
   errorSub?: React.ReactNode;
   /** Optional retry button label override (defaults to ListState's localized Retry). */
@@ -27,6 +27,13 @@ export interface ReadStateProps<T> {
   renderLoading?: () => React.ReactNode;
   /** Empty state rendered ONLY on a successful empty read. Omit to render nothing when empty. */
   empty?: React.ReactNode;
+  /** Names the section: a failed read says "{section} could not be loaded." and a slow one names it too. */
+  section?: string;
+  /** Why the read failed: `timeout` names the time limit (`timeoutSeconds`), the default is a connection or server fault. */
+  cause?: 'error' | 'timeout';
+  timeoutSeconds?: number;
+  /** The section's loaded height, held while it loads and when it fails. */
+  minHeight?: number;
   /** Render the error quietly (inline panel style). */
   quiet?: boolean;
   /** Render the error title as the page's level-one heading. */
@@ -47,6 +54,10 @@ export function ReadState<T>({
   errorTitle,
   errorSub,
   retryLabel,
+  section,
+  cause,
+  timeoutSeconds,
+  minHeight,
   loading,
   renderLoading,
   empty = null,
@@ -68,7 +79,8 @@ export function ReadState<T>({
         shape={loading?.shape}
         rows={loading?.rows}
         columns={loading?.columns}
-        minHeight={loading?.minHeight}
+        minHeight={loading?.minHeight ?? minHeight}
+        section={section}
         loadingLabel={loading?.label}
         loadingRole={loading?.role}
         loadingAriaLabel={loading?.ariaLabel}
@@ -85,6 +97,10 @@ export function ReadState<T>({
         title={errorTitle}
         sub={errorSub}
         retryLabel={retryLabel}
+        section={section}
+        cause={cause}
+        timeoutSeconds={timeoutSeconds}
+        minHeight={isRefresh ? undefined : minHeight}
         quiet={quiet}
         titleAsPageHeading={!isRefresh && titleAsPageHeading}
         onRetry={onRetry}

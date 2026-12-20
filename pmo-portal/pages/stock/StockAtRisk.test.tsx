@@ -202,9 +202,9 @@ describe('StockAtRisk (#2694)', () => {
       retry.focus();
       await userEvent.click(retry);
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
       expect(reports.atRisk).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveFocus();
     });
 
     it('reports a confirmed empty result and a settled list with their real figures', async () => {

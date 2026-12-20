@@ -410,7 +410,7 @@ describe('company home loading gates: one read failed', () => {
   it('a failed management pack says so on Invoiced (never blank, never $0); the other figures show', async () => {
     h.reads.pack = failed;
     renderExec();
-    expect(tile('Invoiced')).toHaveTextContent("Couldn't load");
+    expect(tile('Invoiced')).toHaveTextContent('Could not be loaded');
     expect(tile('Invoiced')).not.toHaveTextContent('$0');
     expect(tile('Contract on hand')).toHaveTextContent('$8M');
     expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
@@ -419,8 +419,8 @@ describe('company home loading gates: one read failed', () => {
   it('a failed dashboard read says so on Contract on hand and in Project health; Invoiced and Owed to us show', async () => {
     h.reads.dashboard = failed;
     renderExec();
-    expect(tile('Contract on hand')).toHaveTextContent("Couldn't load");
-    expect(within((await screen.findByTestId('project-health'))).getByText("Couldn't load projects")).toBeInTheDocument();
+    expect(tile('Contract on hand')).toHaveTextContent('Could not be loaded');
+    expect(within((await screen.findByTestId('project-health'))).getByText('Project health could not be loaded.')).toBeInTheDocument();
     expect(tile('Invoiced')).toHaveTextContent('$1.2M');
     expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   });
@@ -439,7 +439,7 @@ describe('company home states keep the filled structure', () => {
     h.reads.dashboard = failed;
     renderExec();
     expect(within(band()).getByText('Known margin')).toBeInTheDocument();
-    expect(within(band()).getAllByText("Couldn't load")).toHaveLength(2);
+    expect(within(band()).getAllByText('Could not be loaded')).toHaveLength(2);
   });
 
   it('the failed tile is one line: its message and Retry sit together', () => {
@@ -447,7 +447,7 @@ describe('company home states keep the filled structure', () => {
     renderExec();
     const failedTile = screen.getByTestId('figure-error-contract-on-hand');
     expect(within(failedTile).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(failedTile).toHaveTextContent(/Couldn't load.*Retry/);
+    expect(failedTile).toHaveTextContent(/Could not be loaded.*Retry/);
   });
 
   it('Project health loads as rows, not four short lines, so the column keeps its height', async () => {

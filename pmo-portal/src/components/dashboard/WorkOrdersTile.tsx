@@ -21,7 +21,7 @@ export const WorkOrdersTile: React.FC<{ /** False until the tile is near the scr
       <CardHead level={2}>{terms.clientWorkOrder}</CardHead>
       <CardPad className="space-y-2">
         {list.isPending ? <ListState variant="loading" rows={2} />
-          : list.isError ? <ListState variant="error" title={t('all.error', "Couldn't load your work orders")} onRetry={() => void list.refetch()} quiet />
+          : list.isError ? <ListState variant="error" section={terms.clientWorkOrder} onRetry={() => void list.refetch()} quiet />
             : open.length === 0 ? <p className="text-control text-muted-foreground">{t('all.tileEmpty', 'No open work orders')}</p>
               : (
                 <ul className="divide-y divide-border">

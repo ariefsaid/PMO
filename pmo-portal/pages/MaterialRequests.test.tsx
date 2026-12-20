@@ -265,7 +265,7 @@ describe('recovering the waiting list when request details are missing (#3546)',
     h.waiting = requests;
     h.headers.mockReturnValue({ data: [details], isFetching: true, refetch: retry });
     renderPage();
-    const updating = screen.getByRole('button', { name: 'Updating…' });
+    const updating = screen.getByRole('button', { name: 'Trying again…' });
     expect(updating.closest('[role=status]')).toBeInTheDocument();
     expect(updating).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(updating);

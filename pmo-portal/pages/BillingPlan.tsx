@@ -210,7 +210,7 @@ const BillingPlan: React.FC = () => {
       </div>
 
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}
-      {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingPlan.error', 'The billing plan could not be loaded')} />}
+      {query.isError && <ListState variant="error" section={t('billingPlan.title', 'Billing plan')} retrying={query.isFetching} onRetry={() => { void query.refetch(); }} />}
       {query.isSuccess && rows.length === 0 && (!managementViewsEnabled || (unacceptedQuery.isSuccess && unacceptedRows.length === 0)) && (
         <ListState variant="empty" title={t('billingPlan.empty', 'No candidates to show')} sub={t('billingPlan.emptySub', 'Work appears here once it is accepted and not yet claimed.')} />
       )}
@@ -244,7 +244,7 @@ const BillingPlan: React.FC = () => {
       {managementViewsEnabled && <section aria-labelledby="billing-plan-unaccepted-title" data-testid="billing-plan-unaccepted-group" className="mt-5">
         <h2 id="billing-plan-unaccepted-title" className="mb-3 text-[16px] font-semibold">{t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')}</h2>
         {unacceptedQuery.isPending && <ListState variant="loading" shape="rows" rows={2} />}
-        {unacceptedQuery.isError && <ListState variant="error" onRetry={() => { void unacceptedQuery.refetch(); }} title={t('billingPlan.unacceptedError', 'Unaccepted progress could not be loaded')} />}
+        {unacceptedQuery.isError && <ListState variant="error" section={t('billingPlan.unacceptedTitle', 'Progress not yet accepted by the client')} retrying={unacceptedQuery.isFetching} onRetry={() => { void unacceptedQuery.refetch(); }} />}
         {unacceptedQuery.isSuccess && unacceptedQuery.data.truncated && (
           <p role="status" data-testid="billing-plan-unaccepted-truncated" className="mb-3 text-control text-muted-foreground">
             {t('billingPlan.unacceptedTruncated', { defaultValue: 'Showing the {{count}} largest quantities. Filter by project to see the rest.', count: PLAN_LIMIT })}

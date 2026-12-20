@@ -98,7 +98,7 @@ const MoneyBlockView: React.FC<{ project: ProjectWithRefs; fillRow?: boolean; /*
   // the independent money projections load or fail, so their catalogue starts immediately.
   if (q.isPending || boq.isPending || billing.isPending) return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="loading" rows={4} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
   if (q.isError || !q.data || boq.isError || billing.isError || !billing.data) {
-    return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="error" title={t('projectDetail.money.error', "Couldn't load the money position")} onRetry={() => { void q.refetch(); void boq.refetch(); void billing.refetch(); }} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
+    return <Block id="pd-money" title={title} unit={unit} fillRow={fillRow}><ListState variant="error" section={title} onRetry={() => { void q.refetch(); void boq.refetch(); void billing.refetch(); }} /><ProjectProfitLossSection key="statements" projectId={project.id} /></Block>;
   }
 
   const data = q.data;
@@ -320,7 +320,7 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
 
   if (pos.isPending || pos.budgetPositionPending) return <Block id="pd-cost" title={title}><ListState variant="loading" rows={4} /></Block>;
   if (pos.isError) {
-    return <Block id="pd-cost" title={title}><ListState variant="error" title={t('projectDetail.cost.error', "Couldn't load the budget")} onRetry={() => void pos.refetch()} /></Block>;
+    return <Block id="pd-cost" title={title}><ListState variant="error" section={title} onRetry={() => void pos.refetch()} /></Block>;
   }
   if (!pos.hasBudget) {
     return (
@@ -503,7 +503,7 @@ const ActiveDeliveryBlock: React.FC<{ projectId: string; title: string; children
     if (tasks.isError && !tasks.isFetching) void tasks.refetch();
   };
   // Without phases there is nothing to show; a task failure alone keeps the phases (below).
-  if (q.isError || !q.data) return <Block id="pd-delivery" title={title}><ListState variant="error" title={t('projectDetail.delivery.error', "Couldn't load the phase timeline")} onRetry={retryFailed} /></Block>;
+  if (q.isError || !q.data) return <Block id="pd-delivery" title={title}><ListState variant="error" section={title} onRetry={retryFailed} /></Block>;
   const all = q.data ?? [];
   if (all.length === 0) {
     return (

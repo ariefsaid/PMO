@@ -107,3 +107,23 @@ describe('dashboard personal task recovery (#3546)', () => {
     expect(screen.queryByTestId('waits-count')).toBeNull();
   });
 });
+
+describe('a failed cell in "Waits on you" keeps its label', () => {
+  it('shows the failure in the approvals cell, keeps the healthy task count and retries the queue', () => {
+    tasks.data = [{ status: 'Open', end_date: '2026-12-15' }];
+    render(
+      <MemoryRouter>
+        <DashboardWaitsOnYou band error onRetry={retryQueue}
+          rows={[{ id: 'approvals', count: '', label: 'Approvals waiting for you', href: '/approvals', tone: 'warn', failed: true }]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /1\s*task overdue/ })).toBeVisible();
+    const cell = screen.getByText('Approvals waiting for you').closest('li') as HTMLElement;
+    expect(cell).toHaveTextContent('Could not be loaded');
+    expect(cell.textContent).not.toMatch(/\d/);
+    expect(cell.querySelector('a')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryQueue).toHaveBeenCalledOnce();
+  });
+});

@@ -148,7 +148,7 @@ describe('project money position consumer parity (AC-PMP-003)', () => {
     h.getProjectFinances.mockRejectedValue(new Error('unavailable'));
     renderOverviewMoney();
     const money = screen.getByRole('region', { name: 'Money position' });
-    await within(money).findByText("Couldn't load the money position");
+    await within(money).findByText('Money position could not be loaded.');
     expect(money).toHaveTextContent('USD · excl. tax');
   });
 
@@ -225,7 +225,7 @@ describe('budget read states never show a false zero (AC-B-0-4, AC-PMP-003 budge
     h.versions = { data: undefined, isPending: false, isError: true };
     h.budgetPosition = null;
     renderOverviewMoney();
-    expect(await within(costBlock()).findByText("Couldn't load the budget")).toBeInTheDocument();
+    expect(await within(costBlock()).findByText('Budget could not be loaded.')).toBeInTheDocument();
     expect(within(costBlock()).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(within(costBlock()).queryByText(/% used/)).not.toBeInTheDocument();
   });

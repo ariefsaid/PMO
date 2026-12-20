@@ -167,6 +167,10 @@ export const PMDashboard: React.FC = () => {
       href: item.href,
       tone: item.tone === 'lost' ? 'lost' as const : item.tone === 'neutral' ? 'neutral' as const : 'warn' as const,
     }));
+  // A failed approvals read keeps its cell, with its label, so a partial count never reads as the whole queue.
+  if (needs.isError && !waitRows.some((row) => row.id === 'approvals')) {
+    waitRows.unshift({ id: 'approvals', count: '', label: t('home.approvalsFailedLabel', 'Approvals waiting for you'), href: '/approvals', tone: 'warn', failed: true });
+  }
   const projectsError = projectsQuery.isError;
   const projectsPending = projectsQuery.isPending;
 
@@ -198,7 +202,7 @@ export const PMDashboard: React.FC = () => {
   );
   // A failed read keeps the tile in its place: its label and one line, never a hole in the figure strip.
   const contractTile = projectsError ? (
-    <KPITileError testId="kpi-my-contract-value-error" label={t('hub.pm.myContractValue', 'My contract value')} caption="" onRetry={() => void projectsQuery.refetch()} />
+    <KPITileError testId="kpi-my-contract-value-error" icon="dollar" tone="green" label={t('hub.pm.myContractValue', 'My contract value')} caption="" retrying={projectsQuery.fetchStatus === 'fetching'} onRetry={() => void projectsQuery.refetch()} />
   ) : (
     <KPITile
       testId="kpi-my-contract-value"
@@ -247,7 +251,7 @@ export const PMDashboard: React.FC = () => {
             <CardHead level={2}>{planTitle}</CardHead>
             <CardPad className="min-w-0">
               {projectsQuery.isPending ? <ListState variant="loading" shape="bars" rows={8} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
-                : projectsQuery.isError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={() => { void projectsQuery.refetch(); }} quiet />
+                : projectsQuery.isError ? <ListState variant="error" section={planTitle} retrying={projectsQuery.fetchStatus === 'fetching'} onRetry={() => { void projectsQuery.refetch(); }} quiet />
                   : <React.Suspense fallback={<ListState variant="loading" shape="bars" rows={8} />}><PlanVsActualChart dense projects={projects} currency={orgCurrency} /></React.Suspense>}
             </CardPad>
           </Card>
