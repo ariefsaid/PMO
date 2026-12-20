@@ -307,7 +307,7 @@ const StockMovementForm: React.FC = () => {
             else if (linesSettled) askToPost();
           }}
           noValidate
-          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0' : 'space-y-4'}
+          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
         >
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           <div data-testid="stock-movement-header">
@@ -381,7 +381,8 @@ const StockMovementForm: React.FC = () => {
                       {kind === 'issue' && (
                         <WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} />
                       )}
-                      <TextField
+                      <NumberField
+                        suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
                         label={`${t('form.quantity')}${n}`}
                         required
                         inputMode="decimal"
@@ -401,7 +402,8 @@ const StockMovementForm: React.FC = () => {
                       )}
                       {kind === 'receive' && !clientTag(l) && (
                         <NumberField
-                          label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
+                          label={`${t('form.unitCost')}${n}`}
+                          helper={!canSeeCost ? t('form.unitCostBlindHelper') : undefined}
                           required
                           prefix={currency}
                           inputMode="decimal"

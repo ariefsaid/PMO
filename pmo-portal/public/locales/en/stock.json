@@ -493,6 +493,8 @@
     "issuedHelper": "Issued: {{qty}} {{unit}}",
     "quantity": "Quantity",
     "unitCost": "Unit cost",
+    "unitPlaceholder": "unit",
+    "unitCostBlindHelper": "You will not see this cost again.",
     "unitCostBlind": "Unit cost (you will not see it again)",
     "occurredOn": "Date",
     "occurredOnHelp": "Leave empty for today.",

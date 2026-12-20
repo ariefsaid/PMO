@@ -8,6 +8,8 @@ import { useMoneyInputMask } from './useMoneyInputMask';
 export interface NumberFieldProps extends Omit<TextFieldProps, 'code' | 'type'> {
   /** Leading adornment (e.g. "$"). */
   prefix?: string;
+  /** Read-only trailing unit. */
+  suffix?: string;
   /** Group valid money drafts using the active number locale while preserving partial decimals. */
   localeAware?: boolean;
 }
@@ -27,6 +29,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   fullWidth,
   hideLabel,
   prefix,
+  suffix,
   localeAware,
   className,
   ...rest
@@ -56,6 +59,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
           <input
             {...rest}
             {...ctl}
+            aria-describedby={[ctl['aria-describedby'], suffix && `${ctl.id}-suffix`].filter(Boolean).join(' ') || undefined}
             ref={mask.ref}
             name={rest.name ?? ctl.id}
             type="text"
@@ -73,8 +77,9 @@ export const NumberField: React.FC<NumberFieldProps> = ({
             )}
             // A currency CODE adornment ("IDR") is wider than a single glyph ("$"): reserve room
             // per character so a long value never runs under it (#694).
-            style={prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px`, ...rest.style } : rest.style}
+            style={{ ...(prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px` } : {}), ...(suffix ? { paddingRight: `${14 + suffix.length * 8}px` } : {}), ...rest.style }}
           />
+          {suffix && <span id={`${ctl.id}-suffix`} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-control text-muted-foreground">{suffix}</span>}
         </div>
       )}
     </FieldShell>

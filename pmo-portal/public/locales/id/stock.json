@@ -493,6 +493,8 @@
     "issuedHelper": "Dikeluarkan: {{qty}} {{unit}}",
     "quantity": "Kuantitas",
     "unitCost": "Biaya satuan",
+    "unitPlaceholder": "satuan",
+    "unitCostBlindHelper": "Biaya ini tidak akan terlihat lagi oleh Anda.",
     "unitCostBlind": "Biaya satuan (tidak akan terlihat lagi oleh Anda)",
     "occurredOn": "Tanggal",
     "occurredOnHelp": "Kosongkan untuk hari ini.",
