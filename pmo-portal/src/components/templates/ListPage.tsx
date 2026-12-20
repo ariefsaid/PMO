@@ -116,6 +116,9 @@ export interface ListPageProps {
   dashboard?: boolean;
   /** On phones, put the work list before a dashboard summary. */
   dashboardFiguresAfterOnPhone?: boolean;
+  /** Optional phone-only controls and placement for a list-specific layout. */
+  phoneListControls?: React.ReactNode;
+  phoneSummaryAfterList?: boolean;
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
@@ -292,6 +295,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   summary,
   summaryPortal = false,
   summaryFlush = false,
+  phoneListControls,
+  phoneSummaryAfterList = false,
   searchConfig,
   viewsConfig,
   viewsOwnRow = false,
@@ -606,11 +611,12 @@ export const ListPage: React.FC<ListPageProps> = ({
                     {optionsBySearch && optionsMenu}
                   </div>
                 )}
+                {phone && phoneListControls && <div data-testid="work-orders-phone-controls" className="flex w-full min-w-0 items-center gap-2">{phoneListControls}{optionsMenu}</div>}
                 {viewsConfig && <div data-testid="list-page-mobile-views" className="min-w-0 max-w-full">
                   {renderViewPills(viewsConfig.options.length > 3)}
                 </div>}
                 {toolbarCount != null && <span data-testid="list-page-count" className={cn('shrink-0 text-control text-muted-foreground tabular-nums', !optionsMenu && 'ms-auto')}>{toolbarCount}</span>}
-                {!optionsBySearch && optionsMenu}
+                {!optionsBySearch && !(phone && phoneListControls) && optionsMenu}
               </Toolbar>
             )}
             {mobilePrimaryFilter && <div className="px-3 pb-3">{mobilePrimaryFilter}</div>}
@@ -773,13 +779,14 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   const content = (
+    <>
       <Card className={cn('min-w-0 gap-0 overflow-visible bg-card py-0 [--table-row-min-height:56px]', !hasListChrome && BARE)}>
       <div className="min-w-0 rounded-xl">
       {!dashboard && header}
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {!dashboard && summaryInCard && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {!dashboard && summaryInCard && !(phone && phoneSummaryAfterList) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
         {summaryPortal && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
@@ -811,6 +818,8 @@ export const ListPage: React.FC<ListPageProps> = ({
         )}
       </div>
       </Card>
+      {!dashboard && phone && phoneSummaryAfterList && summaryInCard && <div className="mt-3 overflow-hidden rounded-card border border-border bg-card"><ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} /></div>}
+    </>
   );
 
   return (
