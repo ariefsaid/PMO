@@ -32,7 +32,6 @@ import {
   saveTimesheetWeek,
   TimesheetWriteError,
 } from './timesheets';
-import { AppError } from '@/src/lib/appError';
 import type { EntryUpsert } from '@/src/lib/timesheet-edit';
 
 /** Build a chainable builder whose terminal await/.single()/.range() resolves to `resolved`. */
@@ -209,102 +208,52 @@ describe('upsertTimesheetEntries', () => {
     { timesheet_id: 'ts1', project_id: 'p1', entry_date: '2026-06-08', hours: 6, notes: 'work' },
     { timesheet_id: 'ts1', project_id: 'p1', entry_date: '2026-06-09', hours: 4, notes: 'work' },
   ];
-
-  it('AC-TSE-019: upsertTimesheetEntries upserts on (timesheet_id,project_id,entry_date), sends NO org_id, throws TimesheetWriteError preserving code', async () => {
-    // Both submitted rows come back ⇒ the whole batch landed (#541 count oracle).
-    builderResolving({ data: [{ id: 'e1' }, { id: 'e2' }], error: null });
-
+  it('uses one atomic guarded batch and sends no org id', async () => {
+    mockRpc.mockResolvedValue({ data: 2, error: null });
     await upsertTimesheetEntries(entries);
-
-    expect(mockFrom).toHaveBeenCalledWith('timesheet_entries');
-    expect(mockUpsert).toHaveBeenCalledWith(entries, { onConflict: 'timesheet_id,project_id,entry_date,work_order_id,discipline_id' });
-    // No org_id smuggled into any row of the payload.
-    expect(JSON.stringify(mockUpsert.mock.calls)).not.toContain('org_id');
+    expect(mockRpc).toHaveBeenCalledWith('save_timesheet_entries_batch', { p_groups: [expect.objectContaining({
+      timesheet_id: 'ts1', upserts: [expect.objectContaining({ is_new: true }), expect.objectContaining({ is_new: true })],
+    })] });
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(JSON.stringify(mockRpc.mock.calls)).not.toContain('org_id');
   });
-
-  it('does not send RPC preconditions as table columns', async () => {
-    builderResolving({ data: [{ id: 'e1' }], error: null });
-    await upsertTimesheetEntries([{ ...entries[0], id: 'e1', work_order_id: 'w1', discipline_id: null,
-      original_work_order_id: null, original_discipline_id: null, original_hours: 2, original_notes: null }]);
-    expect(mockUpsert).toHaveBeenCalledWith([{ ...entries[0], work_order_id: 'w1', discipline_id: null }],
-      { onConflict: 'timesheet_id,project_id,entry_date,work_order_id,discipline_id' });
-  });
-
-  it('AC-TSE-019: upsertTimesheetEntries is a no-op (no DB call) for an empty list', async () => {
-    builderResolving({ data: null, error: null });
+  it('does nothing for an empty list', async () => {
     await upsertTimesheetEntries([]);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
-
-  it('AC-TSE-019: upsertTimesheetEntries throws TimesheetWriteError carrying code on error', async () => {
-    builderResolving({ data: null, error: { message: 'rls', code: '42501' } });
-    await expect(upsertTimesheetEntries(entries)).rejects.toMatchObject({
-      name: 'TimesheetWriteError', code: '42501',
-    });
+  it('preserves authorization and stale errors', async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'rls', code: '42501' } });
+    await expect(upsertTimesheetEntries(entries)).rejects.toMatchObject({ name: 'TimesheetWriteError', code: '42501' });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'stale', code: '40001' } });
+    await expect(upsertTimesheetEntries(entries)).rejects.toMatchObject({ code: '40001' });
   });
-
-  // -------------------------------------------------------------------------
-  // #541 — the PARTIAL-upsert oracle. This is NOT `assertWriteLanded`'s question: an upsert can
-  // land some rows and have others hidden by the write policy's USING clause, with no error. The
-  // count is the oracle; "some of it saved" reported as success is the same defect one level up.
-  // -------------------------------------------------------------------------
-
-  it('#541: a PARTIAL upsert (2 submitted, 1 landed, no error) rejects and names how many were refused', async () => {
-    builderResolving({ data: [{ id: 'e1' }], error: null });
-    const err = await upsertTimesheetEntries(entries).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AppError);
-    expect((err as AppError).code).toBe('42501');
-    expect((err as AppError).message).toContain('1 of 2');
-    expect((err as AppError).message).toContain('1 were refused');
-    // and the write really was attempted — "nothing threw" is not evidence, nor is "nothing ran".
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+  it('rejects an unexpected result count instead of claiming success', async () => {
+    mockRpc.mockResolvedValue({ data: 1, error: null });
+    await expect(upsertTimesheetEntries(entries)).rejects.toMatchObject({ code: '42501' });
   });
-
-  it('#541: a WHOLLY using-denied upsert (0 rows, no error) rejects instead of resolving as success', async () => {
-    builderResolving({ data: [], error: null });
-    const err = await upsertTimesheetEntries(entries).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AppError);
-    expect((err as AppError).code).toBe('42501');
-    expect((err as AppError).message).toContain('0 of 2');
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
-  });
-
-  it('#541: a null `data` (no representation returned) is treated as nothing landed, not as success', async () => {
-    builderResolving({ data: null, error: null });
-    await expect(upsertTimesheetEntries(entries)).rejects.toBeInstanceOf(AppError);
-    expect(mockUpsert).toHaveBeenCalledTimes(1);
+  it('rejects an invalid day before writing', async () => {
+    await expect(upsertTimesheetEntries([{ ...entries[0], entry_date: '2026-02-30' }])).rejects.toMatchObject({ code: '22023' });
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });
 
-// ---------------------------------------------------------------------------
-// deleteTimesheetEntry — Task 7 (AC-TSE-019 part, FR-TSE-017)
-// ---------------------------------------------------------------------------
-
 describe('deleteTimesheetEntry', () => {
-  it('AC-TSE-019: deleteTimesheetEntry deletes by id, sends NO org_id, throws TimesheetWriteError preserving code', async () => {
-    builderResolving({ data: [{ id: 'entry-1' }], error: null });
-
-    await deleteTimesheetEntry('entry-1');
-
-    expect(mockFrom).toHaveBeenCalledWith('timesheet_entries');
-    expect(mockDelete).toHaveBeenCalled();
-    expect(mockEq).toHaveBeenCalledWith('id', 'entry-1');
-    expect(JSON.stringify(mockEq.mock.calls)).not.toContain('org_id');
+  const preimage = { id: 'entry-1', timesheet_id: 'ts1', week_start_date: '2026-06-08', project_id: 'p1', entry_date: '2026-06-08',
+    original_work_order_id: null, original_discipline_id: null, original_hours: 4, original_notes: null };
+  it('sends an observed preimage through the guarded week RPC', async () => {
+    mockRpc.mockResolvedValue({ data: 'ts1', error: null });
+    await deleteTimesheetEntry(preimage);
+    expect(mockRpc).toHaveBeenCalledWith('save_timesheet_week', expect.objectContaining({ p_timesheet_id: 'ts1', p_delete_ids: ['entry-1'],
+      p_upserts: [expect.objectContaining({ delete: true, id: 'entry-1', original_hours: 4 })] }));
+    expect(mockFrom).not.toHaveBeenCalled();
   });
-
-  it('AC-TSE-019: deleteTimesheetEntry throws TimesheetWriteError carrying code on error', async () => {
-    builderResolving({ data: null, error: { message: 'rls', code: '42501' } });
-    await expect(deleteTimesheetEntry('entry-1')).rejects.toMatchObject({
-      name: 'TimesheetWriteError', code: '42501',
-    });
+  it('refuses an id-only deletion and retains the observed entry', async () => {
+    await expect(deleteTimesheetEntry('entry-1')).rejects.toMatchObject({ code: '40001' });
+    expect(mockRpc).not.toHaveBeenCalled();
   });
-
-  it('#541: a using-denied delete (0 rows matched, no error) throws 42501 instead of resolving as success', async () => {
-    builderResolving({ data: [], error: null });
-    const err = await deleteTimesheetEntry('entry-1').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(AppError);
-    expect((err as AppError).code).toBe('42501');
-    expect(mockDelete).toHaveBeenCalled();
+  it('preserves database refusal codes', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'rls', code: '42501' } });
+    await expect(deleteTimesheetEntry(preimage)).rejects.toMatchObject({ name: 'TimesheetWriteError', code: '42501' });
   });
 });
 

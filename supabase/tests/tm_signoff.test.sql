@@ -278,12 +278,17 @@ select is(pg_temp.status(pg_temp.st('claimB')), 'Draft', 'FR-TM-021 the refused 
 reset role;
 update timesheets set status = 'Approved' where id = '15140000-0000-0000-0000-0000000000da';
 -- Hours that changed after assembly are refused as well.
+-- Simulate an external historical correction without changing the fixture attribution.
+set local session_replication_role = replica;
 update timesheet_entries set hours = 7 where id = '15140000-0000-0000-0000-000000000e10';
+set local session_replication_role = origin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"15140000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select throws_ok($q$select confirm_tm_signoff(pg_temp.st('claimB')::uuid)$q$, 'P0001', null, 'FR-TM-021 confirm refuses an hour whose quantity changed since assembly');
 reset role;
+set local session_replication_role = replica;
 update timesheet_entries set hours = 8 where id = '15140000-0000-0000-0000-000000000e10';
+set local session_replication_role = origin;
 
 -- ── AC-TM-004: the rate changes after claim A was confirmed ─────────────────────────────────────
 set local role authenticated;

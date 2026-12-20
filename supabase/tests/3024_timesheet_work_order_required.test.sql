@@ -39,8 +39,9 @@ select throws_ok($$ update timesheet_entries set hours=5 where id='30240000-0000
  '23514',null,'A historical row must be attributed before an edit');
 select throws_ok($$ update timesheets set status='Submitted' where id='30240000-0000-0000-0000-000000000701' $$,
  '23514',null,'A historical unattributed row prevents submission');
-select lives_ok($$ update timesheet_entries set work_order_id='30240000-0000-0000-0000-000000000401'
- where id='30240000-0000-0000-0000-000000000711' $$,'A historical row can be attributed without replacing it');
+select lives_ok($$ select public.save_timesheet_week('30240000-0000-0000-0000-000000000701','2026-06-01',
+ '[{"id":"30240000-0000-0000-0000-000000000711","project_id":"30240000-0000-0000-0000-0000000000d1","entry_date":"2026-06-01","hours":4,"notes":null,"work_order_id":"30240000-0000-0000-0000-000000000401","discipline_id":null,"original_work_order_id":null,"original_discipline_id":null,"original_hours":4,"original_notes":null}]') $$,
+ 'A historical row can be attributed without replacing it');
 select is((select hours from timesheet_entries where id='30240000-0000-0000-0000-000000000711'),4::numeric,'Attribution preserves historical hours and id');
 select lives_ok($$ insert into timesheet_entries (org_id,timesheet_id,project_id,entry_date,hours,work_order_id) values
  ('30240000-0000-0000-0000-000000000001','30240000-0000-0000-0000-000000000701','30240000-0000-0000-0000-0000000000d1','2026-06-03',2,'30240000-0000-0000-0000-000000000401') $$,

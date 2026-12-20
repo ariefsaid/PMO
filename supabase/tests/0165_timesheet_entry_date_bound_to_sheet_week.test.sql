@@ -159,9 +159,8 @@ select lives_ok(
 select throws_ok(
   $$ update timesheet_entries set entry_date = '2026-07-01'
       where id = '01650000-0000-0000-0000-0000000000e2' $$,
-  '23514',
-  'entry_date 2026-07-01 is outside the timesheet week (2026-06-15 .. 2026-06-21)',
-  'DIRECT UPDATE: moving an entry out of its sheet''s week is rejected (23514)');
+  '42501', null,
+  'DIRECT UPDATE: a direct edit is refused; the guarded RPC checks the week');
 
 -- ── Proof 9: THE PARENT SIDE. timesheets_update_own (0002/0021) lets the owner UPDATE their own Draft
 --    sheet, and 0075 grants UPDATE on timesheets — so week_start_date is client-writable. Moving the
