@@ -121,10 +121,10 @@ export default function OrgVendorTaxAccounts() {
   });
 
   const current = query.data;
-  const dirty = !current
-    || inputVat !== (current.inputVatAccount ?? '')
-    || pph23 !== (current.pph23PayableAccount ?? '')
-    || pph42 !== (current.pph42PayableAccount ?? '');
+  const baseline = savedBaseline.current;
+  const dirty = !!baseline && (inputVat !== (baseline.inputVatAccount ?? '')
+    || pph23 !== (baseline.pph23PayableAccount ?? '')
+    || pph42 !== (baseline.pph42PayableAccount ?? ''));
   const notConfigured = t('uxs11.notConfigured', 'Not configured');
   const saved = {
     inputVatAccount: current?.inputVatAccount ?? null,
@@ -150,16 +150,16 @@ export default function OrgVendorTaxAccounts() {
     setError(undefined);
     mutation.reset();
   };
-  const shared = useSettingsSaveEntry(canManage ? {
+  const shared = useSettingsSaveEntry({
     dirty: hydrated.current && dirty,
-    invalid: query.isError || !current || remoteChanged || !canSave || !canBrowse,
+    invalid: !canManage || query.isError || !current || remoteChanged || !canSave || !canBrowse,
     busy: mutation.isPending,
     reset,
     save: async () => {
       setError(undefined);
       await mutation.mutateAsync(draft());
     },
-  } : null);
+  });
   const commonStatus = binding.isPending
     ? t('uxs11.checkingBinding', 'Checking ERPNext setup…')
     : binding.isError
@@ -253,6 +253,10 @@ export default function OrgVendorTaxAccounts() {
           </form>
         ) : (
           <>
+            {hydrated.current && dirty && <div className="mb-3 text-control">
+              <p role="alert">{t('administration:accountMappingVendorTaxAccessChanged', 'Your draft is kept. You need Admin access to continue, or use Reset to discard it.')}</p>
+              {!shared && <Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy} onClick={reset}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+            </div>}
             <dl className="space-y-1 text-control">
               <div><dt className="inline text-muted-foreground">{t('uxs11.inputVatLabel', 'Input VAT account')}: </dt><dd className="inline">{current?.inputVatAccount ?? notConfigured}</dd></div>
               <div><dt className="inline text-muted-foreground">{t('uxs11.pph23Label', 'PPh 23 payable account')}: </dt><dd className="inline">{current?.pph23PayableAccount ?? notConfigured}</dd></div>
