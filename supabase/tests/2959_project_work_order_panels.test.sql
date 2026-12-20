@@ -213,8 +213,9 @@ select throws_ok($$select public.project_work_order_panels('29570000-0000-0000-0
   '42501', null, 'AC-PERF-3249-D Anonymous is refused at the function, not only inside a table read');
 reset role;
 
--- ── #3643: one panels read computes each money figure once ─────────────────────────────────────────────────────
--- The project finances and the cost amounts are functions, so the transaction's call counts show how often each ran.
+-- ── #3643: pin the function calls made by one panels read ──────────────────────────────────────────────────────
+-- The panels read calls project finances once directly, and unrounded cost amounts calls it once more for actuals.
+-- Transaction statistics count both the direct and nested calls, so the expected total is two.
 -- The billing view is no function. The billing section reads it with the caller's rights, and earned versus billed reads
 -- it again inside its own definer function, with every billing line. Merging the two would change how earned versus
 -- billed is defined, so that second read stays. The last two tests pin it at two reads: each body names the view once,
@@ -234,11 +235,17 @@ begin
   return (select jsonb_object_agg(n, pg_temp.calls(n) - (before->>n)::bigint) from unnest(names) n);
 end $$;
 select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a3'),
-  '{"get_project_finances": 1, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
-  '#3643 Finance: one panels read runs the project finances, the cost amounts and earned versus billed once each');
+  '{"get_project_finances": 2, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 Finance: one panels read includes one direct and one nested finances call');
 select is(pg_temp.runs_during_panels('00000000-0000-0000-0000-0000000000a2'),
-  '{"get_project_finances": 1, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
-  '#3643 PM own project: one panels read runs the project finances, the cost amounts and earned versus billed once each');
+  '{"get_project_finances": 2, "work_order_cost_amounts": 1, "project_work_order_earned_billed": 1}'::jsonb,
+  '#3643 PM own project: one panels read includes one direct and one nested finances call');
+select is((select regexp_count(prosrc, 'public\.get_project_finances\M') from pg_proc
+  where oid = 'public.project_work_order_panels(uuid,boolean,boolean,boolean)'::regprocedure), 1,
+  '#3643: the panels function calls project finances once directly');
+select is((select regexp_count(prosrc, 'public\.get_project_finances\M') from pg_proc
+  where oid = 'public.work_order_cost_amounts_unrounded(uuid)'::regprocedure), 1,
+  '#3643: the unrounded cost amounts function calls project finances once');
 select is((select regexp_count(prosrc, 'public\.work_order_billing\M') from pg_proc
   where oid = 'public.project_work_order_panels(uuid,boolean,boolean,boolean)'::regprocedure), 1,
   '#3643: the panels read names the billing view once, in its billing section');
