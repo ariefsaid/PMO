@@ -7,6 +7,7 @@ import {
   paginateDecisionQueueItems,
   type DecisionQueueItem,
 } from './decisionQueueItems';
+import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
 import type { ApprovalPopulationEntry, ApprovalScope } from '@/src/lib/selectors/approvals';
 import { WAITING_KINDS, WAITING_KIND_META } from '@/src/lib/approvals/waitingKinds';
 
@@ -103,7 +104,12 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
       },
     ];
 
-    const headers = new Map([['mr1', { id: 'mr1', number: 'MR-044', workOrderId: 'wo1', projectId: 'p1', neededBy: '2026-12-01', workOrder: null }]]);
+    const headers = new Map<string, MaterialRequestHeaderRow>([['mr1', {
+      id: 'mr1', number: 'MR-044', workOrderId: 'wo1', projectId: 'p1', neededBy: '2026-12-01',
+      workOrder: null, sectionId: null, toWarehouseId: null, note: null, status: 'pending',
+      round: 1, createdBy: 'u1', createdAt: '2026-11-23T08:00:00Z', submittedAt: '2026-11-24T08:00:00Z',
+      transferDocumentId: null, transferCancelled: false, manifestNumber: null,
+    }]]);
     const items = buildDecisionQueueItems({
       entries,
       scope: 'all',
