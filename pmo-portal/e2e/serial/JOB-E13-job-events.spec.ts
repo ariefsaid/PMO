@@ -49,17 +49,20 @@ test('JOB-E13 ENG-1 an Engineer enters hours and submits the week: start, then d
     await page.goto('/timesheets');
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
 
+    await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
     await page.getByRole('combobox', { name: 'Add a project' }).click();
     const listbox = page.getByRole('listbox');
     await expect(listbox).toBeVisible({ timeout: 30_000 });
-    await listbox.getByRole('option').first().click();
+    await page.getByRole('combobox', { name: /^(search|cari) /i }).fill('Acme Internal Platform');
+    await listbox.getByRole('option', { name: /Acme Internal Platform/ }).first().click();
     await expect(listbox).toBeHidden({ timeout: 10_000 });
+    await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
     expect(await jobEvents(page)).toEqual([]);
 
-    await page.getByRole('textbox', { name: /, Mon hours$/i }).first().fill('8');
+    await page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*Mon hours$/i }).fill('8');
     await expect.poll(async () => (await jobEvents(page)).map((e) => e.event)).toEqual(['user_job_started']);
 
-    const submit = page.getByRole('button', { name: 'Submit week' });
+    const submit = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
     await expect(submit).toBeEnabled({ timeout: 10_000 });
     await submit.click();
     const dialog = page.getByRole('dialog');

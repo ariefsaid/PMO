@@ -86,7 +86,7 @@ async function expectSaveToast(page: Page): Promise<void> {
 async function fillHourCell(page: Page, projectName: string, dayLabel: string, value: string): Promise<void> {
   const dayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(dayLabel);
   await page.getByTestId(`tsgrid-day-${dayIndex}`).click();
-  const input = page.getByRole('textbox', { name: new RegExp(`${projectName}, ${dayLabel} hours`, 'i') });
+  const input = page.getByRole('textbox', { name: new RegExp(`${projectName}.*Project level.*No discipline.*${dayLabel} hours`, 'i') });
   await expect(input).toBeVisible({ timeout: 10_000 });
   await expect(input).toBeEnabled();
   await input.fill(value);
@@ -127,10 +127,10 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('8');
   await expect(page.getByTestId('tsgrid-daily-total-1')).toHaveText('6');
   await page.getByTestId('tsgrid-day-0').click();
-  await expect(page.getByRole('textbox', { name: /Acme Internal Platform, Mon hours/i })).toHaveValue('8');
+  await expect(page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*No discipline.*Mon hours/i })).toHaveValue('8');
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    const input = page.getByRole('textbox', { name: /Acme Internal Platform, Mon hours/i });
+    const input = page.getByRole('textbox', { name: /Acme Internal Platform.*Project level.*No discipline.*Mon hours/i });
     expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
@@ -194,7 +194,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   // ── Step 8: Re-add, complete a two-project week, then Submit ────────────────
   // Wait for the query invalidation + refetch to settle before re-adding.
   // The picker becomes available again once editRows reflects the empty server state.
-  await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' })).toBeVisible({ timeout: 15_000 });
 
   // Re-add the project.
   await addProjectFromPicker(page, 'Acme Internal Platform');
@@ -208,7 +208,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
 
   // An invalid draft carries its field error and stays gated from submission.
   await page.getByTestId('tsgrid-day-6').click();
-  const lastInput = page.getByRole('textbox', { name: /Innovate Corp HQ Fit-Out, Sun hours/i });
+  const lastInput = page.getByRole('textbox', { name: /Innovate Corp HQ Fit-Out.*Project level.*No discipline.*Sun hours/i });
   await lastInput.fill('25');
   await expect(lastInput).toHaveAttribute('aria-invalid', 'true');
   const lastError = page.locator('[role="alert"]').filter({ hasText: '0–24 only' });
@@ -244,7 +244,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByRole('textbox')).toHaveCount(0, { timeout: 10_000 });
 
   // No "Add project" picker (read-only = no write affordances).
-  await expect(page.getByLabel('Add a project')).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('timesheets-add-project-control')).toHaveCount(0);
 
   // Completion controls are removed after submission; the saved week remains visible.
   await expect(page.getByRole('button', { name: 'Save draft' })).not.toBeVisible({ timeout: 5_000 });
@@ -252,7 +252,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('12');
   const mobileGrid = page.getByTestId('tsgrid-mobile');
   await page.getByTestId('tsgrid-day-0').click();
-  await expect(mobileGrid.locator('[aria-label="Acme Internal Platform, Mon hours"]')).toHaveText('8');
+  await expect(mobileGrid.locator('[aria-label^="Acme Internal Platform,"][aria-label$="Mon hours"]')).toHaveText('8');
   await page.getByTestId('tsgrid-day-2').click();
-  await expect(mobileGrid.locator('[aria-label="Innovate Corp HQ Fit-Out, Wed hours"]')).toHaveText('4');
+  await expect(mobileGrid.locator('[aria-label^="Innovate Corp HQ Fit-Out,"][aria-label$="Wed hours"]')).toHaveText('4');
 });
