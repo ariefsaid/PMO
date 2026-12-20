@@ -174,6 +174,11 @@ test('JOB-E07-MRQ a project manager raises and sends a material request from the
     await expect(reason).toHaveCount(0);
     await expect(send).toBeEnabled();
 
+    await page.getByLabel(/^Quantity/).press('Enter');
+    await expect(send).toBeEnabled();
+    await expect(page.getByLabel(/^Quantity/)).toHaveValue('5');
+    expect(need('no implicit request', await svc.from('material_requests').select('id').eq('created_by', pm.id))).toHaveLength(0);
+
     // 3. Submit from the bar and verify the stored pending request.
     await send.click();
     await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/);

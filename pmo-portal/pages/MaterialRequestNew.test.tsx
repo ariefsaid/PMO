@@ -711,6 +711,22 @@ describe('E07 shared FormBar on MaterialRequestNew', () => {
     expect(screen.queryByTestId('form-bar-reason')).toBeNull();
   });
 
+  it('requires explicit approval intent after entering a quantity', async () => {
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    await pick(/^project/i, 'Site Alpha');
+    await pick(/^work order/i, 'WO-1 · Slab');
+    await pickItem('i1');
+    await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+    const send = screen.getByRole('button', { name: 'Send for approval' });
+    expect(send).toBeEnabled();
+    await userEvent.keyboard('{Enter}');
+    expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+    expect(h.submit.mutateAsync).not.toHaveBeenCalled();
+    send.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(h.submit.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the primary enabled when only a field format is invalid and shows the error beside the field after pressing it', async () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');

@@ -1,3 +1,4 @@
+import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { useNavigate } from 'react-router';
@@ -224,7 +225,7 @@ const ExpenseClaimNew: React.FC = () => {
     <BackBar label={t('expenses.title', 'Expenses')} onBack={() => guardLeave(() => navigate('/expenses'))} />
     <PageHeader title={t('expenses.form.claimTitle', 'New expense claim')} />
     <FormErrorStrip className="mb-3">{error || undefined}</FormErrorStrip>
-    <form className="w-full" onKeyDown={(event) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault(); }} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
+    <form className="w-full" onKeyDown={preventImplicitApproval} onSubmit={(event) => { event.preventDefault(); if (!busy && !barReason) void save(event, 'submit'); }} noValidate>
       <PostingReadinessNote />
       <FormSection legend={t('expenses.form.sections.details', 'Details')}>
         <FormGrid>

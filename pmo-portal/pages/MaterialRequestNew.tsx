@@ -1,3 +1,4 @@
+import { preventImplicitApproval } from '@/src/components/blocks/form/preventImplicitApproval';
 import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -271,7 +272,7 @@ const MaterialRequestNewPage: React.FC = () => {
         <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
-      <form onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
+      <form onKeyDown={preventImplicitApproval} onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <ProjectSearchField label={t('form.project', 'Project')} required inlineOnPhone value={projectId} selected={pickedProject}
