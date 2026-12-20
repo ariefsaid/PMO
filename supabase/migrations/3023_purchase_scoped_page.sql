@@ -1,7 +1,7 @@
 -- A caller-scoped purchase list page. All sources retain their existing invoker/RLS or masked-view rules.
 -- The stable (created_at DESC, id ASC) key preserves the former id-ordered input's stable sort.
 -- Rollback: rollback/3023_purchase_scoped_page_down.sql.
-create function public.purchase_list_page(p_after_created_at timestamptz default null, p_after_id uuid default null)
+create function public.purchase_list_page(p_after_created_at timestamptz default null, p_after_id uuid default null, p_filters jsonb default '{}'::jsonb)
 returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare
   v_uid uuid := auth.uid();
@@ -14,6 +14,9 @@ declare
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
+  if p_filters is null or jsonb_typeof(p_filters) <> 'object' then
+    raise exception 'filters must be an object' using errcode = '22023';
+  end if;
   if (p_after_created_at is null) <> (p_after_id is null) then
     raise exception 'both cursor fields are required' using errcode = '22023';
   end if;
@@ -84,15 +87,87 @@ begin
            when invoice_sum is null or ((n_paid + n_erp_pay > 0) and paid_sum is null) then null
            else greatest(invoice_sum - coalesce(paid_sum, 0), 0) end as unpaid
     from sums s
+  ), activity as materialized (
+    -- Mirror needsYou.ts: a queue hint, not an authorization decision.
+    select f.*, case
+      when f.status = 'Requested' and f.requested_by_id is distinct from v_uid
+        and v_role in ('Admin', 'Executive', 'Project Manager', 'Finance')
+        and (v_role <> 'Project Manager' or f.project_manager_id = v_uid)
+      then 'approve'
+      when f.status = 'Vendor Invoiced' and v_role in ('Finance', 'Admin')
+        and exists (
+          select 1 from jsonb_array_elements(f.procurement_invoices) i
+          where i->>'voided_at' is null and coalesce(i->>'invoice_date', i->>'created_at') is not null
+            and case when i->>'erp_outstanding_amount' is not null then (i->>'erp_outstanding_amount')::numeric > 0
+                     when i->>'amount' is null then true
+                     else (i->>'amount')::numeric > coalesce((
+                       select sum(coalesce((p->>'amount')::numeric, 0)) from jsonb_array_elements(f.payments) p
+                       where p->>'status' = 'Paid' and i->>'id' is not null and i->>'currency' is not null
+                         and p->>'invoice_id' = i->>'id' and p->>'currency' = i->>'currency'), 0)
+                end)
+      then 'pay'
+      when f.status = 'Ordered' and (v_role = 'Admin' or f.requested_by_id = v_uid
+        or (v_role = 'Project Manager' and f.project_manager_id = v_uid))
+        and (jsonb_array_length(f.purchase_orders) = 0 or exists (
+          select 1 from jsonb_array_elements(f.purchase_orders) o where coalesce(o->>'date', o->>'created_at') is not null))
+      then 'receive'
+    end as needs_reason
+    from figures f
+  ), filtered as materialized (
+    select a.* from activity a
+    where (coalesce(p_filters->>'tab', '') <> 'needs-you' or a.needs_reason is not null)
+      and (coalesce(p_filters->>'statusMode', 'group') <> 'exact' or a.status::text = p_filters->>'status')
+      and (coalesce(p_filters->>'statusMode', 'group') = 'exact' or case p_filters->>'status'
+        when 'Needs approval' then a.status = 'Requested'
+        when 'Open' then a.status::text in ('Draft', 'Requested', 'Approved', 'Vendor Quoted', 'Quote Selected')
+        when 'Ordered' then a.status::text in ('Ordered', 'Received', 'Vendor Invoiced')
+        when 'Vendor Invoiced' then a.status = 'Vendor Invoiced'
+        when 'Paid' then a.status = 'Paid' else true end)
+      and (coalesce(p_filters->>'project', '') = '' or a.project_id::text = p_filters->>'project')
+      and (coalesce(p_filters->>'supplier', '') = '' or a.vendor_id::text = p_filters->>'supplier')
+      and (coalesce(p_filters->>'raisedBy', '') = '' or a.requested_by_id::text = p_filters->>'raisedBy')
+      and (coalesce(p_filters->>'category', '') = '' or case when p_filters->>'category' = 'none'
+        then coalesce(a.budget_category::text, '') = '' else a.budget_category::text = p_filters->>'category' end)
+      and (coalesce(p_filters->>'stage', '') not in ('request', 'order', 'receive', 'pay') or
+        (case when a.status = 'Ordered' then 'order' when a.status = 'Received' then 'receive'
+              when a.status in ('Vendor Invoiced', 'Paid') then 'pay' else 'request' end) = p_filters->>'stage')
+      and (coalesce(p_filters->>'next', '') = '' or
+        (case when a.status = 'Requested' then 'needs-approval' when a.status = 'Vendor Invoiced' then 'invoiced'
+              when a.status in ('Paid', 'Rejected', 'Cancelled') then 'done' else 'in-progress' end) = p_filters->>'next')
+      and (coalesce(btrim(p_filters->>'q'), '') = '' or exists (
+        select 1 from (select a.title as text union all select a.code union all select a.vendor_name
+          union all select a.requester_name union all select a.status::text
+          union all select r->>'external_ref' from jsonb_array_elements(a.purchase_requests) r
+          union all select o->>'external_ref' from jsonb_array_elements(a.purchase_orders) o
+          union all select i->>'external_ref' from jsonb_array_elements(a.procurement_invoices) i) x
+        where strpos(lower(x.text), lower(btrim(p_filters->>'q'))) > 0))
   ), totals as (
-    select currency, status, count(*) as count,
-           count(*) filter (where most_real is null) as unknown_count,
-           sum(most_real) as known_amount,
-           count(*) filter (where unpaid is null) as unpaid_unknown_count,
-           sum(unpaid) as unpaid_known_amount
-    from figures group by currency, status
+    select 'all' as scope, currency, status, count(*) as count,
+           count(*) filter (where most_real is null) as unknown_count, sum(most_real) as known_amount,
+           count(*) filter (where unpaid is null) as unpaid_unknown_count, sum(unpaid) as unpaid_known_amount,
+           count(*) filter (where (case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end) is null) as pay_unknown_count,
+           sum(case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end) as pay_known_amount,
+           count(*) filter (where (case when needs_reason = 'pay' then unpaid else most_real end) is null) as needs_unknown_count,
+           sum(case when needs_reason = 'pay' then unpaid else most_real end) as needs_known_amount
+    from activity group by currency, status
+    union all
+    select 'needs_you', currency, status, count(*), count(*) filter (where most_real is null), sum(most_real),
+           count(*) filter (where unpaid is null), sum(unpaid),
+           count(*) filter (where (case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end) is null),
+           sum(case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end),
+           count(*) filter (where (case when needs_reason = 'pay' then unpaid else most_real end) is null),
+           sum(case when needs_reason = 'pay' then unpaid else most_real end)
+    from activity where needs_reason is not null group by currency, status
+    union all
+    select 'filtered', currency, status, count(*), count(*) filter (where most_real is null), sum(most_real),
+           count(*) filter (where unpaid is null), sum(unpaid),
+           count(*) filter (where (case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end) is null),
+           sum(case when status = 'Paid' then 0 when status = 'Vendor Invoiced' then unpaid else most_real end),
+           count(*) filter (where (case when needs_reason = 'pay' then unpaid else most_real end) is null),
+           sum(case when needs_reason = 'pay' then unpaid else most_real end)
+    from filtered group by currency, status
   ), page as materialized (
-    select * from figures
+    select * from activity
     where p_after_created_at is null or created_at < p_after_created_at
        or (created_at = p_after_created_at and id > p_after_id)
     order by created_at desc, id asc limit 50
@@ -100,7 +175,11 @@ begin
   select jsonb_build_object(
     'may_order', v_order, 'may_read_all_cases', v_case,
     'total', (select count(*) from scoped),
-    'totals', (select coalesce(jsonb_agg(to_jsonb(t) order by t.currency, t.status), '[]'::jsonb) from totals t),
+    'needs_you_total', (select count(*) from activity where needs_reason is not null),
+    'filtered_total', (select count(*) from filtered),
+    'totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'all'),
+    'needs_you_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'needs_you'),
+    'filtered_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'filtered'),
     'rows', (select coalesce(jsonb_agg(
       (to_jsonb(p) - 'project_name' - 'project_short_name' - 'project_code' - 'project_manager_id' - 'vendor_name' - 'requester_name'
          - 'n_req' - 'n_order' - 'n_inv' - 'n_pay' - 'n_erp' - 'req_sum' - 'order_sum' - 'invoice_sum' - 'paid_sum'
@@ -126,5 +205,5 @@ begin
   end;
   return v_result || jsonb_build_object('approval_routes', v_routes);
 end $$;
-revoke all on function public.purchase_list_page(timestamptz, uuid) from public, anon;
-grant execute on function public.purchase_list_page(timestamptz, uuid) to authenticated;
+revoke all on function public.purchase_list_page(timestamptz, uuid, jsonb) from public, anon;
+grant execute on function public.purchase_list_page(timestamptz, uuid, jsonb) to authenticated;

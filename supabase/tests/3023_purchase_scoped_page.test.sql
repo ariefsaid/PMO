@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(29);
+select plan(34);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -68,6 +68,9 @@ select ok(not exists(select 1 from pg_temp.page_ids() x where x = '30230000-0000
 select is((select (t->>'known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 5360::numeric, 'whole-set latest amounts include the linked ERP invoice and all pages');
 select is((select (t->>'unpaid_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 60::numeric, 'ERP invoice outstanding is the unpaid figure');
 select set_eq('select * from pg_temp.page_ids()', $$select p.id from public.procurements_masked p left join public.projects j on j.id = p.project_id where p.requested_by_id = auth.uid() or j.project_manager_id = auth.uid()$$, 'Manager pages equal the former scope');
+select is((public.purchase_list_page(null,null,jsonb_build_object('project',md5('3023-project-1')::uuid))->>'filtered_total')::integer,1,'project filter applies over the whole scope');
+select is((public.purchase_list_page(null,null,'{"q":"engineer"}'::jsonb)->>'filtered_total')::integer,102,'search includes requester names');
+select is((public.purchase_list_page(null,null,'{"raisedBy":"30230000-0000-0000-0000-0000000000c1"}'::jsonb)->>'filtered_total')::integer,102,'requester filter applies over the whole scope');
 select throws_ok($$select public.purchase_list_page(now(), null)$$, '22023', 'both cursor fields are required', 'half a cursor is refused');
 select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select is((public.purchase_list_page()->>'total')::integer, 104, 'Admin sees the organisation set');
@@ -90,8 +93,8 @@ select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000
 select is((public.purchase_list_page()->>'total')::integer, 104, 'Buyer ordering right widens the Engineer scope');
 select set_eq('select * from pg_temp.page_ids()', 'select id from public.procurements_masked', 'Buyer pages equal the former scope');
 select ok((public.purchase_list_page()->>'may_order')::boolean, 'Buyer ordering right is included in the answer');
-select ok(not has_function_privilege('anon', 'public.purchase_list_page(timestamp with time zone,uuid)', 'EXECUTE'), 'anonymous cannot call the list');
-select ok(has_function_privilege('authenticated', 'public.purchase_list_page(timestamp with time zone,uuid)', 'EXECUTE'), 'authenticated can call the list');
+select ok(not has_function_privilege('anon', 'public.purchase_list_page(timestamp with time zone,uuid,jsonb)', 'EXECUTE'), 'anonymous cannot call the list');
+select ok(has_function_privilege('authenticated', 'public.purchase_list_page(timestamp with time zone,uuid,jsonb)', 'EXECUTE'), 'authenticated can call the list');
 reset role;
 update organizations set hide_prices_from_requesters = true where id = '30230000-0000-0000-0000-000000000001';
 set local role authenticated;
@@ -99,5 +102,14 @@ select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000
 select is((public.purchase_list_page()->>'total')::integer, 102, 'hiding prices preserves the Engineer scope');
 select ok(not exists(select 1 from jsonb_array_elements(public.purchase_list_page()->'rows') r where r->>'total_value' is not null), 'hidden prices do not appear in page rows');
 select is((select (t->>'unknown_count')::integer from jsonb_array_elements(public.purchase_list_page()->'totals') t where t->>'currency' = 'IDR' and t->>'status' = 'Draft'), 102, 'hidden prices are unknown in the whole-set totals');
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+insert into procurements (id, org_id, title, project_id, requested_by_id, status, total_value, currency) values
+ ('30230000-0000-0000-0000-000000000301','30230000-0000-0000-0000-000000000001','Managed request',md5('3023-project-1')::uuid,'30230000-0000-0000-0000-0000000000c1','Requested',25,'IDR'),
+ ('30230000-0000-0000-0000-000000000302','30230000-0000-0000-0000-000000000001','Own request',null,'30230000-0000-0000-0000-0000000000b1','Requested',35,'IDR');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000b1","role":"authenticated"}', true);
+select is((public.purchase_list_page()->>'needs_you_total')::integer,1,'Manager queue includes another requester on a managed project but not their own request');
+select is((select (t->>'needs_known_amount')::numeric from jsonb_array_elements(public.purchase_list_page()->'needs_you_totals') t where t->>'status' = 'Requested'),25::numeric,'Manager queue total is scoped to the actionable request');
 select * from finish();
 rollback;
