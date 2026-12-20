@@ -11,6 +11,7 @@ import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { Drawer, DrawerTotals } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -82,6 +83,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const { t: ts } = useTranslation();
   const terms = useTerms();
   const navigate = useNavigate();
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
@@ -342,6 +344,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     sortKey: column.key,
     sortValue: column.sortValue ?? ((row: DashboardRow) => workOrderSortValue(row, column.key)),
   })), [columns]);
+  const selectedOrder = rows.find((row) => row.id === selectedOrderId);
   const exportColumns = useMemo<Column<DashboardRow>[]>(() => projectId
     ? [...tableColumns, {
       key: 'title', header: t('projectBoard.title', 'Title'), exportOnly: true,
@@ -609,8 +612,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           </React.Fragment>)}
         </dl>}
         rowKey={(r) => r.id}
-        rowHref={(r) => `/work-orders/${r.id}`}
-        onActivate={(r) => navigate(`/work-orders/${r.id}`)}
+        rowHref={projectId ? (r) => `/work-orders/${r.id}` : undefined}
+        onActivate={(r) => projectId ? navigate(`/work-orders/${r.id}`) : setSelectedOrderId(r.id)}
+        selectedKey={selectedOrderId ?? undefined}
         rowLabel={(r) => t('all.openRow', 'Open {{label}}', { label: [r.wo_number, r.title].filter(Boolean).join(' · ') })}
         rowMenu={projectId ? rowMenu : undefined}
         onRowMenuOpenChange={onRowMenuOpenChange}
@@ -626,6 +630,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardValuesEnd
         filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
+      {!projectId && selectedOrder && (
+        <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
+          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}>{t('all.openFullPage', 'Open full page')}</Link>}>
+          <DrawerTotals rows={columns.filter((column) => ['progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
+            .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
+        </Drawer>
+      )}
       {/* A figure with no strip cell of its own keeps the single line of recovery; a failed cell carries its own Retry. */}
       {all.figuresError && (projectId || !(all.exceptionError || all.costError || all.billingError)) && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
