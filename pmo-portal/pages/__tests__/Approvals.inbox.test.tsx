@@ -376,6 +376,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     await user.click(summary);
     expect(details).not.toHaveAttribute('open');
     expect(reopenButton).not.toBeVisible();
+    await user.click(summary);
+    expect(within(details).getByText('Reviewer')).toBeVisible();
+    expect(reopenButton).toBeEnabled();
   });
 
   it('procurement row checkbox selects the request and Clear returns to the queue', async () => {

@@ -200,6 +200,26 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     expect(screen.queryByRole('button', { name: /reopen/i })).toBeNull();
   });
 
+  it('keeps approved history readable without decision controls for the HR officer', async () => {
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+    expect(list.getByText('Budi Santoso')).toBeVisible();
+    expect(list.getByText('Approved')).toBeVisible();
+    await userEvent.click(list.getByRole('button', { name: /Show entries for Budi Santoso/i }));
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /approve|return|reject|reopen/i })).toBeNull();
+  });
+
+  it('keeps the administrator review list read-only', async () => {
+    h.role = 'Admin';
+    h.builtInRole = 'administrator';
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+    expect(list.getByText('Budi Santoso')).toBeVisible();
+    expect(list.getByText('Approved')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /approve|return|reject|reopen/i })).toBeNull();
+  });
+
   it('AC-TRW-001 shows each line work order attribution separately when a week spans two work orders on the same project', async () => {
     const user = userEvent.setup();
     h.sheets = [

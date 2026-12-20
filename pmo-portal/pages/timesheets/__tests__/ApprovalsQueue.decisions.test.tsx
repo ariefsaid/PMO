@@ -275,3 +275,18 @@ it('places timesheet actions in the shared queue bar', () => {
   expect(within(screen.getByRole('region', { name: 'Decision bar' })).getByRole('button', { name: /^approve$/i })).toBeEnabled();
   expect(within(screen.getByRole('region', { name: 'Evidence' })).queryByRole('button', { name: /^approve$/i })).toBeNull();
 });
+
+it('keeps both decisions disabled for the submitter in the shared decision bar', async () => {
+  const ownSheet = { ...sheet, user_id: 'viewer' };
+  const Harness = () => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target}><TimesheetApprovalPreview sheet={ownSheet} viewerId="viewer" eligibleFromQueue /><div ref={setTarget} role="region" aria-label="Decision bar" /></DecisionBarProvider>;
+  };
+  render(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><Harness /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+  const bar = within(screen.getByRole('region', { name: 'Decision bar' }));
+  expect(bar.getByRole('button', { name: /^approve$/i })).toBeDisabled();
+  expect(bar.getByRole('button', { name: /^return$/i })).toBeDisabled();
+  expect(screen.getByText(/another user must approve it/i)).toBeVisible();
+  expect(approveMutate).not.toHaveBeenCalled();
+  expect(rejectMutate).not.toHaveBeenCalled();
+});

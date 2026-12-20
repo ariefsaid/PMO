@@ -142,11 +142,13 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
 
     // Grace's Submitted sheet should appear in Heidi's approval queue.
     // Scope to the approval row section to avoid strict-mode issues with any dialog.
-    const queue = page.locator('section');
-    await expect(queue.getByText('Grace TSApprove').first()).toBeVisible({ timeout: 10_000 });
+    const queue = page.getByTestId('approvals-queue-region');
+    const row = queue.getByRole('button').filter({ hasText: 'Grace TSApprove' });
+    await expect(row).toBeVisible({ timeout: 10_000 });
+    await row.click();
 
-    // Click Approve for Grace's row — stages a ConfirmDialog (no write yet).
-    await page.getByRole('button', { name: /^approve$/i }).first().click();
+    // The shared bar opens the existing confirmation for Grace's week.
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
 
     // Confirm inside the dialog (confirmLabel="Approve" per ApprovalsQueue.tsx).
     const approveDialog = page.getByRole('dialog');
@@ -159,6 +161,11 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     await expect(approveDialog).not.toBeVisible({ timeout: 15_000 });
 
     // After approval, Grace's row should leave the queue (no matching row in the section).
-    await expect(queue.getByText('Grace TSApprove').first()).not.toBeVisible({ timeout: 15_000 });
+    await expect(row).not.toBeVisible({ timeout: 15_000 });
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+    const { data, error } = await admin.from('timesheets').select('status, approved_by').eq('id', FIXTURE_ID).single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe('Approved');
+    expect(data?.approved_by).toBe('00000000-0000-0000-0000-0000000000b2');
   });
 });

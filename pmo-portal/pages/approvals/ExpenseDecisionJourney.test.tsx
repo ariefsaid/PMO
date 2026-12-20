@@ -56,3 +56,21 @@ it('closes a staged decision when the queue source fails', async () => {
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(h.transition).not.toHaveBeenCalled();
 });
+it('places the rejection in the shared decision bar and submits its reason', async () => {
+  h.transition.mockResolvedValue(undefined);
+  const Harness = () => {
+    const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
+    return <DecisionBarProvider target={target}>
+      <section aria-label="Claim evidence"><ExpenseDecisionBar claim={claim} actions={['approve', 'reject']} advanceOutstanding={null} /></section>
+      <div ref={setTarget} role="region" aria-label="Decision bar" />
+    </DecisionBarProvider>;
+  };
+  render(<Harness />);
+  const bar = within(screen.getByRole('region', { name: 'Decision bar' }));
+  expect(within(screen.getByRole('region', { name: 'Claim evidence' })).queryByRole('button', { name: /^reject$/i })).toBeNull();
+  await userEvent.click(bar.getByRole('button', { name: /^reject$/i }));
+  const dialog = screen.getByRole('alertdialog');
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Please attach the receipt');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^reject$/i }));
+  expect(h.transition).toHaveBeenCalledWith({ id: 'claim-1', to: 'Rejected', notes: 'Please attach the receipt' });
+});
