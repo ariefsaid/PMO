@@ -32,7 +32,9 @@ import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection
 import { DecisionBar, DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
 import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
-import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { formatExactMoney, formatNumberExact } from '@/src/lib/format';
+import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
+import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { nextDecisionItem } from './approvals/decisionNext';
 import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
 import {
@@ -859,17 +861,20 @@ const ApprovalsPageBody: React.FC = () => {
     if (showBulkTimesheets && !timesheetBulk.allSelected) timesheetBulk.toggleSelectAll();
   };
   const selectedPurchases = procurementRows.filter((row) => showBulkProcurement && procurementBulk.effectiveSelected.has(row.id));
-  const currencies = new Map<string, number | null>();
+  const currencies = new Map<string, bigint | null>();
   let unknownAmount = false;
   selectedPurchases.forEach((row) => {
     if (!row.currency) { unknownAmount = true; return; }
-    if (!Number.isFinite(row.total_value)) { currencies.set(row.currency, null); return; }
+    const cents = Number.isFinite(row.total_value) ? parseExactCents(String(row.total_value)) : null;
+    if (cents === null) { currencies.set(row.currency, null); return; }
     const previous = currencies.get(row.currency);
-    if (previous !== null) currencies.set(row.currency, (previous ?? 0) + row.total_value);
+    if (previous !== null) currencies.set(row.currency, (previous ?? 0n) + cents);
   });
   const bulkAmounts = [...currencies].map(([currency, amount]) => amount === null
     ? `${currency} —`
-    : formatTableMoney(amount, currency, { code: true }) ?? `${currency} —`);
+    : formatExactMoney(formatExactCents(amount), currency, getNumberLocale(), {
+      currencyDisplay: 'code', wholeUnits: amount === 0n || amount <= -100n || amount >= 100n,
+    }) ?? `${currency} —`);
   if (unknownAmount) bulkAmounts.push('—');
   if (sheetCount) {
     const hours = timesheetRows.filter((row) => timesheetBulk.effectiveSelected.has(row.id))
