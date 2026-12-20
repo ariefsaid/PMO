@@ -50,6 +50,7 @@ describe('week editor composite rows', () => {
     expect(save).toHaveBeenCalledTimes(2);
     expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0]);
     expect(result.current.view.editRawHours[rows[0].id][0]).toBe('6');
+    expect(result.current.view.staleWeek).toBe(true);
   });
   it('blocks a collision instead of saving over the sibling', () => {
     const { result, save } = setup();

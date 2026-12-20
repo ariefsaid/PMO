@@ -24,6 +24,17 @@ insert into timesheets (id,org_id,user_id,week_start_date,status) values
 insert into timesheet_entries (id,org_id,timesheet_id,project_id,entry_date,hours) values
  ('30250000-0000-0000-0000-000000000713','30250000-0000-0000-0000-000000000001','30250000-0000-0000-0000-000000000703','30250000-0000-0000-0000-0000000000d1','2026-06-15',3);
 set local session_replication_role = origin;
+-- Test-only fixture adapter supplies the observed row to the guarded RPC.
+create function pg_temp.attribute_timesheet(p_source text, p_ids uuid[], p_work_order uuid, p_discipline uuid)
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_entries jsonb;
+begin
+  select jsonb_agg(jsonb_build_object('id',e.id,'timesheet_id',e.timesheet_id,
+    'project_id',e.project_id,'entry_date',e.entry_date,'hours',e.hours,'notes',e.notes,
+    'work_order_id',e.work_order_id,'discipline_id',e.discipline_id)) into v_entries
+  from public.timesheet_entries e where e.id = any(p_ids);
+  return public.set_timesheet_attribution_guarded(v_entries,p_work_order,p_discipline);
+end $$;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"30250000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select throws_ok($$ update public.timesheet_entries set hours=8 where id='30250000-0000-0000-0000-000000000711' $$,
@@ -60,7 +71,7 @@ select lives_ok($$ select public.save_timesheet_week('30250000-0000-0000-0000-00
 select is((select count(*)::int from timesheet_entries where id='30250000-0000-0000-0000-000000000711'),0,'The guarded delete removes the intended cell');
 select ok(not has_function_privilege('anon','public.save_timesheet_entries_batch(jsonb)','EXECUTE'),'Anonymous callers cannot use the batch helper');
 set local request.jwt.claims = '{"sub":"30250000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-select is(public.set_cost_attribution('timesheet_entry',array['30250000-0000-0000-0000-000000000713']::uuid[],null,
+select is(pg_temp.attribute_timesheet('timesheet_entry',array['30250000-0000-0000-0000-000000000713']::uuid[],null,
  '30250000-0000-0000-0000-000000000501'),1,'Finance retains its authorized approved-time attribution correction');
 reset role;
 select is((select discipline_id from timesheet_entries where id='30250000-0000-0000-0000-000000000713'),
