@@ -54,14 +54,15 @@ vi.mock('@/src/hooks/useOrgFxContext', () => ({
   useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }),
 }));
 
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import SpendApprovers from './SpendApprovers';
 
-const renderPanel = (role: Role) => {
+const renderPanel = (role: Role, shared = false) => {
   realRole = role;
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <SpendApprovers />
+        {shared ? <SettingsSaveProvider><SpendApprovers /><SettingsSaveAction /></SettingsSaveProvider> : <SpendApprovers />}
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -413,4 +414,33 @@ describe('UX-081 resolved approval route (S-32)', () => {
       expect(await screen.findByText(EMPTY)).toBeInTheDocument();
     });
   });
+});
+
+it('stages approver changes and retries only the failed row', async () => {
+  removeSpendApprover.mockRejectedValueOnce(new Error('failed'));
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Eve Exec');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Fiona Finance' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  expect(addSpendApprover).not.toHaveBeenCalled();
+  expect(removeSpendApprover).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/Some changes were not saved/);
+  expect(addSpendApprover).toHaveBeenCalledExactlyOnceWith('u-exec', null);
+  expect(removeSpendApprover).toHaveBeenCalledExactlyOnceWith('sa-1');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(removeSpendApprover).toHaveBeenCalledTimes(2));
+  expect(addSpendApprover).toHaveBeenCalledTimes(1);
+});
+
+it('resets a confirmed removal without changing the live route', async () => {
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove Fiona Finance' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  expect(screen.getByRole('button', { name: 'Remove Fiona Finance' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByRole('button', { name: 'Remove Fiona Finance' })).toBeEnabled();
+  expect(removeSpendApprover).not.toHaveBeenCalled();
 });
