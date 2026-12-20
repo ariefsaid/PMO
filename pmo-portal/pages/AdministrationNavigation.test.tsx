@@ -22,7 +22,7 @@ describe('Administration navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     expect(within(nav).getByRole('link', { name: 'projects' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'people' })).toHaveAttribute('href', '/administration/people');
-    expect(within(nav).getByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('href', '#projects-numbering');
+    expect(within(nav).getByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('href', '/administration/projects#projects-numbering');
     expect(within(nav).getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/administration/all-settings');
   });
 

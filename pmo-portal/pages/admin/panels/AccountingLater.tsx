@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminSection, SettingSlot } from '../SettingSlot';
-import { settingsGroupLabel } from '../settingsGroups';
+import { settingsGroupLabel, type SettingsGroupId } from '../settingsGroups';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import SpendApprovers from '../SpendApprovers';
@@ -18,10 +18,10 @@ import StockIssueCostSettings from '../StockIssueCostSettings';
 import BudgetAccountMap from '../BudgetAccountMap';
 import ExpenseAccountMap from '../ExpenseAccountMap';
 
-export default function AccountingLater() {
+export default function AccountingLater({ activeGroup }: { activeGroup: SettingsGroupId }) {
   const { t } = useTranslation(['common', 'billingSteps']);
   return <>
-  <AdminSection id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
+  <AdminSection hidden={activeGroup !== 'accounting-approvals'} id="accounting-approvals" title={settingsGroupLabel(t, 'accounting-approvals')}>
     <SettingSlot split><SpendApprovers /></SettingSlot>
     <SettingSlot split><OrgProcurementGates /></SettingSlot>
     <SettingSlot split><OrgThreeWayMatch /></SettingSlot>
@@ -34,14 +34,14 @@ export default function AccountingLater() {
       </div>
     </SettingSlot>
   </AdminSection>
-  <AdminSection id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
+  <AdminSection hidden={activeGroup !== 'accounting-orders'} id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
     <SettingSlot split><OrgHidePrices /></SettingSlot>
     <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrderJobRolesSection /></SettingSlot><SettingSlot><PurchaseOrderSettingsSection /></SettingSlot></ModuleGate>
     <ModuleGate module="modulePurchasingExtras"><SettingSlot split><OrgPaymentChannels /></SettingSlot></ModuleGate>
     <ModuleGate module="modulePurchasingExtras"><SettingSlot split><OrgPurchaseLines /></SettingSlot></ModuleGate>
     <SettingSlot split><OrgOrderNeededBy /></SettingSlot>
   </AdminSection>
-  <AdminSection id="accounting-posting" title={settingsGroupLabel(t, 'accounting-posting')}>
+  <AdminSection hidden={activeGroup !== 'accounting-posting'} id="accounting-posting" title={settingsGroupLabel(t, 'accounting-posting')}>
     <SettingSlot split><StockIssueCostSettings /></SettingSlot>
     <SettingSlot><BudgetAccountMap /></SettingSlot>
     <SettingSlot><ExpenseAccountMap /></SettingSlot>
