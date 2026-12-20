@@ -116,3 +116,19 @@ describe('AC-NBR-001 /sales phone list tail', () => {
     expect(screen.queryByTestId('sales-phone-list-pending')).toBeNull();
   });
 });
+
+describe('AC-NBR-030 sales toolbar', () => {
+  it.each([false, true])('reserves the same count width while the All scope settles (desktop=%s)', (isDesktop) => {
+    desktop.value = isDesktop;
+    reads.lost = mk({ data: undefined, isPending: true, fetchStatus: 'fetching' });
+    const { unmount } = page('/sales?view=kanban');
+    const count = () => screen.getByTestId('list-page-count');
+    expect(count().textContent?.trim()).toBe('');
+    expect(count().firstElementChild).toHaveClass('inline-block', 'min-w-[15ch]');
+    unmount();
+    reads.lost = mk({});
+    page('/sales?view=kanban');
+    expect(count()).toHaveTextContent(/1 project/);
+    expect(count().firstElementChild).toHaveClass('inline-block', 'min-w-[15ch]');
+  });
+});
