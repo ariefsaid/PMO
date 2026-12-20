@@ -33,7 +33,7 @@ test('AC-PCH-001 #2698: payment channels are on for everyone, Finance sets a cha
 
   // The Admin finds the starter channels in Administration; there is no switch to turn on.
   await login(page, 'admin@acme.test');
-  await page.goto('/administration/accounting');
+  await page.goto('/administration/accounting#payment-channels-heading');
   await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible();
 
   // Finance picks a channel; it survives a reload.
