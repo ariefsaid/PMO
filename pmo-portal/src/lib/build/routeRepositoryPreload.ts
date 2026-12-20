@@ -165,6 +165,9 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
     if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword || !node.arguments[0] || !ts.isStringLiteral(node.arguments[0])) return;
     const target = graph.resolve(node.arguments[0].text, file);
     if (!target || target.includes('/src/lib/repositories/')) return;
+    // The route table spans every area. Warming its entire repository graph here
+    // blocks navigation on unrelated reads. Individual page imports own their preloads.
+    if (target === path.join(graph.root, 'appRoutes.tsx')) return;
     // The overview's first query already starts at navigation. Its optional panels must not
     // make the overview module wait for every repository they may need later.
     if (target === path.join(graph.root, 'pages/project-detail/OverviewContent.tsx')) return;
