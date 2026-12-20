@@ -1,5 +1,5 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -13,6 +13,7 @@ import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '
 import { useAuth } from '@/src/auth/useAuth';
 import { scrollBehavior } from '@/src/lib/motion';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { TimesheetApprovalPreview } from './timesheets/ApprovalsQueue';
 import { TimesheetBulkConfirm, TimesheetBulkSelect, TimesheetBulkToolbar, useTimesheetBulkApprove } from './timesheets/TimesheetBulkApprove';
 import { ProcurementBulkConfirm, ProcurementBulkSelect, ProcurementBulkToolbar } from './approvals/ProcurementBulkApprove';
@@ -225,6 +226,14 @@ const ApprovalsPageBody: React.FC = () => {
     databaseError;
 
   const allPopulation = waiting.entries;
+  // PM-2 starts once per visit: the page shows with at least one waiting item.
+  const pm2Started = useRef(false);
+  const hasWaitingItem = allPopulation.length > 0;
+  useEffect(() => {
+    if (!hasWaitingItem || pm2Started.current) return;
+    pm2Started.current = true;
+    safeTrack(() => trackJobStarted('PM-2'));
+  }, [hasWaitingItem]);
   const countFor = (kind: Scope) => allPopulation.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length;
   const scopeLabels: Record<Scope, string> = {
     all: t('approvals.scope.all', 'All pending'),

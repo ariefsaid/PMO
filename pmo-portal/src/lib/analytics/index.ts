@@ -16,6 +16,8 @@ export type { AnalyticsConfig, DemoAudience, DemoContext } from './config';
 export { routeAnalyticsForPath, SAFE_TAB_ID } from './route';
 export type { RouteAnalytics } from './route';
 export { safeTrack } from './safeTrack';
+export { trackJobStarted, trackJobDone } from './jobs';
+export type { JobId } from './jobs';
 export * from './business';
 export * from './surveys';
 export * from './surveyPolicy';
@@ -32,6 +34,7 @@ import type { AuthMethod, AuthFailureReason, DemoPersonaLabel } from './events';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { SAFE_TAB_ID } from './route';
 import { isKnownFormIdentifiers, resolveSearchIdentifiers } from './identifiers';
+import { trackJobForm } from './jobs';
 
 /** True when analytics is enabled, Do Not Track is off and this browser has not opted out (pure read, valid before init). */
 export function isAnalyticsConsentActive(): boolean {
@@ -218,6 +221,8 @@ export function trackFormOutcome(formSurface: string, module: string, outcome: F
     module,
     outcome,
   });
+  // A wired job bound to this form surface starts and finishes at the same boundary.
+  if (outcome === 'started' || outcome === 'completed') trackJobForm(formSurface, outcome);
 }
 
 /** One event per repeat save or send the person starts after a failure was shown. Never fired for the first attempt. */

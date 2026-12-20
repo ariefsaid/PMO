@@ -42,7 +42,9 @@ export type AnalyticsEventName =
   | 'budget_activated'
   | 'invoice_issued'
   | 'payment_recorded'
-  | 'purchase_approved';
+  | 'purchase_approved'
+  | 'user_job_started'
+  | 'user_job_done';
 
 // ---------------------------------------------------------------------------
 // Constrained argument types for facade helpers
@@ -94,6 +96,12 @@ export const FORBIDDEN_PROPERTY_KEYS = new Set([
   '$session_entry_url', '$session_entry_pathname',
 ]);
 
+/** Events that keep only the listed keys. Any other key is dropped before the forbidden-key check. */
+const EVENT_PROPERTY_ALLOWLIST: Partial<Record<AnalyticsEventName, readonly string[]>> = {
+  user_job_started: ['job_id'],
+  user_job_done: ['job_id', 'duration_ms'],
+};
+
 // ---------------------------------------------------------------------------
 // Sanitizer — rejects forbidden keys / unsafe shapes
 // ---------------------------------------------------------------------------
@@ -103,7 +111,9 @@ export function buildEventProperties(
   production = import.meta.env.PROD,
 ): SafeProperties {
   const safe: SafeProperties = {};
+  const allowed = EVENT_PROPERTY_ALLOWLIST[event];
   for (const [key, value] of Object.entries(properties)) {
+    if (allowed && !allowed.includes(key)) continue;
     if (FORBIDDEN_PROPERTY_KEYS.has(key)) {
       if (!production) throw new Error(`Forbidden analytics property for ${event}: ${key}`);
       continue;
