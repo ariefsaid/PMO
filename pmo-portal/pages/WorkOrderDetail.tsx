@@ -45,6 +45,7 @@ import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
+import { WorkOrderCancellation } from './work-order-detail/WorkOrderCancellation';
 
 // Each section waits for its own code. One shared boundary swapped the whole area for a skeleton every time a
 // late section started loading, which shrank the page and threw the reader back to the top.
@@ -374,9 +375,6 @@ const WorkOrderDetail: React.FC = () => {
   // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
   const recordBand = (
     <>
-      {row.status === 'Cancelled' && row.cancel_reason && (
-        <p data-testid="wo-cancel-reason" className="text-control text-foreground">{t('decision.cancelledBecause', 'Cancelled because: {{reason}}', { reason: row.cancel_reason })}</p>
-      )}
       {decision.dialogs}
       {area !== 'documents' && checksReady && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
@@ -397,16 +395,14 @@ const WorkOrderDetail: React.FC = () => {
         // The page's ONE help control sits at the end of the title row (the record pattern); the
         // definitions belong to the open area, so it is built here where the provider hands them over.
         header={
-          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats name={row.title}
+          <div data-first-content="ready"><RecordHeader panelInset actionsOnTitleRow showAllStats dockPrimaryOnMobile name={row.title}
+            leading={row.status === 'Cancelled' ? <WorkOrderCancellation id={row.id} reason={row.cancel_reason} at={row.cancelled_at} /> : undefined}
             status={<StatusPill record="workOrder" state={row.status} />}
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{row.wo_number ?? t('notNumbered', 'Not yet numbered')}</span>
-              <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
             holder={row.status === 'Issued' ? <p data-testid="wo-issued-holder">{issuedHolder}</p> : issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
-            actions={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
-            actionsAfterPrimary
             primaryAction={decision.primaryAction}
             menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
             // #3490: no empty band between the title and its key facts. The shared header spaces the rule and the
@@ -421,10 +417,12 @@ const WorkOrderDetail: React.FC = () => {
         }
         beforeTabs={
           <div data-testid="wo-record-band" className="mb-[var(--space-section)] empty:hidden">
+            <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
             <React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>
           </div>
         }
         back={{ label: backLabel, onBack: goBack }}
+        tabsEnd={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
         items={tabItems}
         value={area}
         onChange={setArea}

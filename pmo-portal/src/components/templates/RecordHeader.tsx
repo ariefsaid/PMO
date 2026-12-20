@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { RecordMenu, type RecordMenuItem } from './RecordMenu';
 import { cn } from '@/src/lib/ui/cn';
@@ -9,6 +10,7 @@ import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasse
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { menuItemClass, menuItemDanger } from '@/src/lib/ui/menuStyles';
 import { Figure } from '@/src/components/blocks/figures';
+import { MobileActionBar } from './MobileActionBar';
 
 export type { RecordMenuItem };
 
@@ -64,6 +66,10 @@ export interface RecordHeaderProps {
   stats?: PageStat[];
   /** Show all facts without a details toggle. */
   showAllStats?: boolean;
+  /** A decision banner at the top of the card. */
+  leading?: React.ReactNode;
+  /** Move the primary to a fixed phone bar. */
+  dockPrimaryOnMobile?: boolean;
   /** The ONE filled primary action of the record (right side, before the overflow menu). */
   primaryAction?: React.ReactNode;
   /** Every other action, as an overflow menu (Base UI Menu: focus, keyboard, dismissal, positioning). No items, no trigger. */
@@ -128,6 +134,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   holder,
   showAllStats = false,
   primaryAction,
+  leading,
+  dockPrimaryOnMobile = false,
   menuItems,
   menuLabel,
   actions,
@@ -155,17 +163,18 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   const desktop = useIsDesktop(640);
   const hasSecondaryStats = Boolean(compactStatsOnMobile && stats?.some((s) => s.secondaryOnMobile));
   const hasExtraStats = !showAllStats && (stats?.length ?? 0) > 3;
-  const zone = actions || primaryAction || hasMenu ? (
+  const mobilePrimary = dockPrimaryOnMobile && !desktop && !isDrawer;
+  const zone = actions || (primaryAction && !mobilePrimary) || hasMenu ? (
     <span data-testid="record-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {desktop || isDrawer ? <>
         {actionsAfterPrimary ? <>{primaryAction}{actions}</> : <>{actions}{primaryAction}</>}
         {hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}
-      </> : <>
+      </> : dockPrimaryOnMobile && !actions ? <>{hasMenu && <RecordMenu items={menuItems!} ariaLabel={label} />}</> : <>
         {mobileActionsPersistent && actions}
-        {(primaryAction || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
+        {((primaryAction && !mobilePrimary) || hasMenu || (!mobileActionsPersistent && actions)) && <Popover.Root open={actionsOpen} onOpenChange={setActionsOpen}>
         <Popover.Trigger aria-label={label} className={buttonClasses('outline', 'icon')}><span aria-hidden="true">⋯</span></Popover.Trigger>
         <Popover.Portal keepMounted><Popover.Positioner align="end" sideOffset={4} className="z-50"><Popover.Popup aria-label={label} className="flex min-w-48 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground shadow-md ring-1 ring-foreground/10 [&_button]:min-h-11">
-          {actionsAfterPrimary ? <>{primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{primaryAction}</>}
+          {actionsAfterPrimary ? <>{!mobilePrimary && primaryAction}{!mobileActionsPersistent && actions}</> : <>{!mobileActionsPersistent && actions}{!mobilePrimary && primaryAction}</>}
           {menuItems?.map((item) => <button key={item.key} type="button" data-testid={item.testId} disabled={item.disabled}
             className={cn(menuItemClass, item.danger && menuItemDanger)}
             onClick={() => { item.onSelect(); setActionsOpen(false); }}>{item.label}</button>)}
@@ -185,6 +194,8 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
         className,
       )}
     >
+      {leading}
+      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full">{primaryAction}</MobileActionBar>, document.body)}
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
       <div className="flex flex-wrap items-start gap-3">
         {icon && (

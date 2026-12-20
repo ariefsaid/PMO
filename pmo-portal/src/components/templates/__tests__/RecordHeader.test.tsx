@@ -5,6 +5,16 @@ import { RecordHeader, RecordHeaderIcon } from '../RecordHeader';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 
 describe('RecordHeader', () => {
+  it('docks the primary on a phone and leaves the menu at the top', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      render(<RecordHeader name="Draft" status="Draft" dockPrimaryOnMobile primaryAction={<button>Issue</button>} menuItems={[{ key: 'cancel', label: 'Cancel', onSelect: vi.fn(), danger: true }]} />);
+      expect(screen.getByTestId('record-mobile-primary')).toContainElement(screen.getByRole('button', { name: 'Issue' }));
+      expect(screen.getByTestId('record-header-actions')).toContainElement(screen.getByRole('button', { name: 'More actions' }));
+    } finally { window.matchMedia = original; }
+  });
+
   it('renders a quiet decorative icon for a record identity', () => {
     const { container } = render(<RecordHeaderIcon variant="quiet">C</RecordHeaderIcon>);
     expect(container.firstElementChild).toHaveClass('size-8', 'rounded-md', 'border', 'bg-card');

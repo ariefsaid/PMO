@@ -597,6 +597,8 @@
     "add": "Tambah pemeriksaan"
   },
   "decision": {
+    "cancelActorLoading": "Memuat nama…",
+    "cancelActorUnavailable": "Nama tidak tersedia",
     "cancel": "Batalkan $t(common:terms.clientWorkOrder)",
     "cancelReason": "Alasan pembatalan",
     "cancelHelper": "Pembatalan bersifat final. Alasannya tetap tercatat pada $t(common:terms.clientWorkOrder) ini.",

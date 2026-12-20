@@ -25,6 +25,8 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
+const historyCalls = vi.hoisted(() => vi.fn());
+vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: (...args: unknown[]) => { historyCalls(...args); return { data: undefined, isError: false }; } }));
 const priceVisibility = vi.hoisted(() => ({ visible: true }));
 vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceVisibility.visible }));
 const viewerOpen = vi.hoisted(() => vi.fn());
@@ -78,6 +80,7 @@ vi.mock('@/src/components/performance/PerformanceGate', async (original) => {
 vi.mock('./work-order-detail/WorkOrderCheckpoints', () => ({ WorkOrderCheckpoints: () => null }));
 
 // #2578: the quantity-changes section has its own test (QuantityChangesSection.test.tsx); this file pins the existing sections.
+vi.mock('./project-detail/tabs/WorkOrderAheadBadge', () => ({ WorkOrderAheadBadge: ({ alertCount, href }: { alertCount: number; href: string }) => alertCount > 0 ? <a data-testid="ahead-link" href={href}>Ahead</a> : null }));
 vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSection: () => null }));
 vi.mock('./work-order-detail/WorkOrderChecksSection', () => ({ WorkOrderChecksSection: (p: { workOrderId: string }) => <div data-testid="wo-checks-stub">{p.workOrderId}</div> }));
 vi.mock('./work-order-detail/WorkOrderDecision', () => ({ useWorkOrderDecision: () => ({ primaryAction: undefined, menuItems: [], dialogs: null }) }));
@@ -188,6 +191,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   priceVisibility.visible = true;
+  historyCalls.mockClear();
   h.canBilling = true;
   h.stock = false;
   h.pva = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
@@ -243,6 +247,20 @@ describe('WorkOrderDetail', () => {
     h.wo = q({ ...WO, responsible_person_id: null, responsible_person: null, project: null });
     await renderPage();
     expect(within(screen.getByTestId('record-header')).getByTestId('wo-issued-holder')).toHaveTextContent('Project manager is not available to show');
+  });
+
+  it('keeps the material alert link in the band below the header', async () => {
+    h.wo = q({ ...WO, counts: { ...WO.counts, materialAlerts: 2 } });
+    await renderPage();
+    const link = screen.getByTestId('ahead-link');
+    expect(screen.getByTestId('wo-record-band')).toContainElement(link);
+    expect(screen.getByTestId('record-header')).not.toContainElement(link);
+    expect(link).toHaveAttribute('href', '/projects/p1/orders?wo=w1');
+  });
+
+  it('does not read cancellation history for a non-cancelled order', async () => {
+    await renderPage();
+    expect(historyCalls).not.toHaveBeenCalled();
   });
 
   it('shows the name and all four facts without a details toggle', async () => {
@@ -610,12 +628,11 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
-  it('#3490 keeps the page help control on the title row and out of the open area', async () => {
+  it('places the page help control beside the tab row', async () => {
     await renderPage('cost');
     const help = await screen.findByRole('button', { name: 'About Cost and plan' });
-    // The action zone is the end of the title row, inside the record header.
-    expect(screen.getByTestId('record-header-actions')).toContainElement(help);
-    expect(screen.getByTestId('record-header')).toContainElement(help);
+    expect(screen.getByTestId('wo-area-tabs')).toContainElement(help);
+    expect(screen.getByTestId('record-header')).not.toContainElement(help);
     expect(screen.getByTestId('wo-area-cost')).not.toContainElement(help);
   });
   it('#3490 keeps the safety strip after the section row and outside the open area', async () => {
@@ -760,7 +777,9 @@ describe('WorkOrderDetail', () => {
   it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', async () => {
     h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
     await renderPage();
-    expect(screen.getByTestId('wo-cancel-reason').textContent).toBe('Cancelled because: Client withdrew the order');
+    const header = screen.getByTestId('record-header');
+    expect(header.firstElementChild).toHaveTextContent('Client withdrew the order');
+    expect(header.firstElementChild).toHaveTextContent('Cancelled');
     expect(screen.getByText('Pump install')).toBeTruthy();
   });
   it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {

@@ -597,6 +597,8 @@
     "add": "Add check"
   },
   "decision": {
+    "cancelActorLoading": "Loading person…",
+    "cancelActorUnavailable": "Person unavailable",
     "cancel": "Cancel work order",
     "cancelReason": "Reason for cancelling",
     "cancelHelper": "Cancelling is final. The reason stays on the work order.",
