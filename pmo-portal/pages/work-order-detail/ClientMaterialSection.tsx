@@ -208,7 +208,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
                 label: <>{item.itemName} ({item.unit})</>,
                 quantity: `${formatNumberExact(Number(item.collected))} ${item.unit}`,
                 lines: [
-                  ...data.events.filter((event) => lineIds.has(event.lineId) && ['reserved', 'released'].includes(event.kind)).map((event) => ({
+                  ...data.events.filter((event) => event.lineId !== null && lineIds.has(event.lineId) && ['reserved', 'released'].includes(event.kind)).map((event) => ({
                     key: `event:${event.id}`,
                     content: event.kind === 'reserved'
                       ? t('clientMaterial.historyReserved', 'Reserved {{n}} · {{ref}}{{date}}', { n: formatNumberExact(Number(event.quantity)), ref: event.clientReference ?? '', date: event.eventOn ? ` · ${formatDay(event.eventOn)}` : '' })

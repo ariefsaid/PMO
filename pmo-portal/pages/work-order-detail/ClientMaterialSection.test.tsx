@@ -184,6 +184,7 @@ beforeEach(async () => {
 
 describe('ClientMaterialSection', () => {
   it('opens client material by category and item to its dated source activity', async () => {
+    h.query = ok({ ...HAND, events: [ev('reserved', '99', { lineId: null, clientReference: 'Unassigned' }), ...HAND.events] });
     renderIt();
     const category = screen.getByRole('button', { name: 'Client material activity' });
     expect(category).toHaveAttribute('aria-expanded', 'false');
@@ -192,6 +193,7 @@ describe('ClientMaterialSection', () => {
     expect(item).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(item);
     const breakdown = screen.getByTestId('client-material-breakdown');
+    expect(within(breakdown).queryByText(/Unassigned/)).not.toBeInTheDocument();
     expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('DN-1');
     expect(within(breakdown).getByText(/Collected 50/)).toHaveTextContent('20 Nov');
     expect(screen.getByRole('button', { name: 'Record reservation' })).toBeVisible();
