@@ -25,24 +25,78 @@ function recoverPositionRead(client: QueryClient, key: string, token: PositionRe
   }, 0);
 }
 
+/** Coordinate one shared cache entry across overview and standalone reads. */
+async function seedMoneySection(qc: QueryClient, orgId: string | undefined, projectId: string,
+  section: 'project-finances' | 'project-billing', token: PositionRead, value: unknown) {
+  if (value === undefined) return;
+  const id = `${section}:${positionKey(orgId, projectId)}`;
+  const key = [section, orgId, projectId] as const;
+  const seed = () => qc.setQueryData(key, value);
+  if (positionReads.get(qc)?.get(id) === token) {
+    await qc.cancelQueries({ queryKey: key, exact: true });
+    if (positionReads.get(qc)?.get(id) === token) { seed(); token.fallback = undefined; }
+  } else {
+    const newer = positionReads.get(qc)?.get(id);
+    if (newer && (!newer.settled || newer.failed) && (!newer.fallback || newer.fallback.sequence < token.sequence)) {
+      newer.fallback = { sequence: token.sequence, apply: () => {
+        if (qc.getQueryState(key) || qc.getQueryCache().findAll({ queryKey: ['project-overview-read', orgId, projectId] }).length > 0) seed();
+      } };
+      if (newer.failed) { newer.fallback.apply(); newer.fallback = undefined; }
+    }
+  }
+}
+
+function projectMoneySectionQuery<T>(orgId: string | undefined, projectId: string,
+  section: 'project-finances' | 'project-billing', read: () => Promise<T>) {
+  return {
+    queryKey: [section, orgId, projectId],
+    queryFn: async ({ client }: { client: QueryClient }) => {
+      const id = `${section}:${positionKey(orgId, projectId)}`;
+      const token = markPositionRead(client, id);
+      try {
+        const result = await read();
+        token.settled = true;
+        if (positionReads.get(client)?.get(id) === token) token.fallback = undefined;
+        return result;
+      } catch (error) {
+        recoverPositionRead(client, id, token);
+        throw error;
+      }
+    },
+  };
+}
+
+export const projectFinancesQuery = (orgId: string | undefined, projectId: string) =>
+  projectMoneySectionQuery(orgId, projectId, 'project-finances', () => repositories.revenue.getProjectFinances(projectId));
+export const projectBillingQuery = (orgId: string | undefined, projectId: string) =>
+  projectMoneySectionQuery(orgId, projectId, 'project-billing', () => repositories.progressBilling.summary(projectId));
+
 export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined, projectId: string, flags: ReturnType<typeof projectOverviewFlags>) {
   return {
     queryKey: ['project-overview-read', orgId, projectId, flags],
     queryFn: async () => {
       const positionId = positionKey(orgId, projectId);
       const positionToken = flags.money ? markPositionRead(qc, positionId) : undefined;
+      const financeId = `project-finances:${positionId}`;
+      const billingId = `project-billing:${positionId}`;
+      const financeToken = flags.money ? markPositionRead(qc, financeId) : undefined;
+      const billingToken = flags.money ? markPositionRead(qc, billingId) : undefined;
       let read: Awaited<ReturnType<typeof repositories.projectOverview.read>>;
       try { read = await repositories.projectOverview.read(projectId, flags); }
       catch (error) {
         if (positionToken) recoverPositionRead(qc, positionId, positionToken);
+        if (financeToken) recoverPositionRead(qc, financeId, financeToken);
+        if (billingToken) recoverPositionRead(qc, billingId, billingToken);
         throw error;
       }
       if (positionToken) positionToken.settled = true;
+      if (financeToken) financeToken.settled = true;
+      if (billingToken) billingToken.settled = true;
       const seed = (key: readonly unknown[], value: unknown) => {
         if (value !== undefined) qc.setQueryData(key, value);
       };
-      seed(['project-finances', orgId, projectId], read.finances);
-      seed(['project-billing', orgId, projectId], read.billing);
+      if (financeToken) await seedMoneySection(qc, orgId, projectId, 'project-finances', financeToken, read.finances);
+      if (billingToken) await seedMoneySection(qc, orgId, projectId, 'project-billing', billingToken, read.billing);
       if (read.budgetPositions !== undefined && positionReads.get(qc)?.get(positionId) === positionToken) {
         // A later overview supersedes an older in-flight leaf; cancellation prevents that leaf from writing back.
         await qc.cancelQueries({ queryKey: ['project-budget-positions', orgId, projectId], exact: true });
@@ -56,7 +110,7 @@ export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined,
         if (newer && (!newer.settled || newer.failed) && (!newer.fallback || newer.fallback.sequence < positionToken.sequence)) {
           newer.fallback = { sequence: positionToken.sequence, apply: () => {
             const cache = qc.getQueryCache();
-            if (qc.getQueryState(['project-budget-positions', orgId, projectId]) || cache.find({ queryKey: ['project-overview-read', orgId, projectId] })) {
+            if (qc.getQueryState(['project-budget-positions', orgId, projectId]) || cache.findAll({ queryKey: ['project-overview-read', orgId, projectId] }).length > 0) {
               seed(['project-budget-positions', orgId, projectId], read.budgetPositions);
             }
           } };

@@ -537,6 +537,31 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
   });
 
+  it.each([['hidden prices', true], ['no budget right', false]] as const)(
+    'keeps the same header before and after the read for %s', async (_label, hidden) => {
+      setHidePricesActive(hidden);
+      setPricesHidden(hidden, true);
+      stub.configureFigures(true);
+      renderProjectDetail('', 'Engineer');
+      await settleRequests();
+      const before = screen.getByTestId('project-facts-line').textContent;
+      expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+      expect(before).not.toContain('50%');
+      cleanup();
+      stub.configureFigures(false);
+      renderProjectDetail('', 'Engineer');
+      await settleRequests();
+      expect(screen.getByTestId('project-facts-line').textContent).toBe(before);
+      expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+      expect(screen.getByTestId('project-facts-line')).not.toHaveTextContent('50%');
+      const overviewCalls = stub.rpcArgs.filter(({ fn }) => fn === 'get_project_overview_read');
+      expect(overviewCalls).toHaveLength(2);
+      for (const call of overviewCalls) expect(call.args).toMatchObject({ p_include_money: false, p_include_budget: false });
+      setHidePricesActive(false);
+      setPricesHidden(false, true);
+    },
+  );
+
   it('falls back through the real page after a database-only rollback', async () => {
     stub.configureFigures(true);
     renderProjectDetail();
