@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
@@ -652,5 +653,13 @@ describe('a returned request opens with what was typed and why it came back (fix
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
     </Routes></ToastProvider></MemoryRouter>);
     expect(await screen.findByDisplayValue('Kept for later')).toBeInTheDocument();
+  });
+});
+
+describe('E13 CF-FC-4 start at the new request', () => {
+  it('starts once at the mount and sends no done there (the bound form surface sends it)', () => {
+    resetJobTap();
+    render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+    expect(jobTap()).toEqual(['started:CF-FC-4']);
   });
 });

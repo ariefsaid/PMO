@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /** AC-SRC-007: a foreman's new report defaults to the crew they lead; any crew or none can be chosen (docs/specs/site-report-crew-link.spec.md). */
@@ -358,5 +359,14 @@ describe('NewSiteReportDialog interruption (#3570)', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Work order/ })).toHaveTextContent('WO-1 · Pipe run'));
     expect(screen.getByRole('combobox', { name: /Crew/ })).toHaveTextContent('No crew');
     await waitFor(() => expect(screen.getByRole('combobox', { name: /Person/ })).toHaveTextContent('Roster person'));
+  });
+});
+
+describe('E13 CF-FC-1 start at the new report dialog', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once when the dialog opens, and the dialog itself sends no done (the report form does)', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    expect(jobTap()).toEqual(['started:CF-FC-1']);
   });
 });

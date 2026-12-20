@@ -15,7 +15,7 @@ import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteRe
 import { useDailySiteReportMutations } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { trackFormOutcome, trackFormRetried } from '@/src/lib/analytics';
+import { safeTrack, trackFormOutcome, trackFormRetried, trackJobStarted } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
@@ -34,6 +34,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const orgId = currentUser?.org_id;
   const crews = useCrews();
   const formScope = orgId && currentUser?.id ? { orgId, userId: currentUser.id } : null;
+  useEffect(() => { safeTrack(() => trackJobStarted('CF-FC-1')); }, []);
   // The choices come back after an interruption (a reload, a closed tab). Only "Start over" or a confirmed create removes them.
   const [saved] = useState(() => (formScope ? loadNewReportChoices(formScope) : null));
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(saved?.project ?? null);

@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { isMicrosoftFolder } from './documentUtils';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
@@ -69,6 +70,8 @@ export interface DocumentsTabProps {
 // Status pills use the single workflow variant registry. Labels carry the exact state identity.
 
 const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = null, onCountChange }) => {
+  // ENG-12 (partly): the tab showing starts the job; the first preview or download finishes it.
+  useEffect(() => { safeTrack(() => trackJobStarted('ENG-12')); }, []);
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation('project');
   const may = usePermission();

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { formatCurrency } from '@/src/lib/format';
 const h = vi.hoisted(() => ({
   advOptions: null as null | { value: string; label: string; floatId?: string | null }[], advTruncated: false, searchRead: vi.fn(),
@@ -555,4 +556,12 @@ describe('Charge to site cash (AC-IMP-084, FR-IMP-072)', () => {
     expect(screen.getByLabelText(/^Amount/)).toHaveValue('86.40');
   });
  });
+});
+
+describe('E13 ENG-8 start at the new claim', () => {
+  beforeEach(() => resetJobTap());
+  it('starts once when the page mounts and sends no done there', () => {
+    renderPage();
+    expect(jobTap()).toEqual(['started:ENG-8']);
+  });
 });

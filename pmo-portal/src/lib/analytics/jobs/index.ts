@@ -13,20 +13,24 @@ function wiredRow(id: string): Extract<JobRow, { status: 'wired' }> | null {
   return row.status === 'wired' ? row : null;
 }
 
-/** A person began a job of `docs/jtbd.md` §6. An unknown or non-wired id sends nothing. */
-export function trackJobStarted(id: JobId): void {
-  if (!wiredRow(id)) return;
-  openStarts.set(id, Date.now());
-  analyticsClient.capture('user_job_started', { job_id: id });
+/** A person began one or more jobs of `docs/jtbd.md` §6 (one boundary may start several ids). An unknown or non-wired id sends nothing. */
+export function trackJobStarted(...ids: JobId[]): void {
+  for (const id of ids) {
+    if (!wiredRow(id)) continue;
+    openStarts.set(id, Date.now());
+    analyticsClient.capture('user_job_started', { job_id: id });
+  }
 }
 
 /** The job finished. Sends only when a start is open, then closes it: one done per start. */
-export function trackJobDone(id: JobId): void {
-  if (!wiredRow(id)) return;
-  const startedAt = openStarts.get(id);
-  if (startedAt === undefined) return;
-  openStarts.delete(id);
-  analyticsClient.capture('user_job_done', { job_id: id, duration_ms: Math.max(0, Date.now() - startedAt) });
+export function trackJobDone(...ids: JobId[]): void {
+  for (const id of ids) {
+    if (!wiredRow(id)) continue;
+    const startedAt = openStarts.get(id);
+    if (startedAt === undefined) continue;
+    openStarts.delete(id);
+    analyticsClient.capture('user_job_done', { job_id: id, duration_ms: Math.max(0, Date.now() - startedAt) });
+  }
 }
 
 /** A form surface reports `started` or `completed`: start or finish the wired job bound to it. */

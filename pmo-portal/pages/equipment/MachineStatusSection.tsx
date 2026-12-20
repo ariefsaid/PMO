@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { DateField } from '@/src/components/blocks/fields';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -98,6 +99,8 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
   }, [latest.data]);
   const todays = useMemo(() => new Map((latest.data ?? []).filter((s) => s.status_date === statusDate).map((s) => [s.asset_id, s.status])), [latest.data, statusDate]);
   const bulk = useSetStatusBulk();
+  // CF-EQ-1 starts once, at the first status pick.
+  const jobStarted = useRef(false);
   const proof = useAttachProof();
   const dirty = Object.keys(draft).length > 0;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -115,6 +118,8 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
       onProblem(known ? t(known[1], known[2]) : classifyMutationError(err).headline);
       return;
     }
+    safeTrack(() => trackJobDone('CF-EQ-1'));
+    jobStarted.current = false;
     // The proof goes up with the status: a photo that fails to upload does not undo the saved status.
     const failedProofs: string[] = [];
     for (const item of items) {
@@ -176,7 +181,10 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
         const current = draft[a.id] ?? todays.get(a.id);
         return <div className="flex min-w-0 w-full flex-col gap-2">
           <SelectField hideLabel label={t('equipment:availability.statusFor', 'Status of {{code}}', { code: a.code })} value={current ?? ''}
-            onChange={(v) => setDraft((d) => ({ ...d, [a.id]: v as EquipmentStatus }))}
+            onChange={(v) => {
+              if (v && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('CF-EQ-1')); }
+              setDraft((d) => ({ ...d, [a.id]: v as EquipmentStatus }));
+            }}
             options={[{ value: '', label: t('equipment:availability.choose', 'Choose…') }, ...STATUSES.map((st) => ({ value: st, label: statusLabel(t, st) }))]} />
           {draft[a.id] && <>
             <p className="text-muted-foreground">{statusEffect(t, draft[a.id])}</p>

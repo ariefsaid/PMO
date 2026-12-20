@@ -1,4 +1,5 @@
 import { expensePageQuery } from '@/src/lib/routeQueries/useExpenseClaims';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   repositories,
@@ -147,7 +148,10 @@ export function useExpenseClaimMutations() {
   const transition = useMutation({
     mutationFn: ({ id, to, notes, paymentReference }: TransitionArgs) =>
       repositories.expenseClaim.transition(id, to, { notes: notes ?? null, paymentReference: paymentReference ?? null }),
-    onSuccess: invalidate,
+    onSuccess: (_data, { to }) => {
+      invalidate();
+      if (to === 'Submitted') safeTrack(() => trackJobDone('ENG-8'));
+    },
   });
   const recordReturn = useMutation({
     mutationFn: ({ id, amount, reference }: ReturnArgs) => repositories.expenseClaim.recordReturn(id, amount, reference),

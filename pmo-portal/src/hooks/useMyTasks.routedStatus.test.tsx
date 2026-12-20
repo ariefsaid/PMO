@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
+import { trackJobStarted } from '@/src/lib/analytics';
 
 /**
  * AC-CUA-001/060/061 (Slice C, C4b) — the My Tasks quick-status write must inherit the ADR-0056
@@ -99,5 +101,22 @@ describe('useMyTaskMutations().updateStatus routes through the repository seam (
     expect(h.calls.from).toEqual(['tasks']);
     expect(h.calls.update).toEqual([{ status: 'Done' }]);
     expect(h.calls.eq).toContainEqual(['id', 't1']);
+  });
+});
+
+describe('E13 ENG-11 done when a task status saves', () => {
+  beforeEach(() => { resetJobTap(); trackJobStarted('ENG-11'); });
+
+  it('E13-REQ-02 a saved status update sends one ENG-11 done', async () => {
+    const { result } = renderHook(() => useMyTaskMutations(), { wrapper: wrap(freshClient()) });
+    await act(async () => { await result.current.updateStatus.mutateAsync({ id: 't1', projectId: 'p1', status: 'Done' }); });
+    expect(jobTap()).toEqual(['started:ENG-11', 'done:ENG-11']);
+  });
+
+  it('E13-REQ-03 a failed status update sends no done', async () => {
+    h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
+    const { result } = renderHook(() => useMyTaskMutations(), { wrapper: wrap(freshClient()) });
+    await act(async () => { await result.current.updateStatus.mutateAsync({ id: 't1', projectId: 'p1', status: 'Done' }).catch(() => undefined); });
+    expect(jobTap()).toEqual(['started:ENG-11']);
   });
 });

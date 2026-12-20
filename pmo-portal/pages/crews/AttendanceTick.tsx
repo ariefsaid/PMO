@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { resolveReadState } from '@/src/lib/ui/readStateModel';
@@ -72,7 +73,15 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
     overtimeRange: t('crews:tickErrors.overtimeRange', 'Overtime runs from 0 to 24'),
     reasonRequired: t('crews:tickErrors.reasonRequired', 'Off rotation: give a reason'),
   })[e];
+  // CF-FC-2 starts once, at the first change of the roster.
+  const jobStarted = useRef(false);
+  const startJob = () => {
+    if (jobStarted.current) return;
+    jobStarted.current = true;
+    safeTrack(() => trackJobStarted('CF-FC-2'));
+  };
   const setPerson = (id: string, patch: Partial<TickState['people'][string]>) => {
+    startJob();
     setDirty(true);
     setState((s) => ({ ...s, people: { ...s.people, [id]: { ...s.people[id], ...patch } } }));
   };
@@ -92,6 +101,7 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
   }, [workers.data, held, state.people]);
   const follow = (id: string) => {
     if (!id) return;
+    startJob();
     setDirty(true);
     setState((s) => addFollower(s, id));
   };
@@ -120,6 +130,8 @@ export const TickForm: React.FC<{ crew: RosterCrew; workOrderId: string; date: s
         }
         if (failed.length === built.rows.length) throw batchErr;
       }
+      safeTrack(() => trackJobDone('CF-FC-2'));
+      jobStarted.current = false;
       if (failed.length > 0) {
         setProblem(t('crews:savedExcept', 'Saved for everyone except: {{people}}', { people: failed.join(' · ') }));
       }

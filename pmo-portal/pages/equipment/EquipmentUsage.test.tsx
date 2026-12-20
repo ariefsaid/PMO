@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, useLocation } from 'react-router';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -700,5 +701,34 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     const { container } = renderPage();
     await act(async () => { await Promise.resolve(); });
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('E13 ENG-10, CF-FC-5 and CF-EQ-4 start at the first value and finish when the save resolves', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4', 'done:ENG-10', 'done:CF-FC-5', 'done:CF-EQ-4']));
+  });
+
+  it('E13 a failed save sends the start and no done', async () => {
+    resetJobTap();
+    h.save = vi.fn().mockRejectedValue(new Error('refused'));
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4']);
+  });
+
+  it('E13 a cleared cell archives and sends neither start nor done', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderPage();
+    await user.clear(cell('2026-09-08'));
+    await user.tab();
+    await waitFor(() => expect(h.archive).toHaveBeenCalledWith('e1'));
+    expect(jobTap()).toEqual([]);
   });
 });
