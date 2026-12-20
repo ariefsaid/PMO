@@ -751,6 +751,10 @@ function expenseArguments(body: ErpSetupBody, ctx: ErpSetupContext, newAccount: 
 async function expenseRpc(rpc: string, body: ErpSetupBody, ctx: ErpSetupContext, newAccount: string | null) {
   const { data, error } = await ctx.serviceClient.rpc(rpc, expenseArguments(body, ctx, newAccount));
   if (error?.code === "40001") throw new AppError("The expense account changed", "expense-account-changed");
+  if (error?.code === "42501") throw new AppError("Active organisation Admin access is required", "FORBIDDEN");
+  if (error?.code === "22023") {
+    throw new AppError("Invalid or reused expense account request; refresh the page and try again", "BAD_REQUEST");
+  }
   if (error) throw new AppError(error.message, error.code);
   if (data !== "committed" && !(rpc === "resolve_expense_account_map_operation" && data === "unknown")) {
     throw new AppError("Unexpected expense account operation result", "INTERNAL_ERROR");
