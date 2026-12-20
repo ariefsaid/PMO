@@ -238,7 +238,7 @@
     },
     "group": {
       "label": "Kelompokkan menurut",
-      "status": "Kelompok: Status"
+      "status": "Kelompokkan menurut: Status"
     }
   },
   "rep": {
@@ -310,7 +310,7 @@
     "source": "Permintaan proyek untuk direncanakan, bukan pengeluaran kas lapangan.",
     "group": {
       "label": "Kelompokkan menurut",
-      "purpose": "Kelompok: Tujuan"
+      "purpose": "Kelompokkan menurut: Tujuan"
     },
     "emptyTitle": "Belum ada permintaan pembelian terbuka"
   }

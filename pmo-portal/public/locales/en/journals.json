@@ -92,6 +92,7 @@
     "title": "Journals",
     "export": "Export",
     "period": "Period",
+    "groupBy": "Group by",
     "groupNone": "None",
     "other": "Other",
     "to": "To",
