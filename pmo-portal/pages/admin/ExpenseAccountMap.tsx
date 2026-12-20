@@ -90,15 +90,18 @@ const ExpenseAccountMap: React.FC = () => {
   })[key];
   const invalidate = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
   const save = useMutation({
-    mutationFn: (v: { accountKey: ExpenseAccountKey; erpAccount: string }) => repositories.integrations.saveExpenseAccount(v),
-    onSuccess: invalidate,
+    mutationFn: (v: { accountKey: ExpenseAccountKey; erpAccount: string; expectedAccount: string | null }) => repositories.integrations.saveExpenseAccount(v),
+    onSettled: invalidate,
   });
   const clear = useMutation({
-    mutationFn: (key: ExpenseAccountKey) => repositories.integrations.clearExpenseAccount(key),
-    onSuccess: invalidate,
+    mutationFn: ({ key, before }: AccountTarget) => {
+      if (before === undefined) throw new Error('Missing original expense account');
+      return repositories.integrations.clearExpenseAccount(key, before);
+    },
+    onSettled: invalidate,
   });
 
-  const accountError = (err: unknown): SubmitError => {
+  const accountError = (err: unknown, removing = false): SubmitError => {
     // FR-EXP-112 refusal, stated once for the cause the code actually names. The endpoint uses
     // TWO distinct codes that differ only in case, and each has its own remedy:
     //   'CONFIG_REJECTED' — its ENTRY refuses binding-level problems (inactive binding, no site
@@ -108,6 +111,10 @@ const ExpenseAccountMap: React.FC = () => {
     // this screen can know, so its copy must not send the admin to the connection setup — that is
     // a refusal telling them the wrong reason.
     const code = (err as { code?: unknown } | null)?.code;
+    if (code === 'expense-account-changed') {
+      return { headline: t('administration:expenseMappingChanged', 'This account changed. Check the latest mapping before trying again.') };
+    }
+    if (removing) return classifyMutationError(err);
     return {
       headline: t('admin.expenseMap.error.saveHeadline', 'Couldn’t save the expense account'),
       detail: code === 'CONFIG_REJECTED'
@@ -135,12 +142,12 @@ const ExpenseAccountMap: React.FC = () => {
           throw new Error('Expense account map changed');
         }
         try {
-          if (change.value === null) await clear.mutateAsync(key);
-          else await save.mutateAsync({ accountKey: key, erpAccount: change.value });
+          if (change.value === null) await clear.mutateAsync({ key, before: change.before });
+          else await save.mutateAsync({ accountKey: key, erpAccount: change.value, expectedAccount: change.before ?? null });
           undo(key);
         } catch (err) {
           failed = true;
-          const reason = change.value === null ? classifyMutationError(err) : accountError(err);
+          const reason = accountError(err, change.value === null);
           setChanges(previous => new Map(previous).set(key, { ...change, error: reason.detail || reason.headline }));
         }
       }
@@ -174,7 +181,7 @@ const ExpenseAccountMap: React.FC = () => {
       return;
     }
     try {
-      await save.mutateAsync({ accountKey: key, erpAccount });
+      await save.mutateAsync({ accountKey: key, erpAccount, expectedAccount: target.before ?? null });
       toast(t('admin.expenseMap.toast.saved', 'Expense account saved'), `${label(key)} → ${erpAccount}`, 'success');
       setEditing(null);
     } catch (err) {
@@ -190,10 +197,10 @@ const ExpenseAccountMap: React.FC = () => {
       return;
     }
     try {
-      await clear.mutateAsync(clearing.key);
+      await clear.mutateAsync(clearing);
       setClearing(null);
     } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
+      const { headline, detail } = accountError(err, true);
       toast(headline, detail, 'warning');
     }
   };

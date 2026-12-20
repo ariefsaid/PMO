@@ -1,4 +1,11 @@
 {
+  "listChange": {
+    "undo": "Urungkan",
+    "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."
+  },
+  "expenseMappingChanged": "Akun ini berubah. Periksa pemetaan terbaru sebelum mencoba lagi.",
+  "accountMappingProposalStale": "Usulan ini tidak lagi sesuai. Batalkan dan tinjau usulan terbaru.",
+  "accountMappingVendorTaxAccessChanged": "Draf Anda tetap disimpan. Anda memerlukan akses Admin untuk melanjutkan, atau gunakan Reset untuk membuangnya.",
   "budgetMapAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Admin untuk melanjutkan.",
   "ruleAccessChanged": "Draf Anda tetap tersimpan. Anda memerlukan akses Keuangan atau Admin untuk melanjutkan.",
   "applyCostRule": "Terapkan aturan",

@@ -742,6 +742,35 @@ describe('Administration budget mapping drafts', () => {
     expect(createMock).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a reviewed proposal when a fresh chart makes the match ambiguous', async () => {
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', {}, true);
+    await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm proposals' }));
+    catalogueMock.mockResolvedValue({ ...DEFAULT_CATALOGUE, accounts: [...DEFAULT_CATALOGUE.accounts, {
+      ...DEFAULT_CATALOGUE.accounts[1], account: '5201 - Materials', accountNumber: '5201',
+    }] });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/proposal is no longer current/i)).toBeInTheDocument();
+    expect(createMock).not.toHaveBeenCalled();
+    expect(screen.getByText(/5200 - Materials/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+  });
+
+  it.each(['map', 'binding', 'chart read'] as const)('retains a reviewed proposal when the fresh %s is invalid', async (changed) => {
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', {}, true);
+    await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm proposals' }));
+    if (changed === 'map') listMock.mockResolvedValue([...DEFAULT_ROWS, { id: 'remote', category: 'Materials', erpAccount: '5200 - Materials', isPushTarget: true }]);
+    if (changed === 'binding') ledgerMock.mockResolvedValue([]);
+    if (changed === 'chart read') catalogueMock.mockRejectedValue(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/proposal is no longer current/i)).toBeInTheDocument();
+    expect(createMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+  });
+
   it('blocks a push switch when the category changes during confirmation', async () => {
     const user = setupUser();
     listMock.mockResolvedValue(MULTI);

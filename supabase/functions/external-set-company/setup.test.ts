@@ -1460,7 +1460,7 @@ const companyRouteWith = (defaultPayable: string | null) =>
 const companyRoute = companyRouteWith("Creditors - EX");
 const mapWrite = (method: string) => ({
   label: `expense_account_map ${method}`, method, pathname: "/rest/v1/expense_account_map",
-  response: () => (method === "POST" ? jsonResponse(null, { status: 201 }) : new Response(null, { status: 204 })),
+  response: () => (method === "POST" ? jsonResponse(null, { status: 201 }) : jsonResponse([{ account_key: "Meals" }])),
 });
 
 Deno.test("AC-EXP-120 an Admin cannot map the supplier payable account (Creditors) as employee payable", async () => {
@@ -1469,7 +1469,7 @@ Deno.test("AC-EXP-120 an Admin cannot map the supplier payable account (Creditor
     erp("erp.example.test", "/api/resource/Account/Creditors%20-%20EX", () => ACCOUNT("Creditors - EX")),
   ], async ({ calls }) => {
     const res = await handleSetCompanyRequest(await request({
-      tier: "erpnext", setupAction: "save-expense-account", accountKey: "employee_payable", erpAccount: "Creditors - EX",
+      tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "employee_payable", erpAccount: "Creditors - EX",
     }));
     return { status: res.status, text: await res.text(), calls };
   });
@@ -1487,7 +1487,7 @@ Deno.test("AC-EXP-120 the Creditors refusal reads the live ERPNext company, not 
       erp("erp.example.test", `/api/resource/Account/${encodeURIComponent(account)}`, () => ACCOUNT(account)),
     ], async ({ calls }) => {
       const res = await handleSetCompanyRequest(await request({
-        tier: "erpnext", setupAction: "save-expense-account", accountKey: "employee_payable", erpAccount: account,
+        tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "employee_payable", erpAccount: account,
       }));
       return { status: res.status, text: await res.text(), calls };
     });
@@ -1508,7 +1508,7 @@ Deno.test("AC-EXP-120 an Admin cannot map an untyped advance account", async () 
     erp("erp.example.test", "/api/resource/Account/Advances%20-%20EX", () => ACCOUNT("Advances - EX", { root_type: "Asset", account_type: "" })),
   ], async ({ calls }) => {
     const res = await handleSetCompanyRequest(await request({
-      tier: "erpnext", setupAction: "save-expense-account", accountKey: "employee_advance", erpAccount: "Advances - EX",
+      tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "employee_advance", erpAccount: "Advances - EX",
     }));
     return { status: res.status, text: await res.text(), calls };
   });
@@ -1522,7 +1522,7 @@ Deno.test("AC-EXP-120 an account ERPNext does not have is refused, not saved", a
     erp("erp.example.test", "/api/resource/Account/Ghost%20-%20EX", () => jsonResponse({ exc_type: "DoesNotExistError" }, { status: 404 })),
   ], async ({ calls }) => {
     const res = await handleSetCompanyRequest(await request({
-      tier: "erpnext", setupAction: "save-expense-account", accountKey: "Travel", erpAccount: "Ghost - EX",
+      tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "Travel", erpAccount: "Ghost - EX",
     }));
     return { status: res.status, text: await res.text(), calls };
   });
@@ -1531,13 +1531,13 @@ Deno.test("AC-EXP-120 an account ERPNext does not have is refused, not saved", a
   assertEquals(restCall(result.calls, "expense_account_map").length, 0);
 });
 
-Deno.test("AC-EXP-120 a valid account is upserted (trimmed) with the actor and audited", async () => {
+Deno.test("AC-EXP-120 a valid account is inserted (trimmed) with the actor and audited", async () => {
   const result = await withFetchMock([
     ...base(), companyRoute, mapWrite("POST"),
     erp("erp.example.test", "/api/resource/Account/Employee%20Payable%20-%20EX", () => ACCOUNT("Employee Payable - EX")),
   ], async ({ calls }) => {
     const res = await handleSetCompanyRequest(await request({
-      tier: "erpnext", setupAction: "save-expense-account", accountKey: "employee_payable", erpAccount: " Employee Payable - EX ",
+      tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "employee_payable", erpAccount: " Employee Payable - EX ",
     }));
     return { status: res.status, text: await res.text(), calls };
   });
@@ -1545,15 +1545,15 @@ Deno.test("AC-EXP-120 a valid account is upserted (trimmed) with the actor and a
   const write = restCall(result.calls, "expense_account_map", "POST")[0];
   const row = write.bodyJson as Record<string, unknown>;
   assertEquals([row.org_id, row.account_key, row.erp_account, row.updated_by], ["org-1", "employee_payable", "Employee Payable - EX", "admin-1"]);
-  assertEquals(write.url.searchParams.get("on_conflict"), "org_id,account_key");
+  assertEquals(write.url.searchParams.get("on_conflict"), null);
   const audit = rpcCall(result.calls, "log_audit");
   assertEquals(audit.length, 1);
   assertEquals((audit[0].bodyJson as Record<string, unknown>).p_action, "integration.expense_account_map");
 });
 
-Deno.test("AC-EXP-120 clear-expense-account deletes the key in this org and audits it", async () => {
+Deno.test("AC-EXP-120 clear-expense-account-if-current deletes the key in this org and audits it", async () => {
   const result = await withFetchMock([...base(), mapWrite("DELETE")], async ({ calls }) => {
-    const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account", accountKey: "Meals" }));
+    const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account-if-current", expectedAccount: "Original - EX", accountKey: "Meals" }));
     return { status: res.status, calls };
   });
   assertEquals(result.status, 200);
@@ -1565,16 +1565,16 @@ Deno.test("AC-EXP-120 clear-expense-account deletes the key in this org and audi
 
 Deno.test("AC-EXP-120 a Project Manager is refused; an unknown key or a blank account is a bad request", async () => {
   const pm = await withFetchMock([...base("Project Manager")], async () =>
-    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account", accountKey: "Meals", erpAccount: "Meals - EX" }))).status);
+    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "Meals", erpAccount: "Meals - EX" }))).status);
   assertEquals(pm, 403);
   const bogus = await withFetchMock([...base()], async () =>
-    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account", accountKey: "Bogus", erpAccount: "X" }))).status);
+    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "Bogus", erpAccount: "X" }))).status);
   assertEquals(bogus, 400);
   const blank = await withFetchMock([...base()], async () =>
-    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account", accountKey: "Meals", erpAccount: "   " }))).status);
+    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "Meals", erpAccount: "   " }))).status);
   assertEquals(blank, 400);
   const clearBogus = await withFetchMock([...base()], async () =>
-    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account", accountKey: "Bogus" }))).status);
+    (await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account-if-current", expectedAccount: "Original - EX", accountKey: "Bogus" }))).status);
   assertEquals(clearBogus, 400);
 });
 
@@ -1586,7 +1586,7 @@ Deno.test("AC-EXP-120 an Admin maps project_direct_cost to an Expense account; a
       erp("erp.example.test", `/api/resource/Account/${encodeURIComponent(account)}`, () => ACCOUNT(account, over)),
     ], async ({ calls }) => {
       const res = await handleSetCompanyRequest(await request({
-        tier: "erpnext", setupAction: "save-expense-account", accountKey: "project_direct_cost", erpAccount: account,
+        tier: "erpnext", setupAction: "save-expense-account-if-current", expectedAccount: null, accountKey: "project_direct_cost", erpAccount: account,
       }));
       return { status: res.status, text: await res.text(), calls };
     });
@@ -1601,7 +1601,7 @@ Deno.test("AC-EXP-120 an Admin maps project_direct_cost to an Expense account; a
   assertEquals(restCall(wrong.calls, "expense_account_map").length, 0);
 
   const cleared = await withFetchMock([...base(), mapWrite("DELETE")], async ({ calls }) => {
-    const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account", accountKey: "project_direct_cost" }));
+    const res = await handleSetCompanyRequest(await request({ tier: "erpnext", setupAction: "clear-expense-account-if-current", expectedAccount: "Original - EX", accountKey: "project_direct_cost" }));
     return { status: res.status, calls };
   });
   assertEquals(cleared.status, 200);
@@ -1778,4 +1778,63 @@ Deno.test("AC-EXP-128 the other domains are unchanged by the expenses guard", as
   });
   assertEquals(result.status, 200);
   assertEquals((rpcCall(result.calls, "admin_change_domain_ownership")[0].bodyJson as Record<string, unknown>).p_domain, "timesheets");
+});
+
+for (const method of ["DELETE", "PATCH", "POST"]) {
+  Deno.test(`AC-EXP-120 concurrent ${method} refuses a changed mapping without auditing success`, async () => {
+    const result = await withFetchMock([
+      ...base(), companyRoute,
+      erp("erp.example.test", "/api/resource/Account/Employee%20Payable%20-%20EX", () => ACCOUNT("Employee Payable - EX")),
+      { ...mapWrite(method), response: () => method === "POST"
+        ? jsonResponse({ code: "23505", message: "duplicate" }, { status: 409 })
+        : jsonResponse([]) },
+    ], async ({ calls }) => {
+      const res = await handleSetCompanyRequest(await request({
+        tier: "erpnext", setupAction: method === "DELETE" ? "clear-expense-account-if-current" : "save-expense-account-if-current",
+        accountKey: "employee_payable", erpAccount: "Employee Payable - EX",
+        expectedAccount: method === "POST" ? null : "Old & Co - EX",
+      }));
+      return { status: res.status, text: await res.text(), calls };
+    });
+    assertEquals(result.status, 409, result.text);
+    assertEquals(result.text.includes("expense-account-changed"), true);
+    assertEquals(rpcCall(result.calls, "log_audit").length, 0);
+    const params = restCall(result.calls, "expense_account_map", method)[0].url.searchParams;
+    if (method !== "POST") {
+      assertEquals(params.get("org_id"), "eq.org-1");
+      assertEquals(params.get("account_key"), "eq.employee_payable");
+      assertEquals(params.get("erp_account"), "eq.Old & Co - EX");
+    }
+  });
+}
+
+Deno.test("AC-EXP-120 updating an observed account checks the prior name and audits the new one", async () => {
+  const result = await withFetchMock([
+    ...base(), companyRoute, { ...mapWrite("PATCH"), response: () => jsonResponse([{ account_key: "employee_payable" }]) },
+    erp("erp.example.test", "/api/resource/Account/Employee%20Payable%20-%20EX", () => ACCOUNT("Employee Payable - EX")),
+  ], async ({ calls }) => {
+    const res = await handleSetCompanyRequest(await request({
+      tier: "erpnext", setupAction: "save-expense-account-if-current", accountKey: "employee_payable",
+      erpAccount: "Employee Payable - EX", expectedAccount: "Old - EX",
+    }));
+    return { status: res.status, calls };
+  });
+  assertEquals(result.status, 200);
+  const write = restCall(result.calls, "expense_account_map", "PATCH")[0];
+  assertEquals(write.url.searchParams.get("erp_account"), "eq.Old - EX");
+  assertEquals((write.bodyJson as Record<string, unknown>).erp_account, "Employee Payable - EX");
+  assertEquals(rpcCall(result.calls, "log_audit").length, 1);
+});
+
+Deno.test("AC-EXP-120 clearing without an observed account cannot remove a mapping", async () => {
+  for (const expectedAccount of [null, undefined, ""]) {
+    await withFetchMock(base(), async ({ calls }) => {
+      const res = await handleSetCompanyRequest(await request({
+        tier: "erpnext", setupAction: "clear-expense-account-if-current", accountKey: "Meals", expectedAccount,
+      }));
+      assertEquals(res.status, 400);
+      assertEquals(restCall(calls, "expense_account_map").length, 0);
+      assertEquals(rpcCall(calls, "log_audit").length, 0);
+    });
+  }
 });

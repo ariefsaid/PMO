@@ -1,4 +1,5 @@
 import { MemoryRouter } from 'react-router';
+import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import React from 'react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -324,4 +325,48 @@ it('stages tax choices, blocks Enter and prevents stale section writes', async (
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
   expect(h.set).toHaveBeenCalledTimes(2);
   expect(h.set).toHaveBeenLastCalledWith(expected);
+});
+
+it('retains a restricted tax draft and guards navigation after permission loss', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const leave = vi.fn();
+  function Navigation() {
+    const context = React.useContext(SettingsSaveContext)!;
+    return <button onClick={() => context.guard(leave)}>Navigate away</button>;
+  }
+  const view = render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /><Navigation /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('combobox', { name: 'Input VAT account' }));
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  h.canManage = false;
+  view.rerender(<MemoryRouter><QueryClientProvider client={client}><ToastProvider>
+    <SettingsSaveProvider administration><OrgVendorTaxAccounts /><SettingsSaveAction /><Navigation /></SettingsSaveProvider>
+  </ToastProvider></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Your draft is kept/)).toBeInTheDocument();
+  expect(screen.queryByText('1160 - Input VAT')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Navigate away' }));
+  expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+  expect(leave).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
+});
+
+it('allows a restricted standalone tax draft to be reset', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const element = <QueryClientProvider client={client}><ToastProvider><OrgVendorTaxAccounts /></ToastProvider></QueryClientProvider>;
+  const view = render(element);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('combobox', { name: 'Input VAT account' }));
+  await user.click(await screen.findByRole('option', { name: /1160 - Input VAT/ }));
+  h.canManage = false;
+  view.rerender(<QueryClientProvider client={client}><ToastProvider><OrgVendorTaxAccounts /></ToastProvider></QueryClientProvider>);
+  expect(await screen.findByText(/Your draft is kept/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText(/Your draft is kept/)).not.toBeInTheDocument();
+  expect(h.set).not.toHaveBeenCalled();
 });
