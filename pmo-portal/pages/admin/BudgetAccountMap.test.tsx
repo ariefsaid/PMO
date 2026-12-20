@@ -807,6 +807,23 @@ describe('Budget mapping review boundaries', () => {
     expect(createMock.mock.calls[2]).toEqual(createMock.mock.calls[1]);
   });
 
+  it('restores an unsaved editor after a failed refresh and a successful retry', async () => {
+    const user = setupUser();
+    const { client } = renderPage('Admin', '/administration/accounting', {}, true);
+    const labor = await openRowOptions(user, 'Labor');
+    await user.click(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' }));
+    await selectCatalogueAccount(user, await screen.findByRole('dialog'), '5100 - New Account');
+    listMock.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { await client.refetchQueries({ queryKey: MAP_KEY }); });
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByRole('button', { name: 'Apply account' })).not.toBeInTheDocument();
+    expect(updateMock).not.toHaveBeenCalled();
+    await user.click(retry);
+    await user.click(await screen.findByRole('button', { name: 'Apply account' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+  });
+
   it('hides an open editor on loss of access and retains its selected account', async () => {
     const user = setupUser();
     const { client } = renderPage('Admin', '/administration/accounting', {}, true);

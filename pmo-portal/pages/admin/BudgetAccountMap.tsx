@@ -333,23 +333,66 @@ const BudgetAccountMap: React.FC = () => {
     }
   };
 
+  // Keep the keyed form mounted across read failures so retry restores its unsaved selection.
+  const editor = formTarget && (
+    <MapFormModal
+      key="mapping-editor"
+      paused={isError || isPending || basisPending}
+      submitError={saveError}
+      canManage={canManage}
+      target={formTarget}
+      hasAccounts={(accountsByCategory.get(formTarget.mode === 'edit' ? formTarget.row.category : formTarget.category)?.length ?? 0) > 0}
+      shared={shared}
+      allRows={reservedRows}
+      catalogueAccounts={catalogue?.accounts ?? []}
+      onClose={() => setFormTarget(null)}
+      onSubmit={async (erpAccount) => {
+        if (!canManage || saving || isError || isPending || basisPending) return;
+        const target = formTarget;
+        const category = target.mode === 'edit' ? target.row.category : target.category;
+        if (shared) {
+          const base = { account: erpAccount, category, before: categorySnapshot(openedRows, category) };
+          stage(target.mode === 'edit' ? { ...base, kind: 'edit', id: target.row.id } : { ...base, kind: 'create', push: target.isPushTarget });
+          setFormTarget(null);
+          return;
+        }
+        try {
+          if (target.mode === 'edit') {
+            await updateMutation.mutateAsync({ id: target.row.id, erpAccount });
+          } else {
+            await createMutation.mutateAsync({ category: target.category, erpAccount, isPushTarget: target.isPushTarget });
+          }
+          toast(t('admin.budgetMap.toast.saved', 'Account map saved'), `${categoryLabel(category)} → ${erpAccount}`, 'success');
+          setFormTarget(null);
+        } catch (err) {
+          const { headline, detail } = classifyMutationError(err);
+          setSaveError({ headline, detail });
+          toast(headline, detail, 'warning');
+        }
+      }}
+    />
+  );
+
   // #3409: the map paints once, with the accounting-system answer. Painting rows first and then swapping to
   // native costing repainted the whole page and flashed a map a native org never uses.
   if (isPending || basisPending) {
     return (
-      <ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />
+      <section><ListState variant="loading" rows={BUDGET_CATEGORIES.length} testId="budget-account-map-loading" framed />{editor}</section>
     );
   }
 
   if (isError) {
     return (
-      <ListState
-        variant="error"
-        title={t('admin.budgetMap.error.title', "Couldn't load the account map")}
-        sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
-        retryLabel={t('admin.retry', 'Retry')}
-        onRetry={() => refetch()}
-      />
+      <section>
+        <ListState
+          variant="error"
+          title={t('admin.budgetMap.error.title', "Couldn't load the account map")}
+          sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')}
+          retryLabel={t('admin.retry', 'Retry')}
+          onRetry={() => refetch()}
+        />
+        {editor}
+      </section>
     );
   }
 
@@ -528,42 +571,7 @@ const BudgetAccountMap: React.FC = () => {
         </li>)}
       </ul>}
 
-      {formTarget && (
-        <MapFormModal
-          submitError={saveError}
-          canManage={canManage}
-          target={formTarget}
-          hasAccounts={(accountsByCategory.get(formTarget.mode === 'edit' ? formTarget.row.category : formTarget.category)?.length ?? 0) > 0}
-          shared={shared}
-          allRows={reservedRows}
-          catalogueAccounts={catalogue?.accounts ?? []}
-          onClose={() => setFormTarget(null)}
-          onSubmit={async (erpAccount) => {
-            if (!canManage || saving) return;
-            const target = formTarget;
-            const category = target.mode === 'edit' ? target.row.category : target.category;
-            if (shared) {
-              const base = { account: erpAccount, category, before: categorySnapshot(openedRows, category) };
-              stage(target.mode === 'edit' ? { ...base, kind: 'edit', id: target.row.id } : { ...base, kind: 'create', push: target.isPushTarget });
-              setFormTarget(null);
-              return;
-            }
-            try {
-              if (target.mode === 'edit') {
-                await updateMutation.mutateAsync({ id: target.row.id, erpAccount });
-              } else {
-                await createMutation.mutateAsync({ category: target.category, erpAccount, isPushTarget: target.isPushTarget });
-              }
-              toast(t('admin.budgetMap.toast.saved', 'Account map saved'), `${categoryLabel(category)} → ${erpAccount}`, 'success');
-              setFormTarget(null);
-            } catch (err) {
-              const { headline, detail } = classifyMutationError(err);
-              setSaveError({ headline, detail });
-              toast(headline, detail, 'warning');
-            }
-          }}
-        />
-      )}
+      {editor}
 
       <ConfirmDialog
         open={!!removeTarget}
@@ -628,6 +636,7 @@ interface MapFormModalProps {
   submitError: SubmitError | null;
   shared: boolean;
   canManage: boolean;
+  paused: boolean;
   target: FormTarget;
   /** Does the category already list at least one account? (title: "Map X" vs "Add account to X") */
   hasAccounts: boolean;
@@ -638,7 +647,7 @@ interface MapFormModalProps {
   onSubmit: (erpAccount: string) => Promise<void>;
 }
 
-const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
+const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const categoryLabel = (value: string) => accountMapCategoryLabel(value, t);
   const isEdit = target.mode === 'edit';
@@ -674,6 +683,7 @@ const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, target, 
     module: 'budget-account-map',
   });
 
+  if (paused) return null;
   if (!canManage) return <p role="alert">{t('administration:budgetMapAccessChanged', 'Your draft is kept. You need Admin access to continue.')}</p>;
 
   const field = form.fieldProps('erpAccount');
