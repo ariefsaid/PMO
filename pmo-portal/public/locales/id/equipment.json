@@ -610,7 +610,12 @@
     "emptyCan": "Tambahkan mesin pertama dengan Alat baru.",
     "firstPage": "Menampilkan {{count}} mesin pertama. Sisanya ada di Ketersediaan.",
     "machines": "Mesin dan status hari ini",
-    "machineCount": "Mesin"
+    "machineCount": "Mesin",
+    "attention": "Perlu perhatian",
+    "downCount": "Mesin rusak lebih dari {{days}} hari: {{count}}",
+    "missingProofCount": "Mesin tanpa bukti: {{count}}",
+    "expiringCount": "Dokumen peralatan akan kedaluwarsa: {{count}}",
+    "expiringUnknown": "Dokumen akan kedaluwarsa: — Belum diketahui"
   },
   "hourly": {
     "contracted": "Jam kontrak",

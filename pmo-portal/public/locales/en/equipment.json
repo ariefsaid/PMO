@@ -610,7 +610,12 @@
     "emptyCan": "Add the first machine with New equipment.",
     "firstPage": "Showing the first {{count}} machines. The rest are under Availability.",
     "machines": "Machines and today's status",
-    "machineCount": "Machines"
+    "machineCount": "Machines",
+    "attention": "Needs attention",
+    "downCount": "Machines down more than {{days}} days: {{count}}",
+    "missingProofCount": "Machines without proof: {{count}}",
+    "expiringCount": "Expiring equipment documents: {{count}}",
+    "expiringUnknown": "Expiring documents: — Unknown"
   },
   "hourly": {
     "contracted": "Contracted hours",

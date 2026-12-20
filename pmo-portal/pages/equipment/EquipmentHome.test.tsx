@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
   bulk: vi.fn(),
   proof: vi.fn(),
   refetch: vi.fn(),
+  flags: [] as { asset_id: string }[],
+  proofError: false,
+  documentsError: false,
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
   assetRows: [
     { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null },
@@ -32,6 +35,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useExpiringDocuments: () => ({ data: h.documentsError ? undefined : [], isError: h.documentsError, refetch: h.refetch }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-09-11' }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
@@ -39,8 +43,8 @@ vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.planFeature }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () => ({ data: { enabled: h.planEnabled } }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useLatestStatusDays: () => ({ data: h.statusRows, isError: false }),
-  useEquipmentProofs: () => ({ data: [], isFetching: false, isError: false }),
-  useDowntimeFlags: () => ({ data: [] }),
+  useEquipmentProofs: () => ({ data: h.proofError ? undefined : [], isFetching: false, isError: h.proofError }),
+  useDowntimeFlags: () => ({ data: h.flags }),
   useSetStatusBulk: () => ({ mutateAsync: h.bulk, isPending: false }),
   useAttachProof: () => ({ mutateAsync: h.proof, isPending: false }),
 }));
@@ -53,6 +57,7 @@ import EquipmentHome from './EquipmentHome';
 const renderAt = (url = '/equipment') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><EquipmentHome /></ToastProvider></MemoryRouter>);
 
 beforeEach(() => {
+  h.flags = []; h.proofError = false; h.documentsError = false;
   h.role = 'Project Manager'; h.planFeature = true; h.planEnabled = true;
   h.bulk = vi.fn().mockResolvedValue(1); h.proof = vi.fn().mockResolvedValue(undefined);
   h.statusRows = [{ asset_id: 'a1', status_date: '2026-09-11', status: 'ready' }];
@@ -98,6 +103,15 @@ describe('Equipment home', () => {
     expect(links.map((link) => link.textContent)).toEqual(['CR-2', 'EX-1']);
   });
 
+  it('shows unknown proof and a retry for failed documents without hiding the grid', () => {
+    h.proofError = true; h.documentsError = true;
+    renderAt();
+    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load expiring documents/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Equipment status' })).toBeInTheDocument();
+  });
+
   it('shows the known machine total in the dashboard figure row', () => {
     renderAt();
     expect(screen.getByTestId('equipment-machine-total')).toHaveTextContent('2');
@@ -127,10 +141,18 @@ describe('Equipment home', () => {
   it('AC-EQM-002 the equipment manager gets New equipment; a field controller does not', () => {
     const first = renderAt();
     expect(screen.getByRole('button', { name: 'New equipment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save statuses' })).toBeInTheDocument();
     first.unmount();
     h.role = 'Engineer';
     renderAt();
     expect(screen.queryByRole('button', { name: 'New equipment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save statuses' })).toBeInTheDocument();
+  });
+
+  it('does not offer status saving to Finance', () => {
+    h.role = 'Finance';
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'Save statuses' })).not.toBeInTheDocument();
   });
 
   it('#3268 the equipment manager gets Import beside New equipment and the machines refresh after it; a field controller gets none', async () => {
