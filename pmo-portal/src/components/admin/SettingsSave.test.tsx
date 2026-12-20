@@ -110,3 +110,20 @@ it('holds browser back until the draft is discarded', async () => {
   expect(await screen.findByText('Previous page')).toBeVisible();
   expect(write).not.toHaveBeenCalled();
 });
+
+it('publishes a refreshed refusal before the next layout consumer can submit the draft', () => {
+  const write = vi.fn().mockResolvedValue(undefined);
+  function Refresh({ blocked }: { blocked: boolean }) {
+    useSettingsSaveEntry({ dirty: true, invalid: blocked, save: write });
+    React.useLayoutEffect(() => {
+      if (blocked) screen.getByRole('button', { name: 'Save' }).click();
+    }, [blocked]);
+    return null;
+  }
+  const panel = (blocked: boolean) => <SettingsSaveProvider><SettingsSaveAction /><Refresh blocked={blocked} /></SettingsSaveProvider>;
+  const view = render(panel(false));
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  view.rerender(panel(true));
+  expect(write).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
