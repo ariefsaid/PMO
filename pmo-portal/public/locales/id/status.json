@@ -105,7 +105,7 @@
     "unpaid": "Belum dibayar",
     "partlyPaid": "Dibayar sebagian",
     "overdue": "Terlambat",
-    "paid": "Dibayar",
+    "paid": "Lunas",
     "cancelled": "Dibatalkan"
   },
   "receipt": {

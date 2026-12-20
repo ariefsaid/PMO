@@ -14,10 +14,10 @@ const receipt = (overrides: Partial<IncomingPaymentRow> = {}): IncomingPaymentRo
 });
 
 describe('Odoo receipt status copy', () => {
-  it('AC-OCI-090 labels an Odoo paid or reconciled receipt Paid', () => {
+  it('AC-OCI-090 labels an Odoo paid or reconciled receipt from STATUS_MAP.receipt (Received)', () => {
     render(<OdooReceiptStatus receipt={receipt({ status: 'Paid', push_command_state: 'confirmed' })} />);
-    expect(screen.getByText('Paid')).toBeInTheDocument();
-    expect(screen.queryByText('Received')).toBeNull();
+    expect(screen.getByText('Received')).toBeInTheDocument();
+    expect(screen.queryByText('Paid')).toBeNull();
   });
 
   it('AC-OCI-090 labels a receipt being sent Receipt sent, awaiting Odoo', () => {

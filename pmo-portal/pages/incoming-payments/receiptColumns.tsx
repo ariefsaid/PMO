@@ -5,7 +5,7 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { withCurrencyColumn } from '@/src/components/export';
 import { formatCurrency, formatCurrencyCents, formatDayYear } from '@/src/lib/format';
 import type { IncomingPaymentRow, IncomingPaymentStatus } from '@/src/lib/db/revenue';
-import { incomingPaymentStatusVariant, salesInvoiceStatusVariant } from '@/src/lib/status/statusVariants';
+import { statusLabel, statusVariantOf, type StatusTranslate } from '@/src/lib/status/statusMap';
 import { receiptNumber } from '@/src/lib/revenue/nativeInvoice';
 import { displayAllocations, knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
 import { OdooReceiptStatus } from './OdooReceiptStatus';
@@ -17,16 +17,9 @@ export type StatusFilter = 'All' | IncomingPaymentStatus | 'Received' | 'Cancell
 export const ERP_STATUS_FILTERS: StatusFilter[] = ['All', 'Scheduled', 'Paid'];
 export const NATIVE_STATUS_FILTERS: StatusFilter[] = ['All', 'Received', 'Cancelled'];
 
-export function incomingPaymentStatusLabel(status: StatusFilter, t: (key: string, fallback: string) => string): string {
-  const labels: Record<StatusFilter, string> = {
-    All: t('financeCopy.statusAll', 'All'),
-    // S-06 (RF-033): a receipt is cash Expected or Received — Paid / Scheduled are invoice words.
-    Scheduled: t('uxs06.statusExpected', 'Expected'),
-    Paid: t('uxs06.statusReceived', 'Received'),
-    Received: t('uxs06.statusReceived', 'Received'),
-    Cancelled: t('financeCopy.statusCancelled', 'Cancelled'),
-  };
-  return labels[status] ?? status;
+export function incomingPaymentStatusLabel(status: StatusFilter, t: StatusTranslate): string {
+  if (status === 'All') return t('financeCopy.statusAll', 'All');
+  return statusLabel('receipt', status, t);
 }
 
 export function displayStatus(p: IncomingPaymentRow): Exclude<StatusFilter, 'All'> {
@@ -112,12 +105,11 @@ export function receiptColumns({ t, embedded, location, invoiceNumberById, odoo 
       // #784 AC-NAR-006: a cancelled PMO receipt keeps its row (status stays Paid) and reads Cancelled.
       // I-5: a live PMO receipt reads Received — the same word as its filter.
       cell: (p) => {
-        const fallback = displayStatus(p) === 'Cancelled'
-          ? <StatusPill variant={salesInvoiceStatusVariant('Cancelled')}>{t('financeCopy.statusCancelled', 'Cancelled')}</StatusPill>
-          : <StatusPill variant={incomingPaymentStatusVariant(p.status)}>{incomingPaymentStatusLabel(displayStatus(p), t)}</StatusPill>;
+        const state = displayStatus(p);
+        const fallback = <StatusPill variant={statusVariantOf('receipt', state)}>{statusLabel('receipt', state, t)}</StatusPill>;
         return odoo ? <OdooReceiptStatus receipt={p} fallback={fallback} /> : fallback;
       },
-      exportValue: (p) => (displayStatus(p) === 'Cancelled' ? 'Cancelled' : displayStatus(p) === 'Paid' ? 'Received' : 'Expected'),
+      exportValue: (p) => statusLabel('receipt', displayStatus(p), t),
     },
     {
       key: 'amount',

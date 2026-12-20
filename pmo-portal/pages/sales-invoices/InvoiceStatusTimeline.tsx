@@ -2,6 +2,7 @@ import { TimelineDot } from '@/src/components/blocks/ActivityTimeline';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 
@@ -51,7 +52,7 @@ const InvoiceStatusTimeline: React.FC<{ invoice: SalesInvoiceRow; payments: Inco
       stage: 'paid',
       state: invoice.status === 'Paid' ? 'done' : received && hasBalance && invoice.status !== 'Cancelled' ? 'current' : 'future',
       content: invoice.status === 'Paid'
-        ? t('finance:receivables.statusPaid', 'Paid')
+        ? statusLabel('salesInvoice', 'Paid', t)
         : t('finance:receivables.awaitingPayment', 'Awaiting full payment'),
     },
   ];

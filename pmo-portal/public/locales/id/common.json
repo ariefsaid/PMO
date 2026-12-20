@@ -3020,8 +3020,6 @@
     "approveInvoice": "Setujui invoice",
     "invoiceApproved": "Invoice disetujui",
     "nativeCancelInvoiceBody": "Ini membatalkan invoice di PMO sehingga tidak lagi dihitung sebagai tagihan. Invoice yang memiliki penerimaan hanya dapat dibatalkan setelah penerimaannya dibatalkan.",
-    "statusPaid": "Dibayar",
-    "statusPartlyPaid": "Dibayar sebagian",
     "recordedBeforeErp": "Dicatat di PMO sebelum ERP terhubung",
     "overpaidBy": "Kelebihan bayar {{amount}}",
     "carriedIntoErpOpening": "Dibawa ke saldo awal ERP: {{amount}} pada {{date}}",
@@ -3185,9 +3183,6 @@
     "erpUnavailableRetryShortly": "ERPNext tidak dapat dijangkau. Tidak ada yang perlu diperbaiki di layar ini. Coba lagi sebentar.",
     "budgetPushReasonNeedsFixing": "Penyebab yang ditampilkan di atas mungkin perlu diperbaiki terlebih dahulu.",
     "statusAll": "Semua",
-    "statusSubmitted": "Diajukan",
-    "statusUnpaid": "Belum dibayar",
-    "statusCancelled": "Dibatalkan",
     "customerRequired": "Pelanggan wajib diisi.",
     "invoiceLineRequired": "Minimal satu item baris diperlukan.",
     "invoiceLineItemCodeRequired": "Baris {{line}}: Kode item wajib diisi.",
@@ -3526,8 +3521,6 @@
     "peopleLoadErrorSub": "Siapa yang bisa menyetujui sekarang tidak dapat diverifikasi. Daftar penyetuju di bawah tidak terpengaruh."
   },
   "uxs06": {
-    "statusReceived": "Diterima",
-    "statusExpected": "Diharapkan",
     "none": "Tidak ada",
     "notReported": "Belum dilaporkan",
     "unappliedCol": "Belum dialokasikan",
