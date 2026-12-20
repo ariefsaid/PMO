@@ -156,6 +156,18 @@ beforeEach(() => {
 });
 
 describe('Incidents index — shared ListPage shell (CW-5)', () => {
+  it('filters incidents, pages forward and back, and opens an incident', async () => {
+    listState.data = Array.from({ length: 51 }, (_, i) => ({ ...seed[0], id: `i${i}`, type: `Journey ${String(i).padStart(2, '0')}` }));
+    renderPage('Project Manager');
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search incidents' }), 'Journey');
+    await waitFor(() => expect(pageCalls.at(-1)?.search).toBe('Journey'));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: /open journey 50/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: /open journey 00/i }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-pathname', '/incidents/i0');
+  });
   it('shows the matching and total counts beside the incident search', async () => {
     renderPage();
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search incidents' }), 'Spill');
