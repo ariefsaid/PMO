@@ -28,6 +28,23 @@ for (const width of [1440, 390]) {
         project.getBoundingClientRect().top < figure.getBoundingClientRect().top;
     });
     expect(order).toBe(true);
+    const pair = page.getByTestId('pm-position-pair');
+    await pair.scrollIntoViewIfNeeded();
+    const workInHand = page.getByTestId('dashboard-work-in-hand');
+    const plan = page.getByRole('heading', { name: 'Plan vs actual' });
+    await expect(workInHand).toBeVisible();
+    await expect(plan).toBeVisible();
+    await expect(page.getByText('Position', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lists', { exact: true })).toBeVisible();
+    const handBox = await workInHand.boundingBox();
+    const planBox = await plan.boundingBox();
+    if (!handBox || !planBox) throw new Error('Position cards need visible bounds');
+    if (width >= 900) {
+      expect(planBox.x).toBeGreaterThan(handBox.x + handBox.width);
+      expect(Math.abs(planBox.y - handBox.y)).toBeLessThan(60);
+    } else {
+      expect(planBox.y).toBeGreaterThan(handBox.y + handBox.height);
+    }
     const row = waits.getByRole('link').first();
     await expect(row).toBeVisible();
     const href = await row.getAttribute('href');

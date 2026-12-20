@@ -10,6 +10,7 @@ import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { PMDashboard } from './PMDashboard';
 
 const state = vi.hoisted(() => ({
+  denyWorkInHand: false,
   projects: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: vi.fn() },
   budgetPositions: {
     data: {} as Record<string, CanonicalBudgetReading>, isPending: false, fetchStatus: 'idle' as 'idle' | 'fetching', isError: false, refetch: vi.fn(),
@@ -33,6 +34,14 @@ const state = vi.hoisted(() => ({
   /** Per-project finances the project Overview reads (its margin gate); a project absent here has none loaded. */
   finances: {} as Record<string, unknown>,
 }));
+
+vi.mock('@/src/auth/usePermission', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/auth/usePermission')>();
+  return { ...actual, usePermission: () => {
+    const may = actual.usePermission();
+    return (...args: Parameters<typeof may>) => state.denyWorkInHand && args[1] === 'workInHand' ? false : may(...args);
+  } };
+});
 
 vi.mock('@/src/hooks/useDashboard', () => ({
   usePMDashboardProjects: () => state.projects,
@@ -169,6 +178,7 @@ const renderDashboard = (locale: 'en' | 'id' = 'en') => {
 
 beforeEach(() => {
   cleanup();
+  state.denyWorkInHand = false;
   state.projects.data = projects;
   state.projects.isPending = false;
   state.projects.isError = false;
@@ -418,6 +428,8 @@ describe('Project Manager home (one question: what needs me, which of my project
     expect(screen.getByRole('heading', { level: 1, name: 'Dasbor saya' })).toBeInTheDocument();
     expect(within(waitsRegion()).getAllByRole('link').map((link) => link.getAttribute('href'))).toContain('/approvals');
     expect(screen.getByRole('heading', { name: 'Proyek saya' })).toBeInTheDocument();
+    expect(screen.getByText('Posisi')).toBeInTheDocument();
+    expect(screen.getByText('Daftar')).toBeInTheDocument();
     expect(rowFor('Project Two')).toHaveAttribute('href', '/projects/p2');
     expect(rowFor('Project Two')).toHaveTextContent('70%');
     expect(rowFor('Project Two')).not.toHaveTextContent('On Hold');
@@ -441,6 +453,10 @@ describe('Project Manager home — layouts', () => {
     expect(screen.queryByRole('heading', { name: 'Delivery and budget used by project' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Overdue tasks by project' })).not.toBeInTheDocument();
     const chart = await screen.findByRole('img', { name: /plan vs actual by project/i });
+    expect(screen.getByText('Position')).toBeInTheDocument();
+    expect(screen.getByText('Lists')).toBeInTheDocument();
+    expect(screen.getByTestId('pm-position-pair')).toHaveClass('min-[900px]:grid-cols-2');
+    expect(screen.getByTestId('pm-position-pair')).toContainElement(chart);
     const workOrders = screen.getByTestId('work-orders-tile');
     expect(screen.getByTestId('kpi-my-contract-value').compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chart.compareDocumentPosition(workOrders) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -467,6 +483,15 @@ describe('Project Manager home — layouts', () => {
     // Nothing to show: no figure region is announced (its neighbour takes the row).
     expect(screen.queryByRole('region', { name: 'My project figures' })).not.toBeInTheDocument();
     expect(await screen.findByText('No projects to compare yet')).toBeInTheDocument();
+  });
+
+  it('Focused hides the position label when its figure and work in hand are unavailable', () => {
+    localStorage.setItem('home-layout', 'focused');
+    state.denyWorkInHand = true;
+    state.projects.data = [];
+    renderDashboard();
+    expect(screen.queryByText('Position')).not.toBeInTheDocument();
+    expect(screen.getByText('Lists')).toBeInTheDocument();
   });
 
   it('Focused: the calm build, one figure and no charts', () => {
