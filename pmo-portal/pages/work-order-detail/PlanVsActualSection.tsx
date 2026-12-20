@@ -55,7 +55,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
         const variance = planVariance(row.plan, row.actual);
         const danger = index === 0 && status === 'over';
         const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
-        const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? []);
+        const items = buildCategoryItems(row.id, lines, currency, labels, ledgerGroups ?? [], links);
         const category: PvaRow = { key: row.id, testId: `wo-category-${row.id}`, head: items.length ? <button type="button" className="min-h-11 text-left" aria-expanded={openCategories.includes(row.id)} onClick={() => toggle(row.id, setOpenCategories)}>{openCategories.includes(row.id) ? '▾' : '▸'} {t(`categories.${row.id}`, row.id)}</button> : t(`categories.${row.id}`, row.id), cells: [
           { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
           { text: money(row.actual) },
@@ -75,7 +75,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
             const amount = (line.reason === 'counted' || line.reason === 'unresolved-direct') && line.amount !== null && line.currency === currency ? money(line.amount) : <>{'—'}<span className="block text-muted-foreground">{t('workOrders:costs.amountNotShown', 'Line amount not shown')}</span></>;
             return { key: `${itemKey}:line:${line.recordId ?? i}`, testId: `wo-category-line-${line.recordId ?? i}`, head: <span className="block pl-8">{line.occurredOn ? formatDay(line.occurredOn) : '—'}{line.quantity !== null && <> · {formatQuantityUnit(line.quantity, line.quantityUnit)}</>}{reason && <span className="block text-muted-foreground">{reason}</span>}{href && <> · <Link className="text-primary-text underline" to={href}>{t('categories.openRecord', 'Open record')}</Link></>}</span>, cells: [null, { text: amount }, null, null] };
           });
-          const ledgerCount = item.machineFilterValue && ledgerGroups ? filterCostGroupsByMachine(ledgerGroups, item.machineFilterValue).reduce((sum, group) => sum + group.lines.length, 0) : 0;
+          const ledgerCount = item.machineFilterValue && ledgerGroups ? filterCostGroupsByMachine(ledgerGroups, item.machineFilterValue, links).reduce((sum, group) => sum + group.lines.length, 0) : 0;
           const ledger: PvaRow[] = item.machineFilterValue && onOpenMachineLedger && ledgerCount > 0 ? [{ key: `${itemKey}:ledger`, testId: `wo-category-ledger-${row.id}-${itemIndex}`, head: <button type="button" className="min-h-11 pl-8 text-left text-primary-text underline" onClick={() => onOpenMachineLedger(item.machineFilterValue!)}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: ledgerCount })}</button>, cells: [null, null, null, null] }] : [];
           return [itemRow, ...dated, ...ledger];
         });

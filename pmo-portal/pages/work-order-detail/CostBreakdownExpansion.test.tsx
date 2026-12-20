@@ -98,7 +98,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     occurredOn: '2026-11-25',
     amount: '250.00',
     quantity: 5,
-    quantityUnit: 'hours',
+    quantityUnit: 'days',
   });
   const unpostedEquipment = amountLine({
     recordId: 'eq-8',
@@ -142,6 +142,9 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
 
   const allAmountLines = [...sixEquipmentDays, gensetHours, unpostedEquipment, stockCounted, stockTransfer, claimLine];
   const links: Record<string, string> = {
+    'equipment_usage:eq-1': '/equipment/assets/asset-welder',
+    'equipment_usage:eq-2': '/equipment/assets/asset-welder',
+    'equipment_usage:eq-7': '/equipment/assets/asset-genset',
     'equipment_usage:eq-6': '/equipment/assets/asset-welder',
     'equipment_usage:eq-5': '/equipment/assets/asset-welder',
     'equipment_usage:eq-4': '/equipment/assets/asset-welder',
@@ -161,7 +164,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     };
     const rawCostLines: WorkOrderCostLine[] = [
       ...sixEquipmentDays.map((l) => costLine({ recordId: l.recordId!, occurredOn: l.occurredOn, reference: 'EQ-1 · Welding machine 4', quantity: l.quantity, quantityUnit: l.quantityUnit })),
-      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'EQ-2 · Genset 100 kVA', quantity: 5, quantityUnit: 'hours' }),
+      costLine({ recordId: 'eq-7', occurredOn: '2026-11-25', reference: 'EQ-2 · Genset 100 kVA', quantity: 5, quantityUnit: 'days' }),
       costLine({ source: 'expense_claim', recordId: 'cl-1', occurredOn: '2026-11-22', reference: 'EXP-1 · Site transport', quantity: null, quantityUnit: null }),
     ];
     const groups = buildCostView(rawCostLines, {
@@ -215,7 +218,7 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(welderItem.textContent).toContain('6 days');
     expect(welderItem.textContent).toContain(formatTableMoney('600.00', 'IDR'));
     expect(gensetItem.textContent).toContain('EQ-2 · Genset 100 kVA');
-    expect(gensetItem.textContent).toContain('5 hours');
+    expect(gensetItem.textContent).toContain('5 days');
     expect(gensetItem.textContent).toContain(formatTableMoney('250.00', 'IDR'));
 
     // E05-REQ-09: item row leaves plan (cell 1) and difference (cell 3) empty.

@@ -124,6 +124,7 @@ export function buildDailyCost(groups: readonly SourceGroup[], currency: string)
 export function filterCostGroupsByMachine(
   groups: readonly SourceGroup[],
   machine: string | null | undefined,
+  links: Record<string, string> = {},
 ): SourceGroup[] {
   const needle = machine?.trim();
   if (!needle) return [...groups];
@@ -133,7 +134,7 @@ export function filterCostGroupsByMachine(
     const disciplines: DisciplineGroup[] = [];
     const lines: WorkOrderCostLine[] = [];
     for (const d of group.disciplines) {
-      const matched = d.lines.filter((line) => matchesMachineName(line.reference, needle));
+      const matched = d.lines.filter((line) => needle.startsWith('/equipment/assets/') ? links[`${line.source}:${line.recordId}`] === needle : matchesMachineName(line.reference, needle));
       if (matched.length === 0) continue;
       lines.push(...matched);
       disciplines.push({
@@ -165,7 +166,7 @@ export interface CategoryBreakdownItem {
   /** Aggregated quantity across lines sharing `quantityUnit` (never blends different units). */
   quantity: number | null;
   quantityUnit: string | null;
-  /** Non-null on equipment items: the machine reference used to filter the cost ledger (E05-REQ-08). */
+  /** Caller-visible asset link identifies the machine when filtering the cost ledger (E05-REQ-08). */
   machineFilterValue: string | null;
   /** Dated lines sorted newest first (undated last). */
   lines: CostAmountLine[];
@@ -196,6 +197,7 @@ export function buildCategoryItems(
   currency: string,
   labels: Record<string, { person: string; weekStart: string }> = {},
   ledgerGroups: readonly SourceGroup[] = [],
+  links: Record<string, string> = {},
 ): CategoryBreakdownItem[] {
   // Ledger rows are caller-visible under their source RLS. Money rows can omit a reference.
   const ledgerById = new Map(ledgerGroups.flatMap((group) => group.lines.map((line) => [`${line.source}:${line.recordId}`, line] as const)));
@@ -226,9 +228,10 @@ export function buildCategoryItems(
     if (line.source === 'equipment_usage') {
       const ledger = line.recordId ? ledgerById.get(`${line.source}:${line.recordId}`) : undefined;
       label = oneCostName(ledger?.reference ?? null);
-      machineFilterValue = label;
-      // Asset codes are unique within the organisation. Unmatched rows must not merge.
-      const identity = label ? label.split(' · ')[0].trim().toLocaleLowerCase() : `unknown:${line.recordId ?? buckets.size}`;
+      const asset = ledger && line.recordId ? links[`${line.source}:${line.recordId}`] : undefined;
+      machineFilterValue = asset ?? null;
+      // An unreadable identity cannot be merged with any other record.
+      const identity = asset ?? `unknown:${line.recordId ?? buckets.size}`;
       key = `equipment|${identity}|${unit ?? ''}`;
     } else if (line.source === 'timesheet_entry' && sheet?.person) {
       label = sheet.person;
