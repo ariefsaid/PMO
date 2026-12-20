@@ -49,7 +49,11 @@ const ORGANIZATION_SECTIONS = [
 ] as const;
 
 const EXPECTED_ORGANIZATION_LINKS = [
-  'All settings',
+  'Crew tool reports',
+  'Billing target and currency',
+  'Billing steps',
+  'Email notifications',
+  'Scheduled reports',
   ...ORGANIZATION_SECTIONS.map(({ name }) => name),
   // #2746: Modules front door for an Admin.
   'Modules',
@@ -80,7 +84,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
 ];
 
 const sectionNav = (page: Page) => page.getByRole('navigation', { name: 'Administration sections' });
-const sectionLink = (page: Page, name: string) => sectionNav(page).getByRole('link', { name });
+const sectionLink = (page: Page, name: string) => sectionNav(page).getByRole('link', { name, exact: true });
 const panel = (page: Page, testid: string) => page.getByTestId(testid);
 
 /** Asserts the location-, heading- and panel-coherence oracle for one selected section. */
