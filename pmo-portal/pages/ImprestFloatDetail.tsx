@@ -119,7 +119,7 @@ const ImprestFloatDetail: React.FC = () => {
   // USD shows cents, rupiah has none, owner 15 Nov).
   const money = (v: number | string) => formatCurrency(Number(v), cur);
   const moneyCents = (v: number | string) => formatCurrency(Number(v), cur, { precision: 'minor' });
-  const pos = position.data ?? null;
+  const pos = !position.isPending && !position.isError ? position.data ?? null : null;
   const repRows = reps.data?.rows ?? [];
   // A receipt is replenished only once the replenishment it was swept into is Paid (the position's receipts-waiting rule).
   const settlement = (repId: string | null): 'paid' | 'requested' | 'waiting' => {
@@ -140,6 +140,11 @@ const ImprestFloatDetail: React.FC = () => {
   const planLines = (pos?.plan_lines ?? []) as unknown as PlanLineUsage[];
   // A proposed limit still waiting for its approver: said beside the Limit figure, so "IDR 0" is not read as the agreed limit.
   const pendingLimit = (limitChanges.data?.rows ?? []).find((c) => c.status === 'Proposed') ?? null;
+  const headerActions = [
+    ...(floatActions.includes('requestReplenishment') ? [{ key: 'requestReplenishment', label: t('imprest:actions.requestReplenishment', 'Request top-up'), onSelect: () => setDialog({ kind: 'request', as: 'replenishment' }) }] : []),
+    ...(floatActions.includes('requestFunding') ? [{ key: 'requestFunding', label: t('imprest:actions.requestFunding', 'Request funding'), onSelect: () => setDialog({ kind: 'request', as: 'funding' }) }] : []),
+    ...(floatActions.includes('recordCount') ? [{ key: 'recordCount', label: t('imprest:actions.recordCount', 'Record count'), onSelect: () => setDialog({ kind: 'count' }) }] : []),
+  ];
   const books = pos ? booksState(pos) : null;
   // N9: the waiting lines (Requested/Approved top-up, Submitted plan, Proposed limit) ask their routes in ONE read.
   const routeAsks: ImprestRouteAsk[] = [
@@ -252,11 +257,20 @@ const ImprestFloatDetail: React.FC = () => {
       parentInBreadcrumb={canOpenBreadcrumbParent('/imprest', breadcrumbRole)}
       trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
       back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
-      header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
+      header={<RecordHeader panelInset showAllStats dockPrimaryOnMobile name={flt.project?.name ?? '—'}
+        primaryAction={headerActions[0] ? <Button variant="primary" size="sm" onClick={headerActions[0].onSelect}>{headerActions[0].label}</Button> : undefined}
+        menuItems={headerActions.slice(1)}
+        stats={pos ? [
+          { label: t('imprest:position.cash', 'Cash in hand'), value: <span data-testid="figure-cash">{money(pos.cash_book)}</span>, figure: true },
+          { label: t('imprest:position.float', 'Limit'), value: <span data-testid="figure-float">{money(pos.float_amount)}{pendingLimit && <span className="block text-control font-normal text-muted-foreground" data-testid="limit-waiting-for">{money(pendingLimit.proposed_amount)}<RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" /></span>}</span>, figure: true },
+          { label: t('imprest:position.advancesOut', 'Advances given'), value: <span data-testid="figure-advances">{money(pos.advances_out)}</span>, figure: true },
+          { label: t('imprest:position.receiptsWaiting', 'Receipts waiting'), value: <span data-testid="figure-receipts">{money(pos.receipts_waiting)}</span>, figure: true },
+        ] : undefined}
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span>
           <span>{t('imprest:detail.custodian', 'Custodian: {{name}}', { name: flt.custodian?.full_name ?? '—' })}</span>
           {flt.erp_cash_account_ref && <span data-testid="cash-account">{t('imprest:cash.title', 'ERP cash account')}: <span className="font-medium text-foreground">{flt.erp_cash_account_ref}</span> {t('imprest:cash.fixed', '· set once, cannot be changed')}</span>}
         </span>}>
@@ -277,29 +291,8 @@ const ImprestFloatDetail: React.FC = () => {
           onRetry={() => void position.refetch()} />
       )}
       {pos && (
-        <RecordSection
-          title={t('imprest:detail.position', 'Position')}
-          actions={floatActions.length > 0 && (
-            <>
-              {/* One filled action: the state's job (top-up when receipts wait, else funding when it is short). */}
-              {floatActions.includes('requestReplenishment') && <Button variant="primary" size="sm" onClick={() => setDialog({ kind: 'request', as: 'replenishment' })}>{t('imprest:actions.requestReplenishment', 'Request top-up')}</Button>}
-              {floatActions.includes('requestFunding') && <Button variant={floatActions.includes('requestReplenishment') ? 'outline' : 'primary'} size="sm" onClick={() => setDialog({ kind: 'request', as: 'funding' })}>{t('imprest:actions.requestFunding', 'Request funding')}</Button>}
-              {floatActions.includes('recordCount') && <Button variant={floatActions.some((a) => a === 'requestReplenishment' || a === 'requestFunding') ? 'outline' : 'primary'} size="sm" onClick={() => setDialog({ kind: 'count' })}>{t('imprest:actions.recordCount', 'Record count')}</Button>}
-            </>
-          )}
-        >
+        <RecordSection title={t('imprest:detail.position', 'Position')}>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {/* The custodian's one question first: how much cash is in hand. */}
-            <PositionFigure id="cash" lead label={t('imprest:position.cash', 'Cash in hand')} value={money(pos.cash_book)} />
-            <PositionFigure id="float" label={t('imprest:position.float', 'Limit')} value={money(pos.float_amount)}
-              note={pendingLimit ? (
-                <span data-testid="limit-waiting-for">
-                  {money(pendingLimit.proposed_amount)}
-                  <RequesterRouteNote kind="limit_change" recordId={pendingLimit.id} testId="limit-waiting-route" prefix=" · " expectAction="approve" />
-                </span>
-              ) : undefined} />
-            <PositionFigure id="advances" label={t('imprest:position.advancesOut', 'Advances given')} value={money(pos.advances_out)} />
-            <PositionFigure id="receipts" label={t('imprest:position.receiptsWaiting', 'Receipts waiting')} value={money(pos.receipts_waiting)} />
             <PositionFigure id="in-flight" label={t('imprest:position.inFlight', 'Top-up on its way')} value={money(pos.replenishment_in_flight)} />
             <PositionFigure id="gap" label={t('imprest:position.gap', 'Still needed')} value={
               books?.kind === 'broken' ? <span role="status" className="text-destructive-text"><span>{t('imprest:position.gapFlag', 'Books do not balance')}</span> ({money(books.short)})</span>
