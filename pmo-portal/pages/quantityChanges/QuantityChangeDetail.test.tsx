@@ -97,6 +97,12 @@ beforeEach(() => { h.versionsError = false;
 });
 
 describe('quantity change request record', () => {
+  it('places the returned reason before the record title', () => {
+    h.detail = make('returned', { return_reason: 'Revise this' });
+    renderPage();
+    expect(screen.getByTestId('qcr-returned').compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders inside the record template', () => {
     h.detail = make('draft');
     renderPage();
@@ -142,7 +148,8 @@ describe('quantity change request record', () => {
   it('AC-QCR-011 a different approver is offered Approve and Return, and Approve calls the server', async () => {
     h.detail = make('pending_approval');
     renderPage();
-    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Request actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(h.m.approve.mutateAsync).toHaveBeenCalledWith('q1');
   });

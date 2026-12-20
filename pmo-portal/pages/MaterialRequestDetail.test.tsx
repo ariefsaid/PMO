@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { pickOption } from '@/src/test/pickCombobox';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -195,6 +195,25 @@ describe('material request detail', () => {
     renderPage();
     expect(screen.getByRole('link', { name: 'WO-0042 · Slab pour' })).toHaveAttribute('href', '/work-orders/w');
     expect(screen.getByText(/Harbour Road/)).toBeInTheDocument();
+  });
+
+  it('docks approval on the phone and keeps the decision menu in the header', async () => {
+    h.desktop = false;
+    try {
+      renderPage();
+      expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Approve' })).toBeVisible();
+      const header = within(screen.getByTestId('record-header'));
+      expect(header.getByText('Needed by')).toBeVisible();
+      await userEvent.click(header.getByRole('button', { name: 'More actions' }));
+      expect(await screen.findByRole('menuitem', { name: 'Send back' })).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'Reject' })).toBeVisible();
+    } finally { h.desktop = true; }
+  });
+
+  it('links the request project as well as its work order', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Harbour Road' })).toHaveAttribute('href', '/projects/p');
+    expect(screen.getByRole('link', { name: 'WO-0042 · Slab pour' })).toHaveAttribute('href', '/work-orders/w');
   });
 
   it('AC-MRQ-013 offers Approve only for the step in my queue', () => {

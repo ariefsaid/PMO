@@ -118,3 +118,33 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await page.goto(claimUrl);
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Paid', { timeout: 15_000 });
 });
+
+test('an expense approver rejects a submitted claim from the record menu', async ({ page }) => {
+  await signIn(page, 'engineer@acme.test');
+  await page.goto('/expenses');
+  await page.getByTestId('list-page-header').getByRole('link', { name: 'New claim' }).click();
+  await page.getByRole('textbox', { name: 'Title' }).fill(`${tag} missing receipt`);
+  await pickComboboxOption(page, page, /^Project$/, exactly(tag), tag);
+  await page.getByLabel('Budget category').selectOption({ label: 'Special expenses' });
+  await page.getByLabel(/^Date/).fill('2026-10-01');
+  await page.getByLabel(/^Type/).selectOption('Travel');
+  await page.getByLabel(/^Description/).fill('Taxi to site');
+  await page.getByRole('textbox', { name: 'Amount' }).fill('750000');
+  await page.getByRole('button', { name: 'Add line' }).click();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/expenses\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+  const claimUrl = page.url();
+  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Submitted');
+  await signIn(page, 'pm@acme.test');
+  await page.goto(claimUrl);
+  const header = page.getByTestId('record-header');
+  await expect(header.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await header.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Reject' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.getByLabel(/Reason for rejecting/i).fill('Please attach the receipt');
+  await dialog.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Rejected');
+  await expect(page.getByTestId('record-header')).toContainText('Please attach the receipt');
+});

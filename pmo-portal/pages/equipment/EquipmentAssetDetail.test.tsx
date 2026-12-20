@@ -120,6 +120,13 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     expect(within(usage).getByText(/Only some visible records are shown/)).toBeInTheDocument();
   });
 
+  it('shows the code on the identity line and links to availability', () => {
+    renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByRole('link', { name: 'Availability' })).toHaveAttribute('href', '/equipment/availability');
+    expect(within(header).getByText('EQU-1').parentElement).toHaveTextContent('ERP reference AST-1');
+  });
+
   it('renders inside the record template with the register in the top bar', () => {
     renderPage();
     const shell = screen.getByTestId('record-shell');

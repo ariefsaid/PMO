@@ -108,6 +108,7 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
     const user = userEvent.setup();
     renderPage('Project Manager');
     expect(screen.queryByTestId('incident-root-cause')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
     await user.click(screen.getByTestId('incident-root-cause-add'));
     await user.type(screen.getByRole('textbox', { name: 'Root cause' }), 'Wrong fixing spec');
     await user.click(screen.getByTestId('incident-root-cause-save'));

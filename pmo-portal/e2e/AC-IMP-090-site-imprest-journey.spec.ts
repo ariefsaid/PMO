@@ -320,7 +320,12 @@ test('AC-IMP-090 the custodian requests replenishment of settled receipts', asyn
   await expect(page.getByTestId('figure-receipts')).toContainText(/500[.,]000/, {
     timeout: 20_000,
   });
-  await page.getByRole('button', { name: 'Request top-up' }).click();
+  const header = page.getByTestId('record-header');
+  await expect(header.getByText('Cash in hand')).toBeVisible();
+  await header.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Record count' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await header.getByRole('button', { name: 'Request top-up' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Request top-up' }).click();
   await expect(page.getByRole('button', { name: 'Request top-up' })).toHaveCount(0, {
     timeout: 15_000,

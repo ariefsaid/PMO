@@ -244,6 +244,8 @@ const CompanyDetail: React.FC = () => {
       back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
       header={<RecordHeader
         panelInset
+        showAllStats
+        dockPrimaryOnMobile
         meta={<><span>{t('crm:companyRecord.caption', 'Company')}</span><PrimaryContactField companyId={company.id} /></>}
         stats={[
           ...(company.short_name ? [{ label: t('companies.form.shortName.label', 'Short name'), value: company.short_name }] : []),
@@ -251,19 +253,23 @@ const CompanyDetail: React.FC = () => {
           // #3025: the PMO-native vendor master data, shown when the record carries it.
           ...(company.vendor_code ? [{ label: t('companies.form.vendorCode.label', 'Vendor code'), value: <span className="record-id text-foreground">{company.vendor_code}</span> }] : []),
           ...(company.payment_terms_days != null ? [{ label: t('companies.form.paymentTermsDays.label', 'Payment terms (days)'), value: String(company.payment_terms_days) }] : []),
-          ...(company.address ? [{ label: t('companyDetail.field.address', 'Address'), value: company.address }] : []),
-          ...(isVendor && taxNumber ? [{ label: t('companyDetail.field.taxNumber', 'Tax number'), value: <span className="record-id text-foreground">{taxNumber}</span> }] : []),
         ]}
         name={companyDisplayName(company)}
         icon={(companyDisplayName(company).trim().charAt(0) || '•').toUpperCase()}
         status={<StatusPill variant={companyTypeVariant(company.type)}>{typeLabels(t)[company.type]}</StatusPill>}
         primaryAction={canEdit ? (
-          <Button variant="outline" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
+          <Button variant="primary" size="sm" data-testid="company-edit" onClick={() => setEditOpen(true)}>
             <Icon name="pencil" />{t('companyDetail.edit', 'Edit')}
           </Button>
         ) : undefined}
         menuItems={canArchive ? [{ key: 'archive', testId: 'company-archive', label: t('companyDetail.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : undefined}
-      />}
+      >
+        {(company.address || (isVendor && taxNumber)) && <div aria-label={t('crm:companyRecord.details', 'Company details')} className="mt-2 text-sm">
+          <div className="font-semibold">{t('crm:companyRecord.details', 'Company details')}</div>
+          {company.address && <div>{t('companyDetail.field.address', 'Address')}: {company.address}</div>}
+          {isVendor && taxNumber && <div>{t('companyDetail.field.taxNumber', 'Tax number')}: <span className="record-id">{taxNumber}</span></div>}
+        </div>}
+      </RecordHeader>}
       items={tabs}
       value={knownTab}
       onChange={goTab}

@@ -97,6 +97,14 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
   });
 
+  it('shows the document kind as the title and the number separately', async () => {
+    documents.get.mockResolvedValue(detail({ kind: 'receive', number: 'RCV-1' }));
+    renderPage();
+    const header = await screen.findByTestId('record-header');
+    expect(within(header).getByRole('heading', { level: 1 })).not.toHaveTextContent('RCV-1');
+    expect(within(header).getByText('RCV-1')).toBeInTheDocument();
+  });
+
   it('T3 the document renders inside the record shell', async () => {
     documents.get.mockResolvedValue(detail({ kind: 'receive', number: 'RCV-1' }));
     renderPage();

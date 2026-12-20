@@ -57,7 +57,8 @@ test('AC-DRS-019 the site location is set on the work order and a material line 
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/site-reports/${reportId}`);
   await pickComboboxOption(page, page, /^Used on contract item/, exactly(lines[1].label));
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Report actions' }).click();
+    await page.getByRole('menuitem', { name: 'Save draft' }).click();
   await expect.poll(async () => (await service.from('dsr_consumables').select('work_order_line_id').eq('report_id', reportId).single()).data?.work_order_line_id, { timeout: 15_000 }).toBe(lines[1].id);
   await expect(page.getByTestId('dsr-stock')).toHaveCount(0);   // nothing is issued before validation
 });

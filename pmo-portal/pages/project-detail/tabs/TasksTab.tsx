@@ -164,15 +164,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     const next = new URLSearchParams(searchParams);
     next.set('scope', scope);
     next.set('view', nextView);
-    setSearchParams(next, { replace: true });
-  }, [clearSelection, scope, searchParams, setSearchParams]);
+    void navigate({ pathname: location.pathname, search: `?${next}`, hash: location.hash }, { replace: true, state: location.state });
+  }, [clearSelection, scope, searchParams, navigate, location.pathname, location.hash, location.state]);
   const setTaskScope = useCallback((nextScope: TaskScope) => {
     clearSelection();
     const next = new URLSearchParams(searchParams);
     next.set('scope', nextScope);
     next.set('view', view);
-    setSearchParams(next, { replace: true });
-  }, [clearSelection, view, searchParams, setSearchParams]);
+    void navigate({ pathname: location.pathname, search: `?${next}`, hash: location.hash }, { replace: true, state: location.state });
+  }, [clearSelection, view, searchParams, navigate, location.pathname, location.hash, location.state]);
   // #2905: opening the drawer writes ?open=, so `searchParams` — and with it react-router's
   // `setSearchParams` — changes identity on every drawer toggle. `onOpenTask` sits among the
   // columns' deps (#2104: stable callbacks so the memoised tables bail out), so the callback

@@ -170,6 +170,11 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
   </I18nextProvider>,
 );
 
+const chooseReportAction = async (label: string) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: label }));
+};
+
 beforeEach(() => {
   h.observeDetailCache = false;
   h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
@@ -193,6 +198,16 @@ beforeEach(() => {
 });
 
 describe('site report record — walk fixes', () => {
+  it('leads with the returned reason and puts draft save in the actions menu', async () => {
+    h.detail = make('returned', { returned_reason: 'Please revise' });
+    renderPage();
+    const reason = screen.getByTestId('dsr-returned');
+    expect(reason.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Save draft' })).toBeInTheDocument();
+  });
+
   it('skips section choices for an empty read-only report and keeps them for an empty editable draft', () => {
     h.detail = { ...make('validated'), progress: [] };
     const view = renderPage();
@@ -223,18 +238,19 @@ describe('site report record — walk fixes', () => {
     h.detail = make('submitted');
     h.m.withdraw.mutateAsync.mockResolvedValue(undefined);
     const first = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    await chooseReportAction('Withdraw');
     expect(h.m.withdraw.mutateAsync).toHaveBeenCalledWith('r1');
     first.unmount();
     h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Withdraw' })).toBeNull();
   });
 
   it('JOB-DSR-WITHDRAW: a validated report cannot be withdrawn', () => {
     h.detail = make('validated');
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report actions' })).toBeNull();
   });
 
   it('JOB-DSR-SCOPE: a work order with no items says so and names the project manager', async () => {
@@ -272,7 +288,7 @@ describe('site report record — walk fixes', () => {
     expect(picker).toHaveTextContent('V-26 · Late valve');
     expect(progress.getByRole('textbox', { name: 'Quantity (ea)' })).toHaveValue('10');
     expect(progress.getByLabelText('Section')).toHaveValue('section-a');
-    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       expectedRevision: detail.report.updated_at,
       progress: [expect.objectContaining({ workOrderLineId: 'late-line', quantity: '10', sectionId: 'section-a' })],
@@ -312,7 +328,7 @@ describe('site report record — walk fixes', () => {
     expect(h.getItems).toHaveBeenCalledWith('w1', ['saved-line']);
     await userEvent.click(within(picker.closest('li')!).getByRole('button', { name: 'Clear contract item' }));
     expect(picker).toHaveTextContent('Not named');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
       consumables: [{ stockItemId: 'si1', quantity: '1' }],
     }));
@@ -331,7 +347,7 @@ describe('site report record — walk fixes', () => {
     await user.click(material);
     expect(screen.getByRole('combobox', { name: /Stock item/ })).toHaveTextContent('Steel pipe');
     h.m.save.mutateAsync.mockResolvedValue('r1');
-    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalled();
     expect(JSON.stringify(h.m.save.mutateAsync.mock.calls[0])).toContain('si2');
   });
@@ -349,11 +365,12 @@ describe('site report record — walk fixes', () => {
 });
 
 describe('site report record', () => {
-  it('AC-DSR-013 the field author can save and submit a draft, sees no Validate and no money', () => {
+  it('AC-DSR-013 the field author can save and submit a draft, sees no Validate and no money', async () => {
     h.detail = make('draft');
     renderPage();
     expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Save draft' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
     expect(screen.queryByTestId('dsr-total')).toBeNull();
     expect(screen.queryAllByTestId('dsr-line-amount')).toHaveLength(0);
@@ -473,7 +490,7 @@ describe('site report record', () => {
     const qty = screen.getAllByLabelText(/Quantity/)[0];
     await userEvent.clear(qty);
     await userEvent.type(qty, '0');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getByText('More than 0, up to 3 decimals')).toBeInTheDocument();
   });
@@ -498,7 +515,7 @@ describe('site report record', () => {
   it('a validated report offers Correct to a validator, not to its field author', () => {
     h.detail = make('validated', { validated_by: 'fin', validated_at: '2026-03-11T09:00:00Z' });
     renderPage();
-    expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report actions' })).toBeNull();
   });
 
   describe('who-next waiting line (FR-WAIT-006; server route over dsr_may_validate)', () => {
@@ -673,7 +690,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.detail = make('draft');
     renderPage();
     await editQuantity('0');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(screen.getAllByText('Check the marked fields').length).toBeGreaterThan(0);
     expect(document.activeElement).toBe(screen.getAllByLabelText(/Quantity/)[0]);
@@ -686,7 +703,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValueOnce(make('draft')).mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('Not saved. Your changes are kept on this device.');
     expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
     await userEvent.click(within(screen.getByTestId('dsr-save-failed')).getByRole('button', { name: 'Try again' }));
@@ -809,7 +826,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     const box = await screen.findByTestId('dsr-conflict');
     expect(box).toHaveTextContent('Different in the saved version: progress');
     expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
@@ -819,7 +836,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
     await userEvent.click(within(box).getByTestId('dsr-conflict-keep'));
     expect(screen.queryByTestId('dsr-conflict')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
     expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
   });
@@ -831,7 +848,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await userEvent.click(await screen.findByTestId('dsr-conflict-theirs'));
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
@@ -843,7 +860,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
     expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
     expect(screen.queryByTestId('dsr-conflict')).toBeNull();
@@ -855,7 +872,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('submitted', 99, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
   });
@@ -880,9 +897,8 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
     renderPage();
     await editQuantity('12');
-    const save = screen.getByRole('button', { name: 'Save draft' });
-    await userEvent.click(save);
-    await userEvent.click(save);
+    await chooseReportAction('Save draft');
+    await chooseReportAction('Save draft');
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     release('r1');
     await waitFor(() => expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull());
@@ -897,19 +913,19 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('could not check the report');
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     // The read still fails: the next Save makes no write at all.
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.getReport.mock.calls.length).toBeGreaterThan(1));
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     // The read works and shows exactly what was sent: confirmed saved, draft cleared, still one write.
     h.getReport.mockReset();
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T11:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(window.localStorage.getItem(KEY)).toBeNull());
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
   });
@@ -920,10 +936,10 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await screen.findByTestId('dsr-save-failed');
     h.getReport.mockResolvedValue(withQuantity('draft', 99, { updated_at: '2026-03-10T11:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-conflict')).toHaveTextContent('progress');
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
@@ -931,7 +947,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     // Keeping mine writes once, from the revision just read.
     await userEvent.click(screen.getByTestId('dsr-conflict-keep'));
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     await waitFor(() => expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2));
     expect(h.m.save.mutateAsync.mock.calls[1][0]).toMatchObject({ expectedRevision: '2026-03-10T11:00:00Z' });
   });
@@ -942,7 +958,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
   });
@@ -954,7 +970,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.m.save.mutateAsync.mockResolvedValue('r1');
     h.getReport.mockRejectedValue(new TypeError('Failed to fetch'));
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toBeInTheDocument();
     expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
@@ -966,7 +982,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.getReport.mockResolvedValue(withQuantity('draft', 77, { updated_at: '2026-03-10T11:30:00Z' }));
     renderPage();
     await editQuantity('12');
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-conflict')).toBeInTheDocument();
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);

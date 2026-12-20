@@ -137,7 +137,8 @@ describe('ProjectDetailHeader floor', () => {
   it('floor: Change delivery status commits the chosen status only after its confirm', async () => {
     renderCompactHeader();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Change status' }));
     // Nothing is written while only the target is chosen (confirm-before-write).
     await userEvent.click(await screen.findByRole('button', { name: 'Close Out' }));

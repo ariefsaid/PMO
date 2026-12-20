@@ -79,6 +79,8 @@
     "projectDirectCost": "Biaya langsung proyek"
   },
   "detail": {
+    "routeError": "Alur persetujuan tidak dapat dimuat.",
+    "routeRetry": "Coba lagi alur persetujuan",
     "statusLine": {
       "draft_other": "Belum dikirim · {{count}} rincian",
       "draftAdvance": "Belum dikirim",
