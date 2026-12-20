@@ -1,0 +1,60 @@
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+import { ToastProvider } from '@/src/components/blocks/Toast';
+import LabourCostSettings from './LabourCostSettings';
+
+const repo = vi.hoisted(() => ({
+  enabled: async () => true, classes: vi.fn(), assignments: async () => [],
+  rates: async () => [{ id: 'r', subjectKind: 'role', roleKey: 'Engineer', classId: 'direct',
+    amount: '100', basis: 'hourly', effectiveFrom: '2026-01-01', effectiveTo: null }],
+  archiveRate: vi.fn(), archiveClass: vi.fn(),
+}));
+vi.mock('@/src/lib/repositories/labourCost', () => ({ labourCostRepository: repo }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org' } }) }));
+vi.mock('@/src/hooks/useOrgId', () => ({ useOrgId: () => 'org' }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+
+const guard = { id: 'guard', name: 'Guard', code: 'guard', archivedAt: null };
+beforeEach(() => {
+  vi.clearAllMocks();
+  repo.classes.mockResolvedValue([guard]);
+});
+
+async function stageBoth() {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><ToastProvider><SettingsSaveProvider administration>
+    <LabourCostSettings /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></MemoryRouter></QueryClientProvider>);
+  await user.click(await screen.findByRole('button', { name: 'Archive Guard' }));
+  await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+  await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+  return () => user.click(screen.getByRole('button', { name: 'Save changes' }));
+}
+
+it('checks the server before writing any draft when another editor renamed a class', async () => {
+  const save = await stageBoth();
+  repo.classes.mockResolvedValue([{ ...guard, name: 'Changed' }]);
+  await save();
+  await screen.findByText(/This row changed/);
+  expect(repo.archiveClass).not.toHaveBeenCalled();
+  expect(repo.archiveRate).not.toHaveBeenCalled();
+});
+
+it('keeps only the refused rate after a successful class refresh', async () => {
+  const save = await stageBoth();
+  repo.archiveClass.mockImplementationOnce(async () => {
+    repo.classes.mockResolvedValue([{ ...guard, archivedAt: '2026-12-21' }]);
+  });
+  repo.archiveRate.mockRejectedValueOnce({ code: '23514' });
+  await save();
+  await screen.findByText(/would change hours already priced/i);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+  await save();
+  await waitFor(() => expect(repo.archiveRate).toHaveBeenCalledTimes(2));
+  expect(repo.archiveClass).toHaveBeenCalledTimes(1);
+});

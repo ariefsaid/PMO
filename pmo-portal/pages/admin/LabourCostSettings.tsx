@@ -13,7 +13,7 @@ import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { usePermission } from '@/src/auth/usePermission';
 import { useUsers } from '@/src/hooks/useUsers';
-import { useLabourDrafts } from './useLabourDrafts';
+import { sameIntervals, useLabourDrafts } from './useLabourDrafts';
 import { useLabourClassAssignments, useLabourClasses, useLabourCostEnabled, useLabourCostMutations, useLabourRates } from '@/src/hooks/useLabourCost';
 import { validateRateInput, type LabourClass, type LabourRate, type LabourRateInput, type RateBasis, type RateSubject } from '@/src/lib/db/labourCost';
 import { formatExactMoney } from '@/src/lib/format';
@@ -43,7 +43,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
   const ratesQ = useLabourRates(canView && enabled);
   const m = useLabourCostMutations();
   const [classForm, setClassForm] = useState<ClassForm | null>(null);
-  const [rateForm, setRateForm] = useState(false);
+  const [rateForm, setRateForm] = useState<LabourRate[] | null>(null);
   const [endFor, setEndFor] = useState<LabourRate | null>(null);
   const [archiveFor, setArchiveFor] = useState<LabourRate | null>(null);
   const [endDate, setEndDate] = useState('');
@@ -62,7 +62,15 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
   const source = { enabled, classes, rates, assignments: assignmentsQ.data ?? [] };
   const reads = enabled ? [enabledQ, classesQ, ratesQ, assignmentsQ] : [enabledQ];
   const draft = useLabourDrafts(source, canView && canManage && reads.every(q => !q.isError && q.data !== undefined),
-    reads.some(q => q.isFetching), refusals);
+    reads.some(q => q.isFetching), refusals, async () => {
+      const options = { throwOnError: true };
+      const freshEnabled = await enabledQ.refetch(options);
+      if (freshEnabled.data !== enabled) throw new Error('Labour costing changed');
+      if (!enabled) return source;
+      const [c, r, a] = await Promise.all([classesQ.refetch(options), ratesQ.refetch(options), assignmentsQ.refetch(options)]);
+      if (!c.data || !r.data || !a.data) throw new Error('Labour settings unavailable');
+      return { enabled, classes: c.data, rates: r.data, assignments: a.data };
+    });
   const { shared, saving, stage, drafts } = draft;
   const switchDraft = drafts.has('enabled');
   const blocked = (key: string) => saving || switchDraft || drafts.has(key);
@@ -91,6 +99,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
     </SettingsSection>
 
     {canManage && drafts.size > 0 && <ul className="space-y-2 text-control">
+      {draft.conflict && <li role="alert">{t('labourConflict', 'Undo the archive or the new rate or assignment for that class.')}</li>}
       {draft.pending.map(([key, change]) => <li key={key} className="flex flex-wrap items-center gap-2">
         <span>{change.label}</span>
         {!change.current(source)
@@ -117,6 +126,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
                     const input = { id: c.id, archived: !c.archivedAt };
                     if (!shared) m.archiveClass.mutate(input, { onError: fail });
                     else stage('class:' + c.id, {
+                      archivesClass: input.archived ? c.id : undefined,
                       label: t('labourCost.archiveClassLabel', '{{action}} {{name}}', { action: c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive'), name: c.name }),
                       current: state => state.enabled && state.classes.some(row => row.id === c.id && row.name === c.name && row.archivedAt === c.archivedAt),
                       write: () => m.archiveClass.mutateAsync(input),
@@ -159,7 +169,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
               </tr>))}</tbody>
           </Table></div>}
           {canManage && classes.some((c) => !c.archivedAt) && <SettingRow label={t('labourCost.addRate', 'Add rate')}>
-            <Button variant="outline" size="sm" disabled={blocked('new-rate')} onClick={() => setRateForm(true)}>{t('labourCost.addRate', 'Add rate')}</Button>
+            <Button variant="outline" size="sm" disabled={blocked('new-rate')} onClick={() => setRateForm(rates)}>{t('labourCost.addRate', 'Add rate')}</Button>
           </SettingRow>}
         </>}
       </SettingsSection>
@@ -192,19 +202,23 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
         toast(t('labourCost.classSaved', 'Class saved'), name, 'success');
         setClassForm(null);
       }} />}
-    {rateForm && <RateFormModal shared={shared} classes={classes.filter((c) => !c.archivedAt)} refusals={refusals} onClose={() => setRateForm(false)}
+    {rateForm && <RateFormModal shared={shared} classes={classes.filter((c) => !c.archivedAt)} refusals={refusals} onClose={() => setRateForm(null)}
       onSave={async (input) => {
         if (!canManage || saving) return;
         if (shared) stage('new-rate', {
+          requiresClass: input.classId,
           label: [t('labourCost.addRate', 'Add rate'), className(input.classId), input.effectiveFrom, money(input.amount)].join(' · '),
-          current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt),
+          current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
+            sameIntervals(rateForm, state.rates, input, row => row.subjectKind === input.subjectKind &&
+              (input.subjectKind === 'person' ? row.personId === input.personId :
+                input.subjectKind === 'role' ? row.roleKey === input.roleKey : row.classId === input.classId)),
           write: () => m.saveRate.mutateAsync(input),
         });
         else {
           await m.saveRate.mutateAsync(input);
           toast(t('labourCost.rateSaved', 'Rate saved'), undefined, 'success');
         }
-        setRateForm(false);
+        setRateForm(null);
       }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.endTitle', 'End this rate')} submitLabel={t('labourCost.end', 'End')}
       submitDisabled={!endDate || m.endRate.isPending} loading={m.endRate.isPending} dirty={false} submitError={null}

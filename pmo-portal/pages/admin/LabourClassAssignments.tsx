@@ -1,4 +1,4 @@
-import type { LabourDrafts } from './useLabourDrafts';
+import { sameIntervals, type LabourDrafts } from './useLabourDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
     return r.detail || r.headline;
   };
   const m = useLabourCostMutations();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<LabourClassAssignment[] | null>(null);
   const [endFor, setEndFor] = useState<LabourClassAssignment | null>(null);
   const [endDate, setEndDate] = useState('');
   const [archiveFor, setArchiveFor] = useState<LabourClassAssignment | null>(null);
@@ -48,7 +48,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
   return <div className="space-y-2 pt-2">
     <div className="flex items-center justify-between gap-3">
       <h4 className="text-sm font-semibold">{title}</h4>
-      {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding(true)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
+      {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding(rows)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
     </div>
     <p className="text-sm text-muted-foreground">{t('labourCost.assignments.intro', 'People with no login are costed by their class: a class rate prices their approved attendance.')}</p>
     {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', "Couldn't load labour cost settings")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
@@ -75,12 +75,14 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
         })}</tbody>
       </Table></div>}
 
-    {adding && <AssignmentFormModal shared={Boolean(shared)} classes={live} onClose={() => setAdding(false)}
+    {adding && <AssignmentFormModal shared={Boolean(shared)} classes={live} onClose={() => setAdding(null)}
       onSave={async (input, name) => {
         if (!canManage || draft?.saving) return;
         if (shared) draft.stage('new-assignment', {
+          requiresClass: input.classId,
           label: [t('labourCost.assignments.add', 'Assign a class'), name, className(input.classId), input.effectiveFrom].join(' · '),
           current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
+            sameIntervals(adding, state.assignments, input, a => a.workerId === input.workerId) &&
             !state.assignments.some(a => a.workerId === input.workerId && a.effectiveFrom === input.effectiveFrom),
           write: () => m.saveAssignment.mutateAsync(input), describeError,
         });
@@ -88,7 +90,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
           await m.saveAssignment.mutateAsync(input);
           toast(t('labourCost.assignments.saved', 'Class assigned'), undefined, 'success');
         }
-        setAdding(false);
+        setAdding(null);
       }} />}
     <EntityFormModal open={Boolean(endFor)} title={t('labourCost.assignments.endTitle', 'End this class')} submitLabel={t('labourCost.end', 'End')}
       submitDisabled={!endDate || m.endAssignment.isPending} loading={m.endAssignment.isPending} dirty={false} submitError={null}

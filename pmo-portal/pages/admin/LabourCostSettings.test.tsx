@@ -19,10 +19,10 @@ const h = vi.hoisted(() => ({
     saveAssignment: vi.fn(), endAssignment: vi.fn(), archiveAssignment: vi.fn() },
 }));
 vi.mock('@/src/hooks/useLabourCost', () => ({
-  useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: vi.fn() }),
-  useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: vi.fn() }),
-  useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: vi.fn() }),
-  useLabourClassAssignments: () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }], isError: false, refetch: vi.fn() }),
+  useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: async () => ({ data: h.enabled }) }),
+  useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.classes : undefined }) }),
+  useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.rates : undefined }) }),
+  useLabourClassAssignments: () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }], isError: false, refetch: async () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }] }) }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
@@ -204,6 +204,43 @@ describe('Administration labour cost drafts', () => {
   const section = () => <MemoryRouter><ToastProvider><SettingsSaveProvider administration>
     <LabourCostSettings /><SettingsSaveAction />
   </SettingsSaveProvider></ToastProvider></MemoryRouter>;
+
+  async function addGuardRate(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Add rate' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
+    await user.selectOptions(dialog.getByLabelText(/^Class/), 'c2');
+    await user.type(dialog.getByLabelText(/^Amount/), '40000');
+    await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+  }
+
+  it.each([true, false])('blocks a class archive and dependent rate together (archive first %s)', async archiveFirst => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    const archive = () => user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    if (archiveFirst) await archive();
+    await addGuardRate(user);
+    if (!archiveFirst) await archive();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByText(/Undo the archive/)).toBeVisible();
+    await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  });
+
+  it('detects an intervening class rate with a different start date', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    const view = render(section());
+    await addGuardRate(user);
+    const original = h.rates;
+    try {
+      h.rates = [...original, { ...original[0], id: 'r2', subjectKind: 'class', roleKey: null, classId: 'c2', effectiveFrom: '2026-11-30' }];
+      view.rerender(section());
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    } finally { h.rates = original; }
+  });
 
   it('stages the switch and lets Finance reset or save it', async () => {
     h.role = 'Finance';
