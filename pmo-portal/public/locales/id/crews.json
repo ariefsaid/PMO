@@ -194,6 +194,7 @@
     "whoLends": "Hanya pengelola regu (administrator, eksekutif, manajer proyek) yang bisa meminjamkan pekerja. Hubungi salah satunya."
   },
   "leave": {
+    "draftHeld": "Draf pengaturan cuti Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "ownRequest": "Anda yang mengajukan cuti ini. Pengguna lain yang menyetujuinya.",
     "evidenceFailure": "Bukti keputusan tidak dapat dimuat",
     "evidenceNotLoaded": "Bukti belum dimuat.",
@@ -270,6 +271,7 @@
     "noteLabel": "Catatan"
   },
   "checkIn": {
+    "draftHeld": "Draf penyetuju absen Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "requestsTitle": "Absen menunggu Anda",
     "outcomeOutside": "Di luar area kerja",
     "outcomeNotRostered": "Tidak terdaftar hari ini",
