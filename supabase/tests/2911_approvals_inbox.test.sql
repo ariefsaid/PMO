@@ -150,11 +150,14 @@ insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('29110000-0000-0000-0000-0000000000e2','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a5',(date_trunc('week', current_date)::date - 140),'Approved'),
   -- an Approved sheet whose owner has no manager: the Executive's re-open queue holds only this one
   ('29110000-0000-0000-0000-0000000000e7','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a3',(date_trunc('week', current_date)::date - 28),'Approved');
+-- Seed historical rows that predate the work-order requirement.
+set local session_replication_role = replica;
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
   ('29110000-0000-0000-0000-0000000000e3','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000c','2026-06-01',8),
   ('29110000-0000-0000-0000-0000000000e4','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000c','2026-06-02',7.5),
   ('29110000-0000-0000-0000-0000000000e5','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d6','29110000-0000-0000-0000-00000000000c','2026-06-01',4),
   ('29110000-0000-0000-0000-0000000000e6','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d7','29110000-0000-0000-0000-00000000000c',(date_trunc('week', current_date)::date - 14),6);
+set local session_replication_role = origin;
 insert into timesheet_erp_mirror (org_id, timesheet_id, ts_number, push_state) values
   ('29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d7','TS-0001','pushed');
 insert into timesheet_erp_mirror (org_id, timesheet_id, ts_number, push_state, push_error) values
