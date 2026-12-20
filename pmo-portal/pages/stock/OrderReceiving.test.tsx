@@ -56,6 +56,14 @@ beforeEach(() => {
   h.setEnabled.mockResolvedValue(undefined);
 });
 describe('receive against order workflow', () => {
+  it('shows the next step in the bar before an order or warehouse is chosen', async () => {
+    await mount('');
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByText('Choose an order first')).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Record receipt' })).toBeDisabled();
+    await pickOption(screen.getByLabelText('Purchase order'), /PO-1/);
+    expect(within(bar).getByText('Choose a warehouse first')).toBeInTheDocument();
+  });
   it('shows the shared action bar', async () => {
     await mount();
     await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
@@ -207,6 +215,14 @@ describe('receive against order workflow', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '6', rejected: '1', reject_note: 'wet' }] }));
   });
+  it('keeps the action bar before recorded receipts', async () => {
+    h.requests = [{ id: 'r', receiver_id: 'me', warehouse_id: 'wh', date: '2026-11-24', lines: [{ item_id: 'line', quantity: '6' }], approved: false, document_id: 'doc', reversed: false }];
+    await mount();
+    const bar = screen.getByTestId('form-bar');
+    const receipts = screen.getByRole('region', { name: 'Receipts' });
+    expect(bar.compareDocumentPosition(receipts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('D4 a receipt on record shows what was rejected and why', async () => {
     h.requests = [{ id: 'r', receiver_id: 'me', warehouse_id: 'wh', date: '2026-11-24', lines: [{ item_id: 'line', quantity: '6', rejected: '1', reject_note: 'wet' }], approved: false, document_id: 'doc', reversed: false }];
     await mount();

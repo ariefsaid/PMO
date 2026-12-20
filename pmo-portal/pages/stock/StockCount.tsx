@@ -235,6 +235,21 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const selfPostable = kind === 'count' && variances.every((v) => v === '0');
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
+  const countBarReason = !warehouseId ? t('form.receiveBar.pickWarehouse')
+    : !canAuthor ? t('form.receiveBar.notKeeper')
+      : linesPending ? t('form.receiveBar.linesLoading')
+        : linesError ? t('form.receiveBar.linesFailed')
+          : onHand.isError ? t('form.bar.retryDetails')
+            : !onHand.data && onHand.isPending ? t('form.bar.loadDetails')
+              : (kind === 'adjustment' || hasDifference) && !reason.trim() ? t('form.bar.enterReason')
+            : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+              : kind === 'count' && !line.counted.trim() ? t('form.bar.enterCount')
+                : kind !== 'count' && !line.quantity.trim() ? t('form.receiveBar.enterQuantity')
+                  : systemOf(line.itemId) === '0' && !line.unitCost.trim() && !line.costOnFile
+                    && (kind === 'count' ? COUNTED.test(normalizeDecimal(line.counted)) && /[1-9]/.test(normalizeDecimal(line.counted)) : line.direction === 'in')
+                    ? t('form.receiveBar.enterUnitCost') : undefined).find(Boolean)
+              ?? (!selfPostable ? t('count.anotherPerson') : undefined);
+
 
   const setLine = useCallback((key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))), []);
   const removeLine = useCallback((key: number) => setLines((ls) => ls.filter((x) => x.key !== key)), []);
@@ -336,6 +351,11 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />}
+      {!viewOnly && (headerPending || headerError || usable.length === 0) && <FormBar
+        submitLabel={t('count.saveDraft')} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      />}
       {!headerPending && !headerError && usable.length > 0 && (
         <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (linesSettled) void submit(selfPostable); }} noValidate className="space-y-4">
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
@@ -435,13 +455,14 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           <StockError error={submitError} />
 
+          {canAuthor && !selfPostable && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
           {!viewOnly && <FormBar
             submitLabel={t(selfPostable ? 'count.post' : 'count.saveDraft')}
             cancelLabel={t('actions.cancel')}
             onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             disabled={!canAuthor || !linesSettled}
             loading={busy}
-            reason={!canAuthor ? (warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')) : !selfPostable ? t('count.anotherPerson') : undefined}
+            reason={countBarReason}
             extraActions={canAuthor && selfPostable ? <Button type="button" variant="outline" disabled={!linesSettled || busy} onClick={() => void submit(false)}>{t('count.saveDraft')}</Button> : undefined}
           />}
         </form>

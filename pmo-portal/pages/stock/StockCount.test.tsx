@@ -98,6 +98,31 @@ beforeEach(() => {
 });
 
 describe('StockCount', () => {
+  it('points to retry when the stock balance fails to load', async () => {
+    reports.onHand.mockRejectedValue(new Error('offline'));
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Retry loading the details'));
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+  it('names a missing unit cost for newly found stock', async () => {
+    renderAt('/stock/new/count', 'Project Manager');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cem', /CEM - Cement 50kg/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '5');
+    await userEvent.type(screen.getByLabelText(/^Reason/), 'Found stock');
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Enter unit cost first');
+  });
+  it('keeps an actionable bar when no warehouse is available', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderAt('/stock/new/count');
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator'));
+  });
+  it('names the next missing count field in the bar', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose an item first');
+  });
   it('keeps draft and post actions in the shared bar', async () => {
     renderAt('/stock/new/count', 'Project Manager');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
@@ -113,7 +138,7 @@ describe('StockCount', () => {
     renderAt('/stock/documents/d1/edit', 'Project Manager');
 
     expect(await screen.findByText('This draft was created by Alex. Only its author can save changes.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Save draft' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled());
   });
 
   it('JOB-1122-11 a new count says before saving that a Project Manager posts any difference, not the keeper', async () => {
@@ -360,7 +385,7 @@ describe('StockCount', () => {
     master.listKeepers.mockResolvedValue([]);
     renderAt('/stock/new/count');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a fabricated zero', async () => {

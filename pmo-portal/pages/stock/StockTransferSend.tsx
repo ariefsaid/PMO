@@ -98,6 +98,18 @@ const StockTransferSend: React.FC = () => {
     const item = l.itemId ? itemById.get(l.itemId) : undefined;
     return Boolean(l.itemId) && (!item || !whole.has(item.unit_id));
   });
+  const sourceErrors = [warehouses, mine, supervised, kept].filter((query) => query.isError);
+  const barReason = settingsStale ? t('transfers.settingsStale.sub')
+    : !from && (warehouses.isPending || mine.isPending || supervised.isPending || kept.isPending) ? t('form.bar.loadDetails')
+      : !from && sourceErrors.length > 0 ? t('form.bar.retryDetails')
+        : !from && warehouses.data && sources.length === 0 ? t('form.noWarehouse.sub')
+          : !from ? t('form.bar.pickSourceWarehouse')
+      : !to ? t('form.bar.pickDestinationWarehouse')
+        : detailsPending ? t('form.bar.loadDetails')
+          : detailsFailed.length ? t('form.bar.retryDetails')
+            : detailsMissing ? t('transfers.lineDetails.missing')
+            : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+              : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (settingsFailure === 'rls') return (
@@ -175,6 +187,7 @@ const StockTransferSend: React.FC = () => {
           </div>
         )}
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
+        {sourceErrors.length > 0 && <Button type="button" variant="outline" onClick={() => { for (const query of sourceErrors) void query.refetch(); }}>{t('actions.retry')}</Button>}
         <FormSection legend={t('form.sections.where')}>
           <div className="space-y-4">
             <FormGrid>
@@ -207,7 +220,7 @@ const StockTransferSend: React.FC = () => {
         <FormSection legend={t('form.sections.details')}>
           <TextField label={t('form.note')} value={note} onChange={setNote} />
         </FormSection>
-        <FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} reason={settingsStale ? t('transfers.settingsStale.sub') : undefined} />
+        <FormBar submitLabel={t('transfers.send')} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/transfers'))} loading={busy} disabled={settingsStale} reason={barReason} />
       </form>
       <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const p = pendingLeave; setPendingLeave(null); p?.leave(); }} onKeepEditing={() => { const p = pendingLeave; setPendingLeave(null); p?.stay(); }} />
       <ConfirmDialog

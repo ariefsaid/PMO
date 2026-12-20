@@ -185,6 +185,17 @@ const StockMovementForm: React.FC = () => {
           : linesPending ? t('form.receiveBar.linesLoading')
             : linesError ? t('form.receiveBar.linesFailed')
               : receiveMissingStep();
+  const movementReason = viewOnly ? t('form.viewOnly')
+    : !warehouseId ? t('form.receiveBar.pickWarehouse')
+      : !canSubmit ? t('form.receiveBar.notKeeper')
+        : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
+          : needsProject && !projectId ? t('form.bar.pickProject')
+            : linesPending ? t('form.receiveBar.linesLoading')
+              : linesError ? t('form.receiveBar.linesFailed')
+                : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
+                  : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
+                    : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')
+                      : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const receiveSubmitLabel = kind !== 'receive'
     ? undefined
     : receiveReason ? t('form.receiveBar.disabled') : t('form.receiveBar.submit', { count: lines.length });
@@ -303,6 +314,11 @@ const StockMovementForm: React.FC = () => {
       {!headerPending && !headerError && usable.length === 0 && (
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
+      {(headerPending || headerError || usable.length === 0) && <FormBar
+        submitLabel={kind === 'receive' ? t('form.receiveBar.disabled') : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      />}
       {!headerPending && !headerError && usable.length > 0 && (
         <form
           data-testid="stock-movement-form"
@@ -468,7 +484,7 @@ const StockMovementForm: React.FC = () => {
               onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             />
           ) : (
-            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled} reason={!canSubmit ? (warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')) : undefined} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
+            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
         </form>
       )}

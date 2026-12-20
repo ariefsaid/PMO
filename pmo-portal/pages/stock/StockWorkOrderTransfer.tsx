@@ -77,6 +77,15 @@ const StockWorkOrderTransfer: React.FC = () => {
   const offersPaper = settings.data?.handoverScope === 'transfers_and_issues';
   const paperRequired = offersPaper && settings.data?.proofTiming !== 'may_follow';
 
+  const barReason = settings.isPending ? t('form.bar.loadDetails')
+    : settings.isError ? t('form.bar.retryDetails')
+      : !projectId ? t('form.bar.pickProject')
+      : !from ? t('form.bar.pickSourceWorkOrder')
+        : !to ? t('form.bar.pickDestinationWorkOrder')
+          : !location ? t('form.bar.pickLocation')
+            : paperRequired && !paper ? t('form.bar.addPaper')
+              : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+                : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const frame = (body: React.ReactNode) => <ListPage forceFrame bodyClassName="p-3" sectionNavigation={<StockTabs />}
     title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
   if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
@@ -125,6 +134,7 @@ const StockWorkOrderTransfer: React.FC = () => {
     <>
       <form className="max-w-3xl space-y-4 pb-24 md:pb-0" onSubmit={(e) => { e.preventDefault(); if (validate()) setConfirm(true); }} noValidate>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
+        {settings.isError && <Button type="button" variant="outline" onClick={() => void settings.refetch()}>{t('actions.retry')}</Button>}
         <FormGrid>
           <ProjectSearchField label={t('workOrderTransfer.project')} required statuses={['Ongoing Project']} value={projectId} selected={pickedProject}
             onChange={(v, picked) => { setPickedProject(picked); setProjectId(v); setFrom(''); setTo(''); setLocation(''); setLines([{ key: nextKey.current++, itemId: '', quantity: '' }]); }}
@@ -163,7 +173,7 @@ const StockWorkOrderTransfer: React.FC = () => {
             {errors.paper && <p role="alert" className="text-control text-destructive">{errors.paper}</p>}
           </div>
         )}
-        <FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={settings.isPending} />
+        <FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} loading={busy} disabled={settings.isPending} reason={barReason} />
       </form>
       <ConfirmDialog
         open={confirm}

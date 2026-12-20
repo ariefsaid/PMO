@@ -12,7 +12,7 @@ import refusalsEn from '@/public/locales/en/refusals.json';
 import refusalsId from '@/public/locales/id/refusals.json';
 
 const h = vi.hoisted(() => ({
-  enabled: true, role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
+  enabled: true, settingsError: false, retrySettings: vi.fn(), role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
   settings: { handoverScope: 'transfers', proofTiming: 'before_posting' } as { handoverScope: string; proofTiming: string },
 }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
@@ -23,7 +23,7 @@ vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
     { id: 'wa', wo_number: 'WO-1', title: 'Slab', status: 'Issued' }, { id: 'wb', wo_number: 'WO-2', title: 'Wall', status: 'Issued' }, { id: 'wc', wo_number: 'WO-3', title: 'Old', status: 'Cancelled' }] : [] }),
   useReturnable: (w?: string) => ({ data: w === 'wa' ? [{ itemId: 'i1', itemCode: 'PIPE', itemName: 'Pipe', unitCode: 'pc', quantity: '3', boqItemId: 'e1', value: null }, { itemId: 'i2', itemCode: 'PIPE-B', itemName: 'Pipe', unitCode: 'm', quantity: '9', boqItemId: 'e2', value: null }] : w ? [] : undefined }),
 }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings }) }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: h.settings, isError: h.settingsError, refetch: h.retrySettings }) }));
 vi.mock('@/src/hooks/useProjectSearch', () => ({ useProjectSearch: () => ({ rows: [{ id: 'p1', name: 'Tower A', short_name: null, code: 'TA-1' }, { id: 'p2', name: 'Tower A', short_name: null, code: 'TA-2' }], status: 'ready', onQueryChange: () => undefined, onOpenChange: () => undefined, onRetry: () => undefined, hasMore: false, onLoadMore: () => undefined }) }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: { id: 'p1', name: 'Tower A', short_name: null }, isError: false, isFetching: false, refetch: () => undefined }), useProjectIdentitiesByIds: () => ({ data: { p1: { id: 'p1', name: 'Tower A', short_name: null } }, isError: false, isFetching: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -41,7 +41,7 @@ import StockWorkOrderTransfer from './StockWorkOrderTransfer';
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
-  h.enabled = true; h.role = 'Engineer'; h.real = 'Engineer';
+  h.enabled = true; h.settingsError = false; h.role = 'Engineer'; h.real = 'Engineer';
   h.settings = { handoverScope: 'transfers', proofTiming: 'before_posting' };
   h.post.mockResolvedValue('wot-1'); h.postWithProof.mockResolvedValue('wot-1');
 });
@@ -57,6 +57,17 @@ const fill = async (qty: string) => {
 };
 
 describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
+  it('offers a retry when transfer settings fail', async () => {
+    h.settingsError = true;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Retry loading the details');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.retrySettings).toHaveBeenCalled();
+  });
+  it('names the next missing field in the bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar-reason')).toHaveTextContent('Choose a project first');
+  });
   it('shows the shared action bar', async () => {
     renderPage();
     expect(await screen.findByTestId('form-bar')).toBeInTheDocument();

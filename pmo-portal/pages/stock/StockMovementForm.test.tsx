@@ -91,6 +91,16 @@ async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Ceme
 }
 
 describe('StockMovementForm', () => {
+  it('keeps an actionable bar when no warehouse is available', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderForm('issue');
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator'));
+  });
+  it('names the next missing issue field in the bar', async () => {
+    renderForm('issue');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first');
+  });
   it.each(['issue', 'return', 'transfer'])('shows the shared action bar for %s', async (kind) => {
     renderForm(kind);
     expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
@@ -401,7 +411,7 @@ describe('StockMovementForm', () => {
     master.listKeepers.mockResolvedValue([]);
     renderForm('receive');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Receive items/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Receive items/ })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a zero', async () => {
@@ -750,7 +760,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
       renderForm('receive');
       expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Terima barang' })).toBeDisabled();
-      expect(reasonText()).toBe('Pilih gudang dulu');
+      await waitFor(() => expect(reasonText()).toBe('Pilih gudang dulu'));
       expect(screen.getByRole('button', { name: 'Batal' })).toBeEnabled();
       await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
       expect(reasonText()).toBe('Pilih barang dulu');
