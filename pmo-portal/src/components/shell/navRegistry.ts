@@ -57,6 +57,7 @@ const ADMINISTRATION_ENTRIES = [
   { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
   { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
+  { id: 'email-notifications', label: 'Email notifications', labelKey: 'emailNotifications:title', group: 'connections', audience: 'organization' },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
   { id: 'modules', label: 'Modules', labelKey: 'administration:admin.modulesNav', group: 'setup', audience: 'organization' },
   { id: 'accounting', label: 'Accounting setup', labelKey: 'admin.nav.accounting', group: 'setup', audience: 'organization' },
