@@ -1,3 +1,4 @@
+import { useSettingDraft } from '@/src/components/admin/useSettingDraft';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -23,13 +24,12 @@ const OrgHidePrices: React.FC = () => {
   const qc = useQueryClient();
   const query = useHidePricesEnabled();
   const [error, setError] = useState<string>();
-  const enabled = query.data === true;
+
 
   const mutation = useMutation({
     mutationFn: (next: boolean) => hidePricesRepository.setEnabled(next),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: [HIDE_PRICES_ENABLED_KEY] });
-      toast(t('admin.hidePrices.saved', 'Hide prices setting saved'), undefined, 'success');
     },
     onError: (err) => {
       const { headline, detail } = classifyMutationError(err);
@@ -37,13 +37,30 @@ const OrgHidePrices: React.FC = () => {
     },
   });
 
+  const setting = useSettingDraft<boolean>({
+    value: query.data, editable: canManage, readFailed: query.isError, busy: mutation.isPending,
+    clearError: () => { setError(undefined); mutation.reset(); }, save: (next) => mutation.mutateAsync(next),
+  });
+  const enabled = setting.value === true;
+
   return (
     <section id="org-hide-prices" tabIndex={-1} className="scroll-mt-4 mt-8 border-t border-border pt-6" aria-labelledby="org-hide-prices-heading">
       <h2 id="org-hide-prices-heading" className="text-group font-semibold tracking-[-0.01em]">
         {t('admin.hidePrices.title', 'Hide prices from requesters')}
       </h2>
       <div className="mt-3 max-w-md space-y-3">
-        {query.isError && !query.data ? (
+        {setting.held && (
+          <p role="status" className="text-control text-muted-foreground">
+            {t('pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}
+          </p>
+        )}
+        {setting.remoteChanged && !setting.held && (
+          <div role="status" className="space-y-2 text-control text-muted-foreground">
+            <p>{t('pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>
+            <Button variant="outline" size="sm" onClick={setting.reset}>{t('pageSave.reset', 'Reset')}</Button>
+          </div>
+        )}
+        {query.isError ? (
           <ListState variant="error" title={t('admin.hidePrices.loadError', "Couldn't load the hide prices setting")} onRetry={() => void query.refetch()} />
         ) : query.data === undefined ? (
           <ListState variant="loading" rows={1} />
@@ -60,8 +77,14 @@ const OrgHidePrices: React.FC = () => {
             {canManage && (
               <Button
                 variant={enabled ? 'outline' : 'primary'}
-                disabled={mutation.isPending}
-                onClick={() => { setError(undefined); mutation.mutate(!enabled); }}
+                disabled={setting.disabled}
+                onClick={() => {
+                  if (setting.shared) setting.stage(!enabled);
+                  else {
+                    setError(undefined);
+                    mutation.mutate(!enabled, { onSuccess: () => toast(t('admin.hidePrices.saved', 'Hide prices setting saved'), undefined, 'success') });
+                  }
+                }}
               >
                 {enabled ? t('admin.hidePrices.turnOff', 'Show prices to requesters again') : t('admin.hidePrices.turnOn', 'Hide prices from requesters')}
               </Button>
