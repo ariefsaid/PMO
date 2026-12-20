@@ -304,6 +304,8 @@
       "noHoursByProject": "Belum ada jam untuk ditampilkan per proyek minggu ini."
     },
     "pm": {
+      "position": "Posisi",
+      "lists": "Daftar",
       "title": "Dasbor saya",
       "subtitle": "Ada {{count}} proyek Anda dan hal yang perlu ditangani",
       "subtitleLoading": "Proyek Anda dan hal yang perlu ditangani",
