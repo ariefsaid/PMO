@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — owns its organisation, billing officer and 51 invoices.
+// @e2e-isolation: self-isolated — owns its organisation, finance officer and 51 invoices.
 import { expect, test } from '@playwright/test';
 import { need, serviceClient } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
@@ -6,12 +6,12 @@ import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser'
 test.setTimeout(120_000);
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('a billing officer filters, pages and opens an invoice', async ({ page }) => {
+test('a finance officer filters, pages and opens an invoice', async ({ page }) => {
   const db = serviceClient('receivables-list-pagination');
   const org = need('organisation', await db.from('organizations').insert({ name: `Receivables pagination ${crypto.randomUUID()}`, built_in_roles_enabled: true, default_currency: 'USD' }).select('id').single());
   let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
-    officer = await createJobRoleUser(db, org.id, 'billing_officer');
+    officer = await createJobRoleUser(db, org.id, 'finance_officer');
     const invoices = need('invoices', await db.from('sales_invoices').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, si_number: `SI-JOURNEY-${String(i).padStart(2, '0')}`, invoice_date: '2026-01-01',
       created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(),
