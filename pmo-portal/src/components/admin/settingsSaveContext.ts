@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId } from 'react';
+import { createContext, useContext, useLayoutEffect, useId } from 'react';
 
 export interface SaveEntry {
   dirty: boolean;
@@ -27,8 +27,8 @@ export function useSettingsSaveEntry(entry: SaveEntry | null): boolean {
   const context = useContext(SettingsSaveContext);
   const id = useId();
   const register = context?.register;
-  useEffect(() => { register?.(id, entry); });
-  useEffect(() => () => register?.(id, null), [register, id]);
+  useLayoutEffect(() => { register?.(id, entry); });
+  useLayoutEffect(() => () => register?.(id, null), [register, id]);
   return context !== null;
 }
 
