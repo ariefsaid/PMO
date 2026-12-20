@@ -1,3 +1,9 @@
+-- Refuse to remove an API before all conditional labour interval clients are retired.
+do $$ begin
+  if current_setting('app.allow_3031_rollback', true) is distinct from 'yes' then
+    raise exception 'Set app.allow_3031_rollback to yes after retiring conditional labour interval clients';
+  end if;
+end $$;
 -- Refuse rollback if any entry point was replaced after migration 3031.
 do $$
 declare v record; v_oid regprocedure; v_src text;

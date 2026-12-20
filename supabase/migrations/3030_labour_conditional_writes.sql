@@ -21,11 +21,43 @@ end $$;
 revoke all on function public.set_labour_cost_enabled_if_current(boolean, boolean) from public, anon;
 grant execute on function public.set_labour_cost_enabled_if_current(boolean, boolean) to authenticated;
 
+-- A class draft is valid only while this organisation's switch stays enabled.
+-- Lock the switch before the class, in the same order as the switch writer.
+create function public.labour_class_conditional_gate() returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate(); v_enabled boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  select enabled into v_enabled from public.labour_cost_settings where org_id = v_org for share;
+  if v_enabled is distinct from true then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  return v_org;
+end $$;
+revoke all on function public.labour_class_conditional_gate() from public, anon, authenticated;
+
+-- The unique index serializes with legacy direct inserts, including absent codes.
+create function public.create_labour_class_if_absent(p_code text, p_name text) returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_class_conditional_gate(); v_id uuid;
+begin
+  insert into public.labour_cost_classes (org_id, code, name)
+    values (v_org, btrim(p_code), btrim(p_name))
+    on conflict (org_id, code) do nothing returning id into v_id;
+  if v_id is null then
+    raise exception 'labour class code changed' using errcode = '40001';
+  end if;
+  return v_id;
+end $$;
+revoke all on function public.create_labour_class_if_absent(text, text) from public, anon;
+grant execute on function public.create_labour_class_if_absent(text, text) to authenticated;
+
 create function public.rename_labour_class_if_current(p_id uuid, p_expected_name text,
   p_expected_archived_at timestamptz, p_name text)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  v_org uuid := public.labour_cost_gate();
+  v_org uuid := public.labour_class_conditional_gate();
   v_row public.labour_cost_classes%rowtype;
 begin
   perform public.assert_is_active_member();
@@ -43,7 +75,7 @@ create function public.set_labour_class_archived_if_current(p_id uuid, p_expecte
   p_expected_archived_at timestamptz, p_archived boolean)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  v_org uuid := public.labour_cost_gate();
+  v_org uuid := public.labour_class_conditional_gate();
   v_row public.labour_cost_classes%rowtype;
 begin
   perform public.assert_is_active_member();
