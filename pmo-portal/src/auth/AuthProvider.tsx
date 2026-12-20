@@ -14,7 +14,7 @@ import { authStorageKey } from './authStorageKey';
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
 type ProfileResult =
-  | { profile: Profile; error: null; errorKind: null; boot?: ShellBootstrap }
+  | { profile: Profile; error: null; errorKind: null; boot?: ShellBootstrap; early?: boolean }
   | { profile: null; error: string; errorKind: ProfileErrorKind; boot?: undefined };
 
 // PostgREST returns PGRST116 ("Cannot coerce the result to a single JSON object") when
@@ -37,10 +37,11 @@ async function loadProfile(userId: string, earlyAccessToken?: string): Promise<P
   // One request for the profile AND the shell's start-up facts (migration 2810); the caller seeds those once the
   // org scope is settled. When it fails, the plain profile read below decides, as it always did.
   // The first load of a page takes the read the entry code started (F4a) when it is this user's; otherwise it reads again.
-  const boot = (earlyAccessToken ? await earlyShellBootstrap(userId, earlyAccessToken) : null) ?? await readShellBootstrap();
+  const earlyBoot = earlyAccessToken ? await earlyShellBootstrap(userId, earlyAccessToken) : null;
+  const boot = earlyBoot ?? await readShellBootstrap();
   if (boot) {
     if (!boot.profile) return { profile: null, error: 'No profile for this user', errorKind: 'not_provisioned' };
-    return { profile: boot.profile as unknown as Profile, error: null, errorKind: null, boot };
+    return { profile: boot.profile as unknown as Profile, error: null, errorKind: null, boot, early: !!earlyBoot };
   }
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
   if (error) {
@@ -142,23 +143,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const path = window.location.pathname;
         const isCurrent = () => active && gen === profileGenRef.current && identityRef.current === userId && sessionRef.current?.user.id === userId;
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
-        const result = await loadProfile(userId, !profileLoadedRef.current ? s.access_token : undefined);
-        if (!active || gen !== profileGenRef.current) return;
-        if (result.error) {
-          setCurrentUser(null);
-          setProfileError(result.error);
-          setProfileErrorKind(result.errorKind);
-        } else {
-          syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
-          if (result.profile) syncRole(result.profile.role);
-          if (result.boot) seedShellQueries(queryClient, result.boot);
-          if (isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
-            earlyRead?.(queryClient, result.profile.org_id);
+        const publish = (result: ProfileResult, adoptRouteRead = true) => {
+          if (result.error) {
+            setCurrentUser(null);
+            setProfileError(result.error);
+            setProfileErrorKind(result.errorKind);
+          } else {
+            syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
+            if (result.profile) syncRole(result.profile.role);
+            if (result.boot) seedShellQueries(queryClient, result.boot);
+            if (adoptRouteRead && isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
+              earlyRead?.(queryClient, result.profile.org_id);
+            }
+            profileLoadedRef.current = true;
+            setCurrentUser(result.profile);
+            setProfileError(null);
+            setProfileErrorKind(null);
           }
-          profileLoadedRef.current = true;
-          setCurrentUser(result.profile);
-          setProfileError(null);
-          setProfileErrorKind(null);
+        };
+        const result = await loadProfile(userId, !profileLoadedRef.current ? s.access_token : undefined);
+        if (!isCurrent()) return;
+        publish(result);
+        if (!result.error && result.early) {
+          setLoading(false);
+          const fresh = await loadProfile(userId);
+          if (!isCurrent()) return;
+          // The fresh response may omit sections that the early response seeded. Discard those
+          // answers as well before publishing the authoritative profile and shell facts.
+          dropIdentityCache();
+          invalidateOrgReads();
+          publish(fresh, false);
         }
       } else {
         dropEarlyShellBootstrap();

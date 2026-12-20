@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 // Startup single read: the signed-in shell's start-up facts arrive in ONE call (`shell_bootstrap`), and every
 // query the shell used to fire on its own is already in the cache, so no screen re-requests it.
@@ -132,11 +132,44 @@ describe('shell start-up in one read', () => {
 describe('F4a: the read the entry code started', () => {
   const OTHER = '00000000-0000-0000-0000-0000000000b9';
 
-  it('E01-REQ-01: the provider uses the early read, so one shell_bootstrap per page load', async () => {
+  it('replaces early price access with the fresh revoked permission without delaying the shell', async () => {
+    let finishFresh: (value: unknown) => void = () => {};
+    state.boot = { ...BOOT, may_see_prices: true };
+    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: state.boot, error: null }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(true);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
+    await act(async () => finishFresh({ data: { ...BOOT, may_see_prices: false }, error: null }));
+    await waitFor(() => expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false));
+  });
+
+  it('replaces the early organisation and clears its cached data when the fresh organisation changes', async () => {
+    const nextOrg = '00000000-0000-0000-0000-000000000002';
+    let finishFresh: (value: unknown) => void = () => {};
+    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: BOOT, error: null }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFresh = resolve; }));
+    startEarlyShellBootstrap();
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(1));
+    function OrgProbe() { return <div>{useAuth().currentUser?.org_id}</div>; }
+    render(<AuthProvider><OrgProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText(ORG)).toBeInTheDocument());
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe(false);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledTimes(2));
+    await act(async () => finishFresh({ data: { ...BOOT, profile: { ...PROFILE, org_id: nextOrg }, may_see_prices: true }, error: null }));
+    await waitFor(() => expect(screen.getByText(nextOrg)).toBeInTheDocument());
+    expect(seeded([MAY_SEE_PRICES_KEY, ORG, USER])).toBe('NOT SEEDED');
+    expect(seeded([MAY_SEE_PRICES_KEY, nextOrg, USER])).toBe(true);
+  });
+
+  it('uses the early read and follows it with a fresh shell_bootstrap', async () => {
     startEarlyShellBootstrap();
     render(<AuthProvider><Probe /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
-    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
     expect(state.rpc).toHaveBeenCalledWith('shell_bootstrap');
     expect(seeded(['operator', 'isOperator'])).toBe(false);
   });
@@ -181,8 +214,8 @@ describe('F4a: the read the entry code started', () => {
     function Refresher() { refresh = useAuth().refreshCurrentUser; return null; }
     render(<AuthProvider><Probe /><Refresher /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
-    await refresh();
-    expect(state.rpc).toHaveBeenCalledTimes(2);
+    await act(async () => { await refresh(); });
+    expect(state.rpc).toHaveBeenCalledTimes(3);
   });
 
   it('the early read is taken once: a superseded first load leaves nothing for the next load', async () => {
