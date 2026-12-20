@@ -108,7 +108,6 @@ import {
   sortActions,
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
-import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 const LinkErpDocumentsDialog = lazy(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
 
