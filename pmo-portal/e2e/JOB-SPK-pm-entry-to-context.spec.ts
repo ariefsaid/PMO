@@ -57,7 +57,10 @@ test('JOB-SPK-pm-entry the PM saves an SPK from the Work orders list, returns to
     await expect(builderFilter(page, 'Status', 'Draft')).toBeVisible();
     const row = page.getByRole('row', { name: new RegExp(`${run} site works`) });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByRole('link', { name: new RegExp(`Open .*${run}`) }).click();
+    await row.getByRole('button', { name: new RegExp(`Open .*${run}`) }).click();
+    const fullPage = page.getByRole('dialog').getByRole('link', { name: 'Open full page' });
+    await expect(fullPage).toHaveAttribute('href', `/work-orders/${id}`);
+    await fullPage.click();
     await expect(page).toHaveURL(new RegExp(`/work-orders/${id}$`));
 
     // The working areas of the SPK, reached by the page's own tabs, with no new search.

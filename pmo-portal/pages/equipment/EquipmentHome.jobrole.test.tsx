@@ -35,7 +35,9 @@ vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-09-11' }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () => ({ data: { enabled: true } }) }));
+vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useExpiringDocuments: () => ({ data: [], isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
+  useEquipmentMetrics: () => ({ data: [], isError: false, refetch: vi.fn() }),
   useLatestStatusDays: () => ({ data: h.statusRows, isError: false }),
   useEquipmentProofs: () => ({ data: [], isFetching: false, isError: false }),
   useDowntimeFlags: () => ({ data: [] }),
@@ -65,7 +67,8 @@ beforeEach(() => {
 describe('AC-3285 Equipment machines — the Equipment Officer’s job', () => {
   it('AC-3285 finds the machine, reads today’s status and records a new one', async () => {
     renderPage();
-    // Finds it: both machines with today's status on the same line.
+    expect(screen.queryByTestId('today-status-EX-1')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
     expect(screen.getByRole('link', { name: 'EX-1' })).toBeInTheDocument();
     expect(screen.getByTestId('today-status-EX-1')).toHaveTextContent('Ready');
 

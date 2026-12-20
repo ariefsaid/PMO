@@ -1503,6 +1503,9 @@
       "peopleSettings": "Settings"
     },
     "workLinks": {
+      "crewTools": "Crew tool reports",
+      "billingPlan": "Billing target and currency",
+      "billingSteps": "Billing steps",
       "purchaseTypes": "Purchase types",
       "materialRequests": "Material requests",
       "stockTransfers": "Stock transfers and reservations",

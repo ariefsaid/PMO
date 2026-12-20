@@ -197,7 +197,12 @@ describe('quantity suffix and phone shell', () => {
     rerender(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="kg" />);
     expect(screen.getByText('kg')).toBeInTheDocument();
     expect(input).toHaveValue('12');
-    expect(input).toHaveStyle({ paddingRight: '30px' });
+    expect(input.parentElement).toHaveClass('flex');
+    expect(input).toHaveClass('min-w-0');
+    expect(screen.getByText('kg')).not.toHaveClass('absolute');
+    rerender(<NumberField label="Quantity" value="12" onChange={() => {}} suffix="E2E-UMETRES-SQUARED" />);
+    expect(input).toHaveAccessibleDescription('E2E-UMETRES-SQUARED');
+    expect(screen.getByText('E2E-UMETRES-SQUARED')).toHaveClass('break-all');
   });
 
   it('uses 44px and 16px at phone widths with desktop sizing restored', () => {

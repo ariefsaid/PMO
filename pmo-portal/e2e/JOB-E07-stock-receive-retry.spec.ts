@@ -40,7 +40,7 @@ test('a storekeeper corrects a format and retries a lost receipt response withou
     });
     await primary.click();
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
-    await expect(page.getByRole('alert').filter({ hasText: /input is kept/i })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /connection lost.*input is kept/i })).toBeVisible();
     await expect(quantity).toHaveValue('4');
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });

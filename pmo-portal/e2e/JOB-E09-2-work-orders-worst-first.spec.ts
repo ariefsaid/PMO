@@ -97,6 +97,10 @@ test('JOB-E09-3 a project manager chooses the work order figures', async ({ page
   await page.getByRole('button', { name: /columns/i }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Order value', exact: true }).click();
+  await page.keyboard.press('Escape');
+  for (const name of ['Budget', 'Order value']) {
+    await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible();
+  }
   await page.reload();
   await expect(page.getByRole('columnheader', { name: 'Budget', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Order value', exact: true })).toBeVisible();

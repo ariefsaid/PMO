@@ -547,11 +547,15 @@
     },
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",
+    "phoneSort": "Sort work orders",
+    "phoneWorstFirst": "Late first",
+    "phoneUnsorted": "Original order",
     "searchShort": "Search",
     "workInHand": "Work in hand",
     "group": {
       "label": "Group by"
-    }
+    },
+    "openFullPage": "Open full page"
   },
   "pageIndex": {
     "label": "Sections of this $t(common:terms.clientWorkOrder)",

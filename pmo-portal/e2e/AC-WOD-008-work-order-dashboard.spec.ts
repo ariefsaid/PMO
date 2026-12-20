@@ -72,7 +72,10 @@ test('AC-WOD-008 the work-order level is one click from the project header and f
     await page.getByRole('searchbox').fill(suffix);
     const row = page.getByRole('row', { name: new RegExp(number) });
     await expect(row.getByTestId('wo-missing-' + workOrderId)).toContainText('1 late');
-    await row.getByRole('link', { name: 'Open ' + number }).click();
+    await row.getByRole('button', { name: 'Open ' + number }).click();
+    const fullPage = page.getByRole('dialog').getByRole('link', { name: 'Open full page' });
+    await expect(fullPage).toHaveAttribute('href', `/work-orders/${workOrderId}`);
+    await fullPage.click();
 
     await expect(page).toHaveURL((url) => url.pathname === '/work-orders/' + workOrderId);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(number);

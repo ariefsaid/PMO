@@ -9,15 +9,15 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
+const h = vi.hoisted(() => ({ realRole: 'Engineer', effectiveRole: 'Engineer', hasSource: true, sourceError: false, retrySource: vi.fn(), twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], destSupervisor: null as string | null, kept: ['w1', 'w2'] as string[], key: null as string | null }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ data: { mode: h.twoStep ? 'two_step' : 'one_step' } }), useDestinationSupervisor: () => ({ data: h.destSupervisor }), useTransferRefresh: () => async () => [] }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
-    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }] }),
+    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }], isError: h.sourceError, refetch: h.retrySource }),
   useStockKeepers: () => ({ data: [{ user_id: 'me', warehouse_id: 'w1' }, { user_id: 'p2', warehouse_id: 'w2' }, { user_id: 'p3', warehouse_id: 'w1' }] }),
-  useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'me', warehouse_id: 'w1' }], 'me'),
+  useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.hasSource ? [{ user_id: 'me', warehouse_id: 'w1' }] : [], 'me'),
   useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'pc', whole_only: false }] }),
   useMySupervisedSites: () => ({ data: h.supervised }),
@@ -31,15 +31,51 @@ vi.mock('@/src/auth/usePermission', async () => {
   const may = (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: 'Engineer', builtInRoleKey: h.key, ...ctx });
   return { usePermission: () => may };
 });
-vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.effectiveRole }) }));
 
 import StockTransferSend from './StockTransferSend';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.realRole = 'Engineer'; h.effectiveRole = 'Engineer'; h.hasSource = true; h.sourceError = false; h.supervised = []; h.destSupervisor = null; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider></QueryClientProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
+  it('disables sending and links the missing-field reason', () => {
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: 'Send stock transfer' });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+  });
+  it('shows a disabled bar in view-as without exposing the form', () => {
+    h.realRole = 'Admin'; h.effectiveRole = 'Engineer';
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: 'Send stock transfer' })).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
+    expect(screen.queryByLabelText(/From warehouse/)).not.toBeInTheDocument();
+  });
+  it('offers a retry when source locations fail to load', async () => {
+    h.sourceError = true;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Retry loading the details');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.retrySource).toHaveBeenCalled();
+  });
+  it('explains what to do when no source warehouse is available', async () => {
+    h.hasSource = false;
+    renderPage();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator');
+  });
+  it('names the next missing field in the bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar-reason')).toHaveTextContent('Choose a source warehouse first');
+  });
+  it('shows the shared action bar', async () => {
+    renderPage();
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('AC-TST-023 a one-step organisation sees that two-step transfers are off, not a form', () => {
     h.twoStep = false;
     renderPage();

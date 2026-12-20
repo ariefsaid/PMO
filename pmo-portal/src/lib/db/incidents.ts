@@ -78,10 +78,11 @@ function throwWrite(error: PostgrestErrorLike): never {
 /** The register's status filter + type/location search, shared by the page read and the full read. */
 function withFilters<Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q; neq: (c: string, v: string) => Q; lt: (c: string, v: string) => Q }>(
   query: Q,
-  params?: { status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string },
+  params?: { status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string; open?: boolean },
 ): Q {
   if (params?.workOrderId) query = query.eq('work_order_id', params.workOrderId);
   if (params?.status) query = query.eq('status', params.status);
+  if (params?.open) query = query.neq('status', 'Closed');
   if (params?.projectId) query = query.eq('project_id', params.projectId);
   // Overdue = not Closed and past its due time, computed here from due_at (FR-SIL-022), not from the escalation job.
   if (params?.overdue) query = query.neq('status', 'Closed').lt('due_at', new Date().toISOString());
@@ -140,7 +141,7 @@ export async function listIncidentsPage(input: {
 }
 
 /** Exact count of every incident RLS lets the caller read — a head request, no row bodies ("x of y" denominator). */
-export async function countIncidents(scope?: { projectId?: string; workOrderId?: string }): Promise<number> {
+export async function countIncidents(scope?: { projectId?: string; workOrderId?: string; open?: boolean }): Promise<number> {
   const { count, error } = await withFilters(
     supabase.from('incident_reports').select('id', { count: 'exact', head: true }),
     scope,

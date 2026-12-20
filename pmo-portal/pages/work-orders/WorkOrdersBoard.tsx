@@ -11,6 +11,9 @@ import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { GateNotice } from '@/src/components/blocks/GateNotice';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { ListPage } from '@/src/components/templates/ListPage';
+import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
+import { NativeSelect } from '@/src/components/shadcn/native-select';
+import { Drawer, DrawerTotals } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -82,6 +85,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const { t: ts } = useTranslation();
   const terms = useTerms();
   const navigate = useNavigate();
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
@@ -245,7 +249,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           && projectOrderMetadata.get(r.id)?.issue_eligibility !== 'allowed' && issueGate(r.id)}
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), sortValue: (r) => projectId ? (r.wo_number ?? r.title).toLowerCase() : r.title.toLowerCase(), exportValue: (r) => r.wo_number ?? '' },
-    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
+    ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, minSize: 96, colClassName: '[overflow-wrap:anywhere]', cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
     { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-wrap items-center gap-1">
       <StatusPill record="workOrder" state={r.status} />
       {billingMilestonePill(r)}
@@ -281,6 +285,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       cell: (r: DashboardRow) => !r.cost || r.cost.direct === null ? pendingMark : <span data-testid={`wo-cost-${r.id}`}>{formatTableMoney(r.cost.direct, r.cost.currency)}</span>,
       exportValue: (r: DashboardRow) => r.cost?.direct ?? '', exportType: 'number' as const },
     { key: 'costBasis', header: projectId ? t('all.col.costBasis', 'Budget / overrun') : t('all.col.budgetVariance', 'Budget variance'), kind: 'money' as const, size: projectId ? 208 : 160,
+      // Let the explanation wrap without splitting the amount or pushing the last column off screen.
+      colClassName: projectId ? undefined : 'whitespace-normal',
       sortValue: (r: DashboardRow) => {
         if (projectId) return workOrderSortValue(r, 'costBasis');
         const v = planVariance(r.cost?.plan ?? null, r.cost?.direct ?? null);
@@ -338,10 +344,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
     ...column,
+    // A filter can leave every cell blank. Keep the list layout set by the chooser.
+    keepWhenBlank: !projectId || column.keepWhenBlank,
     label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
     sortKey: column.key,
     sortValue: column.sortValue ?? ((row: DashboardRow) => workOrderSortValue(row, column.key)),
-  })), [columns]);
+  })), [columns, projectId]);
+  const selectedOrder = rows.find((row) => row.id === selectedOrderId);
   const exportColumns = useMemo<Column<DashboardRow>[]>(() => projectId
     ? [...tableColumns, {
       key: 'title', header: t('projectBoard.title', 'Title'), exportOnly: true,
@@ -404,8 +413,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
-  const mobileColumns = useMemo(() => dropBlankColumns(columns, filtered, undefined, !all.isPending)
-    .filter((column) => !['number', 'project', 'status'].includes(column.key)), [columns, filtered, all.isPending]);
+  const mobileColumns = useMemo(() => projectId
+    ? dropBlankColumns(columns, filtered, undefined, !all.isPending).filter((column) => !['number', 'project', 'status'].includes(column.key))
+    : ['missing', 'end', 'progress', 'cost'].flatMap((key) => columns.filter((column) => column.key === key)), [columns, filtered, all.isPending, projectId]);
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
   // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
@@ -523,6 +533,24 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       banner={choiceFeedback}
       headerSecondaryActions={workInHand}
       summary={rows.length > 0 ? summary : undefined}
+      phoneSummaryAfterList={!projectId}
+      phoneListControls={!projectId ? <>
+        <MobileToolbarDisclosure label={t('ui:filters', 'Filters')} className="relative shrink-0 [&>[role=region]]:absolute! [&>[role=region]]:left-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]" panelClassName="mt-1 shadow-md">
+          <React.Suspense fallback={<span role="status">{ts('common:ui.listState.loading', 'Loading…')}</span>}>
+            <ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setFilters({ status: next.status === ALL_STATUS_OPTION ? '' : next.status ?? '', project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })} />
+          </React.Suspense>
+        </MobileToolbarDisclosure>
+        <NativeSelect aria-label={t('all.phoneSort', 'Sort work orders')} className="min-w-0 flex-1 [&>select]:min-h-11" value={defaultSort ? 'worst' : sort ? `${sort.key}:${sort.dir}` : 'none'} onChange={(event) => {
+          const value = event.target.value;
+          if (value === 'worst') { setDefaultSort(true); setSort({ key: 'missing', dir: 'desc' }); }
+          else if (value === 'none') { setDefaultSort(false); setSort(undefined); }
+          else { const [key, dir] = value.split(':'); setDefaultSort(false); setSort({ key, dir: dir as 'asc' | 'desc' }); }
+        }}>
+          <option value="worst">{t('all.phoneWorstFirst', 'Late first')}</option>
+          <option value="none">{t('all.phoneUnsorted', 'Original order')}</option>
+          {tableColumns.flatMap((column) => ['asc', 'desc'].map((dir) => <option key={`${column.key}:${dir}`} value={`${column.key}:${dir}`}>{column.header} ({dir === 'asc' ? '↑' : '↓'})</option>))}
+        </NativeSelect>
+      </> : undefined}
       exportImport={{
         content: <>
           <ExportButton rows={sorted} columns={exportColumns} entity="WorkOrders" disabled={all.figuresPending || all.exceptionPending} />
@@ -602,15 +630,16 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
             && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
         </div>}
-        mobileCardDetails={(row) => <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control">
-          {mobileColumns.map((column) => <React.Fragment key={column.key}>
+        mobileCardDetails={(row) => <dl className={projectId ? "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-control" : "grid grid-cols-2 gap-x-3 gap-y-2 text-control"}>
+          {mobileColumns.map((column) => <div key={column.key} className={projectId ? "contents" : "min-w-0"}>
             <dt className="text-muted-foreground">{column.header}</dt>
-            <dd className="min-w-0 text-right tabular-nums">{column.cell(row)}</dd>
-          </React.Fragment>)}
+            <dd className={projectId ? "min-w-0 text-right tabular-nums" : "min-w-0 tabular-nums"}>{column.cell(row)}</dd>
+          </div>)}
         </dl>}
         rowKey={(r) => r.id}
-        rowHref={(r) => `/work-orders/${r.id}`}
-        onActivate={(r) => navigate(`/work-orders/${r.id}`)}
+        rowHref={projectId ? (r) => `/work-orders/${r.id}` : undefined}
+        onActivate={(r) => projectId ? navigate(`/work-orders/${r.id}`) : setSelectedOrderId(r.id)}
+        selectedKey={selectedOrderId ?? undefined}
         rowLabel={(r) => t('all.openRow', 'Open {{label}}', { label: [r.wo_number, r.title].filter(Boolean).join(' · ') })}
         rowMenu={projectId ? rowMenu : undefined}
         onRowMenuOpenChange={onRowMenuOpenChange}
@@ -626,6 +655,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         cardValuesEnd
         filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: t('all.clearAllFilters', 'Clear all filters'), onClearFilters: clear } : undefined}
       />
+      {!projectId && selectedOrder && (
+        <Drawer open title={selectedOrder.title} subtitle={selectedOrder.wo_number} onClose={() => setSelectedOrderId(null)}
+          headerActions={<Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}>{t('all.openFullPage', 'Open full page')}</Link>}>
+          <DrawerTotals rows={columns.filter((column) => ['progress', 'cost', 'costBasis', 'budget', 'value', 'billed', 'missing', 'end'].includes(column.key))
+            .map((column) => ({ label: column.header, value: column.cell(selectedOrder) }))} />
+        </Drawer>
+      )}
       {/* A figure with no strip cell of its own keeps the single line of recovery; a failed cell carries its own Retry. */}
       {all.figuresError && (projectId || !(all.exceptionError || all.costError || all.billingError)) && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
