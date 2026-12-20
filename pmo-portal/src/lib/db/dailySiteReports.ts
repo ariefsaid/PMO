@@ -1,3 +1,4 @@
+import { conditionalListWrite, type ListPreimage, type ListPatch } from './conditionalListWrite';
 import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
@@ -419,3 +420,6 @@ export async function photoUrl(path: string): Promise<string> {
     storageError: (error) => toAppError(error),
   });
 }
+
+export const conditionalUpdateListItem = (kind: DsrListKind, expected: ListPreimage, patch: ListPatch) =>
+  conditionalListWrite(listTable(kind), expected, patch);

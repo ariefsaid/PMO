@@ -167,3 +167,38 @@ describe('AC-WCO-013 the editor records a dependency where one exists', () => {
     ]));
   });
 });
+
+it('uses the section bar, blocks incomplete rows and keeps a failed checklist for retry', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const user = userEvent.setup();
+  render(<ToastProvider><SettingsSaveProvider><WorkOrderCloseoutTemplate /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+  expect(screen.queryByRole('button', { name: 'Save checklist' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Add item' }));
+  const save = screen.getByRole('button', { name: 'Save' });
+  expect(save).toBeDisabled();
+  expect(screen.getByText('Name the item.')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByRole('group', { name: 'Item 3' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Remove Item one' }));
+  h.save.mockRejectedValueOnce(new Error('Checklist failed'));
+  await user.click(save);
+  await waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+  expect(h.save).toHaveBeenCalledTimes(2);
+  expect(h.save).toHaveBeenLastCalledWith([{ name: 'Item two', required: false, targetDays: null }]);
+});
+
+it('blocks replacing a newer checklist until the administrator reloads it', async () => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  const view = () => <ToastProvider><SettingsSaveProvider><WorkOrderCloseoutTemplate /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>;
+  const { rerender } = render(view());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Item two' }));
+  h.data = [{ name: 'New checklist', required: true, targetDays: null }];
+  rerender(view());
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(screen.getByDisplayValue('Item one')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reload saved values' }));
+  expect(screen.getByDisplayValue('New checklist')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
