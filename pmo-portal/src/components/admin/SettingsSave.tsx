@@ -30,13 +30,20 @@ export const SettingsSaveProvider: React.FC<{ children: React.ReactNode; adminis
 
   const saveAll = useCallback(async () => {
     if (savingRef.current) return;
-    const pending = [...entries.current.values()].filter((entry) => entry.dirty);
-    if (!pending.length || pending.some((entry) => entry.invalid || entry.busy)) return;
+    const pending = [...entries.current].filter(([, entry]) => entry.dirty);
+    if (!pending.length || pending.some(([, entry]) => entry.invalid || entry.busy)) return;
     savingRef.current = true;
     setSaving(true);
     setError(false);
     let failed = false;
-    for (const entry of pending) {
+    for (const [id, entry] of pending) {
+      // An earlier write can refresh permissions or unmount another editor.
+      // Recheck readiness while keeping the draft captured when Save was pressed.
+      const current = entries.current.get(id);
+      if (!current?.dirty || current.invalid || current.busy) {
+        failed = true;
+        continue;
+      }
       try { await entry.save(); }
       catch { failed = true; }
     }
