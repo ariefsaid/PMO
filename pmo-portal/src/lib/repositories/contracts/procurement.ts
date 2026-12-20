@@ -55,7 +55,7 @@ export interface ProcurementListOptions {
 }
 
 export interface ProcurementRepository {
-  scopedPage(input?: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters }): Promise<PurchaseScopedPage>;
+  scopedPage(input?: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters; remainder?: boolean }): Promise<PurchaseScopedPage>;
   scopedRemainder(first: PurchaseScopedPage, filters: PurchasePageFilters): Promise<ProcurementWithRefs[]>;
   itemValuesEditable(id: string): Promise<boolean>;
   list(): Promise<ProcurementListRow[]>;

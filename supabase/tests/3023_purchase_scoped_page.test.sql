@@ -1,6 +1,6 @@
 -- Role parity, paging and tenancy for the scoped purchase list (3023).
 begin;
-select plan(56);
+select plan(60);
 insert into organizations (id, name, built_in_roles_enabled) values
   ('30230000-0000-0000-0000-000000000001', 'Scoped list A', true),
   ('30230000-0000-0000-0000-000000000002', 'Scoped list B', false);
@@ -126,6 +126,18 @@ select is((select (t->>'needs_known_amount')::numeric from jsonb_array_elements(
 -- Compare the same scope before and after changes between cursor requests.
 select set_config('request.jwt.claims', '{"sub":"30230000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 create temporary table revision_3023 as select public.purchase_list_page() as first_page;
+select is(jsonb_array_length(public.purchase_list_page(null,null,'{"remainder":true}') -> 'rows'), 50,
+  'a first read always returns at most one page');
+create temporary table tail_3023 as select public.purchase_list_page(
+  (first_page #>> '{rows,49,created_at}')::timestamptz, (first_page #>> '{rows,49,id}')::uuid,
+  '{"remainder":true}') as rest from revision_3023;
+select is((select rest->>'set_revision' from tail_3023), (select first_page->>'set_revision' from revision_3023),
+  'the whole tail has the same revision');
+select is((select jsonb_array_length(rest->'rows') from tail_3023),
+  (select (first_page->>'filtered_total')::int - 50 from revision_3023), 'whole-set continuation includes all remaining rows');
+select is((select array_agg((r->>'id')::uuid order by n) from tail_3023,
+  lateral jsonb_array_elements(rest->'rows') with ordinality as t(r,n)),
+  array(select * from pg_temp.page_ids() offset 50), 'whole-set continuation preserves the regular cursor sequence');
 select ok(coalesce((select first_page->>'set_revision' from revision_3023), '') <> '', 'set revision is nonempty');
 select is(public.purchase_list_page(
   (select (first_page #>> '{rows,49,created_at}')::timestamptz from revision_3023),

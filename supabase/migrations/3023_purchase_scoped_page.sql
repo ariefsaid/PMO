@@ -12,6 +12,7 @@ declare
   v_result jsonb;
   v_routes jsonb := '[]'::jsonb;
   v_revision text;
+  v_requested uuid[];
 begin
   -- Use the signed-in caller's predicates, as the underlying read policies do.
   if public.actor_is_light() then
@@ -193,7 +194,9 @@ begin
     select * from enriched
     where p_after_created_at is null or created_at < p_after_created_at
        or (created_at = p_after_created_at and id > p_after_id)
-    order by created_at desc, id asc limit 50
+    order by created_at desc, id asc
+    -- The default cursor advances one page. Whole-set views reuse the visible prefix.
+    limit case when p_after_id is not null and p_filters->'remainder' = 'true'::jsonb then null else 50 end
   )
   select jsonb_build_object(
     'may_order', v_order, 'may_read_all_cases', v_case,
@@ -203,28 +206,27 @@ begin
     'totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'all'),
     'needs_you_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'needs_you'),
     'filtered_totals', (select coalesce(jsonb_agg(to_jsonb(t) - 'scope' order by t.currency, t.status), '[]'::jsonb) from totals t where scope = 'filtered'),
-    '_all_rows', (select coalesce(jsonb_agg(row_data order by created_at desc, id asc), '[]'::jsonb) from enriched),
+    -- Keep only fixed-width row fingerprints in the revision input, including off-page changes.
+    '_row_revision', (select md5(string_agg(md5(row_data::text), '' order by created_at desc, id asc)) from enriched),
     'rows', (select coalesce(jsonb_agg(row_data order by created_at desc, id asc), '[]'::jsonb) from page)
-  ) into v_result;
+  ), array(select id from filtered where status = 'Requested' order by id)
+  into v_result, v_requested;
   -- As on the existing list, an unavailable route hint leaves the row unrouted.
   begin
     select coalesce(jsonb_agg(route_data order by route_data), '[]'::jsonb) into v_routes
     from (select jsonb_set(to_jsonb(r), '{approvers}',
              coalesce((select jsonb_agg(a order by a) from jsonb_array_elements(r.approvers) a), '[]'::jsonb)) as route_data
-      from public.get_procurement_approval_routes(array(
-        select (x->>'id')::uuid from jsonb_array_elements(v_result->'_all_rows') x where x->>'status' = 'Requested'
-      )) r) routes;
+      from public.get_procurement_approval_routes(v_requested) r) routes;
   exception when others then
     v_routes := '[]'::jsonb;
   end;
   -- Hash only the visible, projected set and its visible route hints, never underlying rows.
   v_revision := md5(((v_result - 'rows') || jsonb_build_object('approval_routes', v_routes))::text);
-  return (v_result - '_all_rows') || jsonb_build_object(
+  return (v_result - '_row_revision') || jsonb_build_object(
     'set_revision', v_revision,
     'approval_routes', coalesce((select jsonb_agg(r order by r)
       from jsonb_array_elements(v_routes) r
-      where exists (select 1 from jsonb_array_elements(v_result->'rows') x
-                    where x->>'id' = r->>'procurement_id')), '[]'::jsonb));
+      join jsonb_array_elements(v_result->'rows') x on x->>'id' = r->>'procurement_id'), '[]'::jsonb));
 end $$;
 revoke all on function public.purchase_list_page(timestamptz, uuid, jsonb) from public, anon;
 grant execute on function public.purchase_list_page(timestamptz, uuid, jsonb) to authenticated;
@@ -234,7 +236,7 @@ create function public.assert_purchase_list_page_3023() returns void
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare v_ok boolean;
 begin
-  select md5(p.prosrc) = 'debcbc30ced4ef49a6dd870f9a8a4f35' and not p.prosecdef and p.provolatile = 's'
+  select md5(p.prosrc) = 'd4e019ab2e58b6919883c8e83db60006' and not p.prosecdef and p.provolatile = 's'
          and not p.proretset and not p.proisstrict and p.pronargdefaults = 3
          and p.proconfig = array['search_path=public, pg_temp']::text[]
          and l.lanname = 'plpgsql' and p.prorettype = 'jsonb'::regtype

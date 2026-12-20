@@ -78,3 +78,17 @@ it('rejects an unversioned scoped response', async () => {
   h.rpc.mockResolvedValueOnce({ data: { ...page([], 0), set_revision: null }, error: null });
   await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
 });
+
+it('accepts more than fifty rows only on an explicit whole-set continuation', async () => {
+  const start = page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 1050);
+  const tail = page(Array.from({ length: 1000 }, (_, i) => row(i + 51)), 1050);
+  h.rpc.mockResolvedValueOnce({ data: start, error: null }).mockResolvedValue({ data: tail, error: null });
+  const initial = await getPurchaseScopedPage();
+  await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
+  const cursor = { createdAt: row(50).created_at, id: row(50).id };
+  await expect(getPurchaseScopedPage({ cursor })).rejects.toThrow('Purchase page unavailable');
+  await expect(readRemainingPurchasePages(initial, { project: 'p' })).resolves.toHaveLength(1000);
+  expect(h.rpc).toHaveBeenLastCalledWith('purchase_list_page', {
+    p_after_created_at: cursor.createdAt, p_after_id: cursor.id, p_filters: { project: 'p', remainder: true },
+  });
+});

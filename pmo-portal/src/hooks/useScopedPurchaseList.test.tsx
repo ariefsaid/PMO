@@ -79,3 +79,16 @@ it('discards the visible prefix after an equal-count replacement and starts retr
   await waitFor(() => expect(result.current.data?.[0].id).toBe('replacement'));
   expect(h.scopedPage).toHaveBeenNthCalledWith(3);
 });
+
+it('requests the whole tail once after first paint for a large board', async () => {
+  const start = { ...first, total: 1050, filteredTotal: 1050 };
+  h.scopedPage.mockResolvedValueOnce(start).mockImplementation(async input => ({
+    ...start, rows: rows(50, input.remainder ? 1050 : 100),
+  }));
+  const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
+  await waitFor(() => expect(result.current.data).toHaveLength(1050));
+  expect(h.scopedPage).toHaveBeenCalledTimes(2);
+  expect(h.scopedPage).toHaveBeenLastCalledWith({
+    cursor: { id: 'id-49', createdAt: '2026-01-01T00:00:00Z' }, remainder: true,
+  });
+});

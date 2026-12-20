@@ -50,15 +50,16 @@ function validTotals(value: unknown, expected: number): value is PurchasePageTot
 }
 
 /** One caller-scoped page. A missing total or a malformed page is an error, never an empty list. */
-export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters } = {}, client: typeof supabase = supabase): Promise<PurchaseScopedPage> {
+export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor; filters?: PurchasePageFilters; remainder?: boolean } = {}, client: typeof supabase = supabase): Promise<PurchaseScopedPage> {
+  const remainder = Boolean(input.cursor && input.remainder);
   const { data: payload, error } = await client.rpc('purchase_list_page', {
     ...(input.cursor ? { p_after_created_at: input.cursor.createdAt, p_after_id: input.cursor.id } : {}),
-    p_filters: { ...input.filters },
+    p_filters: { ...input.filters, ...(remainder ? { remainder: true } : {}) },
   });
   if (error) throw toAppError(error);
   const data: unknown = payload;
   if (!isRecord(data) || typeof data.set_revision !== 'string' || !data.set_revision.trim()
-      || !Array.isArray(data.rows) || data.rows.length > PAGE_SIZE || !count(data.total) || !count(data.filtered_total)
+      || !Array.isArray(data.rows) || (!remainder && data.rows.length > PAGE_SIZE) || !count(data.total) || !count(data.filtered_total)
       || !count(data.needs_you_total) || typeof data.may_order !== 'boolean' || typeof data.may_read_all_cases !== 'boolean'
       || data.filtered_total > data.total || data.needs_you_total > data.total || data.rows.length > data.filtered_total
       || !validTotals(data.totals, data.total) || !validTotals(data.filtered_totals, data.filtered_total) || !validTotals(data.needs_you_totals, data.needs_you_total)
@@ -90,7 +91,7 @@ export async function readRemainingPurchasePages(first: PurchaseScopedPage, filt
   let previous = first.rows;
   while (previous.length === PAGE_SIZE && seen.size < first.filteredTotal) {
     const last = previous[previous.length - 1];
-    const page = await getPurchaseScopedPage({ cursor: { createdAt: last.created_at, id: last.id }, filters }, client);
+    const page = await getPurchaseScopedPage({ cursor: { createdAt: last.created_at, id: last.id }, filters, remainder: first.filteredTotal - seen.size > PAGE_SIZE }, client);
     if (page.setRevision !== first.setRevision || page.filteredTotal !== first.filteredTotal || page.mayOrder !== first.mayOrder || page.mayReadAllCases !== first.mayReadAllCases) {
       throw new Error('Purchase list changed while loading');
     }

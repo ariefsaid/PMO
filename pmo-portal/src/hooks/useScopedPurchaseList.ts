@@ -34,7 +34,9 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
     initialPageParam: cursor(first.data),
     queryFn: async ({ pageParam }) => {
       if (!pageParam || !first.data) throw new Error('Purchase cursor unavailable');
-      const page = await repositories.procurement.scopedPage({ cursor: pageParam });
+      // One continuation for whole-set consumers avoids recomputing scope and routes per 50 rows.
+      const remainder = wholeSet && startedAt === first.dataUpdatedAt && first.data.filteredTotal > 100;
+      const page = await repositories.procurement.scopedPage({ cursor: pageParam, ...(remainder ? { remainder: true } : {}) });
       if (!page.rows.length || !first.data.setRevision || page.setRevision !== first.data.setRevision ||
           page.filteredTotal !== first.data.filteredTotal || page.total !== first.data.total ||
           page.mayOrder !== first.data.mayOrder || page.mayReadAllCases !== first.data.mayReadAllCases) {
