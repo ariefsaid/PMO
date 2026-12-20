@@ -38,12 +38,12 @@ test('JOB-PU20 Finance is told where the Admin sets the site cash limit, the Adm
 
     // Admin: the limit has a screen.
     await signIn(page, 'admin@acme.test');
-    await page.goto('/administration/accounting');
+    await page.goto('/administration/accounting#accounting-approvals');
     const card = page.getByTestId('org-imprest-limit');
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(card).toContainText(/Not set yet/);
     await card.getByLabel('Limit per spend').fill('5000000');
-    await card.getByRole('button', { name: 'Save limit' }).click();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(card).toContainText(/Current limit/, { timeout: 15_000 });
     const saved = (await admin.from('org_imprest_settings').select('procurement_limit, updated_by').eq('org_id', ORG_ID).maybeSingle()).data;
     expect(Number(saved?.procurement_limit)).toBe(5_000_000);

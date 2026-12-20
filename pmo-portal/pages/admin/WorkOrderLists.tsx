@@ -1,3 +1,4 @@
+import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -50,11 +51,24 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
   const archive = useMutation({ mutationFn: (id: string) => workOrderListRepository.archive(kind, id), onSuccess: invalidate });
 
   const title = kind === 'area' ? t('workOrders:lists.areaTitle', 'Work order areas') : t('workOrders:lists.groupTitle', 'Work order groups');
-  const rows = (query.data ?? []).filter((row) => !row.archived_at);
-  const addButton = canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
+  const persisted = (query.data ?? []).filter((row) => !row.archived_at);
+  const drafts = useSettingsListDrafts<WorkOrderListEntry, WorkOrderListInput>(persisted, {
+    canCreate, canEdit, canArchive, refusals,
+    loading: query.isError || !query.data,
+    makeRow: (id, input) => ({ id, archived_at: null, ...input }),
+    write: save.mutateAsync,
+    archive: archive.mutateAsync,
+  });
+  const rows = drafts.rows;
+  const addButton = canCreate && <Button disabled={drafts.saving} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrders:lists.add', 'Add')}</Button>;
 
   const runArchive = async () => {
     if (!archiveFor) return;
+    if (drafts.deferred) {
+      drafts.archive(archiveFor);
+      setArchiveFor(null);
+      return;
+    }
     try {
       await archive.mutateAsync(archiveFor.id);
       toast(t('workOrders:lists.archived', 'Archived'), archiveFor.name, 'success');
@@ -92,12 +106,18 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-border">
-              <td className="py-2 pr-4 font-medium">{row.code}</td>
+              <td className="py-2 pr-4 font-medium">{row.code}
+                {drafts.changes.has(row.id) && <span className="block text-control text-muted-foreground">
+                  {drafts.changes.get(row.id)?.kind === 'archive' ? t('administration:pageSave.pendingArchive', 'Will be archived') : t('administration:pageSave.changed', 'Changed')}
+                </span>}
+                {drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
+              </td>
               <td className="py-2 pr-4">{row.name}{row.description ? <span className="block text-muted-foreground">{row.description}</span> : null}</td>
               {(canEdit || canArchive) && <td className="py-2 text-right">
                 <div className="flex justify-end gap-1.5">
-                  {canEdit && <Button variant="ghost" size="sm" aria-label={t('workOrders:lists.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrders:lists.edit', 'Edit')}</Button>}
-                  {canArchive && <Button variant="ghost" size="sm" aria-label={t('workOrders:lists.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrders:lists.archive', 'Archive')}</Button>}
+                  {drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost" size="sm" onClick={() => drafts.remove(row.id)}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+                  {canEdit && drafts.changes.get(row.id)?.kind !== 'archive' && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrders:lists.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrders:lists.edit', 'Edit')}</Button>}
+                  {canArchive && !drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrders:lists.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrders:lists.archive', 'Archive')}</Button>}
                 </div>
               </td>}
             </tr>
@@ -109,6 +129,11 @@ const ListSection: React.FC<{ kind: WorkOrderListKind }> = ({ kind }) => {
     {form && <EntryForm kind={kind} target={form} pending={save.isPending} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
+        if (drafts.deferred) {
+          drafts.edit(form, input);
+          setForm(null);
+          return;
+        }
         await save.mutateAsync({ target: form, input });
         toast(t('workOrders:lists.saved', 'Saved'), input.name, 'success');
         setForm(null);

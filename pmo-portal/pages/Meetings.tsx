@@ -216,6 +216,9 @@ const Meetings: React.FC = () => {
       count={count}
       countLine={countLine}
       total={(search || (projectFilter && projectFilter !== 'All')) ? unfiltered.total : total}
+      toolbarCount={count !== undefined && !unfiltered.isPlaceholderData && !unfiltered.isPartial && !unfiltered.isError && unfiltered.total !== undefined
+        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total: unfiltered.total })
+        : undefined}
       primaryAction={
         state !== 'loading' && state !== 'empty' && canCreate && (
           <Button variant="primary" onClick={() => openRecord('/meetings/new')} data-list-return-focus="meetings:new">

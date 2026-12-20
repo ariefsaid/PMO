@@ -169,7 +169,9 @@
     "projectMissing": "Project not in the list",
     "projectUnavailable": "Selected project (name unavailable)",
     "projectLoading": "Loading project…",
-    "retry": "Retry"
+    "retry": "Retry",
+    "openIncidents": "Open incidents",
+    "incidentsUnavailable": "Could not load open incidents"
   },
   "toast": {
     "corrected": "Correction started",

@@ -5,7 +5,6 @@ import { login, pickComboboxOption, requireServiceRoleKey, stubErpProjectSync } 
 import ExcelJS from 'exceljs';
 import { overrideProfile, localePatch } from '../support/profile-override';
 
-const org = '00000000-0000-0000-0000-000000000001';
 const url = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
 
 test('AC-TERM-006: renamed labels reach two screens and the export without changing a typed name', async ({ page }) => {
@@ -14,6 +13,9 @@ test('AC-TERM-006: renamed labels reach two screens and the export without chang
   const serviceKey = requireServiceRoleKey();
   if (!serviceKey) throw new Error('Local service role key required');
   const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const profile = await db.from('profiles').select('org_id').eq('email', 'admin@acme.test').single();
+  if (profile.error) throw profile.error;
+  const org = profile.data.org_id;
   const previous = await db.from('org_terminology').select('*').eq('org_id', org).eq('term_key', 'project').eq('locale', 'en').maybeSingle();
   if (previous.error) throw previous.error;
   const name = `Project terminology witness ${Date.now()}`;
@@ -43,8 +45,8 @@ test('AC-TERM-006: renamed labels reach two screens and the export without chang
     const row = page.getByTestId('term-row-project-en');
     await row.getByLabel('Singular').fill('engagement');
     await row.getByLabel('Plural').fill('engagements');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Terminology saved').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page.getByText('Changes saved').first()).toBeVisible();
 
     await page.goto('/projects');
     await expect(page.getByRole('heading', { name: 'Engagements', exact: true })).toBeVisible();

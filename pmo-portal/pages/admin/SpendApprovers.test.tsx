@@ -54,14 +54,15 @@ vi.mock('@/src/hooks/useOrgFxContext', () => ({
   useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }),
 }));
 
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import SpendApprovers from './SpendApprovers';
 
-const renderPanel = (role: Role) => {
+const renderPanel = (role: Role, shared = false) => {
   realRole = role;
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <SpendApprovers />
+        {shared ? <SettingsSaveProvider><SpendApprovers /><SettingsSaveAction /></SettingsSaveProvider> : <SpendApprovers />}
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -413,4 +414,66 @@ describe('UX-081 resolved approval route (S-32)', () => {
       expect(await screen.findByText(EMPTY)).toBeInTheDocument();
     });
   });
+});
+
+it('stages approver changes and retries only the failed row', async () => {
+  removeSpendApprover.mockRejectedValueOnce(new Error('failed'));
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Eve Exec');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Fiona Finance' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  expect(addSpendApprover).not.toHaveBeenCalled();
+  expect(removeSpendApprover).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/Some changes were not saved/);
+  expect(addSpendApprover).toHaveBeenCalledExactlyOnceWith('u-exec', null);
+  expect(removeSpendApprover).toHaveBeenCalledExactlyOnceWith('sa-1');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(removeSpendApprover).toHaveBeenCalledTimes(2));
+  expect(addSpendApprover).toHaveBeenCalledTimes(1);
+});
+
+it('resets a confirmed removal without changing the live route', async () => {
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove Fiona Finance' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  expect(screen.getByRole('button', { name: 'Remove Fiona Finance' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByRole('button', { name: 'Remove Fiona Finance' })).toBeEnabled();
+  expect(removeSpendApprover).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('preserves the live approver when a replacement fails (remove first %s)', async (removeFirst) => {
+  const live = new Set(['u-fin']);
+  addSpendApprover.mockRejectedValueOnce(new Error('unavailable')).mockImplementation(async (id) => { live.add(id); });
+  removeSpendApprover.mockImplementation(async () => { live.delete('u-fin'); });
+  renderPanel('Admin', true);
+  const remove = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Fiona Finance' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  };
+  if (removeFirst) await remove();
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Eve Exec');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  if (!removeFirst) await remove();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByText(/Some changes were not saved/);
+  expect([...live]).toEqual(['u-fin']);
+  expect(removeSpendApprover).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect([...live]).toEqual(['u-exec']));
+});
+
+it('refuses a second tier for the same person and scope before writing', async () => {
+  listOrgProfiles.mockResolvedValue([{ id: 'u-fin', full_name: 'Fiona Finance', role: 'Finance', status: 'active' }]);
+  renderPanel('Admin', true);
+  await userEvent.click(await screen.findByRole('button', { name: /add overhead approver/i }));
+  await pickOption(await screen.findByLabelText('Person'), 'Fiona Finance');
+  await userEvent.type(screen.getByLabelText(/From amount/), '500');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  expect(await screen.findByText('This person is already listed for this scope.')).toBeVisible();
+  expect(addSpendApprover).not.toHaveBeenCalled();
 });

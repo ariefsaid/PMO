@@ -1,0 +1,23 @@
+import React from 'react';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import i18next from 'i18next';
+import stockEn from '@/public/locales/en/stock.json';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
+const h = vi.hoisted(() => ({ setSettings: vi.fn(), data: { borrowMode: 'approve', borrowRole: null, borrowLabel: null } }));
+vi.mock('@/src/hooks/useStockReservations', () => ({ useReservationSettings: () => ({ data: h.data }), useReservationRefresh: () => async () => {} }));
+vi.mock('@/src/lib/repositories/stockReservations', () => ({ stockReservationsRepository: { setSettings: h.setSettings } }));
+import { ReservationSettings } from './ReservationSettings';
+beforeAll(() => i18next.addResourceBundle('en', 'stock', stockEn, true, true));
+beforeEach(() => { vi.clearAllMocks(); h.setSettings.mockResolvedValue(undefined); });
+it('holds reservation edits, discards and retries a refusal', async () => {
+  h.setSettings.mockRejectedValueOnce(new Error('failed'));
+  render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><ReservationSettings deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
+  const field = screen.getAllByRole('combobox')[0]; await userEvent.selectOptions(field, 'warn'); expect(h.setSettings).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' })); expect(field).toHaveValue('approve');
+  await userEvent.selectOptions(field, 'warn'); await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Update failed')).toBeInTheDocument(); expect(field).toHaveValue('warn');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' })); await waitFor(() => expect(h.setSettings).toHaveBeenCalledTimes(2));
+});

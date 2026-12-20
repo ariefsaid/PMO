@@ -238,6 +238,21 @@ beforeEach(() => {
 });
 
 describe('Meetings index — list (FR-MTG-028/029)', () => {
+  it('filters meetings, pages forward and back, and opens a meeting', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({ ...seed[0], id: `m${i}`, title: `Journey meeting ${String(i).padStart(2, '0')}` }));
+    listState.data = rows;
+    listState.filteredRows = rows;
+    listState.total = rows.length;
+    renderPage('Project Manager');
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('searchbox', { name: 'Search meetings' }), 'Journey meeting');
+    await waitFor(() => expect(useMeetingsSpy).toHaveBeenCalledWith(expect.objectContaining({ search: 'Journey meeting' })));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Open Journey meeting 50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: 'Open Journey meeting 00' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-pathname', '/meetings/m0');
+  });
   it('does not show a count for an unresolved empty placeholder, then shows it when the read answers', () => {
     listState.unfilteredPlaceholder = true;
     const view = renderPage();
@@ -258,10 +273,10 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     expect(screen.getByText('Showing 1 to 2 of 2')).toBeInTheDocument();
   });
 
-  it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
+  it('keeps the search, filter and matching count together in the toolbar', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     const toolbar = screen.getByTestId('meetings-toolbar-row');
-    expect(within(toolbar).queryByText(/^Showing /)).not.toBeInTheDocument();
+    expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('2 of 2');
     expect(within(toolbar).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
     expect(within(toolbar).getByTestId('meetings-filter-chips')).toBeInTheDocument();
     expect(within(toolbar).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();

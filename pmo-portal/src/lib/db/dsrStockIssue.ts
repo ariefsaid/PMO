@@ -48,6 +48,14 @@ export async function getDsrStockSettings(): Promise<DsrStockSettings> {
   }
 }
 
+/** Administration must not offer edits against a failed or missing read. */
+export async function getDsrStockSettingsStrict(): Promise<DsrStockSettings> {
+  const { data, error } = await readOrgColumnsStrict(['dsr_stock_issue', 'dsr_stock_issue_items'], { limit: true });
+  if (error) throw toAppError(error);
+  if (!data) throw new Error('Stock issue settings are unavailable');
+  return { enabled: data.dsr_stock_issue === true, items: data.dsr_stock_issue_items === 'consumables' ? 'consumables' : 'all' };
+}
+
 /** Admin only (the database refuses anyone else). */
 export async function setDsrStockSettings(enabled: boolean, items: DsrStockItems): Promise<void> {
   const { error } = await supabase.rpc('set_dsr_stock_issue', { p_on: enabled, p_items: items });

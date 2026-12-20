@@ -8,7 +8,6 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Card } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -633,6 +632,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   }))} /> : null;
   const positionFigures = maySeePrices && afterFirstData ? <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} joined /> : null;
 
+  const embedOrphanExport = tab === 'orphans' && ready && orphanRows.length > 0 && !projectQueryForOrphans.isPending && !projectQueryForOrphans.isError && projectQueryForOrphans.data !== undefined;
   return (
     <FigureScope>
     <ListPage
@@ -646,6 +646,13 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         defaultValue: '{{count}} purchases, {{approval}} need approval',
       }) : initialHeadline ? tProcurement('listCountSummary', { count: initialHeadline.total, approval: initialHeadline.approval, defaultValue: '{{count}} purchases, {{approval}} need approval' }) : undefined}
       total={ready && tab === 'orphans' && orphanQuery.data !== undefined ? orphanRows.length : undefined}
+      toolbarCount={ready && tab !== 'orphans' ? tProcurement('listCountSummary', {
+        count: filtered.length,
+        approval: filtered.filter((row) => groupKeyForStatus(row.status) === 'needs-approval').length,
+        defaultValue: '{{count}} purchases, {{approval}} need approval',
+      }) : ready && tab === 'orphans' && orphanQuery.data !== undefined
+        ? orphanRows.length === 1 ? t('ui:listPage.singleResult', '1 result') : `${orphanRows.length} ${title.toLocaleLowerCase()}`
+        : undefined}
       help={help}
       primaryAction={primaryAction}
       // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
@@ -670,6 +677,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: onViewChange,
         ariaLabel: t('view.label', 'Procurement view'),
       } : undefined}
+      embeddedExportToHeader={embedOrphanExport}
+      embeddedExportToOptions={embedOrphanExport}
       headerSecondaryActions={undefined}
       searchConfig={tab !== 'orphans' && ready ? {
         value: search,
@@ -747,7 +756,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
                         sub={t('orphans.projectsErrorSub', 'Retry before reviewing project references.')}
                         onRetry={() => void projectQueryForOrphans.refetch()}
                       />
-                      : <Card className="overflow-hidden"><ErpOrphansSection rows={orphanRows} canLink={may('create', 'erpPurchaseLink')} projectNames={projectNames} /></Card>
+                      : <ErpOrphansSection rows={orphanRows} canLink={may('create', 'erpPurchaseLink')} projectNames={projectNames} embedExportInHeader />
           )}
 
           {ready && tab !== 'orphans' && all.length === 0 && (

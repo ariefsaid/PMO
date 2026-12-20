@@ -91,6 +91,36 @@ async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Ceme
 }
 
 describe('StockMovementForm', () => {
+  it.each(['issue', 'return', 'transfer'])('disables %s posting and links its missing-field reason while preserving draft', async (kind) => {
+    renderForm(kind);
+    await pickOption(await screen.findByLabelText(kind === 'transfer' ? /^From warehouse/ : /^Warehouse/), /SITE-A/);
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /^Post/ });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+    if (kind === 'transfer') expect(within(bar).getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    fireEvent.submit(screen.getByTestId('stock-movement-form'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('keeps an actionable bar when no warehouse is available', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderForm('issue');
+    await waitFor(() => expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Ask an administrator'));
+  });
+  it('names the next missing issue field in the bar', async () => {
+    renderForm('issue');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first');
+  });
+  it.each(['issue', 'return', 'transfer'])('shows the shared action bar for %s', async (kind) => {
+    renderForm(kind);
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+    if (kind === 'transfer') {
+      await pickOption(await screen.findByLabelText(/^From warehouse/), /SITE-A/);
+      expect(within(screen.getByTestId('form-bar')).getByRole('button', { name: /save draft/i })).toBeInTheDocument();
+    }
+  });
+
   it('FR-WCA-050 offers attribution when returning stock from a project', async () => {
     renderForm('return');
     expect(await screen.findByLabelText(/^Project/)).toBeInTheDocument();
@@ -315,11 +345,11 @@ describe('StockMovementForm', () => {
   it('PQ-4 a receipt labels the cost field as unreadable for a role below Project Manager, and not for a Project Manager', async () => {
     master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
     const { unmount } = renderForm('receive', 'Engineer');
-    expect(await screen.findByLabelText(/Unit cost \(you will not see it again\)/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Unit cost/)).toHaveAccessibleDescription(/you will not see this cost again/i);
     unmount();
     renderForm('receive', 'Project Manager');
     expect(await screen.findByLabelText(/^Unit cost/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/you will not see it again/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Unit cost/)).not.toHaveAccessibleDescription(/you will not see this cost again/i);
   });
 
   it('JOB-1122-2 a client-supplied item is tagged on the receive form, its cost is not asked, and it posts at zero', async () => {
@@ -392,7 +422,7 @@ describe('StockMovementForm', () => {
     master.listKeepers.mockResolvedValue([]);
     renderForm('receive');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Receive items/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Receive items/ })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a zero', async () => {
@@ -624,6 +654,49 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     expect(primary()).toBeEnabled();
   });
 
+  it.each([false, true])('E07 retries the same request and confirms any edits before posting (edited: %s)', async (edited) => {
+    documents.create.mockRejectedValueOnce(new Error(edited ? 'Failed to fetch' : 'Connection lost'));
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '4');
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
+    await userEvent.click(primary());
+    await userEvent.click(await screen.findByRole('button', { name: 'Post' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(retry.closest('[role="alert"]')).toHaveTextContent(/connection.*your input is kept/i);
+    expect(screen.getByLabelText(/^Quantity/)).toHaveValue('4');
+    if (edited) {
+      await userEvent.clear(screen.getByLabelText(/^Quantity/));
+      await userEvent.type(screen.getByLabelText(/^Quantity/), '7');
+    }
+    await userEvent.click(retry);
+    if (edited) {
+      expect(documents.create).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('dialog')).toHaveTextContent('7');
+      await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+    }
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(2));
+    expect(documents.create.mock.calls[1][1].clientRequestId).toBe(documents.create.mock.calls[0][1].clientRequestId);
+    expect(await screen.findByText('document page')).toBeInTheDocument();
+  });
+
+  it('E07 a format error remains enabled and is shown beside the field on submit', async () => {
+    renderForm('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Item/ }));
+    await userEvent.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'cem');
+    await userEvent.click(await screen.findByRole('option', { name: /CEM - Cement 50kg/ }));
+    await userEvent.type(screen.getByLabelText(/^Quantity/), '1.5');
+    await userEvent.type(screen.getByLabelText(/^Unit cost/), '25');
+    expect(primary()).toBeEnabled();
+    await userEvent.click(primary());
+    expect(screen.getByLabelText(/^Quantity/)).toHaveAccessibleDescription(/whole/i);
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+
   it('E07-REQ-03 the primary names the receipt and its item count, and no reason shows once complete', async () => {
     master.listKeepers.mockResolvedValue([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
     renderForm('receive', 'Project Manager');
@@ -687,6 +760,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
     expect(screen.getByRole('button', { name: 'Receive 1 item' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+    fireEvent.submit(screen.getByTestId('stock-movement-form'));
     expect(documents.create).toHaveBeenCalledTimes(1);
   });
 
@@ -697,7 +771,7 @@ describe('E07 the receive form shows its bottom bar from the first paint', () =>
       renderForm('receive');
       expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Terima barang' })).toBeDisabled();
-      expect(reasonText()).toBe('Pilih gudang dulu');
+      await waitFor(() => expect(reasonText()).toBe('Pilih gudang dulu'));
       expect(screen.getByRole('button', { name: 'Batal' })).toBeEnabled();
       await pickOption(await screen.findByLabelText(/^Gudang/), /SITE-A/);
       expect(reasonText()).toBe('Pilih barang dulu');

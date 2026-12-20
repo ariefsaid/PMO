@@ -61,7 +61,7 @@ export default function OrgThreeWayMatch() {
   };
 
   return (
-    <section aria-labelledby="three-way-match-heading" data-testid="org-three-way-match">
+    <section id="org-three-way-match" tabIndex={-1} aria-labelledby="three-way-match-heading" data-testid="org-three-way-match">
       <h2 id="three-way-match-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">
         {t('procurement:threeWayMatchSettings.heading', 'Three-way match')}
       </h2>

@@ -37,6 +37,7 @@ test('AC-OSH-014: an Admin previews a movement file, sees the refused row blocke
   await page.getByRole('button', { name: 'Options' }).click();
   await page.getByRole('menuitem', { name: 'Opening stock' }).click();
   await expect(page).toHaveURL(/\/stock\/opening$/);
+  await expect(page.getByTestId('list-page-header')).toBeVisible();
   for (const column of ['Date', 'Location', 'Item', 'Direction', 'Quantity', 'Unit cost', 'Reference']) await expect(page.getByText(column, { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('opening-confirm')).toBeDisabled();
 

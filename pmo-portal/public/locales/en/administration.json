@@ -783,6 +783,11 @@
       }
     },
     "spendApprovers": {
+      "duplicate": "This person is already listed for this scope.",
+      "pendingAdd": "Add on save",
+      "pendingRemove": "Remove on save",
+      "overhead": "Overhead",
+      "undo": "Undo",
       "form": {
         "personNoun": "person",
         "personNounPlural": "people",
@@ -1046,7 +1051,9 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable",
+    "nameLoading": "Loading name…",
+    "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",
@@ -1472,12 +1479,25 @@
     "erp": "This setting is available for organisations using PMO-paid costs."
   },
   "documentTypesNav": "Document types",
+  "stockTransfers": {
+    "title": "Stock transfers and reservations"
+  },
+  "stockReceiving": {
+    "title": "Order-based receiving",
+    "readOnly": "Only an Admin can change this."
+  },
   "adminShell": {
     "navGroups": {
       "access": "People and access",
       "setup": "Setup",
       "connections": "Connections",
-      "plan": "Plan"
+      "plan": "Plan",
+      "finance": "Finance",
+      "purchasing": "Purchasing",
+      "stock": "Stock",
+      "projects": "Projects and sites",
+      "equipment": "Equipment",
+      "general": "General"
     },
     "settingsGroups": {
       "numberingDescription": "Set project numbers and lists.",
@@ -1493,6 +1513,16 @@
       "projectsWorkOrders": "Work orders",
       "projectsIssues": "Issues",
       "peopleSettings": "Settings"
+    },
+    "workLinks": {
+      "crewTools": "Crew tool reports",
+      "billingPlan": "Billing target and currency",
+      "billingSteps": "Billing steps",
+      "purchaseTypes": "Purchase types",
+      "materialRequests": "Material requests",
+      "stockTransfers": "Stock transfers and reservations",
+      "equipmentPlan": "Monthly equipment plan",
+      "equipmentTargets": "Equipment targets"
     }
   },
   "roleChecklist": {
@@ -1512,5 +1542,36 @@
     "partialFailed": "Not all libraries could be loaded. Showing the ones loaded so far.",
     "partialCut": "The list is incomplete. Showing the libraries loaded so far."
   },
-  "taskTemplatesNav": "Task templates"
+  "taskTemplatesNav": "Task templates",
+  "pageSave": {
+    "pendingArchive": "Will be archived",
+    "count_one": "{{count}} unsaved change",
+    "count_other": "{{count}} unsaved changes",
+    "saved": "Changes saved",
+    "failed": "Some changes were not saved. Try again.",
+    "reset": "Reset",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "changed": "Changed",
+    "confirmTitle": "Discard your changes?",
+    "confirmBody": "Your unsaved changes will be lost.",
+    "discard": "Discard changes",
+    "stay": "Stay on this page"
+  },
+  "equipmentTargets": {
+    "loadError": "Could not load equipment targets",
+    "readOnly": "Only authorised equipment managers can change these targets."
+  },
+  "setupWorkflows": {
+    "title": "Work order import and opening balances",
+    "settings": "Settings",
+    "label": "Work order import and opening balances",
+    "on": "On",
+    "off": "Off"
+  },
+  "peopleSite": {
+    "quantityLimit": "Quantity change limit",
+    "leavePhone": "Leave and phone check-in",
+    "clearance": "Site clearance"
+  }
 }

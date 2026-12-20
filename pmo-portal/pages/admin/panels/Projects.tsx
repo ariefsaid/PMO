@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SettingsGroups } from '@/src/components/admin/SettingsGroup';
 import { AdminSection, SettingSlot } from '../SettingSlot';
@@ -7,7 +8,7 @@ import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
-import { settingsGroupLabel } from '../settingsGroups';
+import { settingsGroupForHash, settingsGroupLabel } from '../settingsGroups';
 import OrgProjectNumberPattern from '../OrgProjectNumberPattern';
 import OrgProjectClassificationOptions from '../OrgProjectClassificationOptions';
 import OrgStageNames from '../OrgStageNames';
@@ -30,19 +31,20 @@ import type { PanelProps } from './types';
 /** Administration › Project setup. Its own chunk (#3243). */
 export default function ProjectsPanel({ label }: PanelProps) {
   const { t } = useTranslation(['common', 'siteReport']);
+  const activeGroup = settingsGroupForHash('projects', useLocation().hash);
   const readOnly = !usePermission()('manage', 'orgAccounting');
   return (
     <div data-testid="administration-panel-projects" className="min-w-0">
       <SectionName name={label('projects')} />
       <AdminReadOnlyScope readOnly={readOnly} renderNotice={false}>
       <SettingsGroups>
-        <AdminSection id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')} description={t('administration:adminShell.settingsGroups.numberingDescription', 'Set project numbers and lists.')} note={readOnly ? t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.') : undefined}>
+        <AdminSection hidden={activeGroup !== 'projects-numbering'} id="projects-numbering" title={settingsGroupLabel(t, 'projects-numbering')} description={t('administration:adminShell.settingsGroups.numberingDescription', 'Set project numbers and lists.')} note={readOnly ? t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.') : undefined}>
           <SettingSlot><OrgProjectNumberPattern /></SettingSlot>
           <SettingSlot><OrgProjectClassificationOptions /></SettingSlot>
           <SettingSlot><OrgStageNames /></SettingSlot>
           <SettingSlot><CostDisciplines /></SettingSlot>
         </AdminSection>
-        <AdminSection id="projects-site" title={settingsGroupLabel(t, 'projects-site')} description={t('administration:adminShell.settingsGroups.siteDescription', 'Manage daily site report settings.')}>
+        <AdminSection hidden={activeGroup !== 'projects-site'} id="projects-site" title={settingsGroupLabel(t, 'projects-site')} description={t('administration:adminShell.settingsGroups.siteDescription', 'Manage daily site report settings.')}>
           <SettingSlot><SiteReportLists /></SettingSlot>
           <SettingSlot><DailyReportValidateRoles /></SettingSlot>
           <SettingSlot>
@@ -56,13 +58,13 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><OrgAttendanceTarget /></SettingSlot>
           <ModuleGate module="moduleSiteDay"><SettingSlot><OrgPerformanceIndices /></SettingSlot></ModuleGate>
         </AdminSection>
-        <AdminSection id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')} description={t('administration:adminShell.settingsGroups.workOrdersDescription', 'Manage work order settings.')}>
+        <AdminSection hidden={activeGroup !== 'projects-work-orders'} id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')} description={t('administration:adminShell.settingsGroups.workOrdersDescription', 'Manage work order settings.')}>
           <SettingSlot><WorkOrderLists /></SettingSlot>
           <SettingSlot><WorkOrderCloseoutTemplate /></SettingSlot>
           <ModuleGate module="moduleBillingExtras"><SettingSlot><RevenuePlanSettings /></SettingSlot></ModuleGate>
           <SettingSlot><OrgWorkInHandCapacity /></SettingSlot>
         </AdminSection>
-        <AdminSection id="projects-issues" title={settingsGroupLabel(t, 'projects-issues')} description={t('administration:adminShell.settingsGroups.issuesDescription', 'Manage issue types and reporting.')}>
+        <AdminSection hidden={activeGroup !== 'projects-issues'} id="projects-issues" title={settingsGroupLabel(t, 'projects-issues')} description={t('administration:adminShell.settingsGroups.issuesDescription', 'Manage issue types and reporting.')}>
           <SettingSlot><OrgIssueTypes /></SettingSlot>
           <SettingSlot><IssueClosingReportSettings /></SettingSlot>
         </AdminSection>

@@ -1,3 +1,4 @@
+import { useSettingsListDrafts } from './useSettingsListDrafts';
 import { Table } from '@/src/components/shadcn/table';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
@@ -55,10 +56,23 @@ export default function CostDisciplines() {
   const archive = useMutation({ mutationFn: (id: string) => workOrderCostRepository.archiveDiscipline(id), onSuccess: invalidate });
 
   const title = t('workOrderCost:disciplines.title', 'Cost disciplines');
-  const rows = query.data ?? [];
+  const persisted = query.data ?? [];
+  const drafts = useSettingsListDrafts<CostDiscipline, CostDisciplineInput>(persisted, {
+    canCreate, canEdit, canArchive, refusals,
+    loading: query.isError || !query.data,
+    makeRow: (id, input) => ({ id, ...input }),
+    write: save.mutateAsync,
+    archive: archive.mutateAsync,
+  });
+  const rows = drafts.rows;
 
   const runArchive = async () => {
     if (!archiveFor) return;
+    if (drafts.deferred) {
+      drafts.archive(archiveFor);
+      setArchiveFor(null);
+      return;
+    }
     try {
       await archive.mutateAsync(archiveFor.id);
       toast(t('workOrderCost:disciplines.archived', 'Discipline archived'), archiveFor.name, 'success');
@@ -74,7 +88,7 @@ export default function CostDisciplines() {
       <h3 className="text-base font-semibold">{title}</h3>
     </div>
     <div className="min-w-0 space-y-3">
-      {canCreate && rows.length > 0 && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
+      {canCreate && rows.length > 0 && <Button disabled={drafts.saving} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
     {query.isError ? (
       <ListState variant="error" title={t('workOrderCost:disciplines.loadError', "Couldn't load the disciplines")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
     ) : !query.data ? (
@@ -82,7 +96,7 @@ export default function CostDisciplines() {
     ) : rows.length === 0 ? (
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted-foreground">{t('workOrderCost:disciplines.empty', 'No disciplines yet')}</span>
-        {canCreate && <Button variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
+        {canCreate && <Button disabled={drafts.saving} variant="outline" size="sm" onClick={() => setForm({ mode: 'create' })}>{t('workOrderCost:disciplines.add', 'Add discipline')}</Button>}
       </div>
     ) : (
       <Table containerClassName="contents" className="w-full text-sm">
@@ -96,12 +110,18 @@ export default function CostDisciplines() {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="border-t border-border">
-              <td className="py-2 pr-4 font-medium">{row.code}</td>
+              <td className="py-2 pr-4 font-medium">{row.code}
+                {drafts.changes.has(row.id) && <span className="block text-control text-muted-foreground">
+                  {drafts.changes.get(row.id)?.kind === 'archive' ? t('administration:pageSave.pendingArchive', 'Will be archived') : t('administration:pageSave.changed', 'Changed')}
+                </span>}
+                {drafts.changes.get(row.id)?.error && <span role="alert" className="block text-destructive-text">{drafts.changes.get(row.id)?.error}</span>}
+              </td>
               <td className="py-2 pr-4">{row.name}</td>
               {(canEdit || canArchive) && <td className="py-2 text-right">
                 <div className="flex justify-end gap-1.5">
-                  {canEdit && <Button variant="ghost" size="sm" aria-label={t('workOrderCost:disciplines.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrderCost:disciplines.edit', 'Edit')}</Button>}
-                  {canArchive && <Button variant="ghost" size="sm" aria-label={t('workOrderCost:disciplines.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrderCost:disciplines.archive', 'Archive')}</Button>}
+                  {drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost" size="sm" onClick={() => drafts.remove(row.id)}>{t('administration:pageSave.reset', 'Reset')}</Button>}
+                  {canEdit && drafts.changes.get(row.id)?.kind !== 'archive' && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrderCost:disciplines.editLabel', 'Edit {{name}}', { name: row.name })} onClick={() => setForm({ mode: 'edit', row })}>{t('workOrderCost:disciplines.edit', 'Edit')}</Button>}
+                  {canArchive && !drafts.changes.has(row.id) && <Button disabled={drafts.saving} variant="ghost"  size="sm" aria-label={t('workOrderCost:disciplines.archiveLabel', 'Archive {{name}}', { name: row.name })} onClick={() => setArchiveFor(row)}>{t('workOrderCost:disciplines.archive', 'Archive')}</Button>}
                 </div>
               </td>}
             </tr>
@@ -114,6 +134,11 @@ export default function CostDisciplines() {
     {form && <DisciplineForm target={form} pending={save.isPending} refusals={refusals}
       onClose={() => setForm(null)}
       onSave={async (input) => {
+        if (drafts.deferred) {
+          drafts.edit(form, input);
+          setForm(null);
+          return;
+        }
         await save.mutateAsync({ target: form, input });
         toast(t('workOrderCost:disciplines.saved', 'Discipline saved'), input.name, 'success');
         setForm(null);

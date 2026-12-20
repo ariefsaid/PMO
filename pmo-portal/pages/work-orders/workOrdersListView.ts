@@ -41,6 +41,8 @@ export const LATE_VIEW = 'late';
 export const OVER_VIEW = 'over';
 /** No view chosen: every row the reader may see. */
 export const ALL_VIEW = '';
+// The chip builder reserves an empty value for an unfinished rule.
+export const ALL_STATUS_OPTION = 'all';
 
 /** The URL parameters this list owns (`q` is the search). */
 export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo'] as const;
@@ -110,11 +112,15 @@ export function workOrderFilterDefs(
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
+    statusOptions?: readonly { value: string; label: string; count?: number }[];
     orders?: readonly [string, string][];
     showOrder?: boolean;
   },
 ): ListFilterDef[] {
   return [
+    ...(options.statusOptions ? [{ key: 'status', label: t('common:projects.columns.status', 'Status'), kind: 'select' as const, options: options.statusOptions.map(({ value, label, count }) => ({
+      value: value || ALL_STATUS_OPTION, label: count == null ? label : `${label} ${count}`,
+    })) }] : []),
     ...(options.showProject && options.projects.length > 1
       ? [{
         key: 'project',
@@ -145,6 +151,7 @@ export function workOrderFilterDefs(
 /** The chips' values for the filters in force. */
 export function workOrderFilterValues(state: WorkOrderListViewState): ListFilterValues {
   const values: ListFilterValues = {};
+  if (state.status) values.status = state.status;
   if (state.project) values.project = state.project;
   if (state.discipline) values.discipline = state.discipline;
   if (state.wo) values.wo = state.wo;
@@ -202,6 +209,7 @@ export function workOrderSummaryConfig(
   options: {
     canBilling: boolean;
     costShown: boolean;
+    exceptionTone?: boolean;
     exceptionPending?: boolean;
     costPending?: boolean;
     exceptionError?: boolean;
@@ -240,6 +248,7 @@ export function workOrderSummaryConfig(
     const error = figure.key === 'late' ? options.exceptionError : options.costError;
     return {
       key: figure.key,
+      tone: options.exceptionTone && !pending && !error && figure.value > 0 ? 'destructive' as const : 'default' as const,
       label: figure.label,
       value: pending ? '…' : error ? undefined : figure.value,
       error: Boolean(error),
@@ -290,6 +299,7 @@ export function workOrderSortValue(row: DashboardRow, key: string): string | num
       const variance = planVariance(row.cost.plan, row.cost.direct);
       return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
     }
+    case 'budget': return unitsOrNull(row.cost?.plan);
     case 'value': return row.billing?.orderNet ?? null;
     case 'billed': return row.billing?.invoiced ?? null;
     case 'missing': return row.openSteps + row.late;

@@ -75,6 +75,25 @@ beforeEach(() => {
 });
 
 describe('StockReorder', () => {
+  it('filters the reorder worklist, pages forward and back, and opens a purchase request', async () => {
+    reorder.worklist.mockResolvedValue(Array.from({ length: 51 }, (_, i) => ({ ...rowBelow, itemId: `item-${i}`, itemCode: `J-${String(i).padStart(2, '0')}`, itemName: `Journey item ${String(i).padStart(2, '0')}` })));
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('searchbox', { name: 'Item' }), 'Journey');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('row', { name: /Journey item 50/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Request purchase for J-00' }));
+    expect(await screen.findByText('new purchase')).toBeInTheDocument();
+  });
+  it('shows the matching and total counts in the toolbar after a search', async () => {
+    reorder.worklist.mockResolvedValue([rowBelow, { ...rowBelow, itemId: 'i2', itemCode: 'PIPE', itemName: 'Pipe' }]);
+    renderPage();
+    const search = await screen.findByRole('searchbox', { name: 'Item' });
+    await userEvent.type(search, 'Cable');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('row', { name: /Cable 4mm/ })).toBeInTheDocument();
+  });
   it('C10 StockReorder.tsx:32-40: refresh restores both selectors and reads the selected pair', async () => {
     renderPage('Project Manager', null, '/reorder?keep=preserve&item=i1&warehouse=w1');
     await waitFor(() => expect(reorder.suggestion).toHaveBeenCalledWith('w1', 'i1'));

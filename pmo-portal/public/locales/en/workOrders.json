@@ -523,9 +523,12 @@
       "cost": "Direct cost",
       "billed": "Billed",
       "end": "End",
-      "costBasis": "Budget / overrun"
+      "costBasis": "Budget / overrun",
+      "budgetVariance": "Budget variance",
+      "budget": "Budget"
     },
     "costOver": "Over budget by {{amount}}",
+    "costRemaining": "Remaining {{amount}}",
     "costBudget": "Budget {{amount}}",
     "cannotTotal": "Can't total",
     "ofOrder": "of {{amount}}",
@@ -544,11 +547,15 @@
     },
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",
+    "phoneSort": "Sort work orders",
+    "phoneWorstFirst": "Late first",
+    "phoneUnsorted": "Original order",
     "searchShort": "Search",
     "workInHand": "Work in hand",
     "group": {
       "label": "Group by"
-    }
+    },
+    "openFullPage": "Open full page"
   },
   "pageIndex": {
     "label": "Sections of this $t(common:terms.clientWorkOrder)",

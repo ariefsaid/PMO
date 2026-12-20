@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 /**
@@ -53,9 +53,12 @@ const journal = (over: Record<string, unknown> = {}) => ({
   held_reason: null, return_reason: null, reverses_journal_id: null, total: '25000.00', ...over,
 });
 
+const LocationProbe = () => <output data-testid="location">{useLocation().search}</output>;
+
 const mount = () => render(
   <MemoryRouter>
     <ToastProvider>
+      <LocationProbe />
       <JournalsPage />
     </ToastProvider>
   </MemoryRouter>,
@@ -91,6 +94,8 @@ describe('a Finance Officer runs the journals list', () => {
     mount();
     expect(await screen.findByText('Bank fee November')).toBeInTheDocument();
     expect(screen.getByText('Payroll run November')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-toolbar')).getByTestId('list-page-count')).toHaveTextContent('2 journals');
+    expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Search journals'), 'payroll');
     expect(screen.queryByText('Bank fee November')).not.toBeInTheDocument();
@@ -100,6 +105,15 @@ describe('a Finance Officer runs the journals list', () => {
     const from = screen.getByLabelText('From');
     fireEvent.change(from, { target: { value: '2026-11-05' } });
     await waitFor(() => expect(h.listArgs.at(-1)).toEqual(['2026-11-05', '2026-11-30']));
+  });
+
+  it('groups journals and opens the chosen record', async () => {
+    mount();
+    await screen.findByText('Bank fee November');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /group by/i }), 'status');
+    expect(within(screen.getByRole('table')).getByRole('button', { name: /submitted/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open Bank fee November' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('open=j1');
   });
 
   it('pages a long month without removing records from the export', async () => {

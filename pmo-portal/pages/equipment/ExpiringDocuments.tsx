@@ -104,6 +104,7 @@ const ExpiringDocumentsPage: React.FC = () => {
 
   return (
     <ListPage title={t('equipment:expiry.title', 'Expiring documents')} count={isPending || isError ? undefined : rows.length}
+      toolbarCount={isPending || isError ? undefined : t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: allRows.length })}
       filterBuilder={<ListFilterChips defs={filterDefs} values={{ kind }} onChange={(next) => setParams((current) => {
         const updated = new URLSearchParams(current);
         if (next.kind) updated.set('kind', next.kind); else updated.delete('kind');

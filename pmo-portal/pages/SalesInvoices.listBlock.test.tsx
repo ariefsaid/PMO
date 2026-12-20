@@ -48,6 +48,7 @@ vi.mock('@/src/auth/useAuth', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
+vi.mock('./sales-invoices/SalesInvoiceEvidence', () => ({ SalesInvoiceEvidenceWithPayments: () => <p>Invoice evidence</p> }));
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/hooks/useOdooPurchase', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useOdooUnreachable: () => ({ unreachable: false, lastOkAt: null }) }));
 vi.mock('@/src/hooks/useOdooRevenue', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useOdooRevenueCommandsForInvoices: () => ({ data: [] }) }));
@@ -110,6 +111,11 @@ beforeEach(() => {
 });
 
 describe('a Billing Officer runs the invoices list', () => {
+  it('shows matching and total invoices in the toolbar', async () => {
+    mount('/sales-invoices', true);
+    await userEvent.type(screen.getByLabelText('Search sales invoices'), 'acme');
+    await waitFor(() => expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2'));
+  });
   it('finds an invoice and shows only what is still unpaid', async () => {
     mount();
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
@@ -129,11 +135,15 @@ describe('a Billing Officer runs the invoices list', () => {
     h.list.data = Array.from({ length: 51 }, (_, i) => invoice({ id: `inv-${i}`, si_number: `INV-${String(i).padStart(2, '0')}`, customer_name: `Customer ${String(i).padStart(2, '0')}` }));
     mount('/sales-invoices', true);
     expect((await screen.findAllByText('Customer 00')).length).toBeGreaterThan(0);
+    await userEvent.type(screen.getByLabelText('Search sales invoices'), 'Customer');
     expect(screen.queryByText('Customer 50')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(screen.getByText('Customer 50')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Select INV-50/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open INV-00' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', expect.stringContaining('open=inv-0'));
   });
 
   it('exports the rows on screen', async () => {

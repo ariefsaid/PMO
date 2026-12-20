@@ -34,6 +34,7 @@ test('JOB-H2 the HR Officer records papers and medical for a person: two items D
 
     await hr.signIn(page);
     await page.goto('/clearance');
+    await expect(page.getByTestId('list-page-header').getByRole('heading', { name: 'Clearance' })).toBeVisible();
     await page.getByRole('link', { name: new RegExp(`${run} person`) }).click();
     await expect(page.getByRole('heading', { name: 'Cleared-for-site checklist' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Not cleared').first()).toBeVisible();

@@ -19,6 +19,7 @@ import {
 } from '@/src/hooks/useEquipmentAvailability';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
+import { useExpiringDocuments } from '@/src/hooks/useDocumentExpiry';
 import { useEquipmentTargetValues } from '@/src/hooks/useEquipmentTargets';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
@@ -49,9 +50,19 @@ function ProofUpload({ code, onFile }: { code: string; onFile: (file: File | und
   </span>;
 }
 
+function ExpiringAttention() {
+  const { t } = useTranslation();
+  const documents = useExpiringDocuments();
+  if (documents.isError) return <p role="alert">{t('equipment:expiry.error', "Couldn't load expiring documents")} <Button onClick={() => void documents.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p>;
+  if (!documents.data) return <p>{t('equipment:home.expiringUnknown', 'Expiring documents: — Unknown')}</p>;
+  const count = documents.data.filter((d) => d.subject_kind === 'equipment').length;
+  return <Link to="/expiring-documents?kind=equipment">{t('equipment:home.expiringCount', 'Expiring equipment documents: {{count}}', { count })}</Link>;
+}
+
 type Props = {
   rows: EquipmentAssetRow[];
   embedded?: boolean;
+  partial?: boolean;
   /** The status date is fixed to today unless the screen lets the person pick a day. */
   allowDate?: boolean;
   /** The parent already owns the server page and its footer. */
@@ -66,7 +77,7 @@ type Props = {
  * The machines and their status for a day, with a status, a note and the proof photo set in ONE step (camera first on a
  * phone). Used by the Equipment home and by Availability. UX only: `set_equipment_status_bulk` and the proof RPC enforce.
  */
-export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, allowDate = false, externallyPaged = false, onDirtyChange, onProblem, footer }) => {
+export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, partial = false, allowDate = false, externallyPaged = false, onDirtyChange, onProblem, footer }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const may = usePermission();
@@ -82,6 +93,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [draft, setDraft] = useState<Record<string, EquipmentStatus>>({});
   const [uploadedProofs, setUploadedProofs] = useState<Set<string>>(() => new Set());
+  const [showReady, setShowReady] = useState(false);
   const [justBroken, setJustBroken] = useState<string[]>([]);
   const ids = rows.map((a) => a.id);
   // One read: each machine's latest status on or before the day. A status set ON the day is that latest row (one per machine
@@ -147,9 +159,16 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
     } catch (err) { onProblem(classifyMutationError(err).headline); }
   };
 
-  if (latest.isError) return <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')}</p>;
-  const priority = (a: EquipmentAssetRow) => flagged.has(a.id) ? 2 : isDownStatus(todays.get(a.id) ?? lastStatus.get(a.id) ?? 'ready') ? 1 : 0;
-  const orderedRows = [...rows].sort((a, b) => priority(b) - priority(a));
+  const priority = (a: EquipmentAssetRow) => {
+    const status = lastStatus.get(a.id);
+    if (flagged.has(a.id) || (status && isDownStatus(status))) return 0;
+    if (!status) return 1;
+    if (status === 'standby') return 2;
+    return 3;
+  };
+  const readyRows = rows.filter((a) => lastStatus.get(a.id) === 'ready' && !flagged.has(a.id));
+  const orderedRows = [...rows].filter((a) => !embedded || showReady || !readyRows.includes(a) || Boolean(draft[a.id]))
+    .sort((a, b) => priority(a) - priority(b));
   const canSet = may('create', 'equipmentAvailability', writeCtx);
   const proven = (a: EquipmentAssetRow) => uploadedProofs.has(`${a.id}:${statusDate}`) || (!proofStates.isFetching && provenAssets.has(a.id));
   const columns: Column<EquipmentAssetRow>[] = [
@@ -199,8 +218,19 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
         </div>;
       } }] : []),
   ];
+  const missingProof = rows.filter((a) => {
+    const saved = todays.get(a.id);
+    return saved && isDownStatus(saved) && !proven(a);
+  }).length;
   return (
-    <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
+    <>
+    {embedded && <section className="space-y-2 p-3" aria-labelledby="equipment-attention-heading">
+      <h2 id="equipment-attention-heading" className="font-semibold">{t('equipment:home.attention', 'Needs attention')}</h2>
+      <p>{t('equipment:home.downCount', 'Machines down more than {{days}} days: {{displayCount}}', { days: escalationLimit, displayCount: flags.data && !flags.isError ? flagged.size : '—' })} {flags.isError && <Button onClick={() => void flags.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
+      <p>{t('equipment:home.missingProofCount', 'Machines without proof: {{displayCount}}', { displayCount: latest.data && !latest.isError && proofStates.data && !proofStates.isFetching && !proofStates.isError ? `${missingProof}${partial ? '+' : ''}` : '—' })} {proofStates.isError && <Button onClick={() => void proofStates.refetch()}>{t('common:ui.retry', 'Retry')}</Button>}</p>
+      {may('view', 'expiryDocument') && <ExpiringAttention />}
+    </section>}
+    {latest.isError ? <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')} <Button onClick={() => void latest.refetch()}>{t('common:ui.retry', 'Retry')}</Button></p> : !latest.data ? <p>{t('equipment:home.statusUnknown', 'Equipment status: — Unknown')}</p> : <RecordSection headingId="eav-status-h" title={t('equipment:availability.statusHeading', 'Equipment status')} flush footer={footer} className={embedded ? 'rounded-none border-0 bg-transparent shadow-none ring-0' : undefined}
       actions={<>
         {!allowDate && <span className="text-muted-foreground">{formatDay(statusDate)}</span>}
         {canSet && <Button variant="primary" disabled={!statusDate || !dirty || bulk.isPending || proof.isPending} onClick={() => void save()}>
@@ -215,11 +245,13 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, embedded = false, 
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}
         </p>}
       </div>}
+      {embedded && readyRows.length > 0 && <div className="px-[var(--space-content-inset)] pb-3"><Button variant="outline" aria-expanded={showReady} onClick={() => setShowReady((v) => !v)}>{showReady ? t('equipment:home.hideReady', 'Hide ready machines') : t('equipment:home.showReady', 'Show ready machines ({{count}})', { count: readyRows.length })}</Button></div>}
       {externallyPaged
         ? <DataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
           accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />
         : <AutoPagedDataTable<EquipmentAssetRow> embedded rows={orderedRows} columns={columns} rowKey={(a) => a.id} tableId="equipment-status"
           accessibleName={t('equipment:availability.statusHeading', 'Equipment status')} />}
-    </RecordSection>
+    </RecordSection>}
+    </>
   );
 };

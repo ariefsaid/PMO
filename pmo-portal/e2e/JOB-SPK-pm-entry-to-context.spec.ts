@@ -5,6 +5,7 @@
  * its row, and reaches its working areas (material, cost and workforce, documents, tasks and progress, billing) without searching
  * for the SPK again. Goal oracle: the stored row (project, title, area, group) and the areas the person lands on.
  */
+import { addBuilderFilter, builderFilter } from './support/filter-builder';
 import { test, expect } from '@playwright/test';
 import { cleanupAll, need, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
@@ -30,8 +31,8 @@ test('JOB-SPK-pm-entry the PM saves an SPK from the Work orders list, returns to
     await pm.signIn(page);
     await page.goto('/work-orders');
     // The working list: narrowed to the drafts before the PM starts a new one.
-    const pill = page.getByRole('tab', { name: 'Draft', exact: true }).or(page.getByRole('button', { name: 'Draft', exact: true })).first();
-    await pill.click();
+    await addBuilderFilter(page, 'Status', { option: 'Draft' });
+    await expect(page).toHaveURL((url) => url.searchParams.get('status') === 'Draft');
     const listUrl = page.url();
 
     await page.getByTestId('list-page-header').getByRole('button', { name: 'New work order', exact: true }).click();
@@ -53,10 +54,13 @@ test('JOB-SPK-pm-entry the PM saves an SPK from the Work orders list, returns to
     // Back returns to the same narrowed list, which now shows the new SPK; the PM reopens it from its row.
     await page.goBack();
     await expect(page).toHaveURL(listUrl);
-    await expect.poll(async () => (await pill.getAttribute('aria-selected')) ?? (await pill.getAttribute('aria-pressed'))).toBe('true');
+    await expect(builderFilter(page, 'Status', 'Draft')).toBeVisible();
     const row = page.getByRole('row', { name: new RegExp(`${run} site works`) });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByRole('link', { name: new RegExp(`Open .*${run}`) }).click();
+    await row.getByRole('button', { name: new RegExp(`Open .*${run}`) }).click();
+    const fullPage = page.getByRole('dialog').getByRole('link', { name: 'Open full page' });
+    await expect(fullPage).toHaveAttribute('href', `/work-orders/${id}`);
+    await fullPage.click();
     await expect(page).toHaveURL(new RegExp(`/work-orders/${id}$`));
 
     // The working areas of the SPK, reached by the page's own tabs, with no new search.
@@ -68,7 +72,7 @@ test('JOB-SPK-pm-entry the PM saves an SPK from the Work orders list, returns to
 
     // Back from the record returns to the same working list again.
     await page.goto(listUrl);
-    await expect.poll(async () => (await pill.getAttribute('aria-selected')) ?? (await pill.getAttribute('aria-pressed'))).toBe('true');
+    await expect(builderFilter(page, 'Status', 'Draft')).toBeVisible();
     await expect(page.getByRole('row', { name: new RegExp(`${run} site works`) })).toBeVisible({ timeout: 30_000 });
   } finally {
     const { data: orders } = projectId ? await svc.from('work_orders').select('id').eq('project_id', projectId) : { data: [] };

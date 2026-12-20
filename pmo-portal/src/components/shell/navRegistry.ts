@@ -52,12 +52,26 @@ const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRo
 
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
 
+const MATERIAL_REQUEST_SECTION_LABEL = 'Material requests';
+const SETUP_WORKFLOWS_SECTION_LABEL = 'Work order import and opening balances';
+
 /** Administration sections keep their mobile order here; group controls the desktop order. */
 const ADMINISTRATION_ENTRIES = [
   { id: 'users', label: 'Users', labelKey: 'admin.nav.users', group: 'access', audience: 'organization' },
   { id: 'people', label: 'People', labelKey: 'administration:people.navLabel', group: 'access', audience: 'people' },
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
+  { id: 'email-notifications', label: 'Email notifications', labelKey: 'emailNotifications:title', group: 'connections', audience: 'organization' },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
+  { id: 'setup-workflows', label: SETUP_WORKFLOWS_SECTION_LABEL, labelKey: 'administration:setupWorkflows.title', group: 'setup', audience: 'organization' },
+  { id: 'purchase-types', label: 'Purchase types', labelKey: 'administration:adminShell.workLinks.purchaseTypes', group: 'setup', audience: 'organization' },
+  { id: 'material-requests', label: MATERIAL_REQUEST_SECTION_LABEL, labelKey: 'administration:adminShell.workLinks.materialRequests', group: 'setup', audience: 'organization' },
+  { id: 'stock-transfers', label: 'Stock transfers and reservations', labelKey: 'administration:stockTransfers.title', group: 'setup', audience: 'organization' },
+  { id: 'stock-receiving', label: 'Order-based receiving', labelKey: 'administration:stockReceiving.title', group: 'setup', audience: 'organization' },
+  { id: 'leave-phone', label: 'Leave and phone check-in', labelKey: 'administration:peopleSite.leavePhone', group: 'setup', audience: 'organization' },
+  { id: 'site-clearance', label: 'Site clearance', labelKey: 'administration:peopleSite.clearance', group: 'setup', audience: 'organization' },
+  { id: 'quantity-limit', label: 'Quantity change limit', labelKey: 'administration:peopleSite.quantityLimit', group: 'setup', audience: 'organization' },
+  { id: 'equipment-plan', label: 'Monthly equipment plan', labelKey: 'administration:adminShell.workLinks.equipmentPlan', group: 'setup', audience: 'organization' },
+  { id: 'equipment-targets', label: 'Equipment targets', labelKey: 'administration:adminShell.workLinks.equipmentTargets', group: 'setup', audience: 'organization' },
   { id: 'modules', label: 'Modules', labelKey: 'administration:admin.modulesNav', group: 'setup', audience: 'organization' },
   { id: 'accounting', label: 'Accounting setup', labelKey: 'admin.nav.accounting', group: 'setup', audience: 'organization' },
   { id: 'projects', label: 'Project setup', labelKey: 'admin.nav.projects', group: 'setup', audience: 'organization' },

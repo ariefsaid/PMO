@@ -8,6 +8,8 @@ import { useMoneyInputMask } from './useMoneyInputMask';
 export interface NumberFieldProps extends Omit<TextFieldProps, 'code' | 'type'> {
   /** Leading adornment (e.g. "$"). */
   prefix?: string;
+  /** Read-only trailing unit. */
+  suffix?: string;
   /** Group valid money drafts using the active number locale while preserving partial decimals. */
   localeAware?: boolean;
 }
@@ -27,6 +29,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   fullWidth,
   hideLabel,
   prefix,
+  suffix,
   localeAware,
   className,
   ...rest
@@ -44,7 +47,11 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       hideLabel={hideLabel}
     >
       {(ctl) => (
-        <div className="relative">
+        <div className={cn('relative', suffix && [
+          'flex min-w-0 items-center gap-2 rounded-md border bg-card pr-3 focus-within:ring-2 focus-within:ring-ring',
+          error ? 'border-destructive' : 'border-border hover:border-input',
+          rest.disabled && 'bg-secondary',
+        ])}>
           {prefix && (
             <span
               aria-hidden
@@ -56,6 +63,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
           <input
             {...rest}
             {...ctl}
+            aria-describedby={[ctl['aria-describedby'], suffix && `${ctl.id}-suffix`].filter(Boolean).join(' ') || undefined}
             ref={mask.ref}
             name={rest.name ?? ctl.id}
             type="text"
@@ -68,13 +76,15 @@ export const NumberField: React.FC<NumberFieldProps> = ({
               formControlShell,
               'tabular text-right',
               prefix && 'pl-6',
+              suffix && 'min-w-0 flex-1 border-0 bg-transparent pr-0',
               error && formControlInvalid,
               className,
             )}
             // A currency CODE adornment ("IDR") is wider than a single glyph ("$"): reserve room
             // per character so a long value never runs under it (#694).
-            style={prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px`, ...rest.style } : rest.style}
+            style={{ ...(prefix && prefix.length > 1 ? { paddingLeft: `${14 + prefix.length * 8}px` } : {}), ...rest.style }}
           />
+          {suffix && <span id={`${ctl.id}-suffix`} className="pointer-events-none max-w-[45%] break-all py-1 text-control text-muted-foreground">{suffix}</span>}
         </div>
       )}
     </FieldShell>

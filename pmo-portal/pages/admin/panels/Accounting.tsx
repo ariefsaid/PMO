@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
@@ -8,7 +8,7 @@ import { SectionName } from '@/src/components/admin/SectionName';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgTaxDefaultQuery } from '@/src/hooks/useOrgTaxDefault';
-import { settingsGroupLabel } from '../settingsGroups';
+import { settingsGroupForHash, settingsGroupLabel } from '../settingsGroups';
 import OrgTaxDefault from '../OrgTaxDefault';
 import OrgFiscalYearStart from '../OrgFiscalYearStart';
 import OrgWithholdingAccount from '../OrgWithholdingAccount';
@@ -28,6 +28,9 @@ export default function AccountingPanel({ label }: PanelProps) {
   const may = usePermission();
   const afterFirstData = useAfterFirstData();
   const { hash } = useLocation();
+  const activeGroup = settingsGroupForHash('accounting', hash);
+  const [laterStarted, setLaterStarted] = useState(Boolean(hash || afterFirstData));
+  useEffect(() => { if (hash || afterFirstData) setLaterStarted(true); }, [hash, afterFirstData]);
   // The first section is ready when the tax default is read (same key as OrgTaxDefault, no new request).
   // Marking it lets the shell gate open without waiting for the ERP chart read further down.
   const taxDefault = useOrgTaxDefaultQuery();
@@ -39,6 +42,7 @@ export default function AccountingPanel({ label }: PanelProps) {
       <SettingsGroups>
         <AdminSection
           id="accounting-tax"
+          hidden={activeGroup !== 'accounting-tax'}
           title={settingsGroupLabel(t, 'accounting-tax')}
           note={may('manage', 'orgAccounting') ? undefined : t('administration:admin.taxDefault.adminOnly', 'Only an Admin can change this.')}
         >
@@ -48,8 +52,7 @@ export default function AccountingPanel({ label }: PanelProps) {
           <SettingSlot split><OrgVendorTaxAccounts /></SettingSlot>
           <SettingSlot split><OrgDownPaymentItem /></SettingSlot>
         </AdminSection>
-        {/* Let the section's outer Suspense wait for hash targets before its focus effect runs. */}
-        {hash ? <AccountingLater /> : afterFirstData && <Suspense fallback={null}><AccountingLater /></Suspense>}
+        <Suspense fallback={null}>{(laterStarted || hash || afterFirstData) && <AccountingLater activeGroup={activeGroup} />}</Suspense>
       </SettingsGroups>
       </AdminReadOnlyScope>
     </div>

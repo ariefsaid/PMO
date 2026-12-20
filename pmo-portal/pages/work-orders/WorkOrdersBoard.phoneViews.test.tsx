@@ -45,14 +45,16 @@ const LocationProbe = () => {
 };
 
 describe('SPK status views on a phone', () => {
-  it('shows every view in one dropdown with its count, and picking Cancelled writes status=Cancelled', async () => {
+  it('shows every view in one Status filter with its count, and picking Cancelled writes status=Cancelled', async () => {
     h.rows = [row('wo-1', 'Draft'), row('wo-2', 'Issued'), row('wo-3', 'Cancelled')];
     render(<MemoryRouter initialEntries={['/work-orders']}><ToastProvider><LocationProbe /><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
-    const views = screen.getByRole('combobox', { name: 'Filter by status' });
-    expect(screen.queryByRole('tab', { name: 'Cancelled' })).not.toBeInTheDocument();
-    expect(views).toHaveDisplayValue('All 3');
-    await userEvent.selectOptions(views, 'Cancelled');
+    await userEvent.click(screen.getByRole('button', { name: /Options/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Status' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'is' }));
+    expect(await screen.findByRole('option', { name: 'All 3' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Cancelled 1' }));
     expect(screen.getByTestId('route-search').textContent).toContain('status=Cancelled');
-    expect(views).toHaveDisplayValue('Cancelled 1');
+    expect(screen.getByTestId('work-orders-filter-chips')).toHaveTextContent('Cancelled 1');
   });
 });
