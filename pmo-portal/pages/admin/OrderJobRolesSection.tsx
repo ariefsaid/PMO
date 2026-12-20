@@ -42,7 +42,8 @@ export default function OrderJobRolesSection() {
   const [pick, setPick] = useState('');
   const [error, setError] = useState<string | null>(null);
   const dirty = remoteDraft.dirty;
-  const current = useMemo(() => (dirty ? keys : query.data) ?? ['buyer'], [dirty, keys, query.data]);
+  const visibleKeys = canManage && dirty ? keys : query.data;
+  const current = useMemo(() => visibleKeys ?? ['buyer'], [visibleKeys]);
   const options = useMemo(() => allOptions.filter((o) => !current.includes(o.value)), [allOptions, current]);
   // A control that cannot be used says why: not an Admin, or built-in roles are off.
   const addBlocked = !canManage
@@ -79,6 +80,7 @@ export default function OrderJobRolesSection() {
         {t('orderRoles.subline', 'Admin, Executive, Project Manager and Finance can always order. Name built-in roles whose holders may also raise and send purchase orders, for approved purchases only.')}
       </p>
       <div className="mt-4 max-w-xl space-y-3">
+        {shared && (dirty || Boolean(pick)) && (!canManage || query.isError || query.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {query.isError ? (
           <ListState variant="error" title={t('orderRoles.loadError', 'Couldn’t load who can order purchases')} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
@@ -86,7 +88,7 @@ export default function OrderJobRolesSection() {
         ) : (
           <>
             {remoteDraft.remoteChanged && <div role="status"><p>{t('common:uxs11.downPaymentRemoteChanged', 'The saved item changed. Your edit is kept; reload the saved value to discard it.')}</p><Button variant="outline" size="sm" disabled={busy} onClick={reset}>{t('common:uxs11.reloadSaved', 'Reload saved values')}</Button></div>}
-            {(dirty ? keys : query.data) === null && <p className="text-control text-muted-foreground">{t('orderRoles.usingDefault', 'The default is Buyer. You can change this list or reset it later.')}</p>}
+            {visibleKeys === null && <p className="text-control text-muted-foreground">{t('orderRoles.usingDefault', 'The default is Buyer. You can change this list or reset it later.')}</p>}
             {current.length === 0 ? (
               <p className="text-control text-muted-foreground">{t('orderRoles.none', 'No built-in role is named, so only the access levels above can order.')}</p>
             ) : (

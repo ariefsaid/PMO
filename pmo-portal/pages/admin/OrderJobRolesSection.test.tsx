@@ -134,3 +134,20 @@ it('stages the Buyer default separately from an explicit empty list and blocks r
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(h.set).toHaveBeenCalledExactlyOnceWith(null));
 });
+
+it('holds a role draft and displays saved roles when permission is lost', async () => {
+  const client = new QueryClient();
+  const tree = () => <MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <OrderJobRolesSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>;
+  const view = render(tree());
+  await screen.findByText(/No built-in role is named/);
+  await userEvent.selectOptions(screen.getByLabelText('Add a built-in role'), 'buyer');
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+  h.canManage = false;
+  view.rerender(tree());
+  expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
+  expect(screen.getByText(/No built-in role is named/)).toBeVisible();
+  h.canManage = true; view.rerender(tree());
+  expect(screen.getByText('Buyer')).toBeVisible();
+});

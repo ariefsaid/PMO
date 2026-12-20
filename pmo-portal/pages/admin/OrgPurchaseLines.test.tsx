@@ -111,3 +111,31 @@ it('defers category additions and retirements and resets unfinished edits', asyn
   await waitFor(() => expect(h.save).toHaveBeenCalledWith(null, 'Beta'));
   expect(h.archive).toHaveBeenCalledWith('c1');
 });
+
+it('identifies a held draft if line planning is switched off', async () => {
+  h.canManage = true; h.get.mockResolvedValue(true); h.list.mockResolvedValue([]);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
+    <OrgPurchaseLines /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Category name'), 'Draft{Enter}');
+  client.setQueryData(['org-purchase-line-planning', 'o'], false);
+  expect(await screen.findByText(/unsaved changes are held/i)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});
+
+it('waits for category invalidation before completing a shared save', async () => {
+  h.canManage = true; h.get.mockResolvedValue(true); h.list.mockResolvedValue([]); h.save.mockResolvedValue('c1');
+  const client = new QueryClient();
+  let finish!: () => void;
+  const invalidate = vi.spyOn(client, 'invalidateQueries').mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+  render(<MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
+    <OrgPurchaseLines /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Category name'), 'New{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalled());
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  finish();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument());
+});

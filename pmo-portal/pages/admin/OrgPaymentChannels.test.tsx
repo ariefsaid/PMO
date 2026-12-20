@@ -131,3 +131,34 @@ it('blocks a rename if the channel changed during editing', async () => {
   expect(screen.getByText('Other')).toBeVisible();
   expect(h.save).not.toHaveBeenCalled();
 });
+
+it('trims staged names before displaying and saving them', async () => {
+  h.canManage = true;
+  h.enabled.mockResolvedValue(true); h.list.mockResolvedValue(CHANNELS); h.save.mockClear();
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><SettingsSaveProvider administration>
+    <OrgPaymentChannels /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Channel name'), '  Wire  {Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledWith(null, 'Wire'));
+});
+
+it('stops remaining writes when permission is lost during a save', async () => {
+  h.canManage = true; h.enabled.mockResolvedValue(true); h.list.mockResolvedValue(CHANNELS);
+  let finish!: () => void;
+  h.save.mockReset().mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  const client = new QueryClient();
+  const tree = () => <MemoryRouter><QueryClientProvider client={client}><SettingsSaveProvider administration>
+    <OrgPaymentChannels /><SettingsSaveAction />
+  </SettingsSaveProvider></QueryClientProvider></MemoryRouter>;
+  const view = render(tree());
+  const input = await screen.findByLabelText('Channel name');
+  await userEvent.type(input, 'First{Enter}Second{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+  h.canManage = false; view.rerender(tree());
+  finish();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled());
+  expect(h.save).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
+});

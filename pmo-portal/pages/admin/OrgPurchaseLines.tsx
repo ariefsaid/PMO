@@ -39,11 +39,11 @@ export default function OrgPurchaseLines() {
 
   const save = useMutation({
     mutationFn: (v: { id: string | null; name: string }) => savePurchaseLineCategory(v.id, v.name),
-    onSuccess: () => { setNewName(''); setRenaming(null); void qc.invalidateQueries({ queryKey: categoriesKey }); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: categoriesKey }),
   });
   const retire = useMutation({
     mutationFn: (id: string) => archivePurchaseLineCategory(id),
-    onSuccess: () => { setRetiring(null); void qc.invalidateQueries({ queryKey: categoriesKey }); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: categoriesKey }),
   });
   const drafts = useNamedListDrafts({
     rows: (categories.data ?? []).map(row => ({ ...row, archived: Boolean(row.archived_at) })),
@@ -62,6 +62,7 @@ export default function OrgPurchaseLines() {
     <section aria-labelledby="line-planning-heading">
       <h2 id="line-planning-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">{t('linePlanning.heading', 'Line planning')}</h2>
       <div className="mt-3 max-w-md space-y-3">
+        {drafts.shared && drafts.dirty && (!canManage || planning.data !== true || planning.isError || categories.isError || categories.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {planning.isError ? <ListState variant="error" title={t('linePlanning.loadError', 'Couldn’t load line planning')} onRetry={() => void planning.refetch()} />
           : planning.isPending ? <ListState variant="loading" rows={2} />
           : (
@@ -84,7 +85,7 @@ export default function OrgPurchaseLines() {
                                 </div>
                                 <Button size="sm" variant="primary" disabled={busy || !renaming.name.trim()} onClick={() => {
                                   if (drafts.shared) { drafts.stage(renaming.name, { id: c.id, name: renaming.original, archived: false }); setRenaming(null); }
-                                  else save.mutate({ id: c.id, name: renaming.name });
+                                  else save.mutate({ id: c.id, name: renaming.name }, { onSuccess: () => setRenaming(null) });
                                 }}>{drafts.shared ? t('administration:listChange.apply', 'Apply name') : t('linePlanning.save', 'Save')}</Button>
                                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRenaming(null)}>{t('administration:listChange.cancel', 'Cancel')}</Button>
                               </>
@@ -104,7 +105,7 @@ export default function OrgPurchaseLines() {
                       </ul>
                     )}
                   {canManage && (
-                    <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (categories.isPending || categories.isError) return; if (drafts.shared) { drafts.stage(newName); setNewName(''); return; } if (newName.trim()) save.mutate({ id: null, name: newName }); }}>
+                    <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (categories.isPending || categories.isError) return; if (drafts.shared) { drafts.stage(newName); setNewName(''); return; } if (newName.trim()) save.mutate({ id: null, name: newName }, { onSuccess: () => setNewName('') }); }}>
                       <div className="min-w-0 flex-1">
                         <TextField label={t('linePlanning.categoryName', 'Category name')} value={newName} onChange={setNewName} maxLength={60} fullWidth />
                       </div>
@@ -126,7 +127,7 @@ export default function OrgPurchaseLines() {
         confirmLabel={t('linePlanning.retireConfirm', 'Retire category')}
         tone="destructive"
         loading={retire.isPending}
-        onConfirm={() => { if (retiring && drafts.shared) { drafts.stage(retiring.name, { ...retiring, archived: false }, true); setRetiring(null); } else if (retiring) retire.mutate(retiring.id); }}
+        onConfirm={() => { if (retiring && drafts.shared) { drafts.stage(retiring.name, { ...retiring, archived: false }, true); setRetiring(null); } else if (retiring) retire.mutate(retiring.id, { onSuccess: () => setRetiring(null) }); }}
         onCancel={() => setRetiring(null)}
       />
     </section>

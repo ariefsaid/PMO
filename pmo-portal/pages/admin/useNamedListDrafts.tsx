@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -25,6 +25,8 @@ export function useNamedListDrafts(options: {
   const stale = (item: Change) => item.original && !options.rows.some(row =>
     row.id === item.original?.id && row.name === item.original.name && row.archived === item.original.archived);
   const count = pending.length + Number(options.editing);
+  const ready = useRef(options.ready);
+  useLayoutEffect(() => { ready.current = options.ready; return () => { ready.current = false; }; }, [options.ready]);
   const invalid = !options.ready || options.editing || pending.some(stale);
   useSettingsSaveEntry(count ? {
     dirty: true, count, invalid,
@@ -33,6 +35,7 @@ export function useNamedListDrafts(options: {
       if (invalid) return;
       let failed = false;
       for (const item of pending) {
+        if (!ready.current) throw new Error('List update interrupted');
         try {
           if (item.original && item.archived !== undefined) await options.archive(item.original.id, item.archived);
           else await options.write({ id: item.original?.id ?? null, name: item.name });
@@ -49,9 +52,11 @@ export function useNamedListDrafts(options: {
   return {
     shared: Boolean(section),
     saving: Boolean(section?.saving),
+    dirty: count > 0,
     staged,
     stage(name: string, original?: Row, archived?: boolean) {
-      if (!options.ready || section?.saving || !name.trim() || (original && staged(original.id))) return;
+      name = name.trim();
+      if (!options.ready || section?.saving || !name || (original && staged(original.id))) return;
       if (original && original.name === name && archived === undefined) return;
       const key = String(++sequence.current);
       setPending(items => [...items, { key, name, original, archived }]);

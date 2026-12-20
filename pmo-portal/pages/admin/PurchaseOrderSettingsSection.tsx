@@ -82,6 +82,8 @@ export default function PurchaseOrderSettingsSection() {
     setBaseline(baseline ?? savedLists);
   };
 
+  const visibleCollectors = canManage ? authorisedCollectors : (query.data?.authorisedCollectors ?? []);
+  const visibleBlocks = canManage ? signatureBlocks : (query.data?.signatureBlocks ?? []);
   const editing = Boolean(newCollector || newBlock);
   const invalid = !query.data || !canManage || query.isError || changed || editing;
   const reset = () => { setNewBlock(''); setNewCollector(''); setBaseline(undefined); setError(null); };
@@ -125,6 +127,7 @@ export default function PurchaseOrderSettingsSection() {
       </p>
 
       <div className="mt-4 max-w-xl space-y-6">
+        {shared && (isDirty || editing) && (!canManage || query.isError || query.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {query.isError ? (
           <ListState
             variant="error"
@@ -149,13 +152,13 @@ export default function PurchaseOrderSettingsSection() {
                 </p>
               </div>
 
-              {authorisedCollectors.length === 0 ? (
+              {visibleCollectors.length === 0 ? (
                 <p className="text-control text-muted-foreground">
                   {t('procurement:poSettings.noCollectors', 'No named collectors configured (open collection line).')}
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {authorisedCollectors.map((collector) => (
+                  {visibleCollectors.map((collector) => (
                     <li
                       key={collector}
                       className="flex min-h-11 items-center justify-between py-1.5 text-control"
@@ -219,13 +222,13 @@ export default function PurchaseOrderSettingsSection() {
                 </p>
               </div>
 
-              {signatureBlocks.length === 0 ? (
+              {visibleBlocks.length === 0 ? (
                 <p className="text-control text-muted-foreground">
                   {t('procurement:poSettings.noSignatureBlocks', 'No signature blocks configured.')}
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {signatureBlocks.map((block) => (
+                  {visibleBlocks.map((block) => (
                     <li
                       key={block}
                       className="flex min-h-11 items-center justify-between py-1.5 text-control"

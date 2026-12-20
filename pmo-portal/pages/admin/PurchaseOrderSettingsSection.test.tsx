@@ -211,3 +211,17 @@ it('blocks standalone printing changes after a conflicting refresh and offers re
   expect(screen.queryByText('Checked')).toBeNull();
   expect(h.setSettings).not.toHaveBeenCalled();
 });
+
+it('shows saved print lists and holds drafts when permission is lost', async () => {
+  h.canManage = true; h.getSettings.mockResolvedValue(DEFAULT_SETTINGS);
+  const client = new QueryClient();
+  const tree = () => <MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration>
+    <PurchaseOrderSettingsSection /><SettingsSaveAction />
+  </SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>;
+  const view = render(tree());
+  await userEvent.type(await screen.findByLabelText(/new signature block/i), 'Draft block{Enter}');
+  h.canManage = false; view.rerender(tree());
+  expect(screen.getByText(/unsaved changes are held/i)).toBeVisible();
+  expect(screen.queryByText('Draft block')).not.toBeInTheDocument();
+  expect(screen.getByText('Prepared by')).toBeVisible();
+});

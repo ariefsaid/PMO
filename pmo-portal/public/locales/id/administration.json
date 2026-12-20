@@ -1,4 +1,5 @@
 {
+  "purchaseDraftHeld": "Perubahan yang belum disimpan disimpan sementara hingga pengaturan ini tersedia lagi atau Anda mengatur ulang.",
   "printSettingsConflict": "Pengaturan cetak pesanan pembelian berubah. Atur ulang untuk meninjau nilai terbaru.",
   "listChange": {
     "archive": "Arsipkan",

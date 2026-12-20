@@ -43,6 +43,7 @@ export default function OrgPaymentChannels() {
       <h2 id="payment-channels-heading" tabIndex={-1} className="scroll-mt-4 text-group font-semibold">{t('procurement:paymentChannel.heading', 'Payment channels')}</h2>
       <div className="mt-3 max-w-md">
         <p className="mb-2 text-control text-muted-foreground">{t('procurement:paymentChannel.intro', 'Record how each purchase request will be paid. Edit the list of channels here.')}</p>
+        {drafts.shared && drafts.dirty && (!canManage || !on || onQuery.isError || list.isError || list.isPending) && <p role="status">{t('administration:purchaseDraftHeld', 'Unsaved changes are held until this setting is available again, or you reset them.')}</p>}
         {onQuery.isPending && <ListState variant="loading" rows={2} />}
         {!canManage && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('procurement:paymentChannel.onlyAdmin', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {on && (list.isError ? <ListState variant="error" title={t('procurement:paymentChannel.loadError', 'Couldn’t load payment channels')} onRetry={() => void list.refetch()} />
