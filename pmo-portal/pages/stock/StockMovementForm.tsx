@@ -325,7 +325,7 @@ const StockMovementForm: React.FC = () => {
           onSubmit={(e) => {
             e.preventDefault();
             if (kind === 'receive') { if (canSubmit && linesSettled && !create.isPending && !receiveReason) askToPost(); }
-            else if (linesSettled) askToPost();
+            else if (canSubmit && linesSettled && !create.isPending && !movementReason) askToPost();
           }}
           noValidate
           className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
@@ -484,7 +484,7 @@ const StockMovementForm: React.FC = () => {
               onCancel={() => guardLeave(() => navigate('/stock/documents'))}
             />
           ) : (
-            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
+            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
         </form>
       )}

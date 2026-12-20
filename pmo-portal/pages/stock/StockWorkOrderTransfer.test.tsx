@@ -57,6 +57,21 @@ const fill = async (qty: string) => {
 };
 
 describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
+  it('disables moving and links the missing-field reason', () => {
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /Move to the other work order/ });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+  });
+  it('shows a disabled bar in view-as without exposing the form', () => {
+    h.real = 'Admin'; h.role = 'Engineer';
+    renderPage();
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: /Move to the other work order/ })).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
+    expect(screen.queryByLabelText(/Project/)).not.toBeInTheDocument();
+  });
   it('offers a retry when transfer settings fail', async () => {
     h.settingsError = true;
     renderPage();
@@ -179,8 +194,9 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     h.settings = { handoverScope: 'transfers_and_issues', proofTiming: 'before_posting' };
     renderPage();
     await fill('2');
-    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
-    expect(await screen.findByText('Attach the signed paper before posting this move.')).toBeInTheDocument();
+    const primary = screen.getByRole('button', { name: 'Move to the other work order' });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription('Attach the signed paper first');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(h.postWithProof).not.toHaveBeenCalled();
     expect(h.post).not.toHaveBeenCalled();

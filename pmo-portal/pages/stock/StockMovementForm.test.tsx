@@ -91,6 +91,17 @@ async function fillIssue(qty = '5', search = 'cem', option: RegExp = /CEM - Ceme
 }
 
 describe('StockMovementForm', () => {
+  it.each(['issue', 'return', 'transfer'])('disables %s posting and links its missing-field reason while preserving draft', async (kind) => {
+    renderForm(kind);
+    await pickOption(await screen.findByLabelText(kind === 'transfer' ? /^From warehouse/ : /^Warehouse/), /SITE-A/);
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: /^Post/ });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+    if (kind === 'transfer') expect(within(bar).getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    fireEvent.submit(screen.getByTestId('stock-movement-form'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
   it('keeps an actionable bar when no warehouse is available', async () => {
     master.listKeepers.mockResolvedValue([]);
     renderForm('issue');

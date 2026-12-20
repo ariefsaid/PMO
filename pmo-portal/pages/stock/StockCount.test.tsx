@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -98,6 +98,37 @@ beforeEach(() => {
 });
 
 describe('StockCount', () => {
+  it('keeps posting enabled for a nonempty invalid count and validates it inline', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), 'abc');
+    const post = screen.getByRole('button', { name: 'Post count' });
+    expect(post).toBeEnabled();
+    expect(screen.queryByText(/Another person must post this/)).not.toBeInTheDocument();
+    await userEvent.click(post);
+    expect(await screen.findByText('Enter the counted quantity (0 or more, up to 3 decimals).')).toBeInTheDocument();
+    expect(documents.create).not.toHaveBeenCalled();
+  });
+  it('disables posting with a linked reason while keeping draft available', async () => {
+    renderAt('/stock/new/count');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    const bar = screen.getByTestId('form-bar');
+    const post = within(bar).getByRole('button', { name: 'Post count' });
+    expect(post).toBeDisabled();
+    expect(post).toHaveAccessibleDescription(screen.getByTestId('form-bar-reason').textContent ?? '');
+    expect(within(bar).getByRole('button', { name: 'Save draft' })).toBeEnabled();
+  });
+  it('shows disabled posting with view-as guidance', async () => {
+    renderAt('/stock/new/count', 'Admin', 'Engineer');
+    await screen.findByLabelText(/^Warehouse/);
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByRole('button', { name: 'Post count' })).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent(/view/i);
+    fireEvent.submit(screen.getByTestId('stock-count-form'));
+    expect(documents.create).not.toHaveBeenCalled();
+    expect(documents.post).not.toHaveBeenCalled();
+  });
   it('points to retry when the stock balance fails to load', async () => {
     reports.onHand.mockRejectedValue(new Error('offline'));
     renderAt('/stock/new/count');
@@ -214,7 +245,9 @@ describe('StockCount', () => {
     await pickItem('cab', /CAB - Cable 4mm/);
     await userEvent.type(screen.getByLabelText(/^Counted/), '92');
     expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Post count' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post count' })).toBeDisabled();
+    fireEvent.submit(screen.getByTestId('stock-count-form'));
+    expect(documents.create).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText(/^Reason/), 'two rolls damaged');
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
@@ -385,7 +418,7 @@ describe('StockCount', () => {
     master.listKeepers.mockResolvedValue([]);
     renderAt('/stock/new/count');
     expect(await screen.findByText('You keep no warehouse')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post count' })).toBeDisabled();
   });
 
   it('AC-STK-032 error shows a retry, never a fabricated zero', async () => {

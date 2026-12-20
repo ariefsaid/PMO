@@ -12,14 +12,14 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { tableCell } from '@/src/test/tableCell';
 
 const h = vi.hoisted(() => ({
-  purchaser: false, failed: false, flagged: false, requests: [] as ReceiptCount[],
+  purchaser: false, failed: false, flagged: false, viewOnly: false, requests: [] as ReceiptCount[],
   role: 'Engineer' as 'Engineer' | 'Admin',
   receive: vi.fn(), map: vi.fn(), approve: vi.fn(), reverse: vi.fn(), retry: vi.fn(), setEnabled: vi.fn(),
   searchOrders: vi.fn(), orderById: vi.fn(),
 }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' } }) }));
-vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.viewOnly ? 'Admin' : h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/lib/refusals', () => ({ useRefusalLine: () => (e: unknown) => e instanceof Error ? e.message : 'Failed' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-24' }) }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -49,13 +49,21 @@ async function mount(orderId = 'po') {
   return userEvent.setup();
 }
 beforeEach(() => {
-  vi.clearAllMocks(); h.flagged = false; h.purchaser = false; h.failed = false; h.requests = []; h.role = 'Engineer';
+  vi.clearAllMocks(); h.flagged = false; h.viewOnly = false; h.purchaser = false; h.failed = false; h.requests = []; h.role = 'Engineer';
   h.searchOrders.mockReset().mockResolvedValue({ rows: [{ id: 'po', number: 'PO-1', title: 'PO-1' }], hasMore: false });
   h.orderById.mockReset().mockResolvedValue({ id: 'po', number: 'PO-1', title: 'PO-1' });
   h.receive.mockResolvedValue({ id: 'count', status: 'posted', document_id: 'doc' }); h.map.mockResolvedValue(undefined); h.approve.mockResolvedValue(undefined);
   h.setEnabled.mockResolvedValue(undefined);
 });
 describe('receive against order workflow', () => {
+  it('shows a disabled bar with view-as guidance', async () => {
+    h.viewOnly = true;
+    await mount();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: 'Record receipt' });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(/view/i);
+  });
   it('shows the next step in the bar before an order or warehouse is chosen', async () => {
     await mount('');
     const bar = screen.getByTestId('form-bar');

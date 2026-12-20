@@ -177,7 +177,8 @@ export default function OrderReceiving() {
       ? <span className="tabular-nums whitespace-nowrap">{formatQuantity(String(r.line.rejected), getNumberLocale())}<span className="block text-control text-muted-foreground">{r.line.reject_note ?? ''}</span></span> : null },
   ];
   const canRecord = !!warehouse && !!(date || day.day) && Object.values(quantities).some((q) => isPositiveDecimal(normalizeDecimal(q))) && !Object.values(quantities).some((q) => q !== '' && !isPositiveDecimal(normalizeDecimal(q)));
-  const barReason = pending ? t('form.bar.loadDetails')
+  const barReason = viewOnly ? t('form.viewOnly')
+    : pending ? t('form.bar.loadDetails')
     : failure ? t('form.bar.retryDetails')
       : !orderId ? t('form.bar.pickOrder')
         : !warehouse ? t('form.receiveBar.pickWarehouse')
@@ -224,7 +225,7 @@ export default function OrderReceiving() {
 
       </>)}
     </>}
-    {!viewOnly && <FormBar submitLabel={t('receiving.record')} hideCancel onCancel={() => {}} onSubmit={askToRecord} loading={busy} disabled={Boolean(barReason) || !canReceive || !canRecord} reason={barReason} />}
+    <FormBar submitLabel={t('receiving.record')} hideCancel onCancel={() => {}} onSubmit={askToRecord} loading={busy} disabled={Boolean(barReason) || !canReceive || !canRecord} reason={barReason} />
     {!pending && !failure && orderId && !order.isPending && !order.isError && data && data.requests.length > 0 && <section className="space-y-3" aria-label={t('receiving.receipts')}>
           <h2 className="text-base font-semibold">{t('receiving.receipts')}</h2>
           <DataTable<ReceiptRow> rows={receiptRows} columns={receiptColumns} rowKey={(r) => r.key} tableId="order-receiving-receipts" accessibleName={t('receiving.receipts')} embedded cardValuesEnd
