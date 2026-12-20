@@ -107,3 +107,45 @@ test('Admin resets a held withholding account and then saves it', async ({ page 
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Default account' })).toContainText(asset);
 });
+
+test('Finance cannot open accounting setup to edit budget mappings and triggers no writes', async ({ page }) => {
+  ok('seed mapping', await db.from('budget_category_account_map').insert({
+    org_id: orgId, category: 'Materials', erp_account: expenseA, is_push_target: true,
+  }));
+  const finance = await createJobRoleUser(db, orgId, 'finance_manager');
+  const writes: string[] = [];
+  const onRequest = (request: { method(): string; url(): string }) => {
+    const method = request.method();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return;
+    const url = request.url();
+    if (
+      url.includes('/rest/v1/budget_category_account_map')
+      || url.includes('/rest/v1/rpc/write_budget_account_map_if_unchanged')
+      || url.includes('/rest/v1/rpc/set_budget_push_account')
+    ) {
+      writes.push(`${method} ${new URL(url).pathname}`);
+    }
+  };
+  try {
+    await page.route('**/functions/v1/external-items', async route => {
+      await route.fulfill({ json: { source: 'mirror', accounts } });
+    });
+    await finance.signIn(page);
+    page.on('request', onRequest);
+    await page.goto('/administration/accounting#budget-account-map');
+    // Current policy (navRegistry.ts canEnterAdministrationSection) limits /administration/accounting
+    // to Admin, Executive, and Operator; Finance receives AccessDenied and BudgetAccountMap does not mount.
+    await expect(page.getByRole('alert')).toContainText("Administration is an Admin, Executive, or platform Operator area. You don't have access.");
+    await expect(page.locator('#budget-account-map')).toHaveCount(0);
+    await expect(page.getByText(expenseA)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+    await expect(page.getByLabel('Account options')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Map Materials' })).toHaveCount(0);
+    expect(writes).toEqual([]);
+    expect(await mappings()).toEqual([{ erp_account: expenseA, is_push_target: true }]);
+  } finally {
+    page.off('request', onRequest);
+    await finance.remove();
+  }
+});
