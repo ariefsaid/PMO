@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SettingsSaveContext } from "@/src/components/admin/settingsSaveContext";
 import { MemoryRouter } from "react-router";
 import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import { fireEvent } from "@testing-library/react";
@@ -147,4 +149,35 @@ it('protects an edited tolerance across refresh and resets to the latest saved r
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
   expect(quantity).toHaveValue('7');
   expect(h.save).not.toHaveBeenCalled();
+});
+
+it('still guards navigation and allows discard after losing edit rights', async () => {
+  h.canManage = true;
+  h.save.mockClear();
+  h.settings.mockResolvedValue({ enabled: false, quantityTolerancePct: '5.00', amountTolerancePct: '2.00' });
+  const client = new QueryClient();
+  const leave = vi.fn();
+  function Navigate() {
+    const section = useContext(SettingsSaveContext)!;
+    return <button onClick={() => section.guard(leave)}>Leave</button>;
+  }
+  const section = () => <MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgThreeWayMatch /><SettingsSaveAction /><Navigate /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>;
+  const { rerender } = render(section());
+  const quantity = await screen.findByLabelText('Quantity tolerance (%)');
+  fireEvent.change(quantity, { target: { value: '10' } });
+  h.canManage = false;
+  rerender(section());
+  expect(quantity).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
+  expect(leave).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole('button', { name: 'Stay on this page' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(quantity).toHaveValue('5');
+  await userEvent.click(screen.getByRole('button', { name: 'Leave' }));
+  expect(leave).toHaveBeenCalledTimes(1);
+  expect(h.save).not.toHaveBeenCalled();
+  h.canManage = true;
 });

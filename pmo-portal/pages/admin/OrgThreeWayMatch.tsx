@@ -55,12 +55,12 @@ export default function OrgThreeWayMatch() {
     '42501': t('procurement:threeWayMatchSettings.refusedRole', 'Only an Admin can change the three-way match.'),
   }) : null;
 
-  const shared = useSettingsSaveEntry(canManage ? {
+  const shared = useSettingsSaveEntry(canManage || dirty ? {
     dirty, busy: save.isPending,
-    invalid: conflict || query.isPending || query.isError || countUnavailable || qtyValue === null || amtValue === null,
+    invalid: !canManage || conflict || query.isPending || query.isError || countUnavailable || qtyValue === null || amtValue === null,
     reset: () => { clearDraft(); save.reset(); },
     save: async () => {
-      if (conflict || qtyValue === null || amtValue === null || countUnavailable || query.isError || query.isPending) return;
+      if (!canManage || conflict || qtyValue === null || amtValue === null || countUnavailable || query.isError || query.isPending) return;
       await save.mutateAsync({ enabled, quantityTolerancePct: qtyValue, amountTolerancePct: amtValue });
       clearDraft();
     },
@@ -70,7 +70,7 @@ export default function OrgThreeWayMatch() {
     e.preventDefault();
     if (shared || !canManage || busy) return;
     setTried(true);
-    if (conflict || qtyValue === null || amtValue === null || countUnavailable) return;
+    if (!canManage || conflict || qtyValue === null || amtValue === null || countUnavailable) return;
     save.reset();
     save.mutate({ enabled, quantityTolerancePct: qtyValue, amountTolerancePct: amtValue }, { onSuccess: clearDraft });
   };
