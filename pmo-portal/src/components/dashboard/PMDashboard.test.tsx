@@ -248,7 +248,7 @@ describe('Project Manager home (one question: what needs me, which of my project
 
     expect(within(projectsRegion()).getByRole('link', { name: /^All projects/ })).toBeInTheDocument();
     expect(within(projectsRegion()).queryByText(/All \d+ projects/)).not.toBeInTheDocument();
-    expect(screen.getByTestId('kpi-my-contract-value-error')).toHaveTextContent(/Couldn't load.*Retry/);
+    expect(screen.getByTestId('kpi-my-contract-value-error')).toHaveTextContent(/Could not be loaded.*Retry/);
   });
 
   it('adds only my overdue and due-today task counts to Waits on you', () => {

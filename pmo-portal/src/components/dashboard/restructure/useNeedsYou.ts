@@ -350,6 +350,8 @@ export interface NeedsYouResult {
   approvals: ApprovalPopulationEntry[] | undefined;
   availableApprovals?: ApprovalPopulationEntry[];
   approvalsPendingKinds?: import('@/src/lib/approvals/waitingKinds').WaitingKind[];
+  /** The waiting kinds whose read failed (a failed kind's count is unknown, never zero). */
+  approvalsFailedKinds?: import('@/src/lib/approvals/waitingKinds').WaitingKind[];
   /** Overdue client invoices for company roles; undefined while unknown or for other roles. */
   overdueInvoices: OverdueInvoiceNeeds | undefined;
   /** The approval sources alone (A14): the approval rows draw as soon as these land, whatever else is still loading. */
@@ -498,6 +500,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
     areaItems,
     availableApprovals: approvalPopulation,
     approvalsPendingKinds: waiting.pendingKinds,
+    approvalsFailedKinds: waiting.failedKinds,
     approvals: approvalsCount === undefined ? undefined : approvalPopulation,
     overdueInvoices: companyRole ? invoiceNeeds : undefined,
     approvalsPending: approvalSourcesPending,

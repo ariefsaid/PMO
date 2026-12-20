@@ -305,7 +305,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     needsState.isError = true;
     await renderPage();
     const waits = within(screen.getByTestId('waits-on-you'));
-    const alert = waits.getByText("Couldn't load what waits on you").closest('[role="alert"]') as HTMLElement;
+    const alert = waits.getByText("Waits on you could not be loaded.").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(needsState.refetch).toHaveBeenCalledOnce();
   });
@@ -382,7 +382,7 @@ describe('company home — floor (floor-tests/home-company.md)', () => {
     const user = userEvent.setup();
     await renderPage();
     await user.click(screen.getByText('Analysis'));
-    const alert = screen.getByText("Couldn't load delivery projects").closest('[role="alert"]') as HTMLElement;
+    const alert = screen.getByText("Plan vs actual could not be loaded.").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(figureState.result?.dashboardRetry).toHaveBeenCalledOnce();
     expect(projectsState.refetch).toHaveBeenCalledOnce();

@@ -234,7 +234,7 @@ describe('AC-MPN-008 manpower needs', () => {
     it('keeps the project retry visible while the read runs', () => {
       h.retryingProject = true;
       view();
-      expect(screen.getByRole('button', { name: /Updating/ })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('button', { name: /Trying again/ })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('waits for linked people before declaring the list empty or offering someone new', () => {

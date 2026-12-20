@@ -127,6 +127,7 @@ beforeEach(() => {
   state.myTasks.isError = false;
   state.myTasks.refetch.mockReset();
   state.projects.refetch.mockReset();
+  state.needs.refetch.mockReset();
   state.procurements.refetch.mockReset();
   state.timesheets.refetch.mockReset();
   state.needs.items = approvalItems;
@@ -197,16 +198,37 @@ describe('PM home — floor (floor-tests/home-pm.md)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/my-tasks$/);
   });
 
-  it('floor: the waits card Retry reruns the waits reads', async () => {
+  it('floor: each section\'s Retry re-reads only its own read, and no other section shows "Trying again…" (E02-REQ-14)', async () => {
+    state.needs.isError = true;
+    state.projects.isError = true;
+    renderDashboard();
+    // The failed projects section retries the projects read alone.
+    const projects = within(screen.getByTestId('pm-projects'));
+    await userEvent.click(projects.getByRole('button', { name: 'Retry' }));
+    expect(state.projects.refetch).toHaveBeenCalledOnce();
+    expect(state.needs.refetch).not.toHaveBeenCalled();
+    expect(state.timesheets.refetch).not.toHaveBeenCalled();
+    expect(state.procurements.refetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Trying again…' })).toBeNull();
+    // The failed queue retries the queue read alone.
+    state.projects.refetch.mockReset();
+    const waits = within(screen.getByTestId('waits-on-you'));
+    await userEvent.click(waits.getAllByRole('button', { name: 'Retry' })[0]);
+    expect(state.needs.refetch).toHaveBeenCalledOnce();
+    expect(state.projects.refetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Trying again…' })).toBeNull();
+  });
+
+  it('floor: the waits card Retry reruns the waits read only', async () => {
     state.needs.isError = true;
     renderDashboard();
     const waits = within(screen.getByTestId('waits-on-you'));
-    const alert = waits.getByText("Couldn't load what waits on you").closest('[role="alert"]') as HTMLElement;
+    const alert = waits.getByText('Waits on you could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(state.projects.refetch).toHaveBeenCalledOnce();
-    expect(state.myTasks.refetch).toHaveBeenCalledOnce();
-    expect(state.timesheets.refetch).toHaveBeenCalledOnce();
-    expect(state.procurements.refetch).toHaveBeenCalledOnce();
+    expect(state.needs.refetch).toHaveBeenCalledOnce();
+    expect(state.projects.refetch).not.toHaveBeenCalled();
+    expect(state.timesheets.refetch).not.toHaveBeenCalled();
+    expect(state.procurements.refetch).not.toHaveBeenCalled();
   });
 
   it('floor: All N projects opens the PM-scoped delivery list', async () => {
@@ -245,7 +267,7 @@ describe('PM home — floor (floor-tests/home-pm.md)', () => {
     state.projects.isError = true;
     renderDashboard();
     const plan = screen.getByRole('heading', { name: 'Plan vs actual' }).closest('[data-card-surface="framed"]') as HTMLElement;
-    const alert = within(plan).getByText("Couldn't load projects").closest('[role="alert"]') as HTMLElement;
+    const alert = within(plan).getByText('Plan vs actual could not be loaded.').closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(state.projects.refetch).toHaveBeenCalledOnce();
   });

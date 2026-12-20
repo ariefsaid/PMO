@@ -114,7 +114,7 @@ describe('WorkInHandSummary (M8)', () => {
   it('retries cleanly on error', async () => {
     state.error = true;
     render(<MemoryRouter><WorkInHandSummary /></MemoryRouter>);
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.refetch).toHaveBeenCalledTimes(1);
   });
 

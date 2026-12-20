@@ -718,7 +718,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
   it('keeps retry mounted and prevents duplicate activation while project names reload', async () => {
     Object.assign(projectsState, { data: undefined, isPending: true, isFetching: true, isFetched: true });
     renderPage();
-    const button = screen.getByRole('button', { name: /updating/i });
+    const button = screen.getByRole('button', { name: /trying again/i });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(button);
     expect(projectsState.refetch).not.toHaveBeenCalled();

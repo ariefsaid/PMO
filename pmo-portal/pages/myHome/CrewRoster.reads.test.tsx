@@ -78,7 +78,7 @@ describe('CrewRoster failures name the failed read and retry only that read', ()
     expect(rosterRefetch).toHaveBeenCalledTimes(1);
     h.roster = read({ isError: true, isFetching: true, data: undefined, refetch: rosterRefetch });
     rerender(<CrewRoster today={DATE} workOrders={[wo('a', true)]} />);
-    expect(screen.getByRole('button', { name: /updating/i })).toBe(retry);
+    expect(screen.getByRole('button', { name: /trying again/i })).toBe(retry);
     fireEvent.click(retry);
     expect(rosterRefetch).toHaveBeenCalledTimes(1);
     expect(h.day.refetch).not.toHaveBeenCalled();

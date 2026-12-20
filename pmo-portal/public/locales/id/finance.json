@@ -1262,7 +1262,6 @@
     "unclaimedQty": "{{qty}} {{unit}} diterima, belum diklaim",
     "overClaimed": "Klaim berlebih: ini akan melewati kuantitas kontrak",
     "truncated": "Menampilkan {{count}} terbesar. Saring menurut proyek untuk melihat sisanya.",
-    "error": "Rencana penagihan tidak dapat dimuat",
     "empty": "Tidak ada kandidat untuk ditampilkan",
     "emptySub": "Tidak ada progres terukur yang menunggu penerimaan atau siap diklaim.",
     "settings": {
@@ -1293,7 +1292,6 @@
     "ageSince_other": "{{count}} hari sejak diterima",
     "acceptedTitle": "Progres diterima klien, belum diklaim",
     "unacceptedTitle": "Progres belum diterima klien",
-    "unacceptedError": "Progres yang belum diterima tidak dapat dimuat",
     "unacceptedEmpty": "Tidak ada progres yang menunggu penerimaan klien.",
     "unacceptedTruncated": "Menampilkan {{count}} kuantitas terbesar. Saring menurut proyek untuk melihat sisanya.",
     "unacceptedQuantity": "{{quantity}} {{unit}} terukur",

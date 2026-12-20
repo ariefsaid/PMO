@@ -380,7 +380,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     view.rerender(tree());
 
     const alert = screen.getByRole('alert');
-    expect(within(alert).getByText("Couldn't load the contract")).toBeVisible();
+    expect(within(alert).getByText('Contract could not be loaded.')).toBeVisible();
     expect(screen.getByLabelText('Contract reference')).toHaveValue('typed contract note');
     expect(screen.queryByRole('button', { name: 'Open customer orders' })).not.toBeInTheDocument();
     expect(screen.queryByText(/IDR/)).not.toBeInTheDocument();
@@ -654,7 +654,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
   it('keeps the completed parent error boundary around children', () => {
     h.boq = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderCascade('/', <div data-testid="child-content">Customer orders</div>);
-    expect(screen.getByText("Couldn't load the contract")).toBeInTheDocument();
+    expect(screen.getByText('Contract could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('child-content')).not.toBeInTheDocument();
   });
 

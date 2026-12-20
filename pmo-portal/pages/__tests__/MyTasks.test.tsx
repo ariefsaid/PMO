@@ -314,14 +314,14 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       view.rerender(
         <QueryClientProvider client={new QueryClient()}><ImpersonationProvider realRole="Engineer"><MemoryRouter><ToastProvider><MyTasks /></ToastProvider></MemoryRouter></ImpersonationProvider></QueryClientProvider>,
       );
-      const busy = screen.getByRole('button', { name: 'Updating…' });
+      const busy = screen.getByRole('button', { name: 'Trying again…' });
       expect(busy).toHaveFocus();
       expect(busy).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByRole('searchbox')).toHaveValue('pump');
       await user.click(busy);
       await user.keyboard('{Enter}');
       expect(tasksState.refetch).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: /updating/i })).toHaveFocus();
+      expect(screen.getByRole('button', { name: /trying again/i })).toHaveFocus();
     });
   });
 });

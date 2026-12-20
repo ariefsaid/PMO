@@ -15,6 +15,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPIRow, KPITile } from '@/src/components/blocks/figures';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { moneyTileProps } from '@/src/components/finance/moneyTile';
@@ -93,10 +94,14 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     isPending: financePosition.isPending || payablesPending,
     retry: retryFinance,
   };
-  const receivablesPending = financePosition.invoicesPending || financePosition.orgDayPending;
-  const receivablesError = financePosition.invoicesError || financePosition.orgDayError;
-  const payablesRegionPending = financePosition.procurementsPending || payablesPending;
-  const payablesRegionError = financePosition.procurementsError || erpPurchases.isError;
+  // A section that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads.
+  const receivablesHold = useHeldFailure(financePosition.invoicesError || financePosition.orgDayError, financePosition.invoicesPending || financePosition.orgDayPending);
+  const payablesHold = useHeldFailure(financePosition.procurementsError || erpPurchases.isError, financePosition.procurementsPending || payablesPending);
+  const figuresHold = useHeldFailure(figures.isError, figures.isPending);
+  const receivablesPending = receivablesHold.pending;
+  const receivablesError = receivablesHold.failed;
+  const payablesRegionPending = payablesHold.pending;
+  const payablesRegionError = payablesHold.failed;
   const attentionPending = financePosition.isPending || payablesPending;
   const attentionError = financePosition.isError || erpPurchases.isError;
   // #1988: the Reports and Statements figures arrive from ONE narrow read, not the whole pack + P&L.
@@ -104,6 +109,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   // fix-waiting item 2: what waits for Finance is the SAME list the home and the inbox show, never a second computation.
   // One database read gives that list (the home's own snapshot, waiting part only), not ten list reads; none for a login that cannot open this page.
   const { waiting } = useHomeNeedsSnapshot(realRole, true, canView && firstContentPainted);
+  const waitingHold = useHeldFailure(waiting.isError, waiting.isPending);
   // Only a login that may open Opening balances needs to know whether setup workflows are on.
   const setupWorkflows = useSetupWorkflows(firstContentPainted && may('view', 'openingBalance'));
 
@@ -121,7 +127,6 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   const statementPeriod = statement?.periodStart ?? null;
   const retryFigures = () => { void figures.refetch(); };
   const manageIntegration = may('manage', 'integration');
-  const figuresFailed = figures.isError;
 
   const owed = moneyTileProps(finance.position.receivablesCount === 0 ? { [home]: 0 } : receivableValues, home);
   const toPay = moneyTileProps(finance.position.payables.length === 0 ? { [home]: 0 } : finance.position.payablesTotals, home);
@@ -133,8 +138,8 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
   const shownTiles = [
     hasRevenue && (receivablesPending || receivablesError || !owed.unknown),
     hasProcurement && (payablesRegionPending || payablesRegionError || !toPay.unknown),
-    hasRevenue && (figures.isPending || figures.isError || Boolean(toInvoice && !toInvoice.unknown)),
-    may('view', 'financialStatements') && ((figures.isPending && !statementUnavailable) || figures.isError || Boolean(profit && !profit.unknown)),
+    hasRevenue && (figuresHold.pending || figuresHold.failed || Boolean(toInvoice && !toInvoice.unknown)),
+    may('view', 'financialStatements') && ((figuresHold.pending && !statementUnavailable) || figuresHold.failed || Boolean(profit && !profit.unknown)),
   ].filter(Boolean).length;
   const tiles = (
     <KPIRow
@@ -151,7 +156,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         unavailableReason={owed.unknown ? t('financeHub:hub.owedUnknown', 'invoice balances unknown') : undefined}
         hiddenLink={{ to: '/finance/receivables', label: t('financeHub:hub.seeInvoices', 'See invoices') }}
         help={t('financeHub:hub.receivablesHint', 'Sum of known outstanding balances on open invoices, including tax. Draft and cancelled invoices are excluded.')}
-        loading={receivablesPending} error={receivablesError}
+        loading={receivablesPending} error={receivablesError} retrying={receivablesHold.retrying} onRetry={finance.retry}
       />}
       {hasProcurement && <KPITile
         icon="payments" tone="green" to="/finance/payables" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.payables', 'Payables') })}
@@ -160,7 +165,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         unavailableReason={toPay.unknown ? t('financeHub:hub.payablesUnknown', 'supplier balances are unknown') : undefined}
         hiddenLink={{ to: '/finance/payables', label: t('financeHub:hub.seePayables', 'See payables') }}
         help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
-        loading={payablesRegionPending} error={payablesRegionError}
+        loading={payablesRegionPending} error={payablesRegionError} retrying={payablesHold.retrying} onRetry={finance.retry}
       />}
       {hasRevenue && <KPITile
         icon="clock" tone="amber" to="/finance/reports" linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.reports', 'Reports') })}
@@ -169,7 +174,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         unavailableReason={!toInvoice || toInvoice.unknown ? t('financeHub:hub.reportsUnknown', 'report figures are not available') : undefined}
         hiddenLink={{ to: '/finance/reports', label: t('financeHub:hub.openReports', 'Open reports') }}
         help={t('financeHub:hub.reportsHint', 'Earned revenue minus invoiced revenue through the latest selected month, before tax.')}
-        loading={figures.isPending} error={figures.isError}
+        loading={figuresHold.pending} error={figuresHold.failed} retrying={figuresHold.retrying} onRetry={retryFigures}
       />}
       {may('view', 'financialStatements') && <KPITile
         icon="grid" tone="blue" to={noAccounting && statementUnavailable && hasManagementPack ? '/finance/reports' : '/finance/statements'} linkLabel={t('financeHub:hub.fix.area.open', { defaultValue: 'Open {{area}}', area: t('financeHub:hub.statements', 'Statements') })}
@@ -180,7 +185,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
           : t('financeHub:hub.fix.statements.noStatement', 'no statement period yet')}
         hiddenLink={statementUnavailable && manageIntegration && !noAccounting ? { to: '/administration/integrations', label: t('financeHub:hub.fix.statements.setUp', 'Set up') } : undefined}
         help={t('financeHub:hub.statementsHint', 'Net profit from the latest available company profit and loss statement period.')}
-        loading={figures.isPending && !statementUnavailable} error={figures.isError}
+        loading={figuresHold.pending && !statementUnavailable} error={figuresHold.failed} retrying={figuresHold.retrying} onRetry={retryFigures}
       />}
     </KPIRow>
   );
@@ -189,9 +194,9 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
     <Card role="region" aria-labelledby="finance-hub-waiting" data-testid="finance-hub-waiting">
       <CardHead id="finance-hub-waiting">{t('financeHub:hub.waitingForYou', 'Waiting for your decision')}{waiting.count !== undefined && ` (${waiting.count})`}</CardHead>
       <CardPad>
-        {waiting.isError ? (
-          <ListState variant="error" title={t('financeHub:hub.waitingError', "Couldn't load what is waiting for you")} onRetry={waiting.refetch} />
-        ) : waiting.isPending ? <ListState variant="loading" rows={2} />
+        {waitingHold.failed ? (
+          <ListState variant="error" quiet section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" retrying={waitingHold.retrying} onRetry={waiting.refetch} />
+        ) : waitingHold.pending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.waitingForYou', 'Waiting for your decision')} holdClass="min-h-24" />
           : waiting.entries.length === 0 ? (
             <p className="text-control text-muted-foreground">{t('financeHub:hub.waitingNone', 'Nothing is waiting for your decision.')}</p>
           ) : (
@@ -226,13 +231,13 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         <div className="grid items-start gap-[var(--space-panel-gap)] min-[1600px]:grid-cols-2">
           <div>
             {receivablesError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
-            ) : receivablesPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" retrying={receivablesHold.retrying} onRetry={finance.retry} />
+            ) : receivablesPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.receivables', 'Receivables')} holdClass="min-h-24" /> : <AgeingStrip kind="receivables" heading={t('financeHub:hub.receivables', 'Receivables')} values={finance.position.receivablesAgeing} unknownCounts={receivablesUnknownAgeing.counts} noDueDateCounts={finance.position.receivablesNoDueDateCounts} unknownTotal={receivablesUnknownWithoutAge} />}
           </div>
           <div>
             {payablesRegionError ? (
-              <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load balance ageings")} onRetry={finance.retry} />
-            ) : payablesRegionPending ? <ListState variant="loading" rows={2} /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
+              <ListState variant="error" quiet section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" retrying={payablesHold.retrying} onRetry={finance.retry} />
+            ) : payablesRegionPending ? <ListState variant="loading" rows={2} section={t('financeHub:hub.payables', 'Payables')} holdClass="min-h-24" /> : <AgeingStrip kind="payables" heading={t('financeHub:hub.payables', 'Payables')} values={finance.position.payablesAgeing} unknownCounts={payablesUnknownAgeing} />}
           </div>
         </div>
       </CardPad>
@@ -270,7 +275,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
       {firstContentPainted && <InvoicePairReview orgId={currentUser?.org_id} />}
       {firstContentPainted && <BudgetDraftReview />}
       {firstContentPainted && deferredAccounting}
-      {figuresFailed && <ListState variant="error" quiet title={t('financeHub:hub.positionError', "Couldn't load finance figures")} retryLabel={t('financeHub:hub.retry', 'Retry')} onRetry={retryFigures} />}</>}
+</>}
     >
         {/* Waiting stays left; monthly totals and ageing use the wider right column. */}
         <div data-testid="finance-hub-first-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">

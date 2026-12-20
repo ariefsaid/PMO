@@ -3426,7 +3426,7 @@
     "otherCurrency": "Invoiced in {{currency}}, not the contract currency",
     "recordProgress": "Record progress",
     "billedAhead": "billed ahead",
-    "undated": "{{count}} undated invoices are excluded",
+    "undated": "{{count}} undated invoices are not included",
     "total": "Total",
     "basis": {
       "invoiced": "Invoiced",
