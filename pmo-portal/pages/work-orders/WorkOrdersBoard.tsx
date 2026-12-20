@@ -177,10 +177,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     projects,
     disciplines: usedDisciplines,
     showProject: !projectId,
+    statusOptions: projectId ? undefined : viewOptions,
     orders: rows.map((row) => [row.id, row.wo_number ?? row.title] as [string, string]),
     showOrder: Boolean(projectId),
   });
-  const filterValues = workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline, wo: values.wo });
+  const filterValues = workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, status: projectId ? '' : values.status, project: values.project, discipline: values.discipline, wo: values.wo });
   const groupOptions = workOrderGroupOptions(t, {
     showProject: !projectId,
     showDiscipline: usedDisciplines.length > 0,
@@ -528,13 +529,13 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           {importProject && importCurrency && <React.Suspense fallback={null}><WorkOrderImport projectId={importProject} currency={importCurrency} projectManagerId={projectManagerId} /></React.Suspense>}
         </>,
       }}
-      viewsConfig={{
+      viewsConfig={projectId ? {
         options: viewMenuOptions,
         value: values.status,
         onChange: (view) => setFilters({ status: view, page: '' }),
         ariaLabel: t('all.filter.status', 'Filter by status'),
         semantics: wideViews ? 'tabs' : 'menu',
-      }}
+      } : undefined}
       searchConfig={{
         value: values.q,
         onChange: (value) => setFilters({ q: value, page: '' }),
@@ -549,7 +550,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         <ListFilterChips
           defs={filterDefs}
           values={filterValues}
-          onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })}
+          onChange={(next) => setFilters({ ...(projectId ? {} : { status: next.status ?? '' }), project: next.project ?? '', discipline: next.discipline ?? '', wo: next.wo ?? '', page: '' })}
           testId="work-orders-filter-chips"
         />
         </React.Suspense>

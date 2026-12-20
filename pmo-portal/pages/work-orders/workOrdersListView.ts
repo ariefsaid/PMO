@@ -110,11 +110,13 @@ export function workOrderFilterDefs(
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
+    statusOptions?: readonly { value: string; label: string }[];
     orders?: readonly [string, string][];
     showOrder?: boolean;
   },
 ): ListFilterDef[] {
   return [
+    ...(options.statusOptions ? [{ key: 'status', label: t('workOrders:all.filter.statusLabel', 'Status'), kind: 'select' as const, options: options.statusOptions.filter((option) => option.value) }] : []),
     ...(options.showProject && options.projects.length > 1
       ? [{
         key: 'project',
@@ -145,6 +147,7 @@ export function workOrderFilterDefs(
 /** The chips' values for the filters in force. */
 export function workOrderFilterValues(state: WorkOrderListViewState): ListFilterValues {
   const values: ListFilterValues = {};
+  if (state.status) values.status = state.status;
   if (state.project) values.project = state.project;
   if (state.discipline) values.discipline = state.discipline;
   if (state.wo) values.wo = state.wo;
