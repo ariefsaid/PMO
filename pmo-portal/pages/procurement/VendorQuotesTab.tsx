@@ -11,7 +11,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import { trackComingSoonClicked } from '@/src/lib/analytics';
+import { safeTrack, trackComingSoonClicked, trackJobStarted } from '@/src/lib/analytics';
 import { currencySymbol, formatCurrency, formatDay, formatPercent, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { Tables } from '@/src/lib/supabase/database.types';
 import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from './ProcurementFilesSubsection';
@@ -237,7 +237,7 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
           { key: 'attachments', header: t('procurement:vendorQuotes.colAttachments', 'Attachments'), kind: 'text', size: 180, minSize: 140, cell: (q) => <ProcurementFilesSubsection phase="quotation" parentId={q.id} procurementId={procurementId} canWrite={canManageFiles} uploadedById={currentUserId} files={q.files} hideHeading /> },
           ...(canSelect ? [{ key: 'select', header: '', kind: 'select' as const, size: 84, minSize: 72, cell: (q: QuotationRow) => {
             const selectable = !isRowSelected(q, selectedId);
-            return selectable ? <Button size="sm" variant="outline" onClick={() => setSelectTarget(q)} aria-label={t('procurement:vendorQuotes.selectQuote', 'Select quote {{name}}', { name: vendorMap[q.vendor_id] ?? q.vq_number ?? '' }).trim()}>{t('procurement:vendorQuotes.select', 'Select')}</Button> : null;
+            return selectable ? <Button size="sm" variant="outline" onClick={() => { safeTrack(() => trackJobStarted('PUR-2')); setSelectTarget(q); }} aria-label={t('procurement:vendorQuotes.selectQuote', 'Select quote {{name}}', { name: vendorMap[q.vendor_id] ?? q.vq_number ?? '' }).trim()}>{t('procurement:vendorQuotes.select', 'Select')}</Button> : null;
           } }] : []),
         ];
         return <>

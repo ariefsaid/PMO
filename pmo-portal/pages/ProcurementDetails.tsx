@@ -107,6 +107,7 @@ import {
   sortActions,
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 const LinkErpDocumentsDialog = lazy(() => import('./procurement/LinkErpDocumentsDialog').then((module) => ({ default: module.LinkErpDocumentsDialog })));
 
@@ -275,6 +276,13 @@ const ProcurementDetails: React.FC = () => {
   useEffect(() => {
     if (captureKind === null && !showCreateGR && !showCreateVI && !showVICapture) setCaptureDirty(false);
   }, [captureKind, showCreateGR, showCreateVI, showVICapture]);
+  // Job starts: PUR-1 RFQ capture, PUR-3 purchase order capture, PUR-4 goods receipt form, PUR-5 invoice capture.
+  useEffect(() => {
+    if (captureKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
+    if (captureKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
+  }, [captureKind]);
+  useEffect(() => { if (showCreateGR) safeTrack(() => trackJobStarted('PUR-4')); }, [showCreateGR]);
+  useEffect(() => { if (showVICapture || showCreateVI) safeTrack(() => trackJobStarted('PUR-5')); }, [showVICapture, showCreateVI]);
   const erpOrphanQuery = useErpOrphans(undefined, { enabled: linkDialogOpen });
 
   // FR-AXP-021 (Track C): publish the loaded record to the live agent context so a

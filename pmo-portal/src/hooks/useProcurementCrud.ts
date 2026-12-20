@@ -15,6 +15,7 @@ import {
   invalidateProcurementCase,
 } from '@/src/hooks/procurementQueryKeys';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 // ---------------------------------------------------------------------------
 // Procurement CRUD mutation hooks over the repository seam (ADR-0017). The
@@ -88,7 +89,10 @@ export function useProcurementCrudMutations(id: string) {
 
   const selectQuote = useMutation<void, AppError, string>({
     mutationFn: (quotationId) => repositories.procurement.selectQuote(quotationId),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      safeTrack(() => trackJobDone('PUR-2'));
+      return invalidate();
+    },
   });
 
   // OE13R02-002: the former createDocument/deleteDocument mutations had no production consumer

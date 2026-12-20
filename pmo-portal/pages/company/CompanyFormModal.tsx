@@ -1,6 +1,6 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { companyIdentityChanged } from '@/src/lib/crmOwnership';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormSection, FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { TextField, SelectField } from '@/src/components/blocks/fields';
@@ -11,6 +11,7 @@ import { typeLabels } from './companyTypeLabels';
 import type { CompanyListRow, CompanyType, CompanyInput } from '@/src/lib/db/companies';
 import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 import { IDLE_PENDING_PUSH, type PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 /**
  * The ONE company create/edit form (PGA02-003 / OE01-005): the directory's former
@@ -147,6 +148,8 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
   // toast (which auto-dismisses, leaving the modal indistinguishable from a pristine form
   // with data in it). `suppressCapture` because the page's `onError` classifies the same
   // rejection for the toast and owns the single `save_failed` event.
+  // PUR-7 start: the company form mounts open.
+  useEffect(() => { safeTrack(() => trackJobStarted('PUR-7')); }, []);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   // PGA02-001: a PARTIAL save (company row committed, segment write failed) gets its own
   // persistent warning — distinct from the total-failure block, which would wrongly claim
@@ -231,6 +234,7 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
         }
         setPartialSave(null);
         setSaveError(null);
+        safeTrack(() => trackJobDone('PUR-7'));
       } catch (err) {
         const { headline, detail } = classifyMutationError(err, undefined, {
           module: 'companies',

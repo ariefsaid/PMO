@@ -43,6 +43,7 @@ import PurchaseTypeFields from '@/src/components/procurement/PurchaseTypeFields'
 import { NO_PURCHASE_TYPE, purchaseTypePeriodErrors, type PurchaseTypeValue } from '@/src/components/procurement/purchaseTypeValue';
 import { useBudgetCategoryOptions } from './procurement/budgetCategoryOptions';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 type ProcurementHave = 'need' | 'order' | 'invoice' | 'payment';
 
@@ -155,6 +156,14 @@ export default function ProcurementCreate() {
   const [restock] = useState(() => readRestockLine(location.search));
   const [initialTitle] = useState(() => (restock ? params.get('title') ?? '' : ''));
   // A known average unit value pre-fills the line; unknown leaves the price empty, as a typed line starts.
+  // PM-4 start: the form opens (once per mount). PUR-8 starts with it when the stock route pre-filled a restock line.
+  useEffect(() => {
+    if (!formOpen) return;
+    safeTrack(() => {
+      trackJobStarted('PM-4');
+      if (restock !== null) trackJobStarted('PUR-8');
+    });
+  }, [formOpen, restock]);
   const restockPriced = restock !== null && restock.rate !== null;
   const initialLineCount = restockPriced ? 1 : 0;
   const [title, setTitle] = useState(initialTitle);
@@ -359,6 +368,10 @@ export default function ProcurementCreate() {
     setAttempt({ input, have: attemptHave });
     try {
       const procurement = await create.mutateAsync(input);
+      safeTrack(() => {
+        trackJobDone('PM-4');
+        if (restock !== null) trackJobDone('PUR-8');
+      });
       if (linePlanningOn && attemptHave === 'need') {
         // The draft exists; set category and date per filled line. A failure leaves the request saved and is reported once.
         const filled = input.lines.filter((line) => planning[line.id]?.categoryId || planning[line.id]?.neededBy);

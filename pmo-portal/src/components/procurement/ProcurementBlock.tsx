@@ -401,7 +401,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     ),
     onSuccess: (_data, { to }) => {
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
-      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => { trackJobDone('PM-2'); trackJobDone('CF-AP-6'); });
+      if (to === 'Rejected') safeTrack(() => trackJobDone('PM-3'));
+      if (to === 'Ordered') safeTrack(() => trackJobDone('PUR-3'));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['procurements'] });

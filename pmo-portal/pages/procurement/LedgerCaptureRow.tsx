@@ -36,6 +36,7 @@ import { groupRefIsPmoAuthored } from './groupRef';
 import { odooOwnsProcurement } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /** Human label for the capture type (shown in the dashed row label).
  *  GR/VI are NOT capturable here (handled by the action-zone forms — see
@@ -174,6 +175,13 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
     ? chosen
     : (firstDocumentKinds.find((k) => gateHold(k, gates) === null) ?? 'purchase_request');
   const nextKind = nextExpectedType(status, existingTypes, choosingFirst ? effectiveChoice : null);
+
+  // PUR-1 and PUR-3 start: the RFQ or purchase order capture opens.
+  useEffect(() => {
+    if (!open) return;
+    if (nextKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
+    if (nextKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
+  }, [open, nextKind]);
 
   // Honest doorway: hide when canWrite=false OR terminal status
   if (!canWrite) return null;

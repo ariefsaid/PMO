@@ -5,6 +5,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import type { StepInput, StepPatch } from '@/src/lib/db/billingSteps';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** Organisation step templates (#2680). Keys carry org_id. */
 export function useStepTemplates(enabled = true) {
@@ -117,7 +118,10 @@ export function useWorkOrderStepMutations() {
   };
   const complete = useMutation({
     mutationFn: ({ stepId, doneOn }: { stepId: string; doneOn: string }) => repositories.billingStages.completeWorkOrderStep(stepId, doneOn),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      safeTrack(() => trackJobDone('CF-PM-5'));
+    },
   });
   const skip = useMutation({
     mutationFn: ({ stepId, reason }: { stepId: string; reason: string }) => repositories.billingStages.skipWorkOrderStep(stepId, reason),

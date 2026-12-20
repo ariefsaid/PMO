@@ -23,6 +23,7 @@ import {
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { LostReasonValue } from '@/components/project-status/LostReasonFields';
 import type { DealJourneyStage } from '../../components/salesPipeline';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 export const NEXT_STAGE_LABEL: Record<string, string> = {
   Leads: 'Quotation',
@@ -125,6 +126,10 @@ export function useDealActions(project: ProjectWithRefs) {
   const [lost, setLost] = useState<LostReasonValue>({ reason: '', note: '' });
   useEffect(() => { setLost({ reason: '', note: '' }); }, [confirmAction]);
   const [showWonPanel, setShowWonPanel] = useState(false);
+  // PM-11 start: the won panel opens (from the action button, the band or the menu).
+  useEffect(() => {
+    if (showWonPanel) safeTrack(() => trackJobStarted('PM-11'));
+  }, [showWonPanel]);
   const [contractRef, setContractRef] = useState('');
   const [contractDate, setContractDate] = useState('');
   const [refError, setRefError] = useState<string | null>(null);
@@ -172,6 +177,7 @@ export function useDealActions(project: ProjectWithRefs) {
     try {
       if (opts) await repositories.project.transition(project.id, to as never, opts);
       else await repositories.project.transition(project.id, to as never);
+      if (to === 'Won, Pending KoM') safeTrack(() => trackJobDone('PM-11'));
       const erpPending = to === 'Won, Pending KoM' && (await synchronizeErpProject(project.id, currentUser?.org_id)) === 'pending';
       const org = currentUser?.org_id;
       await queryClient.invalidateQueries({ queryKey: ['integrations', 'project-erp', org] });

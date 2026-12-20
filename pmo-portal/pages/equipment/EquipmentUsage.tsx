@@ -40,6 +40,7 @@ import { CostAttributionFields } from '@/src/components/workOrders/CostAttributi
 import { NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 type Field = 'quantity' | 'fuel_litres' | 'trips';
 type Kind = 'work' | 'standby';
 /** One grid line: an (asset, project, kind, work order, discipline) slot, or a fuel/trips line opened under it. */
@@ -247,6 +248,7 @@ const EquipmentUsagePage: React.FC = () => {
           fuel_litres: row.field === 'fuel_litres' ? value : entry.fuel_litres, trips: row.field === 'trips' ? value : entry.trips }
         : { asset_id: row.assetId, project_id: row.projectId, work_date: date, quantity: value ?? 0, unit: unit as UsageInput['unit'], kind: row.kind, ...(row.attribution.workOrderId || row.attribution.disciplineId ? { work_order_id: row.attribution.workOrderId, discipline_id: row.attribution.disciplineId } : {}) };
       const result = await save.mutateAsync(input);
+      safeTrack(() => trackJobDone('CF-PM-2'));
       setWarnings((w) => {
         const next = { ...w };
         if (result.over_24h) next[date] = result.day_total_hours; else delete next[date];

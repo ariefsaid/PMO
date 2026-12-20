@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  done: vi.fn(),
   countByStatus: vi.fn(async () => ({ draft: 4, submitted: 11, validated: 42, returned: 3 })),
   saveDraft: vi.fn(async () => 'report-1'),
   submit: vi.fn(async () => undefined),
@@ -19,6 +20,10 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: h } }));
+vi.mock('@/src/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/lib/analytics')>()),
+  trackJobDone: h.done,
+}));
 
 import { useDailySiteReportStatusCounts, useDailySiteReportMutations, useDsrLookups } from './useDailySiteReports';
 
@@ -94,4 +99,16 @@ it.each([
   rerender({ partial: false });
   expect(result.current.data).toEqual({ draft: 0, submitted: 1, returned: 0, validated: 0 });
   expect(h.countByStatus).toHaveBeenCalledTimes(1);
+});
+
+it('E13 CF-AP-5 a saved validation sends done, a rejected one sends none', async () => {
+  h.done.mockReset();
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useDailySiteReportMutations('p1'), { wrapper });
+  h.validate.mockRejectedValueOnce(new Error('refused'));
+  await act(async () => { await result.current.validate.mutateAsync('r1').catch(() => {}); });
+  expect(h.done).not.toHaveBeenCalled();
+  await act(async () => { await result.current.validate.mutateAsync('r1'); });
+  expect(h.done.mock.calls).toEqual([['CF-AP-5']]);
 });

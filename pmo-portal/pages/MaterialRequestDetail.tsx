@@ -37,6 +37,8 @@ import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
+import { JobStartOnMount } from '@/src/lib/analytics/JobStartOnMount';
 /** The current round's open step and whether it is the round's last (the one whose approver may pick the source warehouse). */
 function openStepOf(steps: Array<{ round: number; position: number; status: string }>, round: number): { position: number; isLast: boolean } | undefined {
   const live = steps.filter((s) => s.round === round && s.status !== 'superseded');
@@ -179,8 +181,8 @@ const MaterialRequestDetailPage: React.FC = () => {
 
   const menuItems = [
     ...(canDecide ? [
-      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => setDialog({ kind: 'return' } as const) },
-      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => setDialog({ kind: 'reject' } as const) }] : []),
+      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => { safeTrack(() => { trackJobStarted('CF-AP-2'); trackJobStarted('PM-3'); }); setDialog({ kind: 'return' } as const); } },
+      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => { safeTrack(() => trackJobStarted('PM-3')); setDialog({ kind: 'reject' } as const); } }] : []),
     ...(canWithdraw ? [{ key: 'withdraw', label: t('detail.withdraw', 'Withdraw request'), onSelect: () => setDialog({ kind: 'withdraw' } as const) }] : []),
     ...(canPrintDeliveryNote ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
   ];
@@ -212,6 +214,7 @@ const MaterialRequestDetailPage: React.FC = () => {
     >
 
       <RecordStack>
+        {canDecide && <JobStartOnMount id="CF-AP-1" />}
         {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
         <RequestTrace req={req} waitingLine={waitingLine} requesterName={name(req.createdBy)} />
         {req.borrowing?.borrowing && <RequestBorrowingNotice borrowing={req.borrowing} />}

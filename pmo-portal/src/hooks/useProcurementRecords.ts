@@ -39,6 +39,7 @@ import {
 } from '@/src/lib/adapterSeam/pendingPush';
 import { cachedProcurementProjectId, invalidateProcurementCase, procurementDetailKey } from '@/src/hooks/procurementQueryKeys';
 import type { CommandIntent } from '@/src/lib/repositories/types';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 // ---------------------------------------------------------------------------
 // Query key factory — org-scoped (mirrors useProcurementDetail shape)
@@ -118,7 +119,7 @@ export function useProcurementRecordMutations(procurementId: string) {
   // there), so it has no push state. The flag rides the loaded detail; the other kinds on that case are still sent.
   const isPreCutover = () =>
     qc.getQueriesData<{ pre_cutover?: boolean }>({ queryKey: procurementDetailKey(orgId, procurementId) }).some(([, d]) => d?.pre_cutover === true);
-  const handlers = (payment: boolean) => {
+  const handlers = (payment: boolean, doneJob?: 'PUR-1' | 'PUR-3') => {
     const isExternal = () => routeDomainWrite('procurement') === 'external' && !(payment && isPreCutover());
     return {
       onMutate: () => {
@@ -129,6 +130,7 @@ export function useProcurementRecordMutations(procurementId: string) {
       },
       onSuccess: () => {
         invalidateDetail();
+        if (doneJob) safeTrack(() => trackJobDone(doneJob));
         if (isExternal()) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
       },
       onError: (err: unknown) => {
@@ -155,7 +157,7 @@ export function useProcurementRecordMutations(procurementId: string) {
   const createRfqMut = useMutation<RfqRow, ProcurementError, CreateRfqInput>({
     mutationFn: ({ referenceNumber, status, date, amount, intent }) =>
       repositories.procurement.createRfq(procurementId, referenceNumber, status, date, amount, intent),
-    ...handlers(false),
+    ...handlers(false, 'PUR-1'),
   });
 
   const createPurchaseOrderMut = useMutation<
@@ -167,7 +169,7 @@ export function useProcurementRecordMutations(procurementId: string) {
       externalRef
         ? repositories.procurement.createPurchaseOrder(procurementId, referenceNumber, status, date, amount, intent, externalRef)
         : repositories.procurement.createPurchaseOrder(procurementId, referenceNumber, status, date, amount, intent),
-    ...handlers(false),
+    ...handlers(false, 'PUR-3'),
   });
 
   const createPaymentMut = useMutation<PaymentRow, ProcurementError, CreatePaymentInput>({
