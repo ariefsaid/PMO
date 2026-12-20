@@ -64,6 +64,14 @@ describe('/equipment/assets list (S6.4)', () => {
     expect(within(row).getByText('days')).toBeInTheDocument();
   });
 
+  it('shows matching assets against the total in the toolbar when filtered', async () => {
+    renderPage();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search assets' }), 'Crane');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('row', { name: /Crane/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Loader 1/ })).not.toBeInTheDocument();
+  });
+
   it('keeps the register open after a later page fails and offers a targeted retry', async () => {
     Object.assign(h.assetPages, { isError: true, isFetchNextPageError: true, hasNextPage: true, total: 8 });
     renderPage();
