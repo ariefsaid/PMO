@@ -1,4 +1,6 @@
 {
+  "expenseMappingRefresh": "Muat ulang halaman dan tinjau akun sebelum mencoba lagi.",
+  "expenseMappingUnknown": "Perubahan belum dapat dikonfirmasi. Coba lagi untuk memeriksa permintaan awal.",
   "listChange": {
     "undo": "Urungkan",
     "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."

@@ -17,6 +17,8 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { repositories } from '@/src/lib/repositories';
+import type { ExpenseAccountOperation } from '@/src/lib/repositories/contracts/integrations';
+import { AppError } from '@/src/lib/appError';
 import type { ExpenseAccountMapRow } from '@/src/lib/repositories/expensePostings';
 import { EXPENSE_ACCOUNT_KEYS, type ExpenseAccountKey } from '@/src/lib/adapterSeam/erpnext/expenseAccountRules';
 import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadiness';
@@ -36,7 +38,7 @@ import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadine
 const QUERY_KEY = ['expense-account-map'] as const;
 
 type AccountTarget = { key: ExpenseAccountKey; before: string | undefined };
-type AccountChange = { before: string | undefined; value: string | null; error?: string };
+type AccountChange = { before: string | undefined; value: string | null; uncertain?: boolean; error?: string };
 
 const ExpenseAccountMap: React.FC = () => {
   const { t } = useTranslation();
@@ -63,11 +65,15 @@ const ExpenseAccountMap: React.FC = () => {
     }
     return preview;
   }, [saved, changes]);
-  const undo = (key: ExpenseAccountKey) => setChanges(previous => {
-    const next = new Map(previous);
-    next.delete(key);
-    return next;
-  });
+  const unresolved = React.useRef(new Map<ExpenseAccountKey, ExpenseAccountOperation>());
+  const undo = (key: ExpenseAccountKey) => {
+    unresolved.current.delete(key);
+    setChanges(previous => {
+      const next = new Map(previous);
+      next.delete(key);
+      return next;
+    });
+  };
   const stage = ({ key, before }: AccountTarget, value: string | null) => {
     if ((before ?? null) === value) undo(key);
     else setChanges(previous => new Map(previous).set(key, { before, value }));
@@ -89,15 +95,37 @@ const ExpenseAccountMap: React.FC = () => {
     Other: t('admin.expenseMap.key.other', 'Other'),
   })[key];
   const invalidate = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
-  const save = useMutation({
-    mutationFn: (v: { accountKey: ExpenseAccountKey; erpAccount: string; expectedAccount: string | null }) => repositories.integrations.saveExpenseAccount(v),
-    onSettled: invalidate,
-  });
-  const clear = useMutation({
-    mutationFn: ({ key, before }: AccountTarget) => {
-      if (before === undefined) throw new Error('Missing original expense account');
-      return repositories.integrations.clearExpenseAccount(key, before);
+  const write = useMutation({
+    mutationFn: async ({ key, before, value, checkOnly }: AccountTarget & { value: string | null; checkOnly?: boolean }) => {
+      const expectedAccount = before ?? null;
+      const previous = unresolved.current.get(key);
+      const retry = previous && previous.expectedAccount === expectedAccount && previous.erpAccount === value;
+      const request = retry ? previous : { accountKey: key, expectedAccount, erpAccount: value, operationId: crypto.randomUUID() };
+      const committed = async () => {
+        try {
+          return (await repositories.integrations.resolveExpenseAccount(request)).status === 'committed';
+        } catch {
+          return false;
+        }
+      };
+      const uncertain = () => new AppError('Unconfirmed expense mapping', 'expense-account-unknown');
+      if (retry && await committed()) return;
+      if (checkOnly) throw uncertain();
+      try {
+        if (value === null) {
+          if (before === undefined) throw new AppError('Missing original expense account', 'BAD_REQUEST');
+          await repositories.integrations.clearExpenseAccount(key, before, request.operationId);
+        } else {
+          await repositories.integrations.saveExpenseAccount({ ...request, erpAccount: value });
+        }
+      } catch (err) {
+        const code = (err as { code?: string } | null)?.code;
+        if (code && !['INTERNAL', 'INTERNAL_ERROR', 'external-unreachable'].includes(code)) throw err;
+        unresolved.current.set(key, request);
+        if (!await committed()) throw uncertain();
+      }
     },
+    onSuccess: (_, { key }) => { unresolved.current.delete(key); },
     onSettled: invalidate,
   });
 
@@ -111,6 +139,12 @@ const ExpenseAccountMap: React.FC = () => {
     // this screen can know, so its copy must not send the admin to the connection setup — that is
     // a refusal telling them the wrong reason.
     const code = (err as { code?: unknown } | null)?.code;
+    if (code === 'BAD_REQUEST') {
+      return { headline: t('administration:expenseMappingRefresh', 'Refresh the page and review the account before trying again.') };
+    }
+    if (code === 'expense-account-unknown') {
+      return { headline: t('administration:expenseMappingUnknown', 'Could not confirm the change. Retry to check the original request.') };
+    }
     if (code === 'expense-account-changed') {
       return { headline: t('administration:expenseMappingChanged', 'This account changed. Check the latest mapping before trying again.') };
     }
@@ -130,25 +164,26 @@ const ExpenseAccountMap: React.FC = () => {
   const shared = useSettingsSaveEntry({
     dirty: changes.size > 0,
     count: changes.size,
-    busy: isFetching || save.isPending || clear.isPending,
+    busy: isFetching || write.isPending,
     invalid: !canManage || isError || isPending || pending.some(([key, change]) =>
-      saved.get(key) !== change.before || (change.value !== null && !isReady)),
-    reset: () => setChanges(new Map()),
+      (!change.uncertain && saved.get(key) !== change.before) || (change.value !== null && !isReady)),
+    reset: () => { unresolved.current.clear(); setChanges(new Map()); },
     save: async () => {
       let failed = false;
       for (const [key, change] of pending) {
         const current = qc.getQueryState<ExpenseAccountMapRow[]>(QUERY_KEY);
-        if (current?.status !== 'success' || current.data?.find(row => row.accountKey === key)?.erpAccount !== change.before) {
+        const changed = current?.data?.find(row => row.accountKey === key)?.erpAccount !== change.before;
+        if (current?.status !== 'success' || (changed && !change.uncertain)) {
           throw new Error('Expense account map changed');
         }
         try {
-          if (change.value === null) await clear.mutateAsync({ key, before: change.before });
-          else await save.mutateAsync({ accountKey: key, erpAccount: change.value, expectedAccount: change.before ?? null });
+          await write.mutateAsync({ key, before: change.before, value: change.value, checkOnly: changed });
           undo(key);
         } catch (err) {
           failed = true;
           const reason = accountError(err, change.value === null);
-          setChanges(previous => new Map(previous).set(key, { ...change, error: reason.detail || reason.headline }));
+          const uncertain = err instanceof AppError && err.code === 'expense-account-unknown';
+          setChanges(previous => new Map(previous).set(key, { ...change, uncertain, error: reason.detail || reason.headline }));
         }
       }
       if (failed) throw new Error('Expense account changes failed');
@@ -181,7 +216,7 @@ const ExpenseAccountMap: React.FC = () => {
       return;
     }
     try {
-      await save.mutateAsync({ accountKey: key, erpAccount, expectedAccount: target.before ?? null });
+      await write.mutateAsync({ ...target, value: erpAccount });
       toast(t('admin.expenseMap.toast.saved', 'Expense account saved'), `${label(key)} → ${erpAccount}`, 'success');
       setEditing(null);
     } catch (err) {
@@ -197,7 +232,7 @@ const ExpenseAccountMap: React.FC = () => {
       return;
     }
     try {
-      await clear.mutateAsync(clearing);
+      await write.mutateAsync({ ...clearing, value: null });
       setClearing(null);
     } catch (err) {
       const { headline, detail } = accountError(err, true);
@@ -273,7 +308,7 @@ const ExpenseAccountMap: React.FC = () => {
                 )}
               </span>
               {change && <div className="flex w-full items-center gap-2">
-                {conflict ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
+                {conflict && !change.uncertain ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
                   : change.error && <span role="alert">{change.error}</span>}
                 <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(key)}>{t('administration:listChange.undo', 'Undo')}</Button>
               </div>}
@@ -299,7 +334,7 @@ const ExpenseAccountMap: React.FC = () => {
         title={clearing ? t('admin.expenseMap.confirmClear.title', { defaultValue: 'Clear {{key}}?', key: label(clearing.key) }) : ''}
         description={t('admin.expenseMap.confirmClear.description', 'Postings that need this account will stop until it is mapped again.')}
         confirmLabel={t('admin.expenseMap.confirmClear.confirm', 'Clear')}
-        loading={clear.isPending}
+        loading={write.isPending}
         onConfirm={onClearConfirm}
         onCancel={() => setClearing(null)}
       />

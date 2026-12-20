@@ -1,4 +1,6 @@
 {
+  "expenseMappingRefresh": "Refresh the page and review the account before trying again.",
+  "expenseMappingUnknown": "Could not confirm the change. Retry to check the original request.",
   "listChange": {
     "undo": "Undo",
     "stale": "This row changed. Undo your edit and check the latest value."
