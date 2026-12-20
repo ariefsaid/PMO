@@ -39,8 +39,8 @@ export async function addNonWorkingDate(date: string, label: string): Promise<vo
   const { error } = await supabase.rpc('non_working_date_add', { p_date: date, p_label: nullableArg(label.trim() === '' ? null : label.trim()) });
   if (error) fail(error);
 }
-export async function removeNonWorkingDate(date: string): Promise<void> {
-  const { error } = await supabase.rpc('non_working_date_remove', { p_date: date });
+export async function removeNonWorkingDate(date: string, oldLabel: string | null, createdAt: string): Promise<void> {
+  const { error } = await supabase.rpc('non_working_date_remove_if_unchanged', { p_date: date, p_old_label: nullableArg(oldLabel), p_created_at: createdAt });
   if (error) fail(error);
 }
 

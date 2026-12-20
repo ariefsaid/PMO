@@ -49,7 +49,13 @@ const NonWorkingDatesCard: React.FC = () => {
           // An explicit replacement keeps the original date present throughout the write.
           const original = removals.find(row => row.date === item.date);
           if (original) {
-            await m.replace.mutateAsync({ date: item.date, oldLabel: original.label, createdAt: original.createdAt, label: item.label });
+            try {
+              await m.replace.mutateAsync({ date: item.date, oldLabel: original.label, createdAt: original.createdAt, label: item.label });
+            } catch (err) {
+              const latest = await q.refetch();
+              const row = latest.data?.find(value => value.date === item.date);
+              if (latest.isError || !row || row.createdAt !== original.createdAt || row.label !== (item.label.trim() || null)) throw err;
+            }
             setRemovals(days => days.filter(day => day.date !== item.date));
           } else {
             await m.add.mutateAsync(item);
@@ -58,7 +64,7 @@ const NonWorkingDatesCard: React.FC = () => {
         }
         for (const day of removals) {
           if (additions.some(item => item.date === day.date)) continue;
-          await m.remove.mutateAsync({ date: day.date });
+          await m.remove.mutateAsync({ date: day.date, oldLabel: day.label, createdAt: day.createdAt });
           setRemovals(days => days.filter(value => value.date !== day.date));
         }
       } catch (err) { fail(err); throw err; }
@@ -107,7 +113,9 @@ const NonWorkingDatesCard: React.FC = () => {
       return;
     }
     try {
-      await m.remove.mutateAsync({ date: removing });
+      const original = q.data?.find(row => row.date === removing);
+      if (!original) throw new Error('The non-working date changed; reload and try again');
+      await m.remove.mutateAsync({ date: removing, oldLabel: original.label, createdAt: original.createdAt });
       setRemoving(null);
       toast(t('nonWorking.removed', 'Non-working date removed'), undefined, 'success');
     } catch (err) { fail(err); setRemoving(null); }

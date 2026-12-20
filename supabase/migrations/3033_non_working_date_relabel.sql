@@ -27,3 +27,24 @@ begin
 end $$;
 revoke all on function public.non_working_date_relabel(date, text, timestamptz, text) from public, anon;
 grant execute on function public.non_working_date_relabel(date, text, timestamptz, text) to authenticated;
+
+-- Delete only the row observed when the removal was staged.
+create function public.non_working_date_remove_if_unchanged(p_date date, p_old_label text, p_created_at timestamptz) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id();
+begin
+  if not public.is_active_member() or public.auth_role() is distinct from 'Admin' then
+    raise exception 'WDT_ROLE: only an Admin edits the non-working dates' using errcode = '42501';
+  end if;
+  if not public.revenue_plan_enabled(v_org) then
+    raise exception 'WDT_OFF: the revenue plan is not switched on for this organisation' using errcode = '55000';
+  end if;
+  delete from public.org_non_working_dates
+    where org_id = v_org and work_date = p_date and label is not distinct from p_old_label and created_at = p_created_at;
+  if not found then
+    raise exception 'WDT_STALE: the non-working date changed; reload and try again' using errcode = '40001';
+  end if;
+  perform public.log_audit('non_working_date.remove', v_org, auth.uid(), v_org, jsonb_build_object('date', p_date));
+end $$;
+revoke all on function public.non_working_date_remove_if_unchanged(date, text, timestamptz) from public, anon;
+grant execute on function public.non_working_date_remove_if_unchanged(date, text, timestamptz) to authenticated;

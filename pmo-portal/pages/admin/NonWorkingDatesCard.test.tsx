@@ -7,17 +7,18 @@ import userEvent from '@testing-library/user-event';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import NonWorkingDatesCard from './NonWorkingDatesCard';
 
-const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), replace: vi.fn(), list: [] as { date: string; label: string | null; createdAt: string }[] }));
+const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), replace: vi.fn(), refetch: vi.fn(), list: [] as { date: string; label: string | null; createdAt: string }[] }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.canManage }));
 vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useRevenuePlanSettings: () => ({ data: { enabled: s.enabled, workingWeekdays: [1, 2, 3, 4, 5] } }) }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
-  useNonWorkingDates: () => ({ data: s.list, isPending: false, isError: false, refetch: vi.fn() }),
+  useNonWorkingDates: () => ({ data: s.list, isPending: false, isError: false, refetch: s.refetch }),
   useNonWorkingDateMutations: () => ({ add: { mutateAsync: s.add, isPending: false }, remove: { mutateAsync: s.remove, isPending: false }, replace: { mutateAsync: s.replace, isPending: false } }),
 }));
 beforeEach(() => {
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
   s.canManage = true; s.enabled = true; s.list = [];
+  s.refetch.mockReset().mockImplementation(async () => ({ data: s.list }));
   s.add.mockReset().mockResolvedValue(undefined); s.remove.mockReset().mockResolvedValue(undefined); s.replace.mockReset().mockResolvedValue(undefined);
 });
 
@@ -59,7 +60,7 @@ describe('NonWorkingDatesCard (#2672)', () => {
     expect(s.remove).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
     await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
-    await waitFor(() => expect(s.remove).toHaveBeenCalledWith({ date: '2026-12-25' }));
+    await waitFor(() => expect(s.remove).toHaveBeenCalledWith({ date: '2026-12-25', oldLabel: null, createdAt: '2026-01-01T00:00:00Z' }));
   });
 });
 
@@ -164,4 +165,50 @@ it('retries a failed relabel using the preimage captured when removal was staged
   expect(s.replace).toHaveBeenLastCalledWith({ date: '2026-12-25', oldLabel: 'Old', createdAt: '2026-01-01T00:00:00Z', label: 'New' });
   expect(s.remove).not.toHaveBeenCalled();
   expect(s.add).not.toHaveBeenCalled();
+});
+
+it('reconciles a relabel committed before its response was lost', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'New' }]; throw new Error('offline'); });
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(s.refetch).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
+});
+
+it('sends the staged preimage when removing a date changed elsewhere', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  const { rerender } = render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  s.list = [{ date: '2026-12-25', label: 'Other', createdAt: '2026-02-01T00:00:00Z' }];
+  rerender(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(s.remove).toHaveBeenCalledWith({ date: '2026-12-25', oldLabel: 'Old', createdAt: '2026-01-01T00:00:00Z' }));
+});
+
+it('keeps a conflicting relabel draft until reset reveals the refreshed row', async () => {
+  s.list = [{ date: '2026-12-25', label: 'Old', createdAt: '2026-01-01T00:00:00Z' }];
+  s.replace.mockImplementationOnce(async () => { s.list = [{ ...s.list[0], label: 'Other' }]; throw new Error('offline'); });
+  render(dateSection());
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
+  await userEvent.click(dialog.querySelector('button:last-of-type') as HTMLElement);
+  await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
+  await userEvent.type(screen.getByLabelText('Label (optional)'), 'New');
+  await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(s.refetch).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByText('Some changes were not saved. Try again.')).toBeVisible());
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('New');
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByTestId('nwd-2026-12-25')).toHaveTextContent('Other');
 });
