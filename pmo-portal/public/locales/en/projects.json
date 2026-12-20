@@ -137,7 +137,15 @@
       "nounPlural": "companies",
       "helper": "Optional. The company the work is finally for; leave empty when it is the client."
     },
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "bar": {
+      "enterName": "Enter a project name first",
+      "pickClient": "Choose a client company first",
+      "proposingNumber": "Wait for the project number",
+      "retryNumber": "Select the client again to get a project number",
+      "enterNumber": "Enter a PMO Project Number first",
+      "enterTax": "Choose tax treatment and amount first"
+    }
   },
   "health": {
     "atRiskLabel": "Budget at risk",

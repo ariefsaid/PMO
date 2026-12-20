@@ -48,6 +48,9 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
 
     // 1 — The PM creates the project (the org's own client and themselves as manager).
     await page.goto('/projects/new');
+    const bar = page.getByTestId('form-bar');
+    await expect(bar.getByRole('button', { name: /^Create project$/i })).toBeDisabled();
+    await expect(bar.getByTestId('form-bar-reason')).toBeVisible();
     await page.getByLabel(/project name/i).fill(projectName);
     await page.getByRole('combobox', { name: /client company/i }).click();
     await expect(page.getByRole('option', { name: clientName })).toBeVisible({ timeout: 20_000 });
@@ -66,7 +69,7 @@ test('AC-3023: a Project Manager in a pipeline-off organisation creates a projec
     }
     if (!proposed) await numberField.fill(`PMO-${run}`);
 
-    await page.getByRole('button', { name: /^Create project$/i }).click();
+    await bar.getByRole('button', { name: /^Create project$/i }).click();
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/u, { timeout: 30_000 });
     await expect(visibleToast(page, 'Project created')).toBeVisible({ timeout: 15_000 });
     projectId = /\/projects\/([0-9a-f-]{36})/u.exec(page.url())?.[1] ?? null;
