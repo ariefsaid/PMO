@@ -7,6 +7,8 @@ export interface HiddenFigure {
   reason: string;
   /** Where the reason is fixed ("Set up"). */
   link?: { to: string; label: string };
+  /** The tile stays in place as "—" (unknown), so the line says "unknown", not "hidden". */
+  unknown?: boolean;
 }
 
 export interface FigureHelpEntry {

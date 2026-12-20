@@ -67,7 +67,7 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     expect(screen.queryByText(/with no value/)).not.toBeInTheDocument();
   });
 
-  it('AC-LTB-002: an invoice awaiting reconciliation leaves the tile hidden, the row explained and home unknown', () => {
+  it('AC-LTB-002: an invoice awaiting reconciliation keeps the tile as an unknown dash, the row explained and home unknown', () => {
     h.pack = buildManagementPack({
       ...facts,
       invoiced: [...facts.invoiced, { project_id: 'p1', currency: 'USD', month: '2026-03-01', net: 10, invoice_count: 1 }],
@@ -75,7 +75,10 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     const pack = h.pack as Pack;
     renderPage();
     const figures = screen.getByRole('region', { name: 'Report figures' });
-    expect(within(figures).queryByText('Left to bill')).not.toBeInTheDocument();
+    const tile = within(figures).getByTestId('pack-figure-leftToBill');
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('1 figure unknown: Left to bill.');
     expect(within(alphaRow()).getByTestId('pack-cell-leftToBill')).toHaveTextContent(/^—/);
     expect(selectLeftToBillTotals(pack, 'IDR')).toEqual([{ currency: 'IDR', amount: null, noValueCount: 0 }]);
     expect(selectLeftToBillByProject(pack, 'IDR')).toEqual([]);
@@ -144,5 +147,56 @@ describe('#2203 Left to bill reads one derivation in the report tile, rows and h
     h.pack = buildManagementPack(withNoValue());
     renderPage();
     expect(screen.getAllByText('1 kontrak tanpa nilai, tidak termasuk total').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('figure states on Reports: names, basis captions and real zeros', () => {
+  const tileOf = (key: string) => within(screen.getByRole('region', { name: 'Report figures' })).getByTestId(`pack-figure-${key}`);
+  const progress = (pct: number): ManagementPackFacts['progress'] => [{ project_id: 'p1', month: '2026-03-01', pct_complete: pct, entered_at: '2026-03-31T10:00:00Z', entered_by_name: 'Fin' }];
+
+  it('earned ahead of billing keeps the name "Done, not yet billed" with a basis caption', () => {
+    renderPage();
+    expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Done, not yet billed');
+    expect(tileOf('earnedNotInvoiced')).toHaveTextContent('Recognised less invoiced');
+    expect(tileOf('earnedToDate')).toHaveTextContent('Recognised revenue');
+    expect(tileOf('earnedToDate')).not.toHaveTextContent('Earned to date');
+    expect(tileOf('earnedToDate')).toHaveTextContent(/By progress, /);
+  });
+
+  it('billing ahead of earned revenue is named "Billed ahead" and shows the positive amount', () => {
+    h.pack = buildManagementPack({ ...facts, progress: progress(10) });
+    renderPage();
+    const tile = tileOf('earnedNotInvoiced');
+    expect(tile).toHaveTextContent('Billed ahead');
+    expect(tile).not.toHaveTextContent('Done, not yet billed');
+    expect(tile).toHaveTextContent('Invoiced exceeds recognised revenue');
+    expect(tile).toHaveTextContent(/100,000/);
+    expect(tile.textContent).not.toMatch(/[-−]\s?(Rp|IDR)?\s?100/);
+  });
+
+  it('a recorded 0% progress is a real zero: Recognised revenue reads 0 with its progress basis, never a dash', () => {
+    h.pack = buildManagementPack({ ...facts, progress: progress(0) });
+    renderPage();
+    const tile = tileOf('earnedToDate');
+    expect(tile).toHaveTextContent(/IDR 0/);
+    expect(tile).not.toHaveTextContent('—');
+    expect(tile).toHaveTextContent('By progress, ');
+  });
+
+  it('every tile carries a caption and the opening figure that is zero says why', () => {
+    renderPage();
+    for (const key of ['earnedNotInvoiced', 'earnedToDate', 'billedWorkInPeriod', 'invoicedToDate', 'openingBilledWork', 'leftToBill']) {
+      expect(tileOf(key).querySelector('[data-kpi-footer]')?.textContent?.trim()).toBeTruthy();
+    }
+    expect(tileOf('openingBilledWork')).toHaveTextContent(/No invoices before /);
+  });
+
+  it('names the tile in Indonesian', async () => {
+    await act(async () => { await i18next.changeLanguage('id'); });
+    h.pack = buildManagementPack({ ...facts, progress: progress(10) });
+    renderPage();
+    const idTile = (key: string) => within(screen.getByRole('region', { name: 'Angka laporan' })).getByTestId(`pack-figure-${key}`);
+    expect(idTile('earnedNotInvoiced')).toHaveTextContent('Ditagih di muka');
+    expect(idTile('earnedToDate')).toHaveTextContent('Pendapatan diakui');
   });
 });

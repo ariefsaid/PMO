@@ -223,7 +223,7 @@ describe('AC-MMP-013 honest states', () => {
 describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
   it('AC-1405-REPORT-003 / S02: distinguishes selected-period, cumulative, and opening billed work', () => {
     renderPage();
-    for (const label of ['Done, not yet billed', 'Earned to date', 'Invoiced in period', 'Invoiced to date', 'Opening invoiced', 'Left to bill']) {
+    for (const label of ['Done, not yet billed', 'Recognised revenue', 'Invoiced in period', 'Invoiced to date', 'Opening invoiced', 'Left to bill']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
     // One help control for the page; the four definitions sit inside it.
@@ -406,13 +406,17 @@ describe('RF-035, RF-036, RF-038 and RF-039 report honesty', () => {
     const figures = screen.getByRole('region', { name: 'Report figures' });
     // C4: no "Unavailable" value anywhere; the unknown backlog tile is hidden and counted in the one page line.
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
-    expect(within(figures).queryByText('Left to bill')).not.toBeInTheDocument();
+    // The unknown backlog keeps its tile as "—" and the one page line names it, the reason and the fix link.
+    const tile = within(figures).getByTestId('pack-figure-leftToBill');
+    expect(tile).toHaveTextContent('Left to bill');
+    expect(tile).toHaveTextContent('—');
+    expect(tile).toHaveTextContent('Unknown');
     const hiddenLine = screen.getByTestId('figures-hidden');
-    expect(hiddenLine).toHaveTextContent('2 figures hidden');
+    expect(hiddenLine).toHaveTextContent('1 figure unknown: Left to bill. A foreign-currency invoice needs reconciliation before this amount can be known.');
+    expect(hiddenLine).toHaveTextContent('1 figure hidden');
     await userEvent.click(within(hiddenLine).getByRole('button', { name: 'Why' }));
     expect(await screen.findByText('Without progress assessments, earned revenue follows invoiced revenue.')).toBeInTheDocument();
-    expect(screen.getByText('Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Review invoices' })).toHaveAttribute('href', '/finance/receivables');
+    expect(screen.getAllByRole('link', { name: 'Review invoices' })[0]).toHaveAttribute('href', '/finance/receivables');
   });
 
   it('T10: the project table closes with a per-currency total row inside its <tfoot>, never summing currencies', () => {

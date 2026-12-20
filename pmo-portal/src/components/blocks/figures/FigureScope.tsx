@@ -46,13 +46,37 @@ export const FigureHiddenLine: React.FC<{
 }> = ({ className, compact = false, figures, countFigures = false }) => {
   const { t } = useTranslation('status');
   const scope = useFigureScope();
-  const hidden = figures ?? scope?.hidden ?? [];
-  if (hidden.length === 0) return null;
+  const all = figures ?? scope?.hidden ?? [];
+  if (all.length === 0) return null;
+  // A figure that stays on its tile as "—" is unknown, not hidden. The line names it, its reason and its fix once.
+  const unknown = all.filter((h) => h.unknown);
+  const hidden = all.filter((h) => !h.unknown);
+  const unknownPart = unknown.length > 0 && (
+    <>
+      {t('figures.unknown', {
+        count: unknown.length,
+        figures: [...new Set(unknown.map((h) => h.label))].join(', '),
+        reason: [...new Set(unknown.map((h) => h.reason))].join(' '),
+        defaultValue_one: '{{count}} figure unknown: {{figures}}. {{reason}}',
+        defaultValue_other: '{{count}} figures unknown: {{figures}}. {{reason}}',
+      })}
+      {[...new Map(unknown.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()].map((link) => (
+        <React.Fragment key={link.to}>
+          {' · '}
+          <Link to={link.to} className="font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>
+        </React.Fragment>
+      ))}
+    </>
+  );
+  if (hidden.length === 0) {
+    return <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>{unknownPart}</p>;
+  }
   const reasons = [...new Set(hidden.map((h) => h.reason))];
   const links = [...new Map(hidden.flatMap((h) => (h.link ? [[h.link.to, h.link] as const] : []))).values()];
   if (compact) {
     return (
       <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
+        {unknownPart}{unknownPart && ' · '}
         {figures && !countFigures
           ? t('figures.notShown', 'Not shown yet: {{figures}}', { figures: [...new Set(hidden.map((h) => h.label))].join(', ') })
           : t('figures.hiddenCount', { count: hidden.length, defaultValue_one: '{{count}} figure hidden', defaultValue_other: '{{count}} figures hidden' })}
@@ -69,6 +93,7 @@ export const FigureHiddenLine: React.FC<{
   }
   return (
     <p role="status" data-testid="figures-hidden" className={className ?? 'text-control text-muted-foreground'}>
+      {unknownPart}{unknownPart && ' · '}
       {t('figures.hidden', { count: hidden.length, reason: reasons.join('; '), defaultValue_one: '{{count}} figure hidden: {{reason}}', defaultValue_other: '{{count}} figures hidden: {{reason}}' })}
       {links.map((link) => (
         <React.Fragment key={link.to}>

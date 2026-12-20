@@ -237,6 +237,9 @@
     "reasonRequired": "Enter a reason."
   },
   "figures": {
+    "unknownCaption": "Unknown",
+    "unknown_one": "{{count}} figure unknown: {{figures}}. {{reason}}",
+    "unknown_other": "{{count}} figures unknown: {{figures}}. {{reason}}",
     "hidden_one": "{{count}} figure hidden: {{reason}}",
     "hidden_other": "{{count}} figures hidden: {{reason}}",
     "hiddenCount_one": "{{count}} figure hidden",
