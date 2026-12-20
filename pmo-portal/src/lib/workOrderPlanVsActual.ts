@@ -171,11 +171,22 @@ export interface DisciplineFigures {
   planIndirect: ExactMoney | null;
 }
 
+export type DirectCategory = 'labour' | 'equipment' | 'material' | 'invoice' | 'claims' | 'other';
+const categoryOf = (source: FinanceCostSource): DirectCategory => {
+  if (source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') return 'labour';
+  if (source === 'equipment_usage') return 'equipment';
+  if (source === 'vendor_bill') return 'invoice';
+  if (source === 'stock_document') return 'material';
+  if (source === 'expense_claim') return 'claims';
+  return 'other';
+};
+
 export interface WorkOrderFigures {
   workOrderId: string;
   currency: string;
   direct: ExactMoney | null;
   directBySource: Partial<Record<FinanceCostSource, ExactMoney>>;
+  directByCategory: Partial<Record<DirectCategory, ExactMoney | null>>;
   otherCurrency: Array<{ currency: string; amount: ExactMoney | null }>;
   allocated: ExactMoney | null;
   disciplines: DisciplineFigures[];
@@ -296,7 +307,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       workOrders: workOrders.map((w) => {
         const woLines = lines.filter((l) => l.workOrderId === w.id);
         return {
-          workOrderId: w.id, currency: w.currency, direct: null, directBySource: {}, otherCurrency: [], allocated: null,
+          workOrderId: w.id, currency: w.currency, direct: null, directBySource: {}, directByCategory: {}, otherCurrency: [], allocated: null,
           disciplines: [], revenue: w.revenue, directMargin: RESTRICTED, result: RESTRICTED, ...hourFigures(woLines),
           plan: planFor(w.id), lines: woLines,
         };
@@ -385,6 +396,11 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       if (s !== null) directBySource[source] = moneyText(s);
     }
 
+    const directByCategory: WorkOrderFigures['directByCategory'] = {};
+    for (const category of new Set(own.map((l) => categoryOf(l.source)))) {
+      directByCategory[category] = text(sumOrNull(own.filter((l) => categoryOf(l.source) === category).map(cents)));
+    }
+
     const otherCurrency = [...new Set(others.map((l) => l.currency ?? '?'))].sort().map((currency) => ({
       currency, amount: text(sumOrNull(others.filter((l) => (l.currency ?? '?') === currency).map(cents))),
     }));
@@ -434,7 +450,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     const result = marginOf(w.currency, w.revenue, w.revenueComplete, d === null || a === null ? null : d + a, comparable);
 
     return {
-      workOrderId: w.id, currency: w.currency, direct: text(d), directBySource, otherCurrency, allocated: text(a),
+      workOrderId: w.id, currency: w.currency, direct: text(d), directBySource, directByCategory, otherCurrency, allocated: text(a),
       disciplines, revenue: w.revenue, directMargin, result, ...hourFigures(woLines), plan: planFor(w.id), lines: woLines,
       ...(labour.length > 0 ? { labour } : {}),
     };
@@ -490,4 +506,26 @@ export function hoursVariance(plan: number | null, actual: number): HoursVarianc
   if (plan === null) return { state: 'no-plan', by: null };
   const by = Math.round(Math.abs(actual - plan) * 10000) / 10000;
   return actual > plan ? { state: 'over', by } : { state: 'within', by };
+}
+
+export type CategoryStatus = 'over' | 'no-plan' | 'near' | 'within' | 'unknown';
+export function categoryStatus(plan: ExactMoney | null, actual: ExactMoney | null): CategoryStatus {
+  const p = moneyUnits(plan);
+  if (p === null) return 'no-plan';
+  const a = moneyUnits(actual);
+  if (a === null) return 'unknown';
+  if (p > 0n && a >= p) return 'over';
+  if (p > 0n && a * 10n >= p * 9n) return 'near';
+  if (p === 0n && a > 0n) return 'over';
+  return 'within';
+}
+/** Actual less plan; unknown plans and actuals do not contribute a variance. */
+export function categoryDifference(plan: ExactMoney | null, actual: ExactMoney | null): ExactMoney | null {
+  const p = moneyUnits(plan);
+  const a = moneyUnits(actual);
+  return p === null || a === null ? null : moneyText(a - p);
+}
+export function sortCategoryRows<T extends { plan: ExactMoney | null; actual: ExactMoney | null }>(rows: readonly T[]): T[] {
+  const rank: Record<CategoryStatus, number> = { over: 0, 'no-plan': 1, near: 2, within: 3, unknown: 4 };
+  return [...rows].sort((a, b) => rank[categoryStatus(a.plan, a.actual)] - rank[categoryStatus(b.plan, b.actual)]);
 }

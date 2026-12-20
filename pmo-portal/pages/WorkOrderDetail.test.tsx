@@ -25,6 +25,8 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
     },
   };
 });
+const priceVisibility = vi.hoisted(() => ({ visible: true }));
+vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceVisibility.visible }));
 const viewerOpen = vi.hoisted(() => vi.fn());
 const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
 const delayedCheckpoint = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
@@ -170,6 +172,7 @@ beforeEach(async () => {
   delayedCheckpoint.pending = false;
   await i18n.changeLanguage('en');
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
+  priceVisibility.visible = true;
   h.canBilling = true;
   h.stock = false;
   h.pva = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
@@ -937,4 +940,17 @@ describe('WorkOrderDetail', () => {
     expect(within(docs).queryByText('WO-0007 Pump install')).toBeNull();
     expect(within(docs).queryByText('Other work order doc')).toBeNull();
   });
+});
+
+it('hides the cost region while keeping its records at a linked destination', async () => {
+  priceVisibility.visible = false;
+  h.lines = q({ equipment_usage: [ln('equipment_usage', 'own-equipment', null)] });
+  h.money = q({ equipment_usage: null });
+  await renderPage('cost');
+  expect(screen.queryByTestId('cost-group-equipment_usage')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('status').filter((el) => el.textContent?.includes('Cost and plan are hidden'))).toHaveLength(1);
+  await userEvent.click(screen.getByRole('link', { name: 'Open cost records' }));
+  expect(await screen.findByTestId('cost-group-equipment_usage')).toBeVisible();
+  expect(screen.getByTestId('cost-line-own-equipment')).toBeVisible();
+  expect(screen.getByTestId('cost-restricted-equipment_usage')).toBeVisible();
 });

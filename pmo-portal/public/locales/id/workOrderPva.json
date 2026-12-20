@@ -280,5 +280,23 @@
       "unapproved_equipment": "Pemakaian alat belum disetujui",
       "unrated_equipment": "Alat tanpa tarif sewa"
     }
+  },
+  "categories": {
+    "title": "Biaya per kategori",
+    "category": "Kategori",
+    "status": "Status",
+    "noPlan": "Tanpa rencana",
+    "labour": "Tenaga kerja",
+    "equipment": "Pemakaian alat",
+    "material": "Material dan stok",
+    "invoice": "Invoice supplier",
+    "claims": "Klaim biaya",
+    "other": "Biaya lainnya",
+    "over": "Melebihi rencana",
+    "near": "Mendekati batas",
+    "within": "Sesuai rencana",
+    "empty": "Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam {{currency}}.",
+    "openCosts": "Buka biaya",
+    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain."
   }
 }

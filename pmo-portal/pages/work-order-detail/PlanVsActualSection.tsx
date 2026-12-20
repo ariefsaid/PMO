@@ -1,5 +1,6 @@
 import { useAreaHelp } from './useAreaHelp';
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Figure } from '@/src/components/blocks/figures';
@@ -8,7 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
-import { planVariance } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 import type { Margin } from '@/src/lib/projectFinances';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
@@ -28,6 +29,33 @@ interface Props {
   canPlan?: boolean;
 }
 
+export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }> }> = ({ currency, directPlan, directActual, rows, hasRecords }) => {
+  const { t } = useTranslation('workOrderPva');
+  const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
+  const ordered = sortCategoryRows(rows);
+  if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
+    {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
+  </div>;
+  return <PvaTable dense testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')}
+    firstColumn={t('categories.category', 'Category')}
+    columns={[{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }, { key: 'status', label: t('categories.status', 'Status') }]}
+    rows={[
+      { key: 'total', head: t('col.direct', 'Direct cost'), total: true, cells: [{ text: directPlan === null ? t('noPlan', 'No plan') : money(directPlan) }, { text: money(directActual) }, { text: '—' }, { text: '—' }] },
+      ...ordered.map((row, index) => {
+        const status = categoryStatus(row.plan, row.actual);
+        const variance = planVariance(row.plan, row.actual);
+        const danger = index === 0 && status === 'over';
+        const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
+        return { key: row.id, testId: `wo-category-${row.id}`, head: t(`categories.${row.id}`, row.id), cells: [
+          { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
+          { text: money(row.actual) },
+          { text: variance.by === null ? <>—<span className="sr-only">{t('unknown', 'Unknown')}</span></> : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }), tone: danger ? 'over' as const : undefined },
+          { text: statusText, tone: danger ? 'over' as const : undefined },
+        ] };
+      }),
+    ]} />;
+};
+
 /**
  * Plan versus actual on the work order's own page (#2570, FR-WPVA-040): planned and actual cost, revenue, both
  * margins, discipline rows and the work order's share of shared cost. Shows ONLY what `rollupProject` derived for
@@ -39,21 +67,17 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
   const title = t('title', 'Plan vs actual');
-  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" rows={3} /></RecordSection>;
+  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title} holdClass="min-h-48" /></RecordSection>;
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} data-testid="wo-page-pva">
-        <ListState variant="error" title={t('loadError', "Couldn't load plan vs actual")} retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
+        <ListState variant="error" section={title} holdClass="min-h-48" retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
       </RecordSection>
     );
   }
   const { rollup, workOrders } = query.data;
   if (rollup.restricted) {
-    return (
-      <RecordSection title={title} data-testid="wo-page-pva">
-        <p role="status" className="text-control text-muted-foreground">{t('restrictedNote', 'Work-order cost and margin are restricted for your role.')}</p>
-      </RecordSection>
-    );
+    return <p role="status" className="text-control text-muted-foreground">{t('restrictedNote', 'Work-order cost and margin are restricted for your role.')}</p>;
   }
   const f = rollup.workOrders.find((x) => x.workOrderId === workOrderId);
   const w = workOrders.find((x) => x.id === workOrderId);
@@ -112,6 +136,8 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
         legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
+      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
+        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
       <CostLeftOutBlock workOrderId={workOrderId} />
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 text-control sm:grid-cols-3">
         {figure('wo-page-pva-revenue', t('col.revenue', 'Billed revenue'), w.revenue === null || !w.revenueComplete ? '—' : revenue, w.revenue === null || !w.revenueComplete ? 'font-normal text-muted-foreground' : '')}
