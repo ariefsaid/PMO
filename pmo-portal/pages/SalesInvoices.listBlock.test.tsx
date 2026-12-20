@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -135,7 +135,7 @@ describe('a Billing Officer runs the invoices list', () => {
     h.list.data = Array.from({ length: 51 }, (_, i) => invoice({ id: `inv-${i}`, si_number: `INV-${String(i).padStart(2, '0')}`, customer_name: `Customer ${String(i).padStart(2, '0')}` }));
     mount('/sales-invoices', true);
     expect((await screen.findAllByText('Customer 00')).length).toBeGreaterThan(0);
-    await userEvent.type(screen.getByLabelText('Search sales invoices'), 'Customer');
+    fireEvent.change(screen.getByLabelText('Search sales invoices'), { target: { value: 'Customer' } });
     expect(screen.queryByText('Customer 50')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
