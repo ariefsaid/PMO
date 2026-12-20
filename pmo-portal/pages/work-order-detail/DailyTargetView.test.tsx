@@ -67,6 +67,28 @@ describe('DailyTargetView (#2672)', () => {
     render(<DailyTargetView workOrderId="w" monthOnly />);
     expect(screen.getByTestId('wo-daily-mtd-target').textContent).toBe(money('200.00'));
   });
+  it('names both daily targets and explains their month basis', () => {
+    state.query = ok(target());
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    expect(screen.getByText('Daily target to date')).toBeVisible();
+    expect(screen.getByText('This month, daily targets summed')).toBeVisible();
+    expect(screen.getByText('Daily target this month')).toBeVisible();
+    expect(screen.getByText('Daily targets in Dec 2026')).toBeVisible();
+  });
+  it('names a previously selected month rather than calling it this month', async () => {
+    state.query = ok(target());
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(screen.getByText('Daily target in Nov 2026')).toBeVisible();
+    expect(screen.getByText('Nov 2026, daily targets summed')).toBeVisible();
+  });
+  it('keeps named targets and the empty explanation when no target is recorded', () => {
+    state.query = ok(target({ hasTarget: false, days: [], monthTarget: '0.00', mtdTarget: '0.00' }));
+    render(<DailyTargetView workOrderId="w" monthOnly />);
+    expect(screen.getByTestId('wo-daily-empty')).toBeVisible();
+    expect(screen.getByTestId('wo-daily-mtd-target')).toHaveTextContent('No target entered');
+    expect(screen.getByTestId('wo-daily-month-target')).toHaveTextContent('No target entered');
+  });
   it('shows target to date, actual to date, the gap in words and the projection', () => {
     state.query = ok(target());
     render(<DailyTargetView workOrderId="w" />);
@@ -170,7 +192,7 @@ describe('DailyTargetView (#2672)', () => {
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(target());
     render(<I18nextProvider i18n={i18n}><DailyTargetView workOrderId="w" /></I18nextProvider>);
-    expect(screen.getAllByText('Target sampai hari ini').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Target harian s.d. kini').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-daily-mtd-gap').textContent).toMatch(/di bawah target/);
     expect(screen.getByTestId('wo-daily-row-2026-12-01').textContent).toContain(idRp.daily.behind.replace('{{amount}}', money('20.00')!));
     expect(screen.getByTestId('wo-daily-nonworking-2026-12-25').textContent).toBe('Hari tidak kerja: Holiday');

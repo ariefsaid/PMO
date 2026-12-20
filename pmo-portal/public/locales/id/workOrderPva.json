@@ -212,7 +212,9 @@
       "workOrder": "$t(common:terms.clientWorkOrder)"
     },
     "recordCostsNext": "Catat biaya aktual atau isi rencana biaya untuk melihat kinerja.",
-    "recordNext": "Catat kemajuan atau biaya untuk melihat kinerja."
+    "recordNext": "Catat kemajuan atau biaya untuk melihat kinerja.",
+    "scheduledWork": "Nilai kerja terjadwal",
+    "scheduledBasis": "Garis lurus mulai ke selesai"
   },
   "earnedBilled": {
     "title": "Pendapatan yang dihasilkan dan yang ditagih",
@@ -297,6 +299,45 @@
     "within": "Sesuai rencana",
     "empty": "Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam {{currency}}.",
     "openCosts": "Buka biaya",
-    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain."
+    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
+    "unnamed": "Item tanpa nama",
+    "openRecord": "Buka catatan",
+    "viewLedger_other": "Lihat {{count}} baris di buku biaya",
+    "showAllCosts": "Tampilkan semua biaya",
+    "viewLedger_one": "Lihat {{count}} baris di buku biaya"
+  },
+  "figures": {
+    "plan": "Rencana biaya",
+    "actual": "Biaya aktual",
+    "difference": "Selisih biaya",
+    "revenue": "Pendapatan ditagih",
+    "margin": "Margin langsung",
+    "result": "Setelah biaya bersama",
+    "planBasis": "Biaya langsung untuk SPK ini",
+    "actualBasis": "Biaya langsung tercatat",
+    "overBasis": "Melebihi rencana biaya langsung",
+    "leftBasis": "Sisa rencana biaya langsung",
+    "zeroRevenue": "Pendapatan ditagih bernilai nol",
+    "revenueBasis": "Invoice untuk SPK ini",
+    "marginBasis": "Pendapatan dikurangi biaya langsung",
+    "resultBasis": "Margin dikurangi biaya bersama",
+    "title": "Biaya dan margin",
+    "unknownList": "Angka belum diketahui: {{figures}}.",
+    "reviewReason": "Periksa catatan biaya dan rencana.",
+    "reviewCosts": "Periksa catatan biaya",
+    "commitments": "Komitmen pembelian",
+    "commitmentsReason": "Dihitung setelah invoice supplier dicatat",
+    "zeroPlan": "Rencana biaya langsung bernilai nol",
+    "zeroActual": "Biaya langsung tercatat bernilai nol",
+    "noPlanReason": "Rencana biaya langsung belum dicatat",
+    "noCostReason": "Biaya langsung tidak dapat ditentukan",
+    "currencyReason": "Biaya memakai mata uang lain",
+    "fixPlan": "Isi rencana"
+  },
+  "views": {
+    "label": "Tampilan rincian biaya",
+    "category": "Per kategori",
+    "discipline": "Per disiplin",
+    "noDisciplines": "Belum ada biaya atau rencana per disiplin."
   }
 }

@@ -48,9 +48,9 @@ describe('PlanVsActualSection', () => {
     expect(over.textContent).toBe('Over plan by ' + formatTableMoney('50.00', 'IDR'));
     expect(over.className).toContain('text-destructive');
     expect(screen.getByTestId('wo-page-pva-allocated').textContent).toBe(formatTableMoney('60.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toBe(formatTableMoney('1000.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(formatTableMoney('400.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-result').textContent).toBe(formatTableMoney('340.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain(formatTableMoney('1000.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(formatTableMoney('400.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-result').textContent).toContain(formatTableMoney('340.00', 'IDR'));
     const civ = screen.getByTestId('wo-page-pva-discipline-civ');
     expect(within(civ).getByText('Civil')).toBeTruthy();
     expect(civ.textContent).toContain(formatTableMoney('600.00', 'IDR'));
@@ -75,7 +75,7 @@ describe('PlanVsActualSection', () => {
   it('shows an error with a retry that refetches', () => {
     const refetch = vi.fn();
     render(<PlanVsActualSection workOrderId="A" query={{ isPending: false, isError: true, refetch }} disciplines={[]} />);
-    screen.getByRole('button', { name: /try again/i }).click();
+    screen.getAllByRole('button', { name: /retry/i })[0].click();
     expect(refetch).toHaveBeenCalled();
   });
   it('AC-WPVA-009 says restricted, never a zero, for a role that cannot read the money', () => {
@@ -90,8 +90,8 @@ describe('PlanVsActualSection', () => {
   it('says "No plan" rather than 0 when nothing is planned, and unknown revenue as such', () => {
     render(<PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1', { revenue: null, revenueComplete: false })], [line({ workOrderId: 'A', amount: '10.00' })]))} disciplines={[]} />);
     expect(screen.getByTestId('wo-page-pva-plan-direct').textContent).toBe('No plan');
-    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toBe('—');
-    expect(screen.getByText('Revenue unknown')).toBeTruthy();
+    expect(screen.getByTestId('wo-page-pva-revenue').textContent).toContain('—');
+    expect(screen.getByTestId('wo-cost-figures-recovery')).toHaveTextContent('Revenue unknown');
   });
 
   // Walk PC3: the plan is entered on the work order's own page, with the project tab's dialog and gate.
@@ -105,6 +105,24 @@ describe('PlanVsActualSection', () => {
     rerender(<QueryClientProvider client={client}><PlanVsActualSection workOrderId="A" projectId="p1" query={ok(d)} disciplines={discs} canPlan /></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
     expect(screen.getByRole('dialog', { name: /Plan for WO-1/ })).toBeInTheDocument();
+  });
+});
+
+describe('cost view switch', () => {
+  it('switches between categories and both direct and shared discipline rows without changing their amounts', () => {
+    const d = data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '60.00', disciplineId: 'civ' }), line({ amount: '10.00', disciplineId: 'civ' })]);
+    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={discs} /></MemoryRouter>);
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
+    expect(screen.queryByTestId('wo-page-pva-disciplines')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'By discipline' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).not.toBeVisible();
+    const section = screen.getByTestId('wo-page-pva-disciplines');
+    expect(section).toBeVisible();
+    const rows = within(section).getAllByRole('row');
+    expect(rows.some((row) => /Civil.*direct/i.test(row.textContent ?? ''))).toBe(true);
+    expect(rows.some((row) => /Civil.*shared/i.test(row.textContent ?? ''))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'By category' }));
+    expect(screen.getByTestId('wo-page-pva-categories')).toBeVisible();
   });
 });
 
@@ -188,7 +206,7 @@ describe.each([
     expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(formatTableMoney('0.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-direct').closest('tr')!.textContent).toContain(formatTableMoney('500.00', 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === 'foreign' ? '—' : formatTableMoney('1000.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(margin === 'foreign' ? '—' : formatTableMoney('1000.00', 'IDR'));
     if (margin === 'foreign') expect(screen.getByTestId('wo-page-pva-other-USD').textContent).toBe(formatTableMoney('25.00', 'USD'));
   });
   it.each([
@@ -203,7 +221,7 @@ describe.each([
     expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
     expect(screen.getByTestId('wo-category-equipment')).toBeVisible();
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(direct === null ? (lang === 'id' ? 'Tidak diketahui' : 'Unknown') : formatTableMoney(direct, 'IDR'));
-    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === null ? '—' : formatTableMoney(margin, 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toContain(margin === null ? '—' : formatTableMoney(margin, 'IDR'));
   });
 
 });

@@ -43,6 +43,7 @@ import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
+import { PlanFiguresProvider } from './work-order-detail/PlanFiguresProvider';
 
 // Each section waits for its own code. One shared boundary swapped the whole area for a skeleton every time a
 // late section started loading, which shrank the page and threw the reader back to the top.
@@ -71,6 +72,7 @@ const CostSection = lazySection(() => import('./work-order-detail/CostSection').
 const DoneNotClaimedSection = lazySection(() => import('./work-order-detail/DoneNotClaimedSection').then((module) => ({ default: module.DoneNotClaimedSection })));
 const BillingSection = lazySection(() => import('./work-order-detail/BillingSection').then((module) => ({ default: module.BillingSection })));
 const PlanVsActualSection = lazySection(() => import('./work-order-detail/PlanVsActualSection').then((module) => ({ default: module.PlanVsActualSection })));
+const PlanFiguresStrip = lazySection(() => import('./work-order-detail/PlanFiguresStrip').then((module) => ({ default: module.PlanFiguresStrip })));
 const RevenuePlanGate = lazySection(() => import('./work-order-detail/RevenuePlanGate').then((module) => ({ default: module.RevenuePlanGate })));
 const PerformanceIndices = lazySection(() => import('./work-order-detail/PerformanceIndices').then((module) => ({ default: module.PerformanceIndices })));
 const DailyTargetGate = lazySection(() => import('./work-order-detail/DailyTargetGate').then((module) => ({ default: module.DailyTargetGate })));
@@ -151,6 +153,7 @@ const WorkOrderDetail: React.FC = () => {
   const wo = useWorkOrder(id);
   // The record header is useful on its own. On Checks, let the browser paint it before
   // starting the panels and the scope reads those panels need.
+  const [machineFilter, setMachineFilter] = useState<string | null>(null);
   const [paintedChecksId, setPaintedChecksId] = useState<string | null>(null);
   const checksReady = area !== 'checks' || Boolean(id && paintedChecksId === id);
   useEffect(() => {
@@ -406,19 +409,20 @@ const WorkOrderDetail: React.FC = () => {
             <WhenNearViewport rootMargin="0px" minHeight={112}><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
             <WhenNearViewport rootMargin="0px"><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
           </>}
-          {area === 'cost' && <>
+          {area === 'cost' && <PlanFiguresProvider>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {!maySeePrices && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
-            {(maySeePrices || costRecords) && <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
-              onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineFilter(machine); document.getElementById('work-order-cost-ledger')?.scrollIntoView({ block: 'start' }); }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
+            {(maySeePrices || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineFilter(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+              onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
             <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
+            <PlanFiguresStrip />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
             <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} />
             {/* #2672: the daily target view; same switch and role gate as the plan above. */}
             <DailyTargetGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} costGroups={groups} />
-          </>}
+          </PlanFiguresProvider>}
           {area === 'billing' && <>
             <BillingSection contractHref={canBilling ? `/projects/${row.project_id}/contract?wo=${row.id}` : null} billing={canBilling ? { row: billingRow, isPending: billing.isPending, isError: billing.isError, onRetry: () => void billing.refetch() } : null}
               perMonth={canBilling ? { months: billedMonths.data, isPending: billedMonths.isPending, isError: billedMonths.isError, onRetry: () => void billedMonths.refetch() } : null}
