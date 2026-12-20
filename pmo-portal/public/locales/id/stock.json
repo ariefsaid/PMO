@@ -440,6 +440,7 @@
       "return": "Posting pengembalian stok"
     },
     "receiveBar": {
+      "inputKept": "Data yang Anda isi tetap tersimpan.",
       "disabled": "Terima barang",
       "submit_one": "Terima {{count}} barang",
       "submit_other": "Terima {{count}} barang",

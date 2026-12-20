@@ -440,6 +440,7 @@
       "return": "Post stock return"
     },
     "receiveBar": {
+      "inputKept": "Your input is kept.",
       "disabled": "Receive items",
       "submit_one": "Receive {{count}} item",
       "submit_other": "Receive {{count}} items",
