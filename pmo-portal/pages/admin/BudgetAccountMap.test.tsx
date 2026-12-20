@@ -41,6 +41,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import BudgetAccountMap from './BudgetAccountMap';
 import { Constants } from '@/src/lib/supabase/database.types';
 
@@ -139,6 +140,7 @@ const renderPage = (
   role: Role = 'Admin',
   initial = '/administration/accounting',
   seeds: PageSeeds | 'live' = {},
+  section = false,
 ) => {
   realRole = role;
   // `staleTime: Infinity` keeps seeded data — and a live read that already resolved — from refetching
@@ -149,16 +151,17 @@ const renderPage = (
     client.setQueryData(BINDINGS_KEY, seeds.bindings ?? ACTIVE_BINDING);
     client.setQueryData(CHART_KEY, seeds.catalogue ?? DEFAULT_CATALOGUE);
   }
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[initial]}>
       <QueryClientProvider client={client}>
         <ToastProvider>
-          <BudgetAccountMap />
+          {section ? <SettingsSaveProvider administration><BudgetAccountMap /><SettingsSaveAction /></SettingsSaveProvider> : <BudgetAccountMap />}
           <FragmentNav />
         </ToastProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );
+  return { ...view, client };
 };
 
 beforeEach(() => {
@@ -717,4 +720,53 @@ it('AC-NATIVE-EQU-003 native costing needs no accounting catalogue', async () =>
   expect(await screen.findByText(/Equipment hire uses native rates/)).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Suggested posting accounts' })).not.toBeInTheDocument();
   expect(catalogueMock).not.toHaveBeenCalled();
+});
+
+describe('Administration budget mapping drafts', () => {
+  it('stages proposals and removals and retries only the refused removal', async () => {
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', {}, true);
+    deleteMock.mockRejectedValueOnce(new Error('refused'));
+    await user.click(await screen.findByRole('button', { name: 'Review 1 proposal' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm proposals' }));
+    const labor = await openRowOptions(user, 'Labor');
+    await user.click(within(labor).getByRole('button', { name: 'Remove 5100 - Direct Costs' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /unmap/i }));
+    expect(createMock).not.toHaveBeenCalled();
+    expect(deleteMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m-labor'));
+    expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true);
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(deleteMock).toHaveBeenCalledTimes(2));
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks a push switch when the category changes during confirmation', async () => {
+    const user = setupUser();
+    listMock.mockResolvedValue(MULTI);
+    const { client: sectionClient } = renderPage('Admin', '/administration/accounting', { rows: MULTI }, true);
+    await user.click(await screen.findByRole('button', { name: 'Use Allowances - PSC for budget push' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Push Labor to Allowances - PSC?' });
+    act(() => { sectionClient.setQueryData(MAP_KEY, MULTI.map(row => row.id === 'm-sal' ? { ...row, erpAccount: 'Updated' } : row)); });
+    await screen.findByText('Updated');
+    await user.click(within(confirm).getByRole('button', { name: 'Use for push' }));
+    expect(setPushMock).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  });
+
+  it('stages a manual change and does not write before the section save', async () => {
+    const user = setupUser();
+    renderPage('Admin', '/administration/accounting', {}, true);
+    const labor = await openRowOptions(user, 'Labor');
+    await user.click(within(labor).getByRole('button', { name: 'Edit 5100 - Direct Costs' }));
+    const modal = await screen.findByRole('dialog');
+    await selectCatalogueAccount(user, modal, '5100 - New Account');
+    await user.click(within(modal).getByRole('button', { name: 'Apply account' }));
+    expect(updateMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('m-labor', '5100 - New Account'));
+  });
 });
