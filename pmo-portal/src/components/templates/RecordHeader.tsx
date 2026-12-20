@@ -72,6 +72,8 @@ export interface RecordHeaderProps {
   leading?: React.ReactNode;
   /** Move the primary to a fixed phone bar. */
   dockPrimaryOnMobile?: boolean;
+  /** Keep an asynchronously resolved primary mounted without showing an empty phone bar. */
+  mobilePrimaryHidden?: boolean;
   /** The ONE filled primary action of the record (right side, before the overflow menu). */
   primaryAction?: React.ReactNode;
   /** Every other action, as an overflow menu (Base UI Menu: focus, keyboard, dismissal, positioning). No items, no trigger. */
@@ -139,6 +141,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
   primaryAction,
   leading,
   dockPrimaryOnMobile = false,
+  mobilePrimaryHidden = false,
   menuItems,
   menuLabel,
   actions,
@@ -198,7 +201,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       )}
     >
       {leading}
-      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full">{primaryAction}</MobileActionBar>, document.body)}
+      {mobilePrimary && primaryAction && typeof document !== 'undefined' && createPortal(<MobileActionBar dock="phone" hidden={mobilePrimaryHidden} data-testid="record-mobile-primary" className="[&_button]:min-h-11 [&_button]:w-full">{primaryAction}</MobileActionBar>, document.body)}
       {/* Narrow widths: the record name gets width priority; the action zone can wrap below. */}
       <div className="flex flex-wrap items-start gap-3">
         {icon && (

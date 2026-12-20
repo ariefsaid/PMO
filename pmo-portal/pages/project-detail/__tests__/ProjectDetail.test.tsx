@@ -292,7 +292,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     const tabs = screen.getByRole('tablist', { name: /project sections/i });
     expect(within(tabs).getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByRole('button', { name: 'Change status' })).toBeInTheDocument();
     expect(screen.getByTestId('project-erp-link')).toBeInTheDocument();
     const details = screen.getByTestId('project-detail-rail');
@@ -385,13 +386,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.queryByRole('heading', { name: 'Phase timeline' })).not.toBeInTheDocument();
   });
 
-  it('UX-002: mobile keeps record-wide transitions discoverable without a fixed action covering the selected work', async () => {
+  it('UX-002: mobile keeps Edit docked and record-wide transitions discoverable', async () => {
     desktopBox.value = false;
     await renderAt('/projects/p1/documents');
 
-    expect(document.querySelector('[data-mobile-action-bar]')).toBeNull();
+    expect(within(screen.getByTestId('record-mobile-primary')).getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(await within(screen.getByRole('tabpanel')).findByText('Document register', undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByRole('button', { name: /change status/i })).toBeInTheDocument();
   });
 
@@ -529,7 +531,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     await renderAt('/projects/p1/budget');
     const tabs = screen.getByRole('tablist', { name: /project sections/i });
     expect(within(tabs).getByRole('tab', { name: 'Budget' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('button', { name: 'Project details' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Project details' })).toBeVisible();
     // AC-W6-IXD-BUDHEAD (deliberate UX change): the redundant "Project Budget" <h2>
     // was dropped — the selected "Budget" tab is the section label and the "Active
     // budget" line is the section lead. Oracle updated per the BDD authoring rule:
@@ -642,7 +645,8 @@ describe('ProjectDetail shell (decomposition)', () => {
   it('AC-PSH-013: the won-page "Sales history" disclosure contains only its summary heading without duplicate Stage history h2', async () => {
     await renderAt('/projects/p1');
     // Sales history lives in the Project details panel (#design-1115), one tap from the header.
-    await userEvent.click(screen.getByRole('button', { name: 'Project details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     const summary = await screen.findByText('Sales history');
     expect(summary).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: /stage history/i })).not.toBeInTheDocument();

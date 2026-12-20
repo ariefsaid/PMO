@@ -167,7 +167,8 @@ describe('ProjectDetailHeader — the quiet contract-value lock button (ux/1110 
         </ToastProvider>
       </MemoryRouter>,
     );
-    expect(screen.queryByText(/^Contract value is locked for your role$/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     const lock = screen.getByRole('button', { name: /locked for your role/i });
     expect(lock).toHaveAttribute('aria-controls', 'contract-value-lock-reason');
     await userEvent.click(lock);

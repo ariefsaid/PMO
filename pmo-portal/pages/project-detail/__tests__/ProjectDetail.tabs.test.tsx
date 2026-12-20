@@ -337,10 +337,7 @@ describe('ProjectDetail — primary action scope', () => {
       erp_payment_terms_days: 30, erp_outstanding_amount: '500',
     }];
     const overview = await renderAt('/projects/p1', 'Finance');
-    const overviewActions = screen.getAllByRole('button', { name: 'Chase payment' });
-    expect(overviewActions).toHaveLength(2);
-    expect(overviewActions.some((button) => button.closest('[data-mobile-action-bar]'))).toBe(true);
-    expect(overviewActions.some((button) => button.closest('span.hidden.md\\:inline-flex'))).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Chase payment' })).toHaveLength(1);
     overview.unmount();
 
     await renderAt('/projects/p1/contract', 'Finance');
