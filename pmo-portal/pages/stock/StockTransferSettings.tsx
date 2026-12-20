@@ -27,11 +27,16 @@ function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: 
   const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); });
   return <li><SelectField label={name} disabled={locked} value={row.value ?? value} error={row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} /><SettingsChangedMark changed={row.dirty} /></li>;
 }
-function QualityRow({ id, name, checked, deferred, readOnly, change }: { id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
+function QualityRow({ id, name, checked, deferred, readOnly, change, trackDraft }: { trackDraft: (id: string, dirty: boolean) => void; id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
   const qc = useQueryClient();
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(checked, deferred && !readOnly, (v) => repo.settings.setItemQuality(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-items'] }); });
+  React.useEffect(() => {
+    if (!row.dirty) return;
+    trackDraft(id, true);
+    return () => trackDraft(id, false);
+  }, [id, row.dirty, trackDraft]);
   return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(v) => deferred ? row.set(v === true) : change(() => repo.settings.setItemQuality(id, v === true))}>{name}</Checkbox><SettingsChangedMark changed={row.dirty} />{row.error && <p role="alert">{row.error}</p>}</li>;
 }
 
@@ -40,10 +45,21 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
   const { t } = useTranslation('stock');
   const settings = useTransferSettings();
   const twoStep = settings.data?.mode === 'two_step';
+  // A mode save can finish before the item writes. Keep only unfinished rows available for retry.
+  const [qualityDrafts, setQualityDrafts] = useState<Set<string>>(() => new Set());
+  const trackDraft = React.useCallback((id: string, dirty: boolean) => {
+    setQualityDrafts((previous) => {
+      const next = new Set(previous);
+      if (dirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const showQuality = twoStep || (deferred && qualityDrafts.size > 0);
   const [open, setOpen] = useState(false);
   // The tag rules and the quality list sit inside the closed panel: read them when it opens.
   const tags = useStockTags(false, open || deferred);
-  const items = useStockItems(false, { enabled: (open || deferred) && twoStep });
+  const items = useStockItems(false, { enabled: (open || deferred) && showQuality });
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
   const qc = useQueryClient();
@@ -68,11 +84,11 @@ export const StockTransferSettings: React.FC<{ deferred?: boolean; readOnly?: bo
               <ul className="space-y-2">{(tags.data ?? []).map((tag) => (
                 <ProofRow key={tag.id} id={tag.id} name={tag.name} value={ruleOf(tag as never)} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} rules={rules.filter((r) => r !== 'paper' || tag.zero_cost).map((r) => ({ value: r, label: t(`proof.rule.${r}`) }))} />))}</ul>
             </div>)}
-          {twoStep && (
+          {showQuality && (
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">{t('transferSettings.qualityItems')}</h3>
-              <ul className="max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).map((i) => (
-                <QualityRow key={i.id} id={i.id} name={`${i.code} - ${i.name}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
+              <ul className="max-h-64 space-y-1 overflow-y-auto">{(items.data ?? []).filter((item) => twoStep || qualityDrafts.has(item.id)).map((i) => (
+                <QualityRow trackDraft={trackDraft} key={i.id} id={i.id} name={`${i.code} - ${i.name}`} checked={(i as { needs_quality_check?: boolean }).needs_quality_check === true} deferred={deferred} readOnly={readOnly} change={(fn) => change.mutate(fn)} />))}</ul>
             </div>)}
           {error && <p role="alert">{error}</p>}
         </InsetSection>)}

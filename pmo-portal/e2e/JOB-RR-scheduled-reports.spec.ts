@@ -16,7 +16,7 @@ test('AC-RR-009 project administrator schedules a progress email', async ({ page
     const form = page.getByRole('form', { name: 'Scheduled report' });
     await form.getByLabel(/^Name/).fill('Morning progress');
     await form.getByRole('checkbox', { name: 'Journey project_manager' }).check();
-    await form.getByRole('button', { name: 'Save report' }).click();
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(page.getByText('Morning progress')).toBeVisible();
     await page.reload();
     await expect(page.getByText('Morning progress')).toBeVisible();

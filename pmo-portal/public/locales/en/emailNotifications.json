@@ -38,6 +38,7 @@
     "off": "Email notifications are off"
   },
   "scheduled": {
+    "archivePending": "Will be archived when you save.",
     "title": "Scheduled reports",
     "intro": "Email a report to people or roles on a schedule. Times are in the organisation timezone. Each person sees only the figures their role allows.",
     "loadError": "Scheduled reports could not be loaded.",

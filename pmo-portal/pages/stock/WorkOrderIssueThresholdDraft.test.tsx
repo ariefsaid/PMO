@@ -15,7 +15,7 @@ it('stages the threshold and retries an unsuccessful write', async () => {
   h.setThreshold.mockRejectedValueOnce(new Error('failed'));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SettingsSaveProvider><WorkOrderIssueThresholdPanel deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>);
   const input = await screen.findByRole('textbox'); await waitFor(() => expect(input).toHaveValue('10'));
-  await userEvent.clear(input); await userEvent.type(input, '20'); expect(h.setThreshold).not.toHaveBeenCalled();
+  await userEvent.clear(input); await userEvent.type(input, '20{Enter}'); expect(h.setThreshold).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Reset' })); expect(input).toHaveValue('10');
   await userEvent.clear(input); await userEvent.type(input, '20'); await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Update failed')).toBeInTheDocument(); expect(input).toHaveValue('20');
