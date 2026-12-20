@@ -220,7 +220,7 @@
   "nav": {
     "finance": "Keuangan",
     "paymentRecord": "Detail pembayaran",
-    "incomingPayment": "Pembayaran masuk",
+    "incomingPayment": "Pembayaran",
     "overview": "Ringkasan"
   },
   "managementPack": {

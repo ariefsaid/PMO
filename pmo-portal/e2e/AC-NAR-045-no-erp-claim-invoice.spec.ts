@@ -150,7 +150,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
 
   // Finance records the payment in PMO; billed work does not move again.
   await page.goto('/finance/receivables?view=payments');
-  await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await page.getByRole('button', { name: localized('Receive payment', 'Catat pembayaran') }).click();
   const form = page.getByRole('dialog');
   await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
   await pickComboboxOption(form, page, /^(?:Sales Invoice|Faktur Penjualan|Invoice Penjualan)/, /INV-\d{10}/);
