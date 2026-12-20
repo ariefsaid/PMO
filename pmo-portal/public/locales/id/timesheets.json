@@ -115,5 +115,9 @@
     "weekTotal": "Total minggu",
     "noHours": "Tanpa jam"
   },
-  "hoursTotal": "{{formatted}} jam"
+  "hoursTotal": "{{formatted}} jam",
+  "addRow": "Tambah baris",
+  "editAttribution": "Ubah SPK dan disiplin",
+  "cancelRow": "Batal",
+  "doneEditing": "Selesai"
 }

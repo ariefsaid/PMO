@@ -66,6 +66,8 @@ export interface TimesheetGridProps {
   onDeleteRow?: (rowId: string) => void;
   /** Omit the phone stack's week-total footer when the page already shows the week total beside its actions. */
   hideMobileWeekTotal?: boolean;
+  renderAttribution?: (rowId: string) => React.ReactNode;
+  renderDiscipline?: (rowId: string) => React.ReactNode;
 }
 
 /**
@@ -94,6 +96,8 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
   onNoteChange,
   onDeleteRow,
   hideMobileWeekTotal = false,
+  renderAttribution,
+  renderDiscipline,
 }) => {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
@@ -167,8 +171,8 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
                 <span className="record-id">{r.code}</span>
               </div>
             )}
-            {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
-            {r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
+            {!renderAttribution && r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
+            {renderAttribution?.(r.id)}
             {/* AC-W6-IXD-NOTE (B-4): demote the per-row note. Collapse-on-demand —
                 an empty note is a quiet "+ Note" button; existing content renders
                 expanded so content is never hidden. */}
@@ -197,9 +201,15 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
             </div>
           )}
           {r.workOrderLabel && <div className="break-words text-control text-muted-foreground">{r.workOrderLabel}</div>}
-          {r.disciplineLabel && <div className="break-words text-control text-muted-foreground">{r.disciplineLabel}</div>}
         </div>
       ),
+    },
+    {
+      key: 'discipline',
+      header: t('workOrderCost:discipline', 'Discipline'),
+      kind: 'text',
+      size: 120,
+      cell: (r) => renderDiscipline?.(r.id) ?? (r.disciplineLabel || '—'),
     },
     ...days.map((d, i): Column<TimesheetGridRow> => ({
       key: `day-${i}`,
@@ -294,7 +304,7 @@ export const TimesheetGrid: React.FC<TimesheetGridProps> = ({
     values: {
       ...Object.fromEntries(dailyTotals.map((total, i) => [
         `day-${i}`,
-        <span key={i} data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular">{total > 0 ? formatNumberExact(total) : '—'}</span>,
+        <span key={i} data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular">{formatNumberExact(total)}</span>,
       ])),
       total: <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular">{formatNumberExact(grandTotal)}</span>,
     } as Record<string, React.ReactNode>,

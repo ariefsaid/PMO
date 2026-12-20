@@ -115,5 +115,9 @@
     "weekTotal": "Week total",
     "noHours": "No hours"
   },
-  "hoursTotal": "{{formatted}} hours"
+  "hoursTotal": "{{formatted}} hours",
+  "addRow": "Add row",
+  "editAttribution": "Edit work order and discipline",
+  "cancelRow": "Cancel",
+  "doneEditing": "Done"
 }

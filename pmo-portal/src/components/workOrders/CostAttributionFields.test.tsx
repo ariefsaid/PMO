@@ -106,6 +106,18 @@ describe('JOB-TS-WO: the work order is chosen for the person when there is only 
     { id: 'wo-closed', wo_number: 'WO-099', title: 'Completed early works', status: 'Closed', client_po_number: null },
   ];
 
+  it('defaults a sole selectable work order but not one among several for a new timesheet row', () => {
+    const onChange = vi.fn();
+    h.workOrders.data = closedOnly;
+    const { unmount } = render(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={onChange} preselectSoleWorkOrder />);
+    expect(onChange).toHaveBeenCalledWith({ workOrderId: 'wo-closed', disciplineId: null });
+    unmount();
+    onChange.mockClear();
+    h.workOrders.data = issuedAndClosed;
+    render(<CostAttributionFields projectId="p1" value={{ workOrderId: null, disciplineId: null }} onChange={onChange} preselectSoleWorkOrder />);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('preselects the only open work order, once', () => {
     h.workOrders.data = one;
     const onChange = vi.fn();

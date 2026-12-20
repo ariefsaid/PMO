@@ -5,11 +5,13 @@ import { roleJobUser } from './support/roleJobUser';
 
 test.setTimeout(120_000);
 async function addProject(page: Page, name: string) {
+  await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
   await page.getByRole('combobox', { name: 'Add a project' }).click();
   const list = page.getByRole('listbox');
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
   await list.getByRole('option', { name: new RegExp(name) }).first().click();
   await expect(list).toBeHidden();
+  await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
 }
 
 test('engineer cannot send a missing SPK and can submit time for an internal project', async ({ page }) => {
@@ -28,9 +30,11 @@ test('engineer cannot send a missing SPK and can submit time for an internal pro
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/timesheets?week=2031-01-06');
     await addProject(page, `${run}-site`);
-    const row = page.getByTestId('timesheets-row-attribution').getByRole('listitem').filter({ hasText: `${run}-site` });
+    const row = page.getByTestId('timesheets-row-attribution');
     await expect(row.getByRole('alert')).toHaveText('Choose a work order. This project uses work orders.');
-    await expect(row.getByRole('combobox', { name: 'Work order' })).not.toContainText('Project level');
+    await row.getByRole('button', { name: 'Edit work order and discipline' }).click();
+    await expect(page.getByRole('group', { name: 'Edit work order and discipline' }).getByRole('combobox', { name: 'Work order' })).not.toContainText('Project level');
+    await row.getByRole('button', { name: 'Done' }).click();
     await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run}-site project, Mon hours`) }).fill('2');
     await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: 'Submit week' })).toBeDisabled();
     await page.getByTestId('tsgrid-table').getByRole('button', { name: new RegExp(`Delete ${run}-site project row`) }).click();

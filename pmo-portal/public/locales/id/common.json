@@ -2701,7 +2701,6 @@
       "title": "Anda tidak memiliki akses ke $t(common:terms.timesheet)"
     },
     "addAProject": "Tambahkan proyek",
-    "addProject": "Tambah proyek",
     "deleteRow": {
       "confirmLabel": "Hapus baris",
       "description": "Ini akan menghapus <strong>{{project}}</strong> beserta semua jamnya dari minggu ini. Anda dapat menambahkannya kembali, tetapi jam yang sudah diisi tidak akan dipulihkan.",

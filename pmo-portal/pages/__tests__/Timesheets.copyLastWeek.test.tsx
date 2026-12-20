@@ -1,3 +1,5 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
 // Most fixtures use internal projects; this state also exercises the required-SPK gate.
 const spkState = vi.hoisted(() => ({ required: new Set<string>(), unavailable: false }));
 vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
@@ -193,6 +195,18 @@ beforeEach(() => {
 });
 
 describe('Timesheets — Copy last week (draft weeks)', () => {
+  it('adds a searched project through the row picker', async () => {
+    const user = userEvent.setup();
+    renderAtUrl();
+    await user.click(within(screen.getByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
+    const dialog = screen.getByRole('group', { name: 'Add row' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Add a project' }));
+    await user.type(await screen.findByRole('combobox', { name: /^(search|cari) /i }), 'Windmill');
+    await user.click(await screen.findByRole('option', { name: /Windmill Grid Alpha/ }));
+    expect(within(dialog).getByTestId('cost-attribution-stub')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Add row' }));
+    expect(screen.getByTestId('tsgrid-table')).toHaveTextContent('Windmill Grid Alpha');
+  });
   it('blocks a required work order and keeps an internal project submittable', () => {
     const today = currentWeekStr();
     sheetsState.data = [sheet('Draft', today, [entry('p-solar-1', 'Meridian Solar Phase 1', 'SP-2401', today, 8)])];
@@ -251,8 +265,7 @@ describe('Timesheets — Copy last week (draft weeks)', () => {
     const actions = screen.getByTestId('timesheets-entry-actions');
     const projectControl = screen.getByTestId('timesheets-add-project-control');
     expect(within(header).getByText('Draft')).toBeInTheDocument();
-    expect(within(projectControl).getByText('Add project')).toBeInTheDocument();
-    expect(within(projectControl).getByRole('combobox', { name: 'Add a project' })).toBeInTheDocument();
+    expect(within(projectControl).getByRole('button', { name: 'Add row' })).toBeInTheDocument();
     expect(projectControl.parentElement).toBe(actions);
     expect(within(actions).getByRole('button', { name: 'Copy last week' })).toBeEnabled();
   });

@@ -35,6 +35,7 @@ const PROJECT_NAME = 'Acme Internal Platform';
  *  journey's English assertions describe the en surface; id parity is covered at the component layer. */
 /** The "Add a project" picker is a searchable combobox that keeps showing its prompt, so choose the row and see the list close. */
 async function addProjectFromPicker(page: Page, name: string): Promise<void> {
+  await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
   await page.getByRole('combobox', { name: 'Add a project' }).click();
   await expect(page.getByTestId('combo-loading')).toHaveCount(0, { timeout: 30_000 });
   const listbox = page.getByRole('listbox');
@@ -42,6 +43,7 @@ async function addProjectFromPicker(page: Page, name: string): Promise<void> {
   await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(name);
   await listbox.getByRole('option', { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
   await expect(listbox).toBeHidden({ timeout: 10_000 });
+  await page.getByRole('group', { name: 'Add row' }).getByRole('button', { name: 'Add row' }).click();
 }
 
 async function pinEnglishLocale(page: Page) {
@@ -54,7 +56,7 @@ async function stepToEmptyWeek(page: Page, maxWeeks = 26): Promise<void> {
     // Wait for loading to finish.
     await expect(page.getByTestId('timesheets-loading')).not.toBeVisible({ timeout: 15_000 });
 
-    const addProject = page.getByLabel('Add a project');
+    const addProject = page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' });
     const gridRow = page.locator('[data-testid^="tsgrid-row-total-"]').first();
 
     const addVisible = await addProject.isVisible().catch(() => false);
@@ -109,7 +111,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await stepToEmptyWeek(page);
 
   // Verify the "Add a project" picker is present (editable empty state).
-  await expect(page.getByLabel('Add a project')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' })).toBeVisible({ timeout: 10_000 });
 
   // ── Step 3: Add project "Acme Internal Platform" ────────────────────────────
   await addProjectFromPicker(page, 'Acme Internal Platform');

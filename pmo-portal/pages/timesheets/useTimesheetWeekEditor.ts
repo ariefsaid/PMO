@@ -267,7 +267,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     project: r.project,
     attribution: r.attribution ?? { workOrderId: null, disciplineId: null },
   }));
-  const addProject = (projectId: string) => {
+  const addProject = (projectId: string, attribution: NonNullable<EditRow['attribution']> = { workOrderId: null, disciplineId: null }) => {
     const proj = (allProjects ?? []).find((p) => p.id === projectId);
     if (!proj || proj.status !== 'Ongoing Project') return;
     setEditRows((rows) => [
@@ -280,7 +280,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         code: proj.code,
         hours: ['', '', '', '', '', '', ''],
         note: '',
-        attribution: { workOrderId: null, disciplineId: null },
+        attribution,
       },
     ]);
   };

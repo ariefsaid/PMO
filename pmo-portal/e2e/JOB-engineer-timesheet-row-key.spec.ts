@@ -17,19 +17,22 @@ test('engineer saves and reloads separate work orders for one project and day', 
     await engineer.signIn(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/timesheets?week=2031-01-06');
-    const addProject = async () => {
+    const addProject = async (orderNumber: string) => {
+      await page.getByTestId('timesheets-add-project-control').getByRole('button', { name: 'Add row' }).click();
       await page.getByRole('combobox', { name: 'Add a project' }).click();
       const list = page.getByRole('listbox');
       await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(run);
       await list.getByRole('option', { name: new RegExp(run) }).first().click();
       await expect(list).toBeHidden();
-    };
-    for (const [index, order] of fx.workOrders.entries()) {
-      await addProject();
-      const picker = page.getByTestId('timesheets-row-attribution').getByRole('combobox', { name: 'Work order' }).nth(index);
+      const dialog = page.getByRole('group', { name: 'Add row' });
+      const picker = dialog.getByRole('combobox', { name: 'Work order' });
       await expect(picker).toBeEnabled();
       await picker.click();
-      await page.getByRole('option', { name: new RegExp(order.number) }).click();
+      await page.getByRole('option', { name: new RegExp(orderNumber) }).click();
+      await dialog.getByRole('button', { name: 'Add row' }).click();
+    };
+    for (const [index, order] of fx.workOrders.entries()) {
+      await addProject(order.number);
       await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`) }).nth(index).fill(index === 0 ? '2' : '3');
     }
     await page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' }).click();
@@ -40,6 +43,11 @@ test('engineer saves and reloads separate work orders for one project and day', 
     await expect(hours.nth(0)).toHaveValue('2');
     await expect(hours.nth(1)).toHaveValue('3');
     for (const order of fx.workOrders) await expect(page.getByTestId('timesheets-row-attribution').getByText(order.number)).toBeVisible();
+    await page.goto('/timesheets?week=2031-01-13');
+    await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('0');
+    await page.getByTestId('timesheets-copy-last-week').getByRole('button').click();
+    await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
+    await expect(page.getByTestId('tsgrid-grand-total')).toHaveText('5');
     const sheet = need('saved sheet', await admin.from('timesheets').select('id').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());
     const saved = need('saved entries', await admin.from('timesheet_entries').select('work_order_id,hours').eq('timesheet_id', sheet.id).order('hours'));
     expect(saved).toEqual([{ work_order_id: orderIds[0], hours: 2 }, { work_order_id: orderIds[1], hours: 3 }]);
