@@ -1474,6 +1474,10 @@
     "erp": "This setting is available for organisations using PMO-paid costs."
   },
   "documentTypesNav": "Document types",
+  "stockReceiving": {
+    "title": "Order-based receiving",
+    "readOnly": "Only an Admin can change this."
+  },
   "adminShell": {
     "navGroups": {
       "access": "People and access",

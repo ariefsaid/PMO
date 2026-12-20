@@ -36,6 +36,7 @@ const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'sto
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   users: 'access', people: 'access', 'document-types': 'access',
   accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
+  'stock-receiving': 'stock',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
