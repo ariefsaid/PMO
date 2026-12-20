@@ -600,7 +600,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const showFigures = Boolean(pack) && !isError && latestTotals.length > 0;
   const leftToBillFigure = figureSpecs.find((spec) => spec.key === 'leftToBill');
   const leftToBillFigureHidden = leftToBillFigure ? tileFor(leftToBillFigure) === null : false;
-  const leftToBillReason = t('financeHub:managementPack.leftToBillUnknownNote', 'Left to bill excludes unreconciled foreign-currency invoices; their amounts are unknown.');
   const reviewInvoices = { to: '/finance/receivables', label: t('financeHub:managementPack.reviewInvoices', 'Review invoices') };
   const figureReasons: HiddenFigure[] = [
     ...(leftToBillUnknownSomewhere && !leftToBillFigureHidden

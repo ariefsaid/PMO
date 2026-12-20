@@ -250,7 +250,6 @@ describe('ReadState: a failed section names itself', () => {
         section="Stock"
         cause="timeout"
         timeoutSeconds={9}
-        minHeight={80}
       >
         {() => <p>loaded</p>}
       </ReadState>,

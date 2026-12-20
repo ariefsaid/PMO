@@ -239,7 +239,7 @@ describe('figure states on Reports: names, basis captions and real zeros', () =>
   it('a shown tile with an invoice that has no amount is a caveat on the page line, not a hidden figure', () => {
     h.pack = buildManagementPack({
       ...facts,
-      unpriced: [{ project_id: 'p1', currency: 'EUR', month: '2026-03-01', invoice_count: 1 }],
+      unpriced: [{ currency: 'EUR', month: '2026-03-01', invoice_count: 1 }],
     } as ManagementPackFacts);
     renderPage();
     expect(tileOf('billedWorkInPeriod')).not.toHaveTextContent('—');
