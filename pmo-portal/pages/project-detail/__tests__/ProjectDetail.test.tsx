@@ -295,8 +295,8 @@ describe('ProjectDetail shell (decomposition)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Project details' }));
     expect(await screen.findByRole('button', { name: 'Change status' })).toBeInTheDocument();
-    expect(screen.getByTestId('project-erp-link')).toBeInTheDocument();
-    const details = screen.getByTestId('project-detail-rail');
+    expect(await screen.findByTestId('project-erp-link')).toBeInTheDocument();
+    const details = await screen.findByTestId('project-detail-rail');
     expect(within(details).getByText('Customer')).toBeInTheDocument();
     expect(within(details).getByText('Innovate Corp')).toBeInTheDocument();
     expect(within(details).getByText('Project manager')).toBeInTheDocument();
