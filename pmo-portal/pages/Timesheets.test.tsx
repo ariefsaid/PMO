@@ -284,7 +284,7 @@ describe('Timesheets returned-for-changes edge state', () => {
     expect(screen.getByRole('button', { name: 'Revise this week' })).toBeInTheDocument();
     expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
     expect(screen.queryByTestId('timesheets-mobile-action-strip')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('DIV');
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     tsState.data = pmSheet as unknown as TimesheetWithEntries[];
   });
 });
@@ -509,7 +509,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     tsState.isPending = false; tsState.isError = false;
     renderPage();
     // The hour cell is a static DIV (read-only), not an editable INPUT.
-    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('DIV');
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     expect(screen.queryByLabelText(/add a project/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /^save draft$/i })).toBeNull();
   });
@@ -518,7 +518,7 @@ describe('timesheet-entry: editable gating (Task 14)', () => {
     tsState.data = currentDraftSheet('Approved') as unknown as TimesheetWithEntries[];
     tsState.isPending = false; tsState.isError = false;
     renderPage();
-    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Mon hours').tagName).toBe('DIV');
+    expect(screen.getByLabelText('Innovate Corp HQ Fit-Out, Project level, No discipline, Mon hours').tagName).toBe('DIV');
     expect(screen.queryByLabelText(/add a project/i)).toBeNull();
   });
 });

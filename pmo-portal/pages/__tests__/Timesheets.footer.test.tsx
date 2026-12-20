@@ -228,7 +228,7 @@ describe('AC-IXD-TS-002: Save and Submit are co-located in the grid footer (no s
 describe('AC-UXS-023 / UX-063: mobile timesheet completion stays with the week', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('keeps the total and both actions available for a two-project mobile week', () => {
+  it('keeps the total and both actions available for a two-project mobile week', async () => {
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
@@ -255,6 +255,11 @@ describe('AC-UXS-023 / UX-063: mobile timesheet completion stays with the week',
     expect(within(strip).getByRole('button', { name: 'Save draft' })).toBeDisabled();
     expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled();
     expect(screen.queryByTestId('timesheets-footer')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Alpha Project, Mon hours')).toHaveValue('6');
+    expect(screen.queryByLabelText('Alpha Project, Sun hours')).toBeNull();
+    await userEvent.click(screen.getByTestId('tsgrid-day-6'));
+    expect(within(strip).getByText('10 hours this week')).toBeInTheDocument();
+    expect(within(strip).getByRole('button', { name: 'Submit 10 hours for week 23' })).toBeEnabled();
     expect(screen.getByLabelText('Alpha Project, Sun hours')).toBeInTheDocument();
     expect(screen.getByLabelText('Beta Project, Sun hours')).toBeInTheDocument();
   });
