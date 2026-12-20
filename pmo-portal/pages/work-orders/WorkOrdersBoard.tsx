@@ -38,7 +38,7 @@ import {
   WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
   DEFAULT_WORK_ORDER_PAGE_SIZE, EMPTY_WORK_ORDER_LIST_VIEW, parseWorkOrderPageSize, WORK_ORDER_PAGE_SIZES,
   workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
-  workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
+  workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions, isOverBudget,
   type WorkOrderGroupMode,
 } from './workOrdersListView';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
@@ -187,6 +187,25 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     showGroup: Boolean(projectId && lists.liveGroups.length > 0),
   });
 
+  // Exception emphasis belongs to the worst row in each complete filtered group, even across pages.
+  const exceptionGroup = useCallback((row: DashboardRow) => values.groupBy === 'status' ? row.status
+    : values.groupBy === 'project' ? (row.project_name ?? row.project_id)
+      : values.groupBy === 'discipline' ? (row.disciplineIds[0] ?? '') : '', [values.groupBy]);
+  const compareWorst = useCallback((a: DashboardRow, b: DashboardRow) =>
+    b.late - a.late || (costState === 'shown' ? Number(isOverBudget(b)) - Number(isOverBudget(a)) : 0) || b.openSteps - a.openSteps,
+  [costState]);
+  const worstIds = useMemo(() => {
+    if (projectId || all.exceptionPending || all.exceptionError) return new Set<string>();
+    const worst = new Map<string, DashboardRow>();
+    for (const row of filtered) {
+      if (!row.late && !(costState === 'shown' && !all.costPending && !all.costError && isOverBudget(row))) continue;
+      const group = exceptionGroup(row);
+      const previous = worst.get(group);
+      if (!previous || compareWorst(row, previous) < 0) worst.set(group, row);
+    }
+    return new Set([...worst.values()].map((row) => row.id));
+  }, [projectId, all.exceptionPending, all.exceptionError, all.costPending, all.costError, filtered, costState, exceptionGroup, compareWorst]);
+
   const pendingMark = all.figuresPending ? '…' : '—';
   const billingMilestonePill = useCallback((row: DashboardRow) => {
     const billing = projectId && canBilling ? projectBillingByOrder.get(row.id) : undefined;
@@ -264,7 +283,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         if (!r.cost || r.cost.direct === null) return pendingMark;
         const v = planVariance(r.cost.plan, r.cost.direct);
         return v.state === 'over'
-          ? <span className="text-destructive-text">{t('all.costOver', 'Over budget by {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) })}</span>
+          ? <span className={projectId || worstIds.has(r.id) ? "text-destructive-text" : undefined}>{t('all.costOver', 'Over budget by {{amount}}', { amount: formatTableMoney(v.by, r.cost.currency) })}</span>
           : r.cost.plan !== null ? t('all.costBudget', 'Budget {{amount}}', { amount: formatTableMoney(r.cost.plan, r.cost.currency) }) : '—';
       },
       exportValue: (r: DashboardRow) => {
@@ -296,7 +315,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       cell: (r) => all.exceptionPending ? '…' : all.exceptionError ? '—' : (r.openSteps === 0 && r.late === 0 ? '—' : (
         <span className="block text-right tabular-nums" data-testid={`wo-missing-${r.id}`}>
           {r.openSteps > 0 && <span className="block whitespace-nowrap">{t('all.openSteps', '{{count}} open', { count: r.openSteps })}</span>}
-          {r.late > 0 && <span className="block whitespace-nowrap font-medium text-warning-foreground">{t('all.late', '{{count}} late', { count: r.late })}</span>}
+          {r.late > 0 && <span className={projectId ? "block whitespace-nowrap font-medium text-warning-foreground" : worstIds.has(r.id) ? "block whitespace-nowrap font-medium text-destructive-text" : "block whitespace-nowrap"}>{t('all.late', '{{count}} late', { count: r.late })}</span>}
         </span>
       )) },
     ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
@@ -306,7 +325,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, all.exceptionPending, all.exceptionError, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -397,6 +416,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const summary = useMemo(() => workOrderSummaryConfig(scoped, t, {
     canBilling,
     costShown: costState === 'shown',
+    exceptionTone: !projectId,
     exceptionPending: all.exceptionPending,
     costPending: all.costPending,
     exceptionError: all.exceptionError,
@@ -405,7 +425,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     onRetryFigures: () => { void retryFigures(); },
     activeView: values.status,
     onView: (view) => setFilters({ status: view, page: '' }),
-  }), [scoped, canBilling, costState, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, retryFigures]);
+  }), [scoped, canBilling, costState, projectId, values.status, setFilters, t, all.exceptionPending, all.costPending, all.exceptionError, all.costError, all.billingError, retryFigures]);
 
   // #3278: sort and column visibility are the block's, per person per list.
   const requestedGroupMode = values.groupBy as WorkOrderGroupMode;
@@ -430,10 +450,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     bucket.entry?.name ?? (groupMode === 'area' ? t('projectBoard.groupBy.noArea', 'No area') : t('projectBoard.groupBy.noGroup', 'No group')),
   ])), [groupMode, groupedRows, t]);
   const groupCounts = useMemo(() => new Map((groupedRows ?? []).map((bucket) => [bucket.key ?? '', bucket.rows.length])), [groupedRows]);
-  const [sort, setSort] = useState<SortState | undefined>(undefined);
-  const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
+  const [sort, setSort] = useState<SortState | undefined>(() => projectId ? undefined : { key: 'missing', dir: 'desc' });
+  const [defaultSort, setDefaultSort] = useState(!projectId);
+  const onSort = useCallback((key: string) => { setDefaultSort(false); setSort((current) => cycleSort(current, key)); }, []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id);
-  const sorted = useMemo(() => (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns]);
+  const sorted = useMemo(() => defaultSort ? [...filtered].sort(compareWorst) : (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns, defaultSort, compareWorst]);
   // The module list keeps its page and page size in the address (E09-REQ-05); the project tab keeps
   // its local state, exactly as it was.
   const isModuleList = !projectId;
