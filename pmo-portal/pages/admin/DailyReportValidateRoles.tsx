@@ -89,6 +89,9 @@ const DailyReportValidateRoles: React.FC = () => {
         )}
       </p></div>
       <div className="min-w-0 space-y-3">
+        {shared && remoteDraft.dirty && (!isAdmin || !builtInOn) && (
+          <p role="status">{t('admin.dsrValidateRoles.draftHeld', 'Your validator role draft is kept. Reset it or resume editing when you can change roles again.')}</p>
+        )}
         {query.isError ? (
           <ListState
             variant="error"

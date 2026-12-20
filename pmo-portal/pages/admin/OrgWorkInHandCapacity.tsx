@@ -50,7 +50,9 @@ const OrgWorkInHandCapacity: React.FC = () => {
     }
     try {
       await mutation.mutateAsync(nextValue);
-      remoteDraft.acceptSaved(nextValue === null ? null : String(nextValue));
+      const normalized = nextValue === null ? null : String(nextValue);
+      remoteDraft.acceptSaved(normalized);
+      setDraft(normalized ?? '');
       if (!shared) toast(t('capacitySetting.saved', 'Monthly work capacity saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
@@ -67,7 +69,9 @@ const OrgWorkInHandCapacity: React.FC = () => {
     reset: () => { remoteDraft.reload(); setError(null); },
   });
 
-  if (!canManage) return null;
+  if (!canManage) return remoteDraft.dirty && shared
+    ? <p role="status">{t('capacitySetting.draftHeld', 'Your monthly capacity draft is kept. Reset it or resume editing when access returns.')}</p>
+    : null;
 
   return (
     <section id="work-in-hand-capacity" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="work-in-hand-capacity-heading">

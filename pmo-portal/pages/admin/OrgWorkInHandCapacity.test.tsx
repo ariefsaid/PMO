@@ -184,6 +184,7 @@ it('keeps a dirty entry protected when management permission is lost', async () 
   await userEvent.clear(input); await userEvent.type(input, '3000000');
   h.canManage = false;
   view.rerender(<Panel tick={1} />);
+  expect(screen.getByText(/monthly capacity draft is kept/i)).toBeVisible();
   expect(screen.queryByLabelText('Monthly capacity (IDR)')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -206,4 +207,16 @@ it('blocks a stale capacity draft after an observed refresh', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Reload saved/ }));
   expect(input).toHaveValue('4000000');
   expect(h.mutateAsync).not.toHaveBeenCalled();
+});
+
+it.each(['3,000,000', '3000000.00', ' 3000000 ', '   '])('clears the shared dirty state after saving "%s"', async (text) => {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<ToastProvider><SettingsSaveProvider><OrgWorkInHandCapacity /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>);
+  const input = screen.getByLabelText('Monthly capacity (IDR)');
+  await userEvent.clear(input);
+  await userEvent.type(input, text);
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(h.mutateAsync).toHaveBeenCalledWith(text.trim() ? 3000000 : null);
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  expect(input).toHaveValue(text.trim() ? '3000000' : '');
 });

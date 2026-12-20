@@ -101,6 +101,7 @@
   "titleManaged": "My work in hand",
   "managedScope": "These figures cover only projects assigned to you.",
   "capacitySetting": {
+    "draftHeld": "Your monthly capacity draft is kept. Reset it or resume editing when access returns.",
     "title": "Monthly work capacity",
     "helper": "Monthly production capacity in {{currency}}, used to divide work in hand into months. Leave it empty if no capacity is set yet.",
     "label": "Monthly capacity ({{currency}})",

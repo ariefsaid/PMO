@@ -101,6 +101,7 @@
   "titleManaged": "Pekerjaan saya dalam tangan",
   "managedScope": "Angka ini hanya mencakup proyek yang ditugaskan kepada Anda.",
   "capacitySetting": {
+    "draftHeld": "Draf kapasitas bulanan Anda tersimpan sementara. Atur ulang atau lanjutkan saat akses kembali tersedia.",
     "title": "Kapasitas kerja bulanan",
     "helper": "Kapasitas produksi bulanan dalam {{currency}}, dipakai untuk membagi pekerjaan dalam tangan menjadi bulan. Kosongkan jika belum diatur.",
     "label": "Kapasitas bulanan ({{currency}})",

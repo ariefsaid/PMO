@@ -165,6 +165,7 @@ it.each(['built-in switch', 'view-as', 'permission'])('retains a protected draft
   else if (restriction === 'view-as') h.effectiveRole = 'Project Manager';
   else h.realRole = 'Executive';
   view.rerender(<Refresh tick={1} />);
+  expect(screen.getByText(/validator role draft is kept/i)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   expect(screen.queryByText('Field Superintendent')).not.toBeInTheDocument();
