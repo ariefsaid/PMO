@@ -36,7 +36,7 @@ import { groupRefIsPmoAuthored } from './groupRef';
 import { odooOwnsProcurement } from '@/src/lib/adapterSeam/odoo/ownership';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { safeTrack, trackJobStarted, trackJobStartedOnce } from '@/src/lib/analytics';
+import { safeTrack, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
 
 /** Human label for the capture type (shown in the dashed row label).
  *  GR/VI are NOT capturable here (handled by the action-zone forms — see
@@ -167,6 +167,11 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   }, [autoOpenFirstDocument, canWrite, existingTypes, firstDocumentKinds, gates, onAutoOpenFirstDocumentConsumed, status]);
   // The page's decision bar is sticky at the bottom: bring an opened form to the middle of the screen so its Save
   // button is not left underneath it.
+  const paymentSaved = useRef(false);
+  const paymentOpen = useRef(false);
+  useEffect(() => () => {
+    if (paymentOpen.current && !paymentSaved.current) safeTrack(() => cancelJobStarted('AP-2'));
+  }, []);
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) rowRef.current?.scrollIntoView?.({ block: 'center' }); }, [open]);
   // The first document of an empty Draft is the viewer's choice (when they have one); otherwise the shipped gate.
@@ -179,7 +184,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   // PUR-1 and PUR-3 start: the RFQ or purchase order capture opens.
   useEffect(() => {
     if (!open) return;
-    if (nextKind === 'payment') safeTrack(() => trackJobStartedOnce('AP-2'));
+    if (nextKind === 'payment') { paymentOpen.current = true; safeTrack(() => trackJobStartedOnce('AP-2')); }
     if (nextKind === 'rfq') safeTrack(() => trackJobStarted('PUR-1'));
     if (nextKind === 'purchase_order') safeTrack(() => trackJobStarted('PUR-3'));
   }, [open, nextKind]);
@@ -222,9 +227,18 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
           defaultAttribution={defaultAttribution}
           hasReceipt={existingTypes.has('GR')}
           busy={busy}
-          onCreate={(input) => onCreate(nextKind, input)}
+          onCreate={async (input) => {
+            const result = await onCreate(nextKind, input);
+            if (nextKind === 'payment') paymentSaved.current = true;
+            return result;
+          }}
           onStage={onStage && (nextKind === 'goods_receipt' || nextKind === 'vendor_invoice') ? onStage : undefined}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            if (nextKind === 'payment' && !paymentSaved.current) safeTrack(() => cancelJobStarted('AP-2'));
+            paymentSaved.current = false;
+            paymentOpen.current = false;
+            setOpen(false);
+          }}
         />
       ) : (
         /* Dashed capture prompt (DESIGN.md §6 capture row token) */

@@ -27,6 +27,11 @@ export function trackJobStartedOnce(id: JobId): void {
   if (!openStarts.has(id)) trackJobStarted(id);
 }
 
+/** Forget an abandoned attempt without sending an event. */
+export function cancelJobStarted(id: JobId): void {
+  openStarts.delete(id);
+}
+
 /** The job finished. Sends only when a start is open, then closes it: one done per start. */
 export function trackJobDone(...ids: JobId[]): void {
   for (const id of ids) {

@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('@/pages/procurement/VendorWithholdingSlipModal', () => ({ VendorWithholdingSlipModal: ({ onSave }: { onSave: (input: object) => Promise<void> }) => <button onClick={() => { void onSave({}).catch(() => {}); }}>Save slip</button> }));
 vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({ useVendorWithholdingSlipMutations: () => ({ record: { mutateAsync: h.recordSlip, isPending: false } }), useVendorWithholdingRegister: vi.fn() }));
-vi.mock('@/pages/procurement/RecordCaptureForm', () => ({ RecordCaptureForm: () => <div>Payment form</div> }));
 
 const h = vi.hoisted(() => ({ recordSlip: vi.fn(), createPayment: vi.fn(), transition: vi.fn(), expenseTransition: vi.fn(), efaktur: vi.fn(), approveException: vi.fn(), supplierPayment: vi.fn(), saveTerm: vi.fn(), applyReceipt: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { revenue: { createPayment: h.createPayment, setEfaktur: h.efaktur, applyReceipt: h.applyReceipt }, procurement: { transition: h.transition, createPayment: h.supplierPayment }, expenseClaim: { transition: h.expenseTransition } } }));
@@ -15,7 +14,7 @@ vi.mock('@/src/lib/db/orgTerminology', async (original) => ({ ...(await original
 vi.mock('@/src/lib/db/orgRoleNames', async (original) => ({ ...(await original<typeof import('@/src/lib/db/orgRoleNames')>()), listOrgRoleNames: vi.fn().mockResolvedValue({}) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user', org_id: 'org', role: 'Finance' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useOptionalRealRole: () => 'Finance' }));
-vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn(() => 'pmo') }));
+vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn(() => 'pmo'), domainTier: vi.fn(() => 'pmo') }));
 import { analyticsClient } from '../client';
 import { __resetJobsForTests, trackJobStarted } from './index';
 import { useRevenueMutations } from '@/src/hooks/useRevenue';
@@ -202,16 +201,81 @@ it.each([true, false])('AR-4 allocation finishes only after successful save: %s'
 });
 
 describe('AP-2 first payment step', () => {
-  it('starts when the optional payment capture opens and does not start again at confirmation', async () => {
+  it('starts a new attempt after the actual ledger payment form is cancelled and reopened', async () => {
     const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
-    const { trackJobStartedOnce } = await import('./index');
     const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
-    render(<ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider></QueryClientProvider>);
     fireEvent.click(screen.getByTestId('ledger-capture-open'));
-    await waitFor(() => expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([['user_job_started', { job_id: 'AP-2' }]]));
-    trackJobStartedOnce('AP-2');
-    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toHaveLength(1);
+    await screen.findByTestId('payment-cancel-btn');
+    fireEvent.click(screen.getByTestId('payment-cancel-btn'));
+    fireEvent.click(screen.getByTestId('ledger-capture-open'));
+    await screen.findByTestId('payment-cancel-btn');
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([
+      ['user_job_started', { job_id: 'AP-2' }], ['user_job_started', { job_id: 'AP-2' }],
+    ]);
   });
+
+  it('abandons an open ledger capture when its surface unmounts', async () => {
+    const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    const form = () => <QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider></QueryClientProvider>;
+    const view = render(form());
+    fireEvent.click(screen.getByTestId('ledger-capture-open'));
+    await screen.findByTestId('payment-cancel-btn');
+    view.unmount();
+    render(form());
+    fireEvent.click(screen.getByTestId('ledger-capture-open'));
+    await screen.findByTestId('payment-cancel-btn');
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toHaveLength(2);
+  });
+
+  it('keeps the attempt through a failed capture and successful retry', async () => {
+    const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    const create = vi.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce(undefined);
+    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={create} canWrite /></ToastProvider></QueryClientProvider>);
+    fireEvent.click(screen.getByTestId('ledger-capture-open'));
+    fireEvent.change(await screen.findByTestId('payment-ref-input'), { target: { value: 'ref' } });
+    fireEvent.change(screen.getByTestId('payment-amount-input'), { target: { value: '100' } });
+    fireEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toEqual([]);
+    fireEvent.click(screen.getByTestId('payment-save-btn'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    await screen.findByTestId('ledger-capture-open');
+    const { result } = renderHook(() => useProcurementMutations('purchase'), { wrapper });
+    h.transition.mockResolvedValueOnce(undefined);
+    await act(async () => { await result.current.transition.mutateAsync({ to: 'Paid' }); });
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started' || name === 'user_job_done')).toEqual([
+      ['user_job_started', { job_id: 'AP-2' }],
+      ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }],
+    ]);
+  });
+
+
+  it.each([true, false])('starts at the real Mark paid action and only completes a saved transition: %s', async (ok) => {
+    const { useProcurementDecision } = await import('@/pages/procurement/useProcurementDecision');
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    if (ok) h.transition.mockResolvedValueOnce(undefined); else h.transition.mockRejectedValueOnce(new Error('refused'));
+    const ui = { setTab: vi.fn(), notesInput: '', setNotesInput: vi.fn(), setMutationError: vi.fn(), setShowCreateGR: vi.fn(), setShowCreateVI: vi.fn(), setShowVICapture: vi.fn(), setCaptureKind: vi.fn() };
+    const { result } = renderHook(() => {
+      const mutation = useProcurementMutations('purchase');
+      return useProcurementDecision({ id: 'purchase', currency: 'USD', total_value: 100, invoices: [], payments: [] } as never, mutation, ui as never);
+    }, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider>{children}</ToastProvider></QueryClientProvider> });
+    act(() => result.current.onActionClick({ to: 'Paid', label: 'Mark paid', variant: 'primary' } as never));
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([['user_job_started', { job_id: 'AP-2' }]]);
+    await act(async () => { await result.current.commitConfirm(); });
+    expect(h.transition).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toHaveLength(ok ? 1 : 0);
+    if (!ok) {
+      h.transition.mockResolvedValueOnce(undefined);
+      await act(async () => { await result.current.commitConfirm(); });
+      expect(h.transition).toHaveBeenCalledTimes(2);
+      expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toHaveLength(1);
+      expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toHaveLength(1);
+    }
+  });
+
 });
 
 
