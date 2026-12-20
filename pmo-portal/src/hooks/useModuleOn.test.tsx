@@ -43,6 +43,21 @@ describe('useModuleOn (#2746)', () => {
     await waitFor(() => expect(result.current).toBe(false));
   });
 
+  it('keeps management views and stock independent when People and crews is cached off', async () => {
+    stored.modulePeopleCrews = false;
+    stored.managementViews = true;
+    stored.moduleStock = true;
+    const { result } = renderHook(() => ({
+      people: useModuleOn('modulePeopleCrews'),
+      management: useOrgSwitch('managementViews').data,
+      stock: useOrgSwitch('moduleStock').data,
+      loans: useOrgSwitch('crewLoans').data,
+    }), { wrapper: wrap });
+    await waitFor(() => expect(result.current).toEqual({
+      people: false, management: true, stock: true, loans: false,
+    }));
+  });
+
   it('makes no request and counts as on outside a session (shared chrome renders there)', () => {
     const { result } = renderHook(() => useModuleOn('modulePeopleCrews'));
     expect(result.current).toBe(true);
