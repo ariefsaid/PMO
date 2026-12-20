@@ -71,12 +71,16 @@ test('AC-WDT-014 a non-working date is left out of the month spread, and both sc
 
     await pinEnglishLocale(page);
     await signIn(page, 'admin@acme.test');
-    await page.goto('/administration/projects');
+    await page.goto('/administration/projects#non-working-dates');
     const card = page.locator('#non-working-dates');
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.getByLabel('Date').fill(listedDate);
     await card.getByLabel('Label (optional)').fill('Closure ' + suffix);
     await card.getByRole('button', { name: 'Add date' }).click();
+    await expect(card.getByTestId('nwd-' + listedDate)).toContainText('Closure ' + suffix);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+    await page.reload();
     await expect(card.getByTestId('nwd-' + listedDate)).toContainText('Closure ' + suffix);
     await shots(page, card, 'non-working-dates');
 
