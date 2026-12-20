@@ -11,7 +11,7 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
   rows: Row[],
   options: {
     canCreate: boolean; canEdit: boolean; canArchive: boolean;
-    loading: boolean; busy: boolean; conflict: string; unavailable: string;
+    loading: boolean; refreshing?: boolean; busy: boolean; conflict: string; unavailable: string;
     refusals: Record<string, string>;
     makeRow: (id: string, input: Input) => Row;
     write: (value: { target: Target<Row>; input: Input }) => Promise<unknown>;
@@ -41,7 +41,9 @@ export function useSettingsListDrafts<Row extends Item, Input extends { name: st
   };
   useSettingsSaveEntry(pending.length ? {
     dirty: true,
-    invalid: options.loading || !pending.every(change => allowed(change)),
+    // Invalidation can refresh sibling lists during the same save. A cached list
+    // remains usable until an error, a missing row or a changed baseline is observed.
+    invalid: options.loading || (Boolean(options.refreshing) && !section?.saving) || pending.some(change => !allowed(change) || conflict(change, rows)),
     busy: options.busy,
     reset: () => setChanges(new Map()),
     save: async () => {

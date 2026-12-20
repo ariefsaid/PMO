@@ -59,7 +59,7 @@ export default function CostDisciplines() {
   const persisted = query.data ?? [];
   const drafts = useSettingsListDrafts<CostDiscipline, CostDisciplineInput>(persisted, {
     canCreate, canEdit, canArchive, refusals,
-    loading: query.isError || !query.data || query.isFetching, busy: save.isPending || archive.isPending,
+    loading: query.isError || !query.data, refreshing: query.isFetching, busy: save.isPending || archive.isPending,
     conflict: t('administration:pageSave.listConflict', 'This entry changed or was removed. Reset the draft and review the current list.'),
     unavailable: t('administration:pageSave.listUnavailable', 'This change cannot be saved while the list or permission is unavailable.'),
     makeRow: (id, input) => ({ id, ...input }),
