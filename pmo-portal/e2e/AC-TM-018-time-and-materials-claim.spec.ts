@@ -352,7 +352,7 @@ test('AC-TM-018 the line manager reads and approves the submitted week', async (
   const approvalPreview = page.getByRole('region', { name: 'Approval preview' });
   await expect(approvalPreview.getByRole('heading', { name: ENGINEER_NAME })).toBeVisible();
   await expect(approvalPreview).toContainText(projectName);
-  await approvalPreview.getByRole('button', { name: /^approve$/i }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
   const approvalDialog = page.getByRole('dialog');
   await expect(approvalDialog).toBeVisible();
   await approvalDialog.getByRole('button', { name: /^approve$/i }).click();
@@ -540,11 +540,10 @@ test('AC-TM-018 a second person approves the claim invoice after reading its lin
   const invoiceQueue = page.getByTestId('approvals-preview-region').getByRole('region', { name: 'Customer invoices awaiting you' });
   const invoiceItem = invoiceQueue.getByRole('listitem').filter({ hasText: clientName });
   await expect(invoiceItem).toBeVisible({ timeout: 15_000 });
-  await invoiceItem.getByRole('button', { name: new RegExp(`Show invoice details for ${clientName}`, 'i') }).click();
   const invoiceLines = invoiceItem.getByRole('list', { name: 'Line items' });
   await expect(invoiceLines).toContainText(`${LINE_LABEL} (hour)`);
   await expect(invoiceLines).toContainText(new RegExp(`${HOURS}.*50[,.]000`));
-  await invoiceItem.getByRole('button', { name: 'Approve' }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('button', { name: 'Approve invoice' }).click();
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 

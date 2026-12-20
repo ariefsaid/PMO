@@ -89,18 +89,19 @@ test(
     await expect(page).toHaveURL(/\/approvals(?:\?|$)/, { timeout: 5_000 });
     await expect(page).not.toHaveURL(/\/procurement\//);
 
-    // Goal oracle 2: preview + actions render in the right pane for the selected item.
+    // Goal oracle 2: the evidence and shared decision bar identify the same selected item.
     const previewTitle = preview.getByRole('heading', { level: 2, name: approvedName, exact: true });
     await expect(previewTitle).toBeVisible({ timeout: 15_000 });
     const title = (await previewTitle.textContent())?.trim() ?? 'request';
-    await expect(preview.getByRole('button', { name: /^approve$/i })).toBeVisible();
+    const decisions = page.getByTestId('decision-bar').getByRole('group', { name: `Decision for ${approvedName}`, exact: true });
+    await expect(decisions.getByRole('button', { name: /^approve$/i })).toBeVisible();
     // VOCABULARY (ux/1110): the inverse action reads "Return" (a refused purchase is revised and
     // resubmitted; only the stored state stays "Rejected"). Oracle unchanged: the inbox offers the
     // approve action AND its inverse side by side, in place.
-    await expect(preview.getByRole('button', { name: /^return$/i })).toBeVisible();
+    await expect(decisions.getByRole('button', { name: /^return$/i })).toBeVisible();
 
     // Goal oracle 3: the approval confirms and succeeds from the inbox without route-away.
-    await preview.getByRole('button', { name: /^approve$/i }).click();
+    await decisions.getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(new RegExp(`Approve ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\?`, 'i'), { timeout: 10_000 });
     await dialog.getByRole('button', { name: /^approve$/i }).click();
