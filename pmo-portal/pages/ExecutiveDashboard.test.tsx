@@ -207,13 +207,13 @@ describe('company home — executive (one question: is the company OK, what wait
     expect(waits.getByRole('link', { name: /1\s*task due today/ })).toHaveAttribute('href', '/my-tasks');
   });
 
-  it('AC-DASH-1403-01: reads the position figures under the header, then Waits on you, then Projects off track, then Sales', async () => {
+  it('AC-DASH-1403-01: reads Waits on you, Projects off track, position figures and Sales in order', async () => {
     await renderPage();
     const follows = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const [waits, offTrack, sales] = ['Waits on you', 'Projects off track', 'Sales'].map((name) => screen.getByRole('heading', { name }));
-    expect(follows(figures(), waits)).toBe(true);
     expect(follows(waits, offTrack)).toBe(true);
-    expect(follows(offTrack, sales)).toBe(true);
+    expect(follows(offTrack, figures())).toBe(true);
+    expect(follows(figures(), sales)).toBe(true);
   });
 
 
@@ -814,8 +814,12 @@ describe('company home — Overview layout (the default: one page, charts carry 
 
   it('executive: waits, off-track, figures and Sales on the page, billing figures in their own row, no Analysis section', async () => {
     await renderPage();
-    // R2-HOME3 composition: figures band · Project health | Finances · Waits on you | Sales.
-    for (const name of ['Waits on you', 'Project health', 'Finances', 'Sales']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    const waits = screen.getByTestId('waits-on-you');
+    expect(waits).toHaveTextContent('Nothing waits on you.');
+    const health = screen.getByRole('heading', { name: 'Project health' });
+    expect(waits.compareDocumentPosition(health) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(health.compareDocumentPosition(figures()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ['Finances', 'Sales']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     expect(within(figures()).getByText('Left to bill')).toBeInTheDocument();
     expect(tile('Left to bill')).toHaveTextContent('$250K');
     expect(within(figures()).getByText('Contract on hand')).toBeInTheDocument();
@@ -930,11 +934,14 @@ describe('company home — Overview layout (the default: one page, charts carry 
     expect(screen.getByRole('img', { name: /^Why deals were lost\. .*: 4$/ })).toBeInTheDocument();
   });
 
-  it('finance: client overdue beside waits, receivables by age, and an unknown balance counted, not drawn', async () => {
+  it('finance: client overdue after waits, receivables by age, and an unknown balance counted, not drawn', async () => {
     state.role = 'Finance';
     financePositionState.position = { receivablesAgeing: { USD: { notDue: 100_000, noDueDate: 25_000, d1_30: 50_000, d31_60: 0, d61_90: 0, over90: 25_000 } }, receivablesNoDueDateCounts: { USD: 1 }, payablesAgeing: {}, overdue: [], receivablesUnknownCount: 2 } as never;
     await renderPage();
-    for (const name of ['Waits on you', 'Client overdue', 'Ready to pay']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    const waits = screen.getByTestId('waits-on-you');
+    expect(waits).toHaveTextContent('Nothing waits on you.');
+    expect(waits.compareDocumentPosition(screen.getByRole('heading', { name: 'Client overdue' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ['Client overdue', 'Ready to pay']) expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     const rows = tableCells('Owed by clients, by age');
     expect(rows).toHaveLength(6);
     expect(rows[0]).toContain('$1K');
