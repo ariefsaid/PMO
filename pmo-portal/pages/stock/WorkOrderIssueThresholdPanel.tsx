@@ -38,7 +38,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
   if (current.isError) return <ListState variant="error" title={t('siteWork.materialProgress.setting.saveError')} onRetry={() => void current.refetch()} />;
   return (
     <InsetSection aria-label={t('siteWork.materialProgress.setting.manage')}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); setSaved(false); if (!parsed.ok) { setError(t('siteWork.materialProgress.setting.range')); return; } save.mutate(); }}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (deferred || readOnly || current.isPending || save.isPending) return; setSaved(false); if (!parsed.ok) { setError(t('siteWork.materialProgress.setting.range')); return; } save.mutate(); }}>
         <TextField id="wo-issue-threshold" label={t('siteWork.materialProgress.setting.label')} helper={t('siteWork.materialProgress.setting.help')}
           inputMode="decimal" value={value} onChange={(v) => { setDraft(v); setSaved(false); setError(''); }}
           error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly || (deferred && pageSaving)} />
