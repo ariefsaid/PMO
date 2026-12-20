@@ -9,6 +9,7 @@ import type { ListColumnsConfig } from './useColumnVisibility';
 
 export type ColumnChooserProps = Omit<ListColumnsConfig, 'hidden'> & {
   className?: string;
+  compact?: boolean;
 };
 
 /**
@@ -21,6 +22,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
   onChange,
   onReset,
   pending,
+  compact,
   className,
 }) => {
   const { t } = useTranslation('ui');
@@ -44,6 +46,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
             variant="outline"
             size="sm"
             data-testid="list-columns-button"
+            title={compact ? t('table.columns', 'Columns') : undefined}
             disabled={pending}
             aria-busy={pending ? 'true' : undefined}
             className={cn('shrink-0', className)}
@@ -51,7 +54,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
         }
       >
         <Icon name="cols" />
-        <span>{t('table.columns', 'Columns')}</span>
+        <span className={compact ? 'sr-only' : undefined}>{t('table.columns', 'Columns')}</span>
         {hiddenCount > 0 && (
           <span
             data-testid="list-columns-hidden-count"
