@@ -1,3 +1,5 @@
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ data: [] }) }));
 // These fixtures use internal projects with no linked work orders.
 vi.mock('@/pages/timesheets/useTimesheetSpkRequirements', () => ({
   useTimesheetSpkRequirements: (_user: unknown, rows: Array<{ projectId: string }>) => ({
@@ -145,13 +147,15 @@ function renderPage() {
 
 async function enterHours() {
   const user = userEvent.setup();
+  await user.click(within(await screen.findByTestId('timesheets-add-project-control')).getByRole('button', { name: 'Add row' }));
   await pickOption(await screen.findByRole('combobox', { name: /add a project/i }), /Acme Internal Platform/);
+  await user.click(within(screen.getByRole('group', { name: 'Add row' })).getByRole('button', { name: 'Add row' }));
   await user.type(screen.getByLabelText('Acme Internal Platform, Mon hours'), '8');
   return user;
 }
 
 async function confirmSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+  await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
   const dialog = screen.getByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));
 }
@@ -239,7 +243,7 @@ describe('JOB-TS-SUBMIT: submitting the week says what is sent and to whom', () 
     repositoryMocks.listManagerChoices.mockResolvedValue([{ id: 'm1', full_name: 'Bu Sari', role: 'Project Manager' }]);
     renderPage();
     const user = await enterHours();
-    await user.click(screen.getByRole('button', { name: /^Submit week$/i }));
+    await user.click(screen.getByRole('button', { name: /submit .* hours for week/i }));
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(/This sends 8 hours for .* to Bu Sari for approval/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /^Submit week$/i }));

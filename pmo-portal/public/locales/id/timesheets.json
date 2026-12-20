@@ -63,7 +63,8 @@
     "toastDetail": "Periksa jam yang disalin, lalu simpan pekan ini."
   },
   "footer": {
-    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan"
+    "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan",
+    "addHoursToSubmit": "Tambah baris dan isi jam untuk mengirim"
   },
   "saveState": {
     "saving": "Menyimpan…",
@@ -119,5 +120,6 @@
   "addRow": "Tambah baris",
   "editAttribution": "Ubah SPK dan disiplin",
   "cancelRow": "Batal",
-  "doneEditing": "Selesai"
+  "doneEditing": "Selesai",
+  "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}"
 }

@@ -63,7 +63,8 @@
     "toastDetail": "Review the copied hours, then save the week."
   },
   "footer": {
-    "fixHoursToSubmit": "Fix the hours marked in red to submit"
+    "fixHoursToSubmit": "Fix the hours marked in red to submit",
+    "addHoursToSubmit": "Add a row and enter hours to submit"
   },
   "saveState": {
     "saving": "Saving…",
@@ -119,5 +120,6 @@
   "addRow": "Add row",
   "editAttribution": "Edit work order and discipline",
   "cancelRow": "Cancel",
-  "doneEditing": "Done"
+  "doneEditing": "Done",
+  "submitHoursWeek": "Submit {{hours}} hours for week {{week}}"
 }

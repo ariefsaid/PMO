@@ -200,7 +200,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
   await expect(lastInput).toHaveAttribute('aria-invalid', 'true');
   const lastError = page.locator('[role="alert"]').filter({ hasText: '0–24 only' });
   await expect(lastError).toBeVisible();
-  const submitBtn = page.getByRole('button', { name: 'Submit week' });
+  const submitBtn = page.getByTestId('timesheets-mobile-action-strip').getByRole('button', { name: /submit .* hours for week/i });
   await expect(submitBtn).toBeVisible();
   await expect(submitBtn).toBeDisabled(); // Invalid hours remain gated; the error is still visible.
 
@@ -235,7 +235,7 @@ test('AC-TSE-021 engineer logs, edits, deletes, submits a week through the real 
 
   // Completion controls are removed after submission; the saved week remains visible.
   await expect(page.getByRole('button', { name: 'Save draft' })).not.toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole('button', { name: 'Submit week' })).not.toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('timesheets-mobile-action-strip')).toHaveCount(0);
   await expect(page.getByTestId('tsgrid-grand-total')).toContainText('12');
   const mobileGrid = page.getByTestId('tsgrid-mobile');
   await expect(mobileGrid.locator('[aria-label="Acme Internal Platform, Mon hours"]')).toHaveText('8');
