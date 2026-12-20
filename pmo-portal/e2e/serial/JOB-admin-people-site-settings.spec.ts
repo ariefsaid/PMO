@@ -37,6 +37,7 @@ test('an Admin saves and reads back a checklist item and quantity limit', async 
     const save = page.getByRole('button', { name: 'Save changes' });
     if (await save.isVisible()) await save.click();
     await expect(save).toHaveCount(0);
-    if (itemError || switchError) throw new Error('Could not restore clearance settings');
+    expect.soft(itemError, 'Remove the temporary clearance item').toBeNull();
+    expect.soft(switchError, 'Restore the clearance setting').toBeNull();
   }
 });

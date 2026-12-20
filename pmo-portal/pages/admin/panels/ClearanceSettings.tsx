@@ -47,7 +47,7 @@ function ClearanceItemsSettings() {
    }
    if (failed) throw new Error('Checklist save failed');
  }});
- const edit = (item: ClearanceItemRow, patch: Partial<Draft>) => setDrafts((old) => ({ ...old, [item.id]: { item, target: item.target_days == null ? '' : String(item.target_days), ...old[item.id], ...patch } }));
+ const edit = (item: ClearanceItemRow, patch: Partial<Draft>) => setDrafts((old) => ({ ...old, [item.id]: { ...(old[item.id] ?? { item, target: item.target_days == null ? '' : String(item.target_days) }), ...patch } }));
  const items = [...(q.data ?? []), ...Object.values(drafts).filter((d) => d.fresh).map((d) => d.item)];
  return <SettingsSection title={t('clearance.items.heading', 'Checklist items')}>
  {!canManage && <SettingsReadOnlyNotice>{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>}

@@ -57,7 +57,6 @@ export const ORG_SETTINGS = {
   revenuePlan: { group: 'site', alwaysOn: true, writers: ['Admin'], route: '/administration/projects#revenue-plan-settings', manage: 'revenuePlanSettings', covers: ['org_revenue_plan_settings', 'useRevenuePlanSettings'] },
   issueClosingReport: { group: 'site', alwaysOn: true, writers: ['Admin', 'Executive', 'Project Manager'], route: '/administration/projects#issue-closing-report-settings', covers: ['issue_closing_report_settings', 'useIssueClosingReportSettings'] },
   quantityChangeLimit: { group: 'site', writers: ['Admin'], route: '/administration/quantity-limit', manage: 'quantityChange', covers: ['organizations.quantity_change_limit'] },
-  quantityChangeLimit: { group: 'site', writers: ['Admin'], route: '/quantity-changes', manage: 'quantityChange', covers: ['organizations.quantity_change_limit'] },
   orderReceiving: { group: 'stock', writers: ['Admin'], route: '/administration/stock-receiving', manage: 'orderReceiving', covers: ['order_receiving_settings', 'useOrderReceivingEnabled'] },
   stockTransfers: { group: 'stock', writers: ['Admin'], route: '/administration/stock-transfers', manage: 'warehouse', covers: ['organizations.stock_transfer_mode', 'organizations.stock_proof_timing', 'organizations.stock_handover_scope', 'organizations.stock_receipt_photos_required', 'useTransferSettings'] },
   stockWoTransfers: { group: 'stock', alwaysOn: true, writers: ['Admin'], route: '/stock/setup', manage: 'warehouse', switch: 'stockWoTransfers', covers: ['organizations.stock_wo_transfers'] },
