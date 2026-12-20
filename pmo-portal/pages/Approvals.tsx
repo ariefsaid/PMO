@@ -1,12 +1,13 @@
 import { QueueSummary } from '@/src/components/blocks/AttentionRow';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Card } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { KPITileError } from '@/src/components/blocks/figures/KPITile';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
@@ -26,16 +27,28 @@ import { SalesInvoiceApprovalSection } from './approvals/SalesInvoiceApprovalSec
 import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
-import { QueueGroup, type QueueItem } from './approvals/ApprovalQueue';
+import { DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { ApprovalKindChips, type KindChipOption } from './approvals/ApprovalKindChips';
+import {
+  DECISION_QUEUE_PAGE_SIZE,
+  buildDecisionQueueItems,
+  formatWeekLabel,
+  paginateDecisionQueueItems,
+  type DecisionQueueItem,
+} from './approvals/decisionQueueItems';
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
+import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
-import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type DatabaseListedKind } from '@/src/lib/approvals/waitingKinds';
+import { useMaterialRequestHeaders } from '@/src/hooks/useMaterialRequests';
+import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
+import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
 import { WorkOrderAcceptanceSection } from './approvals/WorkOrderAcceptanceSection';
 import { MaterialRequestApprovalSection } from './approvals/MaterialRequestApprovalSection';
-import { useRowReturn } from '@/src/hooks/useRowReturn';
+import { ROW_RETURN_MAX_AGE_MS, useRowReturn } from '@/src/hooks/useRowReturn';
+import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
@@ -45,6 +58,67 @@ import { matchesApprovalSearch } from './approvals/approvalSearch';
 
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
+
+interface SavedPreviewReturn {
+  queueKey: string;
+  orgId: string;
+  userId: string;
+  realRole: string | null | undefined;
+  effectiveRole: string | null | undefined;
+  at: number;
+}
+
+/** Remembers the selected non-procurement queue key per history entry so Back restores it without colliding with child `useRowReturn`. */
+const previewReturnSelectionByLocationKey = new Map<string, SavedPreviewReturn>();
+const MAX_RETURN_ENTRIES = 20;
+
+function rememberPreviewSelection(locationKey: string, entry: SavedPreviewReturn) {
+  previewReturnSelectionByLocationKey.delete(locationKey);
+  previewReturnSelectionByLocationKey.set(locationKey, entry);
+  if (previewReturnSelectionByLocationKey.size > MAX_RETURN_ENTRIES) {
+    const oldest = previewReturnSelectionByLocationKey.keys().next().value;
+    if (oldest !== undefined) previewReturnSelectionByLocationKey.delete(oldest);
+  }
+}
+
+function peekValidPreviewSelection(
+  locationKey: string,
+  orgId: string | undefined,
+  userId: string | undefined,
+  realRole: string | null | undefined,
+  effectiveRole: string | null | undefined,
+): SavedPreviewReturn | undefined {
+  const saved = previewReturnSelectionByLocationKey.get(locationKey);
+  if (!saved) return undefined;
+  if (
+    !orgId || !userId ||
+    saved.orgId !== orgId || saved.userId !== userId ||
+    saved.realRole !== realRole || saved.effectiveRole !== effectiveRole ||
+    Date.now() - saved.at > ROW_RETURN_MAX_AGE_MS
+  ) {
+    previewReturnSelectionByLocationKey.delete(locationKey);
+    return undefined;
+  }
+  return saved;
+}
+
+const EMPTY_MATERIAL_HEADERS = new Map<string, MaterialRequestHeaderRow>();
+const EMPTY_INVOICE_PROJECTS = new Map<string, string>();
+const NOOP = () => undefined;
+
+interface MaterialHeadersState {
+  idsKey: string;
+  byId: Map<string, MaterialRequestHeaderRow>;
+  pending: boolean;
+  error: boolean;
+  refetch: () => void;
+}
+
+interface InvoiceProjectsState {
+  settled: boolean;
+  pending: boolean;
+  byId: Map<string, string>;
+}
 
 type Scope = ApprovalScope;
 
@@ -66,24 +140,106 @@ function useIsLargeScreen(): boolean {
   return matches;
 }
 
+/** Mounted only while waiting material-request steps exist so queue rows show request numbers without extra reads. */
+const MaterialHeadersLoader: React.FC<{
+  ids: string[];
+  idsKey: string;
+  onStateChange: (next: MaterialHeadersState) => void;
+}> = ({ ids, idsKey, onStateChange }) => {
+  const headers = useMaterialRequestHeaders(ids);
+  const rows = useMemo(() => headers.data ?? [], [headers.data]);
+  const isPending = Boolean(headers.isPending);
+  const isError = Boolean(headers.isError);
+  const refetchRef = useRef<() => void>(NOOP);
+  refetchRef.current = () => {
+    void (headers as { refetch?: () => unknown }).refetch?.();
+  };
+  const signature = `${idsKey}|${isPending ? '1' : '0'}|${isError ? '1' : '0'}|${rows
+    .map((row) => `${row.id}:${row.number ?? ''}:${row.workOrder?.wo_number ?? ''}:${row.workOrder?.title ?? ''}`)
+    .join('|')}`;
+  const lastSignatureRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastSignatureRef.current === signature) return;
+    lastSignatureRef.current = signature;
+    onStateChange({
+      idsKey,
+      byId: new Map(rows.map((row) => [row.id, row])),
+      pending: isPending,
+      error: isError,
+      refetch: () => refetchRef.current(),
+    });
+  }, [signature, idsKey, rows, isPending, isError, onStateChange]);
+  return null;
+};
+
+/** Safe wrapper matching `useWaitingForYouDetails.withoutDataLayer` for bare test renders without a QueryClient. */
+function useSafeInvoiceProjectOptions() {
+  try {
+    return useInvoiceProjectOptions();
+  } catch (error) {
+    if (error instanceof Error && /No QueryClient set/.test(error.message)) {
+      return { data: undefined, isPending: false };
+    }
+    throw error;
+  }
+}
+
+/** Mounted only when customer invoices are shown so invoice rows carry contractual project names and match project searches. */
+const InvoiceProjectNamesLoader: React.FC<{
+  onStateChange: (next: InvoiceProjectsState) => void;
+}> = ({ onStateChange }) => {
+  const projectOptions = useSafeInvoiceProjectOptions();
+  const rows = useMemo(() => projectOptions.data ?? [], [projectOptions.data]);
+  const isPending = Boolean((projectOptions as { isPending?: boolean }).isPending);
+  const signature = `${isPending ? '1' : '0'}|${rows.map((row) => `${row.value}:${row.contractualName ?? ''}`).join('|')}`;
+  const lastSignatureRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastSignatureRef.current === signature) return;
+    lastSignatureRef.current = signature;
+    onStateChange({
+      settled: !isPending,
+      pending: isPending,
+      byId: new Map(rows.map((row) => [row.value, row.contractualName])),
+    });
+  }, [signature, rows, isPending, onStateChange]);
+  return null;
+};
+
 const ApprovalsPageBody: React.FC = () => {
   const { t } = useTranslation();
   const may = usePermission();
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentUser } = useAuth();
   const selfId = currentUser?.id;
-  const { realRole } = useEffectiveRole();
+  const orgId = currentUser?.org_id;
+  const { realRole, effectiveRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('q') ?? '';
+  const urlPage = parsePageParam(searchParams.get('page') ?? '');
   const isLargeScreen = useIsLargeScreen();
+  const [materialHeadersState, setMaterialHeadersState] = useState<MaterialHeadersState>(() => ({
+    idsKey: '',
+    byId: EMPTY_MATERIAL_HEADERS,
+    pending: false,
+    error: false,
+    refetch: NOOP,
+  }));
+  const [invoiceProjectsState, setInvoiceProjectsState] = useState<InvoiceProjectsState>(() => ({
+    settled: false,
+    pending: false,
+    byId: EMPTY_INVOICE_PROJECTS,
+  }));
 
   const canApproveProcurement = may('transition', 'procurement');
   const hasTimesheetRole = may('transition', 'approval');
   const canApproveExpenses = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '');
   const canApproveInvoices = may('approve', 'salesInvoice');
 
-  const { data: procurements, isPending: procPending, isError: procError, refetch: refetchProc } = useProcurements({ status: 'Requested', enabled: canApproveProcurement });
-  const { data: timesheets, isPending: tsPending, isError: tsError, refetch: refetchTimesheets } = useTimesheetsAwaitingApproval();
+  const procQuery = useProcurements({ status: 'Requested', enabled: canApproveProcurement });
+  const { data: procurements, isPending: procPending, isError: procError, refetch: refetchProc } = procQuery;
+  const tsQuery = useTimesheetsAwaitingApproval();
+  const { data: timesheets, isPending: tsPending, isError: tsError, refetch: refetchTimesheets } = tsQuery;
   const {
     data: correctionSheets,
     isPending: correctionPending,
@@ -102,11 +258,28 @@ const ApprovalsPageBody: React.FC = () => {
     [canApproveExpenses, expenseQuery.data, selfId, realRole],
   );
 
-  // #2685: material-request steps awaiting the viewer. Off (the default, and while the setting is unknown) the queue is not
-  // requested and nothing below changes.
+  // #2685: material-request steps awaiting the viewer.
   // fix-waiting: ONE shared list (the same one the home and the badge read). Every kind a login can decide is in it.
   const waiting = useWaitingForYou();
   const standing = useDecisionStanding();
+
+  // Medical releases live in their own non-decision section below the queue, so decision-queue counts/errors exclude them.
+  const decisionEntries = useMemo(
+    () => waiting.entries.filter((entry) => entry.kind !== 'medical_release'),
+    [waiting.entries],
+  );
+  const decisionPendingKinds = useMemo(
+    () => waiting.pendingKinds.filter((kind) => kind !== 'medical_release'),
+    [waiting.pendingKinds],
+  );
+  const decisionFailedKinds = useMemo(
+    () => waiting.failedKinds.filter((kind) => kind !== 'medical_release'),
+    [waiting.failedKinds],
+  );
+  const decisionWaitingCount = decisionPendingKinds.length > 0 || decisionFailedKinds.length > 0
+    ? undefined
+    : decisionEntries.length;
+
   const materialCount = waiting.countFor('material');
   const materialPending = waiting.pendingKinds.includes('material');
   const materialError = waiting.failedKinds.includes('material');
@@ -139,28 +312,61 @@ const ApprovalsPageBody: React.FC = () => {
   const databasePending = waiting.pendingKinds.includes('daily_report');
   const databaseError = waiting.failedKinds.includes('daily_report');
 
+  const translate = useCallback(
+    (key: string, fallback: string, options?: Record<string, unknown>) =>
+      t(key, { defaultValue: fallback, ...(options ?? {}) }),
+    [t],
+  );
+
+  const scopeLabels: Record<Scope, string> = useMemo(() => ({
+    all: t('approvals.scope.all', 'All pending'),
+    procurement: t('approvals.scope.procurement', 'Procurement cases'),
+    timesheets: t('approvals.scope.timesheets', 'Timesheets'),
+    expense: t('approvals.scope.expense', 'Expense claims'),
+    invoice: t('approvals.scope.invoice', 'Customer invoices'),
+    material: t('materialRequests:inbox.scope', 'Material requests'),
+    ...Object.fromEntries(
+      WAITING_KINDS
+        .filter((kind) => !['procurement', 'timesheets', 'expense', 'invoice', 'material'].includes(kind))
+        .map((kind) => [kind, scopeLabelText(kind, translate)]),
+    ),
+  }) as Record<Scope, string>, [t, translate]);
+
   const allProcurementRows = useMemo(
-    () => pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').sort(
+    () => procError ? [] : pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     ),
-    [procurements, selfId, realRole],
+    [procurements, procError, selfId, realRole],
   );
   const procurementRows = useMemo(() => allProcurementRows.filter((row) => matchesApprovalSearch(
-    search, row.title, row.code, row.pr_number, row.requested_by?.full_name, row.project?.name,
-  )), [allProcurementRows, search]);
+    search, row.title, row.code, row.pr_number, row.requested_by?.full_name, row.project?.name, scopeLabels.procurement,
+  )), [allProcurementRows, search, scopeLabels.procurement]);
   const allTimesheetRows = useMemo(() => tsError ? [] : timesheets ?? [], [timesheets, tsError]);
   const timesheetRows = useMemo(() => allTimesheetRows.filter((sheet) => matchesApprovalSearch(
     search,
-    sheet.owner?.full_name,
+    sheet.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
     sheet.week_start_date,
+    formatWeekLabel(sheet.week_start_date, translate),
+    scopeLabels.timesheets,
     ...(sheet.entries ?? []).flatMap((entry) => [entry.project?.name, entry.work_order?.wo_number, entry.work_order?.title]),
-  )), [allTimesheetRows, search]);
+  )), [allTimesheetRows, search, scopeLabels.timesheets, translate, t]);
   const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true);
   const procurementBulk = useProcurementBulkApprove(procurementRows);
 
   const canShowExpenses = canApproveExpenses && (expenseRows.length > 0 || expenseQuery.isPending || expenseQuery.isError);
   const canShowInvoices = canApproveInvoices && (invoices.rows.length > 0 || invoices.isPending || invoices.isError);
-  const availableKinds: Scope[] = [
+
+  useEffect(() => {
+    if (!canShowInvoices) {
+      setInvoiceProjectsState((prev) => (
+        prev.settled || prev.pending || prev.byId.size > 0
+          ? { settled: false, pending: false, byId: EMPTY_INVOICE_PROJECTS }
+          : prev
+      ));
+    }
+  }, [canShowInvoices]);
+
+  const availableKinds: Scope[] = useMemo(() => [
     ...(canApproveProcurement ? ['procurement' as const] : []),
     ...(canApproveTimesheets ? ['timesheets' as const] : []),
     ...(canApproveExpenses ? ['expense' as const] : []),
@@ -168,21 +374,31 @@ const ApprovalsPageBody: React.FC = () => {
     ...(canShowMaterial ? ['material' as const] : []),
     ...extraKinds,
     ...(canShowBast ? ['work_order_acceptance' as const] : []),
-  ];
-  const availableScopes: Scope[] = [
+  ], [canApproveProcurement, canApproveTimesheets, canApproveExpenses, canApproveInvoices, invoices.enabled, canShowMaterial, extraKinds, canShowBast]);
+  const availableScopes: Scope[] = useMemo(() => [
     ...(availableKinds.length > 1 ? (['all'] as const) : []),
     ...availableKinds,
-  ];
+  ], [availableKinds]);
   const hasTabs = availableScopes.length > 1;
   const urlScope = searchParams.get('scope') as Scope | null;
-  const activeScope: Scope =
+  const activeScope: Scope | undefined =
     urlScope && availableScopes.includes(urlScope)
       ? urlScope
       : availableScopes[0];
 
+  const setPage = useCallback((nextPage: number, options?: { replace?: boolean }) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextPage > 1) params.set('page', String(nextPage));
+    else params.delete('page');
+    setSearchParams(params, { replace: options?.replace ?? false });
+  }, [searchParams, setSearchParams]);
+
   const selectScope = (next: Scope) => {
+    timesheetBulk.exitSelection();
+    procurementBulk.exitSelection();
     const params = new URLSearchParams(searchParams);
     params.set('scope', next);
+    params.delete('page');
     setSearchParams(params, { replace: true });
   };
 
@@ -190,6 +406,7 @@ const ApprovalsPageBody: React.FC = () => {
     const params = new URLSearchParams(searchParams);
     if (query) params.set('q', query);
     else params.delete('q');
+    params.delete('page');
     setSearchParams(params, { replace: true });
   };
 
@@ -203,8 +420,13 @@ const ApprovalsPageBody: React.FC = () => {
   const invSettledEmpty = !invoices.isPending && !invoices.isError && pendingInv === 0;
   // A role that cannot decide claims never asks for them (the read is off, so its state says nothing).
   const expenseSettledEmpty = !canApproveExpenses || (!expenseQuery.isPending && !expenseQuery.isError && pendingExpense === 0);
+  const hasMedicalPending =
+    waiting.countFor('medical_release') > 0 ||
+    waiting.pendingKinds.includes('medical_release') ||
+    waiting.failedKinds.includes('medical_release');
   const allCaughtUp =
-    waiting.count === 0 &&
+    decisionWaitingCount === 0 &&
+    !hasMedicalPending &&
     procSettledEmpty &&
     tsSettledEmpty &&
     invSettledEmpty &&
@@ -214,37 +436,75 @@ const ApprovalsPageBody: React.FC = () => {
     !canShowBast &&
     !databasePending &&
     !databaseError;
-  const allScopePending =
-    waiting.count === undefined ||
-    (canApproveProcurement && (procPending || procError)) ||
-    (canApproveTimesheets && (tsPending || tsError || correctionPending || correctionError)) ||
-    (canShowExpenses && (expenseQuery.isPending || expenseQuery.isError)) ||
-    (canShowInvoices && (invoices.isPending || invoices.isError)) ||
-    (canShowMaterial && (materialPending || materialError)) ||
-    (canShowBast && (bastPending || bastError)) ||
-    databasePending ||
+
+  const hasDecisionWaitingError =
+    decisionFailedKinds.length > 0 ||
+    (canApproveProcurement && procError) ||
+    (canApproveTimesheets && tsError) ||
+    (canShowExpenses && expenseQuery.isError) ||
+    (canShowInvoices && invoices.isError) ||
+    (canShowMaterial && materialError) ||
+    (canShowBast && bastError) ||
     databaseError;
 
-  const allPopulation = waiting.entries;
+  const allScopePending =
+    decisionWaitingCount === undefined ||
+    hasDecisionWaitingError ||
+    (canApproveProcurement && procPending) ||
+    (canApproveTimesheets && tsPending) ||
+    (canShowExpenses && expenseQuery.isPending) ||
+    (canShowInvoices && invoices.isPending) ||
+    (canShowMaterial && materialPending) ||
+    (canShowBast && bastPending) ||
+    databasePending;
+
+  const materialIds = useMemo(
+    () => [...new Set(
+      decisionEntries
+        .filter((entry) => entry.kind === 'material')
+        .map((entry) => (entry.row as { requestId: string }).requestId),
+    )].sort(),
+    [decisionEntries],
+  );
+  const materialIdsKey = materialIds.join(',');
+  const materialHeadersById = materialHeadersState.idsKey === materialIdsKey
+    ? materialHeadersState.byId
+    : EMPTY_MATERIAL_HEADERS;
+  const materialHeadersPending = materialIds.length > 0 && (
+    materialHeadersState.idsKey !== materialIdsKey || materialHeadersState.pending
+  );
+  const materialHeadersError = materialIds.length > 0 &&
+    materialHeadersState.idsKey === materialIdsKey &&
+    materialHeadersState.error;
+  const invoiceProjectNames = canShowInvoices ? invoiceProjectsState.byId : EMPTY_INVOICE_PROJECTS;
+  const invoiceProjectNamesPending = canShowInvoices && invoices.rows.length > 0 && (
+    invoiceProjectsState.pending || !invoiceProjectsState.settled
+  );
+
+  useEffect(() => {
+    if (materialIds.length === 0) {
+      setMaterialHeadersState((prev) => (
+        prev.idsKey || prev.byId.size > 0 || prev.pending || prev.error
+          ? { idsKey: '', byId: EMPTY_MATERIAL_HEADERS, pending: false, error: false, refetch: NOOP }
+          : prev
+      ));
+    }
+  }, [materialIds.length]);
+
   // PM-2 starts once per visit: the page shows with at least one waiting item.
   const pm2Started = useRef(false);
-  const hasWaitingItem = allPopulation.length > 0;
+  const hasWaitingItem = decisionEntries.length > 0;
   useEffect(() => {
     if (!hasWaitingItem || pm2Started.current) return;
     pm2Started.current = true;
     safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); });
   }, [hasWaitingItem]);
-  const countFor = (kind: Scope) => allPopulation.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length;
-  const scopeLabels: Record<Scope, string> = {
-    all: t('approvals.scope.all', 'All pending'),
-    procurement: t('approvals.scope.procurement', 'Procurement cases'),
-    timesheets: t('approvals.scope.timesheets', 'Timesheets'),
-    expense: t('approvals.scope.expense', 'Expense claims'),
-    invoice: t('approvals.scope.invoice', 'Customer invoices'),
-    material: t('materialRequests:inbox.scope', 'Material requests'),
-    ...Object.fromEntries(WAITING_KINDS.filter((kind) => !['procurement', 'timesheets', 'expense', 'invoice', 'material'].includes(kind))
-      .map((kind) => [kind, scopeLabelText(kind, (key, fallback) => t(key, fallback))])),
-  } as Record<Scope, string>;
+
+  const countFor = useCallback(
+    (kind: Scope) => decisionEntries.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length,
+    [decisionEntries],
+  );
+
   // Only name queues this viewer can act on; the empty state must not imply inaccessible work is theirs.
   const caughtUpLabels = availableKinds.map((kind) => scopeLabels[kind].toLowerCase());
   const caughtUpKinds = caughtUpLabels.length === 0
@@ -253,45 +513,310 @@ const ApprovalsPageBody: React.FC = () => {
       ? caughtUpLabels[0]
       : `${caughtUpLabels.slice(0, -1).join(', ')} ${t('approvals.caughtUp.and', 'and')} ${caughtUpLabels[caughtUpLabels.length - 1]}`;
 
-  const queueItems = useMemo<QueueItem[]>(() => {
-    const items: QueueItem[] = [];
-    if ((activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement) {
-      items.push(...procurementRows.map((row) => ({ key: `procurement:${row.id}`, kind: 'procurement' as const, row })));
+  const excludeKinds = useMemo<WaitingKind[]>(() => {
+    const excluded: WaitingKind[] = [];
+    if (tsError) excluded.push('timesheets');
+    if (procError) excluded.push('procurement');
+    return excluded;
+  }, [tsError, procError]);
+
+  const filteredQueueItems = useMemo<DecisionQueueItem[]>(
+    () => buildDecisionQueueItems({
+      entries: decisionEntries,
+      scope: activeScope ?? 'all',
+      allowedKinds: availableKinds,
+      search,
+      scopeLabels,
+      t: translate,
+      excludeKinds,
+      materialHeadersById,
+      invoiceProjectNames,
+    }),
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames],
+  );
+
+  const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');
+  const invoiceSearchWaiting = Boolean(search.trim()) && invoiceProjectNamesPending && (!activeScope || activeScope === 'all' || activeScope === 'invoice');
+
+  const urlScopePending = Boolean(
+    urlScope &&
+    urlScope !== 'all' &&
+    !availableScopes.includes(urlScope) &&
+    (
+      (DATABASE_LISTED_KINDS.includes(urlScope as (typeof DATABASE_LISTED_KINDS)[number]) && databasePending) ||
+      waiting.pendingKinds.includes(urlScope) ||
+      (urlScope === 'procurement' && canApproveProcurement && procPending) ||
+      (urlScope === 'timesheets' && tsPending) ||
+      (urlScope === 'expense' && canApproveExpenses && expenseQuery.isPending) ||
+      (urlScope === 'invoice' && canApproveInvoices && invoices.isPending)
+    ),
+  );
+
+  const activeScopePending = useMemo(() => {
+    if (materialSearchWaiting || invoiceSearchWaiting) return true;
+    if (!activeScope || activeScope === 'all') {
+      return (
+        decisionPendingKinds.length > 0 ||
+        (canApproveProcurement && procPending) ||
+        (canApproveTimesheets && tsPending) ||
+        (canShowExpenses && expenseQuery.isPending) ||
+        (canShowInvoices && invoices.isPending) ||
+        (canShowMaterial && materialPending) ||
+        (canShowBast && bastPending) ||
+        databasePending
+      );
     }
-    if ((activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets) {
-      items.push(...timesheetRows.map((row) => ({ key: `timesheets:${row.id}`, kind: 'timesheets' as const, row })));
+    if (activeScope === 'procurement') return procPending;
+    if (activeScope === 'timesheets') return tsPending;
+    if (activeScope === 'expense') return expenseQuery.isPending;
+    if (activeScope === 'invoice') return invoices.isPending;
+    if (activeScope === 'material') return materialPending;
+    if (activeScope === 'work_order_acceptance') return bastPending;
+    return decisionPendingKinds.includes(activeScope);
+  }, [
+    materialSearchWaiting,
+    invoiceSearchWaiting,
+    activeScope,
+    decisionPendingKinds,
+    canApproveProcurement,
+    procPending,
+    canApproveTimesheets,
+    tsPending,
+    canShowExpenses,
+    expenseQuery.isPending,
+    canShowInvoices,
+    invoices.isPending,
+    canShowMaterial,
+    materialPending,
+    canShowBast,
+    bastPending,
+    databasePending,
+  ]);
+
+  const activeFailedSources = useMemo(() => {
+    const sources: Array<{ id: string; label: string; onRetry: () => void }> = [];
+    const includes = (scope: Scope) => !activeScope || activeScope === 'all' || activeScope === scope;
+    if (includes('procurement') && canApproveProcurement && procError) {
+      sources.push({ id: 'procurement', label: scopeLabels.procurement, onRetry: () => void refetchProc() });
     }
-    return items;
-  }, [activeScope, canApproveProcurement, canApproveTimesheets, procurementRows, timesheetRows]);
+    if (includes('timesheets') && canApproveTimesheets && tsError) {
+      sources.push({ id: 'timesheets', label: scopeLabels.timesheets, onRetry: () => void refetchTimesheets() });
+    }
+    if (includes('expense') && canShowExpenses && expenseQuery.isError) {
+      sources.push({ id: 'expense', label: scopeLabels.expense, onRetry: () => void expenseQuery.refetch() });
+    }
+    if (includes('invoice') && canShowInvoices && invoices.isError) {
+      sources.push({ id: 'invoice', label: scopeLabels.invoice, onRetry: () => void invoices.refetch() });
+    }
+    if (includes('material') && waiting.failedKinds.includes('material')) {
+      sources.push({ id: 'material', label: scopeLabels.material, onRetry: () => void waiting.refetch() });
+    } else if (includes('material') && materialHeadersError) {
+      sources.push({ id: 'material-headers', label: scopeLabels.material, onRetry: materialHeadersState.refetch });
+    }
+    if (includes('leave') && waiting.failedKinds.includes('leave')) {
+      sources.push({ id: 'leave', label: scopeLabels.leave, onRetry: () => void waiting.refetch() });
+    }
+    if (includes('imprest') && waiting.failedKinds.includes('imprest')) {
+      sources.push({ id: 'imprest', label: scopeLabels.imprest, onRetry: () => void waiting.refetch() });
+    }
+    if (includes('work_order_acceptance') && waiting.failedKinds.includes('work_order_acceptance')) {
+      sources.push({ id: 'work_order_acceptance', label: scopeLabels.work_order_acceptance, onRetry: () => void waiting.refetch() });
+    }
+    if (databaseError && (!activeScope || activeScope === 'all' || DATABASE_LISTED_KINDS.includes(activeScope as (typeof DATABASE_LISTED_KINDS)[number]))) {
+      const dbLabel = activeScope && activeScope !== 'all'
+        ? scopeLabels[activeScope]
+        : t('approvals.title', 'Approvals');
+      sources.push({ id: 'database', label: dbLabel, onRetry: () => void waiting.refetch() });
+    }
+    return sources;
+  }, [
+    activeScope,
+    canApproveProcurement,
+    procError,
+    canApproveTimesheets,
+    tsError,
+    canShowExpenses,
+    expenseQuery,
+    canShowInvoices,
+    invoices,
+    waiting,
+    materialHeadersError,
+    materialHeadersState.refetch,
+    databaseError,
+    scopeLabels,
+    refetchProc,
+    refetchTimesheets,
+    t,
+  ]);
+
+  useClampPage(
+    urlPage,
+    activeScopePending || urlScopePending || activeFailedSources.length > 0 ? undefined : filteredQueueItems.length,
+    DECISION_QUEUE_PAGE_SIZE,
+    setPage,
+  );
+
+  const paginatedQueue = useMemo(
+    () => paginateDecisionQueueItems(filteredQueueItems, urlPage, DECISION_QUEUE_PAGE_SIZE),
+    [filteredQueueItems, urlPage],
+  );
+  const visibleQueueItems = paginatedQueue.items;
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const pendingRestoreKeyRef = useRef<string | null>(null);
+  const pendingFocusKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (queueItems.length === 0) {
+    const pendingKey = pendingRestoreKeyRef.current;
+    if (pendingKey) {
+      if (visibleQueueItems.some((item) => item.key === pendingKey)) {
+        pendingRestoreKeyRef.current = null;
+        if (selectedKey !== pendingKey) setSelectedKey(pendingKey);
+        return;
+      }
+      if (filteredQueueItems.some((item) => item.key === pendingKey)) {
+        return;
+      }
+      pendingRestoreKeyRef.current = null;
+    }
+    if (
+      activeScopePending &&
+      peekValidPreviewSelection(location.key, orgId, selfId, realRole, effectiveRole)
+    ) {
+      return;
+    }
+    if (visibleQueueItems.length === 0) {
       setSelectedKey(null);
       return;
     }
-    if (!selectedKey || !queueItems.some((item) => item.key === selectedKey)) {
+    if (!selectedKey || !visibleQueueItems.some((item) => item.key === selectedKey)) {
       // FN4: below `lg` the preview sits after the whole list, so a pre-picked item's buttons would read as the one
       // the person was looking at. There, nothing is previewed until they pick it.
-      setSelectedKey(isLargeScreen ? queueItems[0].key : null);
+      setSelectedKey(isLargeScreen ? visibleQueueItems[0].key : null);
     }
-  }, [queueItems, selectedKey, isLargeScreen]);
+  }, [visibleQueueItems, filteredQueueItems, selectedKey, isLargeScreen, activeScopePending, location.key, orgId, selfId, realRole, effectiveRole]);
+
+  // Restore non-procurement selection on Back without overwriting child sections' singleton useRowReturn.
+  useEffect(() => {
+    if (activeScopePending) return;
+    const saved = peekValidPreviewSelection(location.key, orgId, selfId, realRole, effectiveRole);
+    if (!saved) return;
+    previewReturnSelectionByLocationKey.delete(location.key);
+    const idx = filteredQueueItems.findIndex((item) => item.key === saved.queueKey);
+    if (idx < 0) return;
+    pendingRestoreKeyRef.current = saved.queueKey;
+    const targetPage = Math.floor(idx / DECISION_QUEUE_PAGE_SIZE) + 1;
+    if (targetPage !== urlPage) {
+      pendingFocusKeyRef.current = saved.queueKey;
+      setPage(targetPage, { replace: true });
+    }
+    setSelectedKey(saved.queueKey);
+  }, [location.key, orgId, selfId, realRole, effectiveRole, activeScopePending, filteredQueueItems, urlPage, setPage]);
 
   // One grammar at every width: below `lg` the preview stacks under the queue, so bring it into view.
   const pickItem = (key: string) => {
+    pendingRestoreKeyRef.current = null;
+    pendingFocusKeyRef.current = null;
     setSelectedKey(key);
     if (!isLargeScreen) document.getElementById('approvals-preview')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' });
   };
-  const selectedItem = queueItems.find((item) => item.key === selectedKey) ?? null;
-  // Back from a followed record: reselect the queue item that was open and focus its Open link.
-  const queueKeys = useMemo(() => queueItems.map((item) => item.key), [queueItems]);
+  const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
+
+  // When cross-page Back navigation replaced `?page=` (changing location.key), focus the restored record opener once mounted.
+  useEffect(() => {
+    const focusKey = pendingFocusKeyRef.current;
+    if (!focusKey || selectedItem?.key !== focusKey) return;
+    const frame = requestAnimationFrame(() => {
+      if (pendingFocusKeyRef.current !== focusKey) return;
+      const opener = document.querySelector<HTMLElement>('#approvals-preview [data-return-open]');
+      if (!opener) return;
+      pendingFocusKeyRef.current = null;
+      opener.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedItem?.key]);
+
+  // Back from a followed record: reselect the queue item that was open (even across pages) and focus its Open link.
+  const queueKeys = useMemo(() => filteredQueueItems.map((item) => item.key), [filteredQueueItems]);
   const { panelRef, remember } = useRowReturn({
     scope: 'queue',
     rowIds: queueKeys,
-    ready: !procPending && !tsPending,
-    onRestore: (detail) => { if (detail) setSelectedKey(detail); },
+    ready: !activeScopePending,
+    onRestore: (detail) => {
+      if (!detail) return;
+      const idx = filteredQueueItems.findIndex((item) => item.key === detail);
+      if (idx >= 0) {
+        pendingRestoreKeyRef.current = detail;
+        const targetPage = Math.floor(idx / DECISION_QUEUE_PAGE_SIZE) + 1;
+        if (targetPage !== urlPage) {
+          pendingFocusKeyRef.current = detail;
+          setPage(targetPage, { replace: true });
+        }
+      }
+      setSelectedKey(detail);
+    },
   });
+
+  const retryFailedWaiting = useCallback(() => {
+    const failed = new Set<WaitingKind>(decisionFailedKinds);
+    if (canApproveProcurement && procError) failed.add('procurement');
+    if (canApproveTimesheets && tsError) failed.add('timesheets');
+    if (canShowExpenses && expenseQuery.isError) failed.add('expense');
+    if (canShowInvoices && invoices.isError) failed.add('invoice');
+    if (materialError) failed.add('material');
+    if (bastError) failed.add('work_order_acceptance');
+    if (databaseError) failed.add('daily_report');
+
+    const inScope = (kind: WaitingKind) => {
+      if (!activeScope || activeScope === 'all') return true;
+      if (DATABASE_LISTED_KINDS.includes(activeScope as (typeof DATABASE_LISTED_KINDS)[number])) {
+        return DATABASE_LISTED_KINDS.includes(kind as (typeof DATABASE_LISTED_KINDS)[number]);
+      }
+      return kind === activeScope;
+    };
+
+    const scopedFailed = [...failed].filter(inScope);
+    const needsWaitingRefetch = scopedFailed.some(
+      (kind) => kind !== 'procurement' && kind !== 'timesheets' && kind !== 'expense' && kind !== 'invoice',
+    );
+    if (needsWaitingRefetch) {
+      // `waiting.refetch()` already re-runs every underlying waiting query, including core kinds.
+      void waiting.refetch();
+      if (materialHeadersError && inScope('material')) materialHeadersState.refetch();
+      return;
+    }
+    if (scopedFailed.includes('procurement')) void refetchProc();
+    if (scopedFailed.includes('timesheets')) void refetchTimesheets();
+    if (scopedFailed.includes('expense')) void expenseQuery.refetch();
+    if (scopedFailed.includes('invoice')) void invoices.refetch();
+    if (materialHeadersError && inScope('material')) materialHeadersState.refetch();
+  }, [
+    activeScope,
+    decisionFailedKinds,
+    waiting,
+    canApproveProcurement,
+    procError,
+    canApproveTimesheets,
+    tsError,
+    canShowExpenses,
+    expenseQuery,
+    canShowInvoices,
+    invoices,
+    materialError,
+    materialHeadersError,
+    materialHeadersState.refetch,
+    bastError,
+    databaseError,
+    refetchProc,
+    refetchTimesheets,
+  ]);
+
+  const retryingWaiting = Boolean(
+    (procError && (procQuery as { isFetching?: boolean }).isFetching) ||
+    (tsError && (tsQuery as { isFetching?: boolean }).isFetching) ||
+    (expenseQuery.isError && (expenseQuery as { isFetching?: boolean }).isFetching) ||
+    (invoices.isError && (invoices as { isFetching?: boolean }).isFetching),
+  );
 
   if (!canApproveProcurement && !canApproveTimesheets && !canShowInvoices && !canShowMaterial && extraKinds.length === 0 && !canShowBast && !standing.data && !standing.isPending) {
     return (
@@ -306,58 +831,37 @@ const ApprovalsPageBody: React.FC = () => {
     );
   }
 
-  const otherDecisionCount = allPopulation.filter(({ kind }) => kind !== 'procurement' && kind !== 'timesheets').length;
-  const showPreview = queueItems.length > 0 || activeScope !== 'all' || otherDecisionCount === 0 || correctionPending || correctionError;
+  const chipOptions: KindChipOption[] = availableScopes.map((scope) => ({
+    value: scope,
+    label: scopeLabels[scope],
+    count: allScopePending ? undefined : scope === 'all' ? decisionWaitingCount : countFor(scope),
+  }));
+
+  const showBulkTimesheets = (!activeScope || activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets;
+  const showBulkProcurement = (!activeScope || activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement;
+  const bulkSelectControls = (
+    <div className="flex flex-wrap items-center gap-2">
+      {showBulkTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
+      {showBulkProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
+    </div>
+  );
+
+  const showWaitingError = (!activeScope || activeScope === 'all')
+    ? hasDecisionWaitingError
+    : activeFailedSources.some((source) => source.id !== 'material-headers');
 
   const previewFallback = (() => {
-    if (queueItems.length > 0) return null;
-    const includesExpenses = (activeScope === 'all' || activeScope === 'expense') && canShowExpenses;
-    const includesInvoices = (activeScope === 'all' || activeScope === 'invoice') && canShowInvoices;
-    const includesMaterial = (activeScope === 'all' || activeScope === 'material') && canShowMaterial;
-    const includesBast = (activeScope === 'all' || activeScope === 'work_order_acceptance') && canShowBast;
-    const includesLeave = (activeScope === 'all' || activeScope === 'leave') && extraKinds.includes('leave');
-    const includesImprest = (activeScope === 'all' || activeScope === 'imprest') && extraKinds.includes('imprest');
-    const leavePending = waiting.pendingKinds.includes('leave');
-    const leaveError = waiting.failedKinds.includes('leave');
-    const imprestPending = waiting.pendingKinds.includes('imprest');
-    const imprestError = waiting.failedKinds.includes('imprest');
-    const currentPending = activeScope === 'procurement' ? procPending
-      : activeScope === 'timesheets' ? tsPending || correctionPending
-        : activeScope === 'expense' ? expenseQuery.isPending
-          : activeScope === 'invoice' ? invoices.isPending
-            : activeScope === 'material' ? materialPending
-            : activeScope === 'work_order_acceptance' ? bastPending
-            : activeScope === 'leave' ? leavePending
-            : activeScope === 'imprest' ? imprestPending
-            : (canApproveProcurement && procPending) || (canApproveTimesheets && (tsPending || correctionPending)) || (includesExpenses && expenseQuery.isPending) || (includesInvoices && invoices.isPending) || (includesMaterial && materialPending) || (includesBast && bastPending) || (includesLeave && leavePending) || (includesImprest && imprestPending);
-    const currentError = activeScope === 'procurement' ? procError
-      : activeScope === 'timesheets' ? tsError || correctionError
-        : activeScope === 'expense' ? expenseQuery.isError
-          : activeScope === 'invoice' ? invoices.isError
-            : activeScope === 'material' ? materialError
-            : activeScope === 'work_order_acceptance' ? bastError
-            : activeScope === 'leave' ? leaveError
-            : activeScope === 'imprest' ? imprestError
-            : (canApproveProcurement && procError) || (canApproveTimesheets && (tsError || correctionError)) || (includesExpenses && expenseQuery.isError) || (includesInvoices && invoices.isError) || (includesMaterial && materialError) || (includesBast && bastError) || (includesLeave && leaveError) || (includesImprest && imprestError);
+    if (visibleQueueItems.length > 0) return null;
+    const includesTimesheets = !activeScope || activeScope === 'all' || activeScope === 'timesheets';
+    const currentPending = activeScopePending || (includesTimesheets && canApproveTimesheets && correctionPending);
+    const currentError = activeFailedSources.length > 0 || (includesTimesheets && canApproveTimesheets && correctionError);
 
     const retryCurrentError = () => {
-      if (activeScope === 'procurement') void refetchProc();
-      else if (activeScope === 'timesheets') {
-        if (tsError) void refetchTimesheets();
-        if (correctionError) void refetchCorrections();
-      } else if (activeScope === 'expense') void expenseQuery.refetch();
-      else if (activeScope === 'invoice') void invoices.refetch();
-      else if (activeScope === 'material' || activeScope === 'work_order_acceptance' || activeScope === 'leave' || activeScope === 'imprest') void waiting.refetch();
-      else {
-        if (canApproveProcurement && procError) void refetchProc();
-        if (canApproveTimesheets && tsError) void refetchTimesheets();
-        if (canApproveTimesheets && correctionError) void refetchCorrections();
-        if (includesExpenses && expenseQuery.isError) void expenseQuery.refetch();
-        if (includesInvoices && invoices.isError) void invoices.refetch();
-        if (includesMaterial && materialError) void waiting.refetch();
-        if (includesBast && bastError) void waiting.refetch();
-        if (includesLeave && leaveError) void waiting.refetch();
-        if (includesImprest && imprestError) void waiting.refetch();
+      if (activeFailedSources.length > 0) {
+        retryFailedWaiting();
+      }
+      if (includesTimesheets && canApproveTimesheets && correctionError) {
+        void refetchCorrections();
       }
     };
 
@@ -384,198 +888,278 @@ const ApprovalsPageBody: React.FC = () => {
     );
   })();
 
+  const handlePreviewClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!selectedItem || selectedItem.kind === 'procurement') return;
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!orgId || !selfId) return;
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest<HTMLAnchorElement>('a[data-return-open]');
+    if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+    rememberPreviewSelection(location.key, {
+      queueKey: selectedItem.key,
+      orgId,
+      userId: selfId,
+      realRole,
+      effectiveRole,
+      at: Date.now(),
+    });
+  };
+
+  const renderPreviewItem = (item: DecisionQueueItem) => {
+    switch (item.payload.kind) {
+      case 'procurement':
+        return (
+          <ProcurementApprovalPreview
+            row={item.payload.row}
+            surface="panel"
+            onOpenRecord={(e) => remember(e, item.key, 'open', item.key)}
+          />
+        );
+      case 'timesheets':
+        return <TimesheetApprovalPreview sheet={item.payload.row} surface="panel" eligibleFromQueue />;
+      case 'expense':
+        return <ExpenseClaimApprovalSection selectedClaimId={item.payload.row.claim.id} />;
+      case 'invoice':
+        return <SalesInvoiceApprovalSection selectedInvoiceId={item.payload.row.id} />;
+      case 'material':
+        return <MaterialRequestApprovalSection selectedRequestId={item.payload.row.requestId} />;
+      case 'imprest':
+        return <ImprestApprovalSection selectedItemKey={item.key.replace(/^imprest:/, '')} />;
+      case 'leave':
+        return <LeaveApprovalSection selectedLeaveId={item.payload.row.id} />;
+      case 'work_order_acceptance':
+        return <WorkOrderAcceptanceSection entries={decisionEntries} selectedAcceptanceId={item.payload.row.id} />;
+      default:
+        return (
+          <WaitingDecisionSection
+            kind={item.payload.kind}
+            entries={decisionEntries}
+            selectedRecordId={item.payload.row.recordId}
+          />
+        );
+    }
+  };
+
   return (
     <ApprovalSearchProvider value={search}>
-    <ListPage forceFrame title={t('approvals.title', 'Approvals')}
-      countLine={!allScopePending && waiting.count !== undefined ? t('approvalInbox:countLine', { count: waiting.count, defaultValue: '{{count}} approvals waiting' }) : undefined}
-      viewsConfig={hasTabs && !allCaughtUp ? {
-        options: availableScopes.map((scope) => ({
-          value: scope, label: scopeLabels[scope],
-          icon: scope === 'all' ? 'grid' : scope === 'procurement' ? 'cart' : scope === 'timesheets' ? 'clock' : 'file',
-          count: allScopePending ? undefined : scope === 'all' ? waiting.count : countFor(scope),
-        })),
-        value: activeScope, onChange: (scope) => selectScope(scope as Scope),
-        ariaLabel: t('approvals.scopeToggleLabel', 'Approvals scope'), semantics: 'toggle',
-      } : undefined}
-      searchConfig={!allCaughtUp ? {
-        ariaLabel: t('approvalInbox:search.label', 'Search approvals'),
-        placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'), value: search, onChange: setSearch,
-      } : undefined}
-      desktopToolbarTestId="approvals-scope-scroll" mobileToolbarTestId="approvals-scope-scroll"
-      className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0 [&_[data-slot=card]_[data-slot=card]]:px-0 [&_[data-slot=card]_[data-slot=card]>div:first-child]:px-0 [&_[data-slot=card]_[data-slot=card]_:is(p,li)]:px-0"
-    >
-    <div ref={panelRef as React.RefObject<HTMLDivElement>} className="min-w-0 p-3">
-
-      {allCaughtUp ? (
-        <QueueSummary tone="empty" data-testid="approvals-caught-up">
-          <div className="text-[16px] font-semibold">
-            {t('approvals.caughtUp.title', 'You’re all caught up')}
-          </div>
-          <p className="max-w-[60ch] text-control text-muted-foreground">
-            {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
-          </p>
-        </QueueSummary>
-      ) : activeScope !== 'all' && activeScope !== 'procurement' && activeScope !== 'timesheets' ? (
-        <div className="space-y-5">
-          {activeScope === 'expense' && canShowExpenses && <ExpenseClaimApprovalSection />}
-          {activeScope === 'imprest' && (
-            waiting.failedKinds.includes('imprest') && waiting.countFor('imprest') === 0 ? (
-              <ListState
-                variant="error"
-                title={t('approvals.previewError.title', "Couldn't load the selected queue")}
-                sub={t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}
-                onRetry={() => void waiting.refetch()}
+      {materialIds.length > 0 && (
+        <MaterialHeadersLoader
+          ids={materialIds}
+          idsKey={materialIdsKey}
+          onStateChange={setMaterialHeadersState}
+        />
+      )}
+      {canShowInvoices && <InvoiceProjectNamesLoader onStateChange={setInvoiceProjectsState} />}
+      <ListPage
+        forceFrame
+        title={t('approvals.title', 'Approvals')}
+        countLine={!allScopePending && decisionWaitingCount !== undefined ? t('approvalInbox:countLine', { count: decisionWaitingCount, defaultValue: '{{count}} approvals waiting' }) : undefined}
+        searchConfig={!allCaughtUp ? {
+          ariaLabel: t('approvalInbox:search.label', 'Search approvals'),
+          placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'),
+          value: search,
+          onChange: setSearch,
+        } : undefined}
+        className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0 [&_[data-slot=card]_[data-slot=card]]:px-0 [&_[data-slot=card]_[data-slot=card]>div:first-child]:px-0 [&_[data-slot=card]_[data-slot=card]_:is(p,li)]:px-0"
+      >
+        <div ref={panelRef as React.RefObject<HTMLDivElement>} className="min-w-0">
+          {hasTabs && !allCaughtUp && activeScope && (
+            <div
+              data-testid="approvals-scope-scroll"
+              className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+            >
+              <ApprovalKindChips
+                options={chipOptions}
+                value={activeScope}
+                onChange={selectScope}
+                ariaLabel={t('approvals.scopeToggleLabel', 'Approvals scope')}
               />
-            ) : waiting.pendingKinds.includes('imprest') && waiting.countFor('imprest') === 0 ? (
-              <ListState variant="loading" rows={4} />
-            ) : (
-              <ImprestApprovalSection />
-            )
+            </div>
           )}
-          {activeScope === 'leave' && (
-            <>
-              {waiting.failedKinds.includes('leave') && (
-                <div className="mb-4">
-                  <ListState
-                    variant="error"
-                    title={t('approvals.previewError.title', "Couldn't load the selected queue")}
-                    sub={t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}
-                    onRetry={() => void waiting.refetch()}
-                  />
+
+          <div className="min-w-0 p-3">
+            {allCaughtUp ? (
+              <QueueSummary tone="empty" data-testid="approvals-caught-up">
+                <div className="text-base font-semibold">
+                  {t('approvals.caughtUp.title', 'You’re all caught up')}
                 </div>
-              )}
-              {waiting.pendingKinds.includes('leave') && waiting.countFor('leave') === 0 ? (
-                <ListState variant="loading" rows={4} />
-              ) : (
-                <LeaveApprovalSection />
-              )}
-            </>
-          )}
-          {DATABASE_LISTED_KINDS.includes(activeScope as DatabaseListedKind) && <WaitingDecisionSection kind={activeScope as DatabaseListedKind} entries={allPopulation} />}
-          {activeScope === 'invoice' && canShowInvoices && <SalesInvoiceApprovalSection />}
-          {activeScope === 'material' && canShowMaterial && <MaterialRequestApprovalSection />}
-          {activeScope === 'work_order_acceptance' && <WorkOrderAcceptanceSection entries={allPopulation} />}
-        </div>
-      ) : (
-        <div className={showPreview ? 'grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start' : undefined}>
-          <Card
-            variant="bare"
-            role="region"
-            aria-label={t('approvals.queueRegionLabel', 'Approvals queue')}
-            data-testid="approvals-queue-region"
-            className="min-w-0"
-          >
-            {/* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */}
-            <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
-              <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
-                <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
-                  {activeScope === 'all'
-                    ? (allScopePending || waiting.count === undefined ? '—' : waiting.count)
-                    : queueItems.length}
-                </span>
-                <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && <TimesheetBulkSelect controller={timesheetBulk} />}
-                {(activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement && <ProcurementBulkSelect controller={procurementBulk} />}
+                <p className="max-w-[60ch] text-control text-muted-foreground">
+                  {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
+                </p>
+              </QueueSummary>
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+                <Card
+                  variant="bare"
+                  role="region"
+                  aria-label={t('approvals.queueRegionLabel', 'Approvals queue')}
+                  data-testid="approvals-queue-region"
+                  className="min-w-0"
+                >
+                  {showWaitingError ? (
+                    <div className="mb-4 space-y-2">
+                      <KPITileError
+                        testId="approvals-waiting-error"
+                        tone="amber"
+                        label={t('approvalInbox:waitingCountLabel', 'Waiting on your decision')}
+                        onRetry={retryFailedWaiting}
+                        retrying={retryingWaiting}
+                      />
+                      {(showBulkTimesheets || showBulkProcurement) && bulkSelectControls}
+                    </div>
+                  ) : (
+                    /* #2497: the waiting block says what its figure counts, so the number is never a bare "2". */
+                    <QueueSummary tone="waiting" data-testid="approvals-waiting-summary" className="mb-4">
+                      <h2 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
+                        <span data-testid="approvals-waiting-count" className="text-metric font-semibold tabular-nums">
+                          {!activeScope || activeScope === 'all'
+                            ? (allScopePending || decisionWaitingCount === undefined ? '—' : decisionWaitingCount)
+                            : (activeScopePending ? '—' : countFor(activeScope))}
+                        </span>
+                        <span>{t('procurement:approvalQueue.waitingOnYou', 'waiting on your decision')}</span>
+                      </h2>
+                      {bulkSelectControls}
+                    </QueueSummary>
+                  )}
+
+                  {showBulkTimesheets && (
+                    <>
+                      <TimesheetBulkToolbar controller={timesheetBulk} sheets={timesheetRows} />
+                      <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />
+                    </>
+                  )}
+
+                  {showBulkProcurement && (
+                    <>
+                      <ProcurementBulkToolbar controller={procurementBulk} />
+                      <ProcurementBulkConfirm controller={procurementBulk} procurements={procurementRows} />
+                    </>
+                  )}
+
+                  {activeFailedSources.length > 0 && (
+                    <div className="mb-3 space-y-2">
+                      {activeFailedSources.map((source) => (
+                        <ListState
+                          key={source.id}
+                          variant="error"
+                          title={t('approvals.queue.loadError', "Couldn't load {{queue}}", {
+                            queue: source.label.toLowerCase(),
+                          })}
+                          sub={t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}
+                          onRetry={source.onRetry}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {visibleQueueItems.length === 0 && activeScopePending ? (
+                    <ListState variant="loading" rows={3} framed="compact" />
+                  ) : visibleQueueItems.length > 0 ? (
+                    <div>
+                      {filteredQueueItems.length > 1 && (
+                        <p className="mb-2 text-xs text-muted-foreground">
+                          {t('approvalInbox:sortCaption', 'Oldest waiting first, then largest')}
+                        </p>
+                      )}
+                      <div className="space-y-1.5" data-testid="approvals-queue-list">
+                        {visibleQueueItems.map((item, index) => (
+                          <DecisionQueueRow
+                            key={item.key}
+                            item={item}
+                            selected={selectedKey === item.key}
+                            onSelect={() => pickItem(item.key)}
+                            emphasizeWait={paginatedQueue.page === 1 && index === 0}
+                            bulk={timesheetBulk}
+                            procurementBulk={procurementBulk}
+                          />
+                        ))}
+                      </div>
+                      {activeScopePending && (
+                        <div className="mt-2">
+                          <ListState variant="loading" rows={1} framed="compact" />
+                        </div>
+                      )}
+                      {!activeScopePending && (
+                        <QueuePagination
+                          page={paginatedQueue.page}
+                          pageCount={paginatedQueue.pageCount}
+                          from={paginatedQueue.from}
+                          to={paginatedQueue.to}
+                          total={paginatedQueue.total}
+                          onPageChange={(nextPage) => {
+                            setPage(nextPage);
+                            document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView?.({
+                              behavior: scrollBehavior(),
+                              block: 'start',
+                            });
+                          }}
+                        />
+                      )}
+                    </div>
+                  ) : activeFailedSources.length === 0 ? (
+                    <p className="py-2 text-control text-muted-foreground">
+                      {search.trim()
+                        ? t('approvalInbox:queue.emptyFiltered', 'No approvals match your current filter.')
+                        : t('approvalInbox:queue.emptyScope', 'No items waiting in this kind.')}
+                    </p>
+                  ) : null}
+                </Card>
+
+                <Card
+                  variant="bare"
+                  role="region"
+                  aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
+                  id="approvals-preview"
+                  data-return-row={selectedItem?.key}
+                  data-testid="approvals-preview-region"
+                  onClickCapture={handlePreviewClickCapture}
+                  className="min-w-0 max-lg:px-4 max-lg:pb-4"
+                >
+                  {selectedItem && (
+                    <Button
+                      variant="outline"
+                      className="mb-3 lg:hidden"
+                      onClick={() => {
+                        setSelectedKey(null);
+                        document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView();
+                      }}
+                    >
+                      {t('ui:back', 'Back')}
+                    </Button>
+                  )}
+                  {selectedItem ? (
+                    renderPreviewItem(selectedItem)
+                  ) : (
+                    previewFallback ?? (
+                      <p className="text-sm text-muted-foreground">
+                        {t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}
+                      </p>
+                    )
+                  )}
+                </Card>
               </div>
-            </QueueSummary>
-
-            {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && (
-              <>
-                <TimesheetBulkToolbar controller={timesheetBulk} sheets={timesheetRows} />
-                <TimesheetBulkConfirm controller={timesheetBulk} sheets={timesheetRows} />
-              </>
             )}
 
-            {(activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement && (
-              <>
-                <ProcurementBulkToolbar controller={procurementBulk} />
-                <ProcurementBulkConfirm controller={procurementBulk} procurements={procurementRows} />
-              </>
-            )}
-
-            <div className="space-y-5">
-              {(activeScope === 'all' || activeScope === 'procurement') && canApproveProcurement && (
-                <QueueGroup
-                  title={t('approvals.group.procurement.title', 'Procurement cases')}
-                  count={pendingProc}
-                  items={procurementRows.map((row) => ({ key: `procurement:${row.id}`, kind: 'procurement' as const, row }))}
-                  selectedKey={selectedKey}
-                  onSelect={pickItem}
-                  isPending={procPending}
-                  isError={procError}
-                  onRetry={() => refetchProc()}
-                  emptyTitle={t(
-                    'approvals.group.procurement.emptyTitle',
-                    'No procurement cases awaiting your decision',
-                  )}
-                  hideWhenEmpty={activeScope === 'all' && (queueItems.length > 0 || otherDecisionCount > 0)}
-                  procurementBulk={procurementBulk}
-                />
-              )}
-
-              {(activeScope === 'all' || activeScope === 'timesheets') && canApproveTimesheets && (
-                <QueueGroup
-                  title={t('approvals.group.timesheets.title', 'Timesheets')}
-                  count={pendingTs}
-                  items={timesheetRows.map((row) => ({ key: `timesheets:${row.id}`, kind: 'timesheets' as const, row }))}
-                  selectedKey={selectedKey}
-                  onSelect={pickItem}
-                  isPending={tsPending}
-                  isError={tsError}
-                  onRetry={() => refetchTimesheets()}
-                  emptyTitle={t(
-                    'approvals.group.timesheets.emptyTitle',
-                    'No timesheets awaiting your decision',
-                  )}
-                  hideWhenEmpty={activeScope === 'all' && (queueItems.length > 0 || otherDecisionCount > 0)}
-                  bulk={timesheetBulk}
+            {/* E06-REQ-20: the four non-decision sections stay below the queue with all gates and actions intact. */}
+            <div className="mt-5">
+              <MedicalReleaseSection />
+              {hasTimesheetRole && <PushAttentionSection />}
+              {hasTimesheetRole && <EmployeeLinkConfirmSection />}
+              {canApproveTimesheets && (
+                <ReopenableApprovedSection
+                  hasPending={
+                    decisionEntries.length > 0 ||
+                    procPending ||
+                    tsPending ||
+                    (canApproveExpenses && expenseQuery.isPending) ||
+                    invoices.isPending
+                  }
                 />
               )}
             </div>
-          </Card>
-
-          {showPreview && (
-            <Card
-              variant="bare"
-              role="region"
-              aria-label={t('approvals.previewRegionLabel', 'Approval preview')}
-              id="approvals-preview"
-              data-return-row={selectedItem?.key}
-              data-testid="approvals-preview-region"
-              className="min-w-0 max-lg:px-4 max-lg:pb-4"
-            >
-              {selectedItem && <Button variant="outline" className="mb-3 lg:hidden" onClick={() => { setSelectedKey(null); document.querySelector('[data-testid="approvals-queue-region"]')?.scrollIntoView(); }}>{t('ui:back', 'Back')}</Button>}
-              {selectedItem ? (
-                selectedItem.kind === 'procurement' ? (
-                  <ProcurementApprovalPreview row={selectedItem.row} surface="panel" onOpenRecord={(e) => remember(e, selectedItem.key, 'open', selectedItem.key)} />
-                ) : (
-                  <TimesheetApprovalPreview sheet={selectedItem.row} surface="panel" eligibleFromQueue />
-                )
-              ) : (
-                previewFallback ?? <p className="text-sm text-muted-foreground">{t('procurement:approvalQueue.pickItem', 'Pick an item above to see it and decide.')}</p>
-            )}
-          </Card>
-          )}
+          </div>
         </div>
-      )}
-
-      {activeScope === 'all' && canShowExpenses && <ExpenseClaimApprovalSection />}
-      {activeScope === 'all' && <ImprestApprovalSection />}
-      {activeScope === 'all' && canShowInvoices && <SalesInvoiceApprovalSection />}
-      {activeScope === 'all' && canShowMaterial && <MaterialRequestApprovalSection />}
-      {/* #2708: renders nothing while leave requests are off or none waits for this viewer. */}
-      {activeScope === 'all' && <LeaveApprovalSection />}
-      {activeScope === 'all' && <WorkOrderAcceptanceSection entries={allPopulation} />}
-      {activeScope === 'all' && DATABASE_LISTED_KINDS.map((kind) => <WaitingDecisionSection key={kind} kind={kind} entries={allPopulation} />)}
-      {/* Renders nothing while no release is open and the viewer cannot open one. */}
-      {activeScope === 'all' && <MedicalReleaseSection />}
-      {hasTimesheetRole && <PushAttentionSection />}
-      {hasTimesheetRole && <EmployeeLinkConfirmSection />}
-      {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || (canApproveExpenses && expenseQuery.isPending) || invoices.isPending} />}
-    </div>
-    </ListPage>
+      </ListPage>
     </ApprovalSearchProvider>
   );
 };

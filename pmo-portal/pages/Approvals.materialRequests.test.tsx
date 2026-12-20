@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -11,12 +12,21 @@ const h = vi.hoisted(() => ({
   setting: { data: undefined as boolean | undefined },
   waiting: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   role: 'Engineer',
+  omitHeaderIds: [] as string[],
 }));
 const idle = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useWaitingForMe: () => h.waiting,
-  useMaterialRequestHeaders: (ids: string[]) => ({ data: ids.map((id) => ({ id, number: `MR-${id}`, workOrderId: 'wo1', projectId: 'p1', neededBy: '2026-12-01', workOrder: null })) }),
+  useMaterialRequestHeaders: (ids: string[]) => ({
+    data: ids
+      .filter((id) => !h.omitHeaderIds.includes(id))
+      .map((id) => ({ id, number: `MR-${id}`, workOrderId: 'wo1', projectId: 'p1', neededBy: '2026-12-01', workOrder: null })),
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock('./materialRequests/shared', () => ({ RequestWorkOrder: () => <span>WO-1 · Foundations</span> }));
 vi.mock('@/pages/approvals/SalesInvoiceApprovalSection', () => ({ SalesInvoiceApprovalSection: () => null }));
@@ -63,41 +73,55 @@ beforeEach(() => {
   h.waiting.isPending = false;
   h.waiting.isError = false;
   h.role = 'Engineer';
+  h.omitHeaderIds = [];
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AC-MRI-012 /approvals lists material-request steps awaiting the viewer', () => {
-  it('shows the section with a count, oldest first, each row opening its request, and counts it in All pending', () => {
+  it('lists material steps in the unified queue, oldest first, each row opening its request in preview, and counts it in All pending', async () => {
     h.role = 'Project Manager';
     h.setting.data = true;
     h.waiting.data = [step('r1', 1, '2026-11-18T08:00:00Z'), step('r2', 2, '2026-11-19T08:00:00Z')];
     renderPage('all');
-    const section = screen.getByRole('region', { name: 'Material requests awaiting you' });
-    expect(within(section).getByText('Material requests awaiting you (2)')).toBeInTheDocument();
-    const links = within(section).getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/material-requests/r1', '/material-requests/r2']);
-    expect(within(section).getByText('MR-r1')).toBeInTheDocument();
-    expect(within(section).getAllByText('Step 1: Stock check').length).toBe(1);
+    const queue = screen.getByTestId('approvals-queue-list');
+    const queueButtons = within(queue).getAllByRole('button');
+    expect(queueButtons.map((btn) => btn.getAttribute('data-queue-key'))).toEqual(['material:r1', 'material:r2']);
+    expect(within(queueButtons[0]).getByText('MR-r1')).toBeInTheDocument();
+    expect(within(queueButtons[0]).getByText('Step 1: Stock check')).toBeInTheDocument();
+
+    const preview = screen.getByTestId('approvals-preview-region');
+    expect(within(preview).getByRole('link', { name: 'MR-r1' })).toHaveAttribute('href', '/material-requests/r1');
+    await userEvent.click(queueButtons[1]);
+    expect(within(preview).getByRole('link', { name: 'MR-r2' })).toHaveAttribute('href', '/material-requests/r2');
+
     const scope = screen.getByLabelText('Approvals scope');
     expect(within(scope).getByText('All pending').closest('[role="tab"], button')).toHaveTextContent('2');
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
   });
 
-  it('its own scope shows the section alone', () => {
+  it('its own scope shows the section alone and ignores missing headers for unselected requests', () => {
     h.role = 'Project Manager';
     h.setting.data = true;
-    h.waiting.data = [step('r1', 1, '2026-11-18T08:00:00Z')];
+    h.waiting.data = [step('r1', 1, '2026-11-18T08:00:00Z'), step('r2', 2, '2026-11-19T08:00:00Z')];
+    h.omitHeaderIds = ['r2'];
     renderPage('material');
-    expect(screen.getByRole('region', { name: 'Material requests awaiting you' })).toBeInTheDocument();
+    const preview = screen.getByRole('region', { name: 'Material requests awaiting you' });
+    expect(within(preview).getByRole('link', { name: 'MR-r1' })).toBeInTheDocument();
+    expect(within(preview).queryByText('MR-r2')).toBeNull();
+    expect(within(preview).queryByText(/Some request details are unavailable/i)).toBeNull();
   });
 
-  it('a failed read says so, with a retry, instead of a false "all caught up"', () => {
+  it('a failed read says so, with a retry, instead of a false "all caught up"', async () => {
     h.role = 'Project Manager';
     h.setting.data = true;
     h.waiting.isError = true;
+    h.waiting.refetch = vi.fn();
     renderPage('all');
-    expect(screen.getByText("Couldn't load material requests awaiting you")).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load material requests/i)).toBeInTheDocument();
+    expect(screen.getByTestId('approvals-waiting-error')).toBeInTheDocument();
     expect(screen.queryByTestId('approvals-caught-up')).toBeNull();
+    await userEvent.click(within(screen.getByTestId('approvals-waiting-error')).getByRole('button', { name: /retry/i }));
+    expect(h.waiting.refetch).toHaveBeenCalled();
   });
 });
 

@@ -1,8 +1,32 @@
 {
   "countLine": "{{count}} approvals waiting",
   "countLine_one": "{{count}} approval waiting",
+  "waitingCountLabel": "Waiting on your decision",
+  "sortCaption": "Oldest waiting first, then largest",
   "search": {
     "label": "Search approvals",
     "placeholder": "Search approvals…"
+  },
+  "chips": {
+    "more": "More",
+    "moreAria": "More approval kinds"
+  },
+  "row": {
+    "today": "Today",
+    "waitingDays": "{{count}} days",
+    "waitingDays_one": "{{count}} day",
+    "unknownRequester": "Unknown requester",
+    "invoiceFallback": "Customer invoice"
+  },
+  "pagination": {
+    "showing": "Showing {{from}} to {{to}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "label": "Queue pages",
+    "page": "Page {{page}}"
+  },
+  "queue": {
+    "emptyFiltered": "No approvals match your current filter.",
+    "emptyScope": "No items waiting in this kind."
   }
 }

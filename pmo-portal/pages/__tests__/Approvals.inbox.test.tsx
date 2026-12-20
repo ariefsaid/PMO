@@ -253,12 +253,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     renderAs('Project Manager');
 
     expect(scopeButton(/All pending/i)).toHaveTextContent('3');
-    // The two-row queue contains procurement + timesheets; expenses and invoices render below it.
-    // The headline above the queue is the canonical all-kinds total (waiting.count), not the queue's
-    // own size — Approvals.waitingKinds.test.tsx pins that — so count the queue's rows here.
+    // All eligible decision kinds (procurement, timesheets, expense) appear together in the unified queue.
     const queue = screen.getByRole('region', { name: /Approvals queue/i });
-    expect(within(queue).getAllByRole('button', { name: /Steel beams|Anita Rao/i })).toHaveLength(2);
-    expect(within(queue).queryByRole('link', { name: 'EXP-1' })).not.toBeInTheDocument();
+    expect(within(queue).getAllByRole('button', { name: /Steel beams|Anita Rao|Travel/i })).toHaveLength(3);
     expect(scopeButton(/Procurement cases/i)).toHaveTextContent('1');
     expect(scopeButton(/Timesheets/i)).toHaveTextContent('1');
     expect(scopeButton(/Expense claims/i)).toHaveTextContent('1');

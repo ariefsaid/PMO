@@ -672,19 +672,6 @@
       },
       "title": "Tautan karyawan menunggu konfirmasi"
     },
-    "entryOne": "entri",
-    "entryOther": "entri",
-    "group": {
-      "procurement": {
-        "emptyTitle": "Tidak ada kasus pengadaan yang menunggu keputusan Anda",
-        "title": "Kasus pengadaan"
-      },
-      "timesheets": {
-        "emptyTitle": "Tidak ada $t(common:terms.timesheet) yang menunggu keputusan Anda",
-        "title": "$t(common:terms.timesheet)"
-      }
-    },
-    "noProjectLinked": "Tidak ada proyek tertaut",
     "previewEmpty": {
       "title": "Pilih item persetujuan"
     },
@@ -722,7 +709,7 @@
       "window": "{{days}} hari terakhir"
     },
     "scope": {
-      "all": "Semua yang menunggu",
+      "all": "Semua",
       "procurement": "Kasus pengadaan",
       "timesheets": "$t(common:terms.timesheet)",
       "expense": "Klaim biaya",
@@ -732,7 +719,6 @@
     "scopeToggleLabel": "Cakupan persetujuan",
     "title": "Persetujuan",
     "unknownOwner": "Tidak diketahui",
-    "unknownRequester": "Peminta tidak diketahui",
     "weekOf": "Minggu"
   },
   "combobox": {
