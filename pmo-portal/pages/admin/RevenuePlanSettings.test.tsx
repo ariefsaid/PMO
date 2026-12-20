@@ -27,3 +27,18 @@ describe('RevenuePlanSettings (#2671)', () => {
     expect(render(<RevenuePlanSettings />).container.firstChild).toBeNull();
   });
 });
+
+it('holds changes to working days until the section saves and drops reverted edits', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<MemoryRouter><SettingsSaveProvider administration><RevenuePlanSettings /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>);
+  const day = screen.getByRole('checkbox', { name: 'Sat' });
+  await userEvent.click(day);
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  await userEvent.click(day);
+  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  await userEvent.click(day);
+  expect(s.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(s.save).toHaveBeenCalledWith({ enabled: true, weekdays: [1, 2, 3, 4, 5, 6] }));
+});

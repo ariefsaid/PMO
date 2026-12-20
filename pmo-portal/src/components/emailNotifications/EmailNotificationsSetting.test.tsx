@@ -143,3 +143,69 @@ describe('Email preferences on a settings page', () => {
     expect(repo.setEvent).toHaveBeenCalledWith('approval_request', true, []);
   });
 });
+
+describe('Administration email section', () => {
+  it('registers its own route using the organization audience', async () => {
+    const { ADMINISTRATION_SECTIONS } = await import('@/src/components/shell/navRegistry');
+    const { administratorSectionFor } = await import('@/pages/admin/panels');
+    expect(administratorSectionFor('email-notifications')).toBe('email-notifications');
+    expect(ADMINISTRATION_SECTIONS.find((entry) => entry.id === 'email-notifications')).toMatchObject({ audience: 'organization' });
+  });
+  it('retains failed event edits and retries through the shared bar', async () => {
+    const { MemoryRouter } = await import('react-router');
+    repo.setEvent.mockRejectedValueOnce(new Error('Save failed'));
+    renderUi(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><EmailNotificationsSetting /></SettingsSaveProvider></MemoryRouter>);
+    const sw = await screen.findByRole('switch', { name: 'Approval requests' });
+    fireEvent.click(sw);
+    expect(repo.setEvent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeVisible();
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(repo.setEvent).toHaveBeenCalledTimes(2));
+  });
+  it('discards staged email changes with the shared reset', async () => {
+    const { MemoryRouter } = await import('react-router');
+    renderUi(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><EmailNotificationsSetting /></SettingsSaveProvider></MemoryRouter>);
+    const sw = await screen.findByRole('switch', { name: 'Approval requests' });
+    fireEvent.click(sw);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(repo.setEvent).not.toHaveBeenCalled();
+  });
+});
+
+it('guards email navigation and discards its staged event', async () => {
+  const { MemoryRouter, Link } = await import('react-router');
+  renderUi(<MemoryRouter initialEntries={['/administration/email-notifications']}><SettingsSaveProvider administration><Link to="/administration/terminology">Terminology</Link><SettingsSaveAction /><EmailNotificationsSetting /></SettingsSaveProvider></MemoryRouter>);
+  const sw = await screen.findByRole('switch', { name: 'Approval requests' });
+  fireEvent.click(sw);
+  fireEvent.click(screen.getByRole('link', { name: 'Terminology' }));
+  expect(screen.getByRole('alertdialog')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  expect(sw).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(screen.getByRole('link', { name: 'Terminology' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect(repo.setEvent).not.toHaveBeenCalled();
+});
+
+it('clears the save bar when email changes are reverted', async () => {
+  const { MemoryRouter } = await import('react-router');
+  renderUi(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><EmailNotificationsSetting /></SettingsSaveProvider></MemoryRouter>);
+  const sw = await screen.findByRole('switch', { name: 'Approval requests' });
+  fireEvent.click(sw);
+  fireEvent.click(sw);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  expect(repo.setEvent).not.toHaveBeenCalled();
+});
+
+it('opens the dedicated email panel and saves its event through the Administration bar', async () => {
+  const { MemoryRouter } = await import('react-router');
+  const { default: EmailNotificationsPanel } = await import('@/pages/admin/panels/EmailNotifications');
+  renderUi(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><EmailNotificationsPanel label={() => 'Email notifications'} isOperator={false} orgId="org-1" /></SettingsSaveProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('switch', { name: 'Approval requests' }));
+  expect(repo.setEvent).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(repo.setEvent).toHaveBeenCalledWith('approval_request', true, []));
+});

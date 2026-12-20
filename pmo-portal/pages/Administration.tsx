@@ -39,7 +39,7 @@ const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
-  integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
+  'email-notifications': 'connections', integrations: 'connections', 'scheduled-reports': 'connections', plan: 'plan', credits: 'plan',
 };
 const navGroupLabel = (t: TFunction, id: NavGroup): string => {
   switch (id) {
@@ -340,6 +340,10 @@ const Administration: React.FC = () => {
   const navigationSections = administrationNavigationSections(access);
   const sectionLabels = buildSectionLabels(t);
   const label = (id: AdministrationSection) => sectionLabels[id];
+
+  if (hash === '#email-notifications-title' && pathname === '/administration/integrations') {
+    return <Navigate to="/administration/email-notifications#email-notifications-title" replace />;
+  }
 
   if (hash === '#org-project-number-pattern' && pathname === '/administration/accounting') {
     return <Navigate to="/administration/projects#org-project-number-pattern" replace />;

@@ -13,6 +13,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   users: lazyWithPreload(() => import('./Users')),
   people: lazyWithPreload(() => import('./People')),
   'document-types': lazyWithPreload(() => import('./DocumentTypes')),
+  'email-notifications': lazyWithPreload(() => import('./EmailNotifications')),
   integrations: lazyWithPreload(() => import('./Integrations')),
   'equipment-plan': lazyWithPreload(() => import('./EquipmentPlan')),
   'equipment-targets': lazyWithPreload(() => import('./EquipmentTargets')),

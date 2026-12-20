@@ -1,5 +1,5 @@
-import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -52,12 +52,21 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const canEdit = usePermission()('edit', 'user');
+  const administrationSave = useContext(SettingsSaveContext)?.administration ?? false;
   const qc = useQueryClient();
   const [drafts, setDrafts] = useState<Record<TermLocale, Draft>>({ en: draftOf(current?.en), id: draftOf(current?.id) });
+  const previous = useRef<Record<TermLocale, Draft>>({ en: draftOf(current?.en), id: draftOf(current?.id) });
   useEffect(() => {
-    setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset the drafts only when a saved wording changes
-  }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural]);
+    const next = { en: draftOf(current?.en), id: draftOf(current?.id) };
+    const before = previous.current;
+    setDrafts((draft) => ({
+      en: !administrationSave || !isDirty(draft.en, before.en) ? next.en : draft.en,
+      id: !administrationSave || !isDirty(draft.id, before.id) ? next.id : draft.id,
+    }));
+    previous.current = next;
+    // Only saved wording changes should update the baseline.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural, administrationSave]);
   const edit = (locale: TermLocale, field: keyof Draft, value: string) => setDrafts((d) => ({ ...d, [locale]: { ...d[locale], [field]: value } }));
 
   const refresh = () => qc.invalidateQueries({ queryKey: ORG_TERMINOLOGY_KEY });
@@ -67,14 +76,16 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
         const draft = drafts[locale];
         if (!isDirty(draft, current?.[locale])) continue;
         if (draft.singular.trim() === '') { if (current?.[locale]) await resetOrgTerm(termKey, locale); continue; }
-        await saveOrgTerm({ key: termKey, locale, singular: draft.singular, plural: draft.plural || draft.singular });
+        const plural = draft.plural || draft.singular;
+        await saveOrgTerm({ key: termKey, locale, singular: draft.singular, plural });
+        if (administrationSave) setDrafts((all) => ({ ...all, [locale]: { ...draft, plural } }));
       }
     },
     onSuccess: () => {
-      toast(t('administration:terminology.saved', 'Terminology saved'), undefined, 'success');
+      if (!administrationSave) toast(t('administration:terminology.saved', 'Terminology saved'), undefined, 'success');
     },
     onError: (e) => {
-      setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
+      if (!administrationSave) setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -130,7 +141,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
               {!pageSave && <Button variant={dirty ? 'primary' : 'outline'} disabled={!dirty || invalid || busy} onClick={() => save.mutate()}>
                 {t('administration:terminology.save', 'Save')}
               </Button>}
-              <Button variant="ghost" size="sm" className="px-1 text-muted-foreground underline underline-offset-2" disabled={!hasOverride || busy} onClick={() => reset.mutate()}>
+              <Button variant="ghost" size="sm" className="px-1 text-muted-foreground underline underline-offset-2" disabled={!hasOverride || busy} onClick={() => administrationSave ? setDrafts({ en: draftOf(), id: draftOf() }) : reset.mutate()}>
                 {t('administration:terminology.reset', 'Reset')}
               </Button>
             </div>
@@ -148,9 +159,10 @@ const AdministrationTerminology: React.FC = () => {
   const readOnly = !usePermission()('edit', 'user');
   const { data, isLoading, isError, refetch } = useOrgTerminology();
   const [view, setView] = useState<TerminologyView>('terms');
+  const saveContext = useContext(SettingsSaveContext);
   return (
     <AdminReadOnlyScope readOnly={readOnly}><div data-testid="administration-panel-terminology" className="min-w-0 space-y-4">
-      <ViewToggle<TerminologyView> semantics="toggle" ariaLabel={t('administration:terminology.viewLabel', 'What to rename')} value={view} onChange={setView}
+      <ViewToggle<TerminologyView> semantics="toggle" ariaLabel={t('administration:terminology.viewLabel', 'What to rename')} value={view} onChange={(next) => saveContext?.administration ? saveContext.guard(() => setView(next)) : setView(next)}
         options={[
           { value: 'terms', label: t('administration:terminology.viewTerms', 'Terms') },
           { value: 'roles', label: t('administration:terminology.viewRoles', 'Role names') },

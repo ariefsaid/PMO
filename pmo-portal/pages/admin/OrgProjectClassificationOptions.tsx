@@ -1,3 +1,4 @@
+import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import type { ProjectClassificationOptions } from '@/src/lib/db/orgs';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import React, { useState } from 'react';
@@ -25,16 +26,30 @@ export default function OrgProjectClassificationOptions() {
     mutationFn: (value: ProjectClassificationOptions) => repositories.orgSettings.setProjectClassificationOptions(value),
     onSuccess: () => qc.invalidateQueries({ queryKey: [PROJECT_CLASSIFICATION_OPTIONS_KEY] }),
   });
-  if (!query.data) return query.isError
-    ? <ListState variant="error" title={t('projectClassification.loadError', "Couldn't load classification options")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
-    : <ListState variant="loading" rows={2} />;
-  const values = draft ?? { serviceLines: query.data.serviceLines.join('\n'), sectors: query.data.sectors.join('\n') };
+  const values = draft ?? { serviceLines: query.data?.serviceLines.join('\n') ?? '', sectors: query.data?.sectors.join('\n') ?? '' };
   const tooLong = (text: string) => parseClassificationOptions(text).some((option) => option.length > CLASSIFICATION_MAX_LENGTH);
   const lengthError = t('projectClassification.tooLong', 'Use {{max}} characters or fewer.', { max: CLASSIFICATION_MAX_LENGTH });
   const serviceLinesError = tooLong(values.serviceLines) ? lengthError : undefined;
   const sectorsError = tooLong(values.sectors) ? lengthError : undefined;
-  const unchanged = parseClassificationOptions(values.serviceLines).join('\n') === query.data.serviceLines.join('\n')
-    && parseClassificationOptions(values.sectors).join('\n') === query.data.sectors.join('\n');
+  const unchanged = !query.data || (parseClassificationOptions(values.serviceLines).join('\n') === query.data.serviceLines.join('\n')
+    && parseClassificationOptions(values.sectors).join('\n') === query.data.sectors.join('\n'));
+  const pageSave = useSettingsSaveEntry(may('manage', 'orgProjectClassification') && query.data ? {
+    dirty: !unchanged, invalid: Boolean(serviceLinesError || sectorsError), busy: mutation.isPending,
+    reset: () => setDraft(undefined),
+    save: async () => {
+      try {
+        await mutation.mutateAsync({ serviceLines: parseClassificationOptions(values.serviceLines), sectors: parseClassificationOptions(values.sectors) });
+        setDraft(undefined);
+      } catch (error) {
+        const { headline, detail } = classifyMutationError(error);
+        toast(headline, detail, 'warning');
+        throw error;
+      }
+    },
+  } : null);
+  if (!query.data) return query.isError
+    ? <ListState variant="error" title={t('projectClassification.loadError', "Couldn't load classification options")} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
+    : <ListState variant="loading" rows={2} />;
   const save = async () => {
     try {
       await mutation.mutateAsync({ serviceLines: parseClassificationOptions(values.serviceLines), sectors: parseClassificationOptions(values.sectors) });
@@ -59,7 +74,7 @@ export default function OrgProjectClassificationOptions() {
           onChange={(sectors) => setDraft({ ...values, sectors })} disabled={mutation.isPending} rows={6}
           error={sectorsError} helper={t('projectClassification.onePerLine', 'One option per line. Leave empty to offer no options.')} />
       </FormGrid>
-      <Button onClick={() => void save()} disabled={mutation.isPending || unchanged || Boolean(serviceLinesError || sectorsError)}>{t('projectClassification.save', 'Save options')}</Button>
+      {!pageSave && <Button onClick={() => void save()} disabled={mutation.isPending || unchanged || Boolean(serviceLinesError || sectorsError)}>{t('projectClassification.save', 'Save options')}</Button>}
     </> : <>
       <dl className="space-y-4 text-sm">
         <div><dt className="text-muted-foreground">{t('projectClassification.serviceLines', 'Service lines')}</dt><dd className="break-words">{query.data.serviceLines.join(', ') || t('projectClassification.notSet', 'Not set')}</dd></div>
