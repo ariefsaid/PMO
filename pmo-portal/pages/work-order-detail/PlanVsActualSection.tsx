@@ -3,20 +3,19 @@ import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { Figure } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
 import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
-import type { Margin } from '@/src/lib/projectFinances';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
 import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';
+import { CostFigures } from './CostFigures';
 import { buildCategoryItems, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
 import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
 
@@ -99,7 +98,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   if (query.isError || !query.data) {
     return (
       <RecordSection title={title} data-testid="wo-page-pva">
-        <ListState variant="error" section={title} holdClass="min-h-48" retryLabel={t('retry', 'Try again')} onRetry={() => void query.refetch()} />
+        <CostFigures failed retry={() => void query.refetch()} />
       </RecordSection>
     );
   }
@@ -124,17 +123,6 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const cur = w.currency;
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
-  const marginText = (m: Margin) => {
-    if (m.amount !== null) return money(m.amount);
-    switch (m.reason) {
-      case 'restricted-rows': return t('restricted', 'Restricted');
-      // Said once for the area (OtherCurrencyNote), not in each figure.
-      case 'different-currencies': return '—';
-      case 'work-unavailable': return t('revenueUnknown', 'Revenue unknown');
-      default: return t('costUnknown', 'Cost unknown');
-    }
-  };
-  const revenue = w.revenue === null || !w.revenueComplete ? t('revenueUnknown', 'Revenue unknown') : money(w.revenue);
   const nameOf = (id: string | null) => (id === null ? t('noDiscipline', 'No discipline') : disciplines.find((d) => d.id === id)?.name ?? t('unknownDiscipline', 'Archived discipline'));
   // The project tab's table family (PvaTable): Plan · Actual · Left or over, the overspend in danger text and words.
   const planCell = (plan: string | null, testId?: string): PvaCell => plan === null ? { text: t('noPlan', 'No plan'), tone: 'words', testId } : { text: money(plan), testId };
@@ -150,31 +138,20 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     ({ key, head, testId: key.startsWith('d:') ? `wo-page-pva-discipline-${key.slice(2)}` : undefined,
       cells: [planCell(plan, planId), { text: money(actual), testId: actualId }, diffCell(plan, actual)] });
   const columns = [{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }];
-  const tone = (m: Margin) => m.amount === null ? 'font-normal text-muted-foreground' : m.amount.startsWith('-') && !/^-0(\.0+)?$/.test(m.amount) ? 'text-destructive' : '';
-  const figure = (testId: string, label: string, value: React.ReactNode, className = '') => (
-    <div key={testId} className="min-w-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="mt-1" data-testid={testId}><Figure className={className}>{value}</Figure></dd>
-    </div>
-  );
   return (
     <RecordSection title={title} actions={planAction} data-testid="wo-page-pva">
+      <CostFigures work={w} figures={f} retry={() => void query.refetch()} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
+      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
+        lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
+        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
+      {f.lines.some((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)) && <p data-testid="wo-cost-commitments" className="mt-3 text-control"><strong>{t('figures.commitments', 'Purchase commitments')}</strong> · {t('figures.commitmentsReason', 'Not counted until the supplier bill is recorded')}</p>}
       <PvaTable dense testId="wo-page-pva-cost" caption={title} firstColumn={<span className="sr-only">{t('col.cost', 'Cost')}</span>} columns={columns} rows={[
         legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
-      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
-        lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
-        rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
       <CostLeftOutBlock workOrderId={workOrderId} />
-      <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 text-control sm:grid-cols-3">
-        {figure('wo-page-pva-revenue', t('col.revenue', 'Billed revenue'), w.revenue === null || !w.revenueComplete ? '—' : revenue, w.revenue === null || !w.revenueComplete ? 'font-normal text-muted-foreground' : '')}
-        {figure('wo-page-pva-direct-margin', t('col.directMargin', 'Direct margin'), f.directMargin.amount === null ? '—' : marginText(f.directMargin), tone(f.directMargin))}
-        {figure('wo-page-pva-result', t('col.result', 'After shared cost'), f.result.amount === null ? '—' : marginText(f.result), tone(f.result))}
-        {f.otherCurrency.map((o) => figure(`wo-page-pva-other-${o.currency}`, t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency }), money(o.amount, o.currency)))}
-      </dl>
-      {(w.revenue === null || !w.revenueComplete || f.directMargin.amount === null || f.result.amount === null) && <p className="mt-3 text-control text-muted-foreground">{[...new Set([w.revenue === null || !w.revenueComplete ? t('revenueUnknown', 'Revenue unknown') : null, f.directMargin.amount === null ? marginText(f.directMargin) : null, f.result.amount === null ? marginText(f.result) : null].filter(Boolean))].join(' · ')}</p>}
+      {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
       <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" />
       {f.disciplines.length > 0 && (
