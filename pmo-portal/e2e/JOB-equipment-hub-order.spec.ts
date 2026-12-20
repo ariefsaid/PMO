@@ -44,4 +44,10 @@ test('equipment manager reads the down machine first and saves its status', asyn
   await expect(down.getByTestId(`today-status-${downCode}`)).toHaveText('Ready');
   const saved = must('saved status', await db.from('equipment_status_days').select('status').eq('asset_id', downId).eq('status_date', orgToday()).single());
   expect(saved.status).toBe('ready');
+  await page.goto(`/equipment/assets/${downId}`);
+  const header = page.getByTestId('record-header');
+  await expect(header.getByRole('heading', { name: 'Down machine' })).toBeVisible();
+  await expect(header.getByText(downCode, { exact: true })).toBeVisible();
+  await header.getByRole('link', { name: 'Availability' }).click();
+  await expect(page).toHaveURL(/\/equipment\/availability$/);
 });

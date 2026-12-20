@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Switch } from '@/src/components/blocks/Switch';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
@@ -8,6 +8,7 @@ import { RecordDateActivity } from '@/src/components/blocks/ActivityPanel';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -291,10 +292,10 @@ const EquipmentAssetDetail: React.FC = () => {
       back={{ label: t('equipment:assets.title', 'Assets'), onBack: () => navigate('/equipment/assets') }}
       items={[{ value: 'overview', label: t('equipment:assets.overview', 'Overview') }]} value="overview" onChange={() => undefined}
       ariaLabel={t('equipment:assets.sections', 'Asset sections')} idBase="equipment-asset"
-      header={<RecordHeader className="max-sm:[&_h1]:break-normal max-sm:[&_h1]:text-base" primaryAction={<Button variant="primary" onClick={() => navigate('/equipment/availability')}>{t('equipment:nav.availability', 'Availability')}</Button>} panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name} recordNumber={<span className="max-sm:hidden">{asset.code}</span>}
+      header={<RecordHeader className="max-sm:[&_h1]:break-normal max-sm:[&_h1]:text-base" primaryAction={<Link className={buttonClasses('primary')} to="/equipment/availability">{t('equipment:nav.availability', 'Availability')}</Link>} dockPrimaryOnMobile panelInset clampNameOnMobile statusNoShrinkOnMobile icon={<Icon name="equipment" />} name={asset.name}
         status={<span className="flex items-center gap-2"><StatusPill variant="neutral">{rented ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned')}</StatusPill><StatusPill variant={clientPassVariant(asset.client_pass_status)}>{clientPassLabel(t, asset.client_pass_status)}</StatusPill></span>}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="sm:hidden">{asset.code}</span>
+          <span>{asset.code}</span>
           {asset.external_ref && <span>{t('equipment:assets.refLine', 'ERP reference {{ref}}', { ref: asset.external_ref })}</span>}
           {asset.client_ref && <span>{t('equipment:assets.clientRefLine', 'Client reference {{ref}}', { ref: asset.client_ref })}</span>}
         </span>}
