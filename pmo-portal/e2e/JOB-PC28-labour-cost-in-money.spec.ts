@@ -55,7 +55,7 @@ test('JOB-PC28 approving eight normal and two overtime hours raises the work ord
     await item.click();
     const preview = page.getByRole('region', { name: 'Approval preview' });
     await expect(preview.getByRole('heading', { name: 'Journey engineer' })).toBeVisible();
-    await preview.getByRole('button', { name: /^approve$/i }).click();
+    await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: /^approve$/i }).click();

@@ -143,13 +143,12 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   // I-1: the approver reads the invoice before approving it — project, customer, the line, who raised it, the total due.
-  await item.getByRole('button', { name: new RegExp(`(?:Show invoice details for|Tampilkan detail invoice untuk) ${tag} Client`, 'i') }).click();
   await expect(item.getByRole('link', { name: new RegExp(tag) })).toBeVisible();
   await expect(item.getByRole('list', { name: localized('Line items', 'Item invoice') })).toContainText('Site survey');
   await expect(item.getByRole('list', { name: localized('Line items', 'Item invoice') })).toContainText('SVC-NAR');
   await expect(item).toContainText(financeName);
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?1[.,]110[.,]000/i);
-  await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice') }).click();
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
   row = await invoiceRow(page);

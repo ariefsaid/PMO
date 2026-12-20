@@ -137,10 +137,9 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
-  await item.getByRole('button', { name: new RegExp(`(?:Show invoice details for|Tampilkan detail faktur untuk|Tampilkan detail invoice untuk) ${tag} Client`, 'i') }).click();
   await expect(item.getByRole('list', { name: localized('Line items', 'Item faktur|Item invoice') })).toContainText('Route survey');
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?222[.,]000/i);
-  await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click();
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 
