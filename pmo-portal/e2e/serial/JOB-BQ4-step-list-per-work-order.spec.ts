@@ -76,16 +76,16 @@ test('JOB-BQ4 a work order takes its steps from a template and an added step lea
   try {
     // 1. An Admin allows editing issued work-order checklists.
     await adminUser.signIn(page);
-    await page.goto('/administration/accounting');
+    await page.goto('/administration/accounting#work-order-checklist');
     const toggle = page.getByRole('switch', { name: /Edit issued work-order checklists/ });
     await toggle.scrollIntoViewIfNeeded();
     if ((await toggle.getAttribute('aria-checked')) !== 'true') {
       await toggle.click();
-      // Settings switches now save with the page's Save button, not on click.
-      await page.getByRole('button', { name: 'Save', exact: true, disabled: false }).click();
+      await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     }
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await page.reload();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('button', { name: 'Save', exact: true, disabled: false })).toHaveCount(0);
 
     // 2. The billing officer makes the template the one new work orders take, with its step.
     await page.context().clearCookies();

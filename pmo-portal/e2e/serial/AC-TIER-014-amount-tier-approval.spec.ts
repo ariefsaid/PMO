@@ -143,7 +143,7 @@ test('AC-TIER-014 a large overhead request is decided by the higher tier, and on
   await shots(page, strip, 'request-budget-used');
 
   await signIn(page, 'admin@acme.test');
-  await page.goto('/administration/accounting');
+  await page.goto('/administration/accounting#spend-approvers');
   const card = page.locator('#spend-approvers');
   await card.waitFor({ state: 'visible', timeout: 15_000 });
   await shots(page, card, 'spend-approvers-tiers');

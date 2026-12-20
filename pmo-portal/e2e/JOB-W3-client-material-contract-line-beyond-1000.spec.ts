@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
-import { openWorkOrderArea } from './support/workOrderArea';
+import { openListedWorkOrder, openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(300_000);
 const LINES = 1050;
@@ -53,8 +53,7 @@ test('JOB-W3 the coordinator picks a contract line past the 1,000th from the rea
     await coordinator.signIn(page);
     // The coordinator's normal entry: Work order menu, search by the familiar number, open the record.
     await page.getByRole('link', { name: 'Work order', exact: true }).click();
-    await page.getByLabel('Search by number, title or project', { exact: true }).fill(number);
-    await page.getByRole('link', { name: new RegExp(`Open ${number}`) }).click();
+    await openListedWorkOrder(page, number, new RegExp(`^Open ${number}`), workOrderId);
     await openWorkOrderArea(page, 'material');
     // No calculation over all the lines blocks the section: it opens, and nothing alerts about a limit.
     await expect(page.getByTestId('client-material-section')).toBeVisible({ timeout: 30_000 });
