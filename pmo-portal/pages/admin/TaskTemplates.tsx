@@ -59,14 +59,15 @@ interface TemplateChange {
   key: string;
   before: TaskTemplateDetail | null;
   input: TaskTemplateInput | null;
+  priorEdit?: TaskTemplateInput;
 }
 
 function snapshot(row: TaskTemplateDetail | undefined) {
   return row && JSON.stringify({ ...row, tasks: row.tasks.map(task => ({ ...task, dependsOn: [...task.dependsOn].sort() })) });
 }
 
-function PendingTemplate({ change, allowed, blocked, remove, edit }: {
-  change: TemplateChange; allowed: boolean; blocked: boolean; remove: () => void; edit: () => void;
+function PendingTemplate({ change, allowed, blocked, remove, undo, edit }: {
+  change: TemplateChange; allowed: boolean; blocked: boolean; remove: () => void; undo: () => void; edit: () => void;
 }) {
   const { t } = useTranslation(['tasks', 'administration']);
   const { before, input } = change;
@@ -110,18 +111,18 @@ function PendingTemplate({ change, allowed, blocked, remove, edit }: {
       : <span>{t('templates.archive', 'Archive')} · {before?.name}</span>}
     {stale ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
       : error && <span role="alert">{error}</span>}
-    <Button variant="ghost" size="sm" disabled={saving} onClick={remove}>{t('administration:listChange.undo', 'Undo')}</Button>
+    <Button variant="ghost" size="sm" disabled={saving} onClick={undo}>{t('administration:listChange.undo', 'Undo')}</Button>
   </div>;
 }
 
 const TemplateEditor: React.FC<{
-  id: string | null; pending?: TemplateChange; onClose: () => void;
+  allowed: boolean; id: string | null; pending?: TemplateChange; onClose: () => void;
   stage?: (change: TemplateChange) => void;
-}> = ({ id, pending, onClose, stage }) => {
+}> = ({ allowed, id, pending, onClose, stage }) => {
   const [before, setBefore] = useState<TaskTemplateDetail | null>(pending?.before ?? null);
   const { t } = useTranslation(['tasks', 'administration']);
   const { toast } = useToast();
-  const loaded = useTaskTemplate(id);
+  const loaded = useTaskTemplate(allowed ? id : null);
   const { save, archive } = useSaveTaskTemplate();
   const jobRoles = useJobRoleOptions('', ['manager', 'officer']).filter((o) => o.value !== '' && !o.disabled);
   const [draft, setDraft] = useState<TaskTemplateInput | null>(id || pending ? null : { name: '', recordType: 'work_order', autoEvent: null, tasks: [freshTask()] });
@@ -131,6 +132,10 @@ const TemplateEditor: React.FC<{
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
+  useSettingsSaveEntry(!allowed && draft && JSON.stringify(draft) !== initial ? {
+    dirty: true, invalid: true, reset: onClose, save: async () => { throw new Error('Template unavailable'); },
+  } : null);
+  if (!allowed) return null;
   const starting = pending?.input ?? loaded.data;
   if (draft === null && starting) {
     if (!pending && loaded.data) setBefore(loaded.data);
@@ -214,7 +219,7 @@ const TemplateEditor: React.FC<{
   const doArchive = async () => {
     if (!id || !before) return;
     if (stage) {
-      stage({ key: id, before, input: null });
+      stage({ key: id, before, input: null, priorEdit: pending?.input ?? undefined });
       onClose();
       return;
     }
@@ -356,6 +361,12 @@ const TaskTemplates: React.FC = () => {
   const pending = editing ? changes.get(editing) : undefined;
   const entries = [...changes].map(([key, change]) => <PendingTemplate key={key} change={change}
     allowed={allowed} blocked={q.isError || !q.data} edit={() => setEditing(key)}
+    undo={() => setChanges(previous => {
+      const next = new Map(previous);
+      if (change.priorEdit) next.set(key, { key, before: change.before, input: change.priorEdit });
+      else next.delete(key);
+      return next;
+    })}
     remove={() => setChanges(previous => {
       const next = new Map(previous);
       next.delete(key);
@@ -364,7 +375,7 @@ const TaskTemplates: React.FC = () => {
 
   const columns: Column<TaskTemplateSummary>[] = [
     { key: 'name', header: t('templates.name', 'Name'), kind: 'primary', rowHeader: true,
-      cell: (r) => <button type="button" disabled={saving || changes.has(r.id)} className="text-left font-semibold hover:underline"  onClick={() => setEditing(r.id)}>{r.name}</button> },
+      cell: (r) => <button type="button" disabled={saving || changes.has(r.id)} className="text-left font-semibold hover:underline" onClick={() => setEditing(r.id)}>{r.name}</button> },
     { key: 'about', header: t('templates.aboutLabel', 'About'), cell: (r) => <span>{recordTypeLabel(t, r.recordType)}</span> },
     { key: 'trigger', header: t('templates.triggerCol', 'Created'), cell: (r) => <span>{autoEventLabel(t, r.autoEvent)}</span> },
     { key: 'tasks', header: t('templates.tasksCol', 'Tasks'), kind: 'number', cell: (r) => <span className="tabular-nums">{r.taskCount}</span> },
@@ -401,10 +412,10 @@ const TaskTemplates: React.FC = () => {
               action={!saving && filter === 'active' ? { label: t('templates.new', 'New template'), onClick: () => setEditing('new') } : undefined} />
           : <DataTable<TaskTemplateSummary> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="task-templates" cardBelow={640} />)}
       </ListPage>
-      {editing && <TemplateEditor id={pending ? pending.before?.id ?? null : editing === 'new' ? null : editing}
+    </section>}
+    {editing && <TemplateEditor allowed={allowed} id={pending ? pending.before?.id ?? null : editing === 'new' ? null : editing}
         pending={pending} onClose={() => setEditing(null)}
         stage={shared ? change => setChanges(previous => new Map(previous).set(change.key, change)) : undefined} />}
-    </section>}
     </>
   );
 };

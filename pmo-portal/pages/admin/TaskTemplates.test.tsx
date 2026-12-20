@@ -171,6 +171,39 @@ describe('Task templates in the Administration save bar', () => {
     expect(h.save).not.toHaveBeenCalled();
   });
 
+  it('restores the staged edit when undoing a later archive', async () => {
+    h.list = [{ ...existing, taskCount: 1 }];
+    h.detail.mockReturnValue(existing);
+    render(page());
+    await userEvent.click(screen.getByRole('button', { name: 'Site start' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), ' edited');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Site start edited' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1)!);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(save());
+    expect(h.archive).not.toHaveBeenCalled();
+    expect(h.save).toHaveBeenCalledWith({ id: 't1', input: expect.objectContaining({ name: 'Site start edited' }) });
+  });
+
+  it.each([true, false])('pauses the open editor across permission loss (already staged %s)', async staged => {
+    const view = render(page());
+    if (staged) {
+      await stage('First');
+      await userEvent.click(screen.getByRole('button', { name: 'First' }));
+    } else await userEvent.click(screen.getAllByRole('button', { name: 'New template' })[0]);
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Updated');
+    h.may.mockReturnValue(false);
+    view.rerender(page());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(save()).toBeDisabled();
+    h.may.mockReturnValue(true);
+    view.rerender(page());
+    expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue(staged ? 'FirstUpdated' : 'Updated');
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
   it('keeps an archive reversible until the section is saved', async () => {
     h.list = [{ ...existing, taskCount: 1 }];
     h.detail.mockReturnValue(existing);
