@@ -20,10 +20,11 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => h.canManage && action === 'manage' && entity === 'orgProjectNumbering' }));
 vi.mock('@/src/components/blocks/Toast', async (original) => {
   const actual = await original() as Record<string, unknown>;
-  return { ...actual, useToast: () => ({ toast: h.toast }) };
+  return { ...actual, useToast: () => ({ toast: h.toast }), useOptionalToast: () => ({ toast: h.toast }) };
 });
 
 import OrgProjectNumberPattern from './OrgProjectNumberPattern';
+import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 
 function renderPanel() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -85,6 +86,17 @@ describe('AC-CODE-001 organisation PMO number pattern', () => {
     fireEvent.click(save);
     await waitFor(() => expect(h.save).toHaveBeenCalledWith('PRE-{CLIENT}-{YY}-{SEQ4}'));
     expect(h.toast).toHaveBeenCalledWith(expect.stringMatching(/updated/i), expect.any(String), 'success');
+  });
+
+  it('announces only the shared success after a shared save', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(<MemoryRouter><QueryClientProvider client={queryClient}><ToastProvider><SettingsSaveProvider administration><OrgProjectNumberPattern /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+    const input = await screen.findByRole('textbox', { name: /project number pattern/i });
+    fireEvent.change(input, { target: { value: 'PRE-{CLIENT}-{YY}-{SEQ4}' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', 'success'));
+    expect(h.save).toHaveBeenCalledWith('PRE-{CLIENT}-{YY}-{SEQ4}');
+    expect(h.toast).toHaveBeenCalledTimes(1);
   });
 
   it.each([
