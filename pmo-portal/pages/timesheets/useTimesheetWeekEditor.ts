@@ -9,6 +9,7 @@ import type { useTimesheetEntryMutations } from '@/src/hooks/useTimesheetEntries
 import type { useTimesheetMutations } from '@/src/hooks/useTimesheetApproval';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { type EditRow, computeTotals, diffEntries, gridIsValid, parseHourCell, saveToastForChangeCount } from '@/src/lib/timesheet-edit';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDayRange, formatNumberExact, formatNumberMax2 } from '@/src/lib/format';
 import { timesheetActions } from '@/src/lib/db/timesheetTransition';
@@ -192,7 +193,15 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     [editRows]
   );
 
-  const setCell = (rowId: string, dayIndex: number, raw: string) =>
+  // ENG-1 starts once per week, at the first hour entered or the first ask to submit.
+  const jobStartedWeek = useRef<string | null>(null);
+  const startWeekJob = () => {
+    if (jobStartedWeek.current === weekStartString) return;
+    jobStartedWeek.current = weekStartString;
+    safeTrack(() => trackJobStarted('ENG-1'));
+  };
+  const setCell = (rowId: string, dayIndex: number, raw: string) => {
+    if (raw.trim() !== '') startWeekJob();
     setEditRows((rows) =>
       rows.map((r) =>
         r.project_id === rowId
@@ -200,6 +209,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
           : r
       )
     );
+  };
   const setNote = (rowId: string, note: string) =>
     setEditRows((rows) => rows.map((r) => (r.project_id === rowId ? { ...r, note } : r)));
   // #2517: a row's work order and discipline, saved with the row's lines on the next Save.
@@ -493,6 +503,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         onSuccess: () => {
           submittingRef.current = false;
           setConfirmSubmit(false);
+          safeTrack(() => trackJobDone('ENG-1'));
           // What was sent and to whom, so the tap is never silent: the week, its hours, the person it went to.
           const sentHours = formatNumberMax2(editTotals.weekly);
           toast(
@@ -522,6 +533,6 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       cancelDelete: () => setConfirmDeleteRowId(null), confirmDeleteRow, commitSave,
       stepWeek, cancelWeekChange: () => setPendingWeekDelta(null),
       confirmWeekChange: () => { if (pendingWeekDelta !== null) moveWeek(pendingWeekDelta); setPendingWeekDelta(null); },
-      requestSubmit: () => setConfirmSubmit(true), cancelSubmit: () => setConfirmSubmit(false), commitSubmit },
+      requestSubmit: () => { startWeekJob(); setConfirmSubmit(true); }, cancelSubmit: () => setConfirmSubmit(false), commitSubmit },
   };
 }
