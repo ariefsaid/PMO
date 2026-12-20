@@ -51,7 +51,7 @@ describe('E13-REQ-04 one pair', () => {
     trackJobStarted('ENG-1');
     trackJobDone('ENG-1');
     trackJobDone('ENG-1');
-    expect(capture.mock.calls.map((c) => c[0])).toEqual(['user_job_started', 'user_job_started', 'user_job_done']);
+    expect(capture.mock.calls.map((c: unknown[]) => c[0])).toEqual(['user_job_started', 'user_job_started', 'user_job_done']);
   });
 
   it('a done without a start sends nothing', () => {

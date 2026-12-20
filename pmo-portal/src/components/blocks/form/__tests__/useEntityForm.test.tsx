@@ -407,7 +407,7 @@ describe('E13-REQ-10: a form boundary starts and finishes a bound job', () => {
     );
     act(() => result.current.setValue('name', 'Harborside'));
     await act(async () => {
-      await result.current.handleSubmit(async () => 'completed');
+      await result.current.handleSubmit(async () => 'completed' as const);
     });
     expect(tapOf().map((e) => e.event)).toEqual(['form_outcome', 'user_job_started', 'form_outcome', 'user_job_done']);
     expect(Object.keys(jobEvents()[1].properties).sort()).toEqual(['duration_ms', 'job_id']);
