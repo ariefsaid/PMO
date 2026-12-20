@@ -273,3 +273,12 @@ describe('AC-JR-W2-02: "Open procurement" link in expanded panel footer (T07)', 
     expect(navigateMock).not.toHaveBeenCalled();
   });
 });
+
+it('disables both decisions when purchase evidence fails or is missing', () => {
+  detailState.isError = true;
+  detailState.data = undefined as never;
+  renderAs();
+  expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
+  expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
+});

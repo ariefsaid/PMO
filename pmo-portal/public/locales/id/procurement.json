@@ -364,6 +364,7 @@
     "selectionDescription": "Penawaran yang dipilih menetapkan nilai pengadaan dan supplier. Jika melebihi jumlah yang disetujui, pengadaan akan kembali untuk persetujuan."
   },
   "approvalRow": {
+    "evidenceNotLoaded": "Bukti belum dimuat.",
     "approve": "Setujui",
     "unknownRequester": "Pemohon tidak diketahui",
     "loadErrorSub": "Dampak anggaran dan rincian barang gagal dimuat.",

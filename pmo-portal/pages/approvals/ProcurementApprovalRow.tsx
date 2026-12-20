@@ -62,6 +62,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
 
   const canTransition = may('transition', 'procurement');
   const isInline = surface === 'inline';
+  const evidenceUnavailable = detail.isPending || detail.isError || !detail.data;
 
   const money = (amount: number) => formatTableMoney(amount, row.currency) ?? '—';
 
@@ -98,6 +99,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         className="max-sm:min-h-11"
         onClick={() => { setDecisionError(null); setPending('Rejected'); }}
         loading={transition.isPending}
+        disabled={evidenceUnavailable}
       >
         {t('approvalRow.returnShort', 'Return')}
       </Button>
@@ -106,6 +108,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
         className="max-sm:min-h-11"
         onClick={() => { setDecisionError(null); setPending('Approved'); }}
         loading={transition.isPending}
+        disabled={evidenceUnavailable}
       >
         <Icon name="check" />
         {t('approvalRow.approve', 'Approve')}
@@ -117,6 +120,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
     <>
       <div className={isInline ? 'space-y-3' : 'flex h-full flex-col'}>
         {/* Phone: the title and the decision stay in view while the evidence scrolls. */}
+        {evidenceUnavailable && !detail.isPending && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded.')}</p>}
         <div className={isInline ? 'space-y-3' : 'border-b border-border bg-background pb-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:pt-2'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
