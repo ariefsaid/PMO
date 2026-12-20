@@ -45,6 +45,15 @@ test('JOB-E09-4 managers filter exceptions and engineers retain their existing f
     await expect(page.getByTestId('work-orders-tile-over')).toHaveCount(0);
     await page.getByTestId('work-orders-tile-late').click();
     await expect(chips).toContainText('Late');
+    // The engineer can see the work order, but the unassigned billing step is outside their role.
+    await expect(page.getByTestId('list-page-count')).toHaveText('0 of 3 work orders');
+    await expect(page.getByText('No work order matches your search', { exact: true })).toBeVisible();
+    const assigned = await db.from('work_order_billing_steps')
+      .update({ assignee_id: '00000000-0000-0000-0000-0000000000a4' })
+      .eq('work_order_id', ids[0]).select('id').single();
+    if (assigned.error) throw assigned.error;
+    await page.reload();
+    await expect(chips).toContainText('Late');
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(fixture.workOrders[0].number);
   } finally {
