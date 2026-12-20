@@ -30,12 +30,13 @@ export function useScopedPurchaseList(enabled: boolean, requestedPage = 1, whole
   }, [first.data, first.dataUpdatedAt]);
   const needsMore = Boolean(first.data && first.data.rows.length < first.data.filteredTotal);
   const more = useInfiniteQuery({
-    queryKey: ['procurements', orgId, 'scoped-pages', userId, first.dataUpdatedAt],
+    queryKey: ['procurements', orgId, 'scoped-pages', userId, first.data?.setRevision, first.dataUpdatedAt],
     initialPageParam: cursor(first.data),
     queryFn: async ({ pageParam }) => {
       if (!pageParam || !first.data) throw new Error('Purchase cursor unavailable');
       const page = await repositories.procurement.scopedPage({ cursor: pageParam });
-      if (!page.rows.length || page.filteredTotal !== first.data.filteredTotal || page.total !== first.data.total ||
+      if (!page.rows.length || !first.data.setRevision || page.setRevision !== first.data.setRevision ||
+          page.filteredTotal !== first.data.filteredTotal || page.total !== first.data.total ||
           page.mayOrder !== first.data.mayOrder || page.mayReadAllCases !== first.data.mayReadAllCases) {
         throw new Error('Purchase list changed while loading');
       }

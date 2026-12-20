@@ -17,7 +17,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function open(role: Role) {
   const calls = recordReads((call) => call.name === 'rest/rpc/purchase_list_page'
-    ? { rows: [], total: 0, filtered_total: 0, needs_you_total: 0, may_order: false, may_read_all_cases: false,
+    ? { rows: [], total: 0, filtered_total: 0, set_revision: 'original', needs_you_total: 0, may_order: false, may_read_all_cases: false,
       totals: [], filtered_totals: [], needs_you_totals: [], approval_routes: [] }
     : undefined);
   render(<ReadsHarness role={role} path="/procurement" route="/procurement"><ProcurementPage /></ReadsHarness>);
@@ -46,7 +46,7 @@ describe('the procurement list on open', () => {
       unpaid_known_amount: null, unpaid_unknown_count: 52, pay_known_amount: 1326, pay_unknown_count: 0, needs_known_amount: 1326, needs_unknown_count: 0 }];
     let answered = 0;
     recordReads((call) => call.name === 'rest/rpc/purchase_list_page' ? {
-      rows: answered++ === 0 ? rows.slice(0, 50) : rows.slice(50), total: 52, filtered_total: 52, needs_you_total: 0,
+      rows: answered++ === 0 ? rows.slice(0, 50) : rows.slice(50), total: 52, filtered_total: 52, set_revision: 'original', needs_you_total: 0,
       may_order: false, may_read_all_cases: false, totals: total, filtered_totals: total, needs_you_totals: [], approval_routes: [],
     } : undefined);
     const fetchRecorded = globalThis.fetch;

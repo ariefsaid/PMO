@@ -8,7 +8,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'use
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: h } }));
 import { useScopedPurchaseList } from './useScopedPurchaseList';
 const rows = (start: number, end: number) => Array.from({ length: end - start }, (_, i) => ({ id: `id-${start + i}`, created_at: '2026-01-01T00:00:00Z' }));
-const first = { rows: rows(0, 50), total: 52, filteredTotal: 52, needsYouTotal: 0, mayOrder: false, mayReadAllCases: false, totals: [], filteredTotals: [], needsYouTotals: [] };
+const first = { setRevision: 'original', rows: rows(0, 50), total: 52, filteredTotal: 52, needsYouTotal: 0, mayOrder: false, mayReadAllCases: false, totals: [], filteredTotals: [], needsYouTotals: [] };
 const wrapper = ({ children }: React.PropsWithChildren) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
 beforeEach(() => { h.scopedPage.mockReset(); h.scopedRemainder.mockReset(); });
 
@@ -63,4 +63,19 @@ it('rejects a later page with changed rights or duplicate rows', async () => {
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.data).toBeUndefined();
   expect(result.current.loaded).toBeUndefined();
+});
+
+it('discards the visible prefix after an equal-count replacement and starts retry at page one', async () => {
+  const newer = { ...first, setRevision: 'replacement' };
+  const tail = { ...newer, rows: rows(50, 52) };
+  h.scopedPage.mockResolvedValueOnce(first).mockResolvedValueOnce(tail)
+    .mockResolvedValueOnce({ ...newer, rows: [{ ...first.rows[0], id: 'replacement' }, ...first.rows.slice(1)] })
+    .mockResolvedValueOnce(tail);
+  const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.data).toBeUndefined();
+  expect(result.current.loaded).toBeUndefined();
+  await result.current.refetch();
+  await waitFor(() => expect(result.current.data?.[0].id).toBe('replacement'));
+  expect(h.scopedPage).toHaveBeenNthCalledWith(3);
 });

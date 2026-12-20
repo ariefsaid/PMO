@@ -8,7 +8,7 @@ const row = (n: number) => ({ id: `id-${String(n).padStart(3, '0')}`, title: `Pu
   purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [], receipts: [], status_events: [], erp_documents: [] });
 const totals = (n: number) => n === 0 ? [] : [{ currency: 'USD', status: 'Draft', count: n, unknown_count: 0, known_amount: 0,
   unpaid_unknown_count: 0, unpaid_known_amount: 0, pay_unknown_count: 0, pay_known_amount: 0, needs_unknown_count: 0, needs_known_amount: 0 }];
-const page = (rows: ReturnType<typeof row>[], total: number) => ({ rows, total, filtered_total: total, needs_you_total: 0, may_order: false, may_read_all_cases: false, totals: totals(total), filtered_totals: totals(total), needs_you_totals: [], approval_routes: [] });
+const page = (rows: ReturnType<typeof row>[], total: number) => ({ rows, total, filtered_total: total, set_revision: 'original', needs_you_total: 0, may_order: false, may_read_all_cases: false, totals: totals(total), filtered_totals: totals(total), needs_you_totals: [], approval_routes: [] });
 beforeEach(() => h.rpc.mockReset());
 
 describe('scoped purchase pages', () => {
@@ -64,5 +64,17 @@ it('keeps linked money and stage dates on the scoped row without another read', 
     linkedPurchaseDocuments: [{ procurementId: 'id-001', doctype: 'Purchase Invoice', grandTotal: 15, outstanding: 0, docDate: '2026-01-01' }],
   });
   h.rpc.mockResolvedValue({ data: { ...page([], 1), rows: [{ ...row(1), erp_documents: [{ ...doc, outstanding_amount: 'bad' }] }] }, error: null });
+  await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
+});
+
+it('rejects an earlier linked invoice change even with the same visible ids and totals', async () => {
+  const start = page(Array.from({ length: 50 }, (_, i) => row(i + 1)), 52);
+  h.rpc.mockResolvedValueOnce({ data: start, error: null })
+    .mockResolvedValueOnce({ data: { ...page([row(51), row(52)], 52), set_revision: 'invoice-date-edited' }, error: null });
+  await expect(readRemainingPurchasePages(await getPurchaseScopedPage(), {})).rejects.toThrow('changed while loading');
+});
+
+it('rejects an unversioned scoped response', async () => {
+  h.rpc.mockResolvedValueOnce({ data: { ...page([], 0), set_revision: null }, error: null });
   await expect(getPurchaseScopedPage()).rejects.toThrow('Purchase page unavailable');
 });
