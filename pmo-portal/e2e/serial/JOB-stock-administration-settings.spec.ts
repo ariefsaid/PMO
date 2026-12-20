@@ -26,6 +26,7 @@ test('an Admin saves the transfer mode and a warehouse keeper, then reads both b
     await keeper.check();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Saving…' })).toHaveCount(0);
     await page.reload();
     await expect(mode).toHaveValue(nextMode);
     await expect(keeper).toBeChecked();
@@ -33,6 +34,8 @@ test('an Admin saves the transfer mode and a warehouse keeper, then reads both b
     const keeperReset = await admin.rpc('set_stock_warehouse_keeper', { p_warehouse_id: warehouse.id, p_user_id: ENGINEER_ID, p_assigned: false });
     const modeReset = await admin.rpc('set_stock_transfer_mode', { p_mode: originalMode });
     const deleted = await service.from('stock_warehouses').delete().eq('id', warehouse.id);
-    if (keeperReset.error || modeReset.error || deleted.error) throw keeperReset.error ?? modeReset.error ?? deleted.error;
+    expect.soft(keeperReset.error, 'restore warehouse keeper').toBeNull();
+    expect.soft(modeReset.error, 'restore transfer mode').toBeNull();
+    expect.soft(deleted.error, 'remove test warehouse').toBeNull();
   }
 });
