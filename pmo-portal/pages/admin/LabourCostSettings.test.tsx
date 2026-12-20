@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   role: 'Admin' as string,
   users: [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u2', full_name: 'Pat', email: 'p@example.com', role: 'Finance' }] as Array<{ id: string; full_name: string | null; email: string | null; role: string }>,
   enabled: false,
+  assignments: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null as string | null }],
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
   rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
     overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }],
@@ -22,7 +23,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: async () => ({ data: h.enabled }) }),
   useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.classes : undefined }) }),
   useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.rates : undefined }) }),
-  useLabourClassAssignments: () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }], isError: false, refetch: async () => ({ data: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null }] }) }),
+  useLabourClassAssignments: () => ({ data: h.assignments, isError: false, refetch: async () => ({ data: h.assignments }) }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
@@ -331,6 +332,44 @@ describe('Administration labour cost drafts', () => {
       await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
       expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
     } finally { h.rates = original; }
+  });
+
+  it('blocks assignment changes sharing an endpoint, then permits independent work after undo and reopen', async () => {
+    h.enabled = true;
+    const original = h.assignments;
+    h.assignments = [
+      { ...original[0], effectiveTo: '2026-11-30' },
+      { ...original[0], id: 'a2', effectiveFrom: '2026-11-30', effectiveTo: '2026-12-31' },
+      { ...original[0], id: 'a3', workerId: 'w2', workerName: 'Sari', effectiveTo: '2026-12-31' },
+    ];
+    try {
+      const user = userEvent.setup();
+      render(section());
+      const rows = within(screen.getByTestId('labour-class-assignments')).getAllByRole('row');
+      const archive = async (row: HTMLElement) => {
+        await user.click(within(row).getByRole('button', { name: /Archive/ }));
+        await user.click(screen.getByRole('button', { name: 'Archive class' }));
+      };
+      await archive(rows[1]);
+      await archive(rows[2]);
+      expect(screen.getByText(/These changes overlap/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      expect(h.repo.applyInterval).not.toHaveBeenCalled();
+      await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
+      await archive(rows[3]);
+      await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'Archive rate' }));
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(3));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rate', action: 'archive' }));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a2' }) }));
+      expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a3' }) }));
+      await archive(rows[1]);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(4));
+    } finally { h.assignments = original; }
   });
 
   it('stages crew assignment changes before saving the last day', async () => {
