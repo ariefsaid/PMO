@@ -31,6 +31,33 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 
 const ROLE_ORDER: CategoryRole[] = ['Executive', 'Project Manager', 'Finance', 'Engineer', 'Admin'];
 
+function sameOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+function applyOrderToIds(liveIds: readonly string[], stagedOrder: readonly string[] | null): string[] {
+  if (!stagedOrder) return [...liveIds];
+  const liveSet = new Set(liveIds);
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  for (const id of stagedOrder) {
+    if (liveSet.has(id) && !seen.has(id)) {
+      ordered.push(id);
+      seen.add(id);
+    }
+  }
+  for (const id of liveIds) {
+    if (!seen.has(id)) ordered.push(id);
+  }
+  return ordered;
+}
+
+function applyCategoryOrder<T extends { id: string }>(items: readonly T[], stagedOrder: readonly string[] | null): T[] {
+  if (!stagedOrder) return [...items];
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return applyOrderToIds(items.map((item) => item.id), stagedOrder).map((id) => byId.get(id)!);
+}
+
 /** One checkbox per role; Admin is locked on (the database refuses a set without it). `cells`: one box per table column on a wide
  *  screen (the header names the role; each box keeps its full accessible name), wrapping with visible names below that width. */
 const RoleBoxes: React.FC<{
@@ -342,18 +369,30 @@ const AdministrationDocumentCategories: React.FC = () => {
   const [archiveTarget, setArchiveTarget] = useState<DocumentCategory | null>(null);
   const [pendingCreates, setPendingCreates] = useState<PendingCategoryCreate[]>([]);
   const [pendingStatusChanges, setPendingStatusChanges] = useState<PendingStatusChange[]>([]);
+  const [stagedOrder, setStagedOrder] = useState<string[] | null>(null);
+  const [reorderError, setReorderError] = useState<{ headline: string; detail?: string } | null>(null);
   const draftSequence = useRef(0);
   const canManageRef = useRef(canManage);
   const unavailable = isError || isPending || !data;
   useLayoutEffect(() => { canManageRef.current = canManage && !unavailable; }, [canManage, unavailable]);
   const saving = useSettingsSaveBusy();
-  // Access, rename, and Administration creates, archives, and restores run
+  // Access, rename, and Administration creates, archives, restores, and reorders run
   // serially inside Save. Their pending flags can outlive the resolved promise
   // by a render. Other mutations must still block the queue.
-  const independentBusy = (!administrationSave && (m.create.isPending || m.archive.isPending || m.restore.isPending)) || m.reorder.isPending;
-  const writing = independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending || m.archive.isPending || m.restore.isPending;
+  const independentBusy = !administrationSave && (m.create.isPending || m.archive.isPending || m.restore.isPending || m.reorder.isPending);
+  const writing = independentBusy || m.setAccess.isPending || m.rename.isPending || m.create.isPending || m.archive.isPending || m.restore.isPending || m.reorder.isPending;
   const busy = unavailable || saving || writing;
   const entryBusy = saving ? independentBusy : writing;
+
+  const savedLive = useMemo(() => (data ?? []).filter((c) => c.archived_at === null), [data]);
+  const savedLiveIds = useMemo(() => savedLive.map((c) => c.id), [savedLive]);
+  const live = useMemo(
+    () => (administrationSave ? applyCategoryOrder(savedLive, stagedOrder) : savedLive),
+    [administrationSave, savedLive, stagedOrder],
+  );
+  const liveIds = useMemo(() => live.map((c) => c.id), [live]);
+  const reorderDirty = administrationSave && stagedOrder !== null && (!data || !sameOrder(liveIds, savedLiveIds));
+  const archived = (data ?? []).filter((c) => c.archived_at !== null);
 
   const pendingStatusById = useMemo(
     () => new Map(pendingStatusChanges.map((item) => [item.id, item])),
@@ -445,6 +484,37 @@ const AdministrationDocumentCategories: React.FC = () => {
     },
   } : null);
 
+  useSettingsSaveEntry(reorderDirty ? {
+    dirty: true,
+    count: 1,
+    invalid: !canManage || unavailable,
+    busy: entryBusy,
+    reset: () => {
+      setStagedOrder(null);
+      setReorderError(null);
+    },
+    save: async () => {
+      if (!canManageRef.current || !stagedOrder) throw new Error('Category order was not saved');
+      const current = m.currentCategories();
+      if (!current) throw new Error('Category order was not saved');
+      const currentLiveIds = current.filter((c) => c.archived_at === null).map((c) => c.id);
+      const nextIds = applyOrderToIds(currentLiveIds, stagedOrder);
+      if (sameOrder(nextIds, currentLiveIds)) {
+        setStagedOrder(null);
+        setReorderError(null);
+        return;
+      }
+      try {
+        await m.reorder.mutateAsync(nextIds);
+        setStagedOrder(null);
+        setReorderError(null);
+      } catch (err) {
+        setReorderError(classifyMutationError(err));
+        throw new Error('Category order was not saved', { cause: err });
+      }
+    },
+  } : null);
+
   const run = async (action: () => Promise<unknown>, done: string) => {
     if (!canManageRef.current || !m.currentCategories()) return false;
     try {
@@ -458,14 +528,18 @@ const AdministrationDocumentCategories: React.FC = () => {
     }
   };
 
-  const live = (data ?? []).filter((c) => c.archived_at === null);
-  const archived = (data ?? []).filter((c) => c.archived_at !== null);
   const move = (id: string, delta: -1 | 1) => {
+    if (!canManageRef.current) return;
     const ids = live.map((c) => c.id);
     const from = ids.indexOf(id);
     const to = from + delta;
     if (from < 0 || to < 0 || to >= ids.length) return;
     [ids[from], ids[to]] = [ids[to], ids[from]];
+    if (administrationSave) {
+      setReorderError(null);
+      setStagedOrder(sameOrder(ids, savedLiveIds) ? null : ids);
+      return;
+    }
     void run(() => m.reorder.mutateAsync(ids), t('administration:documentCategories.reordered', 'Order saved'));
   };
 
@@ -481,6 +555,11 @@ const AdministrationDocumentCategories: React.FC = () => {
         notice={<>
           {isPending ? <ListState variant="loading" /> : null}
           {isError ? <ListState variant="error" onRetry={() => void refetch()} /> : null}
+          {administrationSave && reorderError ? (
+            <p role="alert" className="text-control text-destructive-text">
+              {reorderError.headline}{reorderError.detail ? ` — ${reorderError.detail}` : ''}
+            </p>
+          ) : null}
         </>}
       >
         {data || pendingCreates.length > 0 ? (

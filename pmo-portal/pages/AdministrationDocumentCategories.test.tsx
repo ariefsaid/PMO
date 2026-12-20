@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { DocumentCategory } from '@/src/lib/db/documentCategories';
 
-const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn(), rename: vi.fn(), restore: vi.fn() }));
+const state = vi.hoisted(() => ({ canManage: true, setAccess: vi.fn(), create: vi.fn(), archive: vi.fn(), rename: vi.fn(), restore: vi.fn(), reorder: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => state.canManage }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({
@@ -19,7 +19,7 @@ vi.mock('@/src/lib/repositories', () => ({
       archive: (...a: unknown[]) => state.archive(...a),
       rename: (...a: unknown[]) => state.rename(...a),
       restore: (...a: unknown[]) => state.restore(...a),
-      reorder: vi.fn(),
+      reorder: (...a: unknown[]) => state.reorder(...a),
     },
   },
 }));
@@ -48,6 +48,7 @@ beforeEach(() => {
   state.archive.mockResolvedValue(undefined);
   state.restore.mockResolvedValue(undefined);
   state.rename.mockResolvedValue(undefined);
+  state.reorder.mockResolvedValue(undefined);
   vi.mocked(repositories.documentCategory.list).mockResolvedValue(cats);
 });
 
@@ -76,6 +77,7 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     let resolveAccess!: () => void;
     state.setAccess.mockImplementation(() => new Promise<void>((resolve) => { resolveAccess = resolve; }));
     state.rename.mockResolvedValue(undefined);
+  state.reorder.mockResolvedValue(undefined);
     wrap();
     const card = await screen.findByTestId('document-category-c-inv');
     await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
@@ -590,5 +592,290 @@ describe('Administration › Document categories (deferred archive and restore)'
     const oldCard = await screen.findByTestId('document-category-c-old');
     await clickRestore(user, oldCard);
     await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+  });
+});
+
+describe('Administration › Document categories (deferred reorder)', () => {
+  const thirdCat: DocumentCategory = {
+    id: 'c-con',
+    name: 'Contract',
+    is_system: false,
+    sort_order: 30,
+    archived_at: null,
+    roles: ['Executive', 'Admin'],
+  };
+  const archivedCat: DocumentCategory = {
+    id: 'c-old',
+    name: 'Legacy',
+    is_system: false,
+    sort_order: 40,
+    archived_at: '2026-12-01T00:00:00Z',
+    roles: ['Admin'],
+  };
+  const threeLive: DocumentCategory[] = [...cats, thirdCat];
+  const threeLiveWithArchived: DocumentCategory[] = [...threeLive, archivedCat];
+
+  const wrapAdmin = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+    const tree = () => (
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <SettingsSaveProvider administration>
+              <SettingsSaveAction />
+              <AdministrationDocumentCategories />
+            </SettingsSaveProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    return { ...render(tree()), rerenderAdmin: (view: ReturnType<typeof render>) => view.rerender(tree()) };
+  };
+
+  const liveOrder = () => {
+    const list = screen.getByRole('list', { name: 'Document categories' });
+    return within(list).getAllByRole('listitem').map((el) => el.getAttribute('data-testid'));
+  };
+
+  const moveRow = async (user: ReturnType<typeof userEvent.setup>, id: string, dir: 'Move up' | 'Move down') => {
+    const card = screen.getByTestId(`document-category-${id}`);
+    await user.click(within(card).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(`^${dir}$`) }));
+  };
+
+  it('stages move up and move down without writing until shared section Save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-con');
+    expect(liveOrder()).toEqual(['document-category-c-draw', 'document-category-c-inv', 'document-category-c-con']);
+
+    await moveRow(user, 'c-inv', 'Move up');
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+    expect(state.reorder).not.toHaveBeenCalled();
+
+    await moveRow(user, 'c-draw', 'Move down');
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-con', 'document-category-c-draw']);
+    expect(state.reorder).not.toHaveBeenCalled();
+
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-inv', 'c-con', 'c-draw']));
+  });
+
+  it('supports undo via reverse moves and Reset without writing', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-con');
+
+    await moveRow(user, 'c-inv', 'Move up');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await moveRow(user, 'c-inv', 'Move down');
+    expect(liveOrder()).toEqual(['document-category-c-draw', 'document-category-c-inv', 'document-category-c-con']);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(state.reorder).not.toHaveBeenCalled();
+
+    await moveRow(user, 'c-inv', 'Move up');
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(liveOrder()).toEqual(['document-category-c-draw', 'document-category-c-inv', 'document-category-c-con']);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(state.reorder).not.toHaveBeenCalled();
+  });
+
+  it('recovers from reorder failure without losing staged order and clears after retry', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    state.reorder
+      .mockRejectedValueOnce(new Error('Reorder refused'))
+      .mockResolvedValueOnce(undefined);
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-con');
+
+    await moveRow(user, 'c-inv', 'Move up');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledTimes(1));
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue([threeLive[1], threeLive[0], threeLive[2]]);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledTimes(2));
+    expect(state.reorder).toHaveBeenNthCalledWith(2, ['c-inv', 'c-draw', 'c-con']);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+  });
+
+  it('does not replay a succeeded reorder when another queued change fails on Save', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    state.create
+      .mockRejectedValueOnce(new Error('Duplicate category'))
+      .mockResolvedValueOnce('id-legal');
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-con');
+
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    const form = await screen.findByTestId('document-category-new');
+    await user.type(within(form).getByLabelText(/Category name/i), 'Legal');
+    await user.click(screen.getByRole('button', { name: /Create category/i }));
+    await moveRow(user, 'c-inv', 'Move up');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-inv', 'c-draw', 'c-con']));
+    expect(screen.getByTestId(/document-category-draft-/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+    expect(state.reorder).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds staged reorder on read failure or access refusal while keeping Reset available', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrapAdmin(client);
+    await screen.findByTestId('document-category-c-con');
+
+    await moveRow(user, 'c-inv', 'Move up');
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(new Error('Unavailable'));
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+    expect(state.reorder).not.toHaveBeenCalled();
+
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(Object.assign(new Error('Denied'), { code: '42501' }));
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(screen.queryByTestId('document-category-c-inv')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(state.reorder).not.toHaveBeenCalled();
+  });
+
+  it('retains staged order and blocks unauthorized writes when manage right is removed', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    const view = wrapAdmin();
+    await screen.findByTestId('document-category-c-con');
+
+    await moveRow(user, 'c-inv', 'Move up');
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+    expect(within(screen.getByTestId('document-category-c-inv')).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeEnabled();
+    expect(state.reorder).not.toHaveBeenCalled();
+
+    state.canManage = true;
+    view.rerenderAdmin(view);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-inv', 'c-draw', 'c-con']));
+  });
+
+  it('stops a queued reorder if manage right is removed during an earlier write', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    let finishAccess!: () => void;
+    state.setAccess.mockImplementationOnce(() => new Promise<void>((resolve) => { finishAccess = resolve; }));
+    const view = wrapAdmin();
+    const drawCard = await screen.findByTestId('document-category-c-draw');
+    await user.click(within(drawCard).getByRole('checkbox', { name: /Finance/ }));
+    await moveRow(user, 'c-inv', 'Move up');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalled());
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    finishAccess();
+    await waitFor(() => expect(screen.getByText(/Some changes were not saved/i)).toBeInTheDocument());
+    expect(state.reorder).not.toHaveBeenCalled();
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+  });
+
+  it('stops a queued reorder when an earlier write refresh fails', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrapAdmin(client);
+    const drawCard = await screen.findByTestId('document-category-c-draw');
+    await user.click(within(drawCard).getByRole('checkbox', { name: /Finance/ }));
+    await moveRow(user, 'c-inv', 'Move up');
+
+    vi.mocked(repositories.documentCategory.list).mockRejectedValueOnce(new Error('Unavailable'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.getByText(/Some changes were not saved/i)).toBeVisible());
+    expect(state.setAccess).toHaveBeenCalledTimes(1);
+    expect(state.reorder).not.toHaveBeenCalled();
+    expect(liveOrder()).toEqual(['document-category-c-inv', 'document-category-c-draw', 'document-category-c-con']);
+  });
+
+  it('reconciles staged order with changed live membership', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrapAdmin(client);
+    await screen.findByTestId('document-category-c-con');
+
+    await moveRow(user, 'c-con', 'Move up');
+    expect(liveOrder()).toEqual(['document-category-c-draw', 'document-category-c-con', 'document-category-c-inv']);
+
+    const changedLive: DocumentCategory[] = [
+      { ...threeLive[0], archived_at: '2026-12-02T00:00:00Z' },
+      threeLive[1],
+      threeLive[2],
+      { id: 'c-new', name: 'Permits', is_system: false, sort_order: 40, archived_at: null, roles: ['Admin'] },
+    ];
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(changedLive);
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => expect(liveOrder()).toEqual(['document-category-c-con', 'document-category-c-inv', 'document-category-c-new']));
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-con', 'c-inv', 'c-new']));
+  });
+
+  it('runs role, rename, create, archive, restore, and reorder together in one Save pass', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLiveWithArchived);
+    wrapAdmin();
+    const drawCard = await screen.findByTestId('document-category-c-draw');
+    const invCard = screen.getByTestId('document-category-c-inv');
+    const oldCard = screen.getByTestId('document-category-c-old');
+
+    await user.click(within(drawCard).getByRole('checkbox', { name: /Finance/ }));
+    await user.click(within(invCard).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Rename$/ }));
+    const input = within(invCard).getByLabelText('Category name');
+    await user.clear(input);
+    await user.type(input, 'Bills');
+    await user.click(within(invCard).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Archive$/ }));
+    await user.click(within(await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'))).getByRole('button', { name: /^Archive$/ }));
+    await user.click(within(oldCard).getByRole('button', { name: /More actions/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Restore$/ }));
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    const form = await screen.findByTestId('document-category-new');
+    await user.type(within(form).getByLabelText(/Category name/i), 'Legal');
+    await user.click(screen.getByRole('button', { name: /Create category/i }));
+    await moveRow(user, 'c-con', 'Move up');
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-draw', ['Executive', 'Project Manager', 'Engineer', 'Admin'], []));
+    await waitFor(() => expect(state.rename).toHaveBeenCalledExactlyOnceWith('c-inv', 'Bills'));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Legal', ['Admin']));
+    await waitFor(() => expect(state.archive).toHaveBeenCalledExactlyOnceWith('c-inv'));
+    await waitFor(() => expect(state.restore).toHaveBeenCalledExactlyOnceWith('c-old'));
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-draw', 'c-con', 'c-inv']));
+  });
+
+  it('reorders immediately in standalone mode', async () => {
+    const user = userEvent.setup();
+    vi.mocked(repositories.documentCategory.list).mockResolvedValue(threeLive);
+    wrap();
+    await screen.findByTestId('document-category-c-con');
+    await moveRow(user, 'c-draw', 'Move down');
+    await waitFor(() => expect(state.reorder).toHaveBeenCalledExactlyOnceWith(['c-inv', 'c-draw', 'c-con']));
   });
 });
