@@ -10,7 +10,7 @@
 -- Each path below uses its index (tasks_milestone_idx, task_groups_milestone_idx, tasks_task_group_idx),
 -- caller RLS applies to both, and UNION counts a task linked both directly and through its group once.
 -- get_project_overview_read calls get_project_milestones and is unchanged.
--- Rollback: rollback/3015_project_milestones_indexed_down.sql.
+-- Rollback: rollback/3016_project_milestones_indexed_down.sql.
 
 create or replace function get_project_milestones(p_project_id uuid)
   returns table (

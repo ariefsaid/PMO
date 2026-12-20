@@ -1,4 +1,4 @@
--- 3015_project_milestones_indexed.test.sql — the lateral union join returns the rows the OR join returned.
+-- 3016_project_milestones_indexed.test.sql — the lateral union join returns the rows the OR join returned.
 -- Fixture namespace 30150000-…. The 1971 bodies are restated as t3015_old_* inside this transaction and compared by role.
 begin;
 select plan(20);
