@@ -632,6 +632,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   }))} /> : null;
   const positionFigures = maySeePrices && afterFirstData ? <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} joined /> : null;
 
+  const embedOrphanExport = tab === 'orphans' && ready && orphanRows.length > 0 && !projectQueryForOrphans.isPending && !projectQueryForOrphans.isError && projectQueryForOrphans.data !== undefined;
   return (
     <FigureScope>
     <ListPage
@@ -676,7 +677,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: onViewChange,
         ariaLabel: t('view.label', 'Procurement view'),
       } : undefined}
-      embeddedExportToHeader={tab === 'orphans' && ready && orphanRows.length > 0 && !projectQueryForOrphans.isPending && !projectQueryForOrphans.isError && projectQueryForOrphans.data !== undefined}
+      embeddedExportToHeader={embedOrphanExport}
+      embeddedExportToOptions={embedOrphanExport}
       headerSecondaryActions={undefined}
       searchConfig={tab !== 'orphans' && ready ? {
         value: search,

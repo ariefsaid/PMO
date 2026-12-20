@@ -168,6 +168,8 @@ export interface ListPageProps {
   exportImport?: ListExportImportConfig;
   /** Allow an embedded list to place its export control in this header. */
   embeddedExportToHeader?: boolean;
+  /** Place an embedded export in the parent's existing phone Options panel. */
+  embeddedExportToOptions?: boolean;
   /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
   headerSecondaryActions?: React.ReactNode;
   /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
@@ -291,6 +293,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   layouts,
   exportImport,
   embeddedExportToHeader = false,
+  embeddedExportToOptions = false,
   headerSecondaryActions,
   summary,
   summaryPortal = false,
@@ -434,10 +437,11 @@ export const ListPage: React.FC<ListPageProps> = ({
   );
 
   // --- Assembled toolbar (desktop & narrow) ---
+  const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
     searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
     || (isWideAssembled && (layoutSwitch || (hideHeader && !parentExportTarget && exportImportMenu)))
-    || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
+    || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
 
   const renderSearchField = (containerClassName: string) =>
@@ -548,7 +552,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup || filterBuilder || filterBuilderPending);
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions || showColumns || showGroup || filterBuilder || filterBuilderPending);
       const optionsMenu = hasOptions ? (
         <ListFilterCountContext.Provider value={reportFilterCount}>
         <MobileToolbarDisclosure
@@ -584,10 +588,11 @@ export const ListPage: React.FC<ListPageProps> = ({
                 />
               </div>
             )}
-            {(headerSecondaryActions || exportImport || showColumns) && (
+            {(headerSecondaryActions || localExport || embeddedExportToOptions || showColumns) && (
               <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
                 {headerSecondaryActions}
-                {exportImport?.content}
+                {localExport?.content}
+                {embeddedExportToOptions && <span ref={setExportTarget} />}
                 {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
               </div>
             )}
@@ -827,7 +832,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   return (
     <div className={cnMerge('min-w-0', className)}>
-      {hideHeader && isWideAssembled && parentExportTarget && exportImportMenu && createPortal(exportImportMenu, parentExportTarget)}
+      {hideHeader && parentExportTarget && exportImport && createPortal(isWideAssembled ? exportImportMenu : exportImport.content, parentExportTarget)}
       {dashboard ? (
         <DashboardPage
           header={<>{header}{sectionNavigation}</>}
