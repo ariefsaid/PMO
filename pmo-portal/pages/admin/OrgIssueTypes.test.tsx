@@ -65,3 +65,39 @@ describe('AC-ICM-010 issue types card', () => {
     expect(h.list).not.toHaveBeenCalled();
   });
 });
+
+async function renderShared() {
+  const { SettingsSaveProvider, SettingsSaveAction } = await import('@/src/components/admin/SettingsSave');
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <ToastProvider><SettingsSaveProvider><OrgIssueTypes /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>
+  </QueryClientProvider>);
+  await screen.findByText('Civil');
+  return userEvent.setup();
+}
+
+it('stages an Enter addition and restores archived rows on reset without writes', async () => {
+  const user = await renderShared();
+  await user.type(screen.getByLabelText('New issue type'), 'Mechanical{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Restore Old type' }));
+  expect(h.add).not.toHaveBeenCalled();
+  expect(h.setArchived).not.toHaveBeenCalled();
+  expect(screen.getByText('Mechanical')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Mechanical')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Restore Old type' })).toBeInTheDocument();
+});
+
+it('retries only failed issue type changes and retains the successful rename', async () => {
+  const user = await renderShared();
+  h.setArchived.mockRejectedValueOnce(new Error('Archive failed'));
+  await user.click(screen.getByRole('button', { name: 'Rename Electrical' }));
+  await user.type(screen.getByLabelText('Name for Electrical'), ' works{Enter}');
+  expect(h.rename).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Archive Civil' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeInTheDocument();
+  expect(screen.getByText('Electrical works')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(h.rename).toHaveBeenCalledTimes(1);
+  expect(h.setArchived).toHaveBeenCalledTimes(2);
+});
