@@ -17,5 +17,5 @@ export function useStockSettingDraft<T>(stored: T | undefined, enabled: boolean,
       catch (e) { setError(errorText(e)); throw e; }
     },
   } : null);
-  return { value: draft?.value ?? stored, error, set: (value: T) => { setDraft({ value }); setError(''); } };
+  return { value: draft?.value ?? stored, dirty, error, set: (value: T) => { setDraft({ value }); setError(''); } };
 }

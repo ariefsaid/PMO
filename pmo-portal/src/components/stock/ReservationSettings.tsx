@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { ListState } from '@/src/components/blocks/ListState';
 import React, { useState } from 'react';
@@ -36,14 +37,15 @@ export const ReservationSettings: React.FC<{ deferred?: boolean; readOnly?: bool
     <div className="space-y-2">
       <div className="space-y-3">
           <SelectField label={t('reservations.settings.mode')} disabled={locked} value={s.borrowMode} onChange={(v) => apply({ borrowMode: v as BorrowMode })}
-            options={[{ value: 'approve', label: t('reservations.settings.modeApprove') }, { value: 'warn', label: t('reservations.settings.modeWarn') }]} helper={t('reservations.settings.modeHelp')} />
+            options={[{ value: 'approve', label: t('reservations.settings.modeApprove') }, { value: 'warn', label: t('reservations.settings.modeWarn') }]} helper={t('reservations.settings.modeHelp')} /><SettingsChangedMark changed={deferred && draft !== null && draft.borrowMode !== q.data.borrowMode} />
           <SelectField label={t('reservations.settings.role')} disabled={locked} value={s.borrowRole ?? ''} placeholder={t('reservations.settings.roleNone')}
             onChange={(v) => apply({ borrowRole: v || null, borrowLabel: v ? (s.borrowLabel ?? t('reservations.settings.labelDefault')) : null })}
-            options={ROLES.map((r) => ({ value: r, label: r }))} helper={t('reservations.settings.roleHelp')} />
+            options={ROLES.map((r) => ({ value: r, label: r }))} helper={t('reservations.settings.roleHelp')} /><SettingsChangedMark changed={deferred && draft !== null && draft.borrowRole !== q.data.borrowRole} />
           {s.borrowRole && (
             <TextField label={t('reservations.settings.label')} disabled={locked} value={shownLabel} onChange={(v) => { setLabel(v); if (deferred) apply({ borrowLabel: v }); }}
               onBlur={() => { if (!deferred && label !== null && label.trim() && label.trim() !== s.borrowLabel) apply({ borrowLabel: label.trim() }); }} />
           )}
+          <SettingsChangedMark changed={deferred && draft !== null && draft.borrowLabel !== q.data.borrowLabel} />
       </div>
       {error && <p role="alert">{error}</p>}
     </div>

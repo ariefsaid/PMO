@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -13,7 +14,7 @@ function ConsumableRow({ id, name, checked, deferred, readOnly }: { id: string; 
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(checked, deferred && !readOnly, (value) => setConsumable.mutateAsync({ itemId: id, consumable: value }), async () => {});
-  return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(c) => deferred ? row.set(c === true) : setConsumable.mutate({ itemId: id, consumable: c === true })}>{name}</Checkbox>{row.error && <p role="alert">{row.error}</p>}</li>;
+  return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(c) => deferred ? row.set(c === true) : setConsumable.mutate({ itemId: id, consumable: c === true })}>{name}</Checkbox><SettingsChangedMark changed={row.dirty} />{row.error && <p role="alert">{row.error}</p>}</li>;
 }
 
 /** The Admin switch for daily report stock issues, with item-level consumable flags. */
@@ -37,8 +38,10 @@ export const DsrStockIssueSetting: React.FC<{ deferred?: boolean; readOnly?: boo
   const apply = (enabled: boolean, items: 'all' | 'consumables') => deferred ? setDraft({ enabled, items }) : setSettings.mutate({ enabled, items }, { onSuccess: () => setError(''), onError: (e) => setError(errorText(e)) });
   return <div className="space-y-2">
     <Checkbox label={t('dsrIssue.setting')} disabled={locked} checked={shown.enabled} onChange={(c) => apply(c === true, shown.items)}>{t('dsrIssue.setting')}</Checkbox>
+    <SettingsChangedMark changed={deferred && draft !== null && draft.enabled !== q.data?.enabled} />
     <p className="text-sm text-muted-foreground">{t('dsrIssue.settingHelp')}</p>
     {shown.enabled && <SelectField label={t('dsrIssue.items')} disabled={locked} value={shown.items} onChange={(v) => apply(true, v as 'all' | 'consumables')} options={[{ value: 'all', label: t('dsrIssue.itemsAll') }, { value: 'consumables', label: t('dsrIssue.itemsConsumables') }]} />}
+    <SettingsChangedMark changed={deferred && draft !== null && draft.items !== q.data?.items} />
     <div hidden={!shown.enabled || shown.items !== 'consumables'}>{flags.isError ? <ListState variant="error" title={t('transferSettings.loadError')} onRetry={() => void flags.refetch()} /> : <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t('dsrIssue.flagList')}>{(flags.data ?? []).map((item) => <ConsumableRow key={item.id} id={item.id} name={`${item.code} - ${item.name}`} checked={item.consumable} deferred={deferred} readOnly={readOnly} />)}</ul>}</div>
     {error && <p role="alert">{error}</p>}
   </div>;

@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { useStockSettingDraft } from '@/src/components/stock/useStockSettingDraft';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -24,14 +25,14 @@ function ProofRow({ id, name, value, rules, deferred, readOnly, change }: { id: 
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(value, deferred && !readOnly, (v) => repo.settings.setTagProof(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-tags'] }); });
-  return <li><SelectField label={name} disabled={locked} value={row.value ?? value} error={row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} /></li>;
+  return <li><SelectField label={name} disabled={locked} value={row.value ?? value} error={row.error} onChange={(v) => deferred ? row.set(v as ProofRule) : change(() => repo.settings.setTagProof(id, v as ProofRule))} options={rules} /><SettingsChangedMark changed={row.dirty} /></li>;
 }
 function QualityRow({ id, name, checked, deferred, readOnly, change }: { id: string; name: string; checked: boolean; deferred: boolean; readOnly: boolean; change: (fn: () => Promise<void>) => void }) {
   const qc = useQueryClient();
   const pageSaving = useSettingsSaveBusy();
   const locked = readOnly || (deferred && pageSaving);
   const row = useStockSettingDraft(checked, deferred && !readOnly, (v) => repo.settings.setItemQuality(id, v), async () => { await qc.invalidateQueries({ queryKey: ['stock-items'] }); });
-  return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(v) => deferred ? row.set(v === true) : change(() => repo.settings.setItemQuality(id, v === true))}>{name}</Checkbox>{row.error && <p role="alert">{row.error}</p>}</li>;
+  return <li><Checkbox label={name} disabled={locked} checked={row.value ?? checked} onChange={(v) => deferred ? row.set(v === true) : change(() => repo.settings.setItemQuality(id, v === true))}>{name}</Checkbox><SettingsChangedMark changed={row.dirty} />{row.error && <p role="alert">{row.error}</p>}</li>;
 }
 
 /** Admin: which proof counts per tag and which items need a quality check (#2690). One-step or two-step, and when proof is demanded, moved to the Stock module card in Administration (#2746). */

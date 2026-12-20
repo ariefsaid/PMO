@@ -1,3 +1,4 @@
+import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry, useSettingsSaveBusy } from '@/src/components/admin/settingsSaveContext';
 import { ListState } from '@/src/components/blocks/ListState';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
@@ -41,6 +42,7 @@ export function WorkOrderIssueThresholdPanel({ deferred = false, readOnly = fals
         <TextField id="wo-issue-threshold" label={t('siteWork.materialProgress.setting.label')} helper={t('siteWork.materialProgress.setting.help')}
           inputMode="decimal" value={value} onChange={(v) => { setDraft(v); setSaved(false); setError(''); }}
           error={error || (!parsed.ok ? t('siteWork.materialProgress.setting.range') : undefined)} disabled={current.isPending || readOnly || (deferred && pageSaving)} />
+        <SettingsChangedMark changed={deferred && draft !== null && draft !== current.data} />
         {saved && <p role="status" className="text-sm text-muted-foreground">{t('siteWork.materialProgress.setting.saved')}</p>}
         {!deferred && <Button variant="primary" type="submit" disabled={!parsed.ok || save.isPending || current.isPending}>{t('siteWork.materialProgress.setting.save')}</Button>}
       </form>

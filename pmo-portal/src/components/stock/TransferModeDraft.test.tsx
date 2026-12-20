@@ -11,7 +11,7 @@ vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => ({ 
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { settings: { setMode: h.setMode, setTiming: h.setTiming, setScope: h.setScope, setReceiptPhotos: h.setPhotos } } }));
 import { TransferModeSettings } from './TransferModeSettings';
 beforeAll(() => i18next.addResourceBundle('en', 'stock', stockEn, true, true));
-beforeEach(() => { vi.clearAllMocks(); h.setMode.mockResolvedValue(undefined); h.setTiming.mockResolvedValue(undefined); h.setScope.mockResolvedValue(undefined); h.setPhotos.mockResolvedValue(undefined); });
+beforeEach(() => { vi.resetAllMocks(); h.setMode.mockResolvedValue(undefined); h.setTiming.mockResolvedValue(undefined); h.setScope.mockResolvedValue(undefined); h.setPhotos.mockResolvedValue(undefined); });
 function mount() { return render(<QueryClientProvider client={new QueryClient()}><SettingsSaveProvider><TransferModeSettings deferred /><SettingsSaveAction /></SettingsSaveProvider></QueryClientProvider>); }
 it('holds changes, discards them and retries a failed row without repeating successful writes', async () => {
   h.setMode.mockRejectedValueOnce(new Error('failed'));
@@ -20,7 +20,9 @@ it('holds changes, discards them and retries a failed row without repeating succ
   const timing = screen.getByRole('combobox', { name: /When proof is demanded/ });
   await userEvent.selectOptions(mode, 'two_step');
   expect(h.setMode).not.toHaveBeenCalled();
+  expect(screen.getByText('Changed')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Changed')).not.toBeInTheDocument();
   expect(mode).toHaveValue('one_step');
   await userEvent.selectOptions(mode, 'two_step');
   await userEvent.selectOptions(timing, 'may_follow');
