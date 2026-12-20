@@ -23,3 +23,34 @@ it('revalidates a mounted performance hook on refetch, including a day change an
   await act(async () => { const outcome = await result.current.refetch(); expect(outcome.status).toBe('error'); });
   expect(rpc).toHaveBeenCalledTimes(3);
 });
+
+it('shares a refresh between panels and recovers after a failed request without reusing the previous result', async () => {
+  rpc.mockReset().mockResolvedValueOnce(bundle('2026-12-21'))
+    .mockResolvedValueOnce({ data: null, error: { code: 'NETWORK_DOWN', message: 'offline' } })
+    .mockResolvedValueOnce(bundle('2026-12-22'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const read = projectCostRead(client, 'org', 'viewer', 'Finance', 'open');
+  await read.performance('p');
+  await read.idle('p');
+  expect(rpc).toHaveBeenCalledTimes(1);
+  const failure = await Promise.allSettled([read.performance('p'), read.idle('p')]);
+  expect(failure.map(r => r.status)).toEqual(['rejected', 'rejected']);
+  expect(rpc).toHaveBeenCalledTimes(2);
+  expect((await read.performance('p')).asOf).toBe('2026-12-22');
+  await read.idle('p');
+  expect(rpc).toHaveBeenCalledTimes(3);
+});
+
+it('a late first panel joins a pending access recheck instead of consuming old money', async () => {
+  const refused = { data: null, error: { code: '42501', message: 'not authorized' } };
+  let resolve!: (value: typeof refused) => void;
+  const recheck = new Promise<typeof refused>(done => { resolve = done; });
+  rpc.mockReset().mockResolvedValueOnce(bundle('2026-12-21')).mockReturnValueOnce(recheck);
+  const client = new QueryClient();
+  const read = projectCostRead(client, 'org', 'viewer', 'Finance', 'open');
+  await read.performance('p');
+  const results = Promise.allSettled([read.performance('p'), read.money('p')]);
+  resolve(refused);
+  expect((await results).map(r => r.status)).toEqual(['rejected', 'rejected']);
+  expect(rpc).toHaveBeenCalledTimes(2);
+});

@@ -210,11 +210,12 @@ const WorkOrderDetail: React.FC = () => {
     key: ['cost-tab', projectId, costFlags.idle, costFlags.performance, currentUser?.id, currentUser?.role, maySeePrices, costSession],
     read: projectCostRead(qc, currentUser?.org_id, currentUser?.id, `${currentUser?.role ?? ''}:${maySeePrices}`, costSession, costFlags),
   }), [qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession, costFlags]);
+  const planScope = useMemo(() => ({ key: costScope.key, read: costScope.read.plan }), [costScope]);
   const costLines = useWorkOrderCostLines(id ?? null, area === 'cost');
   const flatLines = useMemo(() => Object.values(costLines.data ?? {}).flat(), [costLines.data]);
   const labels = useWorkOrderTimesheetLabels(id ?? null, flatLines);
   const links = useWorkOrderCostLinks(id ?? null, flatLines);
-  const money = useWorkOrderCostMoney(id ?? null, flatLines, { ...costScope, enabled: area === 'cost' && Boolean(wo.data) && !costGatePending });
+  const money = useWorkOrderCostMoney(id ?? null, flatLines, { ...costScope, read: costScope.read.money, enabled: area === 'cost' && Boolean(wo.data) && !costGatePending });
   // Invalidation of either independent panel also invalidates its shared input before that panel refetches.
   useEffect(() => {
     let refreshingFromInput = false;
@@ -248,15 +249,15 @@ const WorkOrderDetail: React.FC = () => {
   }, [area, qc, currentUser?.org_id, currentUser?.id, currentUser?.role, maySeePrices, projectId, costSession, id, costScope, costFlags]);
   const disciplines = useCostDisciplines(area === 'cost');
   const costRecords = new URLSearchParams(location.search).get('costRecords') === '1';
-  const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost' && !costGatePending, costScope);
+  const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost' && !costGatePending, planScope);
   // A hover before the module setting resolves starts the same scoped prefetch once it settles.
   useEffect(() => {
     if (!costPrefetchPending) return;
     if (area === 'cost') { setCostPrefetchPending(false); return; }
     if (costGatePending || !wo.data) return;
-    if (canPlanView) void qc.prefetchQuery(projectPlanVsActualQuery(currentUser?.org_id, projectId, true, costScope));
+    if (canPlanView) void qc.prefetchQuery(projectPlanVsActualQuery(currentUser?.org_id, projectId, true, planScope));
     setCostPrefetchPending(false);
-  }, [costPrefetchPending, area, costGatePending, wo.data, canPlanView, qc, currentUser?.org_id, projectId, costScope]);
+  }, [costPrefetchPending, area, costGatePending, wo.data, canPlanView, qc, currentUser?.org_id, projectId, planScope]);
   const decision = useWorkOrderDecision(wo.data ?? null);
 
   const surveyLines = useMemo(
@@ -335,7 +336,7 @@ const WorkOrderDetail: React.FC = () => {
       void qc.prefetchQuery(costDisciplinesQuery(orgId));
       if (canPlanView) {
         if (costGatePending) setCostPrefetchPending(true);
-        else void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, costScope));
+        else void qc.prefetchQuery(projectPlanVsActualQuery(orgId, projectId, true, planScope));
       }
     } else if (next === 'billing' && canBilling) {
       void qc.prefetchQuery(workOrderBillingQuery(orgId, projectId));
