@@ -1,4 +1,5 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -165,5 +166,151 @@ describe('AC-DCV-020 Administration › Document categories', () => {
     await screen.findByTestId('document-category-c-inv');
     expect(container.querySelector('[data-settings-section]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Document categories' })).toBeInTheDocument();
+  });
+});
+
+describe('Administration › Document categories (deferred creation)', () => {
+  const wrapAdmin = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+    const tree = () => (
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <SettingsSaveProvider administration>
+              <SettingsSaveAction />
+              <AdministrationDocumentCategories />
+            </SettingsSaveProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    return { ...render(tree()), rerenderAdmin: (view: ReturnType<typeof render>) => view.rerender(tree()) };
+  };
+
+  const stageNewCategory = async (user: ReturnType<typeof userEvent.setup>, name: string, roles: RegExp[] = []) => {
+    await user.click(screen.getByRole('button', { name: 'New category' }));
+    const form = await screen.findByTestId('document-category-new');
+    await user.type(within(form).getByLabelText(/Category name/i), name);
+    for (const role of roles) await user.click(within(form).getByRole('checkbox', { name: role }));
+    await user.click(screen.getByRole('button', { name: /Create category/i }));
+  };
+
+  it('defers new category creation until shared section Save', async () => {
+    const user = userEvent.setup();
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Commercial approval', [/Finance/]);
+    expect(state.create).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('document-category-new')).not.toBeInTheDocument();
+    const draft = screen.getByTestId(/document-category-draft-/);
+    expect(within(draft).getByLabelText('Category name')).toHaveValue('Commercial approval');
+    expect(within(draft).getByRole('checkbox', { name: /Finance/ })).toBeChecked();
+    expect(within(draft).getByRole('checkbox', { name: /Admin/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Commercial approval', ['Finance', 'Admin']));
+    await waitFor(() => expect(screen.queryByTestId(/document-category-draft-/)).not.toBeInTheDocument());
+  });
+
+  it('resets queued new category drafts without writing', async () => {
+    const user = userEvent.setup();
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Legal review');
+    expect(screen.getByTestId(/document-category-draft-/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByTestId(/document-category-draft-/)).not.toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks save when a draft name is cleared and recovers when restored', async () => {
+    const user = userEvent.setup();
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Safety plan');
+    const draft = screen.getByTestId(/document-category-draft-/);
+    const input = within(draft).getByLabelText('Category name');
+    await user.clear(input);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(within(draft).getByText('Enter a category name')).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+    await user.type(input, 'Safety plans');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Safety plans', ['Admin']));
+  });
+
+  it('recovers from partial create failure without replaying succeeded creates', async () => {
+    const user = userEvent.setup();
+    state.create
+      .mockResolvedValueOnce('id-alpha')
+      .mockRejectedValueOnce(new Error('Duplicate category name'))
+      .mockResolvedValueOnce('id-beta');
+    wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Alpha');
+    await stageNewCategory(user, 'Beta');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+    expect(state.create).toHaveBeenNthCalledWith(1, 'Alpha', ['Admin']);
+    expect(state.create).toHaveBeenNthCalledWith(2, 'Beta', ['Admin']);
+    const remaining = await screen.findAllByTestId(/document-category-draft-/);
+    expect(remaining).toHaveLength(1);
+    expect(within(remaining[0]).getByLabelText('Category name')).toHaveValue('Beta');
+    expect(within(remaining[0]).getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(3));
+    expect(state.create).toHaveBeenNthCalledWith(3, 'Beta', ['Admin']);
+    await waitFor(() => expect(screen.queryByTestId(/document-category-draft-/)).not.toBeInTheDocument());
+  });
+
+  it('retains queued drafts and blocks unauthorized writes when manage right is removed', async () => {
+    const user = userEvent.setup();
+    const view = wrapAdmin();
+    await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Restricted category');
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    const draft = screen.getByTestId(/document-category-draft-/);
+    expect(within(draft).getByLabelText('Category name')).toBeDisabled();
+    expect(within(draft).getByRole('checkbox', { name: /Finance/ })).toBeDisabled();
+    expect(within(draft).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+    expect(state.create).not.toHaveBeenCalled();
+    state.canManage = true;
+    view.rerenderAdmin(view);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Restricted category', ['Admin']));
+  });
+
+  it('does not send a queued create if manage right is removed during an earlier role write', async () => {
+    const user = userEvent.setup();
+    let finishAccess!: () => void;
+    state.setAccess.mockImplementationOnce(() => new Promise<void>((resolve) => { finishAccess = resolve; }));
+    const view = wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    await stageNewCategory(user, 'Late category');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalled());
+    state.canManage = false;
+    view.rerenderAdmin(view);
+    finishAccess();
+    await waitFor(() => expect(screen.getByText(/Some changes were not saved/i)).toBeInTheDocument());
+    expect(state.create).not.toHaveBeenCalled();
+    expect(screen.getByTestId(/document-category-draft-/)).toBeInTheDocument();
+  });
+
+  it('completes a queued create followed by a role edit in the same Save pass', async () => {
+    const user = userEvent.setup();
+    wrapAdmin();
+    const card = await screen.findByTestId('document-category-c-inv');
+    await stageNewCategory(user, 'Combined category', [/Executive/]);
+    await user.click(within(card).getByRole('checkbox', { name: /Finance/ }));
+    expect(state.create).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(state.create).toHaveBeenCalledExactlyOnceWith('Combined category', ['Executive', 'Admin']));
+    await waitFor(() => expect(state.setAccess).toHaveBeenCalledExactlyOnceWith('c-inv', ['Admin'], []));
   });
 });
