@@ -26,7 +26,7 @@ import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useProjectOrdersTable } from '@/src/hooks/useProjectOrdersTable';
 import { useRecordHistory } from '@/src/hooks/useRecordHistory';
-import { ContractBatchProvider } from '@/src/hooks/useContractBatch';
+import { ContractBatchProvider, useContractBatch } from '@/src/hooks/useContractBatch';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney, useProjectMoneyInScope } from '@/src/hooks/useProjectMoneyScope';
 import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
@@ -183,14 +183,17 @@ const ProjectDetailBody: React.FC = () => {
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && secondaryReady);
+  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  const contractBatchEnabled = area === 'contract' && Boolean(project) && moneyInScope && may('view', 'salesInvoice');
+  const contractBatch = useContractBatch(projectId, contractBatchEnabled);
+  const contractBatchPending = area === 'contract' && (!project || (contractBatchEnabled && contractBatch.isPending));
   // The Tasks tab only needs the route ID, so start its shared read with the project record.
   useTasks(projectId, { tab: true, enabled: area === 'tasks' && secondaryReady });
   // Other tabs start the shared position with the project; Budget waits until its lines paint.
-  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady ? [projectId] : []);
+  useProjectBudgetPositions(projectId && secondaryReady && budgetContentReady && (!showsOverview || !overview.isPending) && !contractBatchPending ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
   const pipelineGroup = project ? projectStatusGroup(project.status as never) : null;
   const isPipelineRecord = pipelineGroup === 'pipeline' || pipelineGroup === 'lost';
-  const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
   const primaryActionAllowed = moneyInScope && area === 'overview';
   const chaseOnly = area === 'contract';
   const { toast } = useToast();
@@ -309,7 +312,7 @@ const ProjectDetailBody: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest}
         primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
-        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        facts={(showsOverview && overview.isPending) || contractBatchPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>

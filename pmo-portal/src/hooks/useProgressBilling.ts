@@ -1,3 +1,4 @@
+import { projectBillingQuery } from '@/src/lib/projectRouteQueries';
 import { projectClaimsQuery } from '@/src/lib/routeQueries/useProgressBilling';
 export { projectClaimsQuery } from '@/src/lib/routeQueries/useProgressBilling';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,7 +24,7 @@ export function useProjectClaims(projectId: string) {
 export function useProjectBilling(projectId: string) {
   const orgId = useAuth().currentUser?.org_id;
   const batchPending = useContractBatchPending(projectId);
-  return useQuery({ queryKey: ['project-billing', orgId, projectId], queryFn: () => repositories.progressBilling.summary(projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
+  return useQuery({ ...projectBillingQuery(orgId, projectId), enabled: Boolean(orgId) && Boolean(projectId) && !batchPending });
 }
 
 /**

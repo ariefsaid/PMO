@@ -13,7 +13,7 @@ beforeEach(() => {
   setHidePricesActive(false);
   setPricesHidden(false, true);
   reads.project.mockResolvedValue({ id: 'p' });
-  reads.overview.mockResolvedValue({ milestones: [], finances: { marker: 'overview' } });
+  reads.overview.mockResolvedValue({ milestones: [], finances: { marker: 'overview' }, budgetPositions: { p: { marker: 'position' } } });
   reads.positions.mockResolvedValue({});
   reads.tasks.mockResolvedValue([]);
   reads.history.mockResolvedValue({ events: [], nextCursor: null });
@@ -39,12 +39,12 @@ it('starts independent authorized reads before the page mounts and seeds the lea
   // Navigation starts these calls in this same turn, before any chunk promise resolves.
   expect(reads.project).toHaveBeenCalledOnce();
   expect(reads.overview).toHaveBeenCalledOnce();
-  expect(reads.positions).toHaveBeenCalledOnce();
+  expect(reads.positions).not.toHaveBeenCalled();
   expect(reads.project).toHaveBeenCalledWith('p');
-  expect(reads.positions).toHaveBeenCalledWith(['p'], expect.any(AbortSignal)); // AC-S20: the prefetch passes the query's abort signal
   expect(reads.tasks).not.toHaveBeenCalled();
   expect(reads.overview).toHaveBeenCalledWith('p', { money: true, commitments: true, budget: true });
-  await vi.waitFor(() => expect(client.getQueryData(['project-finances', 'org', 'p'])).toEqual({ marker: 'overview' }));
+  await vi.waitFor(() => expect(client.getQueryData(['project-budget-positions', 'org', 'p'])).toEqual({ p: { marker: 'position' } }));
+  expect(client.getQueryData(['project-finances', 'org', 'p'])).toEqual({ marker: 'overview' });
   preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
   expect(reads.project).toHaveBeenCalledOnce();
   expect(reads.overview).toHaveBeenCalledOnce();
@@ -99,7 +99,7 @@ it('#3392 starts the overview and budget reads once price visibility resolves, w
   setPricesHidden(true, true);
   preloadProjectOverview(client, 'org', 'p', { may: () => true, realRole: 'Finance' });
   await vi.waitFor(() => expect(reads.overview).toHaveBeenCalledOnce());
-  expect(reads.positions).toHaveBeenCalledOnce();
+  expect(reads.positions).not.toHaveBeenCalled();
   expect(reads.project).toHaveBeenCalledOnce();
   client.clear();
 });
@@ -124,5 +124,14 @@ it("S19 shared header keeps price and role gates", () => {
   setPricesHidden(false, false);
   preloadProjectHeader(client, "org", "p", { may: () => true, realRole: "Finance" });
   expect(reads.project).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it('contract header prefetch reads only the project until the scoped batch is available', () => {
+  const client = new QueryClient();
+  preloadProjectHeader(client, 'org', 'p', { may: () => true, realRole: 'Finance' }, false);
+  expect(reads.project).toHaveBeenCalledOnce();
+  expect(reads.positions).not.toHaveBeenCalled();
+  expect(reads.overview).not.toHaveBeenCalled();
   client.clear();
 });
