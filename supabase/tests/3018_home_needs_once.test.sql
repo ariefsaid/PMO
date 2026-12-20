@@ -16,7 +16,7 @@ select has_index('public', 'sales_invoices', 'sales_invoices_open_unpaired_idx',
 select has_index('public', 'imprest_plans', 'imprest_plans_org_status_submitted_idx', 'submitted plans are indexed');
 select has_index('public', 'imprest_replenishments', 'imprest_replenishments_org_status_requested_idx', 'requested replenishments are indexed');
 
--- The previous body: the current body with the two 3015 edits reversed, checked before use.
+-- The previous body: the current body with the two 3018 edits reversed, checked before use.
 do $do$
 declare
   d text := pg_get_functiondef('public.my_home_needs(user_role,boolean)'::regprocedure);
@@ -57,7 +57,7 @@ $b$);
 end $do$;
 
 -- A second organisation with one member per role, open invoices and a submitted timesheet.
-insert into organizations (id, name, default_currency) values ('30150000-0000-0000-0000-00000000000b', '3015 org B', 'USD');
+insert into organizations (id, name, default_currency) values ('30150000-0000-0000-0000-00000000000b', '3018 org B', 'USD');
 insert into auth.users (id, email) values
   ('30150000-0000-0000-0000-0000000000b1', 'once-b-admin@example.test'),
   ('30150000-0000-0000-0000-0000000000b2', 'once-b-exec@example.test'),
