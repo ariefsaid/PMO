@@ -125,7 +125,7 @@ describe('ProcurementBlock floor controls', () => {
     await select('Inverters');
     await select('Batteries');
     await select('Own request');
-    await userEvent.click(screen.getByRole('button', { name: 'Approve', exact: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const confirm = await screen.findByRole('dialog', { name: 'Approve 2 procurements?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(transitionSpy).toHaveBeenCalledTimes(2));

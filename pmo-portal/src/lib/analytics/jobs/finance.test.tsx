@@ -169,10 +169,10 @@ describe('CF-HR-5 terminology boundary', () => {
     const row = await screen.findByTestId('term-row-workOrder-en');
     fireEvent.change(within(row).getByRole('textbox', { name: 'Singular' }), { target: { value: 'Job sheet' } });
     expect(capture.mock.calls.filter(([name]) => name === 'user_job_started')).toEqual([['user_job_started', { job_id: 'CF-HR-5' }]]);
-    fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.saveTerm).toHaveBeenCalled());
     if (ok) await waitFor(() => expect(capture.mock.calls.filter(([name]) => name === 'user_job_done')).toHaveLength(1));
-    else await waitFor(() => expect(screen.getByRole('button', { name: 'Save', exact: true })).toBeDisabled());
+    else await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
     const done = capture.mock.calls.filter(([name]) => name === 'user_job_done');
     expect(done).toHaveLength(ok ? 1 : 0);
     if (ok) expect(done[0]).toEqual(['user_job_done', { job_id: 'CF-HR-5', duration_ms: expect.any(Number) }]);
