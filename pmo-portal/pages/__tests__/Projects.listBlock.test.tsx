@@ -135,15 +135,15 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     const header = screen.getByTestId('list-page-header');
     expect(within(screen.getByTestId('projects-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('2 projects');
     expect(within(header).queryByTestId('list-page-count')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('projects-toolbar-row')).getByRole('combobox', { name: /status filter/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('projects-toolbar-row')).getByRole('tablist', { name: /status filter/i })).toBeInTheDocument();
     expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /new project/i })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: /status filter/i }), 'Ongoing');
+    await user.click(screen.getByRole('tab', { name: 'Ongoing' }));
     expect(within(screen.getByTestId('projects-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 of 2 projects');
     expect(screen.queryByText('Alpha Terminal')).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: /status filter/i }), 'All');
+    await user.click(screen.getByRole('tab', { name: 'All' }));
 
     const getProjectOrder = () =>
       screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('link')[0].textContent);
