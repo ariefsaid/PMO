@@ -66,6 +66,7 @@
     "fixHoursToSubmit": "Perbaiki jam yang ditandai merah untuk mengajukan"
   },
   "saveState": {
+    "stale": "Minggu ini berubah di tempat lain. Muat ulang halaman, lalu periksa perubahan Anda.",
     "saving": "Menyimpan…",
     "invalid": "Perbaiki jam yang ditandai merah agar bisa disimpan",
     "failed": "Gagal menyimpan. Jam Anda tetap ada: coba lagi."

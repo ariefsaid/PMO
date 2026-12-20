@@ -149,7 +149,7 @@ const TimesheetsPage: React.FC = () => {
   useEffect(() => { if (editor.view.confirmSubmit) setWantsApprover(true); }, [editor.view.confirmSubmit]);
   const { pickerOptions, invalidCells, editValid, duplicateRows, editTotals, editGridRows, editNotes, rowAttributions,
     editRawHours, rowToDelete, dirty, hasUnsavedBuffer, pendingWeekDelta, weekRangeLabel,
-    isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState, copyPlan } = editor.view;
+    isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState, staleWeek, copyPlan } = editor.view;
   const { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete, cancelDelete, confirmDeleteRow,
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
@@ -202,7 +202,7 @@ const TimesheetsPage: React.FC = () => {
     saved: t('uxs28.save.saved', 'All changes saved'),
     idle: null,
   }[saveState];
-  const shownSaveStatus = spkMessage ?? saveStatusText;
+  const shownSaveStatus = spkMessage ?? (staleWeek ? t('timesheets:saveState.stale', 'This week changed elsewhere. Reload the page, then review your changes.') : saveStatusText);
 
   const actionProps = {
     total: editTotals.weekly, dirty, editValid: editValid && spkReady, duplicateRows, canSubmit: canSubmit && spkReady, spkMessage, hasHours: editBufferHasHours,

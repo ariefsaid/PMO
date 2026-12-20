@@ -91,9 +91,12 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
   // change) yields a new buffer, so these states are per-week and end at the next edit.
   const [savedRows, setSavedRows] = useState<EditRow[] | null>(null);
   const [failedRows, setFailedRows] = useState<EditRow[] | null>(null);
+  const [staleSeedKey, setStaleSeedKey] = useState<string | null>(null);
+  const staleWeek = staleSeedKey === seedKey;
   const lastSeedKey = useRef<string | null>(null);
   if (lastSeedKey.current !== seedKey) {
     lastSeedKey.current = seedKey;
+    if (staleSeedKey !== null) setStaleSeedKey(null);
     // AC-IFW-TASKS-02 reseed-survival: when the seedKey transitions (e.g. the saved draft
     // arrives from the server after the prefill effect already ran), the prefilled project
     // would be dropped from editRows because seedRows only reflects the server state.
@@ -380,6 +383,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         // Quiet success toast; the user stays on the editable grid (no view/navigation change).
         onSuccess: (sheetId) => {
           savedSheetIds.current.set(weekStartString, sheetId);
+          setStaleSeedKey(null);
           safeTrack(() => trackJobDone('CF-PM-2'));
           setEditRows((rows) => rebaseSavedRows(rows, savedBuffer, diff));
           setSavedRows(savedBuffer);
@@ -388,6 +392,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         // The edits stay in the buffer; the status line says so and the toast names the reason.
         onError: (err: unknown) => {
           setFailedRows(savedBuffer);
+          if ((err as { code?: string } | null)?.code === '40001') setStaleSeedKey(seedKey);
           toast(t('timesheets.toast.saveFailed', 'Save failed'), classifyMutationError(err).detail, 'warning');
         },
       }
@@ -533,6 +538,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
           diff,
         });
         savedSheetIds.current.set(weekStartString, sheetId);
+        setStaleSeedKey(null);
         setEditRows((rows) => rebaseSavedRows(rows, editRows, diff));
         setSavedRows(editRows);
       } catch (err: unknown) {
@@ -540,6 +546,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         submittingRef.current = false;
         setConfirmSubmit(false);
         setFailedRows(editRows);
+        if ((err as { code?: string } | null)?.code === '40001') setStaleSeedKey(seedKey);
         toast(
           t('timesheets.toast.saveFailed', 'Save failed'),
           classifyMutationError(err).detail,
@@ -586,7 +593,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
   return {
     view: { pickerOptions, invalidCells, editValid, duplicateRows, editTotals, editGridRows, editNotes, rowAttributions,
       editRawHours, rowToDelete, dirty, hasUnsavedBuffer, weeklyTotal, pendingWeekDelta, weekRangeLabel,
-      isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState,
+      isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState, staleWeek,
       copyPlan: { addedCount: copyPlan.addedCount, lastWeekHasRows: copySource.length > 0 } },
     actions: { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete: setConfirmDeleteRowId,
       cancelDelete: () => setConfirmDeleteRowId(null), confirmDeleteRow, commitSave,

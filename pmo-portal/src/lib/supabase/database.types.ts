@@ -40627,6 +40627,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_timesheet_attribution_guarded: {
+        Args: { p_entries: Json; p_work_order_id: string; p_discipline_id: string }
+        Returns: number
+      }
       set_usage_installed_source: {
         Args: { p_source: string }
         Returns: undefined

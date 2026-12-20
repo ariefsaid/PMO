@@ -66,6 +66,7 @@
     "fixHoursToSubmit": "Fix the hours marked in red to submit"
   },
   "saveState": {
+    "stale": "This week changed elsewhere. Reload the page, then review your changes.",
     "saving": "Saving…",
     "invalid": "Fix the hours marked in red to save",
     "failed": "Save failed. Your hours are kept: try again."
