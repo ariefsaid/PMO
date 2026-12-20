@@ -186,6 +186,12 @@ describe('Procurement list restructure', () => {
     expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
     await userEvent.click(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i }));
     expect(screen.getByRole('button', { name: 'Export list' })).toBeEnabled();
+    exportSpy.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Export list' }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalledOnce());
+    expect((exportSpy.mock.calls[0] as unknown as [Array<{ id: string }>])[0].map((r) => r.id)).toEqual(['orphan-1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Link ORPHAN-1' }));
+    expect(screen.getByRole('menuitem', { name: 'Link to purchase' })).toBeInTheDocument();
   });
 
   it('#1791 opens on All with the Showing x of y count even when rows need you', () => {
