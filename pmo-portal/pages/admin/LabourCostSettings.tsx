@@ -93,7 +93,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
             if (!shared) m.setEnabled.mutate(v, { onError: fail });
             else if (switchDraft) draft.remove('enabled');
             else stage('enabled', { nextEnabled: v, label: t('labourCost.switchRow', 'Labour cost in money'),
-              current: state => state.enabled === enabled, write: () => m.setEnabled.mutateAsync(v) });
+              current: state => state.enabled === enabled, write: () => m.applyIfCurrent.mutateAsync({ kind: 'switch', before: enabled, enabled: v }) });
           }}>{t('labourCost.switch', 'Cost approved hours in money')}</Checkbox>
       </SettingRow>}
     </SettingsSection>
@@ -129,7 +129,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
                       archivesClass: input.archived ? c.id : undefined,
                       label: t('labourCost.archiveClassLabel', '{{action}} {{name}}', { action: c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive'), name: c.name }),
                       current: state => state.enabled && state.classes.some(row => row.id === c.id && row.name === c.name && row.archivedAt === c.archivedAt),
-                      write: () => m.archiveClass.mutateAsync(input),
+                      write: () => m.applyIfCurrent.mutateAsync({ kind: 'archive', before: c, archived: input.archived }),
                     });
                   }}>{c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive')}</Button>
               </span>}
@@ -191,7 +191,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
             if (name !== before.name) stage('class:' + before.id, {
               label: t('listChange.rename', 'Rename {{name}} to', { name: before.name }) + ' ' + name,
               current: state => state.enabled && state.classes.some(c => c.id === before.id && c.name === before.name && c.archivedAt === before.archivedAt),
-              write: () => m.renameClass.mutateAsync({ id: before.id, name }),
+              write: () => m.applyIfCurrent.mutateAsync({ kind: 'rename', before, name }),
             });
           }
           setClassForm(null);

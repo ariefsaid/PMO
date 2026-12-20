@@ -19,6 +19,7 @@ interface Change {
   write: () => Promise<unknown>;
   describeError?: (error: unknown) => string;
   error?: string;
+  stale?: boolean;
 }
 
 export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean, refusals: Record<string, string>, refresh: () => Promise<Source>) {
@@ -40,7 +41,7 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
     drafts.get('class:' + change.requiresClass)?.archivesClass === change.requiresClass);
   const shared = useSettingsSaveEntry(drafts.size ? {
     dirty: true, count: drafts.size, busy,
-    invalid: conflict || !allowed || pending.some(([,change]) => !change.current(source)),
+    invalid: conflict || !allowed || pending.some(([, change]) => change.stale || !change.current(source)),
     reset: () => setDrafts(new Map()),
     save: async () => {
       if (conflict || !latest.current.allowed) throw new Error('Labour settings unavailable');
@@ -66,6 +67,11 @@ export function useLabourDrafts(source: Source, allowed: boolean, busy: boolean,
           await change.write();
           remove(key);
         } catch (error) {
+          if (error instanceof Error && 'code' in error && error.code === '40001') {
+            stage(key, { ...change, stale: true, error: staleError });
+            failed = true;
+            continue;
+          }
           const message = change.describeError?.(error) ?? classifyMutationError(error, refusals).headline;
           stage(key, { ...change, error: message });
           failed = true;

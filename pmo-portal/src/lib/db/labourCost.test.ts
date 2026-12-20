@@ -50,7 +50,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
+  applyLabourChangeIfCurrent, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
   listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass,
   saveLabourClassAssignment, saveLabourRate, setLabourClassArchived, setLabourCostEnabled, validateAssignmentInput,
 } from './labourCost';
@@ -208,4 +208,18 @@ describe('labour class assignments IO (no-login-labour-cost)', () => {
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({ code: '23514', message: expect.stringContaining('LCM_CLASS_LOCKED') });
   });
+});
+
+it('compares the original switch and class values, including archive precision', async () => {
+  const before = { id: 'c1', name: 'Guard', code: 'guard', archivedAt: '2026-12-20T01:02:03.456789Z' };
+  await applyLabourChangeIfCurrent({ kind: 'switch', before: false, enabled: true });
+  await applyLabourChangeIfCurrent({ kind: 'rename', before: { ...before, archivedAt: null }, name: ' Watch ' });
+  await applyLabourChangeIfCurrent({ kind: 'archive', before, archived: false });
+  expect(h.calls.rpc).toEqual([
+    ['set_labour_cost_enabled_if_current', { p_expected: false, p_enabled: true }],
+    ['rename_labour_class_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: null, p_name: 'Watch' }],
+    ['set_labour_class_archived_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: before.archivedAt, p_archived: false }],
+  ]);
+  h.push({ data: null, error: { code: '40001', message: 'labour settings changed' } });
+  await expect(applyLabourChangeIfCurrent({ kind: 'switch', before: true, enabled: false })).rejects.toMatchObject({ code: '40001' });
 });

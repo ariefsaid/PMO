@@ -1,15 +1,16 @@
 /** repositories/labourCost.ts (#2670) — the seam over labour cost setup (ADR-0017). Errors keep their Postgres code via `wrap`. */
 import {
-  addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
+  applyLabourChangeIfCurrent, type LabourChange, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
   listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass, saveLabourClassAssignment,
   saveLabourRate, setLabourClassArchived, setLabourCostEnabled, type LabourClassAssignmentInput, type LabourRateInput,
 } from '@/src/lib/db/labourCost';
 import { wrap } from './repositoryErrors';
 
-export type { LabourClassAssignmentInput, LabourRateInput };
+export type { LabourChange, LabourClassAssignmentInput, LabourRateInput };
 
 export const labourCostRepository = {
   enabled: () => wrap(getLabourCostEnabled),
+  applyIfCurrent: (change: LabourChange) => wrap(() => applyLabourChangeIfCurrent(change)),
   setEnabled: (on: boolean) => wrap(() => setLabourCostEnabled(on)),
   classes: () => wrap(listLabourClasses),
   addClass: (code: string, name: string) => wrap(() => addLabourClass(code, name)),

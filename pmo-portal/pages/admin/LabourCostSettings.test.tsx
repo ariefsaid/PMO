@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
   rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
     overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }],
-  repo: { setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
+  repo: { applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
     saveAssignment: vi.fn(), endAssignment: vi.fn(), archiveAssignment: vi.fn() },
 }));
 vi.mock('@/src/hooks/useLabourCost', () => ({
@@ -27,6 +27,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourCostMutations: () => {
     const wrap = (fn: (...a: never[]) => unknown) => ({ isPending: false, mutate: (v: never, o?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => { Promise.resolve(fn(v)).then(() => o?.onSuccess?.(), (e) => o?.onError?.(e)); }, mutateAsync: async (v: never) => fn(v) });
     return {
+      applyIfCurrent: wrap(h.repo.applyIfCurrent),
       setEnabled: wrap(h.repo.setEnabled), addClass: wrap(h.repo.addClass), renameClass: wrap(h.repo.renameClass), archiveClass: wrap(h.repo.archiveClass),
       saveRate: wrap(h.repo.saveRate), endRate: wrap(h.repo.endRate), archiveRate: wrap(h.repo.archiveRate),
       saveAssignment: wrap(h.repo.saveAssignment), endAssignment: wrap(h.repo.endAssignment), archiveAssignment: wrap(h.repo.archiveAssignment),
@@ -242,6 +243,24 @@ describe('Administration labour cost drafts', () => {
     } finally { h.rates = original; }
   });
 
+  it('keeps a conflicting rename visible and requires undo after a concurrent save', async () => {
+    h.enabled = true;
+    h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Rename Guard' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/Name/), ' A');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'rename', before: h.classes[1], name: 'Guard A' });
+    expect(h.repo.renameClass).not.toHaveBeenCalled();
+    await screen.findByText(/This row changed/);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText(/This row changed/)).toBeNull();
+  });
+
   it('stages the switch and lets Finance reset or save it', async () => {
     h.role = 'Finance';
     const user = userEvent.setup();
@@ -254,7 +273,7 @@ describe('Administration labour cost drafts', () => {
     expect(box).not.toBeChecked();
     await user.click(box);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(h.repo.setEnabled).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'switch', before: false, enabled: true }));
   });
 
   it('saves classes and rates together and retries only a refused rate', async () => {
@@ -271,7 +290,9 @@ describe('Administration labour cost drafts', () => {
     await screen.findByText(/would change hours already priced/i);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(h.repo.archiveRate).toHaveBeenCalledTimes(2));
-    expect(h.repo.archiveClass).toHaveBeenCalledTimes(1);
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledTimes(1);
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'archive', before: h.classes[1], archived: true });
+    expect(h.repo.archiveClass).not.toHaveBeenCalled();
   });
 
   it('stages crew assignment changes before saving the last day', async () => {
