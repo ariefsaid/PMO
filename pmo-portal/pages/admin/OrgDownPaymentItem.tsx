@@ -37,7 +37,7 @@ export default function OrgDownPaymentItem() {
   const query = useQuery({ queryKey, queryFn: () => repositories.orgSettings.getDownPaymentItem(), enabled: !!currentUser, ...SESSION_QUERY_OPTIONS });
   const hasActiveBinding = binding.data?.status === 'active' && !binding.isError;
   const canBrowse = Boolean(canManage && orgId && hasActiveBinding);
-  const { draft, setDraft, dirty, remoteChanged, acceptSaved, reload } = useRemoteStringDraft({ remote: query.data, isSuccess: query.isSuccess });
+  const { draft, baseline, setDraft, dirty, remoteChanged, acceptSaved, reload } = useRemoteStringDraft({ remote: query.data, isSuccess: query.isSuccess });
 
   const loadOptions = useCallback(async () => {
     setItemLoadError(false);
@@ -52,13 +52,19 @@ export default function OrgDownPaymentItem() {
   }, [loadErpItems]);
 
   const mutation = useMutation({
-    mutationFn: (value: string | null) => repositories.orgSettings.setDownPaymentItem(value),
+    mutationFn: (value: string | null) => repositories.orgSettings.setDownPaymentItem(value, baseline),
     onSuccess: (_result, value) => {
       acceptSaved(value);
+      qc.setQueryData(queryKey, value);
       void qc.invalidateQueries({ queryKey });
       toast(t('uxs11.downPaymentSaved', 'Down payment item saved'), undefined, 'success');
     },
-    onError: (err) => {
+    onError: async (err) => {
+      if ((err as { code?: string })?.code === 'ACCOUNT_SETTING_CHANGED') {
+        setError(t('administration:accountSettingChanged', 'The setting or your access changed. Check the latest value before saving again.'));
+        await qc.invalidateQueries({ queryKey });
+        return;
+      }
       const classified = classifyMutationError(err);
       setError(classified.detail || classified.headline);
     },

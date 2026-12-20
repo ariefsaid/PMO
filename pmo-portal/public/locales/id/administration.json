@@ -1,4 +1,5 @@
 {
+  "accountSettingChanged": "Pengaturan atau akses Anda berubah. Periksa nilai terbaru sebelum menyimpan lagi.",
   "listChange": {
     "undo": "Urungkan",
     "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru."

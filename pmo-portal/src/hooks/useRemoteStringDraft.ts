@@ -10,6 +10,8 @@ export interface UseRemoteStringDraftOptions {
 export interface UseRemoteStringDraftResult {
   /** Unsaved local edit; '' when unset. */
   draft: string;
+  /** Original saved value for a conditional write. */
+  baseline: string | null;
   setDraft: (value: string) => void;
   /** The draft differs from the last known saved value. */
   dirty: boolean;
@@ -65,6 +67,7 @@ export function useRemoteStringDraft({ remote, isSuccess }: UseRemoteStringDraft
 
   return {
     draft,
+    baseline: savedBaseline.current ?? null,
     setDraft,
     dirty: draft !== (savedBaseline.current ?? ''),
     remoteChanged,

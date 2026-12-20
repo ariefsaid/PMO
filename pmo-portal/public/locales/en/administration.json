@@ -1,4 +1,5 @@
 {
+  "accountSettingChanged": "The setting or your access changed. Check the latest value before saving again.",
   "listChange": {
     "undo": "Undo",
     "stale": "This row changed. Undo your edit and check the latest value."

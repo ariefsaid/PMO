@@ -61,7 +61,7 @@ it('AC-S11-003 an Admin reviews the three purpose-filtered accounts and saves ex
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: '1160 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: '2160 - PPh 4(2) Payable' });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: '1160 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: '2160 - PPh 4(2) Payable' }, NONE);
 });
 
 it('AC-S11-003 clearing a saved vendor account explicitly sends null and keeps the existing setter shape', async () => {
@@ -72,7 +72,7 @@ it('AC-S11-003 clearing a saved vendor account explicitly sends null and keeps t
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
 
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: null, pph42PayableAccount: null });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: null, pph42PayableAccount: null }, { ...NONE, inputVatAccount: '1160 - Input VAT' });
 });
 
 it('AC-S11-003 a refused write keeps the reviewed selection available to retry', async () => {
@@ -184,7 +184,7 @@ it('AC-V24P-002: a removed vendor-tax draft stays intact and can be replaced or 
   await user.click(await screen.findByRole('option', { name: /1170 - Input VAT/ }));
   await user.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenLastCalledWith({ inputVatAccount: '1170 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
+  expect(h.set).toHaveBeenLastCalledWith({ inputVatAccount: '1170 - Input VAT', pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null }, NONE);
 
   cleanup();
   h.set.mockClear();
@@ -208,7 +208,7 @@ it('AC-V24P-002: a removed vendor-tax draft stays intact and can be replaced or 
   h.get.mockResolvedValue({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
   await clearUser.click(screen.getByRole('button', { name: 'Save accounts' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null });
+  expect(h.set).toHaveBeenCalledWith({ inputVatAccount: null, pph23PayableAccount: '2150 - PPh 23 Payable', pph42PayableAccount: null }, { ...NONE, inputVatAccount: '1100 - Legacy Input VAT' });
 });
 
 it.each([
@@ -324,7 +324,7 @@ it('stages tax choices, blocks Enter and prevents stale section writes', async (
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument());
   expect(h.set).toHaveBeenCalledTimes(2);
-  expect(h.set).toHaveBeenLastCalledWith(expected);
+  expect(h.set).toHaveBeenLastCalledWith(expected, { ...NONE, inputVatAccount: 'Remote VAT' });
 });
 
 it('retains a restricted tax draft and guards navigation after permission loss', async () => {

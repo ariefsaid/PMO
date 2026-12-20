@@ -49,7 +49,7 @@ it('AC-WHT-004: an Admin can configure the tax-prepaid account used by receipt d
   await user.click(await screen.findByRole('combobox', { name: 'Default account' }));
   await user.click(await screen.findByRole('option', { name: /Tax Prepaid - DEMO/ }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'));
+  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'), NONE);
 });
 it('AC-WHT-004: Finance can read the account but has no setting writer', async () => {
   h.canManage = false; h.get.mockResolvedValue(only('Tax Prepaid - DEMO'));
@@ -75,7 +75,7 @@ it('AC-WHT-004: clearing an existing account explicitly disables receipt withhol
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Clear default account' }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(NONE);
+  expect(h.set).toHaveBeenCalledWith(NONE, only('Tax Prepaid - DEMO'));
 });
 it('AC-WHT-004: a failed account read can be retried without offering a setting write', async () => {
   h.get.mockRejectedValueOnce(new Error('Temporary read failure')).mockResolvedValue(only('Tax Prepaid - DEMO'));
@@ -103,7 +103,7 @@ it('AC-S11-002: an Admin explicitly chooses an Asset account before saving recei
 
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('1120 - Tax Credit'));
+  expect(h.set).toHaveBeenCalledWith(only('1120 - Tax Credit'), NONE);
 });
 
 it('AC-S11-002: a saved value missing from the catalogue stays visible until an Admin replaces it and saves', async () => {
@@ -121,7 +121,7 @@ it('AC-S11-002: a saved value missing from the catalogue stays visible until an 
   expect(h.set).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'));
+  expect(h.set).toHaveBeenCalledWith(only('Tax Prepaid - DEMO'), only('Legacy Account - DEMO'));
 });
 
 it('AC-S11-002: an Admin draft survives a remote setting refresh and can explicitly reload the saved choice', async () => {
@@ -156,7 +156,7 @@ it('AC-S11-002: without an active ERPNext binding the chart is not queried and t
 
   await user.click(screen.getByRole('button', { name: 'Clear default account' }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith(NONE);
+  expect(h.set).toHaveBeenCalledWith(NONE, only('Tax Prepaid - DEMO'));
 });
 
 it('AC-S11-002: an unknown binding status stays unknown and can be checked again', async () => {
@@ -214,7 +214,7 @@ it('AC-V24P-001: a removed unsaved receipt account stays visible with a clear co
   await user.click(await screen.findByRole('option', { name: /1130 - Tax Prepaid/ }));
   await user.click(screen.getByRole('button', { name: 'Save account' }));
   expect(h.set).toHaveBeenCalledTimes(1);
-  expect(h.set).toHaveBeenCalledWith(only('1130 - Tax Prepaid'));
+  expect(h.set).toHaveBeenCalledWith(only('1130 - Tax Prepaid'), NONE);
 });
 
 const PPH_ACCOUNTS = { accounts: [
@@ -233,7 +233,7 @@ it('AC-WHA-001: an Admin chooses a PPh 23 and a PPh 4(2) prepaid account from As
   await user.click(await screen.findByRole('option', { name: /1152 - PPh 4\(2\) Prepaid/ }));
   expect(h.set).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Save account' }));
-  expect(h.set).toHaveBeenCalledWith({ defaultAccount: null, pph23Account: '1151 - PPh 23 Prepaid', pph42Account: '1152 - PPh 4(2) Prepaid' });
+  expect(h.set).toHaveBeenCalledWith({ defaultAccount: null, pph23Account: '1151 - PPh 23 Prepaid', pph42Account: '1152 - PPh 4(2) Prepaid' }, NONE);
 });
 
 it('AC-WHA-001: a non-Admin sees the three accounts read-only', async () => {
@@ -270,5 +270,5 @@ it('stages withholding until section save and keeps refreshed untouched accounts
   expect(await screen.findByText('Updated')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Save account' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(h.set).toHaveBeenCalledWith({ ...NONE, pph23Account: 'Updated' }));
+  await waitFor(() => expect(h.set).toHaveBeenCalledWith({ ...NONE, pph23Account: 'Updated' }, { ...only('LEGACY'), pph23Account: 'Updated' }));
 });

@@ -104,9 +104,13 @@ export default function OrgVendorTaxAccounts() {
     setRemoteChanged(false);
   }, [draft, query.data, query.isSuccess]);
 
+  const baseline = savedBaseline.current;
   const context = React.useContext(SettingsSaveContext);
   const mutation = useMutation({
-    mutationFn: (value: Accounts) => repositories.orgSettings.setVendorTaxAccounts(value),
+    mutationFn: (value: Accounts) => {
+      if (!baseline) throw new Error('Missing observed accounts');
+      return repositories.orgSettings.setVendorTaxAccounts(value, baseline);
+    },
     onSuccess: (_result, value) => {
       savedBaseline.current = value;
       setRemoteChanged(false);
@@ -114,14 +118,18 @@ export default function OrgVendorTaxAccounts() {
       void qc.invalidateQueries({ queryKey });
       if (!context) toast(t('uxs11.vendorTaxSaved', 'Supplier tax accounts saved'), undefined, 'success');
     },
-    onError: (err) => {
+    onError: async (err) => {
+      if ((err as { code?: string })?.code === 'ACCOUNT_SETTING_CHANGED') {
+        setError(t('administration:accountSettingChanged', 'The setting or your access changed. Check the latest value before saving again.'));
+        await qc.invalidateQueries({ queryKey });
+        return;
+      }
       const classified = classifyMutationError(err);
       setError(classified.detail || classified.headline);
     },
   });
 
   const current = query.data;
-  const baseline = savedBaseline.current;
   const dirty = !!baseline && (inputVat !== (baseline.inputVatAccount ?? '')
     || pph23 !== (baseline.pph23PayableAccount ?? '')
     || pph42 !== (baseline.pph42PayableAccount ?? ''));

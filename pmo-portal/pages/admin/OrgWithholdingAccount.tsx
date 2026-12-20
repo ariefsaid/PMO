@@ -51,15 +51,23 @@ export default function OrgWithholdingAccount() {
   [catalogue.data]);
 
   const mutation = useMutation({
-    mutationFn: (value: OrgWithholdingAccounts) => repositories.orgSettings.setWithholdingAccounts(value),
+    mutationFn: (value: OrgWithholdingAccounts) => repositories.orgSettings.setWithholdingAccounts(value, {
+      defaultAccount: defaultDraft.baseline, pph23Account: pph23Draft.baseline, pph42Account: pph42Draft.baseline,
+    }),
     onSuccess: (_result, value) => {
       defaultDraft.acceptSaved(value.defaultAccount);
       pph23Draft.acceptSaved(value.pph23Account);
       pph42Draft.acceptSaved(value.pph42Account);
+      qc.setQueryData(queryKey, value);
       void qc.invalidateQueries({ queryKey });
       toast(t('uxs11.withholdingSaved', 'Receipt withholding account saved'), undefined, 'success');
     },
-    onError: (err) => {
+    onError: async (err) => {
+      if ((err as { code?: string })?.code === 'ACCOUNT_SETTING_CHANGED') {
+        setError(t('administration:accountSettingChanged', 'The setting or your access changed. Check the latest value before saving again.'));
+        await qc.invalidateQueries({ queryKey });
+        return;
+      }
       const classified = classifyMutationError(err);
       setError(classified.detail || classified.headline);
     },
