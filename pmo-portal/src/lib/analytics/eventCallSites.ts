@@ -53,4 +53,6 @@ export const EVENT_PRODUCERS: Record<AnalyticsEventName, { producer: string; kin
   invoice_issued:            { producer: 'trackInvoiceIssued',          kind: 'facade' },
   payment_recorded:          { producer: 'trackPaymentRecorded',        kind: 'facade' },
   purchase_approved:         { producer: 'trackPurchaseApproved',       kind: 'facade' },
+  user_job_started:          { producer: 'trackJobStarted',             kind: 'facade' },
+  user_job_done:             { producer: 'trackJobDone',                kind: 'facade' },
 };

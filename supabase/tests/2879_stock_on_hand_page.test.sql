@@ -109,6 +109,12 @@ select is(op_pg(null, false, null, null, 1, 25)->'rows'->0 ? 'avg_cost', false, 
 select is(op_pg(null, false, null, null, 1, 25)->'total_value', 'null'::jsonb, 'AC-STK-020 nor a value total');
 select is(op_pg(null, false, null, null, 1, 25)->>'total', '5', 'AC-STK-020 yet the same five balances');
 
+-- 3015 the page comes through the item-code index, and every role gets the same rows (only the cost keys differ)
+select ok(exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'stock_items_org_code_natural_idx'), '3015 the stock_items (org_id, code) natural-order index exists');
+select is(op_codes(op_pg(null, false, null, null, 2, 2)), 'ITEM-2@YARD-B,ITEM-9@CEN', '3015 the Engineer''s page 2 (size 2) holds the same pairs as the Admin''s page 2');
+select is(op_codes(op_pg(null, false, 'item-1', null, 1, 25)), 'ITEM-10@CEN', '3015 the Engineer''s search finds the Admin''s code');
+select is(op_codes(op_pg(null, false, null, 'Client supplied', 1, 25)), 'ITEM-10@CEN', '3015 the Engineer''s tag filter finds the Admin''s code');
+
 -- AC-STK-031 tenancy (mut:page_org)
 select op_as('28790000-0000-0000-0000-0000000000b1');
 select is(op_codes(op_pg(null, false, null, null, 1, 25)), 'XPIPE@XCEN', 'AC-STK-031 the other organisation reads only its own balance');

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackPurchaseApproved } from '@/src/lib/analytics';
 import {
   repositories,
   type ProcurementError,
@@ -101,6 +101,7 @@ export function useProcurementMutations(id: string) {
       // starts nothing, and the transition result is never touched by what the folder does.
       if (to === 'Requested') startRecordFolder({ kind: 'procurement', id });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
     },
   });
 
@@ -260,6 +261,7 @@ export function useProcurementBulkTransition() {
       queryClient.invalidateQueries({ queryKey: ['procurements', orgId] });
       queryClient.invalidateQueries({ queryKey: ['procurement-item-eligibility', orgId, id] });
       if (to === 'Approved') safeTrack(() => trackPurchaseApproved(realRole ?? 'unknown'));
+      if (to === 'Approved' || to === 'Rejected') safeTrack(() => trackJobDone('PM-2'));
     },
   });
 }
