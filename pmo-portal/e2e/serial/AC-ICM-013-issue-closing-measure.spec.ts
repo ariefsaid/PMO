@@ -44,10 +44,14 @@ test.afterEach(async () => {
 test('AC-ICM-013: a listed type, closed issues grouped by it, and effective hours beside the closing time', async ({ page }) => {
   // The Admin adds the type on the Administration card.
   await signIn(page, 'admin@acme.test');
-  await page.goto('/administration/projects');
+  await page.goto('/administration/projects#projects-issues');
   const card = page.getByRole('region', { name: 'Issue types' });
   await card.getByLabel('New issue type').fill(type);
   await card.getByRole('button', { name: 'Add', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save changes', exact: true });
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await page.reload();
   await expect(card.getByText(type, { exact: true })).toBeVisible();
 
   // A manager raises an issue: the type is a pick from the list, not free text.
