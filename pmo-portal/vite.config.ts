@@ -156,6 +156,11 @@ const sharedTestOptions = {
   },
 };
 
+// First-paint route hints: index.html downloads these modules' files on their route only (startupPreload.ts).
+const FIRST_PAINT_MODULES = {
+  '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
+};
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkgVersion),
@@ -187,9 +192,7 @@ export default defineConfig({
         },
       }
     : {}),
-  plugins: [startupGraph(), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
-    '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
-  }), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
+  plugins: [startupGraph({ keepLight: Object.values(FIRST_PAINT_MODULES).flat() }), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload(FIRST_PAINT_MODULES), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, '.') },
@@ -273,6 +276,8 @@ export default defineConfig({
         'components/**/*.{ts,tsx}',
         'data/**/*.{ts,tsx}',
         'App.tsx',
+        'appRoutes.tsx',
+        'publicPages.ts',
         'index.tsx',
         'types.ts',
       ],

@@ -33,17 +33,21 @@ export const getPriceVisibility = (): boolean | null => hidePricesActive;
 export const isHidePricesActive = (): boolean => hidePricesActive !== false;
 export const subscribeHidePrices = (l: () => void): (() => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-/** Wait before constructing a selection whose columns depend on the caller's price permission. */
-export function waitForPriceVisibility(signal?: AbortSignal | null, includeCaller = false): Promise<void> {
+/** Wait before constructing a selection whose columns depend on the caller's price permission.
+ *  With `timeoutMs`, resolves false when the answer has not come in time; the caller must then read with prices hidden. */
+export function waitForPriceVisibility(signal?: AbortSignal | null, includeCaller = false, timeoutMs?: number): Promise<boolean> {
   return new Promise((resolve, reject) => {
-    const finish = () => { unsubscribe(); signal?.removeEventListener('abort', abort); };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => { unsubscribe(); signal?.removeEventListener('abort', abort); clearTimeout(timer); };
     const abort = () => { finish(); reject(signal?.reason); };
     const check = () => {
-      if (hidePricesActive !== null && (!includeCaller || callerResolved)) { finish(); resolve(); }
+      if (hidePricesActive !== null && (!includeCaller || callerResolved)) { finish(); resolve(true); }
     };
     const unsubscribe = subscribeHidePrices(check);
-    if (signal?.aborted) abort();
-    else { signal?.addEventListener('abort', abort, { once: true }); check(); }
+    if (signal?.aborted) { abort(); return; }
+    signal?.addEventListener('abort', abort, { once: true });
+    if (timeoutMs !== undefined) timer = setTimeout(() => { finish(); resolve(false); }, timeoutMs);
+    check();
   });
 }
 

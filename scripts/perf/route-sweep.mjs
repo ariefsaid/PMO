@@ -6,7 +6,7 @@
 // unthrottled and at 4x CPU + Fast 4G. Measurement only; it changes no app code.
 //
 //   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs probe   [--roles a,b] [--routes frag]
-//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag] [--runs 3]
+//   scripts/with-db-lock.sh node scripts/perf/route-sweep.mjs measure [--roles a,b] [--routes frag | --route exact] [--runs 3]
 //   node scripts/perf/route-sweep.mjs report [--runs 3] (writes the markdown tables from the recorded results)
 //
 // A probe or measure exception is appended to errors.jsonl (first message line, no query strings, tokens or headers).
@@ -48,6 +48,7 @@ commands:
 options:
   --roles a,b     subset of admin, executive, finance, pm, engineer, field
   --routes frag   only routes whose path or label contains frag
+  --route a,b     only routes whose path or label is exactly a or b (e.g. /approvals, /work-orders/:id/material)
   --runs N        repetitions for measure
   --top N         rows for analyze
 
@@ -69,7 +70,8 @@ const QUIET = Number(process.env.PERF_QUIET ?? 800);
 const SETTLE_CAP_MS = 30000;
 const MILESTONE_VERSION = 2;
 const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
-if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
+// https: serve-dist.mjs speaks HTTP/2 over TLS with a throwaway certificate (#3617), so the contexts ignore certificate errors.
+if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
 
 export const ROLES = {
@@ -207,7 +209,7 @@ const sessions = {};
 async function stateFor(role) {
   const cur = sessions[role];
   if (cur && Date.now() - cur.at < 20 * 60 * 1000) return cur.state;
-  const ctx = await browser.newContext({ viewport: VIEWPORT });
+  const ctx = await browser.newContext({ viewport: VIEWPORT, ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/login`);
   await page.getByLabel(/email/i).fill(ROLES[role]);
@@ -223,7 +225,7 @@ async function stateFor(role) {
 
 async function loadOnce(role, route, throttled) {
   const state = await stateFor(role);
-  const ctx = await browser.newContext({ storageState: state, viewport: VIEWPORT, locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ storageState: state, viewport: VIEWPORT, locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block', ignoreHTTPSErrors: true });
   try {
     await ctx.addInitScript(INIT);
     const page = await ctx.newPage();
@@ -271,6 +273,9 @@ async function loadOnce(role, route, throttled) {
         activityHistoryState: activityRoute ? history?.getAttribute('data-first-content') ?? null : null,
         path: location.pathname, text: (main?.innerText || document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200),
         h1: document.querySelector('main h1:not(.sr-only)')?.textContent?.trim() ?? null,
+        // #3617: the protocol (h2 on the HTTP/2 file server) and the script files this open fetched.
+        protocol: performance.getEntriesByType('navigation')[0]?.nextHopProtocol ?? null,
+        scripts: performance.getEntriesByType('resource').filter((entry) => entry.initiatorType === 'script' || /\.js(\?|$)/u.test(entry.name)).length,
       };
     });
     const settled = Math.max(d.S.lastApi, d.S.lastMut);
@@ -288,14 +293,18 @@ async function loadOnce(role, route, throttled) {
       activityHistoryVisible: d.activityHistoryVisible, activityHistoryState: d.activityHistoryState,
       reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? SETTLE_CAP_MS : settled, capped,
       settleQuietMs: QUIET, settleCapMs: SETTLE_CAP_MS,
-      path: d.path, h1: d.h1, text: d.text, tally,
+      path: d.path, h1: d.h1, text: d.text, tally, protocol: d.protocol, scripts: d.scripts,
       timeline: d.S.reads.map((r) => [r.m === 'GET' ? '' : r.m[0], r.u.split('?')[0], Math.round(r.s), r.e == null ? null : Math.round(r.e), r.q]),
     };
   } finally { await ctx.close(); }
 }
 
 const selectRoles = () => (flag('roles', Object.keys(ROLES).join(',')).split(',').filter((r) => ROLES[r]));
-const selectRoutes = (all) => { const f = flag('routes'); return f ? all.filter((r) => r.path.includes(f) || r.label.includes(f)) : all; };
+const selectRoutes = (all) => {
+  const exact = flag('route');
+  if (exact) { const want = new Set(exact.split(',')); return all.filter((r) => want.has(r.path) || want.has(r.label)); }
+  const f = flag('routes'); return f ? all.filter((r) => r.path.includes(f) || r.label.includes(f)) : all;
+};
 const jl = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 const DENIED = /don'?t have access|may not have access|not found|limited to roles|can'?t be (edited|opened)|not authori[sz]ed|forbidden|access denied|tidak (memiliki|berwenang|ditemukan)/iu;

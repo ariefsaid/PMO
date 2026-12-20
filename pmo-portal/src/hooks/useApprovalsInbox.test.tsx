@@ -3,7 +3,7 @@
  * The hooks are the real ones; only the network edge (the inbox read and each kind's own read) is replaced, so the counts are the requests the page makes.
  */
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -105,16 +105,17 @@ const settled = (r: ReturnType<typeof useEveryKind>) => Object.values(r.queries)
 
 beforeEach(() => {
   vi.clearAllMocks();
+  for (const spy of Object.values(h.own)) spy.mockReset(); // back to the default answers; drops a test's held reads
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   h.read.mockResolvedValue(inbox());
 });
 
 describe('approvals inbox: one request for every list on the page', () => {
-  it('AC-N7-010 thirteen lists are served by ONE inbox request; none makes its own read', async () => {
+  it('AC-N7-010 the page asks the inbox ONCE; a list whose own read is slower takes its rows from it', async () => {
+    for (const spy of Object.values(h.own) as Mock<() => Promise<unknown>>[]) spy.mockImplementationOnce(() => new Promise(() => {}));
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).toHaveBeenCalledTimes(1);
-    for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} made its own read`).not.toHaveBeenCalled();
     expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['p1']);
     expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['c1']);
     expect(result.current.queries.decisions.data).toEqual([{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'T', createdAt: '2026-11-01T00:00:00Z' }]);
@@ -142,16 +143,26 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(h.own.leave).toHaveBeenCalledTimes(1);
   });
 
-  it('AC-N7-012 a kind that failed shows its own error while the others keep their rows', async () => {
+  it('AC-N7-012 a kind the inbox could not read shows its own read\'s rows', async () => {
     h.read.mockResolvedValue(inbox({ failed: ['expenses'], expenses: undefined }));
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+  });
+
+  it('AC-N7-012b a kind failed in the inbox and in its own read shows its error while the others keep their rows', async () => {
+    h.read.mockResolvedValue(inbox({ failed: ['expenses'], expenses: undefined }));
+    h.own.expenseList.mockRejectedValueOnce(new Error('own read failed'));
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(result.current.queries.expenses.isError).toBe(true);
-    expect(result.current.queries.proc.data).toHaveLength(1);
-    expect(result.current.queries.decisions.data).toHaveLength(1);
+    expect(result.current.queries.proc.isSuccess).toBe(true);
+    expect(result.current.queries.decisions.isError).toBe(false);
+    expect(result.current.queries.decisions.data).toEqual(expect.any(Array));
   });
 
   it('AC-N7-013 a decision (any fed list invalidated) makes the next read fetch the database again', async () => {
+    h.own.expenseList.mockImplementation(() => new Promise(() => {})); // the inbox answers first, both times
     const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['c1']);
@@ -185,6 +196,28 @@ describe('approvals inbox: one request for every list on the page', () => {
     } finally {
       timer.mockRestore();
     }
+  });
+
+  it('E02-REQ-01 while the inbox read is held open, every list starts its own read at once and shows its items', async () => {
+    h.read.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} did not read for itself`).toHaveBeenCalledTimes(1);
+    expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['own-p']);
+    expect(result.current.queries.timesheets.data?.map((t) => t.id)).toEqual(['own-t']);
+    expect(result.current.queries.reopenable.data?.map((t) => t.id)).toEqual(['own-r']);
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+    expect(Object.values(result.current.queries).some((q) => q.isError)).toBe(false);
+  });
+
+  it('the inbox read receives a cancel signal, and leaving the page aborts it', async () => {
+    let seen: AbortSignal | undefined;
+    h.read.mockImplementation((_role: unknown, _client: unknown, signal?: AbortSignal) => { seen = signal; return new Promise(() => {}); });
+    const { unmount } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(seen).toBeInstanceOf(AbortSignal));
+    expect(seen?.aborted).toBe(false);
+    unmount();
+    expect(seen?.aborted).toBe(true);
   });
 
   it('AC-N7-016 when the inbox request fails, every list reads for itself (one failed request, not one per list)', async () => {

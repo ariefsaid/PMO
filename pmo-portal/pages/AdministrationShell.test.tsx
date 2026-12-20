@@ -214,7 +214,7 @@ vi.mock('@/src/components/admin/AgentCostMetrics', () => ({
   AgentCostMetrics: () => <div>Agent cost metrics</div>,
 }));
 
-import { AppRoutes } from '../App';
+import { AppRoutes } from '../appRoutes';
 import { warmAdministrationPanels } from './__tests__/warmPanels';
 import { ADMINISTRATION_SECTIONS } from '@/src/components/shell/navRegistry';
 

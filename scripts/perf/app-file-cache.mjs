@@ -30,7 +30,7 @@ const FRAME_TIMEOUT = 20_000;
 const browser = await chromium.launch({ headless: true });
 
 async function signedInState() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
   await page.goto(`${base}/login`);
   await page.getByLabel(/email/i).fill(email);
@@ -82,7 +82,7 @@ const results = {};
 for (const route of routes) {
   const rows = { first: [], second: [], evicted: [], offline: [] };
   for (let i = 0; i < runs; i += 1) {
-    const ctx = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 } });
+    const ctx = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
     let page = await ctx.newPage();
     await throttle(page);
     rows.first.push(await open(page, route));

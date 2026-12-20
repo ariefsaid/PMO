@@ -15,10 +15,11 @@ describe('#2100 the opening route starts loading before the app renders', () => 
     document.body.innerHTML = '<div id="root"></div>';
   });
 
-  it('preloads the deep link the browser opened with, ahead of the first render', async () => {
+  // #3617: the route table loads beside the startup code, so the entry requests it before the first render and
+  // starts the deep link's code once it lands.
+  it('preloads the deep link the browser opened with', async () => {
     window.history.pushState({}, '', '/projects/p1?view=timeline');
     await import('./index');
-    expect(h.preloadForPath).toHaveBeenCalledWith('/projects/p1');
-    expect(h.preloadForPath.mock.invocationCallOrder[0]).toBeLessThan(h.render.mock.invocationCallOrder[0]);
+    await vi.waitFor(() => expect(h.preloadForPath).toHaveBeenCalledWith('/projects/p1'));
   });
 });

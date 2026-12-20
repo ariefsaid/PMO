@@ -77,4 +77,37 @@ describe('useWaitingForYouCount', () => {
     await act(async () => { await client.invalidateQueries({ queryKey: ['waiting-decisions', 'org-1', 'me'] }); });
     await waitFor(() => expect(h.calls).toBe(3));
   });
+
+  it('two page changes within 3 minutes read the count once; after 3 minutes it reads again (#3617)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const client = new QueryClient();
+      const first = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+      await waitFor(() => expect(first.result.current.data).toBe(7));
+      first.unmount();
+      for (const minutes of [1, 1.5]) {
+        vi.advanceTimersByTime(minutes * 60_000);
+        const page = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+        await act(async () => {});
+        expect(page.result.current.data).toBe(7);
+        page.unmount();
+      }
+      expect(h.calls).toBe(1);
+      vi.advanceTimersByTime(60_000);
+      renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+      await waitFor(() => expect(h.calls).toBe(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps one cache listener across 20 renders of the frame (#3617)', async () => {
+    const client = new QueryClient();
+    const subscribe = vi.spyOn(client.getQueryCache(), 'subscribe');
+    const { rerender, result } = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current.data).toBe(7));
+    const before = subscribe.mock.calls.length;
+    for (let i = 0; i < 20; i += 1) rerender();
+    expect(subscribe.mock.calls.length).toBe(before);
+  });
 });

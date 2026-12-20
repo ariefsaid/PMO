@@ -66,25 +66,17 @@ vi.mock('@/src/auth/impersonation', async (importOriginal) => {
 vi.mock('@/src/auth/useIsOperator', () => ({ useOperatorMembership: () => ({ isOperator: false, isError: false }) }));
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: {} }) }));
 vi.mock('@/src/lib/agent/context/useAgentContext', () => ({ useAgentContext: () => ({ setEntity: vi.fn() }), useAgentContextPublisher: () => ({ setEntity: vi.fn() }) }));
-vi.mock('@/src/components/shell', async () => {
+// #3617: the frame imports each shell part from its own file; the route matching loads with the route table.
+vi.mock('@/src/components/shell/AppShell', async () => {
+  const React = await import('react');
+  return { AppShell: ({ header }: { header: React.ReactNode }) => React.createElement(React.Fragment, null, header) };
+});
+vi.mock('@/src/components/shell/ContextBar', async () => {
   const React = await import('react');
   const { Breadcrumb } = await import('@/src/components/shell/Breadcrumb');
-  return {
-    AppShell: ({ header }: { header: React.ReactNode }) => React.createElement(React.Fragment, null, header),
-    Rail: () => null,
-    ContextBar: ({ breadcrumb }: { breadcrumb: BreadcrumbPart[] }) => React.createElement(Breadcrumb, { parts: breadcrumb }),
-    CommandPalette: () => null,
-    PhoneNavBar: () => null,
-    LegacyHomeRedirect: () => null,
-    modulesForRoleWithOperator: () => [],
-    agentEntityForPath: () => null,
-    breadcrumbForPath: () => [],
-    recordLabelForPath: () => undefined,
-    recordContractualNameForPath: () => undefined,
-    recordStatusGroupForPath: () => undefined,
-    deriveRailActiveOverride: () => null,
-  };
+  return { ContextBar: ({ breadcrumb }: { breadcrumb: BreadcrumbPart[] }) => React.createElement(Breadcrumb, { parts: breadcrumb }) };
 });
+vi.mock('@/src/components/shell/PhoneNavBar', () => ({ PhoneNavBar: () => null }));
 
 import IncomingPayments from '../IncomingPayments';
 import { ShellChrome } from '../../App';

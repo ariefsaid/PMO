@@ -1,6 +1,6 @@
 /** AC-003 (#2699) — while the organisation hides prices the procurement reads go through the masked views; off, the table (unchanged). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setHidePricesActive } from '@/src/lib/priceReadPath';
+import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 
 const m = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: m.from, rpc: vi.fn().mockResolvedValue({ data: [], error: null }) } }));
@@ -39,5 +39,49 @@ describe('AC-004 derived-amount calls', () => {
     setHidePricesActive(true);
     await getProjectCommittedSpend('proj-1');
     expect(rpc).toHaveBeenCalledWith('project_committed_spend_masked', { p_project_id: 'proj-1' });
+  });
+});
+
+describe('#3617 E02-REQ-05 headline time limit', () => {
+  function countChain() {
+    const c: Record<string, unknown> = {};
+    for (const k of ['select', 'eq']) c[k] = () => c;
+    c.then = (res: (v: unknown) => unknown) => Promise.resolve({ count: 4, error: null }).then(res);
+    return c;
+  }
+  afterEach(() => { vi.useRealTimers(); setPricesHidden(true, true); });
+
+  it('shows the counts at 3 s through the masked view while the visibility answer is held for 10 s', async () => {
+    vi.useFakeTimers();
+    setHidePricesActive(null);
+    m.from.mockReturnValue(countChain());
+    const { getProcurementHeadline } = await import('./procurements');
+    let result: unknown;
+    void getProcurementHeadline().then((r) => { result = r; });
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(result).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(result).toEqual({ total: 4, approval: 4 });
+    expect(m.from).toHaveBeenCalledWith('procurements_masked');
+    expect(m.from).not.toHaveBeenCalledWith('procurements');
+  });
+
+  it('reads the table when the answer arrives in time and the setting is off', async () => {
+    setHidePricesActive(false);
+    setPricesHidden(false, true);
+    m.from.mockReturnValue(countChain());
+    const { getProcurementHeadline } = await import('./procurements');
+    await expect(getProcurementHeadline()).resolves.toEqual({ total: 4, approval: 4 });
+    expect(m.from).toHaveBeenCalledWith('procurements');
+  });
+
+  it('passes the cancel signal to the visibility wait', async () => {
+    setHidePricesActive(null);
+    const { getProcurementHeadline } = await import('./procurements');
+    const ac = new AbortController();
+    const read = getProcurementHeadline(undefined, ac.signal);
+    ac.abort(new Error('cancelled'));
+    await expect(read).rejects.toThrow('cancelled');
+    expect(m.from).not.toHaveBeenCalled();
   });
 });

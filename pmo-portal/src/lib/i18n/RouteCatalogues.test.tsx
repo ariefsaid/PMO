@@ -48,7 +48,7 @@ vi.mock('@/src/hooks/useOrgStageNames', () => ({ useApplyOrgStageNames: () => {}
 import { I18nProvider } from './I18nProvider';
 import { RouteCatalogues } from './RouteCatalogues';
 import { i18next, initI18n, resetI18nForTests } from './index';
-import { preloadForPath } from '@/App';
+import { preloadForPath } from '@/appRoutes';
 import { resetActiveLocale } from '@/src/lib/locale/activeLocale';
 
 beforeEach(() => {

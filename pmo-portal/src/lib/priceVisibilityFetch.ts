@@ -20,6 +20,9 @@ export function createPriceVisibilityFetch(base: typeof fetch): typeof fetch {
     if (!url.pathname.includes('/rest/v1/') || (!rpc && method !== 'GET' && method !== 'HEAD') || !bearing.test(`${url.pathname} ${selection}`)) return base(input, init);
     const pathOpted = maskedPath.test(url.pathname);
     const opted = pathOpted || /_masked/.test(selection);
+    // #3617 E: a count-only read (HEAD) returns no rows, so no price. While the answer is unknown it goes to the masked
+    // view at once, which serves the same rows; a late answer must not hold the procurement headline counts.
+    if (method === 'HEAD' && pathOpted && getPriceVisibility() === null) return base(input, init);
     await waitForPriceVisibility(init?.signal ?? (input instanceof Request ? input.signal : undefined));
     url.pathname = url.pathname.replace(masked, '$1');
     if (pathOpted && getPriceVisibility() !== false) url.pathname = url.pathname.replace(plainEnd, '$1_masked');
