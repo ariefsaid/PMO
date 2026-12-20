@@ -7,10 +7,11 @@ import { median, pageLoadFiles } from './pageFiles';
 /**
  * #3617 (F1): a first open fetches a page's own script files after the startup files. Each file costs loader, module-map
  * and compile work on a slow phone. On 20 Dec the median page pulled 30 files; the small common modules chunk brought it
- * to about 21. The 13 Dec target is 17. Lower the limit when the build gets smaller; raising it needs a reason in the PR.
+ * to 24.5 in a clean build (CI). A build made beside an untracked .env.local (the test box, a developer Mac) is a different
+ * build and counted 21, so measure with that file moved away. Lowering PAGE_COMMON_SHARE to 0.1 only reached 23. The 13 Dec target is 17. Lower the limit when the build gets smaller; raising it needs a reason in the PR.
  * Needs a build (dist/); CI runs this file after its build step with REQUIRE_BUILD set. Skipped elsewhere when dist/ is absent.
  */
-const MAX_MEDIAN_PAGE_FILES = 21;
+const MAX_MEDIAN_PAGE_FILES = 25;
 const dist = resolve(__dirname, '../../../dist');
 
 describe('page load files (counter)', () => {
