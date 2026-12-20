@@ -28,6 +28,24 @@ describe('settings list draft readiness', () => {
     expect(result.current.drafts.changes.has('2')).toBe(true);
   });
 
+  it('refuses a changed second row observed during the first write', async () => {
+    let finish!: () => void;
+    const write = vi.fn().mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; })).mockResolvedValue(undefined);
+    let rows = initial;
+    const { result, rerender } = renderHook(() => {
+      const drafts = useSettingsListDrafts(rows, { canCreate: true, canEdit: true, canArchive: true, loading: false, busy: false, conflict: 'Conflict', unavailable: 'Unavailable', refusals: {}, makeRow: (id, input) => ({ id, ...input }), write, archive: vi.fn() });
+      return { drafts, context: useContext(SettingsSaveContext)! };
+    }, { wrapper });
+    act(() => { result.current.drafts.edit({ mode: 'edit', row: initial[0] }, { code: 'A', name: 'First' }); result.current.drafts.edit({ mode: 'edit', row: initial[1] }, { code: 'B', name: 'Second' }); });
+    let saving!: Promise<unknown>;
+    act(() => { saving = result.current.context.saveAll(); });
+    rows = [initial[0], { ...initial[1], name: 'Remote' }];
+    rerender();
+    await act(async () => { finish(); await saving; });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(result.current.drafts.changes.get('2')?.error).toBe('Conflict');
+  });
+
   it('keeps a draft visible and blocks a write when its source disappears', async () => {
     let rows = initial;
     const write = vi.fn().mockResolvedValue(undefined);
@@ -78,9 +96,10 @@ describe('settings list draft readiness', () => {
     rows = [{ ...initial[0], name: 'Remote' }, initial[1]];
     rerender();
     expect(result.current.drafts.conflict('1')).toBe(true);
+    expect([...result.current.context.entries.values()][0].invalid).toBe(true);
     await act(async () => { await result.current.context.saveAll(); });
     expect(write).not.toHaveBeenCalled();
-    expect(result.current.drafts.changes.get('1')?.error).toBe('Conflict');
+    expect(result.current.drafts.changes.get('1')?.row.name).toBe('Draft');
   });
 
 });
