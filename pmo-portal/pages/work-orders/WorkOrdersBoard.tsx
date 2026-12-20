@@ -349,7 +349,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
     sortKey: column.key,
     sortValue: column.sortValue ?? ((row: DashboardRow) => workOrderSortValue(row, column.key)),
-  })), [columns]);
+  })), [columns, projectId]);
   const selectedOrder = rows.find((row) => row.id === selectedOrderId);
   const exportColumns = useMemo<Column<DashboardRow>[]>(() => projectId
     ? [...tableColumns, {
