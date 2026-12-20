@@ -8,7 +8,8 @@
   "actions": {
     "cancelClaim": "Cancel claim",
     "clearFilters": "Clear filters",
-    "submitNeedsLine": "Add a line first"
+    "submitNeedsLine": "Add a line first",
+    "requestAdvance": "Request advance"
   },
   "list": {
     "filteredEmptyTitle": "No expenses match these filters",
@@ -45,7 +46,17 @@
     "submit": "Submit claim",
     "submitting": "Submitting…",
     "submitFailed": "Saved as a draft, not submitted",
-    "removeLine": "Remove line {{number}}"
+    "removeLine": "Remove line {{number}}",
+    "advanceTitle": "Request a cash advance",
+    "bar": {
+      "advancesLoading": "Waiting for your advances to load.",
+      "advancesFailed": "Advances didn't load. Retry above.",
+      "title": "Enter a title first.",
+      "date": "Choose a date on every line.",
+      "type": "Choose a type on every line.",
+      "description": "Enter a description on every line.",
+      "amount": "Enter an amount on every line."
+    }
   },
   "postings": {
     "recordedBeforeConnection": "Recorded before the ERP connection"
@@ -93,5 +104,8 @@
   },
   "approvals": {
     "reviewDecision": "Review and decide"
+  },
+  "kind": {
+    "advance": "Cash advance"
   }
 }

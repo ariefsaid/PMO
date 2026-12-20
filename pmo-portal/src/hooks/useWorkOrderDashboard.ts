@@ -129,6 +129,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     costPending: costsEligible && costRead.isPending,
     exceptionError: steps.isError || closeout.isError,
     costError: costsEligible && costRead.isError,
+    billingError: canBilling && billing.isError,
     disciplinePending: allProgress.isPending || disciplines.isPending,
     disciplineError: allProgress.isError || disciplines.isError,
     figuresError: lines.isError || items.isError || acceptances.isError || (canBilling && billing.isError) || steps.isError || closeout.isError || (readCosts && costRead.isError),

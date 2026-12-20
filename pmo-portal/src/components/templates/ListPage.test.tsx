@@ -189,4 +189,40 @@ describe('ListPage template', () => {
     expect(slot).toContainElement(screen.getByText('Explanation'));
     expect(screen.getByRole('table').parentElement).toBe(slot);
   });
+
+  describe('toolbarCount', () => {
+    const chrome = {
+      searchConfig: { value: '', onChange: () => {}, ariaLabel: 'Search orders' },
+      count: 16,
+      countLine: '16 orders, 3 need approval',
+      showing: { shown: 3, total: 16 },
+    };
+
+    it('places the count at the right end of the desktop toolbar row, replacing the header and footer count lines', () => {
+      renderPage({ ...chrome, toolbarCount: '3 of 16 orders' });
+      const row = screen.getByTestId('list-page-toolbar-row');
+      expect(within(row).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+      // The header count line and the footer count line no longer repeat it.
+      expect(screen.queryByText('16 orders, 3 need approval')).toBeNull();
+      expect(screen.queryByText('Showing 3 of 16')).toBeNull();
+      expect(screen.getAllByTestId('list-page-count')).toHaveLength(1);
+    });
+
+    it('keeps the count on the narrow toolbar, right-aligned', () => {
+      const old = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+      try {
+        renderPage({ ...chrome, toolbarCount: '3 of 16 orders' });
+        const toolbar = screen.getByTestId('list-page-mobile-toolbar');
+        expect(within(toolbar).getByTestId('list-page-count')).toHaveTextContent('3 of 16 orders');
+        expect(screen.getAllByTestId('list-page-count')).toHaveLength(1);
+      } finally { window.matchMedia = old; }
+    });
+
+    it('keeps the header count line when no toolbar count is supplied', () => {
+      renderPage(chrome);
+      expect(within(screen.getByTestId('list-page-toolbar-row')).queryByTestId('list-page-count')).toBeNull();
+      expect(screen.getByTestId('list-page-count')).toHaveTextContent('16 orders, 3 need approval');
+    });
+  });
 });

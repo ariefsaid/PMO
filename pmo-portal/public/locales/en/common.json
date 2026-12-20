@@ -672,19 +672,6 @@
       },
       "title": "Employee links awaiting confirmation"
     },
-    "entryOne": "entry",
-    "entryOther": "entries",
-    "group": {
-      "procurement": {
-        "emptyTitle": "No procurement cases awaiting your decision",
-        "title": "Procurement cases"
-      },
-      "timesheets": {
-        "emptyTitle": "No timesheets awaiting your decision",
-        "title": "Timesheets"
-      }
-    },
-    "noProjectLinked": "No project linked",
     "previewEmpty": {
       "title": "Select an approval item"
     },
@@ -732,7 +719,6 @@
     "scopeToggleLabel": "Approvals scope",
     "title": "Approvals",
     "unknownOwner": "Unknown",
-    "unknownRequester": "Unknown requester",
     "weekOf": "Week of"
   },
   "combobox": {
@@ -978,7 +964,6 @@
       "recordReturn": "Record cash returned",
       "reject": "Reject",
       "reopen": "Edit and resubmit",
-      "requestAdvance": "Request advance",
       "submit": "Submit for approval"
     },
     "aging": {
@@ -1061,7 +1046,6 @@
         "label": "Settle against advance",
         "none": "No advance"
       },
-      "advanceTitle": "Request a cash advance",
       "amount": {
         "label": "Amount"
       },
@@ -1095,7 +1079,6 @@
       }
     },
     "kind": {
-      "advance": "Cash advance",
       "claim": "Expense claim"
     },
     "lines": {

@@ -29,7 +29,7 @@ describe('dashboard personal task recovery (#3546)', () => {
     render(queue());
     expect(screen.getByRole('link', { name: 'Open request' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '2 invoices overdue' })).toBeInTheDocument();
-    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('3+at least 3');
     expect(screen.getByRole('alert')).toHaveTextContent(/your tasks/i);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(tasks.refetch).toHaveBeenCalledTimes(1);
@@ -87,7 +87,7 @@ describe('dashboard personal task recovery (#3546)', () => {
     tasks.isPending = true;
     tasks.fetchStatus = 'fetching';
     const { rerender } = render(queue());
-    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('3+at least 3');
     expect(screen.getByRole('link', { name: 'Open request' })).toBeVisible();
     tasks.isPending = false;
     tasks.fetchStatus = 'idle';

@@ -1,8 +1,32 @@
 {
   "countLine": "{{count}} persetujuan menunggu",
   "countLine_one": "{{count}} persetujuan menunggu",
+  "waitingCountLabel": "Menunggu keputusan Anda",
+  "sortCaption": "Terlama menunggu, lalu terbesar",
   "search": {
     "label": "Cari persetujuan",
     "placeholder": "Cari persetujuan…"
+  },
+  "chips": {
+    "more": "Lainnya",
+    "moreAria": "Jenis persetujuan lainnya"
+  },
+  "row": {
+    "today": "Hari ini",
+    "waitingDays": "{{count}} hari",
+    "waitingDays_one": "{{count}} hari",
+    "unknownRequester": "Pemohon tidak diketahui",
+    "invoiceFallback": "Invoice pelanggan"
+  },
+  "pagination": {
+    "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "label": "Halaman antrean",
+    "page": "Halaman {{page}}"
+  },
+  "queue": {
+    "emptyFiltered": "Tidak ada persetujuan yang cocok dengan filter saat ini.",
+    "emptyScope": "Tidak ada item menunggu pada jenis ini."
   }
 }

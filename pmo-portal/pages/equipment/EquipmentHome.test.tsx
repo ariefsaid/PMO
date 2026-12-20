@@ -17,6 +17,14 @@ const h = vi.hoisted(() => ({
   bulk: vi.fn(),
   proof: vi.fn(),
   refetch: vi.fn(),
+  flags: [] as { asset_id: string }[],
+  proofError: false,
+  documentsError: false,
+  latestError: false,
+  latestMissing: false,
+  metricsMissing: false,
+  metricsError: false,
+  metrics: [] as { asset_id: string; availability_pct: number | null }[],
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
   assetRows: [
     { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null },
@@ -32,15 +40,17 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('@/src/hooks/useDocumentExpiry', () => ({ useExpiringDocuments: () => ({ data: h.documentsError ? undefined : [], isError: h.documentsError, refetch: h.refetch }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-09-11' }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.planFeature }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () => ({ data: { enabled: h.planEnabled } }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
-  useLatestStatusDays: () => ({ data: h.statusRows, isError: false }),
-  useEquipmentProofs: () => ({ data: [], isFetching: false, isError: false }),
-  useDowntimeFlags: () => ({ data: [] }),
+  useLatestStatusDays: () => ({ data: h.latestError || h.latestMissing ? undefined : h.statusRows, isError: h.latestError, refetch: h.refetch }),
+  useEquipmentMetrics: () => ({ data: h.metricsError || h.metricsMissing ? undefined : h.metrics, isError: h.metricsError, refetch: h.refetch }),
+  useEquipmentProofs: () => ({ data: h.proofError ? undefined : [], isFetching: false, isError: h.proofError }),
+  useDowntimeFlags: () => ({ data: h.flags }),
   useSetStatusBulk: () => ({ mutateAsync: h.bulk, isPending: false }),
   useAttachProof: () => ({ mutateAsync: h.proof, isPending: false }),
 }));
@@ -53,6 +63,7 @@ import EquipmentHome from './EquipmentHome';
 const renderAt = (url = '/equipment') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><EquipmentHome /></ToastProvider></MemoryRouter>);
 
 beforeEach(() => {
+  h.flags = []; h.proofError = false; h.documentsError = false; h.latestError = false; h.latestMissing = false; h.metricsError = false; h.metricsMissing = false; h.metrics = [];
   h.role = 'Project Manager'; h.planFeature = true; h.planEnabled = true;
   h.bulk = vi.fn().mockResolvedValue(1); h.proof = vi.fn().mockResolvedValue(undefined);
   h.statusRows = [{ asset_id: 'a1', status_date: '2026-09-11', status: 'ready' }];
@@ -75,12 +86,87 @@ describe('Equipment home', () => {
       expect(screen.getAllByRole('button', { name: 'New equipment' })).toHaveLength(2);
     } finally { h.assetRows = rows; }
   });
-  it('AC-EQM-001 opens on the machines, each with today\'s status, not on the weekly hours log', () => {
+  it('AC-EQM-001 opens on the machines, each with today\'s status, not on the weekly hours log', async () => {
     renderAt();
+    await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
     expect(screen.getByRole('link', { name: 'EX-1' })).toBeInTheDocument();
     expect(screen.getByTestId('today-status-EX-1')).toHaveTextContent('Ready');
     expect(screen.getByText('Not recorded')).toBeInTheDocument(); // CR-2 has no status today
     expect(screen.queryByText('Hours log page')).not.toBeInTheDocument();
+  });
+
+  it('places attention and the worst machine before the status grid and machine figure', async () => {
+    h.statusRows = [
+      { asset_id: 'a1', status_date: '2026-09-11', status: 'ready' },
+      { asset_id: 'a2', status_date: '2026-09-11', status: 'broken' },
+    ];
+    renderAt();
+    const attention = screen.getByRole('heading', { name: 'Needs attention' });
+    const grid = screen.getByRole('heading', { name: 'Equipment status' });
+    const figure = screen.getByTestId('equipment-machine-total');
+    expect(attention.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grid.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
+    const links = screen.getAllByRole('link').filter((link) => ['EX-1', 'CR-2'].includes(link.textContent ?? ''));
+    expect(links.map((link) => link.textContent)).toEqual(['CR-2', 'EX-1']);
+  });
+
+  it('shows unknown proof and a retry for failed documents without hiding the grid', () => {
+    h.proofError = true; h.documentsError = true;
+    renderAt();
+    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load expiring documents/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Equipment status' })).toBeInTheDocument();
+  });
+
+  it('orders down, unrecorded and standby ahead of collapsed ready machines and retains drafts', async () => {
+    h.assetRows = [
+      { id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null },
+      { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null },
+      { id: 'a3', code: 'ST-3', name: 'Standby', default_unit: 'hours', ownership: 'owned', archived_at: null },
+      { id: 'a4', code: 'DN-4', name: 'Down', default_unit: 'hours', ownership: 'owned', archived_at: null },
+    ];
+    h.statusRows = [{ asset_id: 'a1', status_date: '2026-09-11', status: 'ready' }, { asset_id: 'a3', status_date: '2026-09-11', status: 'standby' }, { asset_id: 'a4', status_date: '2026-09-11', status: 'broken' }];
+    try {
+      renderAt();
+      expect(screen.queryByRole('link', { name: 'EX-1' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link').map(x => x.textContent).filter(x => ['DN-4', 'CR-2', 'ST-3'].includes(x ?? ''))).toEqual(['DN-4', 'CR-2', 'ST-3']);
+      await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EX-1' }), 'broken');
+      await userEvent.type(screen.getByLabelText('Note for EX-1'), 'draft');
+      await userEvent.click(screen.getByRole('button', { name: /Hide ready machines/ }));
+      expect(screen.getByLabelText('Note for EX-1')).toHaveValue('draft');
+    } finally { h.assetRows = h.assetRows.slice(0, 2); }
+  });
+
+  it('shows unknown for failed status and availability reads while retaining other sections', () => {
+    h.latestError = true; h.metricsError = true;
+    renderAt();
+    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(screen.getByText(/Could not load statuses/)).toBeInTheDocument();
+    expect(screen.getByText(/Could not load metrics/)).toBeInTheDocument();
+    expect(screen.getByTestId('equipment-machine-total')).toBeInTheDocument();
+  });
+
+  it('does not treat missing reads as empty results', () => {
+    h.latestMissing = true; h.metricsMissing = true;
+    renderAt();
+    expect(screen.getByText('Machines without proof: —')).toBeInTheDocument();
+    expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
+    expect(screen.getByText('Availability: — Unknown')).toBeInTheDocument();
+  });
+
+  it('does not expose availability figures to a role without metrics access', () => {
+    h.role = 'Engineer'; h.metrics = [{ asset_id: 'a1', availability_pct: 75 }];
+    renderAt();
+    expect(screen.queryByRole('region', { name: 'Availability this month' })).not.toBeInTheDocument();
+  });
+
+  it('shows the existing per-machine availability figures without inventing a fleet average', () => {
+    h.metrics = [{ asset_id: 'a1', availability_pct: 75 }];
+    renderAt();
+    expect(screen.getByText(/EX-1: 75%/)).toBeInTheDocument();
   });
 
   it('shows the known machine total in the dashboard figure row', () => {
@@ -112,10 +198,18 @@ describe('Equipment home', () => {
   it('AC-EQM-002 the equipment manager gets New equipment; a field controller does not', () => {
     const first = renderAt();
     expect(screen.getByRole('button', { name: 'New equipment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save statuses' })).toBeInTheDocument();
     first.unmount();
     h.role = 'Engineer';
     renderAt();
     expect(screen.queryByRole('button', { name: 'New equipment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save statuses' })).toBeInTheDocument();
+  });
+
+  it('does not offer status saving to Finance', () => {
+    h.role = 'Finance';
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'Save statuses' })).not.toBeInTheDocument();
   });
 
   it('#3268 the equipment manager gets Import beside New equipment and the machines refresh after it; a field controller gets none', async () => {
@@ -154,6 +248,7 @@ describe('Equipment home', () => {
 
   it('AC-EQM-004 broken + note + photo are saved in one step, and the page says who is told', async () => {
     renderAt();
+    await userEvent.click(screen.getByRole('button', { name: /Show ready machines/ }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status of EX-1' }), 'broken');
     await userEvent.type(screen.getByLabelText('Note for EX-1'), 'hydraulic leak');
     const photo = new File(['x'], 'leak.jpg', { type: 'image/jpeg' });

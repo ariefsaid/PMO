@@ -75,8 +75,10 @@ test(
     await expect(queue).toBeVisible({ timeout: 15_000 });
     await expect(preview).toBeVisible({ timeout: 15_000 });
 
-    const procurementRows = queue.locator('button[aria-pressed]');
     const approvedName = ownedRow.title;
+    await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill(approvedName);
+
+    const procurementRows = queue.locator('button[aria-pressed]');
     const approvedRow = procurementRows.filter({ hasText: approvedName });
     await expect(approvedRow).toHaveCount(1, { timeout: 15_000 });
 
@@ -381,9 +383,10 @@ test(
     // timesheet queue, so it deep-links straight to that scope.
     await page.goto('/approvals?scope=timesheets');
 
-    // Timesheet section visible.
+    // Timesheet section visible; filter to this spec's owned rows so pagination keeps both on page 1.
     const tsSection = page.getByTestId('approvals-queue-region');
     await expect(tsSection).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('searchbox', { name: /search approvals|cari persetujuan/i }).fill('W5-3 Bulk Author');
 
     // The Select button is only shown when there are approvable rows — its presence confirms at
     // least one Submitted sheet is in the queue. The exact owned count is asserted structurally
@@ -485,12 +488,12 @@ test(
     const queue = page.getByRole('region', { name: /approvals queue/i });
     await expect(queue).toBeVisible({ timeout: 15_000 });
 
-    // Finance can approve procurement, so the procurement queue group is present.
-    await expect(queue.getByRole('heading', { name: /procurement/i })).toBeVisible({ timeout: 15_000 });
-
-    // Finance cannot approve timesheets, so there is no timesheet tab/lane in the two-pane inbox.
+    // Finance can approve procurement, so the procurement kind chip is present; timesheets is omitted.
+    const scopeGroup = page.getByRole('group', { name: /approvals scope|cakupan persetujuan/i });
+    await expect(scopeGroup).toBeVisible({ timeout: 15_000 });
+    await expect(scopeGroup.getByRole('button', { name: /procurement/i })).toBeVisible({ timeout: 15_000 });
+    await expect(scopeGroup.getByRole('button', { name: /timesheets/i })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: /timesheets/i })).toHaveCount(0);
-    await expect(queue.getByRole('heading', { name: /^timesheets$/i })).toHaveCount(0);
   },
 );
 

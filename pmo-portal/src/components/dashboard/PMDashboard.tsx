@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
+import { usePermission } from '@/src/auth/usePermission';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
 import type { PMDashboardProject } from '@/src/lib/repositories';
@@ -54,6 +55,8 @@ export const PMDashboard: React.FC = () => {
   const queryClient = useQueryClient();
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
+  const may = usePermission();
+  const canViewWorkInHand = may('view', 'workInHand');
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   const needs = useNeedsYou('Project Manager');
@@ -246,25 +249,31 @@ export const PMDashboard: React.FC = () => {
     ? <KPIRow panelInset dashboardCount={1} aria-label={t('hub.pm.kpiBand', 'My project figures')} className={className}>{contractTile}</KPIRow>
     : contractTile);
 
+  const groupTitle = (label: string) => <p className="-mb-2 mt-2 text-label font-medium uppercase tracking-wide text-muted-foreground">{label}</p>;
+  const positionTitle = groupTitle(t('hub.pm.position', 'Position'));
+  const listsTitle = groupTitle(t('hub.pm.lists', 'Lists'));
+
   if (overview) {
-    // One question: what needs me today across my projects. The contract figure leads into the Waits on you band,
-    // My projects is the dominant table, and one chart adds what the table cannot: contract, budget and
+    // One question: what needs me today across my projects. Waits on you leads into the My projects table,
+    // then the contract figure follows, and one chart adds what the table cannot: contract, budget and
     // spending side by side across projects. Overdue tasks are stated once per place: my own in Waits on you, each
     // project's in its row (no separate total or chart repeats them).
     const planTitle = t('hub.company.planVsActual.title', 'Plan vs actual');
     return (
       <FigureScope>
         <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview">
-          <DashboardPage header={header} figuresLabel={t('hub.pm.kpiBand', 'My project figures')} tiles={[]} figureBand={contractRow('grid-cols-1')}>
+          <DashboardPage header={header} figuresLabel={t('hub.pm.kpiBand', 'My project figures')} tiles={[]}>
           <div className="grid items-stretch gap-[var(--space-panel-gap)] min-[900px]:grid-cols-12">
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-1">
               {/* Exception colour once per group: a neutral panel where only overdue counts are coloured. */}
               <DashboardWaitsOnYou holdClass={WAITS_HOLD} className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={needs.refetch} />
             </div>
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
-            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
-            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection></div>
+            <div className="min-w-0 min-[900px]:col-span-12">{positionTitle}</div>
+            <div className="min-w-0 min-[900px]:col-span-12">{contractRow('grid-cols-1')}</div>
           </div>
+          <div data-testid="pm-position-pair" className={canViewWorkInHand ? "grid items-start gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2" : "grid items-start gap-[var(--space-panel-gap)]"}>
+          {canViewWorkInHand && <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>}
           <WhenNearViewport>
           <Card>
             <CardHead level={2}>{planTitle}</CardHead>
@@ -275,6 +284,9 @@ export const PMDashboard: React.FC = () => {
             </CardPad>
           </Card>
           </WhenNearViewport>
+          </div>
+          {listsTitle}
+          <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
           </DashboardPage>
         </div>
       </FigureScope>
@@ -284,10 +296,13 @@ export const PMDashboard: React.FC = () => {
   return (
     <FigureScope>
       <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused">
-        <DashboardPage header={header} figuresLabel={t('hub.pm.kpiBand', 'My project figures')} tiles={[]} figureBand={contractRow('grid-cols-1')}>
+        <DashboardPage header={header} figuresLabel={t('hub.pm.kpiBand', 'My project figures')} tiles={[]}>
         {waitsEl}
         {projectsEl}
-        <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
+        {(contractShown || canViewWorkInHand) && positionTitle}
+        {contractRow('grid-cols-1')}
+        {canViewWorkInHand && <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>}
+        {listsTitle}
         <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
         </DashboardPage>
       </div>

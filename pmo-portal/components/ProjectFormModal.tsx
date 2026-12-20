@@ -16,7 +16,7 @@ import type { TFunction } from 'i18next';
 import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { PageHeader } from '@/src/components/templates/PageHeader';
-import { FormSection, FormGrid, FormFooter, useEntityForm } from '@/src/components/blocks/form';
+import { FormSection, FormGrid, FormBar, useEntityForm } from '@/src/components/blocks/form';
 import { TextArea, TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
 import { useClientCompanies, useProjectManagers } from '@/src/hooks/useProjects';
 import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
@@ -752,10 +752,23 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
 
   const submitDisabled = !form.isComplete || taxIncomplete || (!isEdit && numberProposal.status !== 'success');
   const submitLabel = isEdit ? t('projectForm.submit.edit', 'Save project') : t('projectForm.submit.create', 'Create project');
+  const barReason = !form.values.name.trim()
+    ? t('projects:projectForm.bar.enterName', 'Enter a project name first')
+    : !form.values.clientId
+      ? t('projects:projectForm.bar.pickClient', 'Choose a client company first')
+      : !isEdit && numberProposal.status === 'loading'
+        ? t('projects:projectForm.bar.proposingNumber', 'Wait for the project number')
+        : !isEdit && numberProposal.status === 'error'
+          ? t('projects:projectForm.bar.retryNumber', 'Select the client again to get a project number')
+          : !isEdit && (!form.values.pmoProjectNumber.trim() || numberProposal.status !== 'success')
+            ? t('projects:projectForm.bar.enterNumber', 'Enter a PMO Project Number first')
+            : taxIncomplete
+              ? t('projects:projectForm.bar.enterTax', 'Choose tax treatment and amount first')
+              : undefined;
 
   if (variant === 'page') {
     return (
-      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[880px]">
+      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
         <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
         <div className="rounded-lg border border-border bg-card px-5 py-4">
           {errorSummary.length > 0 && form.hasAttemptedSubmit && (
@@ -767,13 +780,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
           )}
           {fields}
         </div>
-        <FormFooter
+        <FormBar
           className="mt-3"
           submitLabel={submitLabel}
           cancelLabel={t('entityForm.cancel', 'Cancel')}
           onCancel={onClose}
           disabled={submitDisabled}
           loading={form.isSubmitting}
+          reason={form.isSubmitting ? undefined : barReason}
         />
       </form>
     );

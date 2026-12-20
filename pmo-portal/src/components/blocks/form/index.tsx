@@ -3,6 +3,8 @@ export { FieldError, FormErrorStrip, FormGrid, FormLine, FormPanel, FormReferenc
 export type { FieldErrorProps, FormErrorStripProps, FormGridProps, FormSectionProps } from './Frame';
 export { FormFooter } from './FormFooter';
 export type { FormFooterProps, FormFooterCustomProps } from './FormFooter';
+export { FormBar } from './FormBar';
+export type { FormBarProps } from './FormBar';
 export { useEntityForm } from './useEntityForm';
 export type {
   UseEntityForm,

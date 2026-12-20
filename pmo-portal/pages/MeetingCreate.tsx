@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
-import { FormFooter, FormGrid } from '@/src/components/blocks/form';
+import { FormBar, FormGrid } from '@/src/components/blocks/form';
 import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -143,7 +143,12 @@ const MeetingCreate: React.FC = () => {
 
   if (!may('create', 'meeting')) return <ListState variant="empty" title={tCreate('denied', 'You do not have permission to create meetings.')} />;
 
-  return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px] pb-16">
+  const submitBusy = form.isSubmitting || create.isPending;
+  const barReason = !title.value.trim()
+    ? tCreate('bar.enterTitle', 'Enter a meeting title first')
+    : undefined;
+
+  return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px] pb-24 sm:pb-16">
     {/* The in-content Back action also guards an unsaved draft on phone. */}
     <BackBar label={t('meetingDetail.backToMeetings', 'Meetings')} phoneOnly onBack={() => guardLeave(() => returnToList())} />
     <PageHeader title={t('meetings.form.newTitle', 'New meeting')} />
@@ -206,7 +211,14 @@ const MeetingCreate: React.FC = () => {
     </section>
     <section className="mb-4"><h2 className="mb-3 text-group font-semibold">{t('meetingDetail.minutes.title', 'Minutes')}</h2><Suspense fallback={<ListState variant="loading" rows={3} className="h-28 overflow-hidden" />}><MinutesEditor ref={editorRef} initialBlocks={[]} editable={!form.isSubmitting} tasksExternal onReady={onEditorReady} onChange={(blocks) => { setMinutes(blocks); setMinutesPending(true); }} onRequestAction={() => undefined} /></Suspense></section>
     {saveError && <p role="alert" className="mb-4 text-sm text-destructive-text">{tCreate('partialSaveFailed', 'Meeting saved, but some details were not saved. Save again to retry.')}</p>}
-    <FormFooter submitLabel={tCreate('save', 'Save meeting')} cancelLabel={tCreate('cancel', 'Cancel')} onCancel={() => guardLeave(() => returnToList())} disabled={form.isSubmitting || create.isPending} loading={form.isSubmitting} />
+    <FormBar
+      submitLabel={tCreate('save', 'Save meeting')}
+      cancelLabel={tCreate('cancel', 'Cancel')}
+      onCancel={() => guardLeave(() => returnToList())}
+      disabled={submitBusy || Boolean(barReason)}
+      loading={submitBusy}
+      reason={submitBusy ? undefined : barReason}
+    />
     <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }} onKeepEditing={() => setPendingLeave(null)} />
   </form>;
 };

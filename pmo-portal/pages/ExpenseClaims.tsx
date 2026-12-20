@@ -121,7 +121,7 @@ const ExpenseClaims: React.FC = () => {
           </Link>
         )
       }
-      headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenses.actions.requestAdvance', 'Request advance')}</Button>}
+      headerSecondaryActions={canCreate && <Button variant="outline" onClick={() => setFormKind('advance')}><Icon name="plus" />{t('expenseClaims:actions.requestAdvance', 'Request advance')}</Button>}
       summary={<AdvanceAgingCard />}
       searchConfig={{
         value: search,

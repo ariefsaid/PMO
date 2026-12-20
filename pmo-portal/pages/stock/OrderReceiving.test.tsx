@@ -12,14 +12,14 @@ import { pickOption } from '@/src/test/pickCombobox';
 import { tableCell } from '@/src/test/tableCell';
 
 const h = vi.hoisted(() => ({
-  purchaser: false, failed: false, flagged: false, requests: [] as ReceiptCount[],
+  purchaser: false, failed: false, flagged: false, viewOnly: false, requests: [] as ReceiptCount[],
   role: 'Engineer' as 'Engineer' | 'Admin',
   receive: vi.fn(), map: vi.fn(), approve: vi.fn(), reverse: vi.fn(), retry: vi.fn(), setEnabled: vi.fn(),
   searchOrders: vi.fn(), orderById: vi.fn(),
 }));
 vi.mock('@/src/hooks/useProjectIdentities', () => ({ useProjectIdentityById: () => ({ data: undefined }), useProjectIdentitiesByIds: () => ({ data: undefined }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' } }) }));
-vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.viewOnly ? 'Admin' : h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/lib/refusals', () => ({ useRefusalLine: () => (e: unknown) => e instanceof Error ? e.message : 'Failed' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-11-24' }) }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -49,13 +49,35 @@ async function mount(orderId = 'po') {
   return userEvent.setup();
 }
 beforeEach(() => {
-  vi.clearAllMocks(); h.flagged = false; h.purchaser = false; h.failed = false; h.requests = []; h.role = 'Engineer';
+  vi.clearAllMocks(); h.flagged = false; h.viewOnly = false; h.purchaser = false; h.failed = false; h.requests = []; h.role = 'Engineer';
   h.searchOrders.mockReset().mockResolvedValue({ rows: [{ id: 'po', number: 'PO-1', title: 'PO-1' }], hasMore: false });
   h.orderById.mockReset().mockResolvedValue({ id: 'po', number: 'PO-1', title: 'PO-1' });
   h.receive.mockResolvedValue({ id: 'count', status: 'posted', document_id: 'doc' }); h.map.mockResolvedValue(undefined); h.approve.mockResolvedValue(undefined);
   h.setEnabled.mockResolvedValue(undefined);
 });
 describe('receive against order workflow', () => {
+  it('shows a disabled bar with view-as guidance', async () => {
+    h.viewOnly = true;
+    await mount();
+    const bar = screen.getByTestId('form-bar');
+    const primary = within(bar).getByRole('button', { name: 'Record receipt' });
+    expect(primary).toBeDisabled();
+    expect(primary).toHaveAccessibleDescription(/view/i);
+  });
+  it('shows the next step in the bar before an order or warehouse is chosen', async () => {
+    await mount('');
+    const bar = screen.getByTestId('form-bar');
+    expect(within(bar).getByText('Choose an order first')).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Record receipt' })).toBeDisabled();
+    await pickOption(screen.getByLabelText('Purchase order'), /PO-1/);
+    expect(within(bar).getByText('Choose a warehouse first')).toBeInTheDocument();
+  });
+  it('shows the shared action bar', async () => {
+    await mount();
+    await pickOption(screen.getByLabelText('Warehouse'), /Warehouse A/);
+    expect(await screen.findByTestId('form-bar')).toBeInTheDocument();
+  });
+
   it('shows the title of a saved order outside the first page and keeps it named while searching', async () => {
     h.orderById.mockResolvedValue({ id: 'saved', number: 'PO-90', title: 'Roof materials' });
     const user = await mount('saved');
@@ -201,6 +223,14 @@ describe('receive against order workflow', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record receipt' }));
     expect(h.receive).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ item_id: 'line', quantity: '6', rejected: '1', reject_note: 'wet' }] }));
   });
+  it('keeps the action bar before recorded receipts', async () => {
+    h.requests = [{ id: 'r', receiver_id: 'me', warehouse_id: 'wh', date: '2026-11-24', lines: [{ item_id: 'line', quantity: '6' }], approved: false, document_id: 'doc', reversed: false }];
+    await mount();
+    const bar = screen.getByTestId('form-bar');
+    const receipts = screen.getByRole('region', { name: 'Receipts' });
+    expect(bar.compareDocumentPosition(receipts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('D4 a receipt on record shows what was rejected and why', async () => {
     h.requests = [{ id: 'r', receiver_id: 'me', warehouse_id: 'wh', date: '2026-11-24', lines: [{ item_id: 'line', quantity: '6', rejected: '1', reject_note: 'wet' }], approved: false, document_id: 'doc', reversed: false }];
     await mount();

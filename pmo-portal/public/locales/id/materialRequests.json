@@ -95,7 +95,7 @@
     "back": "Permintaan material",
     "blocked": {
       "crumb": "Permintaan baru",
-    "destination": "Pilih tujuan pengiriman material.",
+      "destination": "Pilih tujuan pengiriman material.",
       "generic": "Lengkapi kolom yang wajib diisi.",
       "item": "Pilih item di setiap baris.",
       "lines": "Perbaiki item yang bertanda di atas.",
@@ -104,7 +104,9 @@
       "neededBy": "Tanggal dibutuhkan belum diisi.",
       "noLocation": "Proyek ini belum punya lokasi pengiriman.",
       "plan": "Menunggu kuantitas rencana dimuat.",
+      "planFailed": "Kuantitas rencana belum termuat. Coba lagi di atas.",
       "project": "Pilih proyek terlebih dahulu.",
+      "quantity": "Isi jumlah di setiap baris.",
       "workOrder": "Pilih work order."
     },
     "chooseDestination": "Pilih lokasi",
@@ -343,7 +345,8 @@
     "minLeadDays": "Hari ke depan",
     "minLeadSaved": "Hari paling awal disimpan",
     "saveMinLead": "Simpan hari paling awal",
-    "signatureBlock": "Kolom tanda tangan"
+    "signatureBlock": "Kolom tanda tangan",
+    "restoreStandIn": "Batalkan pengakhiran"
   },
   "status": {
     "approved": "Disetujui",

@@ -1,65 +1,97 @@
-import { SelectableTile } from '@/src/components/blocks/SelectableTile';
-import React from 'react';
+import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { Badge } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
-import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
-import { ageInDays, urgencyOf } from '@/src/lib/selectors/approvalUrgency';
+import { cn } from '@/src/components/shadcn/cn';
+import { formatNumberWhole } from '@/src/lib/format';
+import { pageWindow } from '@/src/lib/ui/pageWindow';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
-import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition';
+import type { DecisionQueueItem } from './decisionQueueItems';
 
-/** The queue's discriminated row: which pane renders, and what the preview needs. */
-export type QueueItem =
-  | { key: string; kind: 'procurement'; row: ProcurementWithRefs }
-  | { key: string; kind: 'timesheets'; row: TimesheetAwaitingApproval };
-
-function sumHours(sheet: TimesheetAwaitingApproval): number {
-  return sheet.entries.reduce((sum, e) => sum + e.hours, 0);
+export interface DecisionQueueRowProps {
+  item: DecisionQueueItem;
+  selected: boolean;
+  onSelect: () => void;
+  emphasizeWait: boolean;
+  bulk?: BulkController;
+  procurementBulk?: ProcurementBulkController;
 }
 
-export function QueueButton({
+export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
   selected,
   onSelect,
   emphasizeWait,
   bulk,
   procurementBulk,
-}: {
-  item: QueueItem;
-  selected: boolean;
-  onSelect: () => void;
-  emphasizeWait: boolean;
-  bulk?: BulkController;
-  procurementBulk?: ProcurementBulkController;
-}) {
+}) => {
   const { t } = useTranslation();
-  if (item.kind === 'procurement') {
-    const row = item.row;
-    const canSelect = procurementBulk?.approvableIds.has(row.id) ?? false;
-    const waitingDays = ageInDays(row.created_at);
-    const overdue = emphasizeWait && urgencyOf(row.created_at) === 'overdue';
-    const rowButton = (
-      <SelectableTile fullWidth selected={selected} onClick={onSelect}>
-        <div className="min-w-0">
-          <div className="line-clamp-2 break-words text-sm font-medium" title={row.title}>{row.title}</div>
-          {/* Every row here is awaiting a decision, so no status pill repeats it; only the wait is shown. */}
-          {waitingDays > 0 && <div className="mt-1"><span className={overdue ? 'text-control font-medium text-destructive-text' : 'text-control text-muted-foreground'}>{t('procurement:approvalQueue.waitingDays', { count: waitingDays, defaultValue_one: '{{count}} day waiting', defaultValue_other: '{{count}} days waiting' })}</span></div>}
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-            <span>{row.requested_by?.full_name ?? t('approvals.unknownRequester', 'Unknown requester')}</span>
-            {/* The purchase's own number; a record without one shows none rather than an internal id. */}
-            {(row.code ?? row.pr_number) && <><span>·</span><span className="record-id">{row.code ?? row.pr_number}</span></>}
-          </div>
+  const overdue = emphasizeWait && item.urgency === 'overdue';
+  const ageText = item.ageDays === null
+    ? '—'
+    : item.ageDays === 0
+      ? t('approvalInbox:row.today', 'Today')
+      : t('approvalInbox:row.waitingDays', {
+          count: item.ageDays,
+          defaultValue_one: '{{count}} day',
+          defaultValue_other: '{{count}} days',
+        });
+
+  const requesterText = item.requester
+    ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
+  const metaParts = [
+    requesterText,
+    item.projectName && item.projectName !== requesterText ? item.projectName : null,
+  ].filter(Boolean);
+
+  const rowButton = (
+    <SelectableTile
+      fullWidth
+      selected={selected}
+      onClick={onSelect}
+      data-queue-key={item.key}
+      data-queue-kind={item.kind}
+    >
+      <div className="min-w-0">
+        <div className="line-clamp-2 break-words text-sm font-medium text-foreground" title={item.title}>
+          {item.title}
         </div>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-          <span className="min-w-0 break-words">{row.project?.name ?? t('approvals.noProjectLinked', 'No project linked')}</span>
-          <span className="ml-auto break-words text-right tabular text-foreground">{formatTableMoney(row.total_value, row.currency) ?? '—'}</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
+          <Badge data-testid="queue-row-kind">{item.kindLabel}</Badge>
+          {item.code && (
+            <span data-testid="queue-row-code" className="record-id">
+              {item.code}
+            </span>
+          )}
+          <span
+            data-testid="queue-row-age"
+            className={
+              overdue
+                ? 'ml-auto text-xs font-medium tabular-nums text-destructive-text'
+                : 'ml-auto text-xs tabular-nums text-muted-foreground'
+            }
+          >
+            {ageText}
+          </span>
         </div>
-      </SelectableTile>
-    );
-    return procurementBulk?.selecting && canSelect ? (
+      </div>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
+        <span data-testid="queue-row-requester" className="min-w-0 break-words">
+          {metaParts.length > 0 ? metaParts.join(' · ') : '—'}
+        </span>
+        <span data-testid="queue-row-amount" className="ml-auto shrink-0 break-words text-right tabular-nums text-foreground">
+          {item.amountLabel ?? '—'}
+        </span>
+      </div>
+    </SelectableTile>
+  );
+
+  if (item.payload.kind === 'procurement' && procurementBulk?.selecting && procurementBulk.approvableIds.has(item.payload.row.id)) {
+    const row = item.payload.row;
+    return (
       <div className="flex items-center gap-2">
         <Checkbox
           checked={procurementBulk.selected.has(row.id)}
@@ -69,111 +101,124 @@ export function QueueButton({
         />
         {rowButton}
       </div>
-    ) : rowButton;
+    );
   }
 
-  const row = item.row;
-  const canSelect = bulk?.approvableIds.has(row.id) ?? false;
-  const rowButton = (
-    <SelectableTile selected={selected} onClick={onSelect}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">
-            {row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown')}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground">
-            <span>{weekLabel(row.week_start_date, t)}</span>
-            <span>·</span>
-            <span>{row.entries[0]?.project?.name ?? t('approvals.noProjectLinked', 'No project linked')}</span>
-          </div>
-        </div>
-      </div>
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-control text-muted-foreground">
-        <span>
-          {row.entries.length}{' '}
-          {row.entries.length === 1
-            ? t('approvals.entryOne', 'entry')
-            : t('approvals.entryOther', 'entries')}
-        </span>
-        <span className="ml-auto text-right tabular text-foreground">{t('timesheets:hoursTotal', '{{count}} hours', { count: sumHours(row), formatted: formatNumberExact(sumHours(row)) })}</span>
-      </div>
-    </SelectableTile>
-  );
-  return bulk?.selecting && canSelect ? (
-    <div className="flex items-center gap-2">
-      <Checkbox checked={bulk.selected.has(row.id)} onChange={() => bulk.toggleSelected(row.id)} label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", { owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'), week: weekLabel(row.week_start_date, t) })} />
-      {rowButton}
-    </div>
-  ) : rowButton;
-}
-
-export function QueueGroup({
-  title,
-  count,
-  items,
-  selectedKey,
-  onSelect,
-  isPending,
-  isError,
-  onRetry,
-  emptyTitle,
-  bulk,
-  procurementBulk,
-  hideWhenEmpty = false,
-}: {
-  title: string;
-  count: number;
-  items: QueueItem[];
-  selectedKey: string | null;
-  onSelect: (key: string) => void;
-  isPending: boolean;
-  isError: boolean;
-  onRetry: () => void;
-  emptyTitle: string;
-  bulk?: BulkController;
-  procurementBulk?: ProcurementBulkController;
-  /** Another group already has rows: an empty group is left out instead of drawing its own box. */
-  hideWhenEmpty?: boolean;
-}) {
-  const { t } = useTranslation();
-  if (hideWhenEmpty && !isPending && !isError && items.length === 0) return null;
-  return (
-    <section>
-      <div className="mb-2 flex items-center justify-between gap-2 pr-3">
-        <h2 className="text-control font-semibold text-muted-foreground">
-          {title}
-        </h2>
-        <Badge>{count}</Badge>
-      </div>
-
-      {isPending ? (
-        <ListState variant="loading" rows={2} framed="compact" />
-      ) : isError ? (
-        <ListState
-          variant="error"
-          title={t('approvals.queue.loadError', "Couldn't load {{queue}}", {
-            queue: title.toLowerCase(),
+  if (item.payload.kind === 'timesheets' && bulk?.selecting && bulk.approvableIds.has(item.payload.row.id)) {
+    const row = item.payload.row;
+    return (
+      <div className="flex items-center gap-2">
+        <Checkbox
+          checked={bulk.selected.has(row.id)}
+          onChange={() => bulk.toggleSelected(row.id)}
+          label={t('approvals.bulk.rowSelect', "Select {{owner}}'s {{week}}", {
+            owner: row.owner?.full_name ?? t('approvals.unknownOwner', 'Unknown'),
+            week: weekLabel(row.week_start_date, t),
           })}
-          sub={t('approvals.queue.loadErrorSub', 'Try again to refresh this queue.')}
-          onRetry={onRetry}
         />
-      ) : items.length === 0 ? (
-        <p className="py-2 text-control text-muted-foreground">{emptyTitle}</p>
-      ) : (
-        <div className="space-y-1.5">
-          {items.map((item, index) => (
-            <QueueButton
-              key={item.key}
-              item={item}
-              selected={selectedKey === item.key}
-              onSelect={() => onSelect(item.key)}
-              emphasizeWait={index === 0}
-              bulk={bulk}
-              procurementBulk={procurementBulk}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
+        {rowButton}
+      </div>
+    );
+  }
+
+  return rowButton;
+};
+
+export interface QueuePaginationProps {
+  page: number;
+  pageCount: number;
+  from: number;
+  to: number;
+  total: number;
+  onPageChange: (page: number) => void;
 }
+
+export const QueuePagination: React.FC<QueuePaginationProps> = ({
+  page,
+  pageCount,
+  from,
+  to,
+  total,
+  onPageChange,
+}) => {
+  const { t } = useTranslation('approvalInbox');
+  const navRef = useRef<HTMLElement | null>(null);
+  if (total <= 0 || pageCount <= 1) return null;
+
+  const changePage = (nextPage: number, focusActiveAfter = false) => {
+    onPageChange(nextPage);
+    if (focusActiveAfter) {
+      requestAnimationFrame(() => {
+        navRef.current?.querySelector<HTMLButtonElement>('button[aria-current="page"]')?.focus();
+      });
+    }
+  };
+
+  return (
+    <div
+      data-testid="approvals-queue-pagination"
+      className="mt-3 flex flex-col gap-2 border-t border-border pt-3"
+    >
+      <p
+        role="status"
+        data-testid="approvals-queue-pagination-summary"
+        className="text-xs tabular-nums text-muted-foreground"
+      >
+        {t('pagination.showing', 'Showing {{from}} to {{to}} of {{total}}', {
+          from: formatNumberWhole(from),
+          to: formatNumberWhole(to),
+          total: formatNumberWhole(total),
+        })}
+      </p>
+      <nav
+        ref={navRef}
+        aria-label={t('pagination.label', 'Queue pages')}
+        className="flex flex-wrap items-center gap-1"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={page <= 1}
+          onClick={() => changePage(page - 1, page - 1 <= 1)}
+          className="min-h-11 px-2 sm:min-h-8"
+        >
+          {t('pagination.previous', 'Previous')}
+        </Button>
+        {pageWindow(page, pageCount, 1).map((entry, index) =>
+          entry === 'gap' ? (
+            <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-xs text-muted-foreground">
+              …
+            </span>
+          ) : (
+            <Button
+              key={entry}
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t('pagination.page', 'Page {{page}}', { page: entry })}
+              aria-current={entry === page ? 'page' : undefined}
+              onClick={() => changePage(entry)}
+              className={cn(
+                'min-h-11 min-w-11 px-2 tabular-nums sm:min-h-8 sm:min-w-8',
+                entry === page && 'bg-muted font-medium text-foreground',
+              )}
+            >
+              {entry}
+            </Button>
+          ),
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={page >= pageCount}
+          onClick={() => changePage(page + 1, page + 1 >= pageCount)}
+          className="min-h-11 px-2 sm:min-h-8"
+        >
+          {t('pagination.next', 'Next')}
+        </Button>
+      </nav>
+    </div>
+  );
+};

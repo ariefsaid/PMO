@@ -89,7 +89,9 @@ export const WaitsOnYou: React.FC<{
   const hold = useHeldFailure(errorProp, pendingProp);
   const { pending, failed: error } = hold;
   const retrying = retryingProp || hold.retrying;
-  const badge = queueComplete && count && count !== linkCount ? count : undefined;
+  // A missing source keeps the known count, shown as a lower bound; a final-looking total needs every source.
+  const badge = count && count !== linkCount ? count : undefined;
+  const badgeAtLeast = badge !== undefined && !queueComplete;
   const { t } = useTranslation('dashboard');
   // A failed cell carries its own failure and Retry, so the panel adds a second one only for a different failure.
   const cellFailed = rows.some((row) => row.failed);
@@ -105,17 +107,18 @@ export const WaitsOnYou: React.FC<{
   const work = rows.filter((row) => !isPersonalRow(row));
   const split = !band && !pending && !error && Boolean(lead) && (linkCount ?? 0) > 0 && work.length > 0;
   if (split) {
-    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, count: badge, decisions: linkCount as number, complete: queueComplete }} />;
+    return <WaitGroups {...{ title, testId, className, plain, actions, lead, work, personal, count: badge, atLeast: badgeAtLeast, decisions: linkCount as number, complete: queueComplete }} />;
+  }
+  // E11-REQ-03: nothing waits and nothing is still read: one calm line, no frame around it.
+  if (!pending && !error && rows.length === 0 && !lead) {
+    return <p data-testid={testId} className="text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>;
   }
   return (
     <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
-        {/* Title and badge never break inside; on a narrow card the badge drops whole under the title. */}
-        <span className="inline-flex flex-col items-start gap-y-1">
-          <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
-          {/* Every item waiting (each approval, each invoice in a row), so it says "in all"; the header link and the summary count approvals alone. */}
-          {badge ? <span data-testid="waits-count" className="inline-grid whitespace-nowrap min-w-6 place-items-start align-middle text-control font-medium leading-6 text-warning-foreground tabular">{t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })}</span> : null}
-        </span>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={badge !== undefined ? <WaitsCountBadge count={badge} atLeast={badgeAtLeast} label={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
+      >
+        <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
       </CardHead>
       <div className={cn('flex flex-1 flex-col px-[var(--panel-inset)] pb-1', (pending || error) && holdClass)}>
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} waiting={waiting} readKey={readKey} className={bandHold} section={sectionName} />
@@ -137,6 +140,21 @@ export const WaitsOnYou: React.FC<{
   );
 };
 
+/**
+ * The waiting total beside the title. Every contributing read finished: the exact count. A source is
+ * still missing: the known count as a lower bound ("4+"), never a hidden or final-looking figure.
+ */
+const WaitsCountBadge: React.FC<{ count: number; atLeast: boolean; label: React.ReactNode }> = ({ count, atLeast, label }) => {
+  const { t } = useTranslation('dashboard');
+  return (
+    <span data-testid="waits-count" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">
+      {atLeast
+        ? <><span aria-hidden>{count}+</span><span className="sr-only">{t('home.groupAtLeast', { count, defaultValue: 'at least {{count}}' })}</span></>
+        : label}
+    </span>
+  );
+};
+
 const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({ value, atLeast }) => {
   const { t } = useTranslation('dashboard');
   return (
@@ -155,23 +173,22 @@ const GroupCount: React.FC<{ value: number | undefined; atLeast: boolean }> = ({
  */
 const WaitGroups: React.FC<{
   title?: string; testId: string; className?: string; plain: boolean; actions?: React.ReactNode; lead: React.ReactNode;
-  work: WaitRow[]; personal: WaitRow[]; count?: number; decisions: number; complete: boolean;
-}> = ({ title, testId, className, plain, actions, lead, work, personal, count, decisions, complete }) => {
+  work: WaitRow[]; personal: WaitRow[]; count?: number; atLeast: boolean; decisions: number; complete: boolean;
+}> = ({ title, testId, className, plain, actions, lead, work, personal, count, atLeast, decisions, complete }) => {
   const { t } = useTranslation('dashboard');
   const followUp = work.every((row) => typeof row.count === 'number') ? work.reduce((sum, row) => sum + Number(row.count), 0) : undefined;
   const [tab, setTab] = React.useState<'decide' | 'follow'>('decide');
   const name = title ?? t('home.waits', 'Waits on you');
   const mine = personal.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
-  const total = complete && count !== undefined && followUp !== undefined ? count : undefined;
+  const total = count !== undefined && followUp !== undefined ? count : undefined;
   return (
     <Card data-testid={testId} aria-label={name} className={cn('flex flex-col', !plain && 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
-        <span className="inline-flex flex-col items-start gap-y-1">
-          <span className="whitespace-nowrap">{name}</span>
-          {total !== undefined ? <span data-testid="waits-count" className="whitespace-nowrap text-control font-medium leading-6 text-warning-foreground tabular">{t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })}</span> : null}
-        </span>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={total !== undefined ? <WaitsCountBadge count={total} atLeast={atLeast} label={t('home.queueEntries', { count: total, defaultValue_one: '{{count}} entry in total', defaultValue_other: '{{count}} entries in total' })} /> : null}
+      >
+        <span className="whitespace-nowrap">{name}</span>
       </CardHead>
-      <div className="flex flex-col px-[var(--panel-inset)] pb-2">
+      <div className="flex flex-col px-4 pb-2">
         <p data-testid="waits-breakdown" className="pb-1 text-control text-foreground tabular">
           {complete && followUp !== undefined
             ? (mine > 0
@@ -331,8 +348,9 @@ export const DashboardWaitsOnYou: React.FC<{
   // source cannot be treated as zero when the personal rows are added.
   const complete = tasksEnabled && !tasks.isPending && !taskError && !pending && !error
     && rows.every((row) => typeof row.count === 'number');
-  const total = count !== undefined && complete
-    ? taskRows.reduce((sum, row) => sum + row.count, count)
+  // The known total is a lower bound while any source is missing; the badge marks it so (E11-REQ-04).
+  const total = count !== undefined
+    ? taskRows.reduce((sum, row) => sum + row.count, 0) + count
     : undefined;
   const rowsWithTasks = [...taskRows, ...rows].map((row) => (overdueOnly && row.tone === 'warn' ? { ...row, tone: 'neutral' as const } : row));
   const taskWaiting = tasksEnabled && tasks.isPending && tasks.fetchStatus === 'fetching';

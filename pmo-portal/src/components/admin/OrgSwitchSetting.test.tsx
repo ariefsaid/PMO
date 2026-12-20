@@ -1,3 +1,5 @@
+const jobs = vi.hoisted(() => ({ trackJobStarted: vi.fn(), trackJobDone: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (original) => ({ ...await original<typeof import('@/src/lib/analytics')>(), ...jobs }));
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -21,6 +23,19 @@ const card = () => render(<OrgSwitchSetting setting="stockWoTransfers" label="Tr
 
 describe('OrgSwitchSetting (#2746)', () => {
   beforeEach(() => { canManage = true; state.data = false; mutate.mockReset(); mutateAsync.mockClear(); mutation.isError = false; mutation.error = null; });
+
+  it('measures a module change only when the staged value saves successfully', async () => {
+    jobs.trackJobStarted.mockClear(); jobs.trackJobDone.mockClear();
+    mutateAsync.mockRejectedValueOnce(new Error('refused'));
+    render(<SettingsSaveProvider><OrgSwitchSetting setting="managementViews" label="Management views" helper="Helper text" deferSave /><SettingsSaveAction /></SettingsSaveProvider>);
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/Some changes were not saved/);
+    expect(jobs.trackJobStarted.mock.calls).toEqual([['ADM-6']]);
+    expect(jobs.trackJobDone).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(jobs.trackJobDone.mock.calls).toEqual([['ADM-6']]));
+  });
 
   it('stages a page switch until Save and discards it on Reset', async () => {
     render(<SettingsSaveProvider><OrgSwitchSetting setting="stockWoTransfers" label="Transfer stock to work orders" helper="Helper text" deferSave /><SettingsSaveAction /></SettingsSaveProvider>);

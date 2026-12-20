@@ -407,10 +407,9 @@
     "noAccessDescription": "Saldo awal tersedia untuk peran Finance dan Admin."
   },
   "setupWorkflows": {
-    "title": "Alur kerja penyiapan",
-    "label": "Aktifkan alur kerja penyiapan",
     "help": "Izinkan impor perintah kerja dan tampilkan ringkasan saldo awal untuk organisasi ini.",
     "loading": "Memeriksa akses alur kerja penyiapan",
-    "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi."
+    "error": "Pengaturan ini tidak dapat dimuat atau disimpan. Coba lagi.",
+    "configure": "Atur di Administrasi"
   }
 }

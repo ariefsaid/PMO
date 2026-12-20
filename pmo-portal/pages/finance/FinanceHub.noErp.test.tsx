@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -130,7 +130,6 @@ afterEach(cleanup);
 describe('Finance hub Net profit tile with no accounting system (#2734)', () => {
   it('AC-NEF-006 links to Reports, says see management profit and loss, and has no Set up link', () => {
     renderHub(true);
-    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     expect(screen.getAllByText(/see management profit and loss/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/accounting disconnected/)).toBeNull();
     expect(screen.queryByRole('link', { name: /^Set up$/ })).toBeNull();
@@ -138,7 +137,6 @@ describe('Finance hub Net profit tile with no accounting system (#2734)', () => 
   });
   it('AC-NEF-006 an organisation with an accounting system keeps today\'s tile', () => {
     renderHub(false);
-    fireEvent.click(within(screen.getByTestId('figures-hidden')).getByRole('button', { name: 'Why' }));
     expect(screen.getAllByText(/accounting disconnected/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/see management profit and loss/)).toBeNull();
   });

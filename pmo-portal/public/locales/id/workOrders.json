@@ -9,6 +9,8 @@
   "back": "$t(common:terms.clientWorkOrder)",
   "listCount_one": "{{count}} perintah kerja",
   "listCount_other": "{{count}} perintah kerja",
+  "listCountFiltered_one": "{{matching}} dari {{total}} perintah kerja",
+  "listCountFiltered_other": "{{matching}} dari {{total}} perintah kerja",
   "errorTitle": "$t(common:terms.clientWorkOrder) ini tidak dapat dimuat",
   "notFound": "$t(common:terms.clientWorkOrder) tidak ditemukan",
   "notFoundSub": "$t(common:terms.clientWorkOrder) ini tidak ada, atau Anda tidak memiliki akses.",
@@ -501,6 +503,7 @@
     "empty": "Anda belum punya $t(common:terms.clientWorkOrder)",
     "error": "Gagal memuat daftar $t(common:terms.clientWorkOrder) Anda",
     "noMatch": "Tidak ada $t(common:terms.clientWorkOrder) yang cocok dengan pencarian Anda",
+    "clearAllFilters": "Hapus semua filter",
     "overdueCount": "Terlambat: {{count}}",
     "search": "Cari menurut nomor, judul, atau proyek",
     "seeAll": "Lihat semua",
@@ -520,9 +523,12 @@
       "cost": "Biaya langsung",
       "billed": "Ditagih",
       "end": "Selesai",
-      "costBasis": "Anggaran / kelebihan"
+      "costBasis": "Anggaran / kelebihan",
+      "budgetVariance": "Selisih anggaran",
+      "budget": "Anggaran"
     },
     "costOver": "Melebihi anggaran {{amount}}",
+    "costRemaining": "Sisa {{amount}}",
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
     "ofOrder": "dari {{amount}}",
@@ -541,11 +547,15 @@
     },
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",
+    "phoneSort": "Urutkan SPK",
+    "phoneWorstFirst": "Terlambat dulu",
+    "phoneUnsorted": "Urutan awal",
     "searchShort": "Cari",
     "workInHand": "Pekerjaan dalam tangan",
     "group": {
       "label": "Kelompokkan menurut"
-    }
+    },
+    "openFullPage": "Buka halaman penuh"
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",

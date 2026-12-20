@@ -95,7 +95,7 @@
     "back": "Material requests",
     "blocked": {
       "crumb": "New request",
-    "destination": "Choose where the material goes.",
+      "destination": "Choose where the material goes.",
       "generic": "Complete the required fields.",
       "item": "Choose an item on every line.",
       "lines": "Fix the items marked above.",
@@ -104,7 +104,9 @@
       "neededBy": "Needed-by date is missing.",
       "noLocation": "This project has no delivery location yet.",
       "plan": "Waiting for the planned quantities to load.",
+      "planFailed": "Planned quantities didn't load. Retry above.",
       "project": "Choose a project first.",
+      "quantity": "Enter a quantity on every line.",
       "workOrder": "Choose a work order."
     },
     "chooseDestination": "Choose a location",
@@ -343,7 +345,8 @@
     "minLeadDays": "Days ahead",
     "minLeadSaved": "Earliest day saved",
     "saveMinLead": "Save earliest day",
-    "signatureBlock": "Signature block"
+    "signatureBlock": "Signature block",
+    "restoreStandIn": "Undo end"
   },
   "status": {
     "approved": "Approved",

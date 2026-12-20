@@ -3,6 +3,7 @@ import { trend, funnel, NS } from './queryBuilders.mjs';
 import ai from './spec/ai.mjs';
 import errors from './spec/errors.mjs';
 import jobs from './spec/jobs.mjs';
+import jobCompletion from './spec/jobCompletion.mjs';
 import pushes from './spec/pushes.mjs';
 import usage from './spec/usage.mjs';
 import demo from './spec/demo.mjs';
@@ -131,4 +132,4 @@ const LEGACY_SPEC = [
   },
 ];
 
-export const SPEC = [...LEGACY_SPEC, ...ai, ...errors, ...jobs, ...pushes, ...usage, ...demo, ...feedback, ...capacity, ...slowOpens];
+export const SPEC = [...LEGACY_SPEC, ...ai, ...errors, ...jobs, ...jobCompletion, ...pushes, ...usage, ...demo, ...feedback, ...capacity, ...slowOpens];

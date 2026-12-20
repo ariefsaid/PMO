@@ -2,6 +2,7 @@
 // AC-WOD-008 (#2805) — a person running a contract of many work orders reaches the work-order level from the top of the
 // project page and from the work-order dashboard, sees each order's state (billed against its value, what is late), narrows
 // to what is late, and opens the work order. Goal oracle: the URL is /work-orders/<id> and the page names that work order.
+import { addBuilderFilter } from './support/filter-builder';
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, signIn } from './helpers';
@@ -66,11 +67,15 @@ test('AC-WOD-008 the work-order level is one click from the project header and f
 
     // From the dashboard: every work order, narrowed to what is late, then to this one.
     await page.goto('/work-orders');
-    await page.getByRole('tab', { name: 'Late' }).click();
+    await addBuilderFilter(page, 'Status', { option: 'Late' });
+    await expect(page).toHaveURL((url) => url.searchParams.get('status') === 'late');
     await page.getByRole('searchbox').fill(suffix);
     const row = page.getByRole('row', { name: new RegExp(number) });
     await expect(row.getByTestId('wo-missing-' + workOrderId)).toContainText('1 late');
-    await row.getByRole('link', { name: 'Open ' + number }).click();
+    await row.getByRole('button', { name: 'Open ' + number }).click();
+    const fullPage = page.getByRole('dialog').getByRole('link', { name: 'Open full page' });
+    await expect(fullPage).toHaveAttribute('href', `/work-orders/${workOrderId}`);
+    await fullPage.click();
 
     await expect(page).toHaveURL((url) => url.pathname === '/work-orders/' + workOrderId);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(number);

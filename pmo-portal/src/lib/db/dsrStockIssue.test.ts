@@ -15,7 +15,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: () => h.query } }));
 
-import { getDsrStockSettings, getDsrStockStatus, isFlaggedLine, listDsrStockFlags, setDsrStockSettings, setWorkOrderSiteLocation } from './dsrStockIssue';
+import { getDsrStockSettings, getDsrStockSettingsStrict, getDsrStockStatus, isFlaggedLine, listDsrStockFlags, setDsrStockSettings, setWorkOrderSiteLocation } from './dsrStockIssue';
 
 beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); h.update.mockClear(); });
 
@@ -27,6 +27,11 @@ describe('dsrStockIssue DAL', () => {
     expect(await getDsrStockSettings()).toEqual({ enabled: false, items: 'all' });
     h.queue.push({ data: { dsr_stock_issue: true, dsr_stock_issue_items: 'consumables' }, error: null });
     expect(await getDsrStockSettings()).toEqual({ enabled: true, items: 'consumables' });
+  });
+
+  it('the administration read reports failures instead of presenting off as stored data', async () => {
+    h.queue.push({ data: null, error: { message: 'read failed' } });
+    await expect(getDsrStockSettingsStrict()).rejects.toBeTruthy();
   });
 
   it('AC-DRS-020 the setting is written only through the Admin RPC', async () => {

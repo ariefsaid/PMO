@@ -304,6 +304,8 @@
       "noHoursByProject": "No hours to show by project this week."
     },
     "pm": {
+      "position": "Position",
+      "lists": "Lists",
       "title": "My dashboard",
       "subtitle": "Your {{count}} projects and what needs you",
       "subtitleLoading": "Your projects and what needs you",

@@ -1,14 +1,14 @@
+import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { FormActions } from '@/src/components/blocks/form/FormActions';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
@@ -105,6 +105,8 @@ const StockMovementForm: React.FC = () => {
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const submitting = useRef(false);
+  const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
   const [warehouseId, setWarehouseId] = useState('');
   const [toWarehouseId, setToWarehouseId] = useState('');
@@ -164,6 +166,40 @@ const StockMovementForm: React.FC = () => {
   const attributionProject = needsProject ? projectId : kind === 'transfer' && destination && ['site', 'yard', 'staging'].includes(destination.kind) ? destination.project_id : null;
   const offersAttribution = needsProject || kind === 'transfer';
   const heading = t(`kinds.${kind}`);
+
+  // E07: one docked bottom bar from the first paint for a receipt. The reason names the next
+  // missing step, in this order, and disables the primary only on EMPTY required fields — a
+  // format error never disables it, so a press still shows the inline field errors.
+  const receiveMissingStep = (): string | undefined => {
+    for (const l of lines) {
+      if (!l.itemId) return t('form.receiveBar.pickItem');
+      if (l.quantity.trim() === '') return t('form.receiveBar.enterQuantity');
+      if (!clientTag(l) && l.unitCost.trim() === '') return t('form.receiveBar.enterUnitCost');
+    }
+    return undefined;
+  };
+  const receiveReason = kind !== 'receive' || create.isPending
+    ? undefined
+    : viewOnly ? t('form.viewOnly')
+      : !warehouseId ? t('form.receiveBar.pickWarehouse')
+        : !canSubmit ? t('form.receiveBar.notKeeper')
+          : linesPending ? t('form.receiveBar.linesLoading')
+            : linesError ? t('form.receiveBar.linesFailed')
+              : receiveMissingStep();
+  const movementReason = viewOnly ? t('form.viewOnly')
+    : !warehouseId ? t('form.receiveBar.pickWarehouse')
+      : !canSubmit ? t('form.receiveBar.notKeeper')
+        : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
+          : needsProject && !projectId ? t('form.bar.pickProject')
+            : linesPending ? t('form.receiveBar.linesLoading')
+              : linesError ? t('form.receiveBar.linesFailed')
+                : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
+                  : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
+                    : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')
+                      : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
+  const receiveSubmitLabel = kind !== 'receive'
+    ? undefined
+    : receiveReason ? t('form.receiveBar.disabled') : t('form.receiveBar.submit', { count: lines.length });
 
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   function validate(): { input: StockDocumentInput | null; errors: Record<string, string> } {
@@ -227,9 +263,11 @@ const StockMovementForm: React.FC = () => {
   });
 
   async function submit(post = true) {
+    if (submitting.current) return;
     const { input, errors } = validate();
     setFieldErrors(errors);
     if (!input) return;
+    submitting.current = true;
     setSubmitError(null);
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
@@ -251,17 +289,22 @@ const StockMovementForm: React.FC = () => {
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
+      failedSnapshot.current = snapshot;
       setSubmitError(err);
       const s = parseRefusal(err);
       if (s?.code === 'STK_INSUFFICIENT') {
         const hit = lines.find((l) => { const c = l.itemId ? itemById.get(l.itemId)?.code : undefined; return c && s.text.includes(`${c} `); }) ?? lines[0];
         setFieldErrors({ [`qty${hit.key}`]: errorText(err) });
       }
+    } finally {
+      submitting.current = false;
     }
   }
 
   // A chosen line the server no longer lists as eligible (returned in full, cancelled, another project) blocks the save and says why.
   const staleSource = (id: string) => Boolean(id) && chosenSources.isSuccess && !chosenSources.isFetching && !chosenSources.isPlaceholderData && !(chosenSources.data ?? []).some((r) => r.id === id);
+  const receiptConnectionLost = kind === 'receive' && (isNoReplyError(submitError)
+    || (submitError instanceof Error && /^connection lost$/i.test(submitError.message)));
   const insufficient = parseRefusal(submitError)?.code === 'STK_INSUFFICIENT';
 
   return (
@@ -274,8 +317,22 @@ const StockMovementForm: React.FC = () => {
       {!headerPending && !headerError && usable.length === 0 && (
         <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />
       )}
+      {(headerPending || headerError || usable.length === 0) && <FormBar
+        submitLabel={kind === 'receive' ? t('form.receiveBar.disabled') : t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      />}
       {!headerPending && !headerError && usable.length > 0 && (
-        <form data-testid="stock-movement-form" onSubmit={(e) => { e.preventDefault(); if (linesSettled) askToPost(); }} noValidate className="space-y-4">
+        <form
+          data-testid="stock-movement-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (kind === 'receive') { if (canSubmit && linesSettled && !create.isPending && !receiveReason) askToPost(); }
+            else if (canSubmit && linesSettled && !create.isPending && !movementReason) askToPost();
+          }}
+          noValidate
+          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
+        >
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           <div data-testid="stock-movement-header">
           <FormSection legend={t('form.sections.where')}>
@@ -348,7 +405,8 @@ const StockMovementForm: React.FC = () => {
                       {kind === 'issue' && (
                         <WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} />
                       )}
-                      <TextField
+                      <NumberField
+                        suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
                         label={`${t('form.quantity')}${n}`}
                         required
                         inputMode="decimal"
@@ -368,7 +426,8 @@ const StockMovementForm: React.FC = () => {
                       )}
                       {kind === 'receive' && !clientTag(l) && (
                         <NumberField
-                          label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
+                          label={`${t('form.unitCost')}${n}`}
+                          helper={!canSeeCost ? t('form.unitCostBlindHelper') : undefined}
                           required
                           prefix={currency}
                           inputMode="decimal"
@@ -409,14 +468,26 @@ const StockMovementForm: React.FC = () => {
             </div>
           </FormSection>
 
-          {!insufficient && <FormErrorStrip>{submitError ? errorText(submitError) : null}</FormErrorStrip>}
+          {!insufficient && <FormErrorStrip
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
+              if (!canSubmit || !linesSettled || receiveReason) return;
+              // Only the original details have already been confirmed.
+              if (failedSnapshot.current !== snapshot) askToPost();
+              else void submit();
+            }}>{t('actions.retry')}</Button> : undefined}
+          >{submitError ? `${receiptConnectionLost ? t('form.receiveBar.connectionLost') : errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
-          {canSubmit ? (
-            <MobileActionBar dock="medium">
-              <FormActions submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!linesSettled} extraActions={kind === 'transfer' ? <Button variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
-            </MobileActionBar>
+          {kind === 'receive' ? (
+            <FormBar
+              submitLabel={receiveSubmitLabel ?? t('form.receiveBar.disabled')}
+              cancelLabel={t('actions.cancel')}
+              reason={receiveReason}
+              disabled={Boolean(receiveReason)}
+              loading={create.isPending}
+              onCancel={() => guardLeave(() => navigate('/stock/documents'))}
+            />
           ) : (
-            <p className="text-sm text-muted-foreground">{warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')}</p>
+            <FormBar submitLabel={t(`form.submit.${kind}`)} cancelLabel={t('actions.cancel')} onCancel={() => guardLeave(() => navigate('/stock/documents'))} loading={create.isPending} disabled={!canSubmit || !linesSettled || Boolean(movementReason)} reason={movementReason} extraActions={kind === 'transfer' && canSubmit ? <Button type="button" variant="outline" disabled={!linesSettled || create.isPending} onClick={() => void submit(false)}>{t('form.saveDraft')}</Button> : undefined} />
           )}
         </form>
       )}

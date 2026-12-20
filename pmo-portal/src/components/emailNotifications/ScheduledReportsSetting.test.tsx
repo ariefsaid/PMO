@@ -11,6 +11,8 @@ import i18next from 'i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
+import { MemoryRouter, Link } from 'react-router';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import en from '../../../public/locales/en/emailNotifications.json';
 import id from '../../../public/locales/id/emailNotifications.json';
@@ -166,14 +168,16 @@ describe('AC-SCH-011 scheduled reports in the email card', () => {
   });
 });
 
-const renderStandalone = (role: Role, builtInRole: string | null) =>
+const renderStandalone = (role: Role, builtInRole: string | null, shared = false, client?: QueryClient) =>
   render(
     <I18nextProvider i18n={i18n('en')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <QueryClientProvider client={client ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
         <AuthContext.Provider value={{ currentUser: { id: 'u-pcm', org_id: 'org-1', role, built_in_role: builtInRole } } as never}>
           <ImpersonationProvider realRole={role}>
             <ToastProvider>
-              <ScheduledReportsSetting standalone />
+              {client ? <MemoryRouter><SettingsSaveProvider administration>
+                <Link to="/administration/users">Users</Link><ScheduledReportsSetting standalone /><SettingsSaveAction />
+              </SettingsSaveProvider></MemoryRouter> : shared ? <SettingsSaveProvider><ScheduledReportsSetting standalone /><SettingsSaveAction /></SettingsSaveProvider> : <ScheduledReportsSetting standalone />}
             </ToastProvider>
           </ImpersonationProvider>
         </AuthContext.Provider>
@@ -251,5 +255,80 @@ describe('TC-PC-19 Project Control Manager scheduled reports', () => {
     await screen.findByText('Morning progress');
     expect(container.querySelector('[data-settings-section]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Scheduled reports' })).toBeInTheDocument();
+  });
+});
+
+describe('scheduled report section drafts', () => {
+  it('stages a switch, resets it, then retains a failed save for retry', async () => {
+    sched.setEnabled.mockRejectedValueOnce(new Error('failed'));
+    renderStandalone('Admin', null, true);
+    const toggle = await screen.findByRole('switch', { name: REPORT.name });
+    fireEvent.click(toggle);
+    expect(sched.setEnabled).not.toHaveBeenCalled();
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/Some changes were not saved/);
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sched.setEnabled).toHaveBeenCalledTimes(2));
+    expect(sched.setEnabled).toHaveBeenLastCalledWith('r1', false);
+  });
+  it('guards pending switch and archive through a failed list refresh and retry', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    sched.list.mockResolvedValue([REPORT, { ...REPORT, id: 'r2', name: 'Other report' }]);
+    renderStandalone('Admin', null, true, client);
+    fireEvent.click(await screen.findByRole('switch', { name: REPORT.name }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' })[1]);
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archive' }));
+    await screen.findByText('Will be archived when you save.');
+    sched.list.mockRejectedValueOnce(new Error('offline'));
+    await client.invalidateQueries({ queryKey: ['scheduledReports'] });
+    await screen.findByText('Scheduled reports could not be loaded.');
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay on this page' }));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    expect(screen.getByText('Will be archived when you save.')).toBeVisible();
+    expect(screen.getByRole('switch', { name: REPORT.name })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sched.archive).toHaveBeenCalledWith('r2'));
+    expect(sched.setEnabled).toHaveBeenCalledWith('r1', false);
+  });
+  it('retries only the unsuccessful schedule in a partial save', async () => {
+    const other = { ...REPORT, id: 'r2', name: 'Other report' };
+    sched.list.mockResolvedValue([REPORT, other]);
+    sched.setEnabled.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('failed'));
+    renderStandalone('Admin', null, true);
+    fireEvent.click(await screen.findByRole('switch', { name: REPORT.name }));
+    fireEvent.click(screen.getByRole('switch', { name: other.name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/Some changes were not saved/);
+    expect(screen.getByRole('switch', { name: other.name })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sched.setEnabled.mock.calls).toEqual([['r1', false], ['r2', false], ['r2', false]]));
+  });
+  it('leaves the report in place until a confirmed archive is saved', async () => {
+    renderStandalone('Admin', null, true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(sched.archive).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sched.archive).toHaveBeenCalledWith('r1'));
+  });
+  it('saves new reports only through the section, after validation', async () => {
+    renderStandalone('Admin', null, true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a scheduled report' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'New report' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Sari' }));
+    fireEvent.submit(screen.getByRole('form'));
+    expect(sched.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sched.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'New report', recipientUserIds: ['u1'] })));
   });
 });

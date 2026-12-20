@@ -95,6 +95,9 @@ const EquipmentAssetsPage: React.FC = () => {
       sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
       count={matchingTotal}
+      toolbarCount={filtering && !hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
+        ? t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: exactTotal ?? loaded.length })
+        : undefined}
       countLine={matchingTotal !== undefined ? t('equipment:assets.countLine', { count: matchingTotal, defaultValue_one: '{{count}} asset', defaultValue_other: '{{count}} assets' })
         : !isPending && !isError && hasNextPage && !partialMiss ? t('equipment:assets.loadedCount', { count: loaded.length, defaultValue: '{{count}} assets loaded, more available' }) : undefined}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => {
     from: [] as unknown[],
     select: [] as unknown[],
     eq: [] as unknown[],
+    neq: [] as unknown[],
     is: [] as unknown[],
     order: [] as unknown[],
     or: [] as unknown[],
@@ -30,6 +31,7 @@ const h = vi.hoisted(() => {
   };
   builder.select = chain('select');
   builder.eq = chain('eq');
+  builder.neq = chain('neq');
   builder.is = chain('is');
   builder.order = chain('order');
   builder.or = chain('or');
@@ -173,6 +175,14 @@ describe('#1991 listIncidents (full set for export, honours status + search)', (
 });
 
 describe('#1991 countIncidents (unfiltered total, head count, no row bodies)', () => {
+  it('counts all non-closed readable incidents without fetching a page', async () => {
+    h.result.value = { data: null, error: null, count: 1234 };
+    await expect(countIncidents({ open: true })).resolves.toBe(1234);
+    expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
+    expect(h.calls.neq).toContainEqual(['status', 'Closed']);
+    expect(h.calls.range).toEqual([]);
+    expect(JSON.stringify(h.calls)).not.toContain('org_id');
+  });
   it('reads an exact head count', async () => {
     h.result.value = { data: null, error: null, count: 7 };
     await expect(countIncidents()).resolves.toBe(7);

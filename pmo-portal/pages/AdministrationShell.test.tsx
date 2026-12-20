@@ -202,6 +202,14 @@ vi.mock('./admin/SpendApprovers', () => ({ default: () => <div id="spend-approve
 vi.mock('./admin/OrgWithholdingAccount', () => ({ default: () => <h2 id="withholding-account-heading" tabIndex={-1}>Receipt withholding</h2> }));
 vi.mock('./admin/OrgVendorTaxAccounts', () => ({ default: () => <h2 id="vendor-tax-accounts-heading" tabIndex={-1}>Supplier bill tax accounts</h2> }));
 vi.mock('./admin/OrgDownPaymentItem', () => ({ default: () => <h2 id="down-payment-item-heading" tabIndex={-1}>Down payments</h2> }));
+vi.mock('./admin/panels/SetupWorkflows', () => ({ default: () => <div data-testid="administration-panel-setup-workflows" /> }));
+vi.mock('./admin/panels/PurchaseTypes', () => ({ default: () => <div data-testid="administration-panel-purchase-types" /> }));
+vi.mock('./admin/panels/StockReceiving', () => ({ default: () => <div data-testid="administration-panel-stock-receiving" /> }));
+vi.mock('./admin/panels/PeopleSettings', () => ({ default: () => <div data-testid="administration-panel-leave-phone" /> }));
+vi.mock('./admin/panels/ClearanceSettings', () => ({ default: () => <div data-testid="administration-panel-site-clearance" /> }));
+vi.mock('./admin/panels/QuantityLimit', () => ({ default: () => <div data-testid="administration-panel-quantity-limit" /> }));
+vi.mock('./admin/panels/StockTransfers', () => ({ default: () => <div data-testid="administration-panel-stock-transfers" /> }));
+vi.mock('./admin/panels/MaterialRequests', () => ({ default: () => <div data-testid="administration-panel-material-requests" /> }));
 vi.mock('./admin/OrgProcurementGates', () => ({ default: () => <h2 id="procurement-gates-heading" tabIndex={-1}>Purchase rules</h2> }));
 vi.mock('./admin/BudgetAccountMap', () => ({ default: () => {
   panelMounts.accounting += 1;
@@ -494,7 +502,7 @@ describe('Administration route-backed shell', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
     expect(feedback).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.getByText('Organization integrations panel')).not.toBeVisible();
   });
 
@@ -503,7 +511,7 @@ describe('Administration route-backed shell', () => {
     async (path) => {
       renderShell(path);
 
-      expect(screen.getByRole('link', { name: 'Project setup' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('aria-current', 'page');
       // The Project setup panel is its own chunk (#3243): the deep link's target mounts after that import.
       await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'));
       expect(screen.getByTestId('location')).toHaveTextContent('/administration/projects#org-project-number-pattern');
@@ -541,7 +549,7 @@ describe('Administration route-backed shell', () => {
         '/administration/accounting#budget-account-map',
       ),
     );
-    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Costs and account mapping' })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByTestId('administration-panel-accounting')).toBeInTheDocument();
     expect(screen.getByText('Budget account map panel')).toBeInTheDocument();
   });
@@ -607,7 +615,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(within(nav).getByRole('link', {name: 'Document types'})).toBeVisible();
     for (const link of links) {
       // Native deep links: real href, keyboard-focusable (never tabindex=-1), never a button.
-      expect(link.getAttribute('href')).toMatch(/^\/administration\//);
+      expect(link.getAttribute('href')).toMatch(/^\//);
       expect(link.getAttribute('tabindex')).not.toBe('-1');
       // The active destination carries aria-current="page"; no other link does.
       const isActive = link.getAttribute('href') === '/administration/users';
@@ -630,23 +638,17 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      // #1126: listed by job: people and access, setup, connections, plan; then All settings.
-      '/administration/users',
-      '/administration/people',
-      '/administration/document-types',
-      '/administration/modules',
-      '/administration/accounting',
-      '/administration/projects',
-      '/administration/task-templates',
-      '/administration/terminology',
-      '/administration/document-categories',
-      '/administration/exchange-rates',
-      '/administration/cost-attribution',
-      '/administration/integrations',
-      '/administration/scheduled-reports',
-      '/administration/plan',
-      '/administration/credits',
-      '/administration/all-settings',
+      '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
+      '/administration/setup-workflows', '/administration/accounting', '/administration/accounting#accounting-tax',
+      '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
+      '/administration/accounting#accounting-posting', '/administration/exchange-rates',
+      '/administration/cost-attribution', '/finance/billing-plan', '/finance/billing-board',
+      '/administration/purchase-types', '/administration/material-requests', '/administration/stock-transfers', '/administration/stock-receiving',
+      '/administration/quantity-limit', '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
+      '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
+      '/administration/equipment-plan', '/administration/equipment-targets', '/administration/modules', '/administration/terminology',
+      '/administration/document-categories', '/administration/email-notifications', '/administration/integrations', '/administration/scheduled-reports',
+      '/administration/plan', '/administration/credits', '/administration/all-settings',
     ]);
 
     // Focus the first section link, then Tab to each subsequent destination.
@@ -659,6 +661,12 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[3]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[4]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(links[5]).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('link', { name: 'Work order import and opening balances' })).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveFocus();
     // Enter on the focused Accounting setup link navigates (a real route change).
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByTestId('administration-panel-accounting')).toBeInTheDocument());
@@ -729,7 +737,18 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'users', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'people', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
   { id: 'document-types', nav: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'], gate: ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer'] },
+  { id: 'email-notifications', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'integrations', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'setup-workflows', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'purchase-types', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'stock-receiving', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'stock-transfers', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'material-requests', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'leave-phone', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'site-clearance', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'quantity-limit', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'equipment-plan', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
+  { id: 'equipment-targets', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'modules', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'accounting', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'projects', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },

@@ -22,7 +22,7 @@ import { useStoredOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
-import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeLimit, useQuantityChangeMutations, useQuantityChangeRequests } from '@/src/hooks/useQuantityChanges';
+import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeMutations, useQuantityChangeRequests } from '@/src/hooks/useQuantityChanges';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -82,6 +82,11 @@ const QuantityChanges: React.FC = () => {
     <ListPage
       title={t('quantityChanges:title', 'Quantity change requests')}
       count={list.data && !list.data.hasMore ? page * QCR_PAGE_SIZE + list.data.rows.length : undefined}
+      toolbarCount={list.data && !list.data.hasMore && !list.isPending && !list.isError
+        ? page * QCR_PAGE_SIZE + list.data.rows.length === 1
+          ? t('ui:listPage.singleResult', '1 result')
+          : t('ui:listPage.searchResults', { count: page * QCR_PAGE_SIZE + list.data.rows.length, defaultValue: '{{count}} results' })
+        : undefined}
       countLine={list.data?.hasMore ? t('quantityChanges:list.loadedCount', { count: list.data.rows.length, defaultValue: '{{count}} requests loaded, more available' }) : undefined}
       primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
       // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
@@ -223,44 +228,12 @@ const QuantityChanges: React.FC = () => {
         )}
       </RecordSection>
 
-      {mayLimit && <LimitSection />}
+      {mayLimit && <Link to="/administration/quantity-limit" className="text-primary-text underline">{t('limit.title', 'Request limit')}</Link>}
       {mayLimit && <ApproverRolesSection />}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
       </div>
     </ListPage>
-  );
-};
-
-/** FR-QCR-021: the Admin sets the per-work-order limit; empty means none. The write is an Admin-only column grant. */
-const LimitSection: React.FC = () => {
-  const { t } = useTranslation('quantityChanges');
-  const { toast } = useToast();
-  const query = useQuantityChangeLimit();
-  const { setLimit } = useQuantityChangeMutations();
-  const [draft, setDraft] = useState<string | null>(null);
-  const value = draft ?? (query.data === null || query.data === undefined ? '' : String(query.data));
-  const invalid = value.trim() !== '' && !/^[1-9]\d{0,5}$/.test(value.trim());
-  const save = async () => {
-    if (invalid) return;
-    try {
-      await setLimit.mutateAsync(value.trim() === '' ? null : Number(value.trim()));
-      setDraft(null);
-      toast(t('limit.saved', 'Limit saved'), '', 'success');
-    } catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      toast(headline, detail, 'warning');
-    }
-  };
-  return (
-    <RecordSection title={t('limit.title', 'Request limit')} data-testid="qcr-limit">
-      <div className="flex flex-wrap items-end gap-3">
-        <TextField label={t('limit.label', 'Limit per work order')} inputMode="numeric" value={value} onChange={setDraft}
-          helper={t('limit.help', 'The most quantity change requests one work order may raise. Leave empty for no limit.')}
-          error={invalid ? t('limit.invalid', 'A whole number of 1 or more') : undefined} />
-        <Button variant="primary" onClick={() => void save()} loading={setLimit.isPending} disabled={invalid || draft === null}>{t('limit.save', 'Save limit')}</Button>
-      </div>
-    </RecordSection>
   );
 };
 

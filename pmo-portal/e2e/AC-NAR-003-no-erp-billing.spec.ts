@@ -130,11 +130,16 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await page.getByRole('navigation', { name: localized('Breadcrumb', 'Jejak navigasi') }).getByRole('link', { name: localized('Receivables', 'Piutang') }).click();
   await expect(page).toHaveURL(/\/finance\/receivables\?q=/);
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
+  await expect(page.getByTestId('list-page-count').filter({ hasText: /1 (?:of|dari) / })).toBeVisible();
 
-  // A second person — an Admin — approves it from the Approvals queue.
+  // A second person — an Admin — selects it from the unified Approvals queue and approves it in preview.
   await signIn(page, 'admin@acme.test');
-  await page.goto('/approvals');
-  const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda') });
+  await page.goto(`/approvals?scope=invoice&q=${encodeURIComponent(`${tag} Client`)}`);
+  const queueRow = page.getByTestId('approvals-queue-region').getByRole('button').filter({ hasText: `${tag} Client` });
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const preview = page.getByTestId('approvals-preview-region');
+  const queue = preview.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
   await expect(item).toBeVisible({ timeout: 15_000 });
   // I-1: the approver reads the invoice before approving it — project, customer, the line, who raised it, the total due.
@@ -146,7 +151,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(item).toContainText(/(?:Total due|Total tagihan)\s*\S*\s?1[.,]110[.,]000/i);
   await item.getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice') }).click();
-  await expect(item).toHaveCount(0, { timeout: 15_000 });
+  await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
   row = await invoiceRow(page);
   await expect(row.getByText(localizedExact('Unpaid', 'Belum dibayar'))).toBeVisible({ timeout: 15_000 });
   await expect(row).toContainText(/INV-\d{10}/);

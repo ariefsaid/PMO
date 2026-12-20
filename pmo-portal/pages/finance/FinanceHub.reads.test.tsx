@@ -1,7 +1,7 @@
 /** Read count (#3014 overnight round): what waits for the viewer comes from the ONE home snapshot read, never ten list reads. */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -74,4 +74,15 @@ describe('Finance page reads', () => {
     expect(readLog).not.toContain('rpc:my_home_needs');
     for (const list of WAITING_LISTS) expect(readLog, list).not.toContain(list);
   });
+  it.each(['Admin', 'Finance'])('%s sees no setup card, and only Admin gets the Administration link', async (as) => {
+    open(as);
+    await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
+    expect(screen.queryByRole('region', { name: 'Setup workflows' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Enable setup workflows' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Work order import and opening balances' })).toBeNull();
+    const link = screen.queryByRole('link', { name: 'Set up in Administration' });
+    if (as === 'Admin') expect(link).toHaveAttribute('href', '/administration/setup-workflows');
+    else expect(link).toBeNull();
+  });
+
 });

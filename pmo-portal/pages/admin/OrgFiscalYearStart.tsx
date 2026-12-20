@@ -1,3 +1,4 @@
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +50,7 @@ const OrgFiscalYearStart: React.FC = () => {
     ...monthNames.map((name, index) => ({ value: String(index + 1), label: name })),
   ];
 
+  const section = React.useContext(SettingsSaveContext);
   const mutation = useMutation({
     mutationFn: (month: number | null) => repositories.orgSettings.setFiscalYearStartMonth(month),
     onSuccess: async () => {
@@ -59,13 +61,24 @@ const OrgFiscalYearStart: React.FC = () => {
         qc.invalidateQueries({ queryKey: ['budget-project-calendar'] }),
         qc.invalidateQueries({ queryKey: ['budget-comparison'] }),
       ]);
-      toast(t('admin.fiscalYear.saved', 'Fiscal year saved'), undefined, 'success');
+      if (!section) toast(t('admin.fiscalYear.saved', 'Fiscal year saved'), undefined, 'success');
     },
     onError: (err) => {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
     },
   });
+
+  const changed = value !== saved;
+  useSettingsSaveEntry(canManage && query.data?.source === 'pmo' ? {
+    dirty: changed,
+    busy: mutation.isPending,
+    reset: () => { setDraft(null); setError(undefined); },
+    save: () => {
+      setError(undefined);
+      return mutation.mutateAsync(value === '' ? null : Number(value));
+    },
+  } : null);
 
   const heading = t('admin.fiscalYear.title', 'Fiscal year');
   const monthLabel = query.data?.startMonth ? monthNames[query.data.startMonth - 1] : t('admin.fiscalYear.notSet', 'Not set');
@@ -91,6 +104,7 @@ const OrgFiscalYearStart: React.FC = () => {
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
+              if (section) return;
               setError(undefined);
               mutation.mutate(value === '' ? null : Number(value));
             }}
@@ -101,13 +115,14 @@ const OrgFiscalYearStart: React.FC = () => {
               value={value}
               onChange={(next) => { setDraft(next); setError(undefined); }}
               options={options}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || section?.saving}
               helper={t('admin.fiscalYear.helper', 'PMO places each payment in a fiscal year by its date, and the Budget tab shows spending per year. Changing the month re-sorts every past payment.')}
             />
             {error && <FieldError>{error}</FieldError>}
-            <Button type="submit" variant="primary" disabled={mutation.isPending || value === saved}>
+            {section && changed && <p className="text-control text-muted-foreground">{t('pageSave.changed', 'Changed')}</p>}
+            {!section && <Button type="submit" variant="primary" disabled={mutation.isPending || value === saved}>
               {t('admin.fiscalYear.save', 'Save fiscal year')}
-            </Button>
+            </Button>}
           </form>
         ) : (
           <p className="text-control">

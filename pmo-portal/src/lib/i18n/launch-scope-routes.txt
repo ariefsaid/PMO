@@ -87,7 +87,7 @@
 
 # ── Daily manager action. An untranslated approve/reject is the highest-consequence English
 #    left on screen.
-/approvals                     pages/Approvals.tsx pages/approvals/ExpenseClaimApprovalSection.tsx pages/approvals/SalesInvoiceApprovalSection.tsx pages/approvals/SalesInvoiceApprovalRow.tsx src/lib/revenue/nativeRevenueErrors.ts
+/approvals                     pages/Approvals.tsx pages/approvals/ApprovalKindChips.tsx pages/approvals/ApprovalQueue.tsx pages/approvals/decisionQueueItems.ts pages/approvals/ExpenseClaimApprovalSection.tsx pages/approvals/SalesInvoiceApprovalSection.tsx pages/approvals/SalesInvoiceApprovalRow.tsx src/lib/revenue/nativeRevenueErrors.ts
 
 # ── Delivery spend register, worked daily by PM/procurement alongside the project. The record
 #    and its deep-linkable panels are the same component — excluding the `:tab` route would

@@ -169,7 +169,9 @@
     "projectMissing": "Proyek tidak ada dalam daftar",
     "projectUnavailable": "Proyek terpilih (nama tidak tersedia)",
     "projectLoading": "Memuat proyek…",
-    "retry": "Coba lagi"
+    "retry": "Coba lagi",
+    "openIncidents": "Insiden terbuka",
+    "incidentsUnavailable": "Tidak dapat memuat insiden terbuka"
   },
   "toast": {
     "corrected": "Koreksi dimulai",

@@ -16,7 +16,7 @@ import { matchesApprovalSearch } from './approvalSearch';
 /** "Site cash awaiting you" on /approvals (FR-IMP-073): Submitted plans the viewer may decide and replenishments they may
  *  approve or pay. Decisions happen on the float page. Out-of-plan claims already appear in the expense section.
  *  Hidden when none; a failed read shows an error, never a false empty inbox. */
-export const ImprestApprovalSection: React.FC = () => {
+export const ImprestApprovalSection: React.FC<{ selectedItemKey?: string }> = ({ selectedItemKey }) => {
   const { t } = useTranslation();
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
@@ -36,7 +36,9 @@ export const ImprestApprovalSection: React.FC = () => {
         kind: r.status === 'Approved' ? t('imprest:approvals.toPay', 'Top-up to pay') : t('imprest:approvals.toApprove', 'Top-up to approve') }));
     return [...plans, ...reps];
   }, [data, userId, realRole, t, builtInRoleKey]);
-  const visibleRows = useMemo(() => rows.filter((row) => matchesApprovalSearch(search, row.label, row.project, row.kind)), [rows, search]);
+  const visibleRows = useMemo(() => rows.filter((row) => (
+    selectedItemKey ? row.key === selectedItemKey : matchesApprovalSearch(search, row.label, row.project, row.kind)
+  )), [rows, search, selectedItemKey]);
   const rowIds = useMemo(() => visibleRows.map((r) => r.key), [visibleRows]);
   const returnState = useRowReturnState();
   const { panelRef, remember } = useRowReturn({ scope: 'imprest', rowIds, ready: !isPending && !isError });

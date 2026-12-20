@@ -39,10 +39,14 @@ test('JOB-PM-7 the delivery record names who confirms it, Finance confirms it fr
     commit;`);
 
   await signIn(page, 'finance@acme.test');
-  // JOB-PM-7 (waiting half): Finance discovers the waiting client acceptance in the shared inbox — the same list the
-  // home, badge and Finance page count — and its row opens this exact work order (never the acceptance id).
-  await page.goto('/approvals');
-  const waitingSection = page.getByTestId('approvals-waiting-work_order_acceptance');
+  // JOB-PM-7 (waiting half): Finance discovers the waiting client acceptance in the unified approvals queue — the same
+  // list the home, badge and Finance page count — selects its row, and opens this exact work order (never the acceptance id).
+  await page.goto(`/approvals?scope=work_order_acceptance&q=${encodeURIComponent(fx.workOrderId)}`);
+  const queue = page.getByTestId('approvals-queue-region');
+  const queueRow = queue.locator('button[data-queue-kind="work_order_acceptance"]').first();
+  await expect(queueRow).toBeVisible({ timeout: 15_000 });
+  await queueRow.click();
+  const waitingSection = page.getByTestId('approvals-preview-region').getByTestId('approvals-waiting-work_order_acceptance');
   await expect(waitingSection).toBeVisible();
   await expect(waitingSection).toContainText(/Client acceptances to confirm \(|BAST klien untuk dikonfirmasi \(/);
   const waitingLink = waitingSection.locator(`a[href="/work-orders/${fx.workOrderId}"]`);
@@ -58,8 +62,10 @@ test('JOB-PM-7 the delivery record names who confirms it, Finance confirms it fr
   await page.getByRole('dialog').getByRole('button', { name: /Confirm BAST|Konfirmasi BAST/ }).click();
   await expect(row).toContainText(/Confirmed|Dikonfirmasi/, { timeout: 15_000 });
 
-  // Confirmed: the shared waiting item is gone from the inbox (the cache is invalidated, no stale zero row).
-  await page.goto('/approvals');
+  // Confirmed: the shared waiting item is gone from the unified queue (the cache is invalidated, no stale zero row).
+  await page.goto(`/approvals?scope=work_order_acceptance&q=${encodeURIComponent(fx.workOrderId)}`);
+  await expect(page.getByTestId('approvals-queue-region').or(page.getByTestId('approvals-caught-up'))).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('approvals-queue-region').locator('button[data-queue-kind="work_order_acceptance"]')).toHaveCount(0);
   await expect(page.locator(`a[href="/work-orders/${fx.workOrderId}"]`)).toHaveCount(0);
 
   // Starting from the confirmed BAST carries its work order and accepted quantity into the claim.

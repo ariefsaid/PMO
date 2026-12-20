@@ -22,6 +22,8 @@ import {
   validateProjectNumberPattern,
 } from '@/src/lib/projectNumberPattern';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { FieldError } from '@/src/components/blocks/form';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 
 const SYSTEM_DEFAULT = 'PRJ-{YY}-{SEQ4}';
@@ -29,9 +31,20 @@ const SYSTEM_DEFAULT = 'PRJ-{YY}-{SEQ4}';
 /** The token as the pattern writes it (`{SEQ4}`), so the sentence and the field use one notation. */
 const braceToken = (token?: string): string => (token ? '{' + token + '}' : '');
 
+
+function StandaloneGuard({ dirty, reset }: { dirty: boolean; reset: () => void }) {
+  const { t } = useTranslation();
+  const [pending, setPending] = useState<{ leave: () => void; stay: () => void } | null>(null);
+  const hold = useCallback((leave: () => void, stay: () => void) => setPending({ leave, stay }), []);
+  const guard = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: hold });
+  return <><Button type="button" variant="ghost" onClick={() => guard(reset)}>{t('entityForm.cancel', 'Cancel')}</Button><UnsavedChangesDialog open={pending !== null} onDiscard={() => { const next = pending; setPending(null); next?.leave(); }} onKeepEditing={() => { const next = pending; setPending(null); next?.stay(); }} /></>;
+}
+
 /** Admin control for the org-wide PMO-owned project-number display pattern. */
 const OrgProjectNumberPattern: React.FC = () => {
   const { t } = useTranslation();
+  const saveContext = React.useContext(SettingsSaveContext);
+  const pageSaving = saveContext?.saving ?? false;
   const may = usePermission();
   const canManage = may('manage', 'orgProjectNumbering');
   const { toast } = useToast();
@@ -48,7 +61,6 @@ const OrgProjectNumberPattern: React.FC = () => {
   const savedPatternRef = useRef(savedPattern);
   savedPatternRef.current = savedPattern;
   const initializedPattern = useRef(false);
-  const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const current = data ?? SYSTEM_DEFAULT;
   const loadFailed = isError && data === undefined;
   const validation = validateProjectNumberPattern(draft);
@@ -89,8 +101,6 @@ const OrgProjectNumberPattern: React.FC = () => {
   }, [data, isSuccess]);
 
   const dirty = data !== undefined && draft !== savedPattern;
-  const holdLeave = useCallback((leave: () => void, stay: () => void) => setPendingLeave({ leave, stay }), []);
-  const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: holdLeave });
 
   const mutation = useMutation({
     mutationFn: (value: string | null) => repositories.orgSettings.setProjectNumberPattern(value),
@@ -103,7 +113,7 @@ const OrgProjectNumberPattern: React.FC = () => {
       await mutation.mutateAsync(draft === SYSTEM_DEFAULT ? null : draft);
       safeTrack(() => trackJobDone('ADM-5'));
       setSavedPattern(draft);
-      toast(
+      if (!saveContext) toast(
         t('admin.projectNumberPattern.toast.saved', 'Project number pattern updated'),
         t('admin.projectNumberPattern.toast.detail', 'New project numbers will use this pattern. Existing project numbers are unchanged.'),
         'success',
@@ -111,8 +121,10 @@ const OrgProjectNumberPattern: React.FC = () => {
     } catch (error) {
       const { headline, detail } = classifyMutationError(error);
       toast(headline, detail, 'warning');
+      throw error;
     }
   };
+  const pageSave = useSettingsSaveEntry(canManage && data !== undefined ? { dirty, invalid: !validation.valid, busy: mutation.isPending, reset: () => { setDraft(savedPattern); mutation.reset(); }, save } : null);
 
   return (
     <section id="org-project-number-pattern" tabIndex={-1} className="grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-label={t('admin.projectNumberPattern.title', 'Project number pattern')}>
@@ -152,8 +164,10 @@ const OrgProjectNumberPattern: React.FC = () => {
               error={issueText}
               helper={t('admin.projectNumberPattern.example', 'Example: PRE-{CLIENT}-{YY}-{SEQ4}')}
               code
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || pageSaving}
             />
+            {pageSave && dirty && <p className="text-control text-muted-foreground">{t('administration:pageSave.changed', 'Changed')}</p>}
+            {mutation.isError && <FieldError>{classifyMutationError(mutation.error).detail || classifyMutationError(mutation.error).headline}</FieldError>}
             {validation.valid && (previewYear === null ? (
               <div className="space-y-2 text-control text-muted-foreground" role="status">
                 {timezoneReadPending ? (
@@ -176,9 +190,9 @@ const OrgProjectNumberPattern: React.FC = () => {
                 </span>
               </p>
             ))}
-            <Button
+            {!pageSave && <><Button
               type="button"
-              onClick={() => void save()}
+              onClick={() => void save().catch(() => undefined)}
               disabled={!validation.valid || draft === current}
               loading={mutation.isPending}
             >
@@ -186,9 +200,7 @@ const OrgProjectNumberPattern: React.FC = () => {
                 ? t('admin.projectNumberPattern.saving', 'Saving…')
                 : t('admin.projectNumberPattern.save', 'Save pattern')}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => guardLeave(() => setDraft(savedPattern))}>
-              {t('entityForm.cancel', 'Cancel')}
-            </Button>
+            <StandaloneGuard dirty={dirty} reset={() => setDraft(savedPattern)} /></>}
           </div>
         ) : (
           <p data-testid="org-project-number-pattern-readonly" className="text-sm">
@@ -199,11 +211,6 @@ const OrgProjectNumberPattern: React.FC = () => {
           </p>
         )}
       </div>
-      <UnsavedChangesDialog
-        open={pendingLeave !== null}
-        onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); pending?.leave(); }}
-        onKeepEditing={() => { const pending = pendingLeave; setPendingLeave(null); pending?.stay(); }}
-      />
     </section>
   );
 };

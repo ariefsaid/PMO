@@ -1,8 +1,8 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 
@@ -41,6 +41,10 @@ const { state, healthState, moneyState } = vi.hoisted(() => ({
   healthState: { data: undefined as Record<string, unknown> | undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() },
   moneyState: { data: {} as Record<string, unknown>, isPending: false, isError: false, refetch: vi.fn() },
 }));
+
+const exportSpy = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exportSpy, busy: false }) }));
+vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
 
 vi.mock('@/src/hooks/useProjectListHealth', () => ({
   useProjectListHealth: () => healthState,
@@ -82,10 +86,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const LocationProbe = () => <output data-testid="location">{useLocation().pathname}</output>;
+
 function renderProjects(route = '/projects?view=table') {
   return render(
     <MemoryRouter initialEntries={[route]}>
       <ToastProvider>
+        <LocationProbe />
         <Projects />
       </ToastProvider>
     </MemoryRouter>,
@@ -93,6 +100,18 @@ function renderProjects(route = '/projects?view=table') {
 }
 
 describe('Projects on assembled ListPage block (#3278)', () => {
+  it('exports the filtered projects and opens the selected record', async () => {
+    exportSpy.mockClear();
+    const user = userEvent.setup();
+    renderProjects();
+    await user.type(screen.getByRole('searchbox', { name: /search projects/i }), 'Zulu');
+    await user.click(screen.getByRole('button', { name: /export and import/i }));
+    await user.click(await screen.findByRole('button', { name: /^export$/i }, { timeout: 10000 }));
+    await waitFor(() => expect(exportSpy).toHaveBeenCalledOnce());
+    expect((exportSpy.mock.calls[0] as unknown as [ProjectWithRefs[]])[0].map((p) => p.id)).toEqual(['p1']);
+    await user.click(screen.getByRole('link', { name: 'Zulu Pipeline' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/projects/p1');
+  });
   it('shows project rows while health is in flight, with individual pending cells that resolve in place', () => {
     Object.assign(healthState, { isPending: true, fetchStatus: 'fetching' });
     const { rerender } = renderProjects();
@@ -109,7 +128,7 @@ describe('Projects on assembled ListPage block (#3278)', () => {
       p2: { currency: 'USD', budgetCurrency: 'USD', atRisk: false, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: true, hasDelivery: false },
     } });
     Object.assign(moneyState, { data: { p1: { hasActiveBudget: true, activeBudgetAmount: '1000', activeBudgetCurrency: 'USD', actuals: { currency: 'USD', total: '950', complete: true, categories: [], excludesRestrictedRows: false }, budgetPosition: { currency: 'USD', budgetCurrency: 'USD', activeBudgetAmount: '1000', spent: '950', usedPercent: '95', atRisk: true } } } });
-    rerender(<MemoryRouter initialEntries={['/projects?view=table']}><ToastProvider><Projects /></ToastProvider></MemoryRouter>);
+    rerender(<MemoryRouter initialEntries={['/projects?view=table']}><ToastProvider><LocationProbe /><Projects /></ToastProvider></MemoryRouter>);
     expect(within(table).getByText('Zulu Pipeline')).toBeInTheDocument();
     expect(within(table).getByText('Alpha Terminal')).toBeInTheDocument();
     expect(within(row).queryByLabelText(/loading/i)).not.toBeInTheDocument();
@@ -133,10 +152,17 @@ describe('Projects on assembled ListPage block (#3278)', () => {
 
     // Header has count, layout switch, Export & import, and primary action
     const header = screen.getByTestId('list-page-header');
-    expect(within(header).getByTestId('list-page-count')).toHaveTextContent('2');
+    expect(within(screen.getByTestId('projects-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('2 projects');
+    expect(within(header).queryByTestId('list-page-count')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('projects-toolbar-row')).getByRole('tablist', { name: /status filter/i })).toBeInTheDocument();
     expect(within(screen.getByTestId('list-page-toolbar')).getByRole('tablist', { name: /projects view/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /new project/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Ongoing' }));
+    expect(within(screen.getByTestId('projects-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1 of 2 projects');
+    expect(screen.queryByText('Alpha Terminal')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'All' }));
 
     const getProjectOrder = () =>
       screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('link')[0].textContent);

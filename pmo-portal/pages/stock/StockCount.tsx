@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
-import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
+import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
@@ -233,8 +233,33 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   // FR-STK-062: a count whose every line is known and zero may be posted by its author; anything else goes to another person.
   const hasDifference = kind === 'count' && variances.some((v) => v !== undefined && v !== '0');
   const selfPostable = kind === 'count' && variances.every((v) => v === '0');
+  // A nonempty malformed count still submits to inline validation; only a valid variance
+  // requires another person to post, and submit validates before any write.
+  const countHasFormatError = kind === 'count' && lines.some((line) => {
+    const count = normalizeDecimal(line.counted);
+    const item = line.itemId ? itemById.get(line.itemId) : undefined;
+    return Boolean(line.itemId && line.counted.trim()) && (!COUNTED.test(count)
+      || (item && wholeByUnit.get(item.unit_id) && !isWholeQuantity(count)));
+  });
+  const canTryCountPost = selfPostable || countHasFormatError;
   const busy = m.create.isPending || m.saveDraft.isPending || m.post.isPending;
   const heading = draft ? draft.number : t(`kinds.${kind}`);
+  const countMissingReason = viewOnly ? t('form.viewOnly')
+    : !warehouseId ? t('form.receiveBar.pickWarehouse')
+    : !canAuthor ? t('form.receiveBar.notKeeper')
+      : linesPending ? t('form.receiveBar.linesLoading')
+        : linesError ? t('form.receiveBar.linesFailed')
+          : onHand.isError ? t('form.bar.retryDetails')
+            : !onHand.data && onHand.isPending ? t('form.bar.loadDetails')
+              : (kind === 'adjustment' || (hasDifference && !countHasFormatError)) && !reason.trim() ? t('form.bar.enterReason')
+            : lines.map((line) => !line.itemId ? t('form.receiveBar.pickItem')
+              : kind === 'count' && !line.counted.trim() ? t('form.bar.enterCount')
+                : kind !== 'count' && !line.quantity.trim() ? t('form.receiveBar.enterQuantity')
+                  : systemOf(line.itemId) === '0' && !line.unitCost.trim() && !line.costOnFile
+                    && (kind === 'count' ? COUNTED.test(normalizeDecimal(line.counted)) && /[1-9]/.test(normalizeDecimal(line.counted)) : line.direction === 'in')
+                    ? t('form.receiveBar.enterUnitCost') : undefined).find(Boolean);
+  const countBarReason = countMissingReason ?? (!canTryCountPost ? t('count.anotherPerson') : undefined);
+
 
   const setLine = useCallback((key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))), []);
   const removeLine = useCallback((key: number) => setLines((ls) => ls.filter((x) => x.key !== key)), []);
@@ -336,8 +361,13 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       {headerPending && <ListState variant="loading" rows={4} framed frameTestId="stock-header-region" />}
       {!headerPending && headerError && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={retryHeader} />}
       {!headerPending && !headerError && usable.length === 0 && <ListState variant="empty" icon="folder" title={t('form.noWarehouse.title')} sub={t('form.noWarehouse.sub')} />}
+      {(headerPending || headerError || usable.length === 0) && <FormBar
+        submitLabel={t(kind === 'count' ? 'count.post' : 'count.saveDraft')} cancelLabel={t('actions.cancel')}
+        onCancel={() => guardLeave(() => navigate('/stock/documents'))} onSubmit={() => {}} disabled
+        reason={viewOnly ? t('form.viewOnly') : headerPending ? t('form.bar.loadDetails') : headerError ? t('form.bar.retryDetails') : t('form.noWarehouse.sub')}
+      />}
       {!headerPending && !headerError && usable.length > 0 && (
-        <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (linesSettled) void submit(selfPostable); }} noValidate className="space-y-4">
+        <form data-testid="stock-count-form" onSubmit={(e) => { e.preventDefault(); if (canAuthor && linesSettled && (kind !== 'count' || (canTryCountPost && !countMissingReason))) void submit(kind === 'count'); }} noValidate className="space-y-4">
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           {kind === 'count' && <StatusNotice tone="plain" density="inset" flow role="note" data-testid="stock-count-who-posts">{t('count.whoPosts')}</StatusNotice>}
           <div data-testid="stock-count-header">
@@ -435,20 +465,16 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
 
           <StockError error={submitError} />
 
-          {canAuthor ? (
-            <MobileActionBar dock="medium">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {!selfPostable && <p className="mr-auto text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
-                <Button type="button" variant="ghost" onClick={() => guardLeave(() => navigate('/stock/documents'))}>{t('actions.cancel')}</Button>
-                <Button type={selfPostable ? 'button' : 'submit'} variant={selfPostable ? 'outline' : 'primary'} disabled={!linesSettled} loading={busy && !selfPostable} onClick={selfPostable ? () => void submit(false) : undefined}>
-                  {t('count.saveDraft')}
-                </Button>
-                {selfPostable && <Button type="submit" variant="primary" disabled={!linesSettled} loading={busy}>{t('count.post')}</Button>}
-              </div>
-            </MobileActionBar>
-          ) : (
-            <p className="text-sm text-muted-foreground">{warehouseId ? t('form.notKeeper') : t('form.pickWarehouse')}</p>
-          )}
+          {canAuthor && !selfPostable && !countHasFormatError && countBarReason !== t('count.anotherPerson') && <p className="text-sm text-muted-foreground">{t('count.anotherPerson')}</p>}
+          <FormBar
+            submitLabel={t(kind === 'count' ? 'count.post' : 'count.saveDraft')}
+            cancelLabel={t('actions.cancel')}
+            onCancel={() => guardLeave(() => navigate('/stock/documents'))}
+            disabled={!canAuthor || !linesSettled || (kind === 'count' && (!canTryCountPost || Boolean(countMissingReason)))}
+            loading={busy}
+            reason={countBarReason}
+            extraActions={canAuthor && kind === 'count' ? <Button type="button" variant="outline" disabled={!linesSettled || busy} onClick={() => void submit(false)}>{t('count.saveDraft')}</Button> : undefined}
+          />
         </form>
       )}
       <UnsavedChangesDialog

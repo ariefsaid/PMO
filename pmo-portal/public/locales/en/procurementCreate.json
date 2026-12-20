@@ -74,6 +74,10 @@
   "actions": {
     "cancel": "Cancel"
   },
+  "bar": {
+    "enterTitle": "Enter a title first",
+    "enterRentalPeriod": "Enter the rental period first"
+  },
   "currencyError": "Couldn't load your organisation's currency.",
   "currencyLoading": "Loading organisation currency…",
   "backToProject": "project",
