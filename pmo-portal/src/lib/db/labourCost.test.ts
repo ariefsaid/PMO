@@ -212,10 +212,12 @@ describe('labour class assignments IO (no-login-labour-cost)', () => {
 
 it('compares the original switch and class values, including archive precision', async () => {
   const before = { id: 'c1', name: 'Guard', code: 'guard', archivedAt: '2026-12-20T01:02:03.456789Z' };
+  await applyLabourChangeIfCurrent({ kind: 'create', code: ' crew ', name: ' Crew ' });
   await applyLabourChangeIfCurrent({ kind: 'switch', before: false, enabled: true });
   await applyLabourChangeIfCurrent({ kind: 'rename', before: { ...before, archivedAt: null }, name: ' Watch ' });
   await applyLabourChangeIfCurrent({ kind: 'archive', before, archived: false });
   expect(h.calls.rpc).toEqual([
+    ['create_labour_class_if_absent', { p_code: 'crew', p_name: 'Crew' }],
     ['set_labour_cost_enabled_if_current', { p_expected: false, p_enabled: true }],
     ['rename_labour_class_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: null, p_name: 'Watch' }],
     ['set_labour_class_archived_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: before.archivedAt, p_archived: false }],

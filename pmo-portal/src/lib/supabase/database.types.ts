@@ -39804,6 +39804,7 @@ export type Database = {
       save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
       end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      create_labour_class_if_absent: { Args: { p_code: string; p_name: string }; Returns: string }
       rename_labour_class_if_current: {
         Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_name: string }
         Returns: undefined

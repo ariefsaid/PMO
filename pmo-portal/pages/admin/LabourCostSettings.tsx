@@ -185,7 +185,7 @@ export default function LabourCostSettings({ showReadOnlyNotice = true }: { show
           if (classForm.mode === 'add') stage('new-class', {
             label: t('listChange.add', 'Add') + ' · ' + name,
             current: state => state.enabled && !state.classes.some(c => c.code === code),
-            write: () => m.addClass.mutateAsync({ code, name }),
+            write: () => m.applyIfCurrent.mutateAsync({ kind: 'create', code, name }),
           });
           else {
             const before = classForm.row;

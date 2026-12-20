@@ -244,6 +244,21 @@ describe('Administration labour cost drafts', () => {
     } finally { h.rates = original; }
   });
 
+  it('checks the switch and code together when saving a new class', async () => {
+    h.enabled = true;
+    const user = userEvent.setup();
+    render(section());
+    await user.click(screen.getByRole('button', { name: 'Add class' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/^Code/), 'crew');
+    await user.type(dialog.getByLabelText(/^Name/), 'Crew');
+    await user.click(dialog.getByRole('button', { name: 'Apply change' }));
+    expect(h.repo.applyIfCurrent).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(h.repo.applyIfCurrent).toHaveBeenCalledWith({ kind: 'create', code: 'crew', name: 'Crew' });
+    expect(h.repo.addClass).not.toHaveBeenCalled();
+  });
+
   it('keeps a conflicting rename visible and requires undo after a concurrent save', async () => {
     h.enabled = true;
     h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));

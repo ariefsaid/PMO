@@ -46,11 +46,19 @@ export async function getLabourCostEnabled(): Promise<boolean> {
 }
 
 export type LabourChange =
+  | { kind: 'create'; code: string; name: string }
   | { kind: 'switch'; before: boolean; enabled: boolean }
   | { kind: 'rename'; before: LabourClass; name: string }
   | { kind: 'archive'; before: LabourClass; archived: boolean };
 
 export async function applyLabourChangeIfCurrent(change: LabourChange): Promise<void> {
+  if (change.kind === 'create') {
+    const { error } = await supabase.rpc('create_labour_class_if_absent', {
+      p_code: change.code.trim(), p_name: change.name.trim(),
+    });
+    if (error) throw toAppError(error);
+    return;
+  }
   if (change.kind === 'switch') {
     const { error } = await supabase.rpc('set_labour_cost_enabled_if_current', {
       p_expected: change.before, p_enabled: change.enabled,
