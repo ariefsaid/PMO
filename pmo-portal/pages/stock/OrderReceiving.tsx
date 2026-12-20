@@ -16,6 +16,7 @@ import { DateField } from '@/src/components/blocks/fields';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useAuth } from '@/src/auth/useAuth';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrderReceiving, useOrderReceivingEnabled, useReceivingOrderById, useReceivingOrders } from '@/src/hooks/useOrderReceiving';
@@ -69,6 +70,10 @@ export default function OrderReceiving() {
   const { t } = useTranslation('stock');
   const [search, setSearch] = useSearchParams();
   const orderId = search.get('order') ?? '';
+  // STO-1 starts when an order is picked (or opened by link).
+  useEffect(() => {
+    if (orderId) safeTrack(() => trackJobStarted('STO-1'));
+  }, [orderId]);
   const [typed, setTyped] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -138,6 +143,7 @@ export default function OrderReceiving() {
         return { item_id: id, quantity: normalizeDecimal(q), ...(check ? { rejected: check.rejected, ...(check.rejectNote ? { reject_note: check.rejectNote } : {}) } : {}) };
       }),
       requestId: count?.id ?? requestId });
+    if (result.status === 'posted') safeTrack(() => trackJobDone('STO-1'));
     setMessage(t(result.status === 'posted' ? 'receiving.posted' : 'receiving.waiting'));
     if (!count) { setQuantities({}); setChecks({}); setProblems({}); setRequestId(crypto.randomUUID()); }
   });

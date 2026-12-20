@@ -1,0 +1,23 @@
+import { FIELD_JOBS } from './field';
+import { FINANCE_JOBS } from './finance';
+import { MANAGER_JOBS } from './managers';
+
+/**
+ * One row per job of `docs/jtbd.md` §6. Data only.
+ * - `wired`: the job sends `user_job_started` and `user_job_done`. `start` and `done` say in words
+ *   which boundary does it. `form` binds the job to a form surface (see `trackJobForm`).
+ * - `pending`: a lane story wires it later.
+ * - `waiting`: the guide marks it waiting. It never sends.
+ */
+export type JobRow =
+  | { status: 'wired'; start: string; done: string; form?: string }
+  | { status: 'pending' }
+  | { status: 'waiting' };
+
+export const JOBS = { ...FIELD_JOBS, ...MANAGER_JOBS, ...FINANCE_JOBS } as const satisfies Record<string, JobRow>;
+
+export type JobId = keyof typeof JOBS;
+
+export function isJobId(id: string): id is JobId {
+  return Object.prototype.hasOwnProperty.call(JOBS, id);
+}
