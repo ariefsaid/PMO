@@ -38,7 +38,7 @@ describe('One settings-page save', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
   });
   it('keeps a failed setting dirty and reports partial failure without hiding other writes', async () => {
-    const first = vi.fn().mockRejectedValue(new Error('readable failure')); const second = vi.fn().mockResolvedValue(undefined);
+    const first = vi.fn().mockRejectedValueOnce(new Error('readable failure')).mockResolvedValue(undefined); const second = vi.fn().mockResolvedValue(undefined);
     mount(first, second);
     fireEvent.change(screen.getByLabelText('First'), { target: { value: 'one' } });
     fireEvent.change(screen.getByLabelText('Second'), { target: { value: 'two' } });
@@ -47,6 +47,9 @@ describe('One settings-page save', () => {
     expect(second).toHaveBeenCalledExactlyOnceWith('two');
     expect(screen.getByLabelText('First')).toHaveValue('one');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(first).toHaveBeenCalledTimes(2));
+    expect(second).toHaveBeenCalledTimes(1);
   });
   it('does not write any setting while one changed setting is invalid', () => {
     const first = vi.fn(); const second = vi.fn(); mount(first, second);
@@ -55,4 +58,55 @@ describe('One settings-page save', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(first).not.toHaveBeenCalled(); expect(second).not.toHaveBeenCalled();
   });
+});
+
+// Accounting and Projects keep inactive groups mounted under the same provider.
+it('holds a hash navigation before a hidden group can be saved', async () => {
+  const { MemoryRouter, Link, useLocation } = await import('react-router');
+  const first = vi.fn().mockResolvedValue(undefined);
+  function Groups() {
+    const { hash } = useLocation();
+    return <><Link to="#second">Second group</Link><div hidden={hash === '#second'}><Setting name="First group setting" write={first} /></div><div hidden={hash !== '#second'}>Second group content</div><SettingsSaveAction /></>;
+  }
+  render(<MemoryRouter initialEntries={['/administration/accounting#first']}><SettingsSaveProvider administration><Groups /></SettingsSaveProvider></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText('First group setting'), { target: { value: 'unsaved' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Second group' }));
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Stay on this page' }));
+  expect(screen.getByLabelText('First group setting')).toHaveValue('unsaved');
+  fireEvent.click(screen.getByRole('link', { name: 'Second group' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(screen.getByText('Second group content')).toBeVisible();
+  expect(screen.getByLabelText('First group setting')).toHaveValue('');
+  expect(first).not.toHaveBeenCalled();
+});
+
+it('locks both Administration actions during a slow save', async () => {
+  const { MemoryRouter } = await import('react-router');
+  let finish!: () => void;
+  const write = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  render(<MemoryRouter><SettingsSaveProvider administration><SettingsSaveAction /><Setting name="First" write={write} /></SettingsSaveProvider></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText('First'), { target: { value: 'one' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  finish();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Saving…' })).not.toBeInTheDocument());
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+it('holds browser back until the draft is discarded', async () => {
+  const { createMemoryRouter, RouterProvider } = await import('react-router');
+  const write = vi.fn();
+  const router = createMemoryRouter([
+    { path: '/previous', element: <p>Previous page</p> },
+    { path: '/administration/projects', element: <SettingsSaveProvider administration><Setting name="Project setting" write={write} /></SettingsSaveProvider> },
+  ], { initialEntries: ['/previous', '/administration/projects'], initialIndex: 1 });
+  render(<RouterProvider router={router} />);
+  fireEvent.change(screen.getByLabelText('Project setting'), { target: { value: 'draft' } });
+  await router.navigate(-1);
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(await screen.findByText('Previous page')).toBeVisible();
+  expect(write).not.toHaveBeenCalled();
 });

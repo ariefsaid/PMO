@@ -1,8 +1,8 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
+import { SettingsSaveContext } from '@/src/components/admin/settingsSaveContext';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -112,6 +112,7 @@ export const AdministrationNavigation: React.FC<{
     if (nav && active) nav.scrollTop = Math.max(0, active.offsetTop - nav.clientHeight / 2);
   }, [section, narrow, hash]);
   const navigate = useNavigate();
+  const saveContext = useContext(SettingsSaveContext);
   const selectedGroup = section === 'accounting' || section === 'projects' ? settingsGroupForHash(section, hash) : undefined;
   const selectedValue = selectedGroup ? `/administration/${section}#${selectedGroup}` : section ?? '';
   const ariaLabel = t('admin.nav.ariaLabel', 'Administration sections');
@@ -125,7 +126,7 @@ export const AdministrationNavigation: React.FC<{
           hideLabel
           aria-label={ariaLabel}
           value={selectedValue}
-          onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else navigate(value.startsWith('/') ? value : `/administration/${value}`); }}
+          onChange={(value) => { if (value.startsWith('#')) document.getElementById(value.slice(1))?.scrollIntoView(); else (saveContext?.guard ?? ((leave: () => void) => leave()))(() => navigate(value.startsWith('/') ? value : `/administration/${value}`)); }}
           placeholder={ariaLabel}
           options={[
             ...[...new Set([...listed, ...operatorListed, ...(section && section !== 'all-settings' ? [section] : [])])].map((id) => ({ value: id, label: label(id) })),
@@ -212,21 +213,8 @@ const AdministrationFrame: React.FC<{ nav: React.ReactNode; children: React.Reac
   const section = administrationSectionForPath(pathname);
   const title = section === 'accounting' || section === 'projects' ? settingsGroupLabel(t, settingsGroupForHash(section, hash)) : section ? buildSectionLabels(t)[section] : undefined;
   const contentRef = useRef<HTMLDivElement>(null);
-  const [footer, setFooter] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const root = contentRef.current;
-    if (!root) return;
-    const findFooter = () => {
-      const footers = root.querySelectorAll<HTMLElement>('[data-settings-section] > [data-slot="settings-footer"]');
-      setFooter([...footers].filter((footer) => !footer.closest('[hidden]')).at(-1) ?? null);
-    };
-    findFooter();
-    const observer = new MutationObserver(findFooter);
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    return () => observer.disconnect();
-  }, [section]);
   const save = <SettingsSaveAction />;
-  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{footer ? createPortal(save, footer) : <div className="flex justify-end">{save}</div>}</SettingsContentFrame></div>;
+  const content = <div className="min-w-0">{!headerFromChild && <AdministrationHeader section={section} title={title} />}<SettingsContentFrame ref={contentRef} framed={framedContent}>{children}{save}</SettingsContentFrame></div>;
   return !nav ? content : <div className="min-w-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-6">{nav}{content}</div>;
 };
 
@@ -362,7 +350,7 @@ const Administration: React.FC = () => {
   }
 
   return (
-    <SettingsSaveProvider key={section}><div className="min-w-0">
+    <SettingsSaveProvider key={section} administration><div className="min-w-0">
       {operatorMembership.isPending && needsOperatorCheck ? (
         <AdministrationFrame nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={false} label={label} showAllSettings showAllSettingsLink />}><OperatorMembershipPending /></AdministrationFrame>
       ) : operatorMembership.isError && needsOperatorCheck ? (

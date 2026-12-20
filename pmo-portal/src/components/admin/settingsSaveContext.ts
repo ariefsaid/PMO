@@ -10,6 +10,8 @@ export interface SaveEntry {
 
 export interface SettingsSaveContextValue {
   entries: Map<string, SaveEntry>;
+  administration: boolean;
+  guard: (leave: () => void) => void;
   register: (id: string, entry: SaveEntry | null) => void;
   saving: boolean;
   error: boolean;

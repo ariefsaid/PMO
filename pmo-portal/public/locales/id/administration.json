@@ -1527,5 +1527,19 @@
     "partialFailed": "Tidak semua pustaka dapat dimuat. Menampilkan yang sudah dimuat.",
     "partialCut": "Daftar belum lengkap. Menampilkan pustaka yang sudah dimuat."
   },
-  "taskTemplatesNav": "Templat tugas"
+  "taskTemplatesNav": "Templat tugas",
+  "pageSave": {
+    "count_one": "{{count}} perubahan belum disimpan",
+    "count_other": "{{count}} perubahan belum disimpan",
+    "saved": "Perubahan disimpan",
+    "failed": "Sebagian perubahan belum disimpan. Coba lagi.",
+    "reset": "Setel ulang",
+    "save": "Simpan perubahan",
+    "saving": "Menyimpan…",
+    "changed": "Diubah",
+    "confirmTitle": "Buang perubahan?",
+    "confirmBody": "Perubahan yang belum disimpan akan hilang.",
+    "discard": "Buang perubahan",
+    "stay": "Tetap di halaman ini"
+  }
 }
