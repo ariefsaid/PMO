@@ -31,11 +31,12 @@ export const FieldError: React.FC<FieldErrorProps> = ({ id, children, className 
 
 export interface FormErrorStripProps {
   children?: React.ReactNode;
+  action?: React.ReactNode;
   className?: string;
 }
 
 /** Shared submit-error banner that brings a failed form response into view and reading order. */
-export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, className }) => {
+export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, action, className }) => {
   const stripRef = useRef<HTMLDivElement>(null);
   const hasMessage = React.Children.count(children) > 0;
 
@@ -58,6 +59,7 @@ export const FormErrorStrip: React.FC<FormErrorStripProps> = ({ children, classN
       )}
     >
       {children}
+      {action && <> {action}</>}
     </div>
   );
 };

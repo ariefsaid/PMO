@@ -22,7 +22,8 @@ export function useModuleOn(module: OrgModuleKey | undefined, enabled = true): b
   const qc = useContext(QueryClientContext);
   const orgId = useContext(AuthContext)?.currentUser?.org_id;
   const q = useQuery(orgSwitchQuery(orgId, module ?? 'modulePeopleCrews', enabled && Boolean(qc && module)), qc ?? IDLE_CLIENT);
-  return q.data !== false;
+  // A disabled query can still return cached People and crews data for the placeholder key.
+  return module === undefined || q.data !== false;
 }
 
 /** Read the stored switch when a server-side rule uses it directly. */

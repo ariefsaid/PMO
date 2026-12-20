@@ -1,5 +1,5 @@
 /**
- * The SPK list on the assembled list block (#3278): the header, the view pills, the summary strip's
+ * The SPK list on the assembled list block (#3278): the header, the Status filter, the summary strip's
  * filter, the column sort and the column chooser. The module list and a project's SPK tab share this
  * component, so the reference composition is asserted once here.
  */
@@ -40,7 +40,7 @@ vi.mock('./NewWorkOrderModal', () => {
   return { NewWorkOrderModal: ({ onClose }: { onClose: () => void }) => <div>Work order form ready<button type="button" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); document.getElementById('probe-main')?.focus(); onClose(); }}>Discard form</button></div> };
 });
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
-vi.mock('../lists/ListFilterChips', () => { h.filterLoads++; return { ListFilterChips: () => <div>Work order filters ready</div> }; });
+vi.mock('../lists/ListFilterChips', async (load) => { h.filterLoads++; return load<typeof import('../lists/ListFilterChips')>(); });
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
@@ -49,6 +49,13 @@ const row = (id: string, title: string, status: DashboardRow['status'], late = 0
   disciplineIds: [], progress: 100, billing: { currency: 'USD', invoiced: 100, orderNet: 400, complete: true },
   cost: { currency: 'USD', direct: '100', plan: '200' }, openSteps: 0, late,
 });
+
+async function openStatusOptions() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Status' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'is' }));
+  await screen.findByRole('option', { name: 'Draft' });
+}
 
 const LocationProbe = () => {
   const location = useLocation();
@@ -91,7 +98,7 @@ describe('the SPK list on the block', () => {
       expect(screen.getByTestId('mobile-toolbar-count')).toHaveTextContent('1');
       expect(h.filterLoads).toBe(0);
       await userEvent.click(screen.getByRole('button', { name: /Options/ }));
-      expect(await screen.findByText('Work order filters ready')).toBeInTheDocument();
+      expect(await screen.findByTestId('work-orders-filter-chips', {}, { timeout: 5000 })).toBeInTheDocument();
       expect(h.filterLoads).toBe(1);
     } finally { window.matchMedia = old; }
   });
@@ -155,15 +162,19 @@ describe('the SPK list on the block', () => {
     expect(await screen.findByText('Work order form ready')).toBeInTheDocument();
     expect(h.modalLoads).toBe(1);
   });
-  it('offers the header controls, the view pills, Export & import and the summary figures', () => {
+  it('offers the header controls, the Status filter, Export & import and the summary figures', async () => {
     renderBoard();
     const header = screen.getByTestId('list-page-header');
     expect(within(header).getByRole('button', { name: 'Export & import' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'New work order' })).toBeInTheDocument();
-    // The status bar is the view pills now: All, Late, Over budget, then the four statuses.
+    expect(screen.queryByRole('tab', { name: 'Draft' })).toBeNull();
+    await openStatusOptions();
     for (const name of ['All', 'Late', 'Over budget', 'Draft', 'Issued', 'Closed', 'Cancelled']) {
-      expect(screen.getByRole('tab', { name })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name })).toBeInTheDocument();
     }
+    await userEvent.click(screen.getByRole('option', { name: 'All' }));
+    expect(visibleTitles()).toEqual(['Bridge work', 'Pump work']);
+    expect(screen.getByTestId('route-search')).not.toHaveTextContent('status=');
     // The strip's money and the two exceptions (the column of the same name lives in the table, so
     // the strip is read through its own surface).
     const summary = screen.getByTestId('list-page-summary');
@@ -171,9 +182,10 @@ describe('the SPK list on the block', () => {
     expect(within(summary).getByTestId('work-orders-tile-late')).toBeInTheDocument();
   });
 
-  it('narrows to the rows a view pill names, and keeps the view in the address', async () => {
+  it('filters by status and keeps the selection in the address', async () => {
     renderBoard();
-    await userEvent.click(screen.getByRole('tab', { name: 'Draft' }));
+    await openStatusOptions();
+    await userEvent.click(screen.getByRole('option', { name: 'Draft' }));
     expect(visibleTitles()).toEqual(['Bridge work']);
     expect(screen.getByTestId('route-search')).toHaveTextContent('status=Draft');
   });
@@ -244,6 +256,65 @@ describe('the SPK list on the block', () => {
     });
   });
 
+  it('opens worst first and highlights only the worst exception in each group', async () => {
+    h.rows = [
+      { ...row('ordinary', 'Ordinary', 'Issued'), openSteps: 8 },
+      { ...row('over', 'Over', 'Issued'), cost: { currency: 'USD', direct: '300', plan: '200' } },
+      { ...row('late-one', 'Late one', 'Draft', 1), openSteps: 3 },
+      { ...row('late-two', 'Late two', 'Issued', 2), cost: { currency: 'USD', direct: '300', plan: '200' } },
+      { ...row('late-tie', 'Late tie', 'Issued', 1), openSteps: 10, cost: { currency: 'USD', direct: '300', plan: '200' } },
+    ];
+    renderBoard();
+    const names = ['Late two', 'Late tie', 'Late one', 'Over', 'Ordinary'];
+    const actual = screen.getAllByRole('row').filter((r) => names.some((name) => r.textContent?.includes(name))).map((r) => names.find((name) => r.textContent?.includes(name)));
+    expect(actual).toEqual(names);
+    expect(screen.getByRole('columnheader', { name: 'Still missing' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('row', { name: /Late two/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'status');
+    expect(screen.getByRole('row', { name: /Late one/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late two/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
+  });
+
+  it('keeps existing choices and hides the new Budget column until selected', async () => {
+    localStorage.setItem('pmo.table.work-orders.columns.v1:viewer-1', JSON.stringify(['progress']));
+    const { unmount } = renderBoard();
+    expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Budget' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Budget' }));
+    unmount();
+    const restored = renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reset columns' }));
+    restored.unmount();
+    renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Progress' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Budget' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Order value' })).toBeNull();
+  });
+
+  it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
+    const { unmount } = renderBoard();
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Work order', 'Project', 'Status', 'Progress', 'Direct cost', 'Budget variance', 'Billed', 'Still missing',
+    ]);
+    const identity = within(screen.getByRole('row', { name: /Bridge work/ })).getByRole('rowheader');
+    expect(identity).toHaveTextContent('Bridge workWO-1');
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Budget' }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Order value' }));
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeInTheDocument();
+    unmount();
+    renderBoard();
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeInTheDocument();
+  });
+
   it('sorts by a column header and remembers a hidden column across a reload', async () => {
     const { unmount } = renderBoard();
     const progressHeader = screen.getByRole('columnheader', { name: 'Progress' });
@@ -281,7 +352,7 @@ describe('the SPK list on the block', () => {
       renderBoard();
       const toolbarRow = screen.getByTestId('work-orders-toolbar-row');
       expect(within(toolbarRow).getByRole('searchbox', { name: 'Search by number, title or project' })).toBeInTheDocument();
-      expect(await within(toolbarRow).findByText('Work order filters ready')).toBeInTheDocument();
+      expect(await within(toolbarRow).findByTestId('work-orders-filter-chips')).toBeInTheDocument();
       expect(within(toolbarRow).getByRole('combobox', { name: 'Group by' })).toBeInTheDocument();
       expect(within(toolbarRow).getByRole('button', { name: /columns/i })).toBeInTheDocument();
       expect(within(toolbarRow).getByTestId('list-page-count')).toHaveTextContent('60 work orders');
@@ -332,7 +403,8 @@ describe('the SPK list on the block', () => {
       h.rows = manyRows(60);
       renderBoard('/work-orders?page=3');
       expect(screen.getByText('Work 51')).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('tab', { name: 'Issued' }));
+      await openStatusOptions();
+      await userEvent.click(screen.getByRole('option', { name: 'Issued' }));
       expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
     });
 
@@ -340,7 +412,7 @@ describe('the SPK list on the block', () => {
       h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), { ...row('wo-2', 'Pump work', 'Issued'), project_id: 'p2', project_name: 'Tower B' }];
       renderBoard('/work-orders?q=zzz');
       const toolbarRow = screen.getByTestId('work-orders-toolbar-row');
-      expect(await within(toolbarRow).findByText('Work order filters ready')).toBeInTheDocument();
+      expect(await within(toolbarRow).findByTestId('work-orders-filter-chips')).toBeInTheDocument();
       expect(within(toolbarRow).getByTestId('list-page-count')).toHaveTextContent('0 of 2 work orders');
       expect(screen.getByText('No work order matches your search')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));

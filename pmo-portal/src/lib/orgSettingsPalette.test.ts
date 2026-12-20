@@ -53,7 +53,7 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
     expect(entry.title).toBe(siteReportId.revenue.qsAccess);
     expect(entry.searchCodes).toEqual([siteReportEn.revenue.qsAccess, siteReportId.revenue.qsAccess]);
     entry.run();
-    expect(navigate).toHaveBeenCalledWith('/administration/projects');
+    expect(navigate).toHaveBeenCalledWith('/administration/projects#projects-site');
     const qsAccessLevel = baseLevelOf('quantity_surveyor');
     expect(qsAccessLevel).toBe('Engineer');
     expect(buildSettingsPaletteItems(tEn, instance, qsAccessLevel ?? undefined, vi.fn()).map((i) => i.id)).not.toContain('setting-qsReportRevenue');

@@ -1046,7 +1046,9 @@
     "codeAuto": "Assigned if left blank",
     "jobTitle": "Job title",
     "user": "App user (optional)",
-    "userUnavailable": "User name unavailable", "nameLoading": "Loading name…", "userPlaceholder": "Not an app user",
+    "userUnavailable": "User name unavailable",
+    "nameLoading": "Loading name…",
+    "userPlaceholder": "Not an app user",
     "userSearch": "Search users",
     "actions": "Actions",
     "editLabel": "Edit {{name}}",
@@ -1477,7 +1479,13 @@
       "access": "People and access",
       "setup": "Setup",
       "connections": "Connections",
-      "plan": "Plan"
+      "plan": "Plan",
+      "finance": "Finance",
+      "purchasing": "Purchasing",
+      "stock": "Stock",
+      "projects": "Projects and sites",
+      "equipment": "Equipment",
+      "general": "General"
     },
     "settingsGroups": {
       "numberingDescription": "Set project numbers and lists.",
@@ -1493,6 +1501,13 @@
       "projectsWorkOrders": "Work orders",
       "projectsIssues": "Issues",
       "peopleSettings": "Settings"
+    },
+    "workLinks": {
+      "purchaseTypes": "Purchase types",
+      "materialRequests": "Material requests",
+      "stockTransfers": "Stock transfers and reservations",
+      "equipmentPlan": "Monthly equipment plan",
+      "equipmentTargets": "Equipment targets"
     }
   },
   "roleChecklist": {
@@ -1512,5 +1527,19 @@
     "partialFailed": "Not all libraries could be loaded. Showing the ones loaded so far.",
     "partialCut": "The list is incomplete. Showing the libraries loaded so far."
   },
-  "taskTemplatesNav": "Task templates"
+  "taskTemplatesNav": "Task templates",
+  "pageSave": {
+    "count_one": "{{count}} unsaved change",
+    "count_other": "{{count}} unsaved changes",
+    "saved": "Changes saved",
+    "failed": "Some changes were not saved. Try again.",
+    "reset": "Reset",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "changed": "Changed",
+    "confirmTitle": "Discard your changes?",
+    "confirmBody": "Your unsaved changes will be lost.",
+    "discard": "Discard changes",
+    "stay": "Stay on this page"
+  }
 }

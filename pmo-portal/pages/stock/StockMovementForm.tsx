@@ -9,7 +9,7 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, FormLine, FormSection } from '@/src/components/blocks/form';
-import { Combobox, NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, NumberField, TextArea } from '@/src/components/blocks/fields';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
@@ -106,6 +106,8 @@ const StockMovementForm: React.FC = () => {
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const submitting = useRef(false);
+  const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
   const [warehouseId, setWarehouseId] = useState('');
   const [toWarehouseId, setToWarehouseId] = useState('');
@@ -251,9 +253,11 @@ const StockMovementForm: React.FC = () => {
   });
 
   async function submit(post = true) {
+    if (submitting.current) return;
     const { input, errors } = validate();
     setFieldErrors(errors);
     if (!input) return;
+    submitting.current = true;
     setSubmitError(null);
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
@@ -275,12 +279,15 @@ const StockMovementForm: React.FC = () => {
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
+      failedSnapshot.current = snapshot;
       setSubmitError(err);
       const s = parseRefusal(err);
       if (s?.code === 'STK_INSUFFICIENT') {
         const hit = lines.find((l) => { const c = l.itemId ? itemById.get(l.itemId)?.code : undefined; return c && s.text.includes(`${c} `); }) ?? lines[0];
         setFieldErrors({ [`qty${hit.key}`]: errorText(err) });
       }
+    } finally {
+      submitting.current = false;
     }
   }
 
@@ -307,7 +314,7 @@ const StockMovementForm: React.FC = () => {
             else if (linesSettled) askToPost();
           }}
           noValidate
-          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0' : 'space-y-4'}
+          className={kind === 'receive' ? 'space-y-4 pb-24 sm:pb-0 max-sm:[&_button]:min-h-11' : 'space-y-4'}
         >
           {viewOnly && <p className="text-sm text-muted-foreground">{t('form.viewOnly')}</p>}
           <div data-testid="stock-movement-header">
@@ -381,7 +388,8 @@ const StockMovementForm: React.FC = () => {
                       {kind === 'issue' && (
                         <WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} />
                       )}
-                      <TextField
+                      <NumberField
+                        suffix={unitCodeOfLine(l) ? stockUnitCode(unitCodeOfLine(l), t) : t('form.unitPlaceholder')}
                         label={`${t('form.quantity')}${n}`}
                         required
                         inputMode="decimal"
@@ -401,7 +409,8 @@ const StockMovementForm: React.FC = () => {
                       )}
                       {kind === 'receive' && !clientTag(l) && (
                         <NumberField
-                          label={`${canSeeCost ? t('form.unitCost') : t('form.unitCostBlind')}${n}`}
+                          label={`${t('form.unitCost')}${n}`}
+                          helper={!canSeeCost ? t('form.unitCostBlindHelper') : undefined}
                           required
                           prefix={currency}
                           inputMode="decimal"
@@ -442,7 +451,14 @@ const StockMovementForm: React.FC = () => {
             </div>
           </FormSection>
 
-          {!insufficient && <FormErrorStrip>{submitError ? errorText(submitError) : null}</FormErrorStrip>}
+          {!insufficient && <FormErrorStrip
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => {
+              if (!canSubmit || !linesSettled || receiveReason) return;
+              // Only the original details have already been confirmed.
+              if (failedSnapshot.current !== snapshot) askToPost();
+              else void submit();
+            }}>{t('actions.retry')}</Button> : undefined}
+          >{submitError ? `${errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
           {kind === 'receive' ? (
             <FormBar

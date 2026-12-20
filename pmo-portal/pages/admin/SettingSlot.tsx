@@ -12,9 +12,9 @@ export function SettingSlot({ children, split = false }: { children: React.React
 }
 
 /** An Administration group on the template: keeps the anchor id the page links to, and the section title and note. */
-export function AdminSection({ id, title, description, note, children }: { id: string; title: string; description?: string; note?: string; children: React.ReactNode }) {
+export function AdminSection({ id, title, description, note, hidden = false, children }: { id: string; title: string; description?: string; note?: string; hidden?: boolean; children: React.ReactNode }) {
   return (
-    <div id={id} tabIndex={-1} data-settings-group className="scroll-mt-4 min-w-0 focus:outline-none">
+    <div id={id} tabIndex={-1} hidden={hidden} data-settings-group className="scroll-mt-4 min-w-0 focus:outline-none">
       <SettingsSection title={title} description={description} notice={note && <SettingsReadOnlyNotice>{note}</SettingsReadOnlyNotice>}>{children}</SettingsSection>
     </div>
   );

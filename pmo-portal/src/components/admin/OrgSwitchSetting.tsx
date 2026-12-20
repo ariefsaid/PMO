@@ -1,4 +1,4 @@
-import { useSettingsSaveEntry } from './settingsSaveContext';
+import { SettingsSaveContext, useSettingsSaveEntry } from './settingsSaveContext';
 import { AdminOnlyNotice } from './AdminReadOnlyScope';
 import React, { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,7 @@ interface Props {
 /** One organisation switch (#2746, ADR-0121). UX only: the switch's own server write decides (ADR-0016). */
 export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition, showReadOnlyNotice = true }: Props) {
   const { t } = useTranslation('administration');
+  const pageSaving = React.useContext(SettingsSaveContext)?.saving ?? false;
   const canManage = usePermission()('manage', orgSwitch(setting).manage);
   const q = useOrgSwitch(setting);
   const m = useSetOrgSwitch(setting);
@@ -39,7 +40,8 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
     : (
       <>
         <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} checked={draft ?? q.data} onChange={(next) => { m.reset(); if (deferSave && pageSave) setDraft(next); else m.mutate(next); }}
-          disabled={!canManage || m.isPending} />
+          disabled={!canManage || m.isPending || (deferSave && pageSaving)} />
+        {deferSave && pageSave && draft !== null && draft !== q.data && <p className="mt-1 text-control text-muted-foreground">{t('pageSave.changed', 'Changed')}</p>}
         {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {err && <FieldError>{err.detail || err.headline}</FieldError>}
         {q.data && children}

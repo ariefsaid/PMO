@@ -106,7 +106,7 @@ describe('Work orders dashboard', () => {
     expect(entity).toBe('WorkOrders');
   });
 
-  it('AC-WOD-003 lists each work order with progress, direct cost against budget, billed and late, and opens it', () => {
+  it('AC-WOD-003 lists each work order with progress, direct cost against budget, billed and late, and opens it', async () => {
     h.state = { ...h.state, rows: [row({ late: 2, openSteps: 3 }), row({ id: 'w2', wo_number: 'WO-2', title: 'Fencing', status: 'Draft', project_name: 'Yard', progress: null, billing: null, cost: null })] };
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work order');
@@ -114,7 +114,10 @@ describe('Work orders dashboard', () => {
     expect(within(first).getByText('40%')).toBeInTheDocument();
     expect(within(first).getByText(/Over budget by \$100/)).toBeInTheDocument();
     expect(within(first).getByTestId('wo-billed-w1')).toHaveTextContent('$1,000');
-    expect(within(first).getByText('$5,000')).toBeInTheDocument();
+    expect(within(first).queryByText('$5,000')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /columns/i }));
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Order value' }));
+    expect(within(rowFor('WO-1')).getByText('$5,000')).toBeInTheDocument();
     expect(within(first).getByTestId('wo-missing-w1')).toHaveTextContent('2 late');
     expect(within(first).getByRole('link', { name: /Open WO-1/ })).toHaveAttribute('href', '/work-orders/w1');
     expect(within(rowFor('WO-2')).getByText('Draft')).toBeInTheDocument();
@@ -126,7 +129,7 @@ describe('Work orders dashboard', () => {
     expect(screen.queryByRole('columnheader', { name: 'Billed' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Direct cost' })).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Late' })).toBeInTheDocument();
+    expect(screen.getByTestId('work-orders-tile-late')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /over budget/ })).toBeNull();
   });
 

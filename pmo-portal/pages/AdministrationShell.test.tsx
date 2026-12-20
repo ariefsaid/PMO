@@ -494,7 +494,7 @@ describe('Administration route-backed shell', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
     expect(feedback).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.getByText('Organization integrations panel')).not.toBeVisible();
   });
 
@@ -503,7 +503,7 @@ describe('Administration route-backed shell', () => {
     async (path) => {
       renderShell(path);
 
-      expect(screen.getByRole('link', { name: 'Project setup' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'Numbering and project lists' })).toHaveAttribute('aria-current', 'page');
       // The Project setup panel is its own chunk (#3243): the deep link's target mounts after that import.
       await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'));
       expect(screen.getByTestId('location')).toHaveTextContent('/administration/projects#org-project-number-pattern');
@@ -541,7 +541,7 @@ describe('Administration route-backed shell', () => {
         '/administration/accounting#budget-account-map',
       ),
     );
-    expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Costs and account mapping' })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByTestId('administration-panel-accounting')).toBeInTheDocument();
     expect(screen.getByText('Budget account map panel')).toBeInTheDocument();
   });
@@ -607,7 +607,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(within(nav).getByRole('link', {name: 'Document types'})).toBeVisible();
     for (const link of links) {
       // Native deep links: real href, keyboard-focusable (never tabindex=-1), never a button.
-      expect(link.getAttribute('href')).toMatch(/^\/administration\//);
+      expect(link.getAttribute('href')).toMatch(/^\//);
       expect(link.getAttribute('tabindex')).not.toBe('-1');
       // The active destination carries aria-current="page"; no other link does.
       const isActive = link.getAttribute('href') === '/administration/users';
@@ -630,23 +630,16 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const nav = screen.getByRole('navigation', { name: 'Administration sections' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
-      // #1126: listed by job: people and access, setup, connections, plan; then All settings.
-      '/administration/users',
-      '/administration/people',
-      '/administration/document-types',
-      '/administration/modules',
-      '/administration/accounting',
-      '/administration/projects',
-      '/administration/task-templates',
-      '/administration/terminology',
-      '/administration/document-categories',
-      '/administration/exchange-rates',
-      '/administration/cost-attribution',
-      '/administration/integrations',
-      '/administration/scheduled-reports',
-      '/administration/plan',
-      '/administration/credits',
-      '/administration/all-settings',
+      '/administration/users', '/administration/people', '/administration/document-types',
+      '/administration/accounting', '/administration/accounting#accounting-tax',
+      '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-orders',
+      '/administration/accounting#accounting-posting', '/administration/exchange-rates',
+      '/administration/cost-attribution', '/purchase-types/settings', '/material-requests/settings', '/stock/setup',
+      '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
+      '/administration/projects#projects-work-orders', '/administration/projects#projects-issues', '/administration/task-templates',
+      '/equipment-plans/settings', '/equipment/availability', '/administration/modules', '/administration/terminology',
+      '/administration/document-categories', '/administration/integrations', '/administration/scheduled-reports',
+      '/administration/plan', '/administration/credits', '/administration/all-settings',
     ]);
 
     // Focus the first section link, then Tab to each subsequent destination.
@@ -657,8 +650,6 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links[2]).toHaveFocus();
     await user.keyboard('{Tab}');
     expect(links[3]).toHaveFocus();
-    await user.keyboard('{Tab}');
-    expect(links[4]).toHaveFocus();
     // Enter on the focused Accounting setup link navigates (a real route change).
     await user.keyboard('{Enter}');
     await waitFor(() => expect(screen.getByTestId('administration-panel-accounting')).toBeInTheDocument());

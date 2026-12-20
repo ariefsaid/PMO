@@ -523,9 +523,12 @@
       "cost": "Direct cost",
       "billed": "Billed",
       "end": "End",
-      "costBasis": "Budget / overrun"
+      "costBasis": "Budget / overrun",
+      "budgetVariance": "Budget variance",
+      "budget": "Budget"
     },
     "costOver": "Over budget by {{amount}}",
+    "costRemaining": "Remaining {{amount}}",
     "costBudget": "Budget {{amount}}",
     "cannotTotal": "Can't total",
     "ofOrder": "of {{amount}}",

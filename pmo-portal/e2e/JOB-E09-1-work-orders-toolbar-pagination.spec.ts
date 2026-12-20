@@ -3,7 +3,7 @@
 // toolbar row, changes the page size (25 default, 25/50/100 offered), opens page two and reloads: the page number,
 // page size and filter stay in the address and the same filtered page returns.
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { signIn, waitForFonts } from './helpers';
 import { cleanupAll, ok, ORG_ID, ownProject, PM_ID, runId, serviceClient } from './support/jobFixtures';
 
 test.setTimeout(120_000);
@@ -20,11 +20,20 @@ test('JOB-E09-1 the list toolbar keeps chips, count and numbered pages with the 
       order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
     }));
     ok('toolbar orders', await admin.from('work_orders').insert(seeded));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
     // Filter to this run's rows: the search box is in the one toolbar row, beside the chips and the count.
     await page.getByRole('searchbox', { name: 'Search by number, title or project' }).fill(suffix);
     const count = page.getByTestId('list-page-count');
     await expect(count).toHaveText(new RegExp(`^${total} of \\d+ work orders?$`));
+    await waitForFonts(page);
+    const toolbar = page.getByTestId('work-orders-toolbar-row');
+    const search = await toolbar.getByRole('searchbox').boundingBox();
+    const countBox = await count.boundingBox();
+    expect(search).not.toBeNull();
+    expect(countBox).not.toBeNull();
+    expect(countBox!.y).toBeLessThan(search!.y + search!.height);
+    expect(countBox!.y + countBox!.height).toBeGreaterThan(search!.y);
     // The pager offers 25 by default, with 25, 50 and 100 only.
     const pageSize = page.getByRole('combobox', { name: 'Rows per page' });
     await expect(pageSize).toHaveValue('25');

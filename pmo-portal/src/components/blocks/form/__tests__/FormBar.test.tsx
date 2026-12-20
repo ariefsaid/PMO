@@ -19,6 +19,8 @@ describe('FormBar', () => {
     expect(bar).toContainElement(primary);
     expect(primary).toBeDisabled();
     expect(cancel).toBeEnabled();
+    expect(cancel.className).toContain("hover:bg-muted");
+    expect(cancel.className).not.toContain("bg-background");
     const reason = screen.getByTestId('form-bar-reason');
     expect(reason).toHaveTextContent('Pilih gudang dulu');
     expect(primary).toHaveAccessibleDescription('Pilih gudang dulu');
