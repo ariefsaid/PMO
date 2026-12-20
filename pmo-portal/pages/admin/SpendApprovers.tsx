@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { FramedList } from '@/src/components/blocks/FramedList';
 import React, { useCallback, useMemo, useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
@@ -226,6 +227,7 @@ const SpendApprovers: React.FC = () => {
     );
 
   const openAdd = (mode: 'org' | 'project') => {
+    safeTrack(() => trackJobStarted('ADM-2'));
     setSaveError(null);
     setAdding(mode);
   };
@@ -336,6 +338,7 @@ const SpendApprovers: React.FC = () => {
           onSubmit={async (profileId, projectId, minAmount) => {
             try {
               await addMutation.mutateAsync({ profileId, projectId, minAmount });
+              safeTrack(() => trackJobDone('ADM-2'));
               toast(t('admin.spendApprovers.toast.added', 'Approver added'), '', 'success');
               setAdding(null);
             } catch (err) {

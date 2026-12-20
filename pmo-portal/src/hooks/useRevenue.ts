@@ -266,7 +266,7 @@ export function useRevenueMutations() {
     mutationFn: ({ siId, efakturNumber, efakturDate }: {
       siId: string; efakturNumber: string | null; efakturDate: string | null;
     }) => repositories.revenue.setEfaktur(siId, { efakturNumber, efakturDate }),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); safeTrack(() => trackJobDone('AR-3')); },
     // A known refusal (e.g. the invoice was cancelled meanwhile) means this row is stale: refetch it.
     onError: (err) => {
       if (efakturRefusal(err)) invalidate();
@@ -280,9 +280,9 @@ export function useRevenueMutations() {
     onMutate: () => {
       if (isExternal) setPendingPush(beginPush(IDLE_PENDING_PUSH));
     },
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       invalidate();
-      safeTrack(() => { trackPaymentRecorded(realRole ?? 'unknown'); trackJobDone('AR-4'); });
+      safeTrack(() => { trackPaymentRecorded(realRole ?? 'unknown'); if (input.salesInvoiceId) trackJobDone('AR-4'); });
       if (isExternal) setPendingPush(pendingPushAfterWrite('external', { ok: true }));
     },
     onError: (err) => {
@@ -310,7 +310,7 @@ export function useRevenueMutations() {
   const applyReceipt = useMutation({
     mutationFn: (input: { receiptId: string; allocations: Array<{ invoiceId: string; amount: number }>; requestId: string }) =>
       repositories.revenue.applyReceipt(input),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); safeTrack(() => trackJobDone('AR-4')); },
   });
 
   const unapplyAllocation = useMutation({

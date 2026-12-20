@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
@@ -46,6 +47,9 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   };
   if (state === 'loading') return <p role="status">{t('rateCatalogue.loading', 'Loading rates…')}</p>;
   if (state === 'error') return <div role="alert"><p>{t('rateCatalogue.loadError', 'Could not load rates')}</p><Button variant="outline" onClick={() => void load()}>{t('rateCatalogue.retry', 'Retry')}</Button></div>;
+  const importDescriptor = makeRateCatalogueImportDescriptor(projectId, variants.map((v) => v.name), t);
+  const createCatalogueItem = importDescriptor.create;
+  importDescriptor.create = async (input) => { const result = await createCatalogueItem(input); safeTrack(() => trackJobDone('CF-FIN-1')); return result; };
   const title = t('rateCatalogue.title', 'Rate catalogue');
   const locationLabel = t('rateCatalogue.location', 'Location');
   const rateLabel = t('rateCatalogue.rate', 'Rate');
@@ -70,7 +74,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
     { key: 'effective', header: dateLabel, cell: (row) => <span className="whitespace-nowrap">{row.rate ? formatDayYear(row.rate.effective_from) : '—'}</span> },
   ];
   return <section className="min-w-0 space-y-4" aria-label={title}>
-    {canWrite && <div className="flex justify-end"><Button variant="primary" onClick={() => { setImportOpen(true); onImportOpenChange?.(true); }} disabled={variants.length === 0}>{t('rateCatalogue.import', 'Import')}</Button></div>}
+    {canWrite && <div className="flex justify-end"><Button variant="primary" onClick={() => { safeTrack(() => trackJobStarted('CF-FIN-1')); setImportOpen(true); onImportOpenChange?.(true); }} disabled={variants.length === 0}>{t('rateCatalogue.import', 'Import')}</Button></div>}
     {items.length === 0 ? (
       <p className="text-control text-muted-foreground">
         {variants.length === 0 && canWrite ? t('rateCatalogue.noLocations', 'No locations yet. Add a location.') : t('rateCatalogue.empty', 'No catalogue items')}
@@ -104,6 +108,6 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
       </div>
     </div>}
     {error && <p role="alert">{t('rateCatalogue.saveError', 'Could not save. Try again.')}</p>}
-    {importOpen && <ImportWizard descriptor={makeRateCatalogueImportDescriptor(projectId, variants.map((v) => v.name), t)} onClose={(didImport) => { setImportOpen(false); onImportOpenChange?.(false); if (didImport) void load(); }} />}
+    {importOpen && <ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportOpen(false); onImportOpenChange?.(false); if (didImport) void load(); }} />}
   </section>;
 }

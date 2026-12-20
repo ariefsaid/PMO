@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useSettingsSaveEntry } from './settingsSaveContext';
 import { AdminOnlyNotice } from './AdminReadOnlyScope';
 import React, { type ReactNode } from 'react';
@@ -32,13 +33,14 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
   const q = useOrgSwitch(setting);
   const m = useSetOrgSwitch(setting);
   const [draft, setDraft] = React.useState<boolean | null>(null);
-  const pageSave = useSettingsSaveEntry(deferSave && canManage ? { dirty: draft !== null && draft !== q.data, busy: m.isPending, reset: () => { setDraft(null); m.reset(); }, save: async () => { if (draft !== null) { await m.mutateAsync(draft); setDraft(null); } } } : null);
+  const isModule = setting.startsWith('module') || setting === 'managementViews';
+  const pageSave = useSettingsSaveEntry(deferSave && canManage ? { dirty: draft !== null && draft !== q.data, busy: m.isPending, reset: () => { setDraft(null); m.reset(); }, save: async () => { if (draft !== null) { await m.mutateAsync(draft); if (isModule) safeTrack(() => trackJobDone('ADM-6')); setDraft(null); } } } : null);
   const err = m.isError ? classifyMutationError(m.error) : null;
   const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void q.refetch()} />
     : q.data === undefined ? <ListState variant="loading" rows={1} />
     : (
       <>
-        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} checked={draft ?? q.data} onChange={(next) => { m.reset(); if (deferSave && pageSave) setDraft(next); else m.mutate(next); }}
+        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} checked={draft ?? q.data} onChange={(next) => { if (isModule) safeTrack(() => trackJobStarted('ADM-6')); m.reset(); if (deferSave && pageSave) setDraft(next); else m.mutate(next, { onSuccess: () => { if (isModule) safeTrack(() => trackJobDone('ADM-6')); } }); }}
           disabled={!canManage || m.isPending} />
         {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
         {err && <FieldError>{err.detail || err.headline}</FieldError>}

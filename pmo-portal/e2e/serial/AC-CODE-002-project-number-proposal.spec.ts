@@ -1,3 +1,4 @@
+import { installJobTap, expectJobEvents } from '../support/jobAnalytics';
 // @e2e-isolation: serial — this journey changes the organisation-wide project-number pattern and restores it in finally.
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
@@ -15,6 +16,7 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
   const customPattern = `E2E-{CLIENT}-{YY}-{SEQ4}`;
 
   await login(page, 'admin@acme.test');
+  await installJobTap(page);
   await page.goto('/administration/projects');
   await expect(page.getByTestId('administration-panel-projects')).toBeVisible();
   const patternInput = page.getByRole('textbox', { name: 'Project number pattern' });
@@ -23,10 +25,12 @@ test('AC-CODE-001 + AC-CODE-002: Admin saves a client-segment pattern and a PM c
 
   try {
     await patternInput.fill(customPattern);
+    await expectJobEvents(page, 'ADM-5', ['user_job_started']);
     const savePattern = page.getByRole('button', { name: 'Save pattern' });
     await expect(savePattern).toBeEnabled();
     await savePattern.click();
     await expect(visibleToast(page, 'Project number pattern updated')).toBeVisible({ timeout: 15_000 });
+    await expectJobEvents(page, 'ADM-5', ['user_job_started', 'user_job_done']);
     await page.reload();
     await expect(page.getByRole('textbox', { name: 'Project number pattern' })).toHaveValue(customPattern, { timeout: 15_000 });
 

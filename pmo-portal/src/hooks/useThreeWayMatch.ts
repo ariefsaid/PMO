@@ -36,7 +36,7 @@ export function useApproveBillMatchException() {
     onSuccess: (match, { invoiceId }) => {
       qc.setQueryData(['bill-match', orgId, invoiceId], match);
       void qc.invalidateQueries({ queryKey: ['bill-match', orgId, invoiceId] });
-      safeTrack(() => trackJobDone('CF-AP-3'));
+      safeTrack(() => { trackJobDone('CF-AP-3'); trackJobDone('CF-FIN-4'); });
     },
   });
 }

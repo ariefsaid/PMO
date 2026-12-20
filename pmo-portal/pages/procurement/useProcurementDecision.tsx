@@ -253,6 +253,7 @@ export function useProcurementDecision(
           'This is a terminal action for this procurement and cannot be undone.',
         )
       );
+    if (action.to === 'Paid') safeTrack(() => trackJobStarted('AP-2'));
     if (action.to === 'Rejected') safeTrack(() => trackJobStarted('PM-3')); // the reject reason dialog opens
     setPendingConfirm({
       kind: 'transition',

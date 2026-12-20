@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import React, { useEffect, useState } from 'react';
 import { usePermission } from '@/src/auth/usePermission';
@@ -53,12 +54,13 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const { toast } = useToast();
   const canEdit = usePermission()('edit', 'user');
   const qc = useQueryClient();
+  const started = React.useRef(false);
   const [drafts, setDrafts] = useState<Record<TermLocale, Draft>>({ en: draftOf(current?.en), id: draftOf(current?.id) });
   useEffect(() => {
     setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset the drafts only when a saved wording changes
   }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural]);
-  const edit = (locale: TermLocale, field: keyof Draft, value: string) => setDrafts((d) => ({ ...d, [locale]: { ...d[locale], [field]: value } }));
+  const edit = (locale: TermLocale, field: keyof Draft, value: string) => { if (!started.current) { started.current = true; safeTrack(() => trackJobStarted('CF-HR-5')); } setDrafts((d) => ({ ...d, [locale]: { ...d[locale], [field]: value } })); };
 
   const refresh = () => qc.invalidateQueries({ queryKey: ORG_TERMINOLOGY_KEY });
   const save = useMutation({
@@ -71,6 +73,8 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
       }
     },
     onSuccess: () => {
+      safeTrack(() => trackJobDone('CF-HR-5'));
+      started.current = false;
       toast(t('administration:terminology.saved', 'Terminology saved'), undefined, 'success');
     },
     onError: (e) => {

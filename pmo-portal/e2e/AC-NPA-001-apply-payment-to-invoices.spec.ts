@@ -1,3 +1,4 @@
+import { installJobTap, expectJobEvents } from './support/jobAnalytics';
 // @e2e-isolation: self-isolated — creates its own uniquely-named client and two approved PMO invoices each run, records, applies and unapplies its own payment, and deletes all of it afterwards; touches no shared seed row.
 /**
  * AC-NPA-001 — #1415, the one cross-stack journey for applying a payment without an ERP. A customer pays 1,000 up front
@@ -69,16 +70,19 @@ async function invoiceRow(page: Page, number: string) {
 
 test('AC-NPA-001 a payment on account is applied across two invoices, both read Paid, and taking one off makes it owe again', async ({ page }) => {
   await signIn(page, 'finance@acme.test');
+  await installJobTap(page);
 
   // The customer pays 1,000 with no invoice named.
   await page.goto('/finance/receivables?view=payments');
   await page.getByRole('button', { name: localized('Receive payment', 'Terima pembayaran') }).click();
+  await expectJobEvents(page, 'AR-4', ['user_job_started']);
   const form = page.getByRole('dialog');
   await pickComboboxOption(form, page, /^(?:Customer|Pelanggan)/, new RegExp(`${tag} Client`));
   await form.getByLabel(localized('Amount settled', 'Jumlah yang dilunasi')).fill('1000');
   await form.getByLabel(localized('Cash received', 'Kas diterima')).fill('1000');
   await form.getByRole('button', { name: localized('Record payment', 'Catat pembayaran') }).click();
   await expect(form).toBeHidden({ timeout: 15_000 });
+  await expectJobEvents(page, 'AR-4', ['user_job_started']);
 
   // Open that payment and apply it: 600 to the first invoice, 400 to the second.
   await page.goto('/incoming-payments');
@@ -88,6 +92,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
   await receiptRow.getByRole('button', { name: /^(?:Open|Buka) RCV-\d{10}$/ }).click();
   const drawer = page.getByRole('dialog');
   await drawer.getByRole('button', { name: localized('Apply to invoices', 'Terapkan ke invoice') }).click();
+  await expectJobEvents(page, 'AR-4', ['user_job_started']);
   const apply = page.getByRole('dialog', { name: localized('Apply to invoices', 'Terapkan ke invoice') });
   await pickComboboxOption(apply, page, /^(?:Invoice|Invoice)$/, new RegExp(numbers[0]));
   await apply.getByLabel(/^(?:Amount|Jumlah)$/).first().fill('600');
@@ -96,6 +101,7 @@ test('AC-NPA-001 a payment on account is applied across two invoices, both read 
   await apply.getByLabel(/^(?:Amount|Jumlah)$/).nth(1).fill('400');
   await apply.getByRole('button', { name: localized('Apply', 'Terapkan'), exact: true }).click();
   await expect(apply).toBeHidden({ timeout: 15_000 });
+  await expectJobEvents(page, 'AR-4', ['user_job_started', 'user_job_done']);
 
   // Both invoices read Paid.
   for (const number of numbers) {

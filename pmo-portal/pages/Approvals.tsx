@@ -232,8 +232,8 @@ const ApprovalsPageBody: React.FC = () => {
   useEffect(() => {
     if (!hasWaitingItem || pm2Started.current) return;
     pm2Started.current = true;
-    safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); });
-  }, [hasWaitingItem]);
+    safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); if (realRole === 'Executive') trackJobStarted('DIR-2'); });
+  }, [hasWaitingItem, realRole]);
   const countFor = (kind: Scope) => allPopulation.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length;
   const scopeLabels: Record<Scope, string> = {
     all: t('approvals.scope.all', 'All pending'),

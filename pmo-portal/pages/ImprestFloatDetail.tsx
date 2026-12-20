@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { orgToday } from '@/src/lib/checklistDue';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
@@ -191,7 +192,7 @@ const ImprestFloatDetail: React.FC = () => {
     { key: 'actions', header: <span className="sr-only">{t('imprest:rep.actions', 'Actions')}</span>, cell: (r) => {
       const acts = availableReplenishmentActions({ userId, realRole, custodianId: flt.custodian_id, rep: r, builtInRoleKey });
       const btn = (a: ImprestAction, label: string, variant: 'primary' | 'outline' | 'ghost') => acts.includes(a) &&
-        <Button variant={variant} size="sm" onClick={() => setDialog({ kind: 'rep', rep: r, action: a as never })}>{label}</Button>;
+        <Button variant={variant} size="sm" onClick={() => { if (a === 'payReplenishment') safeTrack(() => trackJobStarted('AP-5', 'CF-FIN-5')); setDialog({ kind: 'rep', rep: r, action: a as never }); }}>{label}</Button>;
       return <span className="flex flex-wrap gap-1">
         {btn('rejectReplenishment', t('imprest:actions.reject', 'Reject'), 'outline')}
         {btn('approveReplenishment', t('imprest:actions.approve', 'Approve'), 'primary')}
@@ -430,7 +431,7 @@ const ImprestFloatDetail: React.FC = () => {
           if (!repDialog) return;
           const to = REP_TO[repDialog.action];
           const extra = to === 'Paid' ? (reference.trim() ? { paymentReference: reference.trim() } : {}) : (notes.trim() ? { notes: notes.trim() } : {});
-          void run(() => transitionRep.mutateAsync({ id: repDialog.rep.id, to, ...extra }), t('imprest:toast.updated', 'Updated'));
+          void run(async () => { await transitionRep.mutateAsync({ id: repDialog.rep.id, to, ...extra }); if (to === 'Paid') safeTrack(() => trackJobDone('AP-5', 'CF-FIN-5')); }, t('imprest:toast.updated', 'Updated'));
         }}
         onCancel={close}
       />

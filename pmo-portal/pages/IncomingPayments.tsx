@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -682,7 +683,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 id="receivable-payment-invoices" className="text-sm font-semibold">{t('finance:receivables.settledInvoices', 'Invoices settled')}</h2>
               {canApplyHere && (panelUnapplied ?? 0) > 0 && (
-                <Button type="button" variant="outline" size="sm" onClick={() => setApplyTarget(panelPayment)}>
+                <Button type="button" variant="outline" size="sm" onClick={() => { safeTrack(() => trackJobStarted('AR-4')); setApplyTarget(panelPayment); }}>
                   {t('finance:receipts.apply.action', 'Apply to invoices')}
                 </Button>
               )}
