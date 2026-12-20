@@ -161,3 +161,30 @@ it.each(['invalid', 'busy', 'removed'] as const)('skips a later write that becam
   await waitFor(() => expect(second).toHaveBeenCalledTimes(1));
   expect(first).toHaveBeenCalledTimes(1);
 });
+
+it.each([true, false])('keeps a dismissible failure after every editor unmounts (administration=%s)', async (administration) => {
+  const { MemoryRouter } = await import('react-router');
+  let finish!: () => void;
+  const first = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const second = vi.fn().mockResolvedValue(undefined);
+  const panel = (visible: boolean) => (
+    <MemoryRouter>
+      <SettingsSaveProvider administration={administration}>
+        <SettingsSaveAction />
+        {visible && <Setting name="First" write={first} />}
+        {visible && <Setting name="Second" write={second} />}
+      </SettingsSaveProvider>
+    </MemoryRouter>
+  );
+  const view = render(panel(true));
+  fireEvent.change(screen.getByLabelText('First'), { target: { value: 'one' } });
+  fireEvent.change(screen.getByLabelText('Second'), { target: { value: 'two' } });
+  fireEvent.click(screen.getByRole('button', { name: administration ? 'Save changes' : 'Save' }));
+  view.rerender(panel(false));
+  await React.act(async () => finish());
+  expect(second).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Some changes were not saved');
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(first).toHaveBeenCalledTimes(1);
+});

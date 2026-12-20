@@ -62,6 +62,8 @@
     "groupNone": "Tanpa kelompok"
   },
   "pageSave": {
+    "interrupted": "Sebagian perubahan belum tersimpan. Periksa pengaturan terkini sebelum mengedit lagi.",
+    "dismiss": "Tutup",
     "reset": "Setel ulang",
     "save": "Simpan",
     "failed": "Sebagian perubahan belum disimpan. Coba lagi."
