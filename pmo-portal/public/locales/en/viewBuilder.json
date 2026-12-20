@@ -19,6 +19,11 @@
     "clearFilters": "Clear filters"
   },
   "editUnavailable": "You cannot edit this view.",
+  "bar": {
+    "enterName": "Enter a view name first",
+    "addPanel": "Add at least one panel first",
+    "refreshBeforeSaving": "Retry loading the view or continue with the last loaded version"
+  },
   "viewLoadError": "Could not load this view.",
   "viewLoadErrorDescription": "Check your connection and retry.",
   "cachedViewLoadError": "Could not refresh this view. The last loaded version may be out of date; using it could overwrite newer changes.",

@@ -51,6 +51,9 @@ test.describe('AC-VB-E01: View builder — compose, save, list, render', () => {
 
   test('AC-VB-E01: compose 1-panel view → save → renderer → My Views list', async ({ page }) => {
     const uniqueName = `Test View ${Date.now()}`;
+    const bar = page.getByTestId('form-bar');
+    await expect(bar.getByRole('button', { name: /save view/i })).toBeDisabled();
+    await expect(bar.getByTestId('form-bar-reason')).toBeVisible();
 
     // ── 1. Enter view name ──────────────────────────────────────────────────
     await page.getByRole('textbox', { name: /view name/i }).fill(uniqueName);
@@ -72,7 +75,7 @@ test.describe('AC-VB-E01: View builder — compose, save, list, render', () => {
     await expect(page.getByRole('dialog')).not.toBeVisible();
 
     // ── 3. Save the view ────────────────────────────────────────────────────
-    await page.getByRole('button', { name: /save view/i }).click();
+    await bar.getByRole('button', { name: /save view/i }).click();
 
     // ── 4. App navigates to /views/:newViewId — renderer shows the view ────
     await expect(page).toHaveURL(/\/views\/[^/]+$/);

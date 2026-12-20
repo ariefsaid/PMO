@@ -146,11 +146,51 @@ describe('AC-MTG1-001 one-page meeting creation', () => {
     expect(mutations.create.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it('AC-MTG1-004: requires a title inline and creates nothing when left blank', async () => {
+  it('AC-MTG1-004: disables Save with a missing-title reason when blank and still validates inline on submit', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Save meeting' }));
+    const bar = screen.getByTestId('form-bar');
+    const saveBtn = within(bar).getByRole('button', { name: 'Save meeting' });
+    expect(saveBtn).toBeDisabled();
+    expect(within(bar).getByTestId('form-bar-reason')).toHaveTextContent('Enter a meeting title first');
+    expect(saveBtn).toHaveAccessibleDescription('Enter a meeting title first');
+
+    fireEvent.submit(saveBtn.closest('form')!);
     expect(await screen.findByText('Meeting title is required.')).toBeInTheDocument();
     expect(mutations.create.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps Save enabled on a bad When format and shows the field error when pressed', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Title/), 'Site walk');
+    fireEvent.change(screen.getByLabelText(/When/), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText(/When/));
+    const bar = screen.getByTestId('form-bar');
+    const saveBtn = within(bar).getByRole('button', { name: 'Save meeting' });
+    expect(saveBtn).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    await user.click(saveBtn);
+    expect(await screen.findByText('Choose a valid date and a local time that exists.')).toBeInTheDocument();
+    expect(mutations.create.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('shows a spinner on Save and disables Cancel while saving', async () => {
+    let resolveCreate!: (value: { id: string }) => void;
+    mutations.create.mutateAsync.mockImplementationOnce(() => new Promise((resolve) => { resolveCreate = resolve; }));
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Title/), 'Site walk');
+    const bar = screen.getByTestId('form-bar');
+    await user.click(within(bar).getByRole('button', { name: 'Save meeting' }));
+
+    await waitFor(() => expect(within(bar).getByTestId('button-spinner')).toBeInTheDocument());
+    expect(within(bar).getByRole('button', { name: 'Save meeting' })).toBeDisabled();
+    expect(within(bar).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
+
+    resolveCreate({ id: 'meeting-new' });
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/meetings/meeting-new'));
   });
 
   it('AC-MTG1-002 saves the editor document even before its change notification arrives', async () => {
@@ -497,12 +537,20 @@ describe('rule 1 — the create shell', () => {
     expect(screen.getByRole('textbox', { name: /Title/ })).toHaveValue('Design review');
   });
 
-  it('rule 1: the one primary action sits in the shared form footer, with the shell Cancel beside it', () => {
+  it('rule 1: the one primary action sits in the shared form bar, with a ghost Cancel beside it', async () => {
     renderPage();
-    const footer = screen.getByTestId('form-footer');
-    expect(within(footer).getByRole('button', { name: 'Save meeting' })).toBeEnabled();
-    expect(within(footer).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    const bar = screen.getByTestId('form-bar');
+    const saveBtn = within(bar).getByRole('button', { name: 'Save meeting' });
+    const cancelBtn = within(bar).getByRole('button', { name: 'Cancel' });
+    expect(saveBtn).toBeDisabled();
+    expect(saveBtn).toHaveAccessibleDescription('Enter a meeting title first');
+    expect(cancelBtn).toBeEnabled();
+    expect(cancelBtn.className).toContain('hover:bg-muted');
     expect(screen.getAllByRole('button', { name: 'Save meeting' })).toHaveLength(1);
+
+    await userEvent.type(screen.getByLabelText(/Title/), 'Design review');
+    expect(saveBtn).toBeEnabled();
+    expect(screen.queryByTestId('form-bar-reason')).not.toBeInTheDocument();
   });
 
   it('rule 1: Cancel leaves through the same guard, back to the meetings list', async () => {
