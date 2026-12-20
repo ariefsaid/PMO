@@ -1,4 +1,6 @@
 import { COST_SOURCES, type CostSource, type WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
+import { moneyText, moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
+import { categoryOfSource, type CostAmountLine, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 
 /**
  * The Costs section's view model (#2518, AC-WORP-006/007): the #2517 cost lines grouped by source, then discipline.
@@ -8,6 +10,22 @@ import { COST_SOURCES, type CostSource, type WorkOrderCostLine } from '@/src/lib
  *   - a record map → totals are the exact sum of the rows; a record missing from the map, or mixed currencies, omits the total.
  */
 export const NO_DISCIPLINE = '__none__';
+/** Dated lines shown initially when an item expands in the cost breakdown (E05-REQ-06). */
+export const INITIAL_DATED_LINES = 4;
+
+/** A reference is "code · name"; a record whose name is its code reads once ("CR-1", not "CR-1 · CR-1"). */
+export function oneCostName(reference: string | null): string | null {
+  if (!reference) return reference;
+  const parts = reference.split(' · ');
+  return parts.length === 2 && parts[0].trim() === parts[1].trim() ? parts[0].trim() : reference;
+}
+
+function matchesMachineName(reference: string | null, machineFilter: string): boolean {
+  if (!reference) return false;
+  const target = oneCostName(machineFilter)?.trim() ?? machineFilter.trim();
+  const normalized = oneCostName(reference)?.trim() ?? reference.trim();
+  return reference.trim() === machineFilter.trim() || normalized === target;
+}
 
 export interface CostMoney { amount: number; currency: string }
 export type MoneyBySource = Partial<Record<CostSource, Record<string, CostMoney> | null>>;
@@ -97,4 +115,182 @@ export function buildDailyCost(groups: readonly SourceGroup[], currency: string)
   const days: Record<string, DailyCostCells> = {};
   for (const d of Object.keys(cents).filter((k) => k !== UNDATED).sort()) days[d] = finish(cents[d]);
   return { days, undated: cents[UNDATED] ? finish(cents[UNDATED]) : null };
+}
+
+/**
+ * Filter the cost ledger to one equipment machine (E05-REQ-08). Keeps only `equipment_usage`
+ * lines matching `machine` and reuses each record's existing `moneyByRecord` amount without
+ * changing any money rule.
+ */
+export function filterCostGroupsByMachine(
+  groups: readonly SourceGroup[],
+  machine: string | null | undefined,
+): SourceGroup[] {
+  const needle = machine?.trim();
+  if (!needle) return [...groups];
+  const out: SourceGroup[] = [];
+  for (const group of groups) {
+    if (group.source !== 'equipment_usage') continue;
+    const disciplines: DisciplineGroup[] = [];
+    const lines: WorkOrderCostLine[] = [];
+    for (const d of group.disciplines) {
+      const matched = d.lines.filter((line) => matchesMachineName(line.reference, needle));
+      if (matched.length === 0) continue;
+      lines.push(...matched);
+      disciplines.push({
+        disciplineId: d.disciplineId,
+        lines: matched,
+        total: group.moneyByRecord ? sum(matched, group.moneyByRecord) : null,
+        totals: group.moneyByRecord ? sums(matched, group.moneyByRecord) : [],
+      });
+    }
+    if (lines.length === 0) continue;
+    out.push({
+      ...group,
+      lines,
+      disciplines,
+      total: group.moneyByRecord ? sum(lines, group.moneyByRecord) : null,
+      totals: group.moneyByRecord ? sums(lines, group.moneyByRecord) : [],
+    });
+  }
+  return out;
+}
+
+export interface CategoryBreakdownItem {
+  key: string;
+  label: string | null;
+  source: CostAmountLine['source'];
+  /** Exact counted actual in the work order's currency; null when unknown or only excluded lines exist. */
+  actual: ExactMoney | null;
+  hasCountedLines: boolean;
+  /** Aggregated quantity across lines sharing `quantityUnit` (never blends different units). */
+  quantity: number | null;
+  quantityUnit: string | null;
+  /** Non-null on equipment items: the machine reference used to filter the cost ledger (E05-REQ-08). */
+  machineFilterValue: string | null;
+  /** Dated lines sorted newest first (undated last). */
+  lines: CostAmountLine[];
+}
+
+function roundQuantity(total: number): number {
+  return Math.round(total * 100) / 100;
+}
+
+function compareDatedLines(a: CostAmountLine, b: CostAmountLine): number {
+  if (a.occurredOn && b.occurredOn && a.occurredOn !== b.occurredOn) {
+    return b.occurredOn.localeCompare(a.occurredOn);
+  }
+  if (a.occurredOn && !b.occurredOn) return -1;
+  if (!a.occurredOn && b.occurredOn) return 1;
+  return (a.recordId ?? '').localeCompare(b.recordId ?? '');
+}
+
+/**
+ * Group a work order's cost lines within one direct category into items and dated lines
+ * (E05-REQ-05, E05-REQ-06, E05-REQ-20). Reuses exact `CostAmountLine` amounts from `rollupProject`
+ * without altering eligibility or money calculations, keeps distinct quantity units separate, and
+ * retains excluded/context lines without adding them to counted actuals.
+ */
+export function buildCategoryItems(
+  category: DirectCategory,
+  lines: readonly CostAmountLine[],
+  currency: string,
+  labels: Record<string, { person: string; weekStart: string }> = {},
+): CategoryBreakdownItem[] {
+  const relevant = lines.filter(
+    (line) =>
+      categoryOfSource(line.source) === category
+      && line.reason !== 'other-revenue'
+      && (line.currency === null || line.currency === currency),
+  );
+  if (relevant.length === 0) return [];
+
+  const buckets = new Map<string, {
+    label: string | null;
+    source: CostAmountLine['source'];
+    quantityUnit: string | null;
+    machineFilterValue: string | null;
+    lines: CostAmountLine[];
+  }>();
+
+  for (const line of relevant) {
+    const cleanRef = oneCostName(line.reference);
+    const unit = line.quantityUnit ?? null;
+    const sheet = line.recordId ? labels[line.recordId] : undefined;
+    let key: string;
+    let label: string | null;
+    let machineFilterValue: string | null = null;
+
+    if (line.source === 'equipment_usage') {
+      label = cleanRef;
+      machineFilterValue = cleanRef;
+      key = `equipment|${cleanRef ?? ''}|${unit ?? ''}`;
+    } else if (line.source === 'timesheet_entry' && sheet?.person) {
+      label = sheet.person;
+      key = `timesheet_entry|${sheet.person}|${unit ?? ''}`;
+    } else if (line.source === 'timesheet_entry' || line.source === 'attendance_day' || line.source === 'headcount_day') {
+      label = cleanRef;
+      key = `${line.source}|${line.labourClassId ?? ''}|${cleanRef ?? ''}|${unit ?? ''}`;
+    } else {
+      label = cleanRef;
+      key = `${line.source}|${cleanRef ?? line.recordId ?? ''}|${unit ?? ''}`;
+    }
+
+    const bucket = buckets.get(key) ?? {
+      label,
+      source: line.source,
+      quantityUnit: unit,
+      machineFilterValue,
+      lines: [],
+    };
+    bucket.lines.push(line);
+    buckets.set(key, bucket);
+  }
+
+  const items: CategoryBreakdownItem[] = [];
+  for (const [key, bucket] of buckets.entries()) {
+    const sortedLines = [...bucket.lines].sort(compareDatedLines);
+    const countedLines = sortedLines.filter(
+      (line) => (line.reason === 'counted' || line.reason === 'unresolved-direct') && line.currency === currency,
+    );
+    let actual: ExactMoney | null = null;
+    if (countedLines.length > 0) {
+      let totalCents: bigint | null = 0n;
+      for (const line of countedLines) {
+        const units = moneyUnits(line.amount);
+        if (units === null) {
+          totalCents = null;
+          break;
+        }
+        totalCents += units;
+      }
+      actual = totalCents === null ? null : moneyText(totalCents);
+    }
+
+    const quantityBasis = countedLines.length > 0 ? countedLines : sortedLines;
+    const quantities = quantityBasis.map((line) => line.quantity).filter((q): q is number => q != null && Number.isFinite(q));
+    const quantity = quantities.length > 0 ? roundQuantity(quantities.reduce((acc, q) => acc + q, 0)) : null;
+
+    items.push({
+      key,
+      label: bucket.label,
+      source: bucket.source,
+      actual,
+      hasCountedLines: countedLines.length > 0,
+      quantity,
+      quantityUnit: bucket.quantityUnit,
+      machineFilterValue: bucket.machineFilterValue,
+      lines: sortedLines,
+    });
+  }
+
+  return items.sort((a, b) => {
+    const aUnits = moneyUnits(a.actual);
+    const bUnits = moneyUnits(b.actual);
+    if (aUnits !== null && bUnits !== null && aUnits !== bUnits) return bUnits > aUnits ? 1 : -1;
+    if (aUnits !== null && bUnits === null) return -1;
+    if (aUnits === null && bUnits !== null) return 1;
+    if (a.lines.length !== b.lines.length) return b.lines.length - a.lines.length;
+    return (a.label ?? '').localeCompare(b.label ?? '');
+  });
 }

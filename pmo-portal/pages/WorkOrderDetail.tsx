@@ -151,6 +151,7 @@ const WorkOrderDetail: React.FC = () => {
   const wo = useWorkOrder(id);
   // The record header is useful on its own. On Checks, let the browser paint it before
   // starting the panels and the scope reads those panels need.
+  const [machineFilter, setMachineFilter] = useState<string | null>(null);
   const [paintedChecksId, setPaintedChecksId] = useState<string | null>(null);
   const checksReady = area !== 'checks' || Boolean(id && paintedChecksId === id);
   useEffect(() => {
@@ -409,9 +410,9 @@ const WorkOrderDetail: React.FC = () => {
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
             {!maySeePrices && <p role="status" className="text-control text-muted-foreground">{t('costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')} {' '}<Link className="text-primary-text underline" to={costRecords ? location.pathname : `${location.pathname}?costRecords=1`}>{costRecords ? t('costs.backToCost', 'Back to cost') : t('costs.openRecords', 'Open cost records')}</Link></p>}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
-            {(maySeePrices || costRecords) && <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
-              onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} ledgerGroups={groups} links={links.data ?? {}} labels={labels.data ?? {}} onOpenMachineLedger={(machine) => { setMachineFilter(machine); document.getElementById('work-order-cost-ledger')?.scrollIntoView({ block: 'start' }); }} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
+            {(maySeePrices || costRecords) && <div id="work-order-cost-ledger"><CostSection machineFilter={machineFilter} onClearMachineFilter={() => setMachineFilter(null)} reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
+              onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} /></div>}
             <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />

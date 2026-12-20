@@ -297,6 +297,11 @@
     "within": "Within plan",
     "empty": "No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.",
     "openCosts": "Open costs",
-    "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency."
+    "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.",
+    "unnamed": "Unnamed item",
+    "openRecord": "Open record",
+    "viewLedger_one": "View {{count}} line in cost ledger",
+    "viewLedger_other": "View {{count}} lines in cost ledger",
+    "showAllCosts": "Show all costs"
   }
 }

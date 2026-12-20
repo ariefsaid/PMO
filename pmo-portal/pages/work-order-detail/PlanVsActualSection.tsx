@@ -7,7 +7,7 @@ import { Figure } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
-import { formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { PvaTable, type PvaCell, type PvaRow } from '../project-detail/PvaTable';
 import { planVariance, sortCategoryRows, categoryStatus, type DirectCategory } from '@/src/lib/workOrderPlanVsActual';
 import type { Margin } from '@/src/lib/projectFinances';
@@ -17,6 +17,8 @@ import { OtherCurrencyNote } from './AreaHelp';
 import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';
+import { buildCategoryItems, filterCostGroupsByMachine, INITIAL_DATED_LINES, type SourceGroup } from '@/src/lib/workOrderCostView';
+import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
 
 interface Props {
   workOrderId: string;
@@ -27,10 +29,17 @@ interface Props {
   projectId?: string;
   /** The reader may enter the plan (`manage workOrderPlan`); the Plan action then opens the project tab's dialog. */
   canPlan?: boolean;
+  links?: Record<string, string>;
+  labels?: Record<string, { person: string; weekStart: string }>;
+  onOpenMachineLedger?: (machine: string) => void;
+  ledgerGroups?: SourceGroup[] | null;
 }
 
-export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }> }> = ({ currency, directPlan, directActual, rows, hasRecords }) => {
-  const { t } = useTranslation('workOrderPva');
+export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }>; lines?: CostAmountLine[]; links?: Record<string, string>; labels?: Record<string, { person: string; weekStart: string }>; onOpenMachineLedger?: (machine: string) => void; ledgerGroups?: SourceGroup[] | null }> = ({ currency, directPlan, directActual, rows, hasRecords, lines = [], links = {}, labels = {}, onOpenMachineLedger, ledgerGroups }) => {
+  const { t } = useTranslation(['workOrderPva', 'workOrders']);
+  const [openCategories, setOpenCategories] = useState<string[]>([]);
+  const [openItems, setOpenItems] = useState<string[]>([]);
+  const toggle = (value: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => setter((old) => old.includes(value) ? old.filter((v) => v !== value) : [...old, value]);
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const ordered = sortCategoryRows(rows);
   if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
@@ -41,17 +50,36 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
     columns={[{ key: 'plan', label: t('col.planShort', 'Plan') }, { key: 'actual', label: t('col.actualShort', 'Actual') }, { key: 'diff', label: t('col.difference', 'Left or over') }, { key: 'status', label: t('categories.status', 'Status') }]}
     rows={[
       { key: 'total', head: t('col.direct', 'Direct cost'), total: true, cells: [{ text: directPlan === null ? t('noPlan', 'No plan') : money(directPlan) }, { text: money(directActual) }, { text: '—' }, { text: '—' }] },
-      ...ordered.map((row, index) => {
+      ...ordered.flatMap((row, index) => {
         const status = categoryStatus(row.plan, row.actual);
         const variance = planVariance(row.plan, row.actual);
         const danger = index === 0 && status === 'over';
         const statusText = status === 'over' ? t('categories.over', 'Over plan') : status === 'near' ? t('categories.near', 'Near limit') : status === 'within' ? t('categories.within', 'Within plan') : status === 'no-plan' ? t('categories.noPlan', 'No plan') : t('unknown', 'Unknown');
-        return { key: row.id, testId: `wo-category-${row.id}`, head: t(`categories.${row.id}`, row.id), cells: [
+        const items = buildCategoryItems(row.id, lines, currency, labels);
+        const category: PvaRow = { key: row.id, testId: `wo-category-${row.id}`, head: items.length ? <button type="button" className="min-h-11 text-left" aria-expanded={openCategories.includes(row.id)} onClick={() => toggle(row.id, setOpenCategories)}>{openCategories.includes(row.id) ? '▾' : '▸'} {t(`categories.${row.id}`, row.id)}</button> : t(`categories.${row.id}`, row.id), cells: [
           { text: row.plan === null ? <>—<span className="block text-muted-foreground">{t('unknown', 'Unknown')}</span></> : money(row.plan) },
           { text: money(row.actual) },
           { text: variance.by === null ? <>—<span className="sr-only">{t('unknown', 'Unknown')}</span></> : status === 'over' ? t('overPlan', 'Over plan by {{amount}}', { amount: money(variance.by) }) : t('underPlan', '{{amount}} left', { amount: money(variance.by) }), tone: danger ? 'over' as const : undefined },
           { text: statusText, tone: danger ? 'over' as const : undefined },
         ] };
+        if (!openCategories.includes(row.id)) return [category];
+        const itemRows: PvaRow[] = items.flatMap((item, itemIndex) => {
+          const itemKey = `${row.id}:${item.key}`;
+          const expanded = openItems.includes(itemKey);
+          const quantity = item.quantity === null ? null : formatQuantityUnit(item.quantity, item.quantityUnit);
+          const itemRow: PvaRow = { key: itemKey, testId: `wo-category-item-${row.id}-${itemIndex}`, head: <button type="button" className="min-h-11 pl-4 text-left" aria-expanded={expanded} onClick={() => toggle(itemKey, setOpenItems)}>{expanded ? '▾' : '▸'} {item.label ?? t('categories.unnamed', 'Unnamed item')}{quantity && <span className="ml-2 text-muted-foreground">{quantity}</span>}</button>, cells: [null, { text: item.actual === null ? '—' : money(item.actual) }, null, null] };
+          if (!expanded) return [itemRow];
+          const dated: PvaRow[] = item.lines.slice(0, INITIAL_DATED_LINES).map((line, i) => {
+            const href = line.recordId ? links[`${line.source}:${line.recordId}`] : undefined;
+            const reason = line.reason === 'transfer' ? t('reason.transfer', 'Moved to site, still on hand') : line.reason === 'outside-basis' ? t('reason.outsideBasis', 'Not part of project actuals') : line.reason === 'not-posted' ? t('reason.notPosted', 'Not posted or approved yet') : line.reason === 'counted' ? null : t(`reason.${line.reason.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())}`, line.reason);
+            const amount = (line.reason === 'counted' || line.reason === 'unresolved-direct') && line.amount !== null && line.currency === currency ? money(line.amount) : <>{'—'}<span className="block text-muted-foreground">{t('workOrders:costs.amountNotShown', 'Line amount not shown')}</span></>;
+            return { key: `${itemKey}:line:${line.recordId ?? i}`, testId: `wo-category-line-${line.recordId ?? i}`, head: <span className="block pl-8">{line.occurredOn ? formatDay(line.occurredOn) : '—'}{line.quantity !== null && <> · {formatQuantityUnit(line.quantity, line.quantityUnit)}</>}{reason && <span className="block text-muted-foreground">{reason}</span>}{href && <> · <Link className="text-primary-text underline" to={href}>{t('categories.openRecord', 'Open record')}</Link></>}</span>, cells: [null, { text: amount }, null, null] };
+          });
+          const ledgerCount = item.machineFilterValue && ledgerGroups ? filterCostGroupsByMachine(ledgerGroups, item.machineFilterValue).reduce((sum, group) => sum + group.lines.length, 0) : 0;
+          const ledger: PvaRow[] = item.machineFilterValue && onOpenMachineLedger && ledgerCount > 0 ? [{ key: `${itemKey}:ledger`, testId: `wo-category-ledger-${row.id}-${itemIndex}`, head: <button type="button" className="min-h-11 pl-8 text-left text-primary-text underline" onClick={() => onOpenMachineLedger(item.machineFilterValue!)}>{t('categories.viewLedger', 'View {{count}} lines in cost ledger', { count: ledgerCount })}</button>, cells: [null, null, null, null] }] : [];
+          return [itemRow, ...dated, ...ledger];
+        });
+        return [category, ...itemRows];
       }),
     ]} />;
 };
@@ -62,7 +90,7 @@ export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, ledgerGroups }) => {
   const { t } = useTranslation('workOrderPva');
   useAreaHelp('cost-basis', t('title', 'Plan vs actual'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
@@ -137,6 +165,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
       <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
+        lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} ledgerGroups={ledgerGroups}
         rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
       <CostLeftOutBlock workOrderId={workOrderId} />
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 text-control sm:grid-cols-3">

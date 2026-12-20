@@ -297,6 +297,11 @@
     "within": "Sesuai rencana",
     "empty": "Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam {{currency}}.",
     "openCosts": "Buka biaya",
-    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain."
+    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.",
+    "unnamed": "Item tanpa nama",
+    "openRecord": "Buka catatan",
+    "viewLedger_other": "Lihat {{count}} baris di buku biaya",
+    "showAllCosts": "Tampilkan semua biaya",
+    "viewLedger_one": "Lihat {{count}} baris di buku biaya"
   }
 }
