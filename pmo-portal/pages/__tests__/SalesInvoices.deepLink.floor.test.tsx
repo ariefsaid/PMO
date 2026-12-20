@@ -157,16 +157,18 @@ describe('Sales invoice record floor', () => {
     h.pdfDownload.download.mockImplementation(() => new Promise<void>((resolve) => { finishDownload = resolve; }));
     const view = renderAt();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Download approved PDF' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Download approved PDF' }));
     await waitFor(() => expect(h.pdfDownload.download).toHaveBeenCalledWith(expect.objectContaining({ id: 'inv-1' })));
 
     h.pdfDownload.inFlightIds.add('inv-1');
     view.rerender(renderTree('/sales-invoices/inv-1'));
-    expect(screen.getByRole('button', { name: 'Preparing PDF…' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Preparing PDF…' })).toHaveAttribute('aria-disabled', 'true');
     h.pdfDownload.inFlightIds.delete('inv-1');
     finishDownload();
     view.rerender(renderTree('/sales-invoices/inv-1'));
-    expect(screen.getByRole('button', { name: 'Download approved PDF' })).toBeEnabled();
+    expect(await screen.findByRole('menuitem', { name: 'Download approved PDF' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('floor: billing email opens its mail destination', async () => {

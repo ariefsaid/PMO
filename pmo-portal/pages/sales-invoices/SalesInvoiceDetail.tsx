@@ -159,6 +159,9 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
               sidePanel={<RecordActivity key={viewTarget.id} title={t('finance:record.activity', 'Activity')} entityType="sales_invoice" entityId={viewTarget.id} />}
               header={<RecordHeader
               panelInset
+              showAllStats
+              dockPrimaryOnMobile
+              holder={isWaitingApproval ? <InvoiceWaitingNote invoiceId={viewTarget.id} /> : undefined}
               className={cn(viewTargetNumber && '[&_h1]:whitespace-normal [&_h1]:overflow-visible [&_h1]:text-clip')}
               icon={null}
               name={viewTargetNumber ? (
@@ -192,19 +195,12 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                   ? <span data-testid="record-action-pending" aria-busy="true" aria-hidden="true" className="skel inline-block h-8 w-[9.5rem] rounded-md max-sm:h-11" />
                   : <Button variant="primary" size="sm" onClick={recordPrimaryAction.onClick}><Icon name={PRIMARY_ACTION_ICON[recordPrimaryAction.key]} />{recordPrimaryAction.label}</Button>
                 : undefined}
-              actions={canDownloadPdf ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={pdfDownload.inFlightIds.has(viewTarget.id)}
-                  onClick={() => void pdfDownload.download(viewTarget)}
-                >
-                  <Icon name="download" />
-                  {pdfDownload.inFlightIds.has(viewTarget.id)
-                    ? t('uxs17.preparingPdf', 'Preparing PDF…')
-                    : t('uxs17.downloadApprovedPdf', 'Download approved PDF')}
-                </Button>
-              ) : undefined}
+              menuItems={canDownloadPdf ? [{
+                key: 'download-pdf',
+                label: pdfDownload.inFlightIds.has(viewTarget.id) ? t('uxs17.preparingPdf', 'Preparing PDF…') : t('uxs17.downloadApprovedPdf', 'Download approved PDF'),
+                disabled: pdfDownload.inFlightIds.has(viewTarget.id),
+                onSelect: () => void pdfDownload.download(viewTarget),
+              }] : undefined}
               stats={[
                 ...(invoiceGross(viewTarget) == null ? [] : [{ label: t('finance:receivables.invoiceTotal', 'Invoice total'), value: formatCurrency(invoiceGross(viewTarget)!, viewTarget.currency, { precision: 'minor' }), figure: true }]),
                 { label: t('financeCopy.project', 'Project'), value: <ProjectNameLink projectId={viewTarget.project_id} name={projectName} className="text-control" /> },
@@ -244,7 +240,6 @@ export function SalesInvoiceDetail({ viewTarget, isPending, isError, data, organ
                 className="[&_[data-testid=stepper-scroll-container]>[role=list]]:gap-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep]:min-w-0 [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep>span:first-child]:rounded-none [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:first-child>span:first-child]:rounded-l-full [&_[data-testid=stepper-scroll-container]>[role=list]>.jstep:last-child>span:first-child]:rounded-r-full [&_[data-testid=stepper-fade]]:hidden"
               /> : undefined}
             >
-              {isWaitingApproval && <InvoiceWaitingNote invoiceId={viewTarget.id} />}
               {/* #2345 row 2 + #2442: the delivery band carries the delivery fact only — a Paid invoice never prompts
                   "Ready to send", and its paid amount/date live in the key facts above, never repeated here. A Paid
                   invoice with no recorded receipt has no delivery fact to state, so the band stays empty. */}
