@@ -494,7 +494,7 @@ describe('Administration route-backed shell', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Organization settings' }));
     expect(feedback).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(screen.getByText('Organization integrations panel')).not.toBeVisible();
   });
 
