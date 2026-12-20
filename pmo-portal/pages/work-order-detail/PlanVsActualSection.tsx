@@ -29,12 +29,12 @@ interface Props {
   canPlan?: boolean;
 }
 
-export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }> }> = ({ currency, directPlan, directActual, rows }) => {
+export const CategoryBreakdown: React.FC<{ currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; rows: Array<{ id: DirectCategory; plan: string | null; actual: string | null }> }> = ({ currency, directPlan, directActual, rows, hasRecords }) => {
   const { t } = useTranslation('workOrderPva');
   const money = (value: string | null) => value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
   const ordered = sortCategoryRows(rows);
   if (rows.length === 0) return <div data-testid="wo-page-pva-categories-empty" className="text-control text-muted-foreground">
-    {t('categories.empty', 'No costs recorded for this work order.')} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
+    {hasRecords ? t('categories.emptyWithRecords', 'No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency.', { currency }) : t('categories.empty', 'No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.', { currency })} <Link className="text-primary-text underline" to="/expenses">{t('categories.openCosts', 'Open costs')}</Link>
   </div>;
   return <PvaTable dense testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')}
     firstColumn={t('categories.category', 'Category')}
@@ -133,10 +133,10 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     <RecordSection title={title} actions={planAction} data-testid="wo-page-pva">
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
       <PvaTable dense testId="wo-page-pva-cost" caption={title} firstColumn={<span className="sr-only">{t('col.cost', 'Cost')}</span>} columns={columns} rows={[
-        legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, Object.keys(f.directByCategory).length ? f.direct : null, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
+        legRow('direct', t('col.direct', 'Direct cost'), f.plan.direct_budget, f.direct, 'wo-page-pva-plan-direct', 'wo-page-pva-direct'),
         legRow('shared', t('col.shared', 'Shared cost'), f.plan.indirect_budget, f.allocated, 'wo-page-pva-plan-indirect', 'wo-page-pva-allocated'),
       ]} />
-      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct}
+      <CategoryBreakdown currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0}
         rows={Object.entries(f.directByCategory).map(([id, actual]) => ({ id: id as DirectCategory, plan: null, actual: actual ?? null }))} />
       <CostLeftOutBlock workOrderId={workOrderId} />
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-4 text-control sm:grid-cols-3">

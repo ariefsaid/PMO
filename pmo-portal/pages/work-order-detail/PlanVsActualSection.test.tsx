@@ -123,7 +123,7 @@ describe('category breakdown', () => {
 
 describe('CategoryBreakdown renderer', () => {
   it('renders planned and unknown categories in severity order with only the worst highlighted', () => {
-    render(<CategoryBreakdown currency="IDR" directPlan="100.00" directActual="250.00" rows={[
+    render(<CategoryBreakdown hasRecords currency="IDR" directPlan="100.00" directActual="250.00" rows={[
       { id: 'labour', plan: '100.00', actual: '89.99' },
       { id: 'material', plan: '100.00', actual: '90.00' },
       { id: 'equipment', plan: null, actual: '20.00' },
@@ -142,24 +142,18 @@ describe('CategoryBreakdown renderer', () => {
 });
 
 describe('category actual basis', () => {
-  it('does not show a direct zero for a work order with no counted direct cost', () => {
-    render(<MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', '1')], []))} disciplines={[]} /></MemoryRouter>);
-    expect(screen.getByTestId('wo-page-pva-categories-empty')).toBeVisible();
-    expect(screen.getByTestId('wo-page-pva-direct')).toHaveTextContent('Unknown');
-  });
-
   it('shows the empty state and a working costs destination when no direct category exists', () => {
-    render(<MemoryRouter><CategoryBreakdown currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
+    render(<MemoryRouter><CategoryBreakdown hasRecords={false} currency="IDR" directPlan={null} directActual="0.00" rows={[]} /></MemoryRouter>);
     expect(screen.queryByTestId('wo-page-pva-categories')).toBeNull();
-    expect(screen.getByText('No costs recorded for this work order.')).toBeTruthy();
+    expect(screen.getByText('No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open costs' })).toHaveAttribute('href', '/expenses');
   });
   it('keeps a real zero when a counted category exists', () => {
-    render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="0.00" rows={[{id:'equipment', plan:null, actual:'0.00'}]} />);
+    render(<CategoryBreakdown hasRecords currency="IDR" directPlan={null} directActual="0.00" rows={[{id:'equipment', plan:null, actual:'0.00'}]} />);
     expect(screen.getByTestId('wo-category-equipment').textContent).toContain(formatTableMoney('0.00', 'IDR'));
   });
   it('names positive amounts left and over', () => {
-    render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="110.00" rows={[{id:'equipment', plan:'100.00', actual:'110.00'}, {id:'labour', plan:'100.00', actual:'80.00'}]} />);
+    render(<CategoryBreakdown hasRecords currency="IDR" directPlan={null} directActual="110.00" rows={[{id:'equipment', plan:'100.00', actual:'110.00'}, {id:'labour', plan:'100.00', actual:'80.00'}]} />);
     expect(screen.getByTestId('wo-category-equipment').textContent).toContain('Over plan by ' + formatTableMoney('10.00', 'IDR'));
     expect(screen.getByTestId('wo-category-labour').textContent).toContain(formatTableMoney('20.00', 'IDR') + ' left');
   });
@@ -167,9 +161,49 @@ describe('category actual basis', () => {
 
 it('keeps labelled plan, actual and difference in the phone card when plans are unknown', () => {
   viewport.desktop = false;
-  render(<CategoryBreakdown currency="IDR" directPlan={null} directActual="10.00" rows={[{id:'equipment', plan:null, actual:'10.00'}]} />);
+  render(<CategoryBreakdown hasRecords currency="IDR" directPlan={null} directActual="10.00" rows={[{id:'equipment', plan:null, actual:'10.00'}]} />);
   const row = screen.getByTestId('wo-category-equipment');
   expect(within(row).getByText('Plan')).toBeVisible();
   expect(within(row).getByText('Actual')).toBeVisible();
   expect(within(row).getByText('Left or over')).toBeVisible();
+});
+
+
+describe.each([
+  { lang: 'en', numberLocale: 'en-US', noRecords: 'No cost records are shown in this work order’s cost summary. No direct costs are counted in IDR.', noDirect: 'No direct costs in IDR are included in this breakdown. Other records may be excluded or use another currency.' },
+  { lang: 'id', numberLocale: 'id-ID', noRecords: 'Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam IDR.', noDirect: 'Tidak ada biaya langsung dalam IDR yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain.' },
+])('empty basis in $lang', ({ lang, numberLocale, noRecords, noDirect }) => {
+  const cases: Array<{ name: string; entries: () => CostAmountLine[]; message: 'none' | 'other'; margin: 'known' | 'foreign' }> = [
+    { name: 'no records', entries: () => [line({ workOrderId: 'B', amount: '40.00' })], message: 'none', margin: 'known' },
+    { name: 'excluded equipment', entries: () => [line({ workOrderId: 'A', source: 'equipment_usage', reason: 'not-posted', amount: null })], message: 'other', margin: 'known' },
+    { name: 'purchase commitment', entries: () => [line({ workOrderId: 'A', source: 'purchase_order', reason: 'commitment', amount: null })], message: 'other', margin: 'known' },
+    { name: 'foreign currency', entries: () => [line({ workOrderId: 'A', currency: 'USD', amount: '25.00' })], message: 'other', margin: 'foreign' },
+  ];
+  it.each(cases)('$name keeps canonical direct cost, variance and margin', ({ entries, message, margin }) => {
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    const d = data([wo('A', '1'), wo('B', '2')], entries(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
+    render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
+    expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
+    expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(formatTableMoney('0.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct').closest('tr')!.textContent).toContain(formatTableMoney('500.00', 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === 'foreign' ? '—' : formatTableMoney('1000.00', 'IDR'));
+    if (margin === 'foreign') expect(screen.getByTestId('wo-page-pva-other-USD').textContent).toBe(formatTableMoney('25.00', 'USD'));
+  });
+  it.each([
+    { name: 'counted zero', amount: '0.00', reason: 'counted', direct: '0.00', margin: '1000.00' },
+    { name: 'unresolved direct', amount: null, reason: 'unresolved-direct', direct: null, margin: null },
+  ] as const)('$name keeps the category and canonical values', ({ amount, reason, direct, margin }) => {
+    setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
+    const i18n = createInstance();
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', reason, amount })]);
+    render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
+    expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
+    expect(screen.getByTestId('wo-category-equipment')).toBeVisible();
+    expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(direct === null ? (lang === 'id' ? 'Tidak diketahui' : 'Unknown') : formatTableMoney(direct, 'IDR'));
+    expect(screen.getByTestId('wo-page-pva-direct-margin').textContent).toBe(margin === null ? '—' : formatTableMoney(margin, 'IDR'));
+  });
+
 });

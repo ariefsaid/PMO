@@ -295,7 +295,8 @@
     "over": "Melebihi rencana",
     "near": "Mendekati batas",
     "within": "Sesuai rencana",
-    "empty": "Belum ada biaya tercatat untuk SPK ini.",
-    "openCosts": "Buka biaya"
+    "empty": "Tidak ada catatan biaya dalam ringkasan biaya SPK ini. Tidak ada biaya langsung yang dihitung dalam {{currency}}.",
+    "openCosts": "Buka biaya",
+    "emptyWithRecords": "Tidak ada biaya langsung dalam {{currency}} yang termasuk dalam rincian ini. Catatan lain mungkin tidak dihitung atau menggunakan mata uang lain."
   }
 }

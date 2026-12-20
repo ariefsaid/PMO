@@ -295,7 +295,8 @@
     "over": "Over plan",
     "near": "Near limit",
     "within": "Within plan",
-    "empty": "No costs recorded for this work order.",
-    "openCosts": "Open costs"
+    "empty": "No cost records are shown in this work order’s cost summary. No direct costs are counted in {{currency}}.",
+    "openCosts": "Open costs",
+    "emptyWithRecords": "No direct costs in {{currency}} are included in this breakdown. Other records may be excluded or use another currency."
   }
 }
