@@ -1,4 +1,14 @@
 {
+  "listChange": {
+    "archive": "Archive",
+    "restore": "Restore",
+    "rename": "Rename {{name}} to",
+    "add": "Add",
+    "undo": "Undo",
+    "stale": "This row changed. Undo your edit and check the latest value.",
+    "apply": "Apply name",
+    "cancel": "Cancel"
+  },
   "allSettings": {
     "readOnly": "View only. Open a setting to see who can change it."
   },

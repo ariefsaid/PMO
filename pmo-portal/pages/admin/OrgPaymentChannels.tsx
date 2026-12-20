@@ -1,3 +1,4 @@
+import { useNamedListDrafts } from './useNamedListDrafts';
 import React, { useState } from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { useTranslation } from 'react-i18next';
@@ -24,10 +25,18 @@ export default function OrgPaymentChannels() {
   const list = usePaymentChannelList(true);
   const m = usePaymentChannelMutations();
   const [newName, setNewName] = useState('');
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; original: string } | null>(null);
   const [archiving, setArchiving] = useState<PaymentChannel | null>(null);
+  const drafts = useNamedListDrafts({
+    rows: list.data ?? [],
+    ready: canManage && on && !list.isPending && !list.isError && !onQuery.isError,
+    editing: Boolean(newName || editing || archiving),
+    reset: () => { setNewName(''); setEditing(null); setArchiving(null); m.save.reset(); m.archive.reset(); },
+    write: m.save.mutateAsync,
+    archive: (id, archived) => m.archive.mutateAsync({ id, archived }),
+  });
   const lastError = [m.save, m.archive].find((x) => x.isError);
-  const error = lastError ? classifyMutationError(lastError.error) : null;
+  const error = !drafts.shared && lastError ? classifyMutationError(lastError.error) : null;
 
   return (
     <section aria-labelledby="payment-channels-heading">
@@ -39,46 +48,54 @@ export default function OrgPaymentChannels() {
         {on && (list.isError ? <ListState variant="error" title={t('procurement:paymentChannel.loadError', 'Couldn’t load payment channels')} onRetry={() => void list.refetch()} />
           : list.isPending ? <ListState variant="loading" rows={4} />
           : (
-            <>
+            <fieldset disabled={drafts.saving} className="min-w-0">
               {list.data.length === 0 && <p className="mt-2 text-control text-muted-foreground">{t('procurement:paymentChannel.empty', 'No channels yet.')}</p>}
               <ul aria-label={t('procurement:paymentChannel.listLabel', 'Channels')} className="mt-2 divide-y divide-border">
                 {list.data.map((c) => (
                   <li key={c.id} className="flex min-h-11 flex-wrap items-center gap-2 py-1.5">
-                    {editing?.id === c.id ? (
-                      <form className="flex w-full items-end gap-2" onSubmit={(e) => { e.preventDefault(); m.save.mutate({ id: c.id, name: editing.name }, { onSuccess: () => setEditing(null) }); }}>
-                        <TextField label={t('procurement:paymentChannel.nameLabel', 'Channel name')} value={editing.name} onChange={(v) => setEditing({ id: c.id, name: v })} maxLength={60} fullWidth />
-                        <Button type="submit" variant="outline" loading={m.save.isPending}>{t('procurement:paymentChannel.renameSave', 'Save name')}</Button>
+                    {canManage && editing?.id === c.id ? (
+                      <form className="flex w-full items-end gap-2" onSubmit={(e) => {
+                        e.preventDefault();
+                        if (drafts.shared) {
+                          if (!editing.name.trim()) return;
+                          drafts.stage(editing.name, { id: c.id, name: editing.original, archived: false });
+                          setEditing(null);
+                        } else m.save.mutate({ id: c.id, name: editing.name }, { onSuccess: () => setEditing(null) });
+                      }}>
+                        <TextField label={t('procurement:paymentChannel.nameLabel', 'Channel name')} value={editing.name} onChange={(v) => setEditing({ ...editing, name: v })} maxLength={60} fullWidth />
+                        <Button type="submit" variant="outline" loading={m.save.isPending}>{drafts.shared ? t('administration:listChange.apply', 'Apply name') : t('procurement:paymentChannel.renameSave', 'Save name')}</Button>
                         <Button type="button" variant="ghost" onClick={() => setEditing(null)}>{t('procurement:paymentChannel.cancel', 'Cancel')}</Button>
                       </form>
                     ) : (
                       <>
                         <span className={cn('min-w-0 flex-1 truncate', c.archived && 'text-muted-foreground')}>{c.name}{c.archived && <span className="ml-2 text-support">{t('procurement:paymentChannel.archivedTag', 'Archived')}</span>}</span>
-                        {canManage && !c.archived && <Button variant="outline" size="sm" aria-label={`${t('procurement:paymentChannel.rename', 'Rename')} ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name })}>{t('procurement:paymentChannel.rename', 'Rename')}</Button>}
+                        {canManage && !c.archived && <Button variant="outline" size="sm" disabled={drafts.staged(c.id) || Boolean(editing)} aria-label={`${t('procurement:paymentChannel.rename', 'Rename')} ${c.name}`} onClick={() => setEditing({ id: c.id, name: c.name, original: c.name })}>{t('procurement:paymentChannel.rename', 'Rename')}</Button>}
                         {canManage && (c.archived
-                          ? <Button variant="outline" size="sm" aria-label={`${t('procurement:paymentChannel.restore', 'Restore')} ${c.name}`} onClick={() => m.archive.mutate({ id: c.id, archived: false })}>{t('procurement:paymentChannel.restore', 'Restore')}</Button>
-                          : <Button variant="outline" size="sm" aria-label={`${t('procurement:paymentChannel.archive', 'Archive')} ${c.name}`} onClick={() => setArchiving(c)}>{t('procurement:paymentChannel.archive', 'Archive')}</Button>)}
+                          ? <Button variant="outline" size="sm" disabled={drafts.staged(c.id) || Boolean(editing)} aria-label={`${t('procurement:paymentChannel.restore', 'Restore')} ${c.name}`} onClick={() => drafts.shared ? drafts.stage(c.name, c, false) : m.archive.mutate({ id: c.id, archived: false })}>{t('procurement:paymentChannel.restore', 'Restore')}</Button>
+                          : <Button variant="outline" size="sm" disabled={drafts.staged(c.id) || Boolean(editing)} aria-label={`${t('procurement:paymentChannel.archive', 'Archive')} ${c.name}`} onClick={() => setArchiving(c)}>{t('procurement:paymentChannel.archive', 'Archive')}</Button>)}
                       </>
                     )}
                   </li>
                 ))}
               </ul>
               {canManage && (
-                <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); m.save.mutate({ id: null, name: newName }, { onSuccess: () => setNewName('') }); }}>
+                <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (drafts.shared) { drafts.stage(newName); setNewName(''); return; } m.save.mutate({ id: null, name: newName }, { onSuccess: () => setNewName('') }); }}>
                   <TextField label={t('procurement:paymentChannel.nameLabel', 'Channel name')} value={newName} onChange={setNewName} maxLength={60} fullWidth />
                   <Button type="submit" variant="outline" loading={m.save.isPending} disabled={!newName.trim()}>{t('procurement:paymentChannel.add', 'Add channel')}</Button>
                 </form>
               )}
-            </>
+              {canManage && drafts.changes}
+            </fieldset>
           ))}
         {error && <FieldError>{error.detail || error.headline}</FieldError>}
       </div>
       <ConfirmDialog
-        open={archiving !== null}
+        open={canManage && on && archiving !== null}
         title={t('procurement:paymentChannel.archiveTitle', 'Archive channel')}
         description={t('procurement:paymentChannel.archiveDescription', 'Requests that already use this channel keep it. It can no longer be chosen for new ones.')}
         confirmLabel={t('procurement:paymentChannel.archiveConfirm', 'Archive channel')}
         loading={m.archive.isPending}
-        onConfirm={() => { if (archiving) m.archive.mutate({ id: archiving.id, archived: true }, { onSettled: () => setArchiving(null) }); }}
+        onConfirm={() => { if (archiving && drafts.shared) { drafts.stage(archiving.name, archiving, true); setArchiving(null); } else if (archiving) m.archive.mutate({ id: archiving.id, archived: true }, { onSettled: () => setArchiving(null) }); }}
         onCancel={() => setArchiving(null)}
       />
     </section>
