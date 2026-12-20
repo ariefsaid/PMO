@@ -192,8 +192,9 @@ const CostAttribution: React.FC = () => {
         ))}
       </ul>}
 
-      {canManage && form && (
+      {form && (
         <CostAttributionRuleForm
+          canManage={canManage}
           rule={form.rule}
           stagedValues={form.values}
           onStage={shared ? values => stage(form.key ?? form.rule?.rule_key ?? crypto.randomUUID(), { rule: form.rule, values }) : undefined}

@@ -272,3 +272,24 @@ it('blocks a staged edit when a newer version arrives and resets without writing
   expect(screen.queryByText('Engineer payroll revised')).toBeNull();
   expect(h.save).not.toHaveBeenCalled();
 });
+
+it('keeps an open rule draft across permission loss without allowing a preview or a write', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const section = () => <FinanceI18nTestProvider><MemoryRouter><QueryClientProvider client={client}>
+    <ToastProvider><SettingsSaveProvider administration><CostAttribution /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>
+  </QueryClientProvider></MemoryRouter></FinanceI18nTestProvider>;
+  const { rerender } = render(section());
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Engineer payroll' }));
+  await userEvent.type(screen.getByLabelText(/Rule name/), ' revised');
+  h.canManage = false;
+  rerender(section());
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByRole('button', { name: 'Apply rule' })).toBeDisabled();
+  expect(within(dialog).queryByRole('button', { name: 'Preview effect' })).toBeNull();
+  expect(within(dialog).queryByLabelText(/Rule name/)).toBeNull();
+  h.canManage = true;
+  rerender(section());
+  expect(screen.getByLabelText(/Rule name/)).toHaveValue('Engineer payroll revised');
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.preview).not.toHaveBeenCalled();
+});

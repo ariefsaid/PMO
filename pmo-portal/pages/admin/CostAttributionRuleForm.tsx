@@ -30,6 +30,7 @@ import { DateField } from '@/src/components/blocks/fields';
 interface Props {
   /** The rule being edited (saves a new version of it), or null for a new rule. */
   rule: CostAttributionRule | null;
+  canManage: boolean;
   stagedValues?: RuleFormValues;
   onStage?: (values: RuleFormValues) => void;
   projects: ComboboxOption[];
@@ -39,7 +40,7 @@ interface Props {
   onChanged: () => void;
 }
 
-const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, onClose, onChanged, stagedValues, onStage }) => {
+const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, currency, onClose, onChanged, stagedValues, onStage }) => {
   const { t } = useTranslation();
   const toError = useRuleErrorCopy();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -82,6 +83,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
   const save = useMutation({ mutationFn: () => saveCostAttributionRule(draft) });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) return;
     void form.handleSubmit(async (values) => {
       if (onStage) {
         onStage(values);
@@ -120,10 +122,11 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
       onClose={onClose}
       loading={save.isPending}
       dirty={form.isDirty}
-      submitDisabled={!form.isComplete}
-      submitError={submitError}
-      errorSummary={Object.entries(form.errors).filter(([, m]) => m).map(([k, message]) => ({ fieldId: `cost-attribution-rule-${k}`, message: message as string }))}
+      submitDisabled={!canManage || !form.isComplete}
+      submitError={canManage ? submitError : null}
+      errorSummary={!canManage ? [] : Object.entries(form.errors).filter(([, m]) => m).map(([k, message]) => ({ fieldId: `cost-attribution-rule-${k}`, message: message as string }))}
     >
+      {!canManage ? <p role="alert">{t('administration:ruleAccessChanged', 'Your draft is kept. You need Finance or Admin access to continue.')}</p> : <>
       <FormSection legend={t('costAttribution:form.ruleLegend', 'Rule')}>
         <FormGrid>
           <TextField {...form.fieldProps('name')} label={t('costAttribution:form.name', 'Rule name')} required fullWidth maxLength={120} />
@@ -268,6 +271,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
           </div>
         )}
       </FormSection>
+      </>}
     </EntityFormModal>
   );
 };
