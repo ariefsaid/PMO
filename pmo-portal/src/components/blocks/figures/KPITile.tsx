@@ -57,8 +57,8 @@ export interface KPITileProps {
    */
   unavailableReason?: string;
   /**
-   * Keep an unknown figure on its own card: it reads `—` with the caption, and is never reported to the page's
-   * hidden-figures line. Longer detail belongs in `help`.
+   * Keep an unknown figure on its own card: it reads `—` with the caption "Unknown", and names itself, its reason
+   * (`unavailableReason`) and its fix (`hiddenLink`) in the page's one figures line. Longer detail belongs in `help`.
    */
   keepWhenUnknown?: boolean;
   /** Where the unknown figure is fixed ("Set up"); shown as the link in the hidden-figures line. */
@@ -228,15 +228,17 @@ export function KPITile({
   const row = React.useContext(KPIRowContext);
   const stackCaptions = React.useContext(StackCaptionsContext);
   const inRow = row !== false;
-  // A tile still loading after five seconds names itself in its caption line.
-  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label }) : captionProp ?? vs;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
+  // An unknown figure's one caption says so; it never keeps a basis caption that belongs to a value.
+  // A tile still loading after five seconds names itself in its caption line.
+  const caption = slowLoading ? fillCopy(loadingCopy(i18n.language).sectionSlowNamed, { section: label }) : kept ? t('status:figures.unknownCaption', 'Unknown') : captionProp ?? vs;
   const unknown = unknownRaw && !kept;
   const shownValue = kept ? '—' : value;
   const shownReason = kept ? undefined : unavailableReason;
-  const hiddenEntry: HiddenFigure[] = unknown
-    ? [{ label, reason: unavailableReason ?? '', ...(hiddenLink ? { link: hiddenLink } : {}) }]
+  // A kept unknown figure stays on its tile as "—" and still names itself, its reason and its fix in the page's one line.
+  const hiddenEntry: HiddenFigure[] = unknown || (kept && unavailableReason)
+    ? [{ label, reason: unavailableReason ?? '', ...(hiddenLink ? { link: hiddenLink } : {}), ...(kept ? { unknown: true } : {}) }]
     : [];
   const inScope = useFigureReport(hiddenEntry, help && !unknown ? [{ label: helpLabel ?? label, text: help }] : []);
   if (unknown && inScope) return null;
@@ -293,7 +295,7 @@ export function KPITile({
       <span className="text-label text-muted-foreground">{progress.caption}</span>
     </div>
   );
-  const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>;
+  const captionLine = caption && !error && <Caption wrap={captionWrap || row === 'band'} note={captionNote} action={kept && !inScope ? hiddenLink : undefined}>{caption}</Caption>;
   const trendLine = trend && trend.length > 1 && trend.every(Number.isFinite) && !loading && !error && !unknownRaw ? (() => {
     const min = Math.min(...trend);
     const range = Math.max(...trend) - min || 1;
@@ -305,7 +307,7 @@ export function KPITile({
     : <div data-kpi-figure className="flex flex-1 flex-col gap-2">{figure}{trendLine}{progressLine}</div>;
   const footer = row !== 'band' && ((caption && !error) || (facts && facts.length > 0) || footerContent) && <div data-kpi-footer className="grid grid-cols-2 gap-2 border-t border-border pt-2 text-label text-muted-foreground">
     {facts?.map((fact, index) => <div key={index}>{fact.label}{fact.label && ' '}<span className="font-medium text-foreground">{fact.value}</span></div>)}
-    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></div>}
+    {caption && !error && <div className={facts?.length ? undefined : 'col-span-2'}><Caption wrap note={captionNote} action={kept && !inScope ? hiddenLink : undefined}>{caption}</Caption></div>}
     {footerContent && <div className="col-span-2">{footerContent}</div>}
   </div>;
 

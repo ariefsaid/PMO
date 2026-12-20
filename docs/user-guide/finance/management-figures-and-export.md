@@ -22,14 +22,18 @@ month end, and the one that exports the figures to a spreadsheet.
 2. Set the months with **From** and **As at**. The range must start on or before the as-at month and
    cover at most 24 months.
 3. Read the figures at the top, for the as-at month and in your organisation's currency:
-   - **Done, not yet billed** — earned to date minus invoiced to date.
-   - **Earned to date** — cumulative recognised revenue, with this month's change underneath.
+   - **Done, not yet billed** — recognised revenue minus invoiced to date. When billing is ahead, the
+     figure reads **Billed ahead** and shows the positive amount.
+   - **Recognised revenue** — cumulative recognised revenue. The caption names the basis.
    - **Invoiced in period** — invoice value dated inside the chosen months.
    - **Invoiced to date** — cumulative invoice value through the as-at month.
    - **Opening invoiced** — invoice value from before the first chosen month.
    - **Left to bill** — signed contract value minus invoiced to date.
+
+   Every figure has one short caption that names its basis. A figure that cannot be known yet shows
+   **—** and **Unknown**. One line under the title names that figure, the reason and the link to fix it.
 4. Read the table, **Projects as at ⟨month⟩**, marked *excl. tax*. Each row shows the project (and its
-   manager), **Progress**, **Contract**, **Recognised**, **Invoiced**, the number of **Invoices**,
+   manager), **Progress**, **Contract**, **Recognised revenue**, **Invoiced**, the number of **Invoices**,
    **Done, not yet billed** and **Left to bill**. The foot of the table totals each
    currency separately.
 5. Use **Search projects** to narrow the table to a project, client or manager.
@@ -92,13 +96,17 @@ direktur keuangan pada akhir bulan, dan yang mengekspor angkanya ke lembar kerja
 2. Tentukan bulannya lewat **Dari** dan **Per**. Rentangnya harus mulai pada atau sebelum bulan
    acuan dan paling banyak 24 bulan.
 3. Baca angka di bagian atas, untuk bulan acuan dan dalam mata uang organisasi Anda:
-   - **Selesai, belum ditagih** — yang diperoleh sampai saat ini dikurangi yang sudah ditagihkan.
-   - **Pendapatan sampai saat ini** — pendapatan kumulatif yang diakui, dengan perubahan bulan ini di
-     bawahnya.
+   - **Selesai, belum ditagih** — pendapatan diakui dikurangi yang sudah ditagihkan. Bila penagihan
+     mendahului, angka ini bernama **Ditagih di muka** dan menampilkan nilai positif.
+   - **Pendapatan diakui** — pendapatan kumulatif yang diakui. Keterangannya menyebut dasarnya.
    - **Ditagih dalam periode** — nilai invoice bertanggal di dalam bulan yang dipilih.
    - **Ditagih sampai saat ini** — nilai invoice kumulatif sampai bulan acuan.
    - **Saldo awal ditagih** — nilai invoice dari sebelum bulan pertama yang dipilih.
    - **Sisa yang harus ditagih** — nilai kontrak yang ditandatangani dikurangi yang sudah ditagih.
+
+   Setiap angka punya satu keterangan singkat tentang dasarnya. Angka yang belum dapat diketahui
+   menampilkan **—** dan **Belum diketahui**. Satu baris di bawah judul menyebut angkanya, alasannya
+   dan tautan untuk memperbaikinya.
 4. Baca tabelnya, **Proyek per ⟨bulan⟩**, bertanda *tanpa pajak*. Tiap baris menampilkan proyeknya (dan
    manajernya), **Progres**, **Kontrak**, **Diakui**, **Ditagih**, jumlah **Invoice**,
    **Selesai, belum ditagih**, dan **Sisa yang harus ditagih**. Kaki tabel menjumlahkan tiap mata
