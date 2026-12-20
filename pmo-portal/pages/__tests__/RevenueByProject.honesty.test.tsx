@@ -14,15 +14,8 @@ import type { ManagementPackFacts } from '@/src/lib/db/managementPack';
  */
 const h = vi.hoisted(() => ({
   query: { data: undefined as unknown, isPending: false, isError: false, error: null as unknown, refetch: vi.fn() },
-  revenueQuery: {
-    data: undefined as unknown,
-    isPending: false,
-    isError: false,
-    error: null as unknown,
-    refetch: vi.fn(),
-  },
   exportTable: vi.fn(),
-  revenueRows: [] as Array<Record<string, unknown>>,
+  invoiceCountRows: [] as Array<Record<string, unknown>>,
   orgCurrency: { currency: 'IDR', isResolved: true, isError: false },
   capturedColumns: [] as Array<{ key: string; exportValue?: (row: PackRow) => unknown }>,
 }));
@@ -45,14 +38,10 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjects: () => ({ data: [
-    { id: 'p1', name: 'Alpha', pm: null },
-    { id: 'p2', name: 'Beta', pm: null },
-  ] }),
-}));
+// 3019: the pack carries manager names and invoice counts; neither whole list is read by the page.
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => h.revenueQuery,
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => h.orgCurrency }));
 vi.mock('@/src/components/export/useExport', () => ({
@@ -80,22 +69,21 @@ const facts: ManagementPackFacts = {
   progress: [],
 };
 
+/** The pack with its invoice counts; `undefined` rows is a server that carries none. */
+const packWith = (rows: Array<Record<string, unknown>> | undefined) => buildManagementPack({
+  ...facts,
+  ...(rows ? { invoice_counts: rows.map((r) => ({ project_id: r.project_id as string | null, currency: r.currency as string, invoice_count: r.invoice_count as number })) } : {}),
+});
+
 const renderPage = () => render(<MemoryRouter><ToastProvider><ManagementPack /></ToastProvider></MemoryRouter>);
 
 beforeEach(() => {
-  h.query = { data: buildManagementPack(facts), isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.exportTable.mockReset();
-  h.revenueRows = [
-    { project_id: 'p1', currency: 'IDR', total_amount: 62_400_000, open_ar: 5_000_000, invoice_count: 1 },
-    { project_id: 'p1', currency: 'USD', total_amount: 1_250, open_ar: 80, invoice_count: 1 },
+  h.invoiceCountRows = [
+    { project_id: 'p1', currency: 'IDR', invoice_count: 1 },
+    { project_id: 'p1', currency: 'USD', invoice_count: 1 },
   ];
-  h.revenueQuery = {
-    data: h.revenueRows,
-    isPending: false,
-    isError: false,
-    error: null,
-    refetch: vi.fn(),
-  };
+  h.query = { data: packWith(h.invoiceCountRows), isPending: false, isError: false, error: null, refetch: vi.fn() };
   h.orgCurrency = { currency: 'IDR', isResolved: true, isError: false };
 });
 
@@ -131,52 +119,17 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     expect(table.header).not.toContain('Unpaid by client');
   });
 
-  it('AC-1540-01: shows loading dash with accessible context and keeps amounts when revenue query is pending or disabled without data', () => {
-    // 1. Pending without data
-    h.revenueQuery = { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() };
-    const { rerender } = renderPage();
-
-    // Report amounts remain available
-    const alphaRows = screen.getAllByRole('row').filter((row) => within(row).queryByText('Alpha'));
-    expect(alphaRows).toHaveLength(2);
-    expect(within(alphaRows[0]).getByTestId('pack-cell-invoicedToDate')).toHaveTextContent(/IDR\s?62,400,000/);
-
-    // Each invoice count cell is unknown with accessible loading context; no false zero
-    const invoiceCells = screen.getAllByTestId('pack-cell-invoices');
-    expect(invoiceCells.length).toBeGreaterThan(0);
-    for (const cell of invoiceCells) {
-      expect(cell).toHaveTextContent('—');
-      expect(within(cell).getByLabelText('Loading invoice counts')).toBeInTheDocument();
-      expect(within(cell).queryByText('0')).not.toBeInTheDocument();
-    }
-
-    // Totals row also has loading dash with accessible context, not zero
-    const totalsRow = screen.getAllByRole('row').find((r) => within(r).queryByText(/Total · IDR/));
-    expect(totalsRow).toBeDefined();
-    expect(within(totalsRow!).getByLabelText('Loading invoice counts')).toBeInTheDocument();
-    expect(within(totalsRow!).queryByText('0')).not.toBeInTheDocument();
-
-    // 2. Disabled-org pending at query-result boundary (isPending: true, data: undefined)
-    h.revenueQuery = { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() };
-    rerender(<MemoryRouter><ToastProvider><ManagementPack /></ToastProvider></MemoryRouter>);
-    const disabledCells = screen.getAllByTestId('pack-cell-invoices');
-    for (const cell of disabledCells) {
-      expect(cell).toHaveTextContent('—');
-      expect(within(cell).getByLabelText('Loading invoice counts')).toBeInTheDocument();
-      expect(within(cell).queryByText('0')).not.toBeInTheDocument();
-    }
+  it('AC-1540-01: shows no invoice count while the pack is still loading, never a false zero', () => {
+    h.query = { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() };
+    renderPage();
+    expect(screen.queryAllByTestId('pack-cell-invoices')).toHaveLength(0);
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 
-  it('AC-1540-02: shows unavailable on failed revenue query (even with cached data), offers scoped retry, and recovers on success', async () => {
-    const revenueRefetch = vi.fn();
-    // Failed revenue query, even with cached prior data
-    h.revenueQuery = {
-      data: h.revenueRows,
-      isPending: false,
-      isError: true,
-      error: new Error('network failed'),
-      refetch: revenueRefetch,
-    };
+  it('AC-1540-02: shows unavailable when the pack carries no invoice counts, offers retry, and recovers on success', async () => {
+    const packRefetch = vi.fn();
+    // A pack that carries no invoice counts (an older server)
+    h.query = { data: packWith(undefined), isPending: false, isError: false, error: null, refetch: packRefetch };
     const { rerender } = renderPage();
 
     // Counts and totals explicitly say unavailable
@@ -199,34 +152,26 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     const retryBtn = screen.getByRole('button', { name: 'Retry invoice counts' });
     expect(retryBtn).toBeInTheDocument();
 
-    // Clicking retry calls revenue refetch only, not report refetch
+    // Clicking retry reads the pack again: the counts come with it
     await userEvent.setup().click(retryBtn);
-    expect(revenueRefetch).toHaveBeenCalledTimes(1);
-    expect(h.query.refetch).not.toHaveBeenCalled();
+    expect(packRefetch).toHaveBeenCalledTimes(1);
 
-    // Failed retry: still error
-    h.revenueQuery = {
-      data: undefined,
-      isPending: false,
-      isError: true,
-      error: new Error('retry failed'),
-      refetch: revenueRefetch,
-    };
+    // Failed retry: still no counts
     rerender(<MemoryRouter><ToastProvider><ManagementPack /></ToastProvider></MemoryRouter>);
     expect(screen.getAllByTestId('pack-cell-invoices')[0]).toHaveTextContent('Unavailable');
     expect(screen.getByRole('button', { name: 'Retry invoice counts' })).toBeInTheDocument();
 
     // Recovery: simulate success on rerender
     // p1 has entries for IDR and USD; p2 has NO revenueRow so it represents an absent successful bucket
-    h.revenueQuery = {
-      data: [
-        { project_id: 'p1', currency: 'IDR', total_amount: 62_400_000, open_ar: 5_000_000, invoice_count: 5 },
-        { project_id: 'p1', currency: 'USD', total_amount: 1_250, open_ar: 80, invoice_count: 2 },
-      ],
+    h.query = {
+      data: packWith([
+        { project_id: 'p1', currency: 'IDR', invoice_count: 5 },
+        { project_id: 'p1', currency: 'USD', invoice_count: 2 },
+      ]),
       isPending: false,
       isError: false,
       error: null,
-      refetch: revenueRefetch,
+      refetch: packRefetch,
     };
     rerender(<MemoryRouter><ToastProvider><ManagementPack /></ToastProvider></MemoryRouter>);
 
@@ -245,38 +190,11 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     expect(within(betaRow!).getByTestId('pack-cell-invoices')).toHaveTextContent('0');
   });
 
-  it('AC-1540-03: toolbar and row-menu exports omit invoice count in pending, error, and success states; exportValue returns blank for unknown', async () => {
+  it('AC-1540-03: toolbar and row-menu exports omit invoice count with and without counts in the pack; exportValue returns blank for unknown', async () => {
     const user = userEvent.setup();
 
-    // 1. Pending revenue read
-    h.revenueQuery = { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() };
-    const { unmount: unmountPending } = renderPage();
-
-    // Toolbar export
-    await user.click(screen.getByRole('button', { name: 'Export' }));
-    expect(h.exportTable).toHaveBeenCalledTimes(1);
-    const [toolbarTablePending] = h.exportTable.mock.calls[0];
-    expect(toolbarTablePending.header).not.toContain('Invoices');
-    expect(toolbarTablePending.header).not.toContain('Invoice count');
-    for (const hItem of toolbarTablePending.header) {
-      expect(String(hItem).toLowerCase()).not.toContain('invoice count');
-    }
-    h.exportTable.mockClear();
-
-    // Row-menu export
-    const alphaActions = screen.getAllByRole('button', { name: /Actions for Alpha/i });
-    expect(alphaActions.length).toBeGreaterThan(0);
-    await user.click(alphaActions[0]);
-    await user.click(screen.getByRole('menuitem', { name: 'Export current line' }));
-    expect(h.exportTable).toHaveBeenCalledTimes(1);
-    const [rowTablePending] = h.exportTable.mock.calls[0];
-    expect(rowTablePending.header).not.toContain('Invoices');
-    expect(rowTablePending.header).not.toContain('Invoice count');
-    h.exportTable.mockClear();
-    unmountPending();
-
-    // 2. Failed revenue read
-    h.revenueQuery = { data: undefined, isPending: false, isError: true, error: new Error('net fail'), refetch: vi.fn() };
+    // 1. A pack without invoice counts
+    h.query = { data: packWith(undefined), isPending: false, isError: false, error: null, refetch: vi.fn() };
     const { unmount: unmountError } = renderPage();
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect(h.exportTable).toHaveBeenCalledTimes(1);
@@ -294,8 +212,8 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     h.exportTable.mockClear();
     unmountError();
 
-    // 3. Successful revenue read
-    h.revenueQuery = { data: h.revenueRows, isPending: false, isError: false, error: null, refetch: vi.fn() };
+    // 2. A pack with invoice counts
+    h.query = { data: packWith(h.invoiceCountRows), isPending: false, isError: false, error: null, refetch: vi.fn() };
     const { unmount: unmountSuccess } = renderPage();
     await user.click(screen.getByRole('button', { name: 'Export' }));
     expect(h.exportTable).toHaveBeenCalledTimes(1);
@@ -312,7 +230,7 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     h.exportTable.mockClear();
     unmountSuccess();
 
-    // 4. Exercised via captured column props
+    // 3. Exercised via captured column props
     const sampleRow: PackRow = {
       key: 'p1|IDR',
       kind: 'contract',
@@ -335,7 +253,7 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
       projectId: 'p-unknown',
     };
 
-    h.revenueQuery = { data: h.revenueRows, isPending: false, isError: false, error: null, refetch: vi.fn() };
+    h.query = { data: packWith(h.invoiceCountRows), isPending: false, isError: false, error: null, refetch: vi.fn() };
     const { unmount: unmountColSuccess } = renderPage();
     const invoiceColSuccess = h.capturedColumns.find((c) => c.key === 'invoiceCount');
     expect(invoiceColSuccess).toBeDefined();
@@ -344,28 +262,20 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     unmountColSuccess();
 
     // In error state, exportValue returns ''
-    h.revenueQuery = { data: undefined, isPending: false, isError: true, error: new Error('net err'), refetch: vi.fn() };
+    h.query = { data: packWith(undefined), isPending: false, isError: false, error: null, refetch: vi.fn() };
     const { unmount: unmountColErr } = renderPage();
     const invoiceColError = h.capturedColumns.find((c) => c.key === 'invoiceCount');
     expect(invoiceColError?.exportValue?.(sampleRow)).toBe('');
     unmountColErr();
 
-    // In pending state, exportValue returns ''
-    h.revenueQuery = { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() };
-    const { unmount: unmountColPend } = renderPage();
-    const invoiceColPending = h.capturedColumns.find((c) => c.key === 'invoiceCount');
-    expect(invoiceColPending?.exportValue?.(sampleRow)).toBe('');
-    unmountColPend();
   });
 
-  it('AC-1540-04: report read and revenue read errors are isolated; retry triggers only the relevant refetch; no raw network errors shown', async () => {
+  it('AC-1540-04: a failed pack read and a pack without counts each retry the pack read; no raw network errors shown', async () => {
     const reportRefetch = vi.fn();
-    const revenueRefetch = vi.fn();
     const user = userEvent.setup();
 
     // Scenario A: Report read fails independently
     h.query = { data: undefined, isPending: false, isError: true, error: new Error('net::ERR_TIMED_OUT'), refetch: reportRefetch };
-    h.revenueQuery = { data: h.revenueRows, isPending: false, isError: false, error: null, refetch: revenueRefetch };
     const { unmount: unmountA } = renderPage();
 
     expect(screen.getByText("Couldn't load Reports")).toBeInTheDocument();
@@ -375,43 +285,32 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     const reportRetry = screen.getByRole('button', { name: 'Retry' });
     await user.click(reportRetry);
     expect(reportRefetch).toHaveBeenCalledTimes(1);
-    expect(revenueRefetch).not.toHaveBeenCalled();
     unmountA();
 
-    // Scenario B: Revenue read fails independently
-    h.query = { data: buildManagementPack(facts), isPending: false, isError: false, error: null, refetch: reportRefetch };
-    h.revenueQuery = { data: undefined, isPending: false, isError: true, error: new Error('revenue::ERR_FAILED'), refetch: revenueRefetch };
+    // Scenario B: the pack carries no invoice counts
+    h.query = { data: packWith(undefined), isPending: false, isError: false, error: null, refetch: reportRefetch };
     reportRefetch.mockClear();
-    revenueRefetch.mockClear();
     const { unmount: unmountB } = renderPage();
 
     // Pack data and report-only flow stay intact
     expect(screen.queryByText("Couldn't load Reports")).not.toBeInTheDocument();
-    expect(screen.queryByText(/revenue::ERR_FAILED/)).not.toBeInTheDocument();
     expect(screen.getAllByTestId('pack-cell-contract').length).toBeGreaterThan(0);
 
-    // Scoped invoice retry button only invokes revenue refetch
+    // The invoice retry button reads the pack again
     const invoiceRetry = screen.getByRole('button', { name: 'Retry invoice counts' });
     await user.click(invoiceRetry);
-    expect(revenueRefetch).toHaveBeenCalledTimes(1);
-    expect(reportRefetch).not.toHaveBeenCalled();
+    expect(reportRefetch).toHaveBeenCalledTimes(1);
     unmountB();
   });
 
-  it('AC-1540-05: verifies Bahasa translations for unavailable, loading, and retry states', async () => {
-    const revenueRefetch = vi.fn();
+  it('AC-1540-05: verifies Bahasa translations for the unavailable and retry states', async () => {
+    const packRefetch = vi.fn();
     const user = userEvent.setup();
 
-    // Failed revenue read in Bahasa
-    h.revenueQuery = {
-      data: undefined,
-      isPending: false,
-      isError: true,
-      error: new Error('gagal'),
-      refetch: revenueRefetch,
-    };
+    // A pack without invoice counts, in Bahasa
+    h.query = { data: packWith(undefined), isPending: false, isError: false, error: null, refetch: packRefetch };
 
-    const { rerender } = render(
+    render(
       <BahasaProvider>
         <MemoryRouter>
           <ToastProvider>
@@ -436,32 +335,7 @@ describe('live Reports money honesty (adapted from RevenueByProject)', () => {
     const retryBtn = screen.getByRole('button', { name: 'Coba lagi jumlah invoice' });
     expect(retryBtn).toBeInTheDocument();
     await user.click(retryBtn);
-    expect(revenueRefetch).toHaveBeenCalledTimes(1);
+    expect(packRefetch).toHaveBeenCalledTimes(1);
 
-    // Pending revenue read in Bahasa
-    h.revenueQuery = {
-      data: undefined,
-      isPending: true,
-      isError: false,
-      error: null,
-      refetch: revenueRefetch,
-    };
-    rerender(
-      <BahasaProvider>
-        <MemoryRouter>
-          <ToastProvider>
-            <ManagementPack />
-          </ToastProvider>
-        </MemoryRouter>
-      </BahasaProvider>,
-    );
-
-    const pendingCells = screen.getAllByTestId('pack-cell-invoices');
-    for (const cell of pendingCells) {
-      expect(cell).toHaveTextContent('—');
-      expect(within(cell).getByLabelText('Memuat jumlah invoice')).toBeInTheDocument();
-    }
-    const pendingTotal = screen.getAllByRole('row').find((r) => within(r).queryByText(/Total · IDR/));
-    expect(within(pendingTotal!).getByLabelText('Memuat jumlah invoice')).toBeInTheDocument();
   });
 });

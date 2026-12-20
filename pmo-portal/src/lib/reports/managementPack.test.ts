@@ -515,3 +515,27 @@ describe('#2203 Left to bill has one derivation, distinct from remaining work', 
     expect(months.map((m) => m.remainingWork)).toEqual(months.map((m) => m.leftToBill));
   });
 });
+
+describe('3019: manager name and invoice counts pass through the pack', () => {
+  const base = { from: '2026-03-01', to: '2026-03-01', timezone: 'UTC', org_currency: 'IDR', undated_invoice_count: 0, invoiced: [], invoiced_before: [], progress: [] };
+  const proj = (id: string, name: string | null | undefined) => ({
+    id, name: id, pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR', contract_net: 1,
+    start_date: null, end_date: null, project_manager_id: name ? 'u1' : null, client_name: null,
+    ...(name === undefined ? {} : { project_manager_name: name }),
+  });
+  it('carries the manager name onto each row, null when absent', () => {
+    const pack = buildManagementPack({ ...base, projects: [proj('a', 'Ana'), proj('b', null), proj('c', undefined)] } as never);
+    expect(pack.rows.map((r) => r.projectManagerName)).toEqual(['Ana', null, null]);
+  });
+  it('keys invoice counts by project and currency, with a null project and an empty currency', () => {
+    const pack = buildManagementPack({
+      ...base, projects: [proj('a', null)],
+      invoice_counts: [{ project_id: 'a', currency: 'IDR', invoice_count: 3 }, { project_id: null, currency: '', invoice_count: 1 }],
+    } as never);
+    expect(pack.invoiceCounts?.get('a|IDR')).toBe(3);
+    expect(pack.invoiceCounts?.get('|')).toBe(1);
+  });
+  it('leaves invoiceCounts undefined when the facts carry none', () => {
+    expect(buildManagementPack({ ...base, projects: [] } as never).invoiceCounts).toBeUndefined();
+  });
+});

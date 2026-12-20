@@ -19,9 +19,9 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
   useRecordProjectProgress: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDelivery: () => ({ data: {} }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'p1', name: 'Alpha', pm: { full_name: 'Test Manager' } }] }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => { throw new Error('useProjects must not be called'); } }));
 vi.mock('@/src/hooks/useRevenue', () => ({
-  useRevenuePerProject: () => ({ data: [], isPending: false, isError: false }),
+  useRevenuePerProject: () => { throw new Error('useRevenuePerProject must not be called'); },
   useSalesInvoices: () => ({ data: [], isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
@@ -38,10 +38,11 @@ const facts: ManagementPackFacts = {
   from: '2026-03-01', to: '2026-04-01', timezone: 'Asia/Jakarta', org_currency: 'IDR', undated_invoice_count: 0,
   projects: [{
     id: 'p1', name: 'Alpha', pmo_project_number: null, code: null, status: 'Ongoing Project', on_hand: true, currency: 'IDR',
-    contract_net: 1_000_000, start_date: null, end_date: null, project_manager_id: 'u-pm', client_name: null,
+    contract_net: 1_000_000, start_date: null, end_date: null, project_manager_id: 'u-pm', project_manager_name: 'Test Manager', client_name: null,
   }],
   invoiced: [{ project_id: 'p1', currency: 'IDR', month: '2026-03-01', net: 200_000, invoice_count: 1 }],
   invoiced_before: [],
+  invoice_counts: [{ project_id: 'p1', currency: 'IDR', invoice_count: 1 }],
   progress: [{ project_id: 'p1', month: '2026-03-01', pct_complete: 60, entered_at: '2026-03-31T10:00:00Z', entered_by_name: 'Fin' }],
 };
 

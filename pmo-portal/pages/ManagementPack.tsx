@@ -18,8 +18,6 @@ import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
 import { useAuth } from '@/src/auth/useAuth';
 import { useManagementPack } from '@/src/hooks/useManagementPack';
 import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
-import { useProjects } from '@/src/hooks/useProjects';
-import { useRevenuePerProject } from '@/src/hooks/useRevenue';
 import { useExport } from '@/src/components/export/useExport';
 import { BoardPackAction } from '@/src/components/reports/BoardPackAction';
 import ManagementPackEarned from '@/pages/ManagementPackEarned';
@@ -101,7 +99,7 @@ const ActionCell: React.FC<ActionCellProps> = React.memo(({
   return <MenuButton ariaLabel={ariaLabel} items={items} />;
 });
 
-type InvoiceCountStatus = 'error' | 'loading' | 'success';
+type InvoiceCountStatus = 'error' | 'success';
 
 function getInvoiceCountExportValue(
   status: InvoiceCountStatus,
@@ -136,27 +134,11 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   const [search, setSearch] = useState('');
   // Delivery feeds only the Record progress modal: read it for the project being recorded, when it opens.
   const { data: delivery } = useProjectsDelivery(progressFor?.projectId ? [progressFor.projectId] : []);
-  const { data: projects } = useProjects();
-  const {
-    data: revenueRows,
-    isPending: invoiceCountsPending,
-    isError: invoiceCountsError,
-    refetch: refetchInvoiceCounts,
-  } = useRevenuePerProject();
-  const invoiceCountStatus: InvoiceCountStatus = invoiceCountsError
-    ? 'error'
-    : invoiceCountsPending || revenueRows === undefined
-      ? 'loading'
-      : 'success';
-  const projectById = useMemo(() => new Map((projects ?? []).map((project) => [project.id, project])), [projects]);
-  const invoiceCounts = useMemo(
-    () => (invoiceCountStatus === 'success' && revenueRows
-      ? new Map(revenueRows.map((row) => [`${row.project_id ?? ''}|${row.currency}`, row.invoice_count]))
-      : new Map<string, number>()),
-    [invoiceCountStatus, revenueRows],
-  );
+  // 3019: the pack carries the manager names and the invoice counts, so the page reads no other list.
+  const invoiceCountStatus: InvoiceCountStatus = pack?.invoiceCounts === undefined ? 'error' : 'success';
+  const invoiceCounts = useMemo(() => pack?.invoiceCounts ?? new Map<string, number>(), [pack?.invoiceCounts]);
+  const refetchInvoiceCounts = refetch;
   const invoiceCountsUnavailableLabel = t('financeHub:managementPack.invoiceCountsUnavailable', 'Unavailable');
-  const invoiceCountsLoadingLabel = t('financeHub:managementPack.invoiceCountsLoading', 'Loading invoice counts');
   const retryInvoiceCountsLabel = t('financeHub:managementPack.retryInvoiceCounts', 'Retry invoice counts');
 
   const state: 'loading' | 'error' | 'empty' | undefined = isError
@@ -271,8 +253,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   }, [leftToBillUnknown, t, last]);
 
   const filteredRows = (pack?.rows ?? []).filter((row) => {
-    const project = row.projectId ? projectById.get(row.projectId) : undefined;
-    const pmName = project?.pm?.full_name ?? '';
+    const pmName = row.projectManagerName ?? '';
     const haystack = [row.projectName, row.projectNumber, row.clientName, pmName, row.currency].filter(Boolean).join(' ').toLocaleLowerCase();
     return haystack.includes(search.trim().toLocaleLowerCase());
   });
@@ -302,7 +283,7 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <StatusPill variant="neutral">{t('managementPack.unassigned', 'Unassigned')}</StatusPill>
         ) : (
           <span className="flex items-center gap-2">
-            {row.projectManagerId && <Avatar name={projectById.get(row.projectId ?? '')?.pm?.full_name ?? t('financeHub:managementPack.projectManager', 'Project manager')} size="xs" />}
+            {row.projectManagerId && <Avatar name={row.projectManagerName ?? t('financeHub:managementPack.projectManager', 'Project manager')} size="xs" />}
             <span>{row.projectName}</span>
           </span>
         ),
@@ -363,8 +344,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         <span data-testid="pack-cell-invoices" className="tabular">
           {invoiceCountStatus === 'error' ? (
             invoiceCountsUnavailableLabel
-          ) : invoiceCountStatus === 'loading' ? (
-            <span aria-label={invoiceCountsLoadingLabel}>—</span>
           ) : (
             invoiceCountFor(row)
           )}
@@ -391,14 +370,12 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     },
   ], [
     t,
-    projectById,
     anyProgress,
     packTo,
     label,
     measureCell,
     invoiceCountStatus,
     invoiceCountsUnavailableLabel,
-    invoiceCountsLoadingLabel,
     invoiceCountFor,
     canRecord,
     onExportRow,
@@ -429,8 +406,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
         invoiceCount:
           invoiceCountStatus === 'error' ? (
             invoiceCountsUnavailableLabel
-          ) : invoiceCountStatus === 'loading' ? (
-            <span aria-label={invoiceCountsLoadingLabel}>—</span>
           ) : (
             filteredRows.reduce((total, row) => total + invoiceCountFor(row), 0)
           ),
