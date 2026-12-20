@@ -137,7 +137,15 @@
       "nounPlural": "perusahaan",
       "helper": "Opsional. Perusahaan yang akhirnya menerima pekerjaan; kosongkan bila sama dengan klien."
     },
-    "inactive": "Nonaktif"
+    "inactive": "Nonaktif",
+    "bar": {
+      "enterName": "Isi nama proyek dulu",
+      "pickClient": "Pilih perusahaan klien dulu",
+      "proposingNumber": "Tunggu nomor proyek dibuat",
+      "retryNumber": "Pilih klien lagi untuk membuat nomor proyek",
+      "enterNumber": "Isi nomor proyek PMO dulu",
+      "enterTax": "Pilih perlakuan dan jumlah pajak dulu"
+    }
   },
   "health": {
     "atRiskLabel": "Anggaran berisiko",
