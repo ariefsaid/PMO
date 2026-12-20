@@ -22,6 +22,10 @@
   "ruleAccessChanged": "Your draft is kept. You need Finance or Admin access to continue.",
   "applyCostRule": "Apply rule",
   "applyExpenseAccount": "Apply account",
+  "labourVerifyFailed": "Could not verify this change. Retry loading the settings before saving.",
+  "labourIntervalOverlap": "These changes overlap. Undo one change, save the other, then reopen and enter it again.",
+  "labourConflict": "Undo the archive or the new rate or assignment for that class.",
+  "applyLabourChange": "Apply change",
   "allSettings": {
     "readOnly": "View only. Open a setting to see who can change it."
   },

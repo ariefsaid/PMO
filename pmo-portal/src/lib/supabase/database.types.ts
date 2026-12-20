@@ -39800,6 +39800,25 @@ export type Database = {
       }
       save_labour_class_assignment: { Args: { p: Json }; Returns: string }
       save_labour_cost_rate: { Args: { p: Json }; Returns: string }
+      save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
+      end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      create_labour_class_if_absent: { Args: { p_code: string; p_name: string }; Returns: string }
+      rename_labour_class_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_name: string }
+        Returns: undefined
+      }
+      set_labour_class_archived_if_current: {
+        Args: { p_id: string; p_expected_name: string; p_expected_archived_at: string | null; p_archived: boolean }
+        Returns: undefined
+      }
+      set_labour_cost_enabled_if_current: {
+        Args: { p_expected: boolean; p_enabled: boolean }
+        Returns: undefined
+      }
       save_labour_cost_settings: {
         Args: { p_enabled: boolean }
         Returns: undefined

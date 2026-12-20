@@ -50,7 +50,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
+  applyLabourInterval, applyLabourChangeIfCurrent, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
   listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass,
   saveLabourClassAssignment, saveLabourRate, setLabourClassArchived, setLabourCostEnabled, validateAssignmentInput,
 } from './labourCost';
@@ -208,4 +208,52 @@ describe('labour class assignments IO (no-login-labour-cost)', () => {
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({ code: '23514', message: expect.stringContaining('LCM_CLASS_LOCKED') });
   });
+});
+
+it('compares the original switch and class values, including archive precision', async () => {
+  const before = { id: 'c1', name: 'Guard', code: 'guard', archivedAt: '2026-12-20T01:02:03.456789Z' };
+  await applyLabourChangeIfCurrent({ kind: 'create', code: ' crew ', name: ' Crew ' });
+  await applyLabourChangeIfCurrent({ kind: 'switch', before: false, enabled: true });
+  await applyLabourChangeIfCurrent({ kind: 'rename', before: { ...before, archivedAt: null }, name: ' Watch ' });
+  await applyLabourChangeIfCurrent({ kind: 'archive', before, archived: false });
+  expect(h.calls.rpc).toEqual([
+    ['create_labour_class_if_absent', { p_code: 'crew', p_name: 'Crew' }],
+    ['set_labour_cost_enabled_if_current', { p_expected: false, p_enabled: true }],
+    ['rename_labour_class_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: null, p_name: 'Watch' }],
+    ['set_labour_class_archived_if_current', { p_id: 'c1', p_expected_name: 'Guard', p_expected_archived_at: before.archivedAt, p_archived: false }],
+  ]);
+  h.push({ data: null, error: { code: '40001', message: 'labour settings changed' } });
+  await expect(applyLabourChangeIfCurrent({ kind: 'switch', before: true, enabled: false })).rejects.toMatchObject({ code: '40001' });
+});
+
+it('guards rate writes with exact text and every overlapping interval of the same subject', async () => {
+  const row = { ...base, id: 'r', subjectKind: 'role' as const, roleKey: 'Engineer', personId: null, personName: null,
+    amount: '50000.00', effectiveTo: '2026-11-30' };
+  const next = { ...row, id: 's', classId: 'c2', effectiveFrom: '2026-12-01', effectiveTo: null };
+  const observed = [row, next, { ...row, id: 'other', roleKey: 'Admin' }];
+  const expected = { id: 'r', subject_kind: 'role', role_key: 'Engineer', person_id: null, class_id: 'c1', basis: 'hourly',
+    amount: '50000.00', overtime_multiplier: '1.5', day_hours: '8', month_hours: '173', effective_from: '2026-11-01', effective_to: '2026-11-30' };
+  await applyLabourInterval({ kind: 'rate', action: 'save', input: { ...base, effectiveTo: row.effectiveTo }, observed });
+  await applyLabourInterval({ kind: 'rate', action: 'archive', row, observed });
+  await applyLabourInterval({ kind: 'rate', action: 'end', row, endDate: '2026-12-01', observed });
+  expect(h.calls.rpc).toEqual([
+    ['save_labour_rate_if_current', { p: expect.objectContaining({ amount: '50000' }), p_expected: [expected] }],
+    ['archive_labour_rate_if_current', { p_expected: expected, p_expected_intervals: [expected] }],
+    ['end_labour_rate_if_current', { p_expected: expected, p_end: '2026-12-01', p_expected_intervals: [expected, expect.objectContaining({ id: 's' })] }],
+  ]);
+});
+
+it('guards crew writes without sending display names or narrowing an open interval', async () => {
+  const row = { id: 'a', workerId: 'w', workerName: 'Name', classId: 'c', effectiveFrom: '2026-01-01', effectiveTo: null };
+  const observed = [row, { ...row, id: 'b', workerId: 'other' }];
+  const expected = { id: 'a', worker_id: 'w', class_id: 'c', effective_from: '2026-01-01', effective_to: null };
+  await applyLabourInterval({ kind: 'assignment', action: 'save', input: row, observed });
+  await applyLabourInterval({ kind: 'assignment', action: 'end', row, endDate: '2026-11-01', observed });
+  h.push({ data: null, error: { code: '40001', message: 'labour assignment changed' } });
+  await expect(applyLabourInterval({ kind: 'assignment', action: 'archive', row, observed })).rejects.toMatchObject({ code: '40001' });
+  expect(h.calls.rpc).toEqual([
+    ['save_labour_assignment_if_current', { p: { worker_id: 'w', class_id: 'c', effective_from: '2026-01-01', effective_to: null }, p_expected: [expected] }],
+    ['end_labour_assignment_if_current', { p_expected: expected, p_end: '2026-11-01', p_expected_intervals: [expected] }],
+    ['archive_labour_assignment_if_current', { p_expected: expected, p_expected_intervals: [expected] }],
+  ]);
 });
