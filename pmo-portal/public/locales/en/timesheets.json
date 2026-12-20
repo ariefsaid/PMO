@@ -123,5 +123,8 @@
   "editAttribution": "Edit work order and discipline",
   "cancelRow": "Cancel",
   "doneEditing": "Done",
-  "submitHoursWeek": "Submit {{hours}} hours for week {{week}}"
+  "submitHoursWeek": "Submit {{hours}} hours for week {{week}}",
+  "identityProjectLevel": "Project level",
+  "identityMissingWorkOrder": "No work order selected",
+  "identityNoDiscipline": "No discipline"
 }

@@ -33,21 +33,37 @@ test('engineer saves and reloads separate work orders for one project and day', 
     };
     for (const [index, order] of fx.workOrders.entries()) {
       await addProject(order.number);
-      await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`) }).nth(index).fill(index === 0 ? '2' : '3');
+      await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) }).fill(index === 0 ? '2' : '3');
     }
     await page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByTestId('timesheets-save-status')).toContainText('saved', { timeout: 30_000 });
     await page.reload();
-    const hours = page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`) });
-    await expect(hours).toHaveCount(2);
-    await expect(hours.nth(0)).toHaveValue('2');
-    await expect(hours.nth(1)).toHaveValue('3');
+    for (const [index, order] of fx.workOrders.entries()) {
+      await expect(page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) })).toHaveValue(index === 0 ? '2' : '3');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [index, order] of fx.workOrders.entries()) {
+      const input = page.getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) });
+      const card = input.locator('xpath=ancestor::*[starts-with(@data-testid, "tsgrid-row-")]');
+      await expect(input).toHaveValue(index === 0 ? '2' : '3');
+      await expect(card.getByTestId('timesheets-row-attribution')).toContainText(order.number);
+      await expect(card.getByRole('button', { name: 'Edit work order and discipline' })).toBeVisible();
+    }
     for (const order of fx.workOrders) await expect(page.getByTestId('timesheets-row-attribution').getByText(order.number)).toBeVisible();
     await page.goto('/timesheets?week=2031-01-13');
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('0');
     await page.getByTestId('timesheets-copy-last-week').getByRole('button').click();
     await expect(page.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
     await expect(page.getByTestId('tsgrid-grand-total')).toHaveText('5');
+    for (const order of fx.workOrders) {
+      const input = page.getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) });
+      await expect(input).toBeVisible();
+      await expect(input.locator('xpath=ancestor::*[starts-with(@data-testid, "tsgrid-row-")]').getByTestId('timesheets-row-attribution')).toContainText(order.number);
+    }
+    const firstCopied = page.getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[0].number}.*Mon`) }).locator('xpath=ancestor::*[starts-with(@data-testid, "tsgrid-row-")]');
+    await firstCopied.getByRole('button', { name: new RegExp(`Delete ${run} project row`) }).click();
+    await expect(page.getByRole('dialog')).toContainText(fx.workOrders[0].number);
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     const sheet = need('saved sheet', await admin.from('timesheets').select('id').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());
     const saved = need('saved entries', await admin.from('timesheet_entries').select('work_order_id,hours').eq('timesheet_id', sheet.id).order('hours'));
     expect(saved).toEqual([{ work_order_id: orderIds[0], hours: 2 }, { work_order_id: orderIds[1], hours: 3 }]);
@@ -72,7 +88,7 @@ test('engineer starts a project-prefilled week with its sole work order', async 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/timesheets?week=2031-01-06&project=${projectId}`);
     await expect(page.getByTestId('timesheets-row-attribution')).toContainText(fx.workOrders[0].number);
-    await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`) }).fill('2');
+    await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[0].number}.*Mon`) }).fill('2');
     await page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByTestId('timesheets-save-status')).toContainText('saved', { timeout: 30_000 });
     const sheet = need('saved sheet', await admin.from('timesheets').select('id').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());

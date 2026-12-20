@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TimesheetGrid } from '../TimesheetGrid';
 
@@ -35,6 +35,21 @@ describe('phone timesheet day view', () => {
     fireEvent.change(screen.getAllByRole('textbox')[1], { target: { value: '4' } });
     expect(onCellChange).toHaveBeenCalledWith('p:wo2:d', 1, '4');
     expect(screen.getByTestId('tsgrid-daily-total-0')).toHaveTextContent('3');
+  });
+  it('keeps attribution and distinct current identity in each phone row', () => {
+    const rows = [
+      { id: 'new', project: 'Project', code: null, hours: [1, 0, 0, 0, 0, 0, 0] },
+      { id: 'changed', project: 'Project', code: null, hours: [2, 0, 0, 0, 0, 0, 0] },
+    ];
+    const { rerender } = render(<TimesheetGrid days={days} rows={rows} editable
+      renderAttribution={(id) => <span>{`Editor ${id}`}</span>}
+      renderIdentity={(id) => id === 'new' ? 'Project, WO 1, Civil' : 'Project, WO 2, Mechanical'} />);
+    expect(within(screen.getByTestId('tsgrid-row-new')).getByText('Editor new')).toBeInTheDocument();
+    expect(within(screen.getByTestId('tsgrid-row-changed')).getByText('Editor changed')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Project, WO 1, Civil.*Mon/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Project, WO 2, Mechanical.*Mon/ })).toBeInTheDocument();
+    rerender(<TimesheetGrid days={days} rows={rows} editable renderIdentity={(id) => id === 'new' ? 'Project, WO 3, Civil' : 'Project, WO 2, Mechanical'} />);
+    expect(screen.getByRole('textbox', { name: /Project, WO 3, Civil.*Mon/ })).toBeInTheDocument();
   });
   it('keeps daily totals visible for an empty week', () => {
     render(<TimesheetGrid days={days} rows={[]} editable />);

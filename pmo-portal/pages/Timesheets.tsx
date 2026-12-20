@@ -2,6 +2,7 @@ import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName, projectOptionSub } from '@/src/lib/projectDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatNumberMax2 } from '@/src/lib/format';
+import { editRowId } from '@/src/lib/timesheet-edit';
 import { useApproverName } from '@/src/hooks/useApproverName';
 import { TimesheetGrid } from '@/src/components/blocks/TimesheetGrid';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
@@ -40,7 +41,7 @@ import { dayKey, weekStart, datesInWeek, entriesToGridRows, gridDaysForWeek } fr
 import { useTimesheetWeekEditor } from './timesheets/useTimesheetWeekEditor';
 import { TimesheetWeekToolbar } from './timesheets/TimesheetWeekToolbar';
 import { TimesheetWeekActions } from './timesheets/TimesheetWeekActions';
-import { TimesheetRowAttribution } from './timesheets/TimesheetRowAttribution';
+import { TimesheetRowIdentity } from './timesheets/TimesheetRowIdentity';
 import { TimesheetAttributionSummary, TimesheetDisciplineLabel } from './timesheets/TimesheetAttributionSummary';
 import { useTimesheetSpkRequirements } from './timesheets/useTimesheetSpkRequirements';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -433,9 +434,9 @@ const TimesheetsPage: React.FC = () => {
             <TimesheetGrid days={gridDays} rows={editGridRows} editable notes={editNotes} rawHours={editRawHours}
               invalidCells={invalidCells} onCellChange={setCell} onNoteChange={setNote} onDeleteRow={requestDelete}
               hideMobileWeekTotal={!isDesktop}
-              renderAttribution={isDesktop ? (rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; } : undefined}
-              renderDiscipline={isDesktop ? (rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; } : undefined} />
-            {!isDesktop && <TimesheetRowAttribution rows={rowAttributions} onChange={setAttribution} requirements={spk.requirements} missing={spk.missing} />}
+              renderAttribution={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetAttributionSummary row={row} onChange={setAttribution} requirement={spk.requirements[row.projectId] ?? 'unknown'} missing={spk.missing.includes(rowId)} enabled={afterFirstData} /> : null; }}
+              renderDiscipline={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetDisciplineLabel id={row.attribution.disciplineId} enabled={afterFirstData} /> : null; }}
+              renderIdentity={(rowId) => { const row = rowAttributions.find((item) => item.rowId === rowId); return row ? <TimesheetRowIdentity {...row} enabled={afterFirstData} missing={spk.missing.includes(rowId)} /> : null; }} />
           </>
         ) : (
           <>
@@ -478,12 +479,16 @@ const TimesheetsPage: React.FC = () => {
           tone="destructive"
           title={t('timesheets.deleteRow.title', 'Delete this project row?')}
           description={
+            <>
             <Trans
               i18nKey="timesheets.deleteRow.description"
               defaults="This removes <strong>{{project}}</strong> and all its hours from this week. You can add it back, but the entered hours won’t be restored."
               values={{ project: rowToDelete.project }}
               components={{ strong: <strong /> }}
             />
+            <br />
+            <TimesheetRowIdentity project={rowToDelete.project} projectId={rowToDelete.project_id} attribution={rowToDelete.attribution ?? { workOrderId: null, disciplineId: null }} enabled={afterFirstData} missing={spk.missing.includes(editRowId(rowToDelete))} />
+            </>
           }
           confirmLabel={t('timesheets.deleteRow.confirmLabel', 'Delete row')}
           loading={deleteRow.isPending}

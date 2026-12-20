@@ -123,5 +123,8 @@
   "editAttribution": "Ubah SPK dan disiplin",
   "cancelRow": "Batal",
   "doneEditing": "Selesai",
-  "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}"
+  "submitHoursWeek": "Kirim {{hours}} jam minggu {{week}}",
+  "identityProjectLevel": "Tingkat proyek",
+  "identityMissingWorkOrder": "SPK belum dipilih",
+  "identityNoDiscipline": "Tanpa disiplin"
 }
