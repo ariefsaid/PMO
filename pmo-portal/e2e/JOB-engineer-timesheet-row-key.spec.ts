@@ -57,3 +57,30 @@ test('engineer saves and reloads separate work orders for one project and day', 
     await engineer.cleanup();
   }
 });
+
+test('engineer starts a project-prefilled week with its sole work order', async ({ page }) => {
+  const admin = serviceClient('timesheet prefill work order');
+  const run = runId('prefill-order');
+  const engineer = await roleJobUser(admin, 'engineer', run);
+  let projectId = '';
+  let orderIds: string[] = [];
+  try {
+    const fx = await projectWithWorkOrders(admin, run, ['Only work']);
+    projectId = fx.projectId;
+    orderIds = fx.workOrders.map((order) => order.id);
+    await engineer.signIn(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/timesheets?week=2031-01-06&project=${projectId}`);
+    await expect(page.getByTestId('timesheets-row-attribution')).toContainText(fx.workOrders[0].number);
+    await page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project, Mon hours`) }).fill('2');
+    await page.getByTestId('timesheets-footer').getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByTestId('timesheets-save-status')).toContainText('saved', { timeout: 30_000 });
+    const sheet = need('saved sheet', await admin.from('timesheets').select('id').eq('user_id', engineer.id).eq('week_start_date', '2031-01-06').single());
+    const rows = need('saved entries', await admin.from('timesheet_entries').select('work_order_id,hours').eq('timesheet_id', sheet.id));
+    expect(rows).toEqual([{ work_order_id: orderIds[0], hours: 2 }]);
+  } finally {
+    const sheets = need('own sheets', await admin.from('timesheets').select('id').eq('user_id', engineer.id));
+    await cleanupAll(admin, [['timesheets', 'id', sheets.map((sheet) => sheet.id)], ['work_orders', 'id', orderIds], ['projects', 'id', projectId ? [projectId] : []]]);
+    await engineer.cleanup();
+  }
+});

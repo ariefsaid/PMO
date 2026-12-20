@@ -16,10 +16,13 @@ export function useTimesheetSpkRequirements(
     return { ...query, enabled: enabled && query.enabled };
   }) });
   const requirements: Record<string, WorkOrderRequirement> = {};
+  const ordersByProject: Record<string, Array<{ id: string; status: string }>> = {};
   projectIds.forEach((id, index) => {
     const query = queries[index];
+    // A cached list may be outdated while its refresh is in flight; it cannot choose a default.
+    if (enabled && query.isSuccess && !query.isFetching && Array.isArray(query.data)) ordersByProject[id] = query.data;
     requirements[id] = !enabled || query.isError || !query.isSuccess || !Array.isArray(query.data)
       ? 'unknown' : query.data.length ? 'required' : 'optional';
   });
-  return { requirements, ...validateTimesheetSpk(rows, requirements) };
+  return { requirements, ordersByProject, ...validateTimesheetSpk(rows, requirements) };
 }

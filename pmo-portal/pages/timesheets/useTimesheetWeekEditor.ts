@@ -53,6 +53,9 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
   const [searchParams] = useSearchParams();
   const prefillProjectId = searchParams.get('project');
   const prefillApplied = React.useRef<string | null>(null);
+  // Only a newly prefilled row may receive this one-shot default. Any edit or deletion cancels it.
+  const prefillDefault = useRef<{ rowId: string; projectId: string; week: string } | null>(null);
+  if (prefillDefault.current && prefillDefault.current.week !== weekStartString) prefillDefault.current = null;
 
   // Seed the in-memory edit state from the last-fetched server grid. Re-seed ONLY when the
   // week, sheet identity, or sheet editability changes — NOT when entry content changes.
@@ -114,7 +117,8 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       if (proj) {
         nextRows = [
           ...seedRows,
-          {
+          editRows.find((row) => editRowId(row) === proj.id && row.project_id === proj.id) ?? {
+            id: proj.id,
             project_id: proj.id,
             originalEntries: [],
             project: projectDisplayName(proj),
@@ -243,7 +247,11 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
     jobStartedWeek.current = weekStartString;
     safeTrack(() => trackJobStarted('ENG-1', 'CF-FC-6'));
   };
+  const cancelPrefillDefault = (rowId: string) => {
+    if (prefillDefault.current?.rowId === rowId) prefillDefault.current = null;
+  };
   const setCell = (rowId: string, dayIndex: number, raw: string) => {
+    cancelPrefillDefault(rowId);
     if (raw.trim() !== '') startWeekJob();
     setEditRows((rows) =>
       rows.map((r) =>
@@ -256,11 +264,24 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       )
     );
   };
-  const setNote = (rowId: string, note: string) =>
+  const setNote = (rowId: string, note: string) => {
+    cancelPrefillDefault(rowId);
     setEditRows((rows) => rows.map((r) => (editRowId(r) === rowId ? { ...r, note } : r)));
+  };
   // #2517: a row's work order and discipline, saved with the row's lines on the next Save.
-  const setAttribution = (rowId: string, attribution: NonNullable<EditRow['attribution']>) =>
+  const setAttribution = (rowId: string, attribution: NonNullable<EditRow['attribution']>) => {
+    cancelPrefillDefault(rowId);
     setEditRows((rows) => rows.map((r) => (editRowId(r) === rowId ? { ...r, id: editRowId(r), attribution } : r)));
+  };
+  const resolvePrefillDefault = (projectId: string, orders: Array<{ id: string; status: string }>) => {
+    const pending = prefillDefault.current;
+    if (!pending || pending.projectId !== projectId || pending.week !== weekStartString) return;
+    prefillDefault.current = null;
+    if (orders.length !== 1 || orders[0].status === 'Cancelled') return;
+    setEditRows((rows) => rows.map((row) => editRowId(row) === pending.rowId && row.project_id === projectId && !row.attribution?.workOrderId
+      ? { ...row, id: pending.rowId, attribution: { workOrderId: orders[0].id, disciplineId: row.attribution?.disciplineId ?? null } }
+      : row));
+  };
   const rowAttributions = editRows.map((r) => ({
     rowId: editRowId(r),
     projectId: r.project_id,
@@ -300,7 +321,10 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
       return;
     }
     prefillApplied.current = prefillProjectId;
-    if (!editRows.some((row) => row.project_id === prefillProjectId)) addProject(prefillProjectId);
+    if (!editRows.some((row) => row.project_id === prefillProjectId)) {
+      prefillDefault.current = { rowId: prefillProjectId, projectId: prefillProjectId, week: weekStartString };
+      addProject(prefillProjectId);
+    }
   // addProject is stable (no deps that change); allProjects loading is the trigger.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefillProjectId, allProjects]);
@@ -584,11 +608,11 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
   };
 
   return {
-    view: { pickerOptions, invalidCells, editValid, duplicateRows, editTotals, editGridRows, editNotes, rowAttributions,
+    view: { prefillDefault: prefillDefault.current, pickerOptions, invalidCells, editValid, duplicateRows, editTotals, editGridRows, editNotes, rowAttributions,
       editRawHours, rowToDelete, dirty, hasUnsavedBuffer, weeklyTotal, pendingWeekDelta, weekRangeLabel,
       isOwner, editBufferHasHours, canSubmit, confirmSubmit, saveState,
       copyPlan: { addedCount: copyPlan.addedCount, lastWeekHasRows: copySource.length > 0 } },
-    actions: { setCell, setNote, setAttribution, addProject, copyLastWeek, requestDelete: setConfirmDeleteRowId,
+    actions: { setCell, setNote, setAttribution, resolvePrefillDefault, addProject, copyLastWeek, requestDelete: (rowId: string) => { cancelPrefillDefault(rowId); setConfirmDeleteRowId(rowId); },
       cancelDelete: () => setConfirmDeleteRowId(null), confirmDeleteRow, commitSave,
       stepWeek, cancelWeekChange: () => setPendingWeekDelta(null),
       confirmWeekChange: () => { if (pendingWeekDelta !== null) moveWeek(pendingWeekDelta); setPendingWeekDelta(null); },

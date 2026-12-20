@@ -16,13 +16,26 @@ it('counts all linked order statuses and rejects a retained cached result after 
   list.mockResolvedValueOnce([{ id: 'order', status: 'Cancelled' }]).mockRejectedValueOnce(new Error('offline'));
   const { result, client } = setup();
   await waitFor(() => expect(result.current.missing).toEqual(['row']));
+  expect(result.current.ordersByProject.project).toEqual([{ id: 'order', status: 'Cancelled' }]);
   await client.invalidateQueries({ queryKey: ['work-orders'] });
   await waitFor(() => expect(result.current.unavailable).toBe(true));
   expect(result.current.requirements.project).toBe('unknown');
+  expect(result.current.ordersByProject.project).toBeUndefined();
 });
 it('treats a confirmed empty project as optional', async () => {
   list.mockReset().mockResolvedValue([]);
   const { result } = setup();
   await waitFor(() => expect(result.current.requirements.project).toBe('optional'));
-  expect(result.current).toMatchObject({ missing: [], unavailable: false });
+  expect(result.current).toMatchObject({ missing: [], unavailable: false, ordersByProject: { project: [] } });
+});
+it('withholds cached orders while a refresh is still in flight', async () => {
+  let finish: (value: Array<{ id: string; status: string }>) => void = () => {};
+  list.mockReset().mockResolvedValueOnce([{ id: 'old', status: 'Issued' }]).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  const { result, client } = setup();
+  await waitFor(() => expect(result.current.ordersByProject.project).toEqual([{ id: 'old', status: 'Issued' }]));
+  const refresh = client.invalidateQueries({ queryKey: ['work-orders'] });
+  await waitFor(() => expect(result.current.ordersByProject.project).toBeUndefined());
+  finish([{ id: 'old', status: 'Issued' }, { id: 'new', status: 'Issued' }]);
+  await refresh;
+  await waitFor(() => expect(result.current.ordersByProject.project).toHaveLength(2));
 });

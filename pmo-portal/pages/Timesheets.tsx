@@ -157,6 +157,11 @@ const TimesheetsPage: React.FC = () => {
     commitSave, stepWeek, cancelWeekChange, confirmWeekChange, requestSubmit,
     cancelSubmit, commitSubmit } = editor.actions;
   const spk = useTimesheetSpkRequirements(currentUser, rowAttributions, canEnterTimesheet && editable && afterFirstData);
+  const pendingPrefill = editor.view.prefillDefault;
+  const prefillOrders = pendingPrefill ? spk.ordersByProject?.[pendingPrefill.projectId] : undefined;
+  useEffect(() => {
+    if (pendingPrefill && prefillOrders) editor.actions.resolvePrefillDefault(pendingPrefill.projectId, prefillOrders);
+  }, [pendingPrefill, prefillOrders, editor.actions]);
   const spkReady = !spk.unavailable && spk.missing.length === 0;
   const spkMessage = spk.missing.length
     ? t('timesheets:spkRequired', 'Choose a work order. This project uses work orders.')
