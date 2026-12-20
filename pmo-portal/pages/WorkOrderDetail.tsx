@@ -322,6 +322,17 @@ const WorkOrderDetail: React.FC = () => {
   const waitingRoles = [...new Set(waitingPeople.map((person) => roleLabel(person.role)).filter(Boolean))];
   const separator = t('waitingList:waitingFor.or', ' or ');
   const waitingHolder = waitingNames.length ? [waitingNames.join(separator), waitingRoles.join(separator)].filter(Boolean).join(', ') : '';
+  // A missing embedded profile is not proof that the assigned person is absent.
+  const issuedHolderName = row.responsible_person_id
+    ? row.responsible_person?.full_name?.trim()
+    : project?.pm?.full_name?.trim();
+  const issuedHolder = issuedHolderName
+    ? t('holder.issued', 'Held by {{holder}}. Next: complete close-out checks.', { holder: issuedHolderName })
+    : row.responsible_person_id
+      ? t('holder.engineerUnavailable', 'Assigned site engineer is not available to show. Next: complete close-out checks.')
+      : !project || project.project_manager_id
+        ? t('holder.managerUnavailable', 'Project manager is not available to show. Next: complete close-out checks.')
+        : t('holder.none', 'No site engineer or project manager is assigned. Next: complete close-out checks.');
   const orgId = currentUser?.org_id;
   // Pointer over or focus on a tab starts that tab's reads, so opening it is instant (read from the tab's id; the Tabs component stays shared and untouched).
   const prefetchFromTab = (e: React.SyntheticEvent) => {
@@ -393,7 +404,7 @@ const WorkOrderDetail: React.FC = () => {
               <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
             </span>}
-            holder={issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
+            holder={row.status === 'Issued' ? <p data-testid="wo-issued-holder">{issuedHolder}</p> : issueWaitingApplies && (issueWaiting.isError ? <p data-testid="wo-issue-waiting">{t('holder.failed', 'Could not load who holds this work order.')} <button type="button" onClick={() => void issueWaiting.refetch()} className="font-medium text-primary-text hover:underline">{t('common:ui.listState.retry', 'Retry')}</button></p> : issueWaiting.isPending || !checksReady ? <span role="status" aria-label={t('holder.loading', 'Loading holder')}><span aria-hidden="true" className="block h-5 w-48 animate-pulse rounded bg-muted" /></span> : waitingHolder ? <p data-testid="wo-issue-waiting">{t('holder.assigned', 'Held by {{holder}}. Next: issue work order.', { holder: waitingHolder })}</p> : null)}
             actions={help.length > 0 ? <AreaHelpButton subject={areaLabels[area]} entries={help} /> : undefined}
             actionsAfterPrimary
             primaryAction={decision.primaryAction}
