@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -230,4 +231,44 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'End rule' }));
     expect(h.end).toHaveBeenCalledWith('rk1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 2);
   });
+});
+
+function renderSection() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<FinanceI18nTestProvider><MemoryRouter><QueryClientProvider client={client}>
+    <ToastProvider><SettingsSaveProvider administration><CostAttribution /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider>
+  </QueryClientProvider></MemoryRouter></FinanceI18nTestProvider>);
+  return client;
+}
+
+it('stages a new rule and an end date, then retries only the failed end', async () => {
+  h.end.mockRejectedValueOnce(new Error('refused'));
+  renderSection();
+  await screen.findByText('Engineer payroll');
+  const dialog = await fillNewRule();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Apply rule' }));
+  await userEvent.click(screen.getByRole('button', { name: 'End Engineer payroll' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'End rule' }));
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.end).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.end).toHaveBeenCalledWith('rk1', expect.any(String), 2));
+  expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ name: 'Overhead to Alpha', rule_key: null }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.end).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(1);
+});
+
+it('blocks a staged edit when a newer version arrives and resets without writing', async () => {
+  const client = renderSection();
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Engineer payroll' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.type(within(dialog).getByLabelText(/Rule name/), ' revised');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Apply rule' }));
+  expect(screen.getByText('Engineer payroll revised')).toBeVisible();
+  client.setQueryData(['cost-attribution-rules'], [{ ...payroll, version: 3 }]);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Engineer payroll revised')).toBeNull();
+  expect(h.save).not.toHaveBeenCalled();
 });

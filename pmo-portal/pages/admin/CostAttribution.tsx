@@ -1,4 +1,6 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
+import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
+import { toDraft, type RuleFormValues } from './costAttributionDraft';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +18,7 @@ import { formatDay } from '@/src/lib/format';
 import {
   endCostAttributionRule,
   listCostAttributionRules,
+  saveCostAttributionRule,
   type CostAttributionRule,
 } from '@/src/lib/repositories/costAttribution';
 import CostAttributionRuleForm from './CostAttributionRuleForm';
@@ -33,6 +36,9 @@ const QUERY_KEY = ['cost-attribution-rules'] as const;
 
 const todayIso = orgDayNow;
 
+type DraftRule = { rule: CostAttributionRule | null; values: RuleFormValues; error?: string }
+  | { rule: CostAttributionRule; endDate: string; error?: string };
+
 const CostAttribution: React.FC = () => {
   const { t } = useTranslation();
   const canManage = usePermission()('manage', 'costAttribution');
@@ -41,7 +47,7 @@ const CostAttribution: React.FC = () => {
   const currency = useOrgCurrency();
   const projects = useProjectOptions();
   const toError = useRuleErrorCopy();
-  const [form, setForm] = useState<{ rule: CostAttributionRule | null } | null>(null);
+  const [form, setForm] = useState<{ rule: CostAttributionRule | null; key?: string; values?: RuleFormValues } | null>(null);
   const [ending, setEnding] = useState<CostAttributionRule | null>(null);
 
   const rules = useQuery({ queryKey: QUERY_KEY, queryFn: () => listCostAttributionRules() });
@@ -51,8 +57,49 @@ const CostAttribution: React.FC = () => {
     onSuccess: reload,
   });
 
+  const [changes, setChanges] = useState(new Map<string, DraftRule>());
+  const saving = useSettingsSaveBusy();
+  const stage = (key: string, change: DraftRule) => setChanges(prev => new Map(prev).set(key, change));
+  const undo = (key: string) => setChanges(prev => {
+    const next = new Map(prev);
+    next.delete(key);
+    return next;
+  });
+  const stale = ({ rule }: DraftRule) => !!rule && rules.data?.find(row => row.rule_key === rule.rule_key)?.version !== rule.version;
+  const shared = useSettingsSaveEntry({
+    dirty: changes.size > 0,
+    count: changes.size,
+    busy: rules.isFetching,
+    invalid: !canManage || !rules.isSuccess || [...changes.values()].some(stale),
+    reset: () => setChanges(new Map()),
+    save: async () => {
+      let failed = false;
+      for (const [key, change] of changes) {
+        try {
+          if ('endDate' in change) {
+            await endCostAttributionRule(change.rule.rule_key, change.endDate, change.rule.version);
+          } else {
+            await saveCostAttributionRule(toDraft(change.values, change.rule));
+          }
+          undo(key);
+        } catch (err) {
+          failed = true;
+          const { headline, detail } = toError(err, change.rule ? 'update' : 'create');
+          stage(key, { ...change, error: detail || headline });
+        }
+      }
+      await reload();
+      if (failed) throw new Error('Cost attribution update failed');
+    },
+  });
+
   const onEndConfirm = async () => {
-    if (!ending) return;
+    if (!ending || !canManage || saving) return;
+    if (shared) {
+      stage(ending.rule_key, { rule: ending, endDate: todayIso() });
+      setEnding(null);
+      return;
+    }
     try {
       await end.mutateAsync(ending);
       toast(t('costAttribution:end.done', 'Rule ended'), ending.name, 'success');
@@ -105,10 +152,10 @@ const CostAttribution: React.FC = () => {
       cell: (r: CostAttributionRule) => (
         <div className="flex flex-wrap justify-end gap-1">
           <Button variant="ghost" size="sm" aria-label={t('costAttribution:list.edit', 'Edit {{name}}', { name: r.name })}
-            onClick={() => setForm({ rule: r })}>{t('costAttribution:list.editShort', 'Edit')}</Button>
+            disabled={saving || changes.has(r.rule_key)} onClick={() => setForm({ rule: r })}>{t('costAttribution:list.editShort', 'Edit')}</Button>
           {!hasEnded(r) && (
             <Button variant="ghost" size="sm" aria-label={t('costAttribution:list.end', 'End {{name}}', { name: r.name })}
-              onClick={() => setEnding(r)}>{t('costAttribution:list.endShort', 'End')}</Button>
+              disabled={saving || changes.has(r.rule_key)} onClick={() => setEnding(r)}>{t('costAttribution:list.endShort', 'End')}</Button>
           )}
         </div>
       ),
@@ -117,13 +164,13 @@ const CostAttribution: React.FC = () => {
 
   const data = rules.data ?? [];
   const state = rules.isPending ? 'loading' : rules.isError ? 'error' : data.length === 0 ? 'empty' : undefined;
-  const openAdd = () => setForm({ rule: null });
+  const openAdd = () => { if (!saving) setForm({ rule: null }); };
 
   return (
     <section id="cost-attribution" tabIndex={-1} className="scroll-mt-4" aria-label={t('costAttribution:title', 'Cost attribution')}>
       {rules.data && !rules.isError && <AdministrationTitleAddon><span data-testid="list-page-count">{t('costAttribution:list.countLine', { count: data.length, defaultValue: '{{count}} cost attribution rules' })}</span></AdministrationTitleAddon>}
       <h2 className="sr-only">{t('costAttribution:title', 'Cost attribution')}</h2>
-      {canManage && data.length > 0 && <AdministrationActions><Button onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
+      {canManage && data.length > 0 && <AdministrationActions><Button disabled={saving} onClick={openAdd}>{t('costAttribution:add', 'Add rule')}</Button></AdministrationActions>}
       <ListPage title={t('costAttribution:title', 'Cost attribution')} headingLevel={2} hideHeader banner={!canManage && <SettingsReadOnlyNotice>{t('costAttribution:empty.readOnly', 'Finance and Admin can add rules.')} {t('administration:labourCost.adminOnly', 'Only an Admin or Finance can change labour cost settings.')}</SettingsReadOnlyNotice>}>
         {state === 'loading' ? <ListState variant="loading" rows={4} /> : state === 'error' ? <ListState variant="error" title={t('costAttribution:error.load', "Couldn't load cost attribution rules")} sub={t('admin.loadErrorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void rules.refetch()} /> : state === 'empty' ? <ListState variant="empty" title={t('costAttribution:empty.title', 'No cost attribution rules yet')} sub={canManage ? t('costAttribution:empty.sub', 'Add a rule to place untagged ledger cost onto projects.') : undefined} action={canManage ? { label: t('costAttribution:add', 'Add rule'), onClick: openAdd } : undefined} /> : <SettingsRecordList label={t('costAttribution:title', 'Cost attribution')} entries={data.map((rule) => ({
           key: rule.rule_key,
@@ -132,9 +179,24 @@ const CostAttribution: React.FC = () => {
         }))} table={<DataTable tableId="cost-attribution-rules" cardBelow={794} rows={data} columns={columns} rowKey={(r) => r.rule_key} accessibleName={t('costAttribution:title', 'Cost attribution')} />} />}
       </ListPage>
 
-      {form && (
+      {canManage && changes.size > 0 && <ul className="mt-3 space-y-2">
+        {[...changes].map(([key, change]) => (
+          <li key={key} className="flex flex-wrap items-center gap-2 text-control">
+            <span>{'values' in change ? change.values.name : t('costAttribution:list.end', 'End {{name}}', { name: change.rule.name })}</span>
+            {stale(change) ? <span role="alert">{t('administration:listChange.stale', 'This row changed. Undo your edit and check the latest value.')}</span>
+              : change.error && <span role="alert">{change.error}</span>}
+            {'values' in change && <Button variant="ghost" size="sm" disabled={saving || stale(change)}
+              onClick={() => setForm({ rule: change.rule, key, values: change.values })}>{t('costAttribution:list.editShort', 'Edit')}</Button>}
+            <Button variant="ghost" size="sm" disabled={saving} onClick={() => undo(key)}>{t('administration:listChange.undo', 'Undo')}</Button>
+          </li>
+        ))}
+      </ul>}
+
+      {canManage && form && (
         <CostAttributionRuleForm
           rule={form.rule}
+          stagedValues={form.values}
+          onStage={shared ? values => stage(form.key ?? form.rule?.rule_key ?? crypto.randomUUID(), { rule: form.rule, values }) : undefined}
           projects={projects.data ?? []}
           currency={currency}
           onClose={() => setForm(null)}
@@ -143,7 +205,7 @@ const CostAttribution: React.FC = () => {
       )}
 
       <ConfirmDialog
-        open={!!ending}
+        open={canManage && !!ending}
         tone="destructive"
         title={ending ? t('costAttribution:end.title', 'End {{name}}?', { name: ending.name }) : ''}
         description={t('costAttribution:end.description', 'It stops applying to cost posted after today. Cost already attributed stays attributed.')}

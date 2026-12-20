@@ -30,6 +30,8 @@ import { DateField } from '@/src/components/blocks/fields';
 interface Props {
   /** The rule being edited (saves a new version of it), or null for a new rule. */
   rule: CostAttributionRule | null;
+  stagedValues?: RuleFormValues;
+  onStage?: (values: RuleFormValues) => void;
   projects: ComboboxOption[];
   currency: string;
   onClose: () => void;
@@ -37,7 +39,7 @@ interface Props {
   onChanged: () => void;
 }
 
-const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, onClose, onChanged }) => {
+const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, onClose, onChanged, stagedValues, onStage }) => {
   const { t } = useTranslation();
   const toError = useRuleErrorCopy();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -57,7 +59,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
   };
 
   const form = useEntityForm<RuleFormValues>({
-    initialValues: rule ? valuesFromRule(rule) : EMPTY_RULE_VALUES,
+    initialValues: stagedValues ?? (rule ? valuesFromRule(rule) : EMPTY_RULE_VALUES),
     validate: (v) => {
       const e = validateRule(v);
       return Object.fromEntries(Object.entries(e).map(([k, code]) => [k, errorText(code)])) as Partial<Record<keyof RuleFormValues, string>>;
@@ -80,7 +82,12 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
   const save = useMutation({ mutationFn: () => saveCostAttributionRule(draft) });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    void form.handleSubmit(async () => {
+    void form.handleSubmit(async (values) => {
+      if (onStage) {
+        onStage(values);
+        onClose();
+        return;
+      }
       try {
         await save.mutateAsync();
         onChanged();
@@ -108,7 +115,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, projects, currency, on
       open
       width="lg"
       title={rule ? t('costAttribution:form.editTitle', 'Edit cost attribution rule') : t('costAttribution:form.addTitle', 'Add cost attribution rule')}
-      submitLabel={t('costAttribution:form.save', 'Save rule')}
+      submitLabel={onStage ? t('administration:applyCostRule', 'Apply rule') : t('costAttribution:form.save', 'Save rule')}
       onSubmit={submit}
       onClose={onClose}
       loading={save.isPending}
