@@ -169,4 +169,15 @@ describe('F4a: the read the entry code started', () => {
     await refresh();
     expect(state.rpc).toHaveBeenCalledTimes(2);
   });
+
+  it('the early read is taken once: a superseded first load leaves nothing for the next load', async () => {
+    let release: (v: unknown) => void = () => {};
+    state.rpc.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    startEarlyShellBootstrap();
+    const { earlyShellBootstrap } = await import('@/src/lib/db/shellBootstrap');
+    const taken = earlyShellBootstrap(USER);
+    expect(await earlyShellBootstrap(USER)).toBeNull();
+    release({ data: BOOT, error: null });
+    expect((await taken)?.profile?.id).toBe(USER);
+  });
 });

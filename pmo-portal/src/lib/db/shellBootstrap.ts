@@ -62,13 +62,18 @@ export function startEarlyShellBootstrap(): void {
     .catch(() => null);
 }
 
-/** The early answer, only when it ran for this user AND its profile is this user. Otherwise `null`: read again. */
+/**
+ * The early answer, taken once: only when it ran for this user AND its profile is this user. Otherwise `null`: read
+ * again. In development, StrictMode's second effect therefore reads again; production runs the effect once.
+ */
 export async function earlyShellBootstrap(userId: string): Promise<ShellBootstrap | null> {
-  const result = await early;
+  const pending = early;
+  early = null;
+  const result = await pending;
   return result?.userId === userId && result.boot?.profile?.id === userId ? result.boot : null;
 }
 
-/** After the first applied load or a sign-out the early answer is spent: later loads must see the current row. */
+/** A sign-out spends an early answer nobody took. */
 export function dropEarlyShellBootstrap(): void {
   early = null;
 }

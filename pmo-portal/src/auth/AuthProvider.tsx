@@ -144,7 +144,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
         const result = await loadProfile(userId, !profileLoadedRef.current);
         if (!active || gen !== profileGenRef.current) return;
-        dropEarlyShellBootstrap();
         if (result.error) {
           setCurrentUser(null);
           setProfileError(result.error);
