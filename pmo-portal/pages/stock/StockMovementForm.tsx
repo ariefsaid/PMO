@@ -106,6 +106,7 @@ const StockMovementForm: React.FC = () => {
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const submitting = useRef(false);
   const nextKey = useRef(2);
   const [warehouseId, setWarehouseId] = useState('');
   const [toWarehouseId, setToWarehouseId] = useState('');
@@ -251,9 +252,11 @@ const StockMovementForm: React.FC = () => {
   });
 
   async function submit(post = true) {
+    if (submitting.current) return;
     const { input, errors } = validate();
     setFieldErrors(errors);
     if (!input) return;
+    submitting.current = true;
     setSubmitError(null);
     try {
       const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
@@ -281,6 +284,8 @@ const StockMovementForm: React.FC = () => {
         const hit = lines.find((l) => { const c = l.itemId ? itemById.get(l.itemId)?.code : undefined; return c && s.text.includes(`${c} `); }) ?? lines[0];
         setFieldErrors({ [`qty${hit.key}`]: errorText(err) });
       }
+    } finally {
+      submitting.current = false;
     }
   }
 
@@ -444,7 +449,9 @@ const StockMovementForm: React.FC = () => {
             </div>
           </FormSection>
 
-          {!insufficient && <FormErrorStrip>{submitError ? errorText(submitError) : null}</FormErrorStrip>}
+          {!insufficient && <FormErrorStrip
+            action={kind === 'receive' && submitError ? <Button type="button" variant="outline" disabled={create.isPending || Boolean(receiveReason)} onClick={() => { if (canSubmit && linesSettled && !receiveReason) void submit(); }}>{t('actions.retry')}</Button> : undefined}
+          >{submitError ? `${errorText(submitError)}${kind === 'receive' ? ` ${t('form.receiveBar.inputKept')}` : ''}` : null}</FormErrorStrip>}
 
           {kind === 'receive' ? (
             <FormBar
