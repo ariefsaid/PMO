@@ -1,3 +1,5 @@
+const jobs = vi.hoisted(() => ({ trackJobStarted: vi.fn(), trackJobDone: vi.fn() }));
+vi.mock('@/src/lib/analytics', async (original) => ({ ...await original<typeof import('@/src/lib/analytics')>(), ...jobs }));
 /**
  * AC-APR-034 — Administration › Spend approvers (#803). Admin-only writes, mirrored by
  * can('manage','orgAccounting'); UX only — the spend_approvers RLS is the authority (ADR-0016).
@@ -446,6 +448,7 @@ it('resets a confirmed removal without changing the live route', async () => {
 });
 
 it.each([true, false])('preserves the live approver when a replacement fails (remove first %s)', async (removeFirst) => {
+  jobs.trackJobStarted.mockClear(); jobs.trackJobDone.mockClear();
   const live = new Set(['u-fin']);
   addSpendApprover.mockRejectedValueOnce(new Error('unavailable')).mockImplementation(async (id) => { live.add(id); });
   removeSpendApprover.mockImplementation(async () => { live.delete('u-fin'); });
@@ -461,10 +464,13 @@ it.each([true, false])('preserves the live approver when a replacement fails (re
   if (!removeFirst) await remove();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByText(/Some changes were not saved/);
+  expect(jobs.trackJobStarted.mock.calls).toEqual([['ADM-2']]);
+  expect(jobs.trackJobDone).not.toHaveBeenCalled();
   expect([...live]).toEqual(['u-fin']);
   expect(removeSpendApprover).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect([...live]).toEqual(['u-exec']));
+  await waitFor(() => expect(jobs.trackJobDone.mock.calls).toEqual([['ADM-2']]));
 });
 
 it('refuses a second tier for the same person and scope before writing', async () => {

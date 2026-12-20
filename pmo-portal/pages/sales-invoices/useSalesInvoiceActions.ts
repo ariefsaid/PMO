@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
@@ -15,6 +16,7 @@ export function useSalesInvoiceActions() {
   const { submitInvoice, cancelInvoice } = mutations;
   const [cancelTarget, setCancelTarget] = useState<SalesInvoiceRow | null>(null);
   const [submitTarget, setSubmitTarget] = useState<SalesInvoiceRow | null>(null);
+  useEffect(() => { if (submitTarget?.pmo_native) safeTrack(() => trackJobStarted('AR-2')); }, [submitTarget]);
   const [receiptTarget, setReceiptTarget] = useState<SalesInvoiceRow | null>(null);
   const [efakturTarget, setEfakturTarget] = useState<SalesInvoiceRow | null>(null);
   const [projectTarget, setProjectTarget] = useState<SalesInvoiceRow | null>(null);
@@ -43,6 +45,7 @@ export function useSalesInvoiceActions() {
     try {
       await submitInvoice.mutateAsync({ siId: submitTarget.id, intent: verbIntents.intentFor(key) });
       verbIntents.release(key);
+      if (submitTarget.pmo_native) safeTrack(() => trackJobDone('AR-2'));
       toast(
         submitTarget.pmo_native ? t('financeCopy.invoiceApproved', 'Invoice approved') : t('financeCopy.invoiceSubmitted', 'Invoice submitted'),
         invoiceNumber(submitTarget) ?? submitTarget.customer_name ?? submitTarget.id,

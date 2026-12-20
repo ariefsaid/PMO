@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassificationOptions';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
@@ -210,6 +211,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // the shared company-options cache, including every company type.
   const { data: allCompanies = [], isError: endCustomersError } = useCompanyOptions();
 
+  useEffect(() => { if (!isEdit) safeTrack(() => trackJobStarted('ADM-3')); }, [isEdit]);
   const form = useEntityForm<FormValues>({
     initialValues: {
       receiptWithholdingArticle: initial?.receipt_withholding_article ?? '',
@@ -447,6 +449,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             input = { ...base, contract_value: 0 };
           }
           await onSubmit(input);
+          safeTrack(() => trackJobDone('ADM-3'));
         }
       } catch (err) {
         const failure = err as { code?: string; message?: string };

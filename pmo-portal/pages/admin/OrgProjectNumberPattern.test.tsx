@@ -1,3 +1,5 @@
+import { analyticsClient } from '@/src/lib/analytics/client';
+import { __resetJobsForTests } from '@/src/lib/analytics/jobs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -86,6 +88,32 @@ describe('AC-CODE-001 organisation PMO number pattern', () => {
     fireEvent.click(save);
     await waitFor(() => expect(h.save).toHaveBeenCalledWith('PRE-{CLIENT}-{YY}-{SEQ4}'));
     expect(h.toast).toHaveBeenCalledWith(expect.stringMatching(/updated/i), expect.any(String), 'success');
+  });
+
+  it('records ADM-5 completion only after the shared save succeeds on retry', async () => {
+    __resetJobsForTests();
+    const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
+    const events = () => capture.mock.calls.filter(([name]) => name === 'user_job_started' || name === 'user_job_done');
+    h.save.mockRejectedValueOnce(new Error('failed'));
+    try {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      render(<MemoryRouter><QueryClientProvider client={queryClient}><ToastProvider><SettingsSaveProvider administration><OrgProjectNumberPattern /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+      const input = await screen.findByRole('textbox', { name: /project number pattern/i });
+      fireEvent.change(input, { target: { value: 'PRE-{CLIENT}-{YY}-{SEQ4}' } });
+      fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+      await screen.findByRole('alert');
+      expect(input).toHaveValue('PRE-{CLIENT}-{YY}-{SEQ4}');
+      expect(events()).toEqual([['user_job_started', { job_id: 'ADM-5' }]]);
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Changes saved', 'success'));
+      expect(events()).toEqual([
+        ['user_job_started', { job_id: 'ADM-5' }],
+        ['user_job_done', { job_id: 'ADM-5', duration_ms: expect.any(Number) }],
+      ]);
+    } finally {
+      capture.mockRestore();
+      __resetJobsForTests();
+    }
   });
 
   it('announces only the shared success after a shared save', async () => {

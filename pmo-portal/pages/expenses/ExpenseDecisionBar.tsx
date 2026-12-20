@@ -48,7 +48,7 @@ export const ExpenseDecisionBar: React.FC<ExpenseDecisionBarProps> = ({ claim, a
 
   const cancelInMenu = onCancelOpenChange !== undefined;
   const close = () => { setDialog(null); setDecisionError(null); setNotes(''); setReference(''); setReturnAmount(''); onCancelOpenChange?.(false); };
-  const openDialog = (next: Dialog) => { setDecisionError(null); setDialog(next); };
+  const openDialog = (next: Dialog) => { if (next === 'pay') safeTrack(() => trackJobStarted('AP-4', 'CF-FIN-5')); setDecisionError(null); setDialog(next); };
   const run = async (work: () => Promise<unknown>, success: string) => {
     setDecisionError(null);
     try {

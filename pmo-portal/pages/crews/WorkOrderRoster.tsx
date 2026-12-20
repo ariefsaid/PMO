@@ -1,3 +1,4 @@
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import React, { useState } from 'react';
 import { CrewChoice } from '@/src/components/crews/CrewChoice';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** Roster a crew on the work order for a date range (FR-CRW-006). */
 const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: () => void }> = ({ workOrderId, from, onClose }) => {
   const { t } = useTranslation('crews');
+  React.useEffect(() => { safeTrack(() => trackJobStarted('CF-HR-3')); }, []);
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const crews = useCrews();
@@ -58,6 +60,7 @@ const RosterCrewModal: React.FC<{ workOrderId: string; from: string; onClose: ()
     setSubmitError(null);
     try {
       await rosterReplacing.mutateAsync({ input: { work_order_id: workOrderId, crew_id: crewId, valid_from: start, valid_to: end || null }, endOpen: open !== null && endOld });
+      safeTrack(() => trackJobDone('CF-HR-3'));
       toast(t('crews:rostered', 'Crew rostered'), undefined, 'success');
       onClose();
     } catch (err) {

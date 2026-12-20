@@ -498,8 +498,8 @@ const ApprovalsPageBody: React.FC = () => {
   useEffect(() => {
     if (!hasWaitingItem || pm2Started.current) return;
     pm2Started.current = true;
-    safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); });
-  }, [hasWaitingItem]);
+    safeTrack(() => { trackJobStarted('PM-2'); trackJobStarted('CF-AP-6'); if (realRole === 'Executive') trackJobStarted('DIR-2'); });
+  }, [hasWaitingItem, realRole]);
 
   const countFor = useCallback(
     (kind: Scope) => decisionEntries.filter((entry: ApprovalPopulationEntry) => entry.kind === kind).length,
