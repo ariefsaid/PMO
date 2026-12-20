@@ -43,10 +43,10 @@ describe('OrgModules (#2746)', () => {
     expect(mutate).toHaveBeenCalledWith('moduleSiteDay', false);
   });
 
-  it('the steps and notices that stay off sit inside their module: stock holds two, billing extras one', () => {
+  it('the remaining notices sit inside their module', () => {
     render(<OrgModules />);
     const stock = screen.getByRole('region', { name: 'Stock' });
-    expect(within(stock).getByText('transfer mode setting')).toBeInTheDocument();
+    expect(within(stock).queryByText('transfer mode setting')).not.toBeInTheDocument();
     expect(within(stock).getByText('approvals inbox setting')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Billing extras' })).getByText('done-not-claimed reminder setting')).toBeInTheDocument();
   });

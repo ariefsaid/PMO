@@ -36,7 +36,7 @@ const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'sto
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   users: 'access', people: 'access', 'document-types': 'access',
   accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
-  'stock-receiving': 'stock',
+  'stock-receiving': 'stock', 'stock-transfers': 'stock',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',
   modules: 'general', terminology: 'general', 'document-categories': 'general',
@@ -64,7 +64,6 @@ const workLinks = (t: TFunction): { group: NavGroup; path: string; label: string
   // Temporary destinations until the purchasing, stock and equipment settings move.
   { group: 'purchasing', path: '/purchase-types/settings', label: t('administration:adminShell.workLinks.purchaseTypes', 'Purchase types') },
   { group: 'purchasing', path: '/material-requests/settings', label: t('administration:adminShell.workLinks.materialRequests', 'Material requests') },
-  { group: 'stock', path: '/stock/setup', label: t('administration:adminShell.workLinks.stockTransfers', 'Stock transfers and reservations') },
 ];
 
 function administrationSectionForPath(pathname: string): AdministrationSection | undefined {

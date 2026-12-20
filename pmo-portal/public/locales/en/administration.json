@@ -1474,6 +1474,9 @@
     "erp": "This setting is available for organisations using PMO-paid costs."
   },
   "documentTypesNav": "Document types",
+  "stockTransfers": {
+    "title": "Stock transfers and reservations"
+  },
   "stockReceiving": {
     "title": "Order-based receiving",
     "readOnly": "Only an Admin can change this."

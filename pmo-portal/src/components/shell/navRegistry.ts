@@ -59,6 +59,7 @@ const ADMINISTRATION_ENTRIES = [
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
   { id: 'email-notifications', label: 'Email notifications', labelKey: 'emailNotifications:title', group: 'connections', audience: 'organization' },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
+  { id: 'stock-transfers', label: 'Stock transfers and reservations', labelKey: 'administration:stockTransfers.title', group: 'setup', audience: 'organization' },
   { id: 'stock-receiving', label: 'Order-based receiving', labelKey: 'administration:stockReceiving.title', group: 'setup', audience: 'organization' },
   { id: 'equipment-plan', label: 'Monthly equipment plan', labelKey: 'administration:adminShell.workLinks.equipmentPlan', group: 'setup', audience: 'organization' },
   { id: 'equipment-targets', label: 'Equipment targets', labelKey: 'administration:adminShell.workLinks.equipmentTargets', group: 'setup', audience: 'organization' },
