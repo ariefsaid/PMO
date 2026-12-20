@@ -11,11 +11,12 @@ test('a storekeeper filters, pages and requests a purchase from the reorder list
   let keeper: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
     keeper = await createJobRoleUser(db, org.id, 'storekeeper');
+    const keeperId = keeper.id;
     const unitId = crypto.randomUUID();
     const warehouseId = crypto.randomUUID();
     const ids = Array.from({ length: 51 }, () => crypto.randomUUID());
     const itemValues = ids.map((id, i) => `('${id}', '${org.id}', 'J-${String(i).padStart(2, '0')}', 'Journey item ${String(i).padStart(2, '0')}', '${unitId}')`).join(',');
-    const levelValues = ids.map((id) => `('${org.id}', '${id}', '${warehouseId}', 10, '${keeper.id}')`).join(',');
+    const levelValues = ids.map((id) => `('${org.id}', '${id}', '${warehouseId}', 10, '${keeperId}')`).join(',');
     sqlAsOwner(`set local session_replication_role = origin;
       insert into stock_units (id, org_id, code, name) values ('${unitId}', '${org.id}', 'pc', 'Piece');
       insert into stock_warehouses (id, org_id, code, name, kind) values ('${warehouseId}', '${org.id}', 'WH', 'Journey store', 'central');

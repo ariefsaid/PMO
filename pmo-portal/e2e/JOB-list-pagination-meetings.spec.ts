@@ -11,9 +11,10 @@ test('a project manager filters, pages and opens a meeting', async ({ page }) =>
   let manager: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
   try {
     manager = await createJobRoleUser(db, org.id, 'project_manager');
+    const managerId = manager.id;
     const meetings = need('meetings', await db.from('meetings').insert(Array.from({ length: 51 }, (_, i) => ({
       org_id: org.id, title: `Journey meeting ${String(i).padStart(2, '0')}`,
-      occurred_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(), created_by_id: manager.id,
+      occurred_at: new Date(Date.UTC(2026, 0, 1, 0, 0, 50 - i)).toISOString(), created_by_id: managerId,
     }))).select('id,title'));
     const first = meetings.find((meeting) => meeting.title === 'Journey meeting 00');
     if (!first) throw new Error('The first fixture meeting was not returned');

@@ -315,6 +315,15 @@ describe('the SPK list on the block', () => {
     }
   });
 
+  it('sets the shared desktop cell inset without competing horizontal padding utilities', () => {
+    renderBoard();
+    const row = screen.getByRole('row', { name: /Bridge work/ });
+    for (const cell of [...screen.getAllByRole('columnheader'), ...within(row).getAllByRole('cell'), within(row).getByRole('rowheader')]) {
+      expect(cell).toHaveClass('[--table-cell-inset:0.75rem]', '[--table-edge-inset:var(--space-content-inset)]');
+      expect(cell).not.toHaveClass('px-3');
+    }
+  });
+
   it('shows the eight default columns, leads with the name, and remembers added figures', async () => {
     const { unmount } = renderBoard();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
