@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
     ] as { id: string; name: string; code: string; project_manager_id: string }[],
     over: [] as OverContractRow[],
     list: { rows: [] as QcrListRow[], hasMore: false },
+    fixtureRows: null as QcrListRow[] | null,
     listArgs: { filter: {} as Record<string, string>, page: 0 },
     limit: null as number | null,
     builtInRoles: true,
@@ -35,7 +36,8 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: (filter: Record<string, string>, page: number) => {
     h.listArgs = { filter, page };
-    return { ...h.listState, data: h.list };
+    const data = h.fixtureRows ? { rows: h.fixtureRows.slice(page * 50, (page + 1) * 50), hasMore: h.fixtureRows.length > (page + 1) * 50 } : h.list;
+    return { ...h.listState, data };
   },
   useOverContract: () => ({ ...h.overState, data: h.over }),
   useQuantityChangeLimit: () => ({ data: h.limit }),
@@ -88,6 +90,7 @@ beforeEach(() => {
   h.approverState = { isError: false, isPending: false, refetch: vi.fn() };
   h.over = [];
   h.list = { rows: [], hasMore: false };
+  h.fixtureRows = null;
   h.limit = null;
   h.listState = { isPending: false, isError: false, refetch: vi.fn() };
   h.overState = { isPending: false, isError: false, refetch: vi.fn() };
@@ -95,6 +98,21 @@ beforeEach(() => {
 });
 
 describe('QuantityChanges hub', () => {
+  it('filters requests, pages forward and back, and opens a request', async () => {
+    h.fixtureRows = Array.from({ length: 51 }, (_, i) => listRow({ id: `q${i}`, status: 'approved', work_order_label: `Journey ${String(i).padStart(2, '0')}` }));
+    render(<QueryClientProvider client={qc()}><MemoryRouter initialEntries={['/quantity-changes']}><ToastProvider><Routes>
+      <Route path="/quantity-changes" element={<QuantityChanges />} />
+      <Route path="/quantity-changes/:id" element={<p>Request record</p>} />
+    </Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Approved/i }));
+    await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('link', { name: 'Journey 50' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('link', { name: 'Journey 00' }));
+    expect(screen.getByText('Request record')).toBeInTheDocument();
+  });
   it('explains that saved reviewer roles are inactive while built-in roles are off', () => {
     h.role = 'Admin';
     h.builtInRoles = false;

@@ -75,6 +75,17 @@ beforeEach(() => {
 });
 
 describe('StockReorder', () => {
+  it('filters the reorder worklist, pages forward and back, and opens a purchase request', async () => {
+    reorder.worklist.mockResolvedValue(Array.from({ length: 51 }, (_, i) => ({ ...rowBelow, itemId: `item-${i}`, itemCode: `J-${String(i).padStart(2, '0')}`, itemName: `Journey item ${String(i).padStart(2, '0')}` })));
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('searchbox', { name: 'Item' }), 'Journey');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByRole('row', { name: /Journey item 50/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    await user.click(screen.getByRole('button', { name: 'Request purchase for J-00' }));
+    expect(await screen.findByText('new purchase')).toBeInTheDocument();
+  });
   it('shows the matching and total counts in the toolbar after a search', async () => {
     reorder.worklist.mockResolvedValue([rowBelow, { ...rowBelow, itemId: 'i2', itemCode: 'PIPE', itemName: 'Pipe' }]);
     renderPage();
