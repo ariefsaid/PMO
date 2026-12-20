@@ -47,6 +47,32 @@ export async function readShellBootstrap(): Promise<ShellBootstrap | null> {
   }
 }
 
+/**
+ * The entry code starts the sign-in read before React renders (F4a). `getSession()` reads the stored session and refreshes
+ * an expired token first; with no stored session nothing is sent. The read itself is the unchanged `readShellBootstrap()`.
+ */
+let early: Promise<{ userId: string; boot: ShellBootstrap | null } | null> | null = null;
+
+export function startEarlyShellBootstrap(): void {
+  early = supabase.auth.getSession()
+    .then(async ({ data }) => {
+      const userId = data.session?.user?.id;
+      return userId ? { userId, boot: await readShellBootstrap() } : null;
+    })
+    .catch(() => null);
+}
+
+/** The early answer, only when it ran for this user AND its profile is this user. Otherwise `null`: read again. */
+export async function earlyShellBootstrap(userId: string): Promise<ShellBootstrap | null> {
+  const result = await early;
+  return result?.userId === userId && result.boot?.profile?.id === userId ? result.boot : null;
+}
+
+/** After the first applied load or a sign-out the early answer is spent: later loads must see the current row. */
+export function dropEarlyShellBootstrap(): void {
+  early = null;
+}
+
 /** Put each answer under the key (and in the shape) its own hook reads, so no hook re-requests it. */
 export function seedShellQueries(qc: QueryClient, boot: ShellBootstrap): void {
   const profile = boot.profile;

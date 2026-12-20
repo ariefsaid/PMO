@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   bootError: null as unknown,
   from: vi.fn(),
   rpc: vi.fn(),
+  sessionUser: '00000000-0000-0000-0000-0000000000a2',
 }));
 
 const USER = '00000000-0000-0000-0000-0000000000a2';
@@ -17,7 +18,7 @@ const PROFILE = { id: USER, org_id: ORG, full_name: 'Ana Engineer', role: 'Engin
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
     auth: {
-      getSession: vi.fn(() => Promise.resolve({ data: { session: { user: { id: USER } } } })),
+      getSession: vi.fn(() => Promise.resolve({ data: { session: { user: { id: state.sessionUser } } } })),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     },
     rpc: state.rpc,
@@ -28,6 +29,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
 import { useAuth } from './useAuth';
 import { AuthProvider } from './AuthProvider';
 import { queryClient } from '@/src/lib/queryClient';
+import { dropEarlyShellBootstrap, startEarlyShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { orgFeatureQueryKey, orgPlanGroupQueryKey } from '@/src/hooks/useOrgFeatures';
 import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY } from '@/src/hooks/useHidePrices';
 
@@ -64,6 +66,8 @@ beforeEach(() => {
   }));
   state.boot = BOOT;
   state.bootError = null;
+  state.sessionUser = USER;
+  dropEarlyShellBootstrap();
 });
 
 const seeded = (key: readonly unknown[]) => queryClient.getQueryState(key)?.status === 'success' ? queryClient.getQueryData(key) : 'NOT SEEDED';
@@ -119,5 +123,50 @@ describe('shell start-up in one read', () => {
     await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
     expect(state.from).toHaveBeenCalledWith('profiles');
     expect(seeded(orgFeatureQueryKey(ORG))).toBe('NOT SEEDED');
+  });
+});
+
+describe('F4a: the read the entry code started', () => {
+  const OTHER = '00000000-0000-0000-0000-0000000000b9';
+
+  it('E01-REQ-01: the provider uses the early read, so one shell_bootstrap per page load', async () => {
+    startEarlyShellBootstrap();
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.rpc).toHaveBeenCalledWith('shell_bootstrap');
+    expect(seeded(['operator', 'isOperator'])).toBe(false);
+  });
+
+  it('E01-REQ-03: when the early read fails, the provider reads again as today', async () => {
+    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: null, error: { code: '500', message: 'boom' } }));
+    startEarlyShellBootstrap();
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    expect(state.from).not.toHaveBeenCalled();
+  });
+
+  it('E01-REQ-03: an early read for another person is discarded and never shows', async () => {
+    const OTHER_PROFILE = { ...PROFILE, id: OTHER, full_name: 'Budi Other' };
+    state.rpc.mockImplementationOnce(() => Promise.resolve({ data: { ...BOOT, profile: PROFILE }, error: null }));
+    startEarlyShellBootstrap();
+    // The person changes before the provider applies the session (sign out, sign in as someone else in this tab).
+    state.sessionUser = OTHER;
+    state.boot = { ...BOOT, profile: OTHER_PROFILE };
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Budi Other|')).toBeInTheDocument());
+    expect(screen.queryByText(/Ana Engineer/)).toBeNull();
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('a later profile refresh never reuses the early read', async () => {
+    startEarlyShellBootstrap();
+    let refresh: () => Promise<unknown> = async () => undefined;
+    function Refresher() { refresh = useAuth().refreshCurrentUser; return null; }
+    render(<AuthProvider><Probe /><Refresher /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
+    await refresh();
+    expect(state.rpc).toHaveBeenCalledTimes(2);
   });
 });

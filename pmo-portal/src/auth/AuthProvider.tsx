@@ -7,7 +7,7 @@ import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
 import { signedOutGate } from './signedOutGate';
 import { AuthContext, type Profile } from './AuthContext';
-import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
+import { dropEarlyShellBootstrap, earlyShellBootstrap, readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
 import { authStorageKey } from './authStorageKey';
 
@@ -29,14 +29,15 @@ function classifyProfileError(error: { code?: string; message?: string | null })
   return 'load_error';
 }
 
-async function loadProfile(userId: string): Promise<ProfileResult> {
+async function loadProfile(userId: string, useEarly = false): Promise<ProfileResult> {
   // Deliberately NOT a cached query: the profile row IS the identity/organisation signal, and every
   // caller here (an auth event or a manual refresh) must see the current row — a move to another
   // org, a role change or a locale edit arrives exactly that way. A cached read here silently
   // pins the session to the profile that was loaded first.
   // One request for the profile AND the shell's start-up facts (migration 2810); the caller seeds those once the
   // org scope is settled. When it fails, the plain profile read below decides, as it always did.
-  const boot = await readShellBootstrap();
+  // The first load of a page takes the read the entry code started (F4a) when it is this user's; otherwise it reads again.
+  const boot = (useEarly ? await earlyShellBootstrap(userId) : null) ?? await readShellBootstrap();
   if (boot) {
     if (!boot.profile) return { profile: null, error: 'No profile for this user', errorKind: 'not_provisioned' };
     return { profile: boot.profile as unknown as Profile, error: null, errorKind: null, boot };
@@ -141,8 +142,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const path = window.location.pathname;
         const isCurrent = () => active && gen === profileGenRef.current && identityRef.current === userId && sessionRef.current?.user.id === userId;
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
-        const result = await loadProfile(userId);
+        const result = await loadProfile(userId, !profileLoadedRef.current);
         if (!active || gen !== profileGenRef.current) return;
+        dropEarlyShellBootstrap();
         if (result.error) {
           setCurrentUser(null);
           setProfileError(result.error);
@@ -160,6 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setProfileErrorKind(null);
         }
       } else {
+        dropEarlyShellBootstrap();
         syncOrgScope(orgIdRef, null);
         setCurrentUser(null);
         setProfileError(null);
@@ -178,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (e === 'SIGNED_OUT') {
         // A screen still mounted for a moment must not start a new read.
         signedOutGate.close();
+        dropEarlyShellBootstrap();
         void purgeNonBuildCaches();
       }
       authEventReceived = true;
