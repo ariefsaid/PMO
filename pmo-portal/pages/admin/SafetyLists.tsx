@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
@@ -6,11 +6,18 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
+import { useOptionalOrgId } from '@/src/hooks/useOrgId';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
+import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
+
+type Change =
+  | { key: string; type: 'add'; label: string; error?: string }
+  | { key: string; type: 'rename'; id: string; label: string; error?: string }
+  | { key: string; type: 'archive'; id: string; archived: boolean; error?: string };
 
 function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   const { t } = useTranslation('safety');
@@ -20,62 +27,145 @@ function ListEditor({ kind, title }: { kind: SafetyListKind; title: string }) {
   const [newLabel, setNewLabel] = useState('');
   const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
   const [error, setError] = useState<string>();
+  const shared = useContext(SettingsSaveContext) !== null;
+  const busy = useSettingsSaveBusy();
+  const [changes, setChanges] = useState<Change[]>([]);
+  const [applied, setApplied] = useState<Change[]>([]);
+
+  const message = (err: unknown) => {
+    const { headline, detail } = classifyMutationError(err);
+    return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline);
+  };
+  const stage = (change: Change) => setChanges((old) => [...old.filter((item) => item.key !== change.key), change]);
+  const saveDraft = async () => {
+    let pending = changes;
+    if (editing) {
+      const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
+      const rename: Change = added?.type === 'add'
+        ? { ...added, label: editing.label, error: undefined }
+        : { key: `rename-${editing.id}`, type: 'rename', id: editing.id, label: editing.label };
+      pending = [...pending.filter((change) => change.key !== rename.key), rename];
+    }
+    if (newLabel) pending = [...pending, { key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel }];
+    setChanges(pending);
+    setEditing(null);
+    setNewLabel('');
+    let failed = false;
+    for (const change of pending) {
+      try {
+        if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
+        else if (change.type === 'rename') await m.renameItem.mutateAsync({ id: change.id, label: change.label });
+        else await m.archiveItem.mutateAsync({ id: change.id, archived: change.archived });
+        setChanges((old) => old.filter((item) => item.key !== change.key));
+        setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
+      } catch (err) {
+        failed = true;
+        setChanges((old) => old.map((item) => item.key === change.key ? { ...item, error: message(err) } : item));
+      }
+    }
+    if (failed) throw new Error('List save failed');
+  };
+  const dirtyInput = Boolean(newLabel || editing);
+  useSettingsSaveEntry(shared ? { dirty: changes.length > 0 || dirtyInput, invalid: Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
+
+  const lastRows = useRef(query.data);
+  if (query.data) lastRows.current = query.data;
+  useEffect(() => {
+    if (!query.data || query.isError) return;
+    const data = query.data;
+    setApplied((old) => {
+      const remaining = old.filter((change) => {
+        if (change.type === 'add') return !data.some((row) => row.label === change.label);
+        const row = data.find((item) => item.id === change.id);
+        if (!row) return true;
+        return change.type === 'rename' ? row.label !== change.label : Boolean(row.archived_at) !== change.archived;
+      });
+      return remaining.length === old.length ? old : remaining;
+    });
+  }, [query.data, query.isError, applied]);
+
+  // Successful writes remain visible if a refetch fails or returns an older snapshot.
+  const overlays = [...applied, ...changes];
+  const rows = (lastRows.current ?? []).map((item) => {
+    const rename = overlays.filter((c): c is Extract<Change, { type: 'rename' }> => c.type === 'rename' && c.id === item.id).at(-1);
+    const archive = overlays.filter((c): c is Extract<Change, { type: 'archive' }> => c.type === 'archive' && c.id === item.id).at(-1);
+    return { ...item, label: rename?.label ?? item.label, archived_at: archive ? (archive.archived ? 'draft' : null) : item.archived_at };
+  });
+  const additions = overlays.filter((c): c is Extract<Change, { type: 'add' }> => c.type === 'add' && (changes.some((pending) => pending.key === c.key) || !rows.some((row) => row.label === c.label)));
 
   const run = async (work: () => Promise<unknown>, after?: () => void) => {
     setError(undefined);
     try { await work(); after?.(); toast(t('admin.saved', 'List saved'), undefined, 'success'); }
     catch (err) {
-      const { headline, detail } = classifyMutationError(err);
-      setError(detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline));
+      setError(message(err));
     }
   };
+
   return (
-    <div className="space-y-3" data-testid={`safety-list-${kind}`}>
+    <fieldset disabled={busy} className="min-w-0 space-y-3" data-testid={`safety-list-${kind}`}>
       <h3 className="text-base font-semibold">{title}</h3>
       {error && <FieldError id={`safety-list-error-${kind}`}>{error}</FieldError>}
-      {query.isError && !query.data ? <ListState variant="error" title={t('admin.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />
-        : !query.data ? <ListState variant="loading" rows={2} />
-        : query.data.length === 0 ? <p className="text-control text-muted-foreground">{t('admin.empty', 'Nothing listed yet')}</p>
-        : (
-          <ul className="divide-y divide-border">
-            {query.data.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                {editing?.id === item.id ? (
-                  <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => m.renameItem.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null)); }}>
-                    <TextField label={t('admin.renameFor', { defaultValue: 'Name for {{name}}', name: item.label })} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
-                    <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.renameItem.isPending}>{t('admin.save', 'Save')}</Button>
-                    <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.cancel', 'Cancel')}</Button>
-                  </form>
-                ) : (
-                  <>
-                    <span className={item.archived_at ? 'text-muted-foreground' : 'text-foreground'}>{item.label}{item.archived_at ? ` · ${t('admin.archived', 'Archived')}` : ''}</span>
-                    <span className="flex gap-2">
-                      <Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label })}>{t('admin.rename', 'Rename')}</Button>
-                      <Button variant="outline" size="sm" disabled={m.archiveItem.isPending} aria-label={`${item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')} ${item.label}`}
-                        onClick={() => void run(() => m.archiveItem.mutateAsync({ id: item.id, archived: !item.archived_at }))}>
-                        {item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')}
-                      </Button>
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => m.addItem.mutateAsync({ kind, label: newLabel }), () => setNewLabel('')); }}>
-        <TextField label={t('admin.addLabel', { defaultValue: 'New {{list}} entry', list: title.toLowerCase() })} value={newLabel} onChange={setNewLabel} />
+      {query.isError && <ListState variant="error" title={t('admin.loadError', "Couldn't load the list")} onRetry={() => void query.refetch()} />}
+      {!lastRows.current && query.isError ? null : !lastRows.current ? (
+        <ListState variant="loading" rows={2} />
+      ) : rows.length === 0 && additions.length === 0 ? (
+        <p className="text-control text-muted-foreground">{t('admin.empty', 'Nothing listed yet')}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {rows.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              {editing?.id === item.id ? (
+                <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (shared) { stage({ key: `rename-${item.id}`, type: 'rename', id: item.id, label: editing.label }); setEditing(null); } else void run(() => m.renameItem.mutateAsync({ id: item.id, label: editing.label }), () => setEditing(null)); }}>
+                  <TextField label={t('admin.renameFor', 'Name for {{name}}', { name: item.label })} hideLabel value={editing.label} onChange={(v) => setEditing({ id: item.id, label: v })} />
+                  <Button type="submit" variant="primary" disabled={!editing.label.trim() || m.renameItem.isPending}>{t('admin.save', 'Save')}</Button>
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.cancel', 'Cancel')}</Button>
+                </form>
+              ) : (
+                <>
+                  <span className={item.archived_at ? 'text-muted-foreground' : 'text-foreground'}>
+                    {item.label}{item.archived_at ? ` · ${t('admin.archived', 'Archived')}` : ''}
+                  </span>
+                  <span className="flex gap-2">
+                    <Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${item.label}`} onClick={() => setEditing({ id: item.id, label: item.label })}>{t('admin.rename', 'Rename')}</Button>
+                    <Button variant="outline" size="sm" disabled={m.archiveItem.isPending}
+                      aria-label={`${item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')} ${item.label}`}
+                      onClick={() => shared ? stage({ key: `archive-${item.id}`, type: 'archive', id: item.id, archived: !item.archived_at }) : void run(() => m.archiveItem.mutateAsync({ id: item.id, archived: !item.archived_at }))}>
+                      {item.archived_at ? t('admin.restore', 'Restore') : t('admin.archive', 'Archive')}
+                    </Button>
+                  </span>
+                </>
+              )}
+              {changes.filter((change) => change.type !== 'add' && change.id === item.id && change.error).map((change) => <FieldError key={change.key} id={`safety-list-${change.key}`}>{change.error}</FieldError>)}
+            </li>
+          ))}
+          {additions.map((change) => <li key={change.key} className="flex flex-wrap items-center gap-2 py-2">
+            {editing?.id === change.key ? <form className="flex flex-1 items-end gap-2" onSubmit={(e) => { e.preventDefault(); stage({ ...change, label: editing.label, error: undefined }); setEditing(null); }}>
+              <TextField label={t('admin.renameFor', 'Name for {{name}}', { name: change.label })} hideLabel value={editing.label} onChange={(label) => setEditing({ id: change.key, label })} />
+              <Button type="submit" variant="primary" disabled={!editing.label.trim()}>{t('admin.save', 'Save')}</Button>
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.cancel', 'Cancel')}</Button>
+            </form> : <>{change.label}{changes.some((item) => item.key === change.key) && <><Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${change.label}`} onClick={() => setEditing({ id: change.key, label: change.label })}>{t('admin.rename', 'Rename')}</Button><Button variant="outline" size="sm" onClick={() => setChanges((old) => old.filter((item) => item.key !== change.key))}>{t('admin.cancel', 'Cancel')}</Button></>}</>}
+            {change.error && <FieldError id={`safety-list-${change.key}`}>{change.error}</FieldError>}
+          </li>)}
+        </ul>
+      )}
+      <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (shared) { stage({ key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel }); setNewLabel(''); } else void run(() => m.addItem.mutateAsync({ kind, label: newLabel }), () => setNewLabel('')); }}>
+        <TextField label={t('admin.addLabel', 'New {{list}} entry', { list: title.toLowerCase() })} value={newLabel} onChange={setNewLabel} />
         <Button type="submit" variant="primary" disabled={!newLabel.trim() || m.addItem.isPending}>{t('admin.add', 'Add')}</Button>
       </form>
-    </div>
+    </fieldset>
   );
 }
-
 /**
  * Administration › Projects › Safety records (#2596, FR-DSF-018, OD-SCOPE-2): the three lists the client keeps (safety records are on for
  * everyone, #2746, and hidden with the Site day module): fitness-check types, permit types and pre-work checklist items. Nothing is preset. Admin-only (UX); the Admin-only
  * row rules and set_safety_records_enabled are the authority (ADR-0016).
  */
 const SafetyLists: React.FC = () => {
+  const orgId = useOptionalOrgId();
+  return <SafetyListsContent key={orgId ?? ''} />;
+};
+
+const SafetyListsContent: React.FC = () => {
   const { t } = useTranslation('safety');
   const may = usePermission();
   if (!may('manage', 'safetyLists')) return null;
@@ -110,57 +200,80 @@ const figures: { key: SafetyFigureKey; label: string; hours?: boolean }[] = [
 ];
 
 export function SafetyTargets() {
+  const orgId = useOptionalOrgId();
+  return <SafetyTargetsContent key={orgId ?? ''} />;
+}
+
+function SafetyTargetsContent() {
   const { t } = useTranslation('safety');
   const query = useSafetyTargets();
   const mutation = useSetSafetyTargets();
   const { toast } = useToast();
+  const shared = useContext(SettingsSaveContext) !== null;
+  const busy = useSettingsSaveBusy();
   const [draft, setDraft] = useState<Partial<Record<SafetyFigureKey, string>>>({});
+  const [applied, setApplied] = useState<Targets | null>(null);
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<SafetyFigureKey | null>(null);
-
+  const lastTargets = useRef(query.data);
+  if (query.data) lastTargets.current = query.data;
+  useEffect(() => {
+    if (!query.data || query.isError || !applied) return;
+    if (figures.every(({ key }) => (query.data?.[key] ?? null) === (applied[key] ?? null))) setApplied(null);
+  }, [query.data, query.isError, applied]);
+  const savedTargets = applied ?? lastTargets.current;
+  const targets: Targets = {};
+  let invalidKey: SafetyFigureKey | null = null;
+  for (const figure of figures) {
+    const existing = savedTargets?.[figure.key];
+    const text = (draft[figure.key] ?? (existing == null ? '' : String(figure.hours ? existing / 60 : existing))).trim();
+    if (!text) continue;
+    const value = Number(text.replace(',', '.')) * (figure.hours ? 60 : 1);
+    if (!Number.isFinite(value) || value < 0 || value > 2147483647 || Math.abs(value - Math.round(value)) > 1e-8) {
+      invalidKey ??= figure.key;
+    } else targets[figure.key] = Math.round(value);
+  }
   const save = async () => {
-    const targets: Targets = {};
-    for (const figure of figures) {
-      const existing = query.data?.[figure.key];
-      const text = (draft[figure.key] ?? (existing == null ? '' : String(figure.hours ? existing / 60 : existing))).trim();
-      if (!text) continue;
-      const value = Number(text.replace(',', '.')) * (figure.hours ? 60 : 1);
-      if (!Number.isFinite(value) || value < 0 || value > 2147483647 || Math.abs(value - Math.round(value)) > 1e-8) {
-        setInvalid(figure.key);
-        return;
-      }
-      targets[figure.key] = Math.round(value);
-    }
+    if (invalidKey) { setInvalid(invalidKey); if (shared) throw new Error('Invalid safety target'); return; }
     setError('');
     setInvalid(null);
     try {
       await mutation.mutateAsync(targets);
+      setApplied(targets);
       setDraft({});
-      toast(t('targets.saved', 'Safety targets saved'), undefined, 'success');
+      if (!shared) toast(t('targets.saved', 'Safety targets saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
       setError(detail || headline);
+      if (shared) throw err;
     }
   };
+  useSettingsSaveEntry(shared ? {
+    dirty: Object.keys(draft).length > 0,
+    invalid: invalidKey !== null,
+    save,
+    reset: () => { setDraft({}); setError(''); setInvalid(null); },
+  } : null);
 
-  if (query.isPending) return <ListState variant="loading" rows={2} />;
-  if (query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
+  if (!lastTargets.current && query.isPending) return <ListState variant="loading" rows={2} />;
+  if (!lastTargets.current && query.isError) return <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />;
   return (
-    <div className="mt-6 space-y-3">
+    <fieldset disabled={busy} className="mt-6 min-w-0 space-y-3">
       <h3 className="text-base font-semibold">{t('targets.title', 'Monthly safety targets')}</h3>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      {query.isError && <ListState variant="error" title={t('summary.targetError', "Could not load safety targets")} onRetry={() => void query.refetch()} />}
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!shared) void save(); }}>
         <div className="grid gap-3 md:grid-cols-4">
           {figures.map((figure) => {
-            const saved = query.data?.[figure.key];
+            const saved = savedTargets?.[figure.key];
             return <TextField key={figure.key} label={t(`summary.figure.${figure.key}`, figure.label)} inputMode="decimal"
               value={draft[figure.key] ?? (saved == null ? '' : String(figure.hours ? saved / 60 : saved))}
-              error={invalid === figure.key ? t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.') : undefined}
+              error={(invalid === figure.key || (shared && invalidKey === figure.key)) ? t('targets.invalid', 'Enter non-negative whole counts or hours in whole minutes.') : undefined}
               onChange={(value) => { setDraft((old) => ({ ...old, [figure.key]: value })); setError(''); setInvalid(null); }} />;
           })}
         </div>
         {error && <FieldError id="safety-target-error">{error}</FieldError>}
-        <Button type="submit" variant="primary" disabled={mutation.isPending}>{t('targets.save', 'Save targets')}</Button>
+        {!shared && <Button type="submit" variant="primary" disabled={mutation.isPending}>{t('targets.save', 'Save targets')}</Button>}
       </form>
-    </div>
+    </fieldset>
   );
 }
