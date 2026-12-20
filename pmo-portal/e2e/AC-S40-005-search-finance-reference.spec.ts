@@ -236,12 +236,19 @@ test('AC-S40-005: Finance searches a real reference result and opens its canonic
       `/sales-invoices/${fixture.invoiceId}`,
       new RegExp(fixture.invoiceNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
+    const invoiceHeader = page.getByTestId('record-header');
+    await expect(invoiceHeader.getByText('Invoice date', { exact: true })).toBeVisible();
+    await expect(invoiceHeader.getByText('Customer PO', { exact: true })).toBeVisible();
     await searchAndOpen(
       page,
       fixture.receiptNumber,
       `/incoming-payments/${fixture.receiptId}`,
       new RegExp(fixture.receiptNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
+    const receiptHeader = page.getByTestId('record-header');
+    await expect(receiptHeader.getByText('Payment total', { exact: true })).toBeVisible();
+    await expect(receiptHeader.getByText('Not yet applied', { exact: true })).toBeVisible();
+    await expect(receiptHeader.getByRole('button', { name: /more actions|show details/i })).toHaveCount(0);
   } finally {
     if (cleanupArmed) {
       await deleteOwnedReceipt(fixture);
