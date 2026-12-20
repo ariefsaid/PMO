@@ -3,17 +3,66 @@ import type { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import { repositories } from './repositories';
 import { externalDomainOwnershipKey } from '@/src/hooks/approvalsQueryKeys';
 
+type PositionRead = { sequence: number; settled?: boolean; failed?: boolean; fallback?: { sequence: number; apply: () => void } };
+const positionReads = new WeakMap<QueryClient, Map<string, PositionRead>>();
+let positionSequence = 0;
+function positionKey(orgId: string | undefined, projectId: string) { return `${orgId ?? ''}:${projectId}`; }
+function markPositionRead(client: QueryClient, key: string) {
+  let reads = positionReads.get(client);
+  if (!reads) { reads = new Map(); positionReads.set(client, reads); }
+  const token: PositionRead = { sequence: ++positionSequence, fallback: reads.get(key)?.fallback };
+  reads.set(key, token);
+  return token;
+}
+
+function recoverPositionRead(client: QueryClient, key: string, token: PositionRead) {
+  // Let the query settle as an error first, then restore the most recent successful older snapshot.
+  token.settled = true;
+  token.failed = true;
+  setTimeout(() => {
+    if (positionReads.get(client)?.get(key) === token) token.fallback?.apply();
+    token.fallback = undefined;
+  }, 0);
+}
+
 export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined, projectId: string, flags: ReturnType<typeof projectOverviewFlags>) {
   return {
     queryKey: ['project-overview-read', orgId, projectId, flags],
     queryFn: async () => {
-      const read = await repositories.projectOverview.read(projectId, flags);
+      const positionId = positionKey(orgId, projectId);
+      const positionToken = flags.money ? markPositionRead(qc, positionId) : undefined;
+      let read: Awaited<ReturnType<typeof repositories.projectOverview.read>>;
+      try { read = await repositories.projectOverview.read(projectId, flags); }
+      catch (error) {
+        if (positionToken) recoverPositionRead(qc, positionId, positionToken);
+        throw error;
+      }
+      if (positionToken) positionToken.settled = true;
       const seed = (key: readonly unknown[], value: unknown) => {
         if (value !== undefined) qc.setQueryData(key, value);
       };
       seed(['project-finances', orgId, projectId], read.finances);
       seed(['project-billing', orgId, projectId], read.billing);
-      seed(['project-budget-positions', orgId, projectId], read.budgetPositions);
+      if (read.budgetPositions !== undefined && positionReads.get(qc)?.get(positionId) === positionToken) {
+        // A later overview supersedes an older in-flight leaf; cancellation prevents that leaf from writing back.
+        await qc.cancelQueries({ queryKey: ['project-budget-positions', orgId, projectId], exact: true });
+        if (positionReads.get(qc)?.get(positionId) === positionToken) {
+          seed(['project-budget-positions', orgId, projectId], read.budgetPositions);
+          if (positionToken) positionToken.fallback = undefined;
+        }
+      }
+      else if (read.budgetPositions !== undefined && positionToken) {
+        const newer = positionReads.get(qc)?.get(positionId);
+        if (newer && (!newer.settled || newer.failed) && (!newer.fallback || newer.fallback.sequence < positionToken.sequence)) {
+          newer.fallback = { sequence: positionToken.sequence, apply: () => {
+            const cache = qc.getQueryCache();
+            if (qc.getQueryState(['project-budget-positions', orgId, projectId]) || cache.find({ queryKey: ['project-overview-read', orgId, projectId] })) {
+              seed(['project-budget-positions', orgId, projectId], read.budgetPositions);
+            }
+          } };
+          if (newer.failed) { newer.fallback.apply(); newer.fallback = undefined; }
+        }
+      }
       seed(['boq-items', orgId, projectId], read.boqItems);
       seed(['budget-versions', orgId, projectId], read.budgetVersions ?? undefined);
       seed(['project-committed-spend', orgId, projectId], read.committedSpend);
@@ -35,7 +84,20 @@ export const projectBudgetPositionsQuery = (orgId: string | undefined, ids: stri
   const stableIds = [...new Set(ids)].sort();
   return {
     queryKey: ['project-budget-positions', orgId, stableIds.join(',')],
-    queryFn: ({ signal }: { signal: AbortSignal }) => repositories.projectMoney.budgetPositions(stableIds, signal),
+    queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
+      const id = stableIds.length === 1 ? positionKey(orgId, stableIds[0]) : undefined;
+      const token = id ? markPositionRead(client, id) : undefined;
+      try {
+        const result = await repositories.projectMoney.budgetPositions(stableIds, signal);
+        if (token) token.settled = true;
+        if (token && id && positionReads.get(client)?.get(id) === token) token.fallback = undefined;
+        return result;
+      }
+      catch (error) {
+        if (id && token) recoverPositionRead(client, id, token);
+        throw error;
+      }
+    },
     staleTime: 15_000,
   };
 };

@@ -1,7 +1,7 @@
 -- project_overview_read.test.sql — AC-PERF-005/006: get_project_overview_read returns exactly what the individual
 -- reads return, for every role, refuses the way they refuse, and shows another org nothing.
 begin;
-select plan(32);
+select plan(35);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('06520000-0000-0000-0000-0000000000a0','POR A','IDR','Asia/Jakarta'), ('06520000-0000-0000-0000-0000000000b0','POR B','USD','UTC');
@@ -18,6 +18,7 @@ insert into profiles (id, org_id, full_name, email, role, status) values
   ('06520000-0000-0000-0000-0000000000b1','06520000-0000-0000-0000-0000000000b0','Other','por-b@example.test','Admin','active');
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount) values
   ('06520000-0000-0000-0000-0000000000d1','06520000-0000-0000-0000-0000000000a0','POR project','Ongoing Project','IDR',5000000,'exclusive',0);
+update projects set project_manager_id = '06520000-0000-0000-0000-0000000000a4' where id = '06520000-0000-0000-0000-0000000000d1';
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, line_no) values
   ('06520000-0000-0000-0000-0000000000c1','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','B1','Line one','m',10,1000,2),
   ('06520000-0000-0000-0000-0000000000c2','06520000-0000-0000-0000-0000000000a0','06520000-0000-0000-0000-0000000000d1','B2','Line two','m',5,2000,null);
@@ -110,6 +111,9 @@ set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a3","r
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', true, true, true), '', 'AC-PERF-005 Finance: every section equals its individual read');
 set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', true, true, true), '', 'AC-PERF-005 Project Manager: every section equals its individual read');
+select is((select (budget_positions->0->>'active_budget_amount')::numeric from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, false, false)), 1000000::numeric, 'The assigned manager receives the canonical budget position');
+select is((select (survey_figures->0->>'quality_ready_quantity')::numeric from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d1', true, false, false)), 3::numeric, 'The assigned manager receives the caller-visible survey quantity');
+select throws_ok($q$select * from public.get_project_overview_read('06520000-0000-0000-0000-0000000000d2', true, false, false)$q$, 'P0002', 'project not found', 'A manager outside the project scope receives no money');
 set local request.jwt.claims = '{"sub":"06520000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', true, true, true), '', 'AC-PERF-005 Engineer: refused exactly as the individual reads refuse (or equal)');
 select is(pg_temp.parity('06520000-0000-0000-0000-0000000000d1', false, false, false), '', 'AC-PERF-005 Engineer, delivery lens flags off: equal');

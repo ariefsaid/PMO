@@ -26,6 +26,8 @@ import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthCo
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
+import { preloadProjectHeader, preloadProjectOverview } from '@/src/lib/routeData';
+import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 
 const stub = vi.hoisted(() => {
   type Endpoint = { kind: 'table' | 'write' | 'rpc'; label: string };
@@ -161,7 +163,27 @@ const stub = vi.hoisted(() => {
     }],
   };
 
+  const setProjectManager = (id: string | null) => { Object.assign(PROJECT_ROW, { project_manager_id: id }); };
+  const originalOverview = RPC_RESULTS.get_project_overview_read;
+  const originalBilling = RPC_RESULTS.get_project_billing;
+  const originalPositions = RPC_RESULTS.project_budget_positions;
+  const configureFigures = (rollback = false) => {
+    const allocation = { work_order_id: 'w1', boq_item_id: 'b1', quantity: 10, claimed_quantity: 0, accepted_quantity: 0, final: false };
+    const billing = { currency: 'USD', contract_net: 100, work_billed: 0, dp_billed: 0, dp_recovered: 0, not_submitted: 0, assessment: null, earned_value: 0,
+      boq: [{ boq_item_id: 'b1', claimed_quantity: 0, assessed_quantity: null, earning_basis: 'unit_rate', ordered_quantity: 10, accepted_quantity: 0, closed_final: 0, earned_quantity: 0, contract_balance: 10, allocations: [allocation] }] };
+    const positions = [{ project_id: PROJECT_ID, ledger_basis: 'pmo', currency: 'USD', budget_currency: 'USD', active_budget_amount: '100', spent: '50', open_commitment: '40', consumption: '90', complete: true, used_ratio: '0.9', used_percent: '90', risk_eligible: true, at_risk: false }];
+    const survey = [{ work_order_id: 'w1', boq_item_id: 'b1', certified_quantity: 4, quality_ready_quantity: 3 }];
+    RPC_RESULTS.get_project_billing = billing;
+    RPC_RESULTS.project_budget_positions = positions;
+    TABLE_ROWS.survey_certified_lines = survey;
+    const row: Record<string, unknown> = { ...(originalOverview as Record<string, unknown>[])[0], billing, survey_figures: survey, budget_positions: positions };
+    if (rollback) { delete row.survey_figures; delete row.budget_positions; }
+    RPC_RESULTS.get_project_overview_read = [row];
+  };
+  const resetFigures = () => { RPC_RESULTS.get_project_overview_read = originalOverview; RPC_RESULTS.get_project_billing = originalBilling; RPC_RESULTS.project_budget_positions = originalPositions; TABLE_ROWS.survey_certified_lines = []; };
+
   const endpoints: Endpoint[] = [];
+  const rpcArgs: Array<{ fn: string; args: unknown }> = [];
   let readGate: Promise<void> | null = null;
   let releaseGate: (() => void) | null = null;
   let holdProject = true;
@@ -272,7 +294,7 @@ const stub = vi.hoisted(() => {
 
   const client = {
     from: (table: string) => tableBuilder(table, 'read'),
-    rpc: (fn: string) => rpcBuilder(fn),
+    rpc: (fn: string, args: unknown) => { rpcArgs.push({ fn, args }); return rpcBuilder(fn); },
     // The mount path never touches auth/functions/channels (auth comes from AuthContext), but the
     // client must not explode if a surface reaches for them.
     auth: { getSession: async () => ({ data: { session: null }, error: null }) },
@@ -281,7 +303,7 @@ const stub = vi.hoisted(() => {
     removeChannel: () => {},
   };
 
-  return { endpoints, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads, setBudgetRows: (rows: unknown[]) => { RPC_RESULTS.budget_version_read = rows; } };
+  return { configureFigures, resetFigures, setProjectManager, endpoints, rpcArgs, client, IO: NeverNearIntersectionObserver, blockFirstReads, releaseFirstReads, setBudgetRows: (rows: unknown[]) => { RPC_RESULTS.budget_version_read = rows; } };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: stub.client }));
@@ -314,11 +336,11 @@ const financeAuth = {
 } as unknown as AuthContextValue;
 
 let activeClient: QueryClient;
-function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnabled = false): QueryClient {
+function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnabled = false, prefetchedClient?: QueryClient): QueryClient {
   // Mirror the app's shared client (src/lib/queryClient.ts, ADR-0005): staleTime 30s is what
   // dedupes a read shared by several mount points into ONE request. Only `retry` differs: a
   // retried failed read would double-count endpoints in the log, so the harness retries never.
-  const client = new QueryClient({
+  const client = prefetchedClient ?? new QueryClient({
     defaultOptions: {
       queries: { staleTime: 30_000, gcTime: 300_000, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
       mutations: { retry: false },
@@ -370,6 +392,9 @@ async function settleRequests(): Promise<void> {
 
 beforeEach(() => {
   stub.endpoints.length = 0;
+  stub.rpcArgs.length = 0;
+  stub.resetFigures();
+  stub.setProjectManager(null);
   stub.setBudgetRows([]);
   // Fresh observer bookkeeping per test: the static instance array would otherwise hand the
   // intersect test a STALE (disconnected) observer from the previous render.
@@ -484,6 +509,92 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).not.toContain('read:external_org_bindings');
     expect(endpointLabels()).not.toContain('rpc:get_financial_statement_catalogue');
     expect(endpointLabels()).toContain('read:tasks');
+  });
+
+  it.each([['', 'Finance'], ['/contract', 'Finance'], ['', 'Admin'], ['', 'Executive']] as const)('renders the recorded budget figure on %s for %s without extra reads', async (tab, role) => {
+    stub.configureFigures();
+    renderProjectDetail(tab, role);
+    await settleRequests();
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).not.toContain('read:survey_certified_lines');
+  });
+
+  it('shows the same budget figure to the assigned project manager', async () => {
+    stub.configureFigures();
+    stub.setProjectManager('user-1');
+    renderProjectDetail('/contract', 'Project Manager');
+    await settleRequests();
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('does not render budget figures to the delivery role', async () => {
+    stub.configureFigures();
+    renderProjectDetail('', 'Engineer');
+    await settleRequests();
+    expect(screen.queryByTestId('project-budget-figures')).not.toBeInTheDocument();
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('falls back through the real page after a database-only rollback', async () => {
+    stub.configureFigures(true);
+    renderProjectDetail();
+    await settleRequests();
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(endpointLabels()).toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).toContain('read:survey_certified_lines');
+  });
+
+  it('reuses an already prefetched overview when opening contract', async () => {
+    stub.configureFigures();
+    setHidePricesActive(false); setPricesHidden(false, true);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
+    preloadProjectOverview(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' });
+    renderProjectDetail('/contract', 'Finance', false, client);
+    await settleRequests();
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('reuses a prefetched contract project without prefetching a separate position', async () => {
+    stub.configureFigures();
+    setHidePricesActive(false); setPricesHidden(false, true);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
+    preloadProjectHeader(client, 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f', { may: () => true, realRole: 'Finance' }, false);
+    renderProjectDetail('/contract', 'Finance', false, client);
+    await settleRequests();
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+  });
+
+  it('uses the contract batch for the header without a separate position read', async () => {
+    stub.blockFirstReads(false);
+    renderProjectDetail('/contract');
+    await screen.findByRole('tablist', { name: /project sections/i });
+    await waitFor(() => expect(endpointLabels()).toContain('rpc:get_project_overview_read'));
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'rpc:get_project_overview_read')).toHaveLength(1);
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(stub.rpcArgs.find(({ fn }) => fn === 'get_project_overview_read')?.args).toMatchObject({ p_include_money: true, p_include_commitments: false, p_include_budget: false });
+  });
+
+  it('waits for overview facts when the project resolves first', async () => {
+    stub.configureFigures();
+    stub.blockFirstReads(false);
+    const client = renderProjectDetail();
+    await screen.findByRole('tablist', { name: /project sections/i });
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(endpointLabels()).not.toContain('rpc:project_budget_positions');
+    expect(endpointLabels()).not.toContain('read:survey_certified_lines');
+    expect(screen.getByTestId('project-budget-figures')).toHaveTextContent('50%');
+    expect(client.getQueryData(['project-billing', 'org-1', '6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f'])).toMatchObject({ contractLines: [{ allocations: [{ surveyedQuantity: 4, qualityReadyQuantity: 3 }] }] });
   });
 
   it('waits for the overview to supply the shared budget position', async () => {

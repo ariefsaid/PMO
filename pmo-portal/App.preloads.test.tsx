@@ -49,7 +49,7 @@ it('starts overview reads from route navigation with resolved hook access', () =
   client.clear();
 });
 
-it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'orders'])(
+it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'billing', 'work-orders', 'orders'])(
   'S19: /projects/:id/%s starts shared header reads and only visible summaries',
   (tab) => {
     setHidePricesActive(false);
@@ -64,7 +64,8 @@ it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 
       expect(prefetchHistory.mock.calls.map(([query]) => query.queryKey)).toContainEqual(['record-history', 'org', 'project', 'p1', true, null]);
       expect(keys).toHaveLength(0);
     } else {
-      expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
+      if (['contract', 'billing', 'work-orders'].includes(tab)) expect(keys).not.toContainEqual(['project-budget-positions', 'org', 'p1']);
+      else expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
       expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(0);
     }
     client.clear();
