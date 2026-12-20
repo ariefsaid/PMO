@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
@@ -85,6 +86,7 @@ export const LeaveRequestList: React.FC<{ rows: LeaveRequestRow[]; tableId: stri
   ];
   return (
     <>
+      {deciding && !decisionInBar && <IndividualDecisionNotice />}
       {problem && <p role="alert" className="px-4 py-2 text-sm text-destructive-text">{problem}</p>}
       <AutoPagedDataTable<LeaveRequestRow> embedded rows={rows} columns={columns} rowKey={(r) => r.id} tableId={`leave-requests-${tableId}`}
         pageKey={deciding ? 'waitingPage' : 'page'} state={rows.length === 0 ? 'empty' : undefined}

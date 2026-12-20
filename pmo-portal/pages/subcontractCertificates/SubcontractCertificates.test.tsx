@@ -354,3 +354,8 @@ describe('subcontract certificate list', () => {
     expect(await screen.findByRole('option', { name: /PO-1 · Earthworks/ })).toBeInTheDocument();
   });
 });
+
+it('explains that bulk decisions are unavailable', () => {
+  renderPage();
+  expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+});

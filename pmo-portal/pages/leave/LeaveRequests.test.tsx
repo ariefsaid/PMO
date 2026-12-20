@@ -128,10 +128,19 @@ describe('leave requests page (#2708)', () => {
     expect(h.decide).toHaveBeenCalledWith({ id: 'a', decision: 'Approved', note: null });
   });
 
+  it('explains individual decisions in the waiting list', () => {
+    h.role = 'Admin';
+    h.rows = [row({ can_decide: true, is_mine: false })];
+    page();
+    expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+  });
+
   it('AC-LV-013 in a view-as session the row flag is not enough: no Approve, Reject or Cancel is offered', () => {
     h.viewAs = 'Admin';
     h.rows = [row({ id: 'a', can_decide: true, is_mine: false }), row({ id: 'b' })];
     page();
+    expect(screen.getByText('Bulk decisions are unavailable. Review each item separately.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel request' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request leave' })).toBeNull();

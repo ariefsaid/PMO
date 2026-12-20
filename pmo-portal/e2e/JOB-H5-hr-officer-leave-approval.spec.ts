@@ -80,6 +80,8 @@ test('JOB-H5 HR officer files leave for a worker, the HR manager approves it, an
     await hrManager.signIn(page);
     await page.goto('/leave');
     await expect(page.getByText(/Waiting for your decision/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/Bulk decisions are unavailable|Keputusan massal tidak tersedia/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Approve selected|Setujui yang dipilih/i })).toHaveCount(0);
     await page.getByRole('row', { name: new RegExp(`${run} Crew Worker`) }).first().getByRole('button', { name: 'Approve' }).click();
     await expect(visibleToast(page, 'Leave approved')).toBeVisible({ timeout: 15_000 });
 

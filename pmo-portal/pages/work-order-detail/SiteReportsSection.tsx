@@ -1,3 +1,4 @@
+import { IndividualDecisionNotice } from '@/src/components/blocks/IndividualDecisionNotice';
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -124,6 +125,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
       desktopToolbarTestId="wo-site-reports-toolbar"
       mobileToolbarTestId="wo-site-reports-mobile-toolbar"
     >
+      <IndividualDecisionNotice />
       {list.isPending && <ListState variant="loading" shape="table" rows={2} />}
       {list.isError && <ListState variant="error" title={t('woSection.error', "Couldn't load the site reports")} onRetry={() => void list.refetch()} />}
       {!list.isPending && !list.isError && rows.length === 0 && (
