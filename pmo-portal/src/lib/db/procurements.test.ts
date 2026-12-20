@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 const { mockSelect, mockFrom, mockRange, mockEq, mockOr, rpcSpy } = vi.hoisted(() => {
@@ -16,6 +16,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: mockFrom, rpc: r
 import {
   listProcurements,
   listProcurementsByProject,
+  listProcurementsByVendor,
   getProjectCommittedSpend,
   getProjectReservedSpend,
   COMMITTED_STATUSES,
@@ -42,7 +43,7 @@ function makeBuilder(resolved: { data: unknown; error: unknown }) {
   return builder;
 }
 
-beforeEach(() => { mockOr.mockReset(); mockEq.mockReset(); mockFrom.mockReset(); mockSelect.mockReset(); mockRange.mockReset(); });
+beforeEach(() => { mockOr.mockReset(); mockEq.mockReset(); mockFrom.mockReset(); mockSelect.mockReset(); mockRange.mockReset(); rpcSpy.mockReset().mockResolvedValue({ data: [], error: null }); });
 
 describe('listProcurements scope', () => {
   it('PERF-1128: scope.userId reads only own requests plus the managed projects\' purchases, server-side', async () => {
@@ -111,10 +112,11 @@ describe('listProcurements', () => {
       vendor: null, requested_by: { full_name: 'Alice Manager' },
     }];
     makeBuilder({ data: rows, error: null });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
     const result = await listProcurements();
     expect(mockFrom).toHaveBeenCalledWith('procurements');
     expect(mockSelect).toHaveBeenCalledWith(
-      '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment',
+      '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)',
       { count: 'planned' }, // PERF-1129: page 1 also asks for the planned row count, which decides how the rest is read
     );
     expect(result[0].project?.name).toBe('Innovate Corp HQ Fit-Out');
@@ -126,7 +128,7 @@ describe('listProcurements', () => {
     makeBuilder({ data: [], error: null });
     await listProcurements({ status: 'Requested' });
     expect(mockEq).toHaveBeenCalledWith('status', 'Requested');
-    expect(mockSelect.mock.calls.at(-1)![0]).toMatch(/open_commitment:procurement_open_commitment$/);
+    expect(mockSelect.mock.calls.at(-1)![0]).toBe('*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)');
     mockEq.mockClear();
     await listProcurements();
     expect(mockEq).not.toHaveBeenCalled();
@@ -399,6 +401,73 @@ describe('AC-RB-003: Committed and Reserved sets are disjoint', () => {
   });
   it('AC-RB-003: COMMITTED_STATUSES is exactly Ordered/Received/Vendor Invoiced/Paid (unchanged)', () => {
     expect(COMMITTED_STATUSES).toEqual(['Ordered', 'Received', 'Vendor Invoiced', 'Paid']);
+  });
+});
+
+describe('#3635 E03-REQ-04..06: lists take the open commitment from the set read, not per row', () => {
+  const recorded = [{ id: 'a', status: 'Ordered' }, { id: 'b', status: 'Requested' }, { id: 'c', status: 'Paid' }];
+  // Values recorded from the per-row embed before the change; the set read returns the same figures.
+  const commitments = [{ procurement_id: 'a', amount: '400.50' }, { procurement_id: 'b', amount: 1200 }, { procurement_id: 'c', amount: null }];
+  const rpcByName = (name: string) => Promise.resolve(name === 'procurement_open_commitments' || name === 'procurement_open_commitments_masked'
+    ? { data: commitments, error: null } : { data: [], error: null });
+  afterEach(() => setHidePricesActive(false));
+
+  it.each([
+    ['the bare list', () => listProcurements()],
+    ['the withRefs list', () => listProcurements({ withRefs: true })],
+    ['the Requested queue', () => listProcurements({ status: 'Requested' })],
+    ['the supplier history', () => listProcurementsByVendor('v1')],
+  ])('%s embeds no per-row commitment and shows the recorded figure on every row', async (_name, read) => {
+    makeBuilder({ data: recorded, error: null });
+    rpcSpy.mockReset().mockImplementation(rpcByName);
+    const rows = await read();
+    for (const [selection] of mockSelect.mock.calls) expect(selection).not.toContain('procurement_open_commitment');
+    expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ['a', 'b', 'c'] });
+    expect(rows.map((r) => [r.id, r.open_commitment])).toEqual([['a', 400.5], ['b', 1200], ['c', null]]);
+  });
+
+  it('the list reads with the supplied session for the commitments too', async () => {
+    makeBuilder({ data: recorded, error: null });
+    rpcSpy.mockReset();
+    const scoped = { from: vi.fn(mockFrom), rpc: vi.fn().mockImplementation(rpcByName) };
+    await listProcurements({ status: 'Requested' }, scoped as never);
+    expect(scoped.rpc).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ['a', 'b', 'c'] });
+    expect(rpcSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the bare list', () => listProcurements()],
+    ['the withRefs list', () => listProcurements({ withRefs: true })],
+    ['the supplier history', () => listProcurementsByVendor('v1')],
+  ])('with hidden prices %s calls the masked twin and a NULL figure stays NULL (no total value in its place)', async (_name, read) => {
+    setHidePricesActive(true);
+    makeBuilder({ data: recorded.map((r) => ({ ...r, total_value: 999 })), error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name === 'procurement_open_commitments_masked'
+      ? { data: recorded.map((r) => ({ procurement_id: r.id, amount: null })), error: null } : { data: [], error: null }));
+    const rows = await read();
+    expect(rpcSpy).not.toHaveBeenCalledWith('procurement_open_commitments', expect.anything());
+    expect(mockFrom).toHaveBeenCalledWith('procurements_masked');
+    expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments_masked', { p_ids: ['a', 'b', 'c'] });
+    expect(rows.map((r) => r.open_commitment)).toEqual([null, null, null]);
+  });
+
+  it.each([
+    ['the bare list', () => listProcurements()],
+    ['the supplier history', () => listProcurementsByVendor('v1')],
+  ])('a failed commitment read fails %s instead of showing a substitute figure', async (_name, read) => {
+    makeBuilder({ data: recorded, error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name.startsWith('procurement_open_commitments')
+      ? { data: null, error: { message: 'commitments failed' } } : { data: [], error: null }));
+    await expect(read()).rejects.toThrow('commitments failed');
+  });
+
+  it('lists that never carried the figure still read no commitment', async () => {
+    makeBuilder({ data: recorded, error: null });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    await listProcurements({ lean: true });
+    await listProcurements({ homeReadyToPay: true });
+    await listProcurements({ withRefs: true, withSharedDetails: true });
+    expect(rpcSpy.mock.calls.filter(([name]) => String(name).startsWith('procurement_open_commitment'))).toEqual([]);
   });
 });
 

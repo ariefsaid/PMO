@@ -13,6 +13,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
       const q = {
         select: (_selection: string, options?: { count?: string }) => { count = options?.count; return q; },
         order: () => q,
+        eq: () => q,
         gt: (_column: string, value: string) => { after = value; return q; },
         lte: (_column: string, value: string) => { upper = value; return q; },
         limit: (n: number) => { limit = n; return q; },
@@ -28,7 +29,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import { listProcurements } from './procurements';
+import { listProcurements, listProcurementsByVendor } from './procurements';
 
 beforeEach(() => { h.boundaryReads = 0; });
 
@@ -36,4 +37,16 @@ it('splits a large company list into parallel ranges even when the planner under
   const rows = await listProcurements({ withRefs: true, withSharedDetails: true });
   expect(rows.map((row) => row.id)).toEqual(h.rows.map((row) => row.id));
   expect(h.boundaryReads).toBeGreaterThan(0);
+});
+
+it('#3635 E03-REQ-05: 1,001 supplier purchases take their commitments in two set calls, 1,000 ids and 1 id', async () => {
+  const { supabase } = await import('@/src/lib/supabase/client');
+  const rpc = vi.mocked(supabase.rpc).mockReset().mockResolvedValue({ data: [], error: null } as never);
+  const saved = h.rows;
+  h.rows = saved.slice(0, 1001);
+  try {
+    const rows = await listProcurementsByVendor('v1');
+    expect(rows).toHaveLength(1001);
+    expect(rpc.mock.calls.map(([fn, args]) => [fn, (args as { p_ids: string[] }).p_ids.length])).toEqual([['procurement_open_commitments', 1000], ['procurement_open_commitments', 1]]);
+  } finally { h.rows = saved; }
 });
