@@ -309,6 +309,9 @@
     "action": "Action"
   },
   "clientMaterial": {
+    "activity": "Client material activity",
+    "activityItem": "Item",
+    "showAllActivity": "Show all activity",
     "schedule": {
       "retry": "The task was created, but the pickup was not saved. Try again or open the task.",
       "viewTask": "View pickup task",

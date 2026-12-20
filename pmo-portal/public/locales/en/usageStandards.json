@@ -153,7 +153,18 @@
       "requested": "Requested",
       "remaining": "Remaining",
       "source": "Source"
-    }
+    },
+    "activity": "Consumable request activity",
+    "activityLoading": "Loading requests…",
+    "activityUnavailable": "Request details are unavailable.",
+    "activityCoverage": "Visible requests are partial; the requested total also includes stock movements, and some requests may already be fulfilled.",
+    "activityEmpty": "No visible requests.",
+    "activityShowAll": "Show all requests",
+    "activityStatus": {
+      "pending": "Pending",
+      "approved": "Approved"
+    },
+    "activityNeededBy": "Needed by {{date}}"
   },
   "countsFailed": {
     "title": "Match counts could not be loaded",

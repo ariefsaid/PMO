@@ -419,6 +419,13 @@
     "hours_other": "hours"
   },
   "usage": {
+    "byMonth": "Usage by month",
+    "showAllRecords": "Show all visible records",
+    "partialTotals": "Only some monthly totals are shown.",
+    "loadingRecords": "Loading visible records…",
+    "recordsError": "Could not load visible records.",
+    "partialRecords": "Only some visible records are shown.",
+    "visibleRecords": "Records visible to you; monthly totals may include other records.",
     "addRow": "Add row",
     "addRowConfirm": "Add",
     "allAssets": "All equipment",

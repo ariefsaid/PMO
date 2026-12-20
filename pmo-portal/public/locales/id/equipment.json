@@ -419,6 +419,13 @@
     "hours_other": "jam"
   },
   "usage": {
+    "byMonth": "Pemakaian per bulan",
+    "showAllRecords": "Tampilkan semua catatan yang terlihat",
+    "partialTotals": "Hanya sebagian total bulanan yang ditampilkan.",
+    "loadingRecords": "Memuat catatan yang terlihat…",
+    "recordsError": "Catatan yang terlihat tidak dapat dimuat.",
+    "partialRecords": "Hanya sebagian catatan yang terlihat ditampilkan.",
+    "visibleRecords": "Catatan yang dapat Anda lihat; total bulanan dapat mencakup catatan lain.",
     "addRow": "Tambah baris",
     "addRowConfirm": "Tambah",
     "allAssets": "Semua peralatan",

@@ -3,11 +3,14 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 import type { ProjectConsumption } from '@/src/lib/db/stockReports';
 
-const { consumption } = vi.hoisted(() => ({ consumption: { report: vi.fn() } }));
+const { consumption, ledger, visibility } = vi.hoisted(() => ({ consumption: { report: vi.fn() }, ledger: vi.fn(), visibility: { maySee: true } }));
+vi.mock('@/src/hooks/useHidePrices', async (original) => ({ ...await original<typeof import('@/src/hooks/useHidePrices')>(), useMaySeePrices: () => visibility.maySee }));
+vi.mock('@/src/hooks/useStock', async (original) => ({ ...await original<typeof import('@/src/hooks/useStock')>(), useStockLedger: ledger }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { consumption } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
@@ -32,13 +35,95 @@ const report = (over: Partial<ProjectConsumption> = {}): ProjectConsumption => (
 });
 const renderIt = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><ConsumptionReport projectId="p1" /></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><MemoryRouter><ConsumptionReport projectId="p1" /></MemoryRouter></QueryClientProvider>);
 };
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); visibility.maySee = true; ledger.mockReturnValue({ data: { pages: [{ rows: [{ id: 'l1', documentId: 'doc1', kind: 'issue', documentNumber: 'ST-1', occurredOn: '2026-11-20', qtyDelta: '-22', unitCode: 'bag', actorName: 'Kai Keeper' }], nextBeforeSeq: null }] }, isPending: false, isError: false, hasNextPage: false }); });
 
 describe('Project consumption report', () => {
+  it('shows unit-separated authoritative figures while collapsed without exposing restricted prices', async () => {
+    visibility.maySee = false;
+    consumption.report.mockResolvedValue(report({ months: [
+      { ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [], netValue: '12345' },
+      { ...key('w2', 'reb'), unitCode: 'kg', month: '2026-11-01', issued: '3', returned: '0', netConsumed: '3', issuedBy: [], netValue: '400' },
+    ] }));
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    const category = within(breakdown).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent('2 bag');
+    expect(category).toHaveTextContent('3 kg');
+    expect(category).not.toHaveTextContent(/12[.,]?345/);
+    expect(ledger).not.toHaveBeenCalled();
+  });
+
+  it('shows a complete value total but marks a partially withheld total unknown', async () => {
+    const base = { ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [] };
+    consumption.report.mockResolvedValue(report({ months: [{ ...base, netValue: '100.25' }, { ...base, itemId: 'other', netValue: '20.75' }] }));
+    const view = renderIt();
+    let category = within(await screen.findByTestId('project-material-breakdown')).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent(/121/);
+    view.unmount();
+    consumption.report.mockResolvedValue(report({ months: [{ ...base, netValue: '100.25' }, { ...base, itemId: 'other' }] }));
+    renderIt();
+    category = within(await screen.findByTestId('project-material-breakdown')).getByRole('row', { name: /Material activity/ });
+    expect(category).toHaveTextContent('—');
+    expect(category).not.toHaveTextContent('100');
+  });
+
+  it('opens a month and item to its dated movement without changing the report', async () => {
+    consumption.report.mockResolvedValue(report());
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    expect(ledger).not.toHaveBeenCalled();
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Material activity' }));
+    await userEvent.click(within(breakdown).getByRole('button', { name: /Nov 2026.*CEM.*W1/ }));
+    expect(within(breakdown).getByText(/ST-1/).closest('li')).toHaveTextContent('20 Nov');
+    expect(within(breakdown).getByRole('link', { name: 'ST-1' })).toHaveAttribute('href', '/stock/documents/doc1');
+    expect(ledger).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', itemId: 'cem', boqItemId: 'w1', from: '2026-11-01', to: '2026-11-30' }));
+    expect(screen.getByRole('table', { name: 'By month' })).toHaveTextContent('19');
+  });
+  it('reports unavailable detail instead of an empty movement list', async () => {
+    consumption.report.mockResolvedValue(report()); ledger.mockReturnValue({ data: undefined, isPending: false, isError: true });
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Material activity' }));
+    await userEvent.click(within(breakdown).getByRole('button', { name: /Nov 2026.*CEM.*W1/ }));
+    expect(within(breakdown).getByText('Movement details are unavailable.')).toBeVisible();
+  });
+
+  it('shows four movements first and can reach additional pages', async () => {
+    const fetchNextPage = vi.fn();
+    const rows = Array.from({ length: 5 }, (_, n) => ({ id: `line-${n}`, kind: 'issue', documentNumber: `DOC-${n}`, occurredOn: '2026-11-20', qtyDelta: '-1', unitCode: 'bag', actorName: null }));
+    ledger.mockReturnValue({ data: { pages: [{ rows }] }, isPending: false, isError: false, hasNextPage: true, fetchNextPage });
+    consumption.report.mockResolvedValue(report());
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Material activity' }));
+    await userEvent.click(within(breakdown).getByRole('button', { name: /Nov 2026.*CEM.*W1/ }));
+    expect(within(breakdown).queryByText(/DOC-4/)).toBeNull();
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Show more movements' }));
+    expect(within(breakdown).getByText(/DOC-4/)).toBeVisible();
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Show more movements' }));
+    expect(fetchNextPage).toHaveBeenCalledOnce();
+  });
+  it('shows the server-supplied monthly value without plan or variance columns', async () => {
+    consumption.report.mockResolvedValue(report({ months: [{ ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [], netValue: '12345' }] }));
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Material activity' }));
+    expect(breakdown).toHaveTextContent(/12[.,]345/);
+    expect(within(breakdown).queryByRole('columnheader', { name: /plan|variance/i })).toBeNull();
+  });
+  it('does not show a value in the expansion when prices are hidden', async () => {
+    visibility.maySee = false;
+    consumption.report.mockResolvedValue(report({ months: [{ ...key('w1', 'cem'), month: '2026-11-01', issued: '2', returned: '0', netConsumed: '2', issuedBy: [], netValue: '12345' }] }));
+    renderIt();
+    const breakdown = await screen.findByTestId('project-material-breakdown');
+    await userEvent.click(within(breakdown).getByRole('button', { name: 'Material activity' }));
+    expect(within(breakdown).queryByRole('columnheader', { name: 'Value' })).toBeNull();
+    expect(breakdown).not.toHaveTextContent('12345');
+  });
   it('keeps every allowance, monthly, and unplanned row readable', async () => {
     consumption.report.mockResolvedValue(report());
     renderIt();
@@ -123,7 +208,7 @@ describe('Project consumption report', () => {
     a.unmount();
     consumption.report.mockResolvedValue(report({ months: [{ ...key('w1', 'cem'), month: '2026-10-01', issued: '1', returned: '0', netConsumed: '1', issuedBy: [], netValue: '8.50' }] }));
     renderIt();
-    expect(await screen.findByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
+    expect(within(await screen.findByRole('table', { name: 'By month' })).getByRole('columnheader', { name: 'Value' })).toBeInTheDocument();
   });
 
   it('FR-STK-044 an RPC failure shows an error with retry and never a zero', async () => {

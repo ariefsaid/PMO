@@ -5,12 +5,14 @@ import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
+import { useWorkOrderMovements, useWorkOrderReturnSources, useWorkOrderStockBalance } from '@/src/hooks/useStockSiteWork';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
+import { formatDay } from '@/src/lib/format';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
 import { rollupClientRequisitions, rollupEvents } from '@/src/lib/clientRequisitionRollup';
@@ -122,6 +124,19 @@ const ReturnLeftoverForm: React.FC<{ workOrderId: string; rows: WorkOrderStockRo
   );
 };
 
+const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }> = ({ workOrderId, row }) => {
+  const { t } = useTranslation('stock');
+  const [all, setAll] = useState(false);
+  const query = useWorkOrderMovements(workOrderId, row.itemId, row.warehouseId);
+  if (query.isPending) return <span role="status">{t('siteWork.balance.loading')}</span>;
+  if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
+  if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
+  return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatQuantity(line.quantity, getNumberLocale())} {row.unitCode}</li>)}</ul>
+    {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
+  </div>;
+};
+
 /**
  * Stock held for one work order (#2523, FR-SSW-030/031). Ledger-derived by the database; an empty list is an empty state,
  * never a row of zeros. A tag's name (e.g. the org's word for client-supplied stock) comes from data. Value is shown only when the
@@ -221,6 +236,12 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
           accessibleName={t('siteWork.balance.title')} embedded cardValuesEnd cardBelow={900}
           mobileCardTitle={(r) => <PrimaryCell title={r.itemName} secondary={r.tagName ?? undefined} />} mobileCardDetails={cardDetails} />
       )}
+      {ownership === 'pmo' && !q.isLoading && !hold.failed && ledgerRows.length > 0 && <ExpandableBreakdown
+        title={t('siteWork.balance.activity')} itemLabel={t('siteWork.balance.item')} quantityLabel={t('siteWork.balance.onSite')}
+        categoryQuantity={<BreakdownQuantity rows={ledgerRows.map((row) => ({ unit: row.unitCode, value: row.onSiteQty }))} />}
+        showAllLabel={t('siteWork.balance.showAllActivity')} testId="wo-stock-breakdown"
+        items={ledgerRows.map((row) => ({ key: `${row.itemId}:${row.unitCode}:${row.warehouseId}`, label: `${row.itemName} · ${row.warehouseCode} (${row.unitCode})`,
+          quantity: qty(row.onSiteQty, row.unitCode), detail: may('view', 'stockDocument') ? <MovementDetails workOrderId={workOrderId} row={row} /> : t('siteWork.balance.activityUnavailable') }))} />}
       {canReturn && (
         <p className="px-[var(--table-cell-inset)]">
           <Button variant="outline" size="sm" onClick={() => setReturning(true)}>{t('siteWork.balance.returnAction')}</Button>

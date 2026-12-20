@@ -658,7 +658,17 @@
       "value": "Value",
       "issuedBy": "Issued by"
     },
-    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month."
+    "rangeReversed": "The first month is after the last month. Choose a start month on or before the end month.",
+    "activity": "Material activity",
+    "activityLoading": "Loading movements…",
+    "activityUnavailable": "Movement details are unavailable.",
+    "activityCoverage": "These are visible stock movements; other sources can also contribute to the monthly total.",
+    "activityEmpty": "No visible stock movements.",
+    "activityMore": "Show more movements",
+    "activityKind": {
+      "issue": "Issue",
+      "return": "Return"
+    }
   },
   "allowance": {
     "action": "Material allowance",
@@ -856,7 +866,24 @@
       "returnPosted": "Leftover material returned",
       "returnNothing": "Nothing issued to this work order can still be returned.",
       "returnErrQuantity": "Enter a quantity above zero.",
-      "returnErrExceeds": "Enter no more than {{qty}}."
+      "returnErrExceeds": "Enter no more than {{qty}}.",
+      "activity": "Stock movement activity",
+      "activityUnavailable": "Movement details are unavailable.",
+      "activityCoverage": "Only visible posted documents are shown; quantities are from each document.",
+      "showAllActivity": "Show all movements",
+      "movementKind": {
+        "issue": "Issue",
+        "return": "Return",
+        "transfer": "Transfer",
+        "receipt": "Receipt",
+        "adjustment": "Adjustment",
+        "count": "Count",
+        "receive": "Receipt",
+        "opening": "Opening stock",
+        "woTransferOut": "Moved to another work order",
+        "woTransferIn": "Received from another work order"
+      },
+      "activityEmpty": "No movements are visible for this item and location."
     }
   },
   "atRisk": {

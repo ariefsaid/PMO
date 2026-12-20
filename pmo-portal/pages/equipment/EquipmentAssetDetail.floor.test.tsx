@@ -23,6 +23,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentCosting: (history?: boolean) => { h.costingArgs.push(history); return h.costing; },
   useEquipmentAllocations: () => h.allocations,
   useEquipmentUsageTotals: () => h.totals,
+  useEquipmentUsage: () => ok({ rows: [], truncated: false }),
   usePreviewCosting: () => ({ mutateAsync: h.preview, isPending: false }),
   useSaveCosting: () => ({ mutateAsync: h.save, isPending: false }),
   useEndCosting: () => ({ mutateAsync: h.end, isPending: false }),
@@ -120,6 +121,7 @@ describe('EquipmentAssetDetail — floor (floor-tests/equipment-asset-record.md)
     const usage = screen.getByRole('region', { name: 'Usage' });
     const alert = within(usage).getByText("Couldn't load usage totals").closest('[role="alert"]') as HTMLElement;
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(usage).getByRole('button', { name: 'Usage by month' }));
     expect(await within(usage).findByRole('row', { name: /EQU P1/ })).toBeInTheDocument();
   });
 

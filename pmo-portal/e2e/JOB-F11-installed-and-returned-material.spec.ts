@@ -6,7 +6,7 @@
  * Partly built: no per-item "installed" and "received" entry (site-report branch); the net used is derived from issue minus return.
  */
 import { test, expect } from '@playwright/test';
-import { signIn, pickComboboxOption, exactly } from './helpers';
+import { signIn, pickComboboxOption, exactly, waitForFonts } from './helpers';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 import { chooseItem, expectOnHand } from './support/stockUi';
 
@@ -48,4 +48,14 @@ test('JOB-F11 50 issued and 10 returned leaves 10 in the warehouse and 40 used',
   await expect(byMonth.getByRole('cell').nth(3)).toHaveText(/^50$/, { timeout: 20_000 });
   await expect(byMonth.getByRole('cell').nth(4)).toHaveText(/^10$/);
   await expect(byMonth.getByRole('cell').nth(5)).toHaveText(/^40\s+\S+$/);
+  const activity = page.getByTestId('project-material-breakdown');
+  await expect(activity.getByRole('row', { name: /Material activity/ })).toContainText(/\d/);
+  await activity.getByRole('button', { name: 'Material activity' }).click();
+  await activity.getByRole('button', { name: new RegExp(`${item.code}.*${work.item_code}`) }).click();
+  await expect(activity.getByText(/visible stock movements/)).toBeVisible();
+  await expect(activity.getByRole('link', { name: /./ }).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await waitForFonts(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
 });
