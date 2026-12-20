@@ -618,8 +618,8 @@
     "machines": "Machines and today's status",
     "machineCount": "Machines",
     "attention": "Needs attention",
-    "downCount": "Machines down more than {{days}} days: {{count}}",
-    "missingProofCount": "Machines without proof: {{count}}",
+    "downCount": "Machines down more than {{days}} days: {{displayCount}}",
+    "missingProofCount": "Machines without proof: {{displayCount}}",
     "expiringCount": "Expiring equipment documents: {{count}}",
     "expiringUnknown": "Expiring documents: — Unknown"
   },

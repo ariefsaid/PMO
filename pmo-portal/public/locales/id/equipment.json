@@ -618,8 +618,8 @@
     "machines": "Mesin dan status hari ini",
     "machineCount": "Mesin",
     "attention": "Perlu perhatian",
-    "downCount": "Mesin rusak lebih dari {{days}} hari: {{count}}",
-    "missingProofCount": "Mesin tanpa bukti: {{count}}",
+    "downCount": "Mesin rusak lebih dari {{days}} hari: {{displayCount}}",
+    "missingProofCount": "Mesin tanpa bukti: {{displayCount}}",
     "expiringCount": "Dokumen peralatan akan kedaluwarsa: {{count}}",
     "expiringUnknown": "Dokumen akan kedaluwarsa: — Belum diketahui"
   },
