@@ -438,7 +438,7 @@ const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: 
 
 const chooseRecordKind = async (label: string) => {
   const header = screen.getByTestId('record-header');
-  await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+  await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
   await userEvent.click(await screen.findByRole('menuitem', { name: label }));
 };
 
@@ -1125,11 +1125,12 @@ describe('Action bar covers mid-flow transitions', () => {
     detailState.data = { ...baseProcurement, status, requested_by_id: 'u-other' };
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     // Finance keeps its document rights; supplier quotations start after Request quotations.
     // It is neither the requester nor a receiver, so neither stage offers a receipt.
-    const menu = await screen.findByRole('menu', { name: /record another document/i });
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expected);
+    const menu = await screen.findByRole('menu', { name: /more procurement actions/i });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expect.arrayContaining([...expected]));
+    expect(within(menu).queryByRole('menuitem', { name: 'Receipt' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Supplier invoice' }));
     expect(screen.getByTestId('form-create-vi')).toBeInTheDocument();
   });
@@ -1140,7 +1141,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateReceipt.mockClear(); toast.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Receipt' }));
     await userEvent.click(screen.getByTestId('btn-save-gr'));
     // Staged, not written: nothing is created and nothing is toasted until the confirm.
@@ -1158,7 +1159,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateInvoice.mockClear(); toast.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Supplier invoice' }));
     await userEvent.selectOptions(screen.getByTestId('vi-tax-treatment-select'), 'exclusive');
     await userEvent.type(screen.getByTestId('vi-tax-amount-input'), '0');
@@ -1176,7 +1177,7 @@ describe('Action bar covers mid-flow transitions', () => {
     mockCreateInvoice.mockClear();
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Supplier invoice' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'PPN 11%' }));
     await userEvent.click(screen.getByTestId('btn-save-vi'));
@@ -1249,7 +1250,7 @@ describe('Action bar covers mid-flow transitions', () => {
     detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice' };
     renderPage('proc-001', 'files');
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Supplier invoice' })).toBeNull();
@@ -1436,7 +1437,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-other', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
   });
 
@@ -1480,7 +1481,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-alice', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     expect(await screen.findByRole('menuitem', { name: 'Receipt' })).toBeInTheDocument();
   });
 
@@ -1489,7 +1490,7 @@ describe('GR creation panel (D3, AC-816 UI support)', () => {
     detailState.data = { ...baseProcurement, status: 'Ordered', requested_by_id: 'u-other', receipts: [], invoices: [] };
     renderPage();
     const header = screen.getByTestId('record-header');
-    await userEvent.click(within(header).getByRole('button', { name: /record another document/i }));
+    await userEvent.click(within(header).getByRole('button', { name: /more procurement actions/i }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Receipt' })).toBeNull();
   });
@@ -2408,16 +2409,24 @@ describe('Procurement detail restructure fixes', () => {
       expect(screen.queryByTestId('print-purchase-order')).toBeNull();
     });
 
-    it('AC-POP-001: when PO print is enabled and PO exists, more menu includes Print purchase order', async () => {
+    it('keeps print in the menu when an eligible state decision is primary', async () => {
+      mockEffectiveRole = 'Project Manager';
+      poSettingsMock.data = { enabled: true, signatureBlocks: [], authorisedCollectors: [] };
+      detailState.data = { ...baseProcurement, status: 'Draft', requested_by_id: 'u-alice', purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never] };
+      renderPage('proc-001');
+      expect(screen.getByRole('button', { name: /submit for approval/i })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /more procurement actions/i }));
+      expect(await screen.findByRole('menuitem', { name: 'Print purchase order' })).toBeVisible();
+    });
+
+    it('AC-POP-001: when PO print is enabled and no decision exists, print is primary', async () => {
       poSettingsMock.data = { enabled: true, signatureBlocks: [], authorisedCollectors: [] };
       detailState.data = {
         ...baseProcurement,
         purchase_orders: [{ id: 'po-101', po_number: 'PO-101' } as never],
       };
       renderPage('proc-001');
-      const trigger = await screen.findByRole('button', { name: /more procurement actions/i });
-      await userEvent.click(trigger);
-      expect(await screen.findByTestId('print-purchase-order')).toBeInTheDocument();
+      expect(await screen.findByTestId('print-purchase-order-inline')).toBeInTheDocument();
     });
   });
 });
