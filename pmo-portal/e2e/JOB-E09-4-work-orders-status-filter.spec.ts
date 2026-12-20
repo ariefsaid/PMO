@@ -21,7 +21,7 @@ test('JOB-E09-4 managers filter exceptions and engineers retain their existing f
     const route = `/work-orders?project=${fixture.projectId}`;
     await signIn(page, 'pm@acme.test', { goto: '/work-orders' });
     await page.goto(route);
-    const rows = page.getByRole('row').filter({ hasText: run });
+    const rows = page.getByRole('table', { name: 'Work order', exact: true }).getByRole('row').filter({ hasText: run });
     await expect(rows).toHaveCount(3);
     const summary = page.getByTestId('list-page-summary');
     await expect(summary.getByText('Order value', { exact: true })).toBeVisible();
