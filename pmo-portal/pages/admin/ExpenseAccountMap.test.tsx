@@ -269,3 +269,19 @@ it('blocks a staged clear after the account changes and allows reset', async () 
   expect(screen.getByText('NEW')).toBeVisible();
   expect(h.clear).not.toHaveBeenCalled();
 });
+
+it.each(['Change', 'Clear'])('protects the mapping seen when the %s dialog opened', async (action) => {
+  h.list.mockResolvedValue([{ accountKey: 'Meals', erpAccount: 'OLD' }]);
+  const client = renderSection();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: action + ' Meals' }));
+  if (action === 'Change') await user.type(await screen.findByRole('textbox'), '-edit');
+  client.setQueryData(['expense-account-map'], [{ accountKey: 'Meals', erpAccount: 'NEW' }]);
+  await screen.findByText('NEW');
+  await user.click(screen.getByRole('button', { name: action === 'Change' ? 'Apply account' : 'Clear' }));
+  expect(await screen.findByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.getByText('NEW')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
+  expect(h.clear).not.toHaveBeenCalled();
+});

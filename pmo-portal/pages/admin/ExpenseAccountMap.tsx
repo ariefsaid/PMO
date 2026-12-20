@@ -35,6 +35,7 @@ import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadine
  */
 const QUERY_KEY = ['expense-account-map'] as const;
 
+type AccountTarget = { key: ExpenseAccountKey; before: string | undefined };
 type AccountChange = { before: string | undefined; value: string | null; error?: string };
 
 const ExpenseAccountMap: React.FC = () => {
@@ -44,8 +45,8 @@ const ExpenseAccountMap: React.FC = () => {
   const isReady = readiness.state === 'ready';
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [editing, setEditing] = useState<ExpenseAccountKey | null>(null);
-  const [clearing, setClearing] = useState<ExpenseAccountKey | null>(null);
+  const [editing, setEditing] = useState<AccountTarget | null>(null);
+  const [clearing, setClearing] = useState<AccountTarget | null>(null);
   // #559 / AC-ERR-001: the form fires and forgets — this component owns the mutation and its rejection.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const { data, isPending, isError, isFetching, refetch } = useQuery<ExpenseAccountMapRow[]>({
@@ -67,8 +68,7 @@ const ExpenseAccountMap: React.FC = () => {
     next.delete(key);
     return next;
   });
-  const stage = (key: ExpenseAccountKey, value: string | null) => {
-    const before = saved.get(key);
+  const stage = ({ key, before }: AccountTarget, value: string | null) => {
     if ((before ?? null) === value) undo(key);
     else setChanges(previous => new Map(previous).set(key, { before, value }));
   };
@@ -165,10 +165,11 @@ const ExpenseAccountMap: React.FC = () => {
     );
   }
 
-  const onSubmit = async (key: ExpenseAccountKey, erpAccount: string) => {
+  const onSubmit = async (target: AccountTarget, erpAccount: string) => {
+    const { key } = target;
     if (!canManage || !isReady || saving) return;
     if (shared) {
-      stage(key, erpAccount);
+      stage(target, erpAccount);
       setEditing(null);
       return;
     }
@@ -189,7 +190,7 @@ const ExpenseAccountMap: React.FC = () => {
       return;
     }
     try {
-      await clear.mutateAsync(clearing);
+      await clear.mutateAsync(clearing.key);
       setClearing(null);
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);
@@ -251,13 +252,13 @@ const ExpenseAccountMap: React.FC = () => {
                     : allIdle ? null : <span className="text-muted-foreground">{t('admin.expenseMap.unmappedIdle', 'Not mapped')}</span>}
                 {canManage && (
                   <>
-                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady || saving || conflict} onClick={() => { setSaveError(null); setEditing(key); }}>
+                    {(isReady || account) && <Button variant="ghost" size="sm" disabled={!isReady || saving || conflict} onClick={() => { setSaveError(null); setEditing({ key, before: saved.get(key) }); }}>
                       {account
                         ? t('admin.expenseMap.change', { defaultValue: 'Change {{key}}', key: label(key) })
                         : t('admin.expenseMap.map', { defaultValue: 'Map {{key}}', key: label(key) })}
                     </Button>}
                     {account && (
-                      <Button variant="ghost" size="sm" disabled={saving || conflict} onClick={() => setClearing(key)}>
+                      <Button variant="ghost" size="sm" disabled={saving || conflict} onClick={() => setClearing({ key, before: saved.get(key) })}>
                         {t('admin.expenseMap.clear', { defaultValue: 'Clear {{key}}', key: label(key) })}
                       </Button>
                     )}
@@ -276,9 +277,9 @@ const ExpenseAccountMap: React.FC = () => {
 
       {editing && (
         <AccountForm
-          title={label(editing)}
+          title={label(editing.key)}
           shared={shared}
-          initial={byKey.get(editing) ?? ''}
+          initial={byKey.get(editing.key) ?? ''}
           submitError={saveError}
           onClose={() => setEditing(null)}
           onSubmit={(erpAccount) => onSubmit(editing, erpAccount)}
@@ -288,7 +289,7 @@ const ExpenseAccountMap: React.FC = () => {
       <ConfirmDialog
         open={!!clearing}
         tone="destructive"
-        title={clearing ? t('admin.expenseMap.confirmClear.title', { defaultValue: 'Clear {{key}}?', key: label(clearing) }) : ''}
+        title={clearing ? t('admin.expenseMap.confirmClear.title', { defaultValue: 'Clear {{key}}?', key: label(clearing.key) }) : ''}
         description={t('admin.expenseMap.confirmClear.description', 'Postings that need this account will stop until it is mapped again.')}
         confirmLabel={t('admin.expenseMap.confirmClear.confirm', 'Clear')}
         loading={clear.isPending}
