@@ -12,7 +12,7 @@ import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { listConflict } from './settingsListConflict';
+import { listConflict, rebaseListWrite } from './settingsListConflict';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 
 type Change =
@@ -44,6 +44,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
     if (blocked) throw new Error('List is unavailable or changed');
     const fresh = await query.refetch();
     if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
+      if (fresh.data && !fresh.isError && baseline.current && listConflict(baseline.current, fresh.data, applied)) setApplied([]);
       setError(fresh.isError ? t('admin.loadError', "Couldn't load the list") : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
       throw new Error('List is unavailable or changed');
     }
@@ -66,6 +67,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
         if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
         else if (change.type === 'rename') await m.renameItem.mutateAsync({ id: change.id, label: change.label });
         else await m.archiveItem.mutateAsync({ id: change.id, archived: change.archived });
+        if (baseline.current) baseline.current = rebaseListWrite(baseline.current, change);
         setChanges((old) => old.filter((item) => item.key !== change.key));
         setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
       } catch (err) {
@@ -77,7 +79,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
   };
   const dirtyInput = Boolean(newLabel || editing);
   const dirty = changes.length > 0 || dirtyInput;
-  const baseline = useRef<typeof query.data>(undefined);
+  const baseline = useRef<readonly NonNullable<typeof query.data>[number][] | undefined>(undefined);
   if (!dirty) baseline.current = undefined;
   else if (!baseline.current && query.data && !query.isError) baseline.current = query.data.map((row) => ({ ...row }));
   const blocked = !canManage || query.isError || !query.data || !baseline.current || listConflict(baseline.current, query.data, applied);
@@ -87,8 +89,13 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
   const lastRows = useRef(query.data);
   if (query.data) lastRows.current = query.data;
   useEffect(() => {
-    if (!query.data || query.isError || dirty) return;
+    if (!query.data || query.isError) return;
     const data = query.data;
+    if (baseline.current) {
+      const known = new Set(baseline.current.map((row) => row.id));
+      const confirmed = data.filter((row) => !known.has(row.id) && applied.some((change) => change.type === 'add' && change.label === row.label));
+      if (confirmed.length) baseline.current = [...baseline.current, ...confirmed.map((row) => ({ ...row }))];
+    }
     setApplied((old) => {
       const remaining = old.filter((change) => {
         if (change.type === 'add') return !data.some((row) => row.label === change.label);

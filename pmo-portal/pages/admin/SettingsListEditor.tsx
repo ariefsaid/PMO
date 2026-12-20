@@ -7,7 +7,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { listConflict } from './settingsListConflict';
+import { listConflict, rebaseListWrite } from './settingsListConflict';
 import { useAuth } from '@/src/auth/useAuth';
 
 type Change =
@@ -68,6 +68,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
     if (blocked) throw new Error('List is unavailable or changed');
     const fresh = await query.refetch();
     if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
+      if (fresh.data && !fresh.isError && baseline.current && listConflict(baseline.current, fresh.data, applied)) setApplied([]);
       setError(fresh.isError ? loadError : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
       throw new Error('List is unavailable or changed');
     }
@@ -90,6 +91,7 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
         if (change.type === 'add') await m.add.mutateAsync(change.label);
         else if (change.type === 'rename') await m.rename.mutateAsync({ id: change.id, label: change.label });
         else await m.archive.mutateAsync({ id: change.id, archived: change.archived });
+        if (baseline.current) baseline.current = rebaseListWrite(baseline.current, change);
         setChanges((old) => old.filter((item) => item.key !== change.key));
         setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
       } catch (err) {
@@ -110,8 +112,13 @@ function ListDraft({ query, mutations: m, kind, title, addLabel, saved, duplicat
   const lastRows = useRef(query.data);
   if (query.data) lastRows.current = query.data;
   useEffect(() => {
-    if (!query.data || query.isError || count > 0) return;
+    if (!query.data || query.isError) return;
     const data = query.data;
+    if (baseline.current) {
+      const known = new Set(baseline.current.map((row) => row.id));
+      const confirmed = data.filter((row) => !known.has(row.id) && applied.some((change) => change.type === 'add' && change.label === row.label));
+      if (confirmed.length) baseline.current = [...baseline.current, ...confirmed.map((row) => ({ ...row }))];
+    }
     setApplied((old) => {
       const remaining = old.filter((change) => {
         if (change.type === 'add') return !data.some((row) => row.label === change.label);

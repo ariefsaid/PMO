@@ -37,6 +37,7 @@ it('holds list and target changes until shared save', async () => {
 
 it('retains failed list rows and retries only failed writes', async () => {
   h.archive.mockRejectedValueOnce(new Error('Archive failed'));
+  h.rename.mockImplementation(async () => { h.label = 'Medical'; });
   mount(); const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Rename Fitness' }));
   const input = screen.getByLabelText('Name for Fitness');
@@ -190,4 +191,21 @@ it('keeps a safety list draft blocked on permission loss until reset', async () 
   await user.click(screen.getByRole('button', { name: 'Reset' }));
   expect(screen.queryByText('Safety records')).not.toBeInTheDocument();
   expect(h.add).not.toHaveBeenCalled();
+});
+
+it('blocks a retry after a successful rename is remotely reversed', async () => {
+  h.rename.mockImplementation(async () => { h.label = 'Medical'; });
+  h.archive.mockRejectedValueOnce(new Error('Archive failed'));
+  const view = mount(); const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Rename Fitness' }));
+  const input = screen.getByLabelText('Name for Fitness');
+  await user.clear(input); await user.type(input, 'Medical{Enter}');
+  await user.click(screen.getByRole('button', { name: 'Archive Medical' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Archive failed')).toBeInTheDocument();
+  h.label = 'Fitness';
+  view.rerender(<SettingsSaveProvider><SafetyLists /><SettingsSaveAction /></SettingsSaveProvider>);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  expect(h.archive).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/Fitness · Archived/)).toBeInTheDocument();
 });
