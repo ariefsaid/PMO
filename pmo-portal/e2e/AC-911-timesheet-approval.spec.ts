@@ -140,13 +140,12 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     // Wait for loading skeleton to disappear.
     await expect(page.getByTestId('approvals-loading')).not.toBeVisible({ timeout: 15_000 });
 
-    // Grace's Submitted sheet should appear in Heidi's approval queue.
-    // Scope to the approval row section to avoid strict-mode issues with any dialog.
-    const queue = page.locator('section');
-    await expect(queue.getByText('Grace TSApprove').first()).toBeVisible({ timeout: 10_000 });
-
-    // Click Approve for Grace's row — stages a ConfirmDialog (no write yet).
-    await page.getByRole('button', { name: /^approve$/i }).first().click();
+    const entry = page.getByTestId('approvals-queue-list').getByText('Grace TSApprove', { exact: true });
+    await expect(entry).toBeVisible({ timeout: 10_000 });
+    await entry.click();
+    const preview = page.getByTestId('approvals-preview-region');
+    await expect(preview.getByText('Grace TSApprove', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: /^approve$/i }).click();
 
     // Confirm inside the dialog (confirmLabel="Approve" per ApprovalsQueue.tsx).
     const approveDialog = page.getByRole('dialog');
@@ -158,7 +157,6 @@ test.describe('AC-911: a dedicated sheet is submitted by its owner, then approve
     // Wait for the real approval mutation to close the dialog.
     await expect(approveDialog).not.toBeVisible({ timeout: 15_000 });
 
-    // After approval, Grace's row should leave the queue (no matching row in the section).
-    await expect(queue.getByText('Grace TSApprove').first()).not.toBeVisible({ timeout: 15_000 });
+    await expect(entry).not.toBeVisible({ timeout: 15_000 });
   });
 });
