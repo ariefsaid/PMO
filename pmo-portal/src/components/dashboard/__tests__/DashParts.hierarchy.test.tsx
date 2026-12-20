@@ -107,9 +107,9 @@ describe('WaitsOnYou groups: decisions and follow-up work (#3568, #3569)', () =>
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('does not present a final total while a contributing read is incomplete: counts read at least and the header total is gone', () => {
+  it('does not present a final total while a contributing read is incomplete: groups and header show lower bounds', () => {
     mixed({ queueComplete: false });
-    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('12+at least 12');
     expect(screen.getByRole('tab', { name: /To decide.*at least 2/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Follow-up work.*at least 8/ })).toBeInTheDocument();
     expect(screen.getByTestId('waits-breakdown')).toHaveTextContent('Some sources are still loading or unavailable, so these counts may rise.');
@@ -125,7 +125,7 @@ describe('WaitsOnYou groups: decisions and follow-up work (#3568, #3569)', () =>
     const retry = vi.fn();
     const { rerender } = render(<MemoryRouter><WaitsOnYou lead={lead} linkCount={2} count={12} rows={work} pending queueComplete={false} onRetry={retry} /></MemoryRouter>);
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByTestId('waits-count')).toBeNull();
+    expect(screen.getByTestId('waits-count')).toHaveTextContent('12+at least 12');
     rerender(<MemoryRouter><WaitsOnYou lead={lead} linkCount={2} count={12} rows={work} error queueComplete={false} onRetry={retry} /></MemoryRouter>);
     expect(screen.queryByRole('tab')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
