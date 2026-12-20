@@ -202,6 +202,7 @@ export function workOrderSummaryConfig(
   options: {
     canBilling: boolean;
     costShown: boolean;
+    exceptionTone?: boolean;
     exceptionPending?: boolean;
     costPending?: boolean;
     exceptionError?: boolean;
@@ -240,6 +241,7 @@ export function workOrderSummaryConfig(
     const error = figure.key === 'late' ? options.exceptionError : options.costError;
     return {
       key: figure.key,
+      tone: options.exceptionTone && !pending && !error && figure.value > 0 ? 'destructive' as const : 'default' as const,
       label: figure.label,
       value: pending ? '…' : error ? undefined : figure.value,
       error: Boolean(error),

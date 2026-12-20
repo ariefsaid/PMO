@@ -244,6 +244,27 @@ describe('the SPK list on the block', () => {
     });
   });
 
+  it('opens worst first and highlights only the worst exception in each group', async () => {
+    h.rows = [
+      { ...row('ordinary', 'Ordinary', 'Issued'), openSteps: 8 },
+      { ...row('over', 'Over', 'Issued'), cost: { currency: 'USD', direct: '300', plan: '200' } },
+      { ...row('late-one', 'Late one', 'Draft', 1), openSteps: 3 },
+      { ...row('late-two', 'Late two', 'Issued', 2), cost: { currency: 'USD', direct: '300', plan: '200' } },
+      { ...row('late-tie', 'Late tie', 'Issued', 1), openSteps: 10, cost: { currency: 'USD', direct: '300', plan: '200' } },
+    ];
+    renderBoard();
+    const names = ['Late two', 'Late tie', 'Late one', 'Over', 'Ordinary'];
+    const actual = screen.getAllByRole('row').filter((r) => names.some((name) => r.textContent?.includes(name))).map((r) => names.find((name) => r.textContent?.includes(name)));
+    expect(actual).toEqual(names);
+    expect(screen.getByRole('columnheader', { name: 'Still missing' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('row', { name: /Late two/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'status');
+    expect(screen.getByRole('row', { name: /Late one/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late two/ }).querySelector('.text-destructive-text')).not.toBeNull();
+    expect(screen.getByRole('row', { name: /Late tie/ }).querySelector('.text-destructive-text')).toBeNull();
+  });
+
   it('sorts by a column header and remembers a hidden column across a reload', async () => {
     const { unmount } = renderBoard();
     const progressHeader = screen.getByRole('columnheader', { name: 'Progress' });
