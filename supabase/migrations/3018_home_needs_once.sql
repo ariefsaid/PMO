@@ -7,7 +7,7 @@
 -- drops: my_home_needs(user_role,boolean) | "begin" | the dashboard source block is removed
 -- Home needs computes its items once: no second executive dashboard, a capped open invoice read,
 -- and the three indexes its direct reads lacked. Security mode, search_path, grants and policies are unchanged.
--- Rollback: rollback/3015_home_needs_once_down.sql.
+-- Rollback: rollback/3018_home_needs_once_down.sql.
 -- Ordered by id, so the capped open invoice read stops after 2001 rows.
 create index if not exists sales_invoices_open_unpaired_idx on public.sales_invoices (org_id, id)
   where status in ('Submitted', 'Unpaid') and paired_erp_invoice_id is null;
