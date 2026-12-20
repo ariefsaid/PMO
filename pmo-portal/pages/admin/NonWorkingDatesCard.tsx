@@ -7,7 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { classifyMutationError, isNoReplyError } from '@/src/lib/classifyMutationError';
 import { formatDate } from '@/src/lib/format';
 import { useRevenuePlanSettings } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { useNonWorkingDateMutations, useNonWorkingDates } from '@/src/hooks/useWorkOrderDailyTarget';
@@ -32,32 +32,56 @@ const NonWorkingDatesCard: React.FC = () => {
   const [error, setError] = useState<string>();
   const [removing, setRemoving] = useState<string | null>(null);
   const [additions, setAdditions] = useState<{ date: string; label: string }[]>([]);
-  const [removals, setRemovals] = useState<string[]>([]);
+  const [removals, setRemovals] = useState<{ date: string; label: string | null; createdAt: string }[]>([]);
   const saving = useSettingsSaveBusy();
   const editing = Boolean(date || label);
   const count = additions.length + removals.length + Number(editing);
   const clearInput = () => { setDate(''); setLabel(''); setTried(false); setError(undefined); };
+  const removeDate = async (day: { date: string; label: string | null; createdAt: string }) => {
+    try {
+      await m.remove.mutateAsync({ date: day.date, oldLabel: day.label, createdAt: day.createdAt });
+    } catch (err) {
+      if (!isNoReplyError(err)) throw err;
+      const latest = await q.refetch();
+      if (latest.isError || !latest.data) throw err;
+      const row = latest.data.find(value => value.date === day.date);
+      if (!row) return;
+      if (row.label !== day.label || row.createdAt !== day.createdAt) {
+        throw new Error(t('nonWorking.changed', 'The non-working date changed; reload and try again.'), { cause: err });
+      }
+      throw err;
+    }
+  };
   const shared = useSettingsSaveEntry(on || count > 0 ? {
     dirty: count > 0, count, invalid: !on || editing || q.isError || q.isPending,
-    busy: m.add.isPending || m.remove.isPending,
+    busy: m.add.isPending || m.remove.isPending || m.replace.isPending,
     reset: () => { clearInput(); setAdditions([]); setRemovals([]); setRemoving(null); },
     save: async () => {
       if (!on) return;
       setError(undefined);
       try {
         for (const item of additions) {
-          // Adding an existing day is a no-op. Only delete first for an explicit replacement.
-          if (removals.includes(item.date)) {
-            await m.remove.mutateAsync({ date: item.date });
-            setRemovals(days => days.filter(day => day !== item.date));
+          // An explicit replacement keeps the original date present throughout the write.
+          const original = removals.find(row => row.date === item.date);
+          if (original) {
+            try {
+              await m.replace.mutateAsync({ date: item.date, oldLabel: original.label, createdAt: original.createdAt, label: item.label });
+            } catch (err) {
+              if (!isNoReplyError(err)) throw err;
+              const latest = await q.refetch();
+              const row = latest.data?.find(value => value.date === item.date);
+              if (latest.isError || !row || row.createdAt !== original.createdAt || row.label !== (item.label.trim() || null)) throw err;
+            }
+            setRemovals(days => days.filter(day => day.date !== item.date));
+          } else {
+            await m.add.mutateAsync(item);
           }
-          await m.add.mutateAsync(item);
           setAdditions(rows => rows.filter(row => row.date !== item.date));
         }
         for (const day of removals) {
-          if (additions.some(item => item.date === day)) continue;
-          await m.remove.mutateAsync({ date: day });
-          setRemovals(days => days.filter(value => value !== day));
+          if (additions.some(item => item.date === day.date)) continue;
+          await removeDate(day);
+          setRemovals(days => days.filter(value => value.date !== day.date));
         }
       } catch (err) { fail(err); throw err; }
     },
@@ -65,8 +89,8 @@ const NonWorkingDatesCard: React.FC = () => {
   if (!on) return shared && count > 0
     ? <p role="alert">{t('nonWorking.unavailable', 'Non-working dates are unavailable. Reset to discard your changes or wait for access to return.')}</p>
     : null;
-  const rows = new Map((q.data ?? []).map(row => [row.date, row]));
-  for (const day of removals) rows.delete(day);
+  const rows = new Map<string, { date: string; label: string | null }>((q.data ?? []).map(row => [row.date, row]));
+  for (const day of removals) rows.delete(day.date);
   for (const item of additions) rows.set(item.date, item);
   const visible = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -81,7 +105,7 @@ const NonWorkingDatesCard: React.FC = () => {
         setError(t('nonWorking.duplicate', 'This date is already on the list.'));
         return;
       }
-      if (removals.includes(date) && (q.data?.find(row => row.date === date)?.label ?? '') === label) setRemovals(days => days.filter(day => day !== date));
+      if (removals.some(row => row.date === date && (row.label ?? '') === label)) setRemovals(days => days.filter(day => day.date !== date));
       else setAdditions(items => [...items, { date, label }]);
       clearInput();
       return;
@@ -96,13 +120,23 @@ const NonWorkingDatesCard: React.FC = () => {
     if (!removing || saving) return;
     if (shared) {
       if (additions.some(item => item.date === removing)) setAdditions(items => items.filter(item => item.date !== removing));
-      else setRemovals(days => [...days, removing]);
+      else {
+        const original = q.data?.find(row => row.date === removing);
+        if (!original) {
+          setError(t('nonWorking.changed', 'The non-working date changed; reload and try again.'));
+          setRemoving(null);
+          return;
+        }
+        setRemovals(days => [...days, original]);
+      }
       setRemoving(null);
       setError(undefined);
       return;
     }
     try {
-      await m.remove.mutateAsync({ date: removing });
+      const original = q.data?.find(row => row.date === removing);
+      if (!original) throw new Error(t('nonWorking.changed', 'The non-working date changed; reload and try again.'));
+      await removeDate(original);
       setRemoving(null);
       toast(t('nonWorking.removed', 'Non-working date removed'), undefined, 'success');
     } catch (err) { fail(err); setRemoving(null); }
