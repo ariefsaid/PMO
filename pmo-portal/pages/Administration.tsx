@@ -35,7 +35,7 @@ type NavGroup = 'access' | 'finance' | 'purchasing' | 'stock' | 'projects' | 'eq
 const NAV_GROUPS: readonly NavGroup[] = ['access', 'finance', 'purchasing', 'stock', 'projects', 'equipment', 'general', 'connections', 'plan'];
 const SECTION_GROUP: Partial<Record<AdministrationSection, NavGroup>> = {
   users: 'access', people: 'access', 'document-types': 'access',
-  accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
+  'setup-workflows': 'finance', accounting: 'finance', 'exchange-rates': 'finance', 'cost-attribution': 'finance',
   'purchase-types': 'purchasing', 'material-requests': 'purchasing',
   'equipment-plan': 'equipment', 'equipment-targets': 'equipment',
   projects: 'projects', 'task-templates': 'projects',

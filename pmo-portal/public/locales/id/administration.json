@@ -1549,5 +1549,12 @@
   "equipmentTargets": {
     "loadError": "Target peralatan tidak dapat dimuat",
     "readOnly": "Hanya pengelola peralatan yang berwenang dapat mengubah target ini."
+  },
+  "setupWorkflows": {
+    "title": "Impor SPK dan saldo awal",
+    "settings": "Pengaturan",
+    "label": "Impor SPK dan ringkasan saldo awal",
+    "on": "Aktif",
+    "off": "Nonaktif"
   }
 }

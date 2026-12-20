@@ -1549,5 +1549,12 @@
   "equipmentTargets": {
     "loadError": "Could not load equipment targets",
     "readOnly": "Only authorised equipment managers can change these targets."
+  },
+  "setupWorkflows": {
+    "title": "Work order import and opening balances",
+    "settings": "Settings",
+    "label": "Work order import and opening balances",
+    "on": "On",
+    "off": "Off"
   }
 }

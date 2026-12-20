@@ -53,6 +53,7 @@ const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRo
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
 
 const MATERIAL_REQUEST_SECTION_LABEL = 'Material requests';
+const SETUP_WORKFLOWS_SECTION_LABEL = 'Work order import and opening balances';
 
 /** Administration sections keep their mobile order here; group controls the desktop order. */
 const ADMINISTRATION_ENTRIES = [
@@ -61,6 +62,7 @@ const ADMINISTRATION_ENTRIES = [
   { id: 'document-types', label: 'Document types', labelKey: 'administration:documentTypesNav', group: 'access', audience: 'people', financeRequiresPeople: true },
   { id: 'email-notifications', label: 'Email notifications', labelKey: 'emailNotifications:title', group: 'connections', audience: 'organization' },
   { id: 'integrations', label: 'Organization integrations', labelKey: 'admin.nav.integrations', group: 'connections', audience: 'organization' },
+  { id: 'setup-workflows', label: SETUP_WORKFLOWS_SECTION_LABEL, labelKey: 'administration:setupWorkflows.title', group: 'setup', audience: 'organization' },
   { id: 'purchase-types', label: 'Purchase types', labelKey: 'administration:adminShell.workLinks.purchaseTypes', group: 'setup', audience: 'organization' },
   { id: 'material-requests', label: MATERIAL_REQUEST_SECTION_LABEL, labelKey: 'administration:adminShell.workLinks.materialRequests', group: 'setup', audience: 'organization' },
   { id: 'equipment-plan', label: 'Monthly equipment plan', labelKey: 'administration:adminShell.workLinks.equipmentPlan', group: 'setup', audience: 'organization' },
