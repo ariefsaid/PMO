@@ -8,7 +8,6 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { ListPage } from '@/src/components/templates/ListPage';
-import { Card } from '@/src/components/blocks/Card';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -677,6 +676,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         onChange: onViewChange,
         ariaLabel: t('view.label', 'Procurement view'),
       } : undefined}
+      embeddedExportToHeader={tab === 'orphans' && ready && orphanRows.length > 0 && !projectQueryForOrphans.isPending && !projectQueryForOrphans.isError && projectQueryForOrphans.data !== undefined}
       headerSecondaryActions={undefined}
       searchConfig={tab !== 'orphans' && ready ? {
         value: search,
@@ -754,7 +754,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
                         sub={t('orphans.projectsErrorSub', 'Retry before reviewing project references.')}
                         onRetry={() => void projectQueryForOrphans.refetch()}
                       />
-                      : <Card className="overflow-hidden"><ErpOrphansSection rows={orphanRows} canLink={may('create', 'erpPurchaseLink')} projectNames={projectNames} /></Card>
+                      : <ErpOrphansSection rows={orphanRows} canLink={may('create', 'erpPurchaseLink')} projectNames={projectNames} embedExportInHeader />
           )}
 
           {ready && tab !== 'orphans' && all.length === 0 && (

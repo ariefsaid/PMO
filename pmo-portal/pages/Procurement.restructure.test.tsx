@@ -170,7 +170,7 @@ describe('Procurement list restructure', () => {
     view.unmount();
   });
 
-  it('shows the orphan export only after project names are ready', () => {
+  it('shows the orphan export in the shared header after project names are ready', async () => {
     roleState.role = 'Finance';
     authState.userId = 'u-finance';
     projectsState.data = [{ id: 'p1', name: 'Tower' }];
@@ -181,6 +181,7 @@ describe('Procurement list restructure', () => {
     expect(screen.getByRole('row', { name: /ORPHAN-1/ })).toHaveTextContent('Tower, Project unavailable (missing-1)');
     expect(within(screen.getByTestId('procurement-toolbar-row')).getByTestId('list-page-count')).toHaveTextContent('1');
     expect(within(screen.getByTestId('list-page-header')).queryByTestId('list-page-count')).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i }));
     expect(screen.getByRole('button', { name: 'Export list' })).toBeEnabled();
   });
 
