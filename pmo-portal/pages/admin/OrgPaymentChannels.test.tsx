@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router";
+import { SettingsSaveProvider, SettingsSaveAction } from "@/src/components/admin/SettingsSave";
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,4 +79,55 @@ describe('OrgPaymentChannels (#2698)', () => {
     expect(screen.queryByRole('button', { name: /^Archive / })).not.toBeInTheDocument();
     expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
   });
+});
+
+it('stages channel changes and retries only the failed restoration', async () => {
+  vi.clearAllMocks();
+  h.canManage = true;
+  h.enabled.mockResolvedValue(true);
+  h.list.mockResolvedValue(CHANNELS);
+  h.archive.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  h.save.mockResolvedValue(undefined);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <SettingsSaveProvider administration><OrgPaymentChannels /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  await userEvent.type(await screen.findByLabelText('Channel name'), 'Wire{Enter}');
+  expect(h.save).not.toHaveBeenCalled();
+  expect(screen.getByText('Wire')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Rename Bank transfer' }));
+  const box = screen.getAllByLabelText('Channel name')[0];
+  await userEvent.clear(box);
+  await userEvent.type(box, 'Bank{Enter}');
+  await userEvent.click(screen.getByRole('button', { name: 'Restore Cash' }));
+  expect(h.archive).not.toHaveBeenCalled();
+  expect(h.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.archive).toHaveBeenCalledWith('c2', false));
+  expect(h.save).toHaveBeenCalledWith(null, 'Wire');
+  expect(h.save).toHaveBeenCalledWith('c1', 'Bank');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(h.archive).toHaveBeenCalledTimes(2));
+  expect(h.save).toHaveBeenCalledTimes(2);
+});
+
+it('blocks a rename if the channel changed during editing', async () => {
+  vi.clearAllMocks();
+  h.canManage = true;
+  h.enabled.mockResolvedValue(true);
+  h.list.mockResolvedValue(CHANNELS);
+  const client = new QueryClient();
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <SettingsSaveProvider administration><OrgPaymentChannels /><SettingsSaveAction /></SettingsSaveProvider>
+  </QueryClientProvider></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Rename Bank transfer' }));
+  const box = screen.getAllByLabelText('Channel name')[0];
+  await userEvent.type(box, ' account');
+  client.setQueryData(['payment-channels', 'list', 'o'], [{ ...CHANNELS[0], name: 'Other' }, CHANNELS[1]]);
+  await userEvent.click(screen.getByRole('button', { name: 'Apply name' }));
+  expect(await screen.findByText(/This row changed/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.getByText('Other')).toBeVisible();
+  expect(h.save).not.toHaveBeenCalled();
 });

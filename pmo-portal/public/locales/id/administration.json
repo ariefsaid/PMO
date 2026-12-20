@@ -1,4 +1,14 @@
 {
+  "listChange": {
+    "archive": "Arsipkan",
+    "restore": "Pulihkan",
+    "rename": "Ubah nama {{name}} menjadi",
+    "add": "Tambah",
+    "undo": "Urungkan",
+    "stale": "Baris ini berubah. Urungkan perubahan Anda dan periksa nilai terbaru.",
+    "apply": "Terapkan nama",
+    "cancel": "Batal"
+  },
   "allSettings": {
     "readOnly": "Hanya lihat. Buka pengaturan untuk melihat siapa yang dapat mengubahnya."
   },
