@@ -17,6 +17,10 @@ import { deriveSafetySummaryView, formatSafetyMinutes, toClientExport, type Safe
 import { formatDay, formatMonthYearShort } from '@/src/lib/format';
 import type { SafetyDetailKind } from '@/src/lib/db/safetyDays';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
+import { useOpenIncidentCount } from '@/src/hooks/useIncidents';
+import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
+import { useFeature } from '@/src/auth/useFeature';
+import { WaitsOnYou } from '@/src/components/dashboard/DashParts';
 import { FigureHiddenLine, KPIRow, KPITile } from '@/src/components/blocks/figures';
 
 const DETAIL_KIND: Partial<Record<SafetyFigureKey, SafetyDetailKind>> = {
@@ -52,6 +56,9 @@ const SafetySummary: React.FC = () => {
   const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : null;
   const summary = useSafetySummary(project || null, monthDate);
   const targets = useSafetyTargets();
+  const features = useOrgFeatures();
+  const incidentsEnabled = useFeature('incidents');
+  const count = useOpenIncidentCount(!client && enabled.data === true && Boolean(features.data) && incidentsEnabled);
   const detail = useSafetySummaryDetail(open ? DETAIL_KIND[open] ?? null : null, project || null, monthDate);
 
   if (enabled.isPending) return <ListState variant="loading" rows={4} />;
@@ -92,6 +99,10 @@ const SafetySummary: React.FC = () => {
             onChange={(v, picked) => { setPickedProject(picked); setProject(v); setOpen(null); }} noneLabel={t('summary.allProjects', 'All projects')} />}
           {client && <Button variant="ghost" onClick={() => setParams({})}>{t('summary.backToFull', 'Back to the full summary')}</Button>}
         </ToolbarRow>
+        {!client && (features.data ? incidentsEnabled && <WaitsOnYou band testId="safety-open-incidents" pending={count.isPending} error={count.isError} onRetry={() => void count.refetch()}
+          rows={count.data === undefined ? [] : [{ id: 'open-incidents', count: count.data, label: t('summary.openIncidents', 'Open incidents'), href: '/incidents', tone: 'neutral' }]} />
+          : features.isError ? <ListState variant="error" title={t('summary.incidentsUnavailable', 'Could not load open incidents')} onRetry={() => void features.refetch()} />
+          : <ListState variant="loading" rows={1} />)}
         {tiles}
       </div>}
       primaryAction={client

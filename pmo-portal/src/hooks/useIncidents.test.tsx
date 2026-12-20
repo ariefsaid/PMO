@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 // The hooks consume the repository seam (ADR-0017), not the DAL directly.
-const { incident } = vi.hoisted(() => ({
+const { incident, auth } = vi.hoisted(() => ({
+  auth: { id: 'u1', org_id: 'org-1', role: 'Admin' },
   incident: {
     list: vi.fn(),
     listPage: vi.fn(),
@@ -18,10 +19,10 @@ const { incident } = vi.hoisted(() => ({
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { incident } }));
 vi.mock('@/src/auth/useAuth', () => ({
-  useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' }, role: 'Admin' }),
+  useAuth: () => ({ currentUser: auth, role: auth.role }),
 }));
 
-import { useIncidents, useIncidentsPage, useIncident, useIncidentMutations } from './useIncidents';
+import { useOpenIncidentCount, useIncidents, useIncidentsPage, useIncident, useIncidentMutations } from './useIncidents';
 
 const wrap = (client: QueryClient) =>
   function Wrapper({ children }: { children: React.ReactNode }) {
@@ -185,5 +186,21 @@ describe('useIncidentMutations', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('open incident count', () => {
+  it.each(['Admin', 'Executive', 'Project Manager', 'Finance', 'Engineer'])('reads the existing scope for %s', async (role) => {
+    auth.role = role;
+    const client = freshClient();
+    const { result } = renderHook(() => useOpenIncidentCount(), { wrapper: wrap(client) });
+    await waitFor(() => expect(result.current.data).toBe(30));
+    expect(incident.count).toHaveBeenCalledWith({ open: true });
+    expect(client.getQueryData(['incidents', 'org-1', 'open-count', 'u1'])).toBe(30);
+  });
+  it('does not read when disabled', () => {
+    incident.count.mockClear();
+    renderHook(() => useOpenIncidentCount(false), { wrapper: wrap(freshClient()) });
+    expect(incident.count).not.toHaveBeenCalled();
   });
 });
