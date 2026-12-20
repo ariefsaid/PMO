@@ -5,18 +5,19 @@
  */
 import {
   approveBillMatchException, getBillMatch, getPayablesBillHold, getRecordedMatchLines, getThreeWayMatchHeldCount, getThreeWayMatchSettings,
-  listOrderedItems, recordBillMatchLines, recordReceiptMatchLines, setThreeWayMatchSettings,
+  listOrderedItems, recordBillMatchLines, recordReceiptMatchLines, setThreeWayMatchSettings, setThreeWayMatchSettingsGuarded,
 } from '@/src/lib/db/threeWayMatch';
-import type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus, MatchLineInput, OrderedItem, ThreeWayMatchSettings } from '@/src/lib/db/threeWayMatch';
+import type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus, MatchLineInput, OrderedItem, ThreeWayMatchSettings, GuardedThreeWayMatchSettingsWrite } from '@/src/lib/db/threeWayMatch';
 import { wrap } from './repositoryErrors';
 
-export type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus, MatchLineInput, OrderedItem, ThreeWayMatchSettings };
+export type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus, MatchLineInput, OrderedItem, ThreeWayMatchSettings, GuardedThreeWayMatchSettingsWrite };
 
 export const threeWayMatchRepository = {
   billMatch: (invoiceId: string): Promise<BillMatch> => wrap(() => getBillMatch(invoiceId)),
   approveException: (invoiceId: string, reason: string): Promise<BillMatch> => wrap(() => approveBillMatchException(invoiceId, reason)),
   settings: (): Promise<ThreeWayMatchSettings | null> => wrap(() => getThreeWayMatchSettings()),
   saveSettings: (input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }): Promise<ThreeWayMatchSettings> => wrap(() => setThreeWayMatchSettings(input)),
+  saveSettingsGuarded: (input: GuardedThreeWayMatchSettingsWrite): Promise<ThreeWayMatchSettings> => wrap(() => setThreeWayMatchSettingsGuarded(input)),
   heldCount: (): Promise<number> => wrap(() => getThreeWayMatchHeldCount()),
   payablesHold: (procurementIds: readonly string[]): Promise<Map<string, boolean>> => wrap(() => getPayablesBillHold(procurementIds)),
   orderedItems: (procurementId: string): Promise<OrderedItem[]> => wrap(() => listOrderedItems(procurementId)),

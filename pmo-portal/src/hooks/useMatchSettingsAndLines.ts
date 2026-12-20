@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { threeWayMatchRepository, type BillMatch } from '@/src/lib/repositories/threeWayMatch';
+import { threeWayMatchRepository, type BillMatch, type GuardedThreeWayMatchSettingsWrite } from '@/src/lib/repositories/threeWayMatch';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
@@ -23,6 +23,25 @@ export function useSaveThreeWayMatchSettings() {
   const orgId = useOrgId();
   return useMutation({
     mutationFn: (input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }) => threeWayMatchRepository.saveSettings(input),
+    onSuccess: (saved) => {
+      qc.setQueryData(['three-way-match-settings', orgId], saved);
+      void qc.invalidateQueries({ queryKey: ['three-way-match-held-count', orgId] });
+      void qc.invalidateQueries({ queryKey: ['bill-match', orgId] });
+    },
+  });
+}
+
+/** Conditional save for editors that retain the exact loaded snapshot. */
+export function useSaveThreeWayMatchSettingsGuarded() {
+  const qc = useQueryClient();
+  const orgId = useOrgId();
+  return useMutation({
+    mutationFn: (input: GuardedThreeWayMatchSettingsWrite) => threeWayMatchRepository.saveSettingsGuarded(input),
+    onError: async (error) => {
+      if ('code' in error && error.code === 'three-way-match-stale') {
+        await qc.invalidateQueries({ queryKey: ['three-way-match-settings', orgId] });
+      }
+    },
     onSuccess: (saved) => {
       qc.setQueryData(['three-way-match-settings', orgId], saved);
       void qc.invalidateQueries({ queryKey: ['three-way-match-held-count', orgId] });
