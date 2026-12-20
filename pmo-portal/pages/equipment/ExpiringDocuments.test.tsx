@@ -28,6 +28,13 @@ const renderPage = (url = '/') => render(<MemoryRouter initialEntries={[url]}><T
 describe('ExpiringDocumentsPage (AC-DEX-006)', () => {
   beforeEach(() => { h.subjectError = false; h.subjectMissing = false; h.subjectPending = false; h.subjectRefetch = vi.fn(); h.mayEdit = true; h.q = { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; });
 
+  it('shows the matching and total document counts in the list toolbar', () => {
+    h.q.data = [row(), row({ id: 'd2', subject_kind: 'equipment', subject_id: 'a1', subject_name: 'Crane One' })];
+    renderPage('/?kind=equipment');
+    expect(screen.getByTestId('list-page-count')).toHaveTextContent('1 of 2');
+    expect(screen.getByRole('link', { name: 'Open the record of Crane One' })).toHaveAttribute('href', '/equipment/assets/a1');
+  });
+
   it.each([
     ['person', 'Person One', 'Crane One'],
     ['equipment', 'Crane One', 'Person One'],
