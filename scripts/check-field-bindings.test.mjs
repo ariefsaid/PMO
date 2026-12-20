@@ -343,6 +343,15 @@ const filterFiles = [FLOATS, MATERIALS, REVIEW, ON_HAND];
 const scanReadFilters = (edits) => scanPreferences(edits, filterFiles);
 const provedFilters = (result) => result.records.filter((r) => r.usage === 'read-filter');
 
+test('a filter writer with tracking still forwards the selected ID unchanged', () => {
+  const record = () => provedFilters(scanReadFilters()).find((r) => r.file === ON_HAND);
+  assert.equal(record()?.status, 'ok');
+  const changed = provedFilters(scanReadFilters({
+    [ON_HAND]: (source) => replaceSource(source, "warehouse: next.warehouse ?? ''", "warehouse: next.kind ?? ''"),
+  })).find((r) => r.file === ON_HAND);
+  assert.equal(changed?.rule, 'wrong-filter-value');
+});
+
 test('four configured fields prove the shared searchable renderer and retain their URL filter IDs', () => {
   const result = scanReadFilters();
   const records = provedFilters(result);

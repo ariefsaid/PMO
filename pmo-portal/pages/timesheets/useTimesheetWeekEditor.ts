@@ -198,7 +198,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
   const startWeekJob = () => {
     if (jobStartedWeek.current === weekStartString) return;
     jobStartedWeek.current = weekStartString;
-    safeTrack(() => trackJobStarted('ENG-1'));
+    safeTrack(() => trackJobStarted('ENG-1', 'CF-FC-6'));
   };
   const setCell = (rowId: string, dayIndex: number, raw: string) => {
     if (raw.trim() !== '') startWeekJob();
@@ -328,6 +328,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         // Quiet success toast; the user stays on the editable grid (no view/navigation change).
         onSuccess: (sheetId) => {
           savedSheetIds.current.set(weekStartString, sheetId);
+          safeTrack(() => trackJobDone('CF-PM-2'));
           setSavedRows(savedBuffer);
           toast(...saveToastForChangeCount(changeCount));
         },
@@ -503,7 +504,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
         onSuccess: () => {
           submittingRef.current = false;
           setConfirmSubmit(false);
-          safeTrack(() => trackJobDone('ENG-1'));
+          safeTrack(() => trackJobDone('ENG-1', 'ENG-2', 'CF-FC-6'));
           // What was sent and to whom, so the tap is never silent: the week, its hours, the person it went to.
           const sentHours = formatNumberMax2(editTotals.weekly);
           toast(

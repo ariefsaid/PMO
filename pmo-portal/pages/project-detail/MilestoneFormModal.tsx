@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -7,6 +7,7 @@ import { TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { MilestoneWithProgress, MilestoneInput, MilestonePatch } from '@/src/lib/db/milestones';
 import { DateField } from '@/src/components/blocks/fields';
+import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 
 // ── Form shape ─────────────────────────────────────────────────────────────────
 
@@ -105,6 +106,9 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
 
+  // PM-9 start: the form mounts open.
+  useEffect(() => { safeTrack(() => trackJobStarted('PM-9')); }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (values) => {
@@ -130,6 +134,7 @@ const MilestoneFormModal: React.FC<MilestoneFormModalProps> = ({
           const input: MilestoneInput = { name, sort_order, target_date, weight };
           await onCreate(input);
         }
+        safeTrack(() => trackJobDone('PM-9'));
       } catch (err) {
         // `suppressCapture` only: the page's own `onError` classifies this same rejection for the
         // toast and owns the single `save_failed` event (ADR-0067).

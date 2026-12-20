@@ -151,7 +151,7 @@ describe('WorkOrderMaterialCompletion retry (#3546 material close)', () => {
     button.focus();
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveTextContent('Updating');
+    expect(button).toHaveTextContent('Trying again');
     expect(document.activeElement).toBe(button);
   });
   it('keeps the busy action focused when a retry returns to pending', () => {

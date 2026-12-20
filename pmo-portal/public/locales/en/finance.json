@@ -1260,7 +1260,6 @@
     "unclaimedQty": "{{qty}} {{unit}} accepted, not claimed",
     "overClaimed": "Over-claimed: this would pass the contract quantity",
     "truncated": "Showing the {{count}} largest. Filter by project to see the rest.",
-    "error": "The billing plan could not be loaded",
     "empty": "No candidates to show",
     "emptySub": "No measured progress is waiting for acceptance or ready to claim.",
     "settings": {
@@ -1291,7 +1290,6 @@
     "ageSince_other": "{{count}} days since accepted",
     "acceptedTitle": "Progress accepted by the client, not yet claimed",
     "unacceptedTitle": "Progress not yet accepted by the client",
-    "unacceptedError": "Unaccepted progress could not be loaded",
     "unacceptedEmpty": "No progress is waiting for client acceptance.",
     "unacceptedTruncated": "Showing the {{count}} largest quantities. Filter by project to see the rest.",
     "unacceptedQuantity": "{{quantity}} {{unit}} measured",

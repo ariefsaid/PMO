@@ -54,6 +54,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { PricingChoice } from '../RatePicker';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 /**
  * The project's Billing tab (#766). Three things on one page, kept visibly apart (DD-PBL-2):
  *   • the PM's ASSESSMENT of progress ("Record progress") — operational, never an invoice;
@@ -121,8 +122,12 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   // #1512 S5: planned material per work item - Finance rank and above, or this project's own PM (PQ-7; RLS decides).
   const canSetAllowance = may('edit', 'materialAllowance', { currentUserId: currentUser?.id, record: { project_manager_id: projectManagerId, viewOnly: realRole !== effectiveRole } });
   const [claimFormOpen, setClaimFormOpen] = useState(false);
+  // PM-7 start: the new claim form opens.
+  useEffect(() => { if (claimFormOpen) safeTrack(() => trackJobStarted('PM-7')); }, [claimFormOpen]);
   const [termsOpen, setTermsOpen] = useState(false);
   const [assessOpen, setAssessOpen] = useState(false);
+  // PM-6 start: the Record progress form opens.
+  useEffect(() => { if (assessOpen) safeTrack(() => trackJobStarted('PM-6')); }, [assessOpen]);
   const [contractLinesOpen, setContractLinesOpen] = useState(false);
   const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [catalogueImportOpen, setCatalogueImportOpen] = useState(false);

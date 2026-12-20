@@ -33,6 +33,8 @@ export interface PageHeaderProps {
   titleAddon?: React.ReactNode;
   /** The title band of a framed list card: padded to the frame, no margin below. */
   framed?: boolean;
+  /** A long line under the title wraps inside the title column, so the action stays on the title row (from 640px up). */
+  keepActionBeside?: boolean;
   /** Render a list count below its heading. */
   countAsLine?: boolean;
   className?: string;
@@ -52,6 +54,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   helpSubject,
   framed = false,
   countAsLine = false,
+  keepActionBeside = false,
   titleAddon,
   subtitleLine,
   className,
@@ -62,9 +65,9 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
   <div
     data-testid={dataTestId}
-    className={cn('flex flex-wrap items-center justify-between gap-3', framed ? 'px-3 py-2.5' : 'mb-4', className)}
+    className={cn('flex flex-wrap items-center justify-between gap-3', keepActionBeside && 'sm:items-start', framed ? 'px-3 py-2.5' : 'mb-4', className)}
   >
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className={cn('flex min-w-0 flex-col gap-1', keepActionBeside && 'sm:flex-1 sm:basis-0')}>
     <div className={cn("flex min-w-0 gap-2", framed ? "items-start" : "items-center")}>
       <div className={cn((framed || countAsLine) && "flex flex-col gap-0.5")}>
       {headingLevel === 2 ? (

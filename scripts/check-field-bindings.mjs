@@ -803,7 +803,10 @@ function classifyReadFilter(binding, n, props, opt, info, ctx) {
   }
   const attrs = jsxAttrs(rendered);
   const writer = unwrap(attrs.onChange?.expression);
-  const writeCall = writer && ts.isArrowFunction(writer) && unwrap(returned(writer.body));
+  const writeCall = writer && ts.isArrowFunction(writer) && unwrap(ts.isBlock(writer.body)
+    ? writer.body.statements.filter(ts.isExpressionStatement).map((statement) => unwrap(statement.expression))
+      .find((expression) => ts.isCallExpression(expression) && ident(expression.expression) === 'setFilters')
+    : returned(writer.body));
   const next = writer && ts.isArrowFunction(writer) && ident(writer.parameters[0]?.name);
   const url = info.consts.get('values')?.init;
   const urlHook = url && ts.isCallExpression(url) && ident(url.expression);

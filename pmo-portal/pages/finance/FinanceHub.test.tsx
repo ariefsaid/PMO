@@ -210,7 +210,7 @@ describe('Finance hub', () => {
     expect(within(payablesTile).getByText('IDR 62.4M')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Receivables' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Payables' })).toBeInTheDocument();
-    expect(screen.getAllByText("Couldn't load balance ageings").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
   it('keeps receivables visible when the procurement read fails on the payables side', () => {
@@ -224,7 +224,7 @@ describe('Finance hub', () => {
     expect(payablesTile).not.toHaveTextContent('IDR 0');
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Payables' })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Couldn't load balance ageings").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/could not be loaded/).length).toBeGreaterThan(0);
   });
 
   it('lets receivables finish while linked supplier invoices are still loading', async () => {
@@ -248,7 +248,7 @@ describe('Finance hub', () => {
     expect(payablesTile).not.toHaveTextContent('IDR 0');
     expect(payablesTile).not.toHaveTextContent('IDR 62.4M');
     expect(screen.getByRole('region', { name: 'Receivables' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent("Couldn't load balance ageings");
+    expect(screen.getByRole('region', { name: 'Ageing' })).toHaveTextContent('could not be loaded');
   });
 
   it('I2 mounts the invoice pair review on the page Finance lands on, handing it the caller org', async () => {

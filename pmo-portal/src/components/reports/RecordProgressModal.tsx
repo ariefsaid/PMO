@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
@@ -8,6 +8,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
 import { monthInputToIso } from '@/src/lib/reports/months';
 import { useRecordProjectProgress } from '@/src/hooks/useManagementPack';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 
 export interface RecordProgressModalProps {
   open: boolean;
@@ -55,6 +56,11 @@ export const RecordProgressModal: React.FC<RecordProgressModalProps> = ({
     }),
   });
 
+  // PM-6 start: the modal opens.
+  useEffect(() => {
+    if (open) safeTrack(() => trackJobStarted('PM-6'));
+  }, [open]);
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void form.handleSubmit(async (v) => {
@@ -63,6 +69,7 @@ export const RecordProgressModal: React.FC<RecordProgressModalProps> = ({
       if (month === null || pctComplete === null) return;
       try {
         await record.mutateAsync({ projectId, month, pctComplete, note: v.note.trim() || null });
+        safeTrack(() => trackJobDone('PM-6'));
         toast(t('managementPack.progressModal.saved', 'Progress saved'), undefined, 'success');
         onClose();
       } catch (err) {

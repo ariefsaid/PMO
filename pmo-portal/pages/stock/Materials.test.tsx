@@ -211,7 +211,7 @@ describe('the material list keeps what the Items tab showed', () => {
     tags.list.mockReturnValue(new Promise((r) => { release = r; }));
     retry.focus();
     await userEvent.click(retry);
-    expect(retry).toHaveAccessibleName('Updating…');
+    expect(retry).toHaveAccessibleName('Trying again…');
     expect(retry).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(retry);
     expect(tags.list.mock.calls.length).toBe(tagReads + 1);

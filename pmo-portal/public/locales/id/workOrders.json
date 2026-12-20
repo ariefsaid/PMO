@@ -80,7 +80,6 @@
     "open": "Buka biaya"
   },
   "billing": {
-    "error": "Angka penagihan tidak dapat dimuat",
     "noFigures": "Belum ada angka penagihan untuk $t(common:terms.clientWorkOrder) ini.",
     "invoiced": "Ditagihkan",
     "pending": "Menunggu",
@@ -88,7 +87,6 @@
     "remaining": "Sisa",
     "incomplete": "Beberapa invoice tidak dapat dijumlahkan, sehingga angka ini belum lengkap.",
     "acceptances": "Penerimaan",
-    "acceptancesError": "Penerimaan tidak dapat dimuat",
     "noAcceptances": "Belum ada penerimaan.",
     "final": "Akhir",
     "stage": "Tahap",
@@ -103,7 +101,6 @@
     "confirmedToast": "BAST dikonfirmasi",
     "perMonth": {
       "title": "Ditagih per bulan",
-      "error": "Gagal memuat penagihan per bulan",
       "empty": "Belum ada invoice yang diajukan.",
       "basis": "Hanya menghitung invoice yang sudah diajukan, tanpa pajak, dalam mata uang perintah kerja. Draf dan klaim yang belum ditagih tidak termasuk.",
       "incomplete": "Beberapa invoice tidak dapat dijumlahkan dalam mata uang perintah kerja ini, sehingga angka bulanan tidak ditampilkan.",

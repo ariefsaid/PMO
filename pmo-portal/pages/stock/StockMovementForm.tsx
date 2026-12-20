@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
@@ -45,6 +46,12 @@ import { AttributionRefusedError, NO_ATTRIBUTION, type CostAttribution } from '@
 
 const KINDS = ['receive', 'transfer', 'issue', 'return'] as const;
 type MovementKind = (typeof KINDS)[number];
+/** Jobs of docs/jtbd.md §6 that each movement kind starts when its form opens and finishes when it posts. */
+const MOVEMENT_JOBS: Partial<Record<string, JobId[]>> = {
+  issue: ['ENG-7', 'STO-2', 'CF-SK-2'],
+  transfer: ['STO-3', 'CF-SK-2'],
+  receive: ['CF-SK-1'],
+};
 const isMovement = (k: string | undefined): k is MovementKind => (KINDS as readonly string[]).includes(k ?? '');
 
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
@@ -114,6 +121,10 @@ const StockMovementForm: React.FC = () => {
   const initialSnapshot = useRef(JSON.stringify({ warehouseId, toWarehouseId, projectId: params.get('project') ?? '', occurredOn, note, lines: [] }));
 
   const kind = kindNow;
+  useEffect(() => {
+    const ids = kind ? MOVEMENT_JOBS[kind] : undefined;
+    if (ids) safeTrack(() => trackJobStarted(...ids));
+  }, [kind]);
   const snapshot = JSON.stringify({ warehouseId, toWarehouseId, projectId, occurredOn, note, lines: lines.filter((l) => l.itemId || l.quantity || l.unitCost || l.boqItemId || l.sourceLineId).map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) });
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
@@ -225,6 +236,8 @@ const StockMovementForm: React.FC = () => {
       requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
       toast(post ? t('form.posted') : t('form.draftSaved'), heading, 'success');
       setSaved(true);
+      const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
+      if (doneIds) safeTrack(() => trackJobDone(...doneIds));
       navigate(`/stock/documents/${id}`);
     } catch (err) {
       // The Draft was saved and the post did not go through: open it (its page says where it stands) rather than create it again.

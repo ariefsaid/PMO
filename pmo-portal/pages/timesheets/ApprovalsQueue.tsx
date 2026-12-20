@@ -1,7 +1,7 @@
 import { InlinePreviewPanel } from '@/src/components/blocks/InlinePreviewPanel';
 import { WeekHoursTable } from './WeekHoursTable';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ApprovalRow } from '@/src/components/blocks/ApprovalRow';
@@ -23,6 +23,7 @@ import type { TimesheetAwaitingApproval } from '@/src/lib/db/timesheetTransition
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatNumberExact, formatWeekday } from '@/src/lib/format';
+import { safeTrack, trackJobStarted } from '@/src/lib/analytics';
 
 /** Sum a sheet's entry hours (entries are number-normalised at the DAL boundary). */
 function sumHours(sheet: TimesheetAwaitingApproval): number {
@@ -94,6 +95,7 @@ function useApprovalDecision() {
 
   const request = (kind: PendingApproval['kind'], id: string, name: string) => {
     setDecisionError(null);
+    if (kind === 'return') safeTrack(() => trackJobStarted('PM-3')); // the reason dialog opens
     setPending({ kind, id, name });
   };
   const cancel = () => { setPending(null); setDecisionError(null); };
@@ -288,6 +290,14 @@ export const ApprovalsQueue: React.FC = () => {
   const sheets = useMemo(() => queue ?? [], [queue]);
   const bulk = useTimesheetBulkApprove(sheets);
   const { selecting, selected, approvableIds } = bulk;
+  // CF-AP-4 starts once per visit: the queue shows with at least one waiting sheet.
+  const apStarted = useRef(false);
+  const hasWaitingSheet = sheets.length > 0;
+  useEffect(() => {
+    if (!hasWaitingSheet || apStarted.current) return;
+    apStarted.current = true;
+    safeTrack(() => trackJobStarted('CF-AP-4'));
+  }, [hasWaitingSheet]);
 
   if (isPending) {
     return (

@@ -204,7 +204,7 @@ describe('usage standards screen (#2577)', () => {
       const refetch = vi.fn();
       h.counts = q(undefined, { isError: true, isFetching: true, refetch });
       renderPage();
-      const busy = screen.getByRole('button', { name: 'Updating…' });
+      const busy = screen.getByRole('button', { name: 'Trying again…' });
       expect(busy).toHaveAttribute('aria-disabled', 'true');
       busy.focus();
       await userEvent.keyboard('{Enter}');

@@ -133,6 +133,8 @@ export interface ListPageProps {
   description?: React.ReactNode;
   /** Supporting status beneath the page title. */
   headerSubtitle?: React.ReactNode;
+  /** A long supporting line wraps under the title and the primary action stays on the title row. */
+  headerKeepsAction?: boolean;
   /** The page's ONE help control (what a definition on this screen means). */
   help?: React.ReactNode;
   /** Names the help button when the title is not plain text. */
@@ -271,6 +273,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   helpSubject,
   description,
   headerSubtitle,
+  headerKeepsAction = false,
   count: resultCount,
   countLine,
   resultsPending = false,
@@ -749,6 +752,7 @@ export const ListPage: React.FC<ListPageProps> = ({
       subtitleLine={dashboard ? <>{headerCount != null && <span data-testid="list-page-count" className="tabular-nums">{headerCount}</span>}{headerSubtitle}</> : headerSubtitle}
       action={headerAction}
       countAsLine
+      keepActionBeside={headerKeepsAction}
       count={dashboard ? undefined : headerCount}
     />
   );

@@ -152,7 +152,7 @@ describe('SectionMaterialModal (FR-WOS-013)', () => {
     it('ignores Retry while the read is already fetching', async () => {
       h.alloc = { ...failed, fetchStatus: 'fetching' };
       await mount();
-      const retry = screen.getByRole('button', { name: 'Updating…' });
+      const retry = screen.getByRole('button', { name: 'Trying again…' });
       expect(retry).toHaveAttribute('aria-disabled', 'true');
       await userEvent.click(retry);
       expect(h.refetch.alloc).not.toHaveBeenCalled();

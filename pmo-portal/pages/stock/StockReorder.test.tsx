@@ -392,9 +392,9 @@ describe('StockReorder', () => {
       retry.focus();
       await userEvent.click(retry);
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
       expect(reorder.worklist).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: 'Updating…' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveFocus();
     });
 
     it('sends one request for a double suggestion retry', async () => {
@@ -405,7 +405,7 @@ describe('StockReorder', () => {
       reorder.suggestion.mockReturnValue(new Promise(() => {}));
       await userEvent.click(retry);
       expect(retry).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(screen.getByRole('button', { name: 'Updating…' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Trying again…' }));
       expect(reorder.suggestion).toHaveBeenCalledTimes(1);
     });
 

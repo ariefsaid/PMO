@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { safeTrack, trackBudgetActivated } from '@/src/lib/analytics';
+import { safeTrack, trackBudgetActivated, trackJobDone } from '@/src/lib/analytics';
 import { repositories } from '@/src/lib/repositories';
 import type { BudgetPushStatusRow } from '@/src/lib/repositories/budgetProjection';
 import type { BudgetVersionWithItems, BudgetVersionRow, BudgetLineItemRow, NewLineItem, ActivateVersionResult, ArchiveVersionResult, BudgetArchiveLiveTarget, BudgetActivationMode, BudgetDistributionPlan, BudgetVersionMode } from '@/src/lib/db/budgets';
@@ -188,12 +188,18 @@ export function useBudgetMutations(projectId: string) {
 
   const createVersion = useMutation<BudgetVersionRow, Error, { projectId: string; name: string; budgetMode?: BudgetVersionMode }>({
     mutationFn: ({ projectId: pid, name, budgetMode }) => repositories.budget.createVersion(pid, name, undefined, budgetMode),
-    onSuccess: invalidateBoth,
+    onSuccess: () => {
+      invalidateBoth();
+      safeTrack(() => trackJobDone('PM-8'));
+    },
   });
 
   const cloneVersion = useMutation<string, Error, string>({
     mutationFn: (versionId) => repositories.budget.cloneVersion(versionId),
-    onSuccess: invalidateBoth,
+    onSuccess: () => {
+      invalidateBoth();
+      safeTrack(() => trackJobDone('PM-8'));
+    },
   });
 
   const activate = useMutation<ActivateVersionResult, Error, string>({

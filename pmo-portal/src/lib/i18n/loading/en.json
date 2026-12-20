@@ -4,5 +4,12 @@
   "slow": "Still loading this page…",
   "sectionSlow": "This section is taking longer than usual…",
   "updating": "Updating…",
-  "auth": "Authenticating…"
+  "auth": "Authenticating…",
+  "sectionSlowNamed": "Still loading {{section}}…",
+  "sectionFailed": "{{section}} could not be loaded.",
+  "causeError": "The connection or the server has a problem.",
+  "causeTimeout": "No answer within {{seconds}} seconds.",
+  "retrying": "Trying again…",
+  "valueFailed": "Could not be loaded",
+  "valueTimeout": "No answer within {{seconds}} seconds"
 }

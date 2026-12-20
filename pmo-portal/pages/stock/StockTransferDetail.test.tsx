@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -362,7 +363,7 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
     view.rerender(page());
     expect(retry).toHaveFocus();
     expect(retry).toHaveAttribute('aria-disabled', 'true');
-    expect(retry).toHaveAccessibleName(/updating/i);
+    expect(retry).toHaveAccessibleName(/trying again/i);
     await userEvent.keyboard('{Enter}');
     expect(h.confirm.refetch).toHaveBeenCalledTimes(1);
     h.confirm.pending = false; h.confirm.fetching = false; h.confirmations = [];
@@ -376,5 +377,50 @@ describe('StockTransferDetail recorded handovers while the read is pending or fa
     renderPage();
     expect(await screen.findByText(NONE)).toBeInTheDocument();
     expect(screen.queryByText('Loading handover confirmations.')).toBeNull();
+  });
+});
+
+describe('StockTransferDetail E13 STO-3 and CF-SK-2 in the two-step transfer', () => {
+  beforeEach(() => resetJobTap());
+
+  it('starts once at the receiver\'s first count, and finishes when the receipt resolves', async () => {
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    expect(jobTap()).toEqual([]);
+    await userEvent.clear(counted); await userEvent.type(counted, '8');
+    expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2']);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2', 'done:STO-3', 'done:CF-SK-2']));
+  });
+
+  it('sends no done when the receipt rejects', async () => {
+    h.receive.mockRejectedValueOnce(new Error('offline'));
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, '8');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2']);
+  });
+
+  it('a count-only supervisor sends neither start nor done', async () => {
+    h.keepsDest = false; h.supervised = ['w2'];
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, '9');
+    await userEvent.click(screen.getByRole('button', { name: 'Record count' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.body.textContent).toContain('Count recorded'));
+    expect(jobTap()).toEqual([]);
+  });
+
+  it('a receiver who confirms the default counts still sends start then done', async () => {
+    renderPage();
+    await screen.findByRole('textbox', { name: /^Counted/ });
+    expect(jobTap()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:STO-3', 'started:CF-SK-2', 'done:STO-3', 'done:CF-SK-2']));
   });
 });

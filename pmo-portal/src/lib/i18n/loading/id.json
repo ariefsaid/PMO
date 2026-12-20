@@ -4,5 +4,12 @@
   "slow": "Masih memuat halaman ini…",
   "sectionSlow": "Bagian ini memerlukan waktu lebih lama dari biasanya…",
   "updating": "Memperbarui…",
-  "auth": "Memeriksa akun…"
+  "auth": "Memeriksa akun…",
+  "sectionSlowNamed": "Masih memuat {{section}}…",
+  "sectionFailed": "{{section}} tidak dapat dimuat.",
+  "causeError": "Koneksi atau server bermasalah.",
+  "causeTimeout": "Tidak ada jawaban dalam {{seconds}} detik.",
+  "retrying": "Mencoba lagi…",
+  "valueFailed": "Tidak dapat dimuat",
+  "valueTimeout": "Tidak ada jawaban dalam {{seconds}} detik"
 }

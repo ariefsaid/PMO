@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -597,5 +598,42 @@ describe('attendance tick screen (#2528)', () => {
     expect(within(region).getByRole('row', { name: /Vendor One/ })).toBeInTheDocument();
     await userEvent.setup().click(within(region).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('E13 CF-FC-2 starts once at the first change and finishes when the save resolves', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderAt();
+    expect(jobTap()).toEqual([]);
+    await markPresent(user);
+    expect(jobTap()).toEqual(['started:CF-FC-2']);
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+    await waitFor(() => expect(h.record).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual(['started:CF-FC-2', 'done:CF-FC-2']));
+  });
+
+  it('E13 CF-FC-2 sends no done when every person fails', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    h.record = vi.fn().mockRejectedValue(Object.assign(new Error('ATT_NOT_ROSTERED: x'), { code: '23514' }));
+    renderAt();
+    await markPresent(user);
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+    await waitFor(() => expect(h.record).toHaveBeenCalledTimes(7));
+    expect(jobTap()).toEqual(['started:CF-FC-2']);
+  });
+
+  it('E13 CF-FC-2 still finishes when only some people fail', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    h.record = vi.fn().mockImplementation(async (v: { rows: Array<{ worker_id: string }> }) => {
+      if (v.rows.length > 1 || v.rows[0].worker_id === 'w2') throw Object.assign(new Error('ATT_NOT_ROSTERED: x'), { code: '23514' });
+      return 1;
+    });
+    renderAt();
+    await markPresent(user);
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+    expect(await screen.findByText(/Saved for everyone except: Budi/)).toBeInTheDocument();
+    expect(jobTap()).toEqual(['started:CF-FC-2', 'done:CF-FC-2']);
   });
 });

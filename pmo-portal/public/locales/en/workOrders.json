@@ -80,7 +80,6 @@
     "open": "Open expenses"
   },
   "billing": {
-    "error": "Couldn't load the billing figures",
     "noFigures": "No billing figures for this work order yet.",
     "invoiced": "Invoiced",
     "pending": "Pending",
@@ -88,7 +87,6 @@
     "remaining": "Remaining",
     "incomplete": "Some invoices could not be totalled, so these figures are incomplete.",
     "acceptances": "Acceptances",
-    "acceptancesError": "Couldn't load the acceptances",
     "noAcceptances": "No acceptances yet.",
     "final": "Final",
     "stage": "Stage",
@@ -103,7 +101,6 @@
     "confirmedToast": "BAST confirmed",
     "perMonth": {
       "title": "Billed per month",
-      "error": "Couldn't load the billed months",
       "empty": "No submitted invoice yet.",
       "basis": "Counts submitted invoices only, excluding tax, in the work order currency. Drafts and claims not yet invoiced are not in these figures.",
       "incomplete": "Some invoices could not be totalled in this work order's currency, so no monthly figures are shown.",

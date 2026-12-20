@@ -437,7 +437,7 @@ describe('company home — executive (one question: is the company OK, what wait
   it('AC-DASH-1403-07: a failed waits query leaves the rest usable and Retry refetches waits', async () => {
     needsState.isError = true;
     await renderPage();
-    expect(screen.getByText("Couldn't load what waits on you")).toBeInTheDocument();
+    expect(screen.getByText("Waits on you could not be loaded.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(needsState.refetch).toHaveBeenCalledOnce();
     expect(screen.getByRole('heading', { name: 'Projects off track' })).toBeInTheDocument();
@@ -691,7 +691,7 @@ describe('company home — routing, states and loading', () => {
     figureState.result = { ...figureState.result, todayError: true, todayRetry: retry, figureStatus: (id: string) => ({ pending: false, error: id === 'contract-on-hand', retry }) };
     await renderPage();
     const failed = screen.getByTestId('figure-error-contract-on-hand');
-    expect(failed).toHaveTextContent("Couldn't load");
+    expect(failed).toHaveTextContent('Could not be loaded');
     fireEvent.click(within(failed).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalled();
   });
@@ -699,8 +699,8 @@ describe('company home — routing, states and loading', () => {
   it('AC-UXA-003: Bahasa error states read in Bahasa, never the English fallback', async () => {
     needsState.isError = true;
     await renderBahasaPage();
-    expect(screen.queryByText("Couldn't load what waits on you")).not.toBeInTheDocument();
-    expect(screen.getByText('Daftar yang menunggu Anda tidak dapat dimuat')).toBeInTheDocument();
+    expect(screen.queryByText("Waits on you could not be loaded.")).not.toBeInTheDocument();
+    expect(screen.getByText('Menunggu Anda tidak dapat dimuat.')).toBeInTheDocument();
   });
 });
 
