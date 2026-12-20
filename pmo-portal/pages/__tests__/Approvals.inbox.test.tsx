@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useEffect } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -105,6 +106,7 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
       project: { name: 'Apollo', code: 'PRJ-014', status: 'Tender Submitted' },
       vendor: null,
       items: (id && detailItems[id]) || [{ id: 'li1', name: 'Beam', quantity: 1, rate: 48000, amount: 48000, description: null }],
+      purchase_requests: [], rfqs: [], quotations: [], purchase_orders: [], receipts: [], invoices: [], payments: [],
     },
     isPending: false,
     isError: detailRead.isError,
@@ -117,13 +119,19 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   return { ...actual, useQueryClient: () => ({ invalidateQueries: vi.fn() }) };
 });
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
-  DecisionSupportPanel: ({ projectName, projectStatus, captionInTooltip }: { projectName?: string | null; projectStatus?: string | null; captionInTooltip?: boolean }) => (
-    <div data-testid="decision-support" data-project-status={projectStatus ?? ''} data-caption-in-tooltip={captionInTooltip ? 'yes' : 'no'}>Budget · {projectName}</div>
-  ),
+  DecisionSupportPanel: ({ projectName, projectStatus, captionInTooltip, onEvidenceStateChange }: { projectName?: string | null; projectStatus?: string | null; captionInTooltip?: boolean; onEvidenceStateChange?: (state: 'ready') => void }) => {
+    useEffect(() => { onEvidenceStateChange?.('ready'); }, [onEvidenceStateChange]);
+    return <div data-testid="decision-support" data-project-status={projectStatus ?? ''} data-caption-in-tooltip={captionInTooltip ? 'yes' : 'no'}>Budget · {projectName}</div>;
+  },
 }));
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimsAwaitingDecision: () => expenseState }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({
+  useExpenseClaimsAwaitingDecision: () => expenseState,
+  useExpenseClaimLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useExpenseClaimMutations: () => ({ transition: { mutateAsync: vi.fn(), isPending: false }, recordReturn: { mutateAsync: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/src/hooks/useExpenseReceipts', () => ({ useExpenseReceipts: () => ({ list: { data: [], isPending: false, isError: false, refetch: vi.fn() }, download: vi.fn() }) }));
 vi.mock('@/pages/approvals/SalesInvoiceApprovalSection', () => ({ SalesInvoiceApprovalSection: () => null }));
 vi.mock('@/pages/approvals/ImprestApprovalSection', () => ({ ImprestApprovalSection: () => null }));
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({ useInvoicesAwaitingViewer: () => invoiceState }));
@@ -198,7 +206,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(button).toHaveAccessibleName(/Cable supply.*Apollo/);
     await userEvent.tab();
     await userEvent.click(button);
-    expect(within(screen.getByRole('region', { name: /Approval preview/i })).getByRole('button', { name: /Approve/i })).toBeVisible();
+    expect(within(screen.getByRole('region', { name: /Decision bar/i })).getByRole('button', { name: /Approve/i })).toBeVisible();
     expect(navigateMock).not.toHaveBeenCalled();
   });
   it.each([[1440, true], [390, false]])('UIP-008 previews the South request by keyboard at %ipx wide', async (width, wide) => {
@@ -221,8 +229,9 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
       expect(within(preview).getByText('South hall switchgear evidence')).toBeVisible();
       expect(within(preview).getAllByText('$48,000').length).toBeGreaterThan(0);
       expect(within(preview).queryByText('North hall switchgear evidence')).toBeNull();
-      expect(within(preview).getByRole('button', { name: 'Approve' })).toBeVisible();
-      expect(within(preview).getByRole('button', { name: 'Return' })).toBeVisible();
+      const bar = screen.getByRole('region', { name: 'Decision bar' });
+      expect(within(bar).getByRole('button', { name: 'Approve' })).toBeVisible();
+      expect(within(bar).getByRole('button', { name: 'Return' })).toBeVisible();
       expect(control).not.toHaveTextContent('Requested');
       expect(navigateMock).not.toHaveBeenCalled();
     } finally {
@@ -462,13 +471,15 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     expect(scopeButton(/Procurement cases/i)).toHaveTextContent('1');
   });
 
-  it('a queue selection moves the preview pane + keeps approve/reject there — no navigation', async () => {
+  it('a queue selection opens the preview and keeps actions in the decision bar — no navigation', async () => {
     renderAs('Project Manager', '/approvals?scope=procurement');
     const preview = screen.getByRole('region', { name: /Approval preview/i });
     const queueRow = screen.getByRole('button', { name: /Steel beams/i });
     await userEvent.click(queueRow);
-    expect(within(preview).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
-    expect(within(preview).getByRole('button', { name: /Return/i })).toBeInTheDocument();
+    expect(within(preview).getByRole('heading', { name: 'Steel beams' })).toBeVisible();
+    const bar = screen.getByRole('region', { name: 'Decision bar' });
+    expect(within(bar).getByRole('button', { name: /Approve/i })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: /Return/i })).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
