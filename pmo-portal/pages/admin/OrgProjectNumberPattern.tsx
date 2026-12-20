@@ -42,7 +42,8 @@ function StandaloneGuard({ dirty, reset }: { dirty: boolean; reset: () => void }
 /** Admin control for the org-wide PMO-owned project-number display pattern. */
 const OrgProjectNumberPattern: React.FC = () => {
   const { t } = useTranslation();
-  const pageSaving = React.useContext(SettingsSaveContext)?.saving ?? false;
+  const saveContext = React.useContext(SettingsSaveContext);
+  const pageSaving = saveContext?.saving ?? false;
   const may = usePermission();
   const canManage = may('manage', 'orgProjectNumbering');
   const { toast } = useToast();
@@ -110,7 +111,7 @@ const OrgProjectNumberPattern: React.FC = () => {
     try {
       await mutation.mutateAsync(draft === SYSTEM_DEFAULT ? null : draft);
       setSavedPattern(draft);
-      toast(
+      if (!saveContext) toast(
         t('admin.projectNumberPattern.toast.saved', 'Project number pattern updated'),
         t('admin.projectNumberPattern.toast.detail', 'New project numbers will use this pattern. Existing project numbers are unchanged.'),
         'success',
