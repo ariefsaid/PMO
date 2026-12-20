@@ -1,4 +1,4 @@
--- Rollback of 3015: the management pack with earned value per project and month through project_line_earned (the 2952 body).
+-- Rollback of 3019: the management pack with earned value per project and month through project_line_earned (the 2952 body).
 create or replace function public.get_management_pack(p_from date default null, p_to date default null)
   returns jsonb language plpgsql stable set search_path = public as $$
 declare

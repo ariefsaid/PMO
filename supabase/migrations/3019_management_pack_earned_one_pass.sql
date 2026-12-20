@@ -158,7 +158,7 @@ begin
      group by g.project_id, g.month
   ),
   invoice_counts as (
-    -- ⚑ 3015: submitted invoices per project and currency (all dates, paired ERP copies out), as the page counted them.
+    -- ⚑ 3019: submitted invoices per project and currency (all dates, paired ERP copies out), as the page counted them.
     select i.project_id, coalesce(i.currency, '') as currency, count(*)::int as invoice_count
       from public.sales_invoices i
      where i.org_id = v_org
